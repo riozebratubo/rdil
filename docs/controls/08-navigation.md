@@ -340,6 +340,7 @@ ToolButton { rotation: side.position * 90; icon.source: "icons/menu.svg" }
 | `interactive`, `dragMargin` | true, `Theme.drawerDragMargin` (20) | |
 | `modal`, `dim`, `scrimOpacity` | true, `modal`, `Theme.scrimOpacity` | |
 | `padding`, `spacing`, `color` | `Theme.drawerPadding`, `drawerSpacing`, `drawerColor` | |
+| `safeTop`, `safeBottom`, `safeLeft`, `safeRight` | the safe area, edge to edge only | what the content is also kept clear of; 0 for a content that pads itself |
 | `position` | 0 | |
 | `opened` | | read only: fully in |
 | `Material.elevation` | `Theme.drawerElevation` | |

@@ -65,9 +65,12 @@ SpinBox : ControlBase {
     readonly property bool up.hovered: control.dil_upHovered
     readonly property bool down.pressed: control.dil_downPressed || control.dil_downKey
     readonly property bool down.hovered: control.dil_downHovered
-    readonly property bool upEnabled: control.enabled && (control.wrap ||
+    // Something typed and not yet taken: a step takes it first (step()), so at
+    // an end of the range the way off it may be either one.
+    property bool dil_typed: false
+    readonly property bool upEnabled: control.enabled && (control.wrap || (control.editable && control.dil_typed) ||
         (control.from <= control.to ? control.value < control.to : control.value > control.to))
-    readonly property bool downEnabled: control.enabled && (control.wrap ||
+    readonly property bool downEnabled: control.enabled && (control.wrap || (control.editable && control.dil_typed) ||
         (control.from <= control.to ? control.value > control.from : control.value < control.from))
 
     // the value changed because someone here changed it.
@@ -318,6 +321,7 @@ SpinBox : ControlBase {
                     // Only while it is editable: turned off with something
                     // typed and not yet taken, Return or losing the focus
                     // still took it (updating the value is the editable box's).
+                    onTextEdited: { control.dil_typed = true }
                     onEditingFinished: { if control.editable { control.take(field.text) } }
                     onActiveFocusChanged: { if !field.activeFocus && control.editable { control.take(field.text) } }
                     Keys.onReturnPressed: { accepted = false; if control.editable { control.take(field.text) } }
@@ -500,7 +504,7 @@ SpinBox : ControlBase {
     // binding alone: take() below assigns field.text, and a handler's
     // assignment replaces a binding for good -- without this, the - and +
     // buttons stopped updating the shown number after the first typed edit.
-    onDisplayTextChanged: { field.text = control.displayText }
+    onDisplayTextChanged: { field.text = control.displayText; control.dil_typed = false }
 
     // A step's landing place: past an end it wraps to the other (
     // boundValue with wrap: straight to the end, not modular), or is clamped.
@@ -515,12 +519,18 @@ SpinBox : ControlBase {
         return n
     }
 
+    // From what was typed, when something was: 50 typed over a 5 and then Up is
+    // 51. It was 6, and the typing was gone.
     function step(by: int) {
+        let typed: bool = control.editable && control.dil_typed
+        if typed { control.take(field.text) }
         let n: int = control.dil_stepped(by)
         if n != control.value {
             control.value = n
             control.valueModified()
         }
+        // (a step back onto the value there was changes no displayText)
+        if typed { field.text = control.textFromValue(control.value, "") }
     }
 
     // increase() and decrease(): a step toward `to` or `from`, bounded
@@ -536,6 +546,7 @@ SpinBox : ControlBase {
     // range and taken, as writing the value does; either way the field goes back to
     // showing the value as textFromValue writes it.
     function take(typed: string) {
+        control.dil_typed = false
         let n: int = control.valueFromText(typed, "")
         if control.dil_valid(n) {
             if n < control.dil_lo { n = control.dil_lo }

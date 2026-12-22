@@ -13,6 +13,10 @@
 // controls do, a choice the user made replaces a binding on `currentIndex`:
 // write it again when the value changes elsewhere.
 //
+// One Tab stop: Left and Right choose the segment beside (swapped right to
+// left), Home and End the first and the last, said as a click is. To a screen
+// reader each segment is a radio button.
+//
 // Drawn from the style's own button colours (every style's Theme has them):
 // the row as a button (buttonColor, buttonTextColor), the chosen segment as a
 // checked one (checkedButtonColor, checkedButtonTextColor), the round of the
@@ -34,12 +38,49 @@ SegmentedButton : Item {
     height: implicitHeight
     width: row.width
     opacity: control.enabled ? 1.0 : 0.5
+    activeFocusOnTab: true
+    readonly property bool visualFocus: control.activeFocus
+    // Right to left the first segment is the right-hand one.
+    readonly property bool mirrored: control.LayoutMirroring.enabled
+
+    // A choice made here: set, and said when it is another one.
+    function dil_choose(i: int) {
+        if i < 0 || i >= control.options.length || i == control.currentIndex { return }
+        control.currentIndex = i
+        control.activated(i)
+    }
+    // Taken only when it moves the choice, so at an end the key goes on to
+    // what is around.
+    function dil_step(by: int) -> bool {
+        let i: int = control.currentIndex + by
+        if i < 0 || i >= control.options.length { return false }
+        control.dil_choose(i)
+        return true
+    }
+    Keys.onLeftPressed:  { accepted = control.dil_step(control.mirrored ? 1 : -1) }
+    Keys.onRightPressed: { accepted = control.dil_step(control.mirrored ? -1 : 1) }
+    Keys.onPressed: {
+        if key == Dil.Key_Home { control.dil_choose(0); accepted = true }
+        if key == Dil.Key_End  { control.dil_choose(control.options.length - 1); accepted = true }
+    }
 
     // The whole row, as a button.
     Rectangle {
         anchors.fill: parent
         radius: Theme.buttonRadius
         color: Theme.buttonColor
+    }
+
+    // The keyboard's focus, round the outside: a chosen segment is often the
+    // accent's own colour.
+    Rectangle {
+        visible: control.visualFocus
+        anchors.fill: parent
+        anchors.margins: -3
+        radius: Theme.buttonRadius + 3
+        color: "#00000000"
+        border.width: 2
+        border.color: Theme.accent
     }
 
     Row {
@@ -53,6 +94,13 @@ SegmentedButton : Item {
                 readonly property bool chosen: index == control.currentIndex
                 readonly property bool first: index == 0
                 readonly property bool last: index == control.options.length - 1
+                // At the row's left-hand and right-hand end, as it is seen.
+                readonly property bool leftEnd: control.mirrored ? seg.last : seg.first
+                readonly property bool rightEnd: control.mirrored ? seg.first : seg.last
+                Accessible.role: Accessible.RadioButton
+                Accessible.name: label.text
+                Accessible.checkable: true
+                Accessible.checked: seg.chosen
                 width: control.segmentWidth > 0 ? control.segmentWidth
                                                 : label.implicitWidth + 2 * control.segmentPadding
                 height: row.height
@@ -66,23 +114,33 @@ SegmentedButton : Item {
                     color: Theme.flatCheckedButtonColor
                 }
 
+                // Held down (not the chosen one: a press there does nothing).
+                Rectangle {
+                    visible: segArea.pressed && segArea.containsMouse && !seg.chosen
+                    anchors.fill: parent
+                    anchors.margins: 2
+                    radius: Theme.buttonRadius
+                    color: Dil.alpha(Theme.buttonTextColor, 0.12)
+                }
+
                 // The chosen one: rounded on the row's outer corners only, one
                 // shape. (A rounded rectangle with a square patch over its
                 // inner side came apart by a pixel on a row at a fractional y.)
                 Rectangle {
                     visible: seg.chosen
                     anchors.fill: parent
-                    topLeftRadius: seg.first ? Theme.buttonRadius : 0
-                    bottomLeftRadius: seg.first ? Theme.buttonRadius : 0
-                    topRightRadius: seg.last ? Theme.buttonRadius : 0
-                    bottomRightRadius: seg.last ? Theme.buttonRadius : 0
+                    topLeftRadius: seg.leftEnd ? Theme.buttonRadius : 0
+                    bottomLeftRadius: seg.leftEnd ? Theme.buttonRadius : 0
+                    topRightRadius: seg.rightEnd ? Theme.buttonRadius : 0
+                    bottomRightRadius: seg.rightEnd ? Theme.buttonRadius : 0
                     color: Theme.checkedButtonColor
                 }
 
                 // Between two segments neither of which is chosen: a hairline.
                 Rectangle {
                     visible: !seg.first && !seg.chosen && index - 1 != control.currentIndex
-                    x: 0
+                    // (the segment before is at its right when mirrored)
+                    x: control.mirrored ? seg.width - 1 : 0
                     y: parent.height * 0.25
                     width: 1
                     height: parent.height * 0.5
@@ -103,12 +161,7 @@ SegmentedButton : Item {
                     anchors.fill: parent
                     hoverEnabled: true
                     enabled: control.enabled
-                    onClicked: {
-                        if (index != control.currentIndex) {
-                            control.currentIndex = index
-                            control.activated(index)
-                        }
-                    }
+                    onClicked: { control.dil_choose(index) }
                 }
             }
         }

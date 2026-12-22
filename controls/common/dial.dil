@@ -157,10 +157,12 @@ Dial : Item {
         return f64::from(rdil_ui::input::drag_threshold(c) / (if c.scale > 0.0 { c.scale } else { 1.0 }));
     }
 
-    // Left and Down turn it anticlockwise, Right and Up clockwise, by `stepSize` or 0.1 (see nudge(): toward `to`);
+    // Left and Down turn it anticlockwise, Right and Up clockwise, by a step (see dil_step() and nudge(): toward `to`);
     // Home and End go to the ends. All six swap right to left. The dial shows
     // pressed while a key is down.
     property bool dil_keyHeld: false
+    // The focus gone while a key is down: its release goes elsewhere.
+    onVisualFocusChanged: { if !control.visualFocus { control.dil_keyHeld = false } }
     readonly property bool mirrored: control.LayoutMirroring.enabled
     Keys.onLeftPressed:  { control.dil_keyHeld = true; control.nudge(control.mirrored ? 1 : -1); accepted = true }
     Keys.onRightPressed: { control.dil_keyHeld = true; control.nudge(control.mirrored ? -1 : 1); accepted = true }
@@ -256,12 +258,18 @@ Dial : Item {
         }
     }
 
+    // A step: `stepSize`, or a tenth of the range with none (0.1 whatever the
+    // range was nothing at all on one of 0 to 100).
+    function dil_step() -> real {
+        return control.stepSize > 0 ? control.stepSize : Math.abs(control.to - control.from) * 0.1
+    }
+
     // A key's step, toward `to` for +1: the handle moves the way the key
     // points even on a range that runs backwards (from > to), as RangeSlider's
     // does -- value + step would move it against the arrow there.
     // increase() and decrease() below stay as they are.
     function nudge(by: int) {
-        let step: real = control.stepSize > 0 ? control.stepSize : 0.1
+        let step: real = control.dil_step()
         control.set(control.value + (control.to >= control.from ? by : -by) * step)
     }
 
@@ -269,7 +277,7 @@ Dial : Item {
     function increase() { control.dil_shift(1) }
     function decrease() { control.dil_shift(-1) }
     function dil_shift(by: int) {
-        let step: real = control.stepSize > 0 ? control.stepSize : 0.1
+        let step: real = control.dil_step()
         let lo: real = Math.min(control.from, control.to)
         let hi: real = Math.max(control.from, control.to)
         control.value = Math.min(hi, Math.max(lo, control.value + by * step))
@@ -306,7 +314,7 @@ Dial : Item {
     // said `moved`, as a key's step is.
     function dil_wheel(notches: real) {
         if !control.enabled || notches == 0 { return }
-        let step: real = control.stepSize > 0 ? control.stepSize : 0.1
+        let step: real = control.dil_step()
         control.set(control.value + (control.to >= control.from ? notches : -notches) * step)
     }
 }

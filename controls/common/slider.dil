@@ -183,12 +183,14 @@ Slider : Item {
         return f64::from(rdil_ui::input::drag_threshold(c) / (if c.scale > 0.0 { c.scale } else { 1.0 }));
     }
 
-    // Arrow keys step: a step of `stepSize`, or 0.1 when there
+    // Arrow keys step: a step of `stepSize`, or a tenth of the range when there
     // is none, toward where the key points (see nudge()) -- Left and Right along a
     // horizontal slider, swapped when it is mirrored, and Up and Down along
     // a vertical one; the other two are left to whatever is around it. The
     // handle shows pressed while the key is down.
     property bool dil_keyHeld: false
+    // The focus gone while a key is down: its release goes elsewhere.
+    onVisualFocusChanged: { if !control.visualFocus { control.dil_keyHeld = false } }
     // A Keys.on<Key>Pressed handler starts accepted: each one
     // below that may pass its key on says `accepted = false` first, or the
     // key it leaves alone never reaches what is around (a list, a dialog's
@@ -267,21 +269,27 @@ Slider : Item {
         }
     }
 
+    // A step: `stepSize`, or a tenth of the range with none (0.1 whatever the
+    // range was nothing at all on one of 0 to 100).
+    function dil_step() -> real {
+        return control.stepSize > 0 ? control.stepSize : Math.abs(control.to - control.from) * 0.1
+    }
+
     // A key's step, toward `to` for +1: the handle moves the way the key
     // points even on a range that runs backwards (from > to), as RangeSlider's
     // does -- value + step would move it against the arrow there.
     // increase() and decrease() below stay as they are.
     function nudge(by: int) {
-        let step: real = control.stepSize > 0 ? control.stepSize : 0.1
+        let step: real = control.dil_step()
         control.set(control.value + (control.to >= control.from ? by : -by) * step)
     }
 
-    // increase() and decrease(): a step of `stepSize` (0.1 with none),
+    // increase() and decrease(): a step (see dil_step()),
     // bounded, and no `moved` -- the app moved it, not the person.
     function increase() { control.dil_shift(1) }
     function decrease() { control.dil_shift(-1) }
     function dil_shift(by: int) {
-        let step: real = control.stepSize > 0 ? control.stepSize : 0.1
+        let step: real = control.dil_step()
         let lo: real = Math.min(control.from, control.to)
         let hi: real = Math.max(control.from, control.to)
         control.value = Math.min(hi, Math.max(lo, control.value + by * step))
@@ -318,7 +326,7 @@ Slider : Item {
     // said `moved`, as a key's step is.
     function dil_wheel(notches: real) {
         if !control.enabled || notches == 0 { return }
-        let step: real = control.stepSize > 0 ? control.stepSize : 0.1
+        let step: real = control.dil_step()
         control.set(control.value + (control.to >= control.from ? notches : -notches) * step)
     }
 }

@@ -197,6 +197,9 @@ BottomSheet : ControlBase {
         slide.stop()
         if Math.abs(control.sheetHeight - h) < 0.5 {
             control.sheetHeight = h
+            // Shut already (dragged all the way down, or close() on a sheet
+            // that never opened): no slide ends to say so.
+            if control.dil_at < 0 { control.dil_checkShut() }
             return
         }
         slide.to = h
@@ -211,7 +214,9 @@ BottomSheet : ControlBase {
         if n >= 0 { control.dil_findList() }
         control.dil_at = n
         control.currentDetent = n
-        control.dil_hold()
+        // Shutting a sheet that is not up takes no layer: a modal one held
+        // the whole screen with nothing on it.
+        if n >= 0 || control.sheetHeight > 0.5 { control.dil_hold() }
         control.dil_slideTo(n < 0 ? 0 : control.detentHeight(n))
     }
     function open() { control.snapTo(control.currentDetent >= 0 ? control.currentDetent : 0) }

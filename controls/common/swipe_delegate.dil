@@ -433,11 +433,17 @@ SwipeDelegate : ControlBase {
         if control.swipe_position == 0 { control.clicked() } else { control.swipeClose() }
     }
 
+    // The press stopped the row on its way somewhere: a press that does not
+    // become a swipe lets it go on there (settle), or a held or scrolled one
+    // left it part of the way across.
+    property bool dil_cut: false
+
     function startAt(x: real, y: real) {
         dil_holdSaid = false
         dil_holdDead = false
         dil_metrics()
         dil_sides()
+        dil_cut = settleAnim.running
         settleAnim.stop()
         grabX = x
         grabY = y
@@ -504,7 +510,13 @@ SwipeDelegate : ControlBase {
         sideArea.preventStealing = false
         let wasSwiping: bool = swiping
         swiping = false
-        if !wasSwiping { return }
+        let wasCut: bool = dil_cut
+        dil_cut = false
+        if !wasSwiping {
+            // (a tap closes it all the same: the click comes after this)
+            if wasCut { slideTo(settleTo) }
+            return
+        }
 
         // ItemTouchHelper only lets the speed decide when it agrees with the
         // way the row has already gone: a finger that drags left and flicks

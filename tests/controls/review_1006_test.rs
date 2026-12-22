@@ -216,16 +216,17 @@ rdil_test!(ControlsPass4, page_indicator_moves_current, {
     expect_compare!(s.pind_index(), 2);
 });
 
-// the Slider: 0.1 a key with no stepSize, and a horizontal one leaves Up and Down alone.
+// the Slider: a tenth of the range (0 to 10 here) a key with no stepSize, and a horizontal
+// one leaves Up and Down alone.
 rdil_test!(ControlsPass4, slider_keys, {
     let mut s = screen();
     call(&mut s, |k, cx, c, up| k.fn_ks_focus(cx, c, up));
     s.key(Key_Right, 0, "");
     settles(&mut s, "the key settles");
-    expect2!((s.ks_val() as f32 - 5.1).abs() < 0.001, format!("Right stepped 0.1 (got {})", s.ks_val()));
+    expect2!((s.ks_val() as f32 - 6.0).abs() < 0.001, format!("Right stepped a tenth of the range (got {})", s.ks_val()));
     s.key(Key_Up, 0, "");
     settles(&mut s, "the key settles");
-    expect2!((s.ks_val() as f32 - 5.1).abs() < 0.001, "Up did nothing on a horizontal slider");
+    expect2!((s.ks_val() as f32 - 6.0).abs() < 0.001, "Up did nothing on a horizontal slider");
 });
 
 rdil_test!(ControlsPass4, range_slider_and_spin_box_keys, {

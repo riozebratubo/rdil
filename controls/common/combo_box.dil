@@ -122,6 +122,13 @@ ComboBox : ControlBase {
 
     // The row under the pointer or the arrows while the list is open.
     property int highlightedIndex: -1
+    // Typed into with the list open, and no row gone to since: Return takes
+    // the typing (dil_accept, which the field has said by then) and shuts the
+    // list, instead of putting the highlighted row over what was typed.
+    property bool dil_typedOpen: false
+    function dil_take() {
+        if control.dil_typedOpen { control.close() } else { control.pick(control.highlightedIndex) }
+    }
 
     // Whether its list is open, which the box draws from.
     property bool opened: false
@@ -277,7 +284,7 @@ ComboBox : ControlBase {
                 font.underline: control.font_underline
                 font.capitalization: control.font_capitalization
                 selectByMouse: true
-                onTextEdited:  { control.editText = editor.text }
+                onTextEdited:  { control.editText = editor.text; control.dil_typedOpen = control.opened }
                 onAccepted:    { control.dil_accept() }
             }
         }
@@ -438,7 +445,7 @@ ComboBox : ControlBase {
     Keys.onReturnPressed: {
         accepted = false
         if control.opened {
-            control.pick(control.highlightedIndex)
+            control.dil_take()
             accepted = true
         } else if !control.dil_keysWalk {
             control.open()
@@ -448,7 +455,7 @@ ComboBox : ControlBase {
     Keys.onEnterPressed: {
         accepted = false
         if control.opened {
-            control.pick(control.highlightedIndex)
+            control.dil_take()
             accepted = true
         } else if !control.dil_keysWalk {
             control.open()
@@ -472,6 +479,9 @@ ComboBox : ControlBase {
         id: list
         overlay: true
         height: control.dil_listWant
+
+        // Where the pointer is on the card: see dil_pointerMoved().
+        HoverHandler { id: listHover }
 
         // The card: the style's colour and corners, raised as far as the style
         // raises it (Material: 4, with its shadow).
@@ -523,9 +533,11 @@ ComboBox : ControlBase {
                         // and not by the ItemDelegate below, which a screen's
                         // own `delegate:` takes the place of: its rows never
                         // moved highlightedIndex, so hovering them lit nothing.
+                        // Not a row the keys scrolled under a resting pointer:
+                        // see dil_pointerMoved().
                         HoverHandler {
                             id: rowHover
-                            onHoveredChanged: { if rowHover.hovered { control.highlightedIndex = i } }
+                            onHoveredChanged: { if rowHover.hovered && !control.dil_keyed { control.highlightedIndex = i } }
                         }
                         // The lit row: the one the arrows or the pointer are
                         // on while the list is open (the current one, as the
@@ -596,7 +608,7 @@ ComboBox : ControlBase {
     // The list is scrolled to the highlighted row once it has its rows: open()
     // asked for that while it had none, and a scroll past the end of nothing is
     // put back to the top.
-    onDil_rowsChanged: { if dil_rows > 0 { control.highlight(control.highlightedIndex) } }
+    onDil_rowsChanged: { if dil_rows > 0 { control.dil_show(control.highlightedIndex) } }
 
     // What the list asks to be: every row and the card's padding, capped at
     // maxPopupHeight where there is one. The screen cuts it further and the
@@ -617,13 +629,40 @@ ComboBox : ControlBase {
     readonly property int dil_litRow: control.highlightedIndex >= 0 ? control.highlightedIndex
                                                                     : control.currentIndex
 
+    // The highlight is the keys' from when they put it somewhere until the
+    // pointer MOVES: a list they scroll brings other rows under a resting
+    // pointer, and each took the highlight back (Down went 5, 6, 7, 3...).
+    property bool dil_keyed: false
+    readonly property real dil_hx: listHover.point.x
+    readonly property real dil_hy: listHover.point.y
+    onDil_hxChanged: { control.dil_pointerMoved() }
+    onDil_hyChanged: { control.dil_pointerMoved() }
+    function dil_pointerMoved() {
+        if !control.opened || !listHover.hovered { return }
+        control.dil_keyed = false
+        let y: real = control.dil_hy - Theme.comboPopupPadding + sv.offset
+        if y < 0 || control.rowHeight <= 0 { return }
+        let i: int = Math.floor(y / control.rowHeight)
+        if i < control.count {
+            control.dil_typedOpen = false
+            control.highlightedIndex = i
+        }
+    }
+
+    // The arrows' and the app's way to a row (dil_show does the work).
+    function highlight(i: int) {
+        dil_typedOpen = false
+        dil_show(i)
+    }
+
     // The row the arrows are on, kept inside the list's window: a list longer
     // than five rows scrolls under the highlight, keeping the highlighted
     // row visible. -1 -- a combo box with no current row, as the list opens --
     // highlights nothing and leaves the list at its top; the
     // arrows never pass it in, they count down to 0 at most.
-    function highlight(i: int) {
+    function dil_show(i: int) {
         if count == 0 { return }
+        dil_keyed = true
         if i < 0 {
             highlightedIndex = -1
             sv.offset = 0

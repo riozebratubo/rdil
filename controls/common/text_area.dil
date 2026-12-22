@@ -443,16 +443,17 @@ TextArea : ControlBase {
             edit.insert(0, text)
         }
     }
-    // The cursor at `pos`, in the area's own coordinates.
+    // The cursor at `pos`, in the area's own coordinates: where it is seen, a
+    // text scrolled inside the box having moved up by contentY.
     function positionToRectangle(pos: int) -> rect {
         let r: rect = edit.positionToRectangle(pos)
-        return Dil.rect(r.x + control.leftPadding, r.y + control.topPadding + control.topInset,
+        return Dil.rect(r.x + control.leftPadding, r.y + control.topPadding + control.topInset - flick.contentY,
                        r.width, r.height)
     }
 
     // `x` and `y` are the area's, (the editor sits inside the padding).
     function positionAt(x: real, y: real) -> int {
-        let at: int = edit.positionAt(x - control.leftPadding, y - control.topPadding - control.topInset)
+        let at: int = edit.positionAt(x - control.leftPadding, y - control.topPadding - control.topInset + flick.contentY)
         return at
     }
 }

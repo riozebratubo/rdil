@@ -59,6 +59,14 @@ ColorInputs : Item {
     property real dil_typedS: -1
     property real dil_typedV: -1
 
+    // Whether a field was typed into since refresh() last wrote them. One only
+    // passed through (Tab) is not read back: what it shows is rounded, and
+    // the colour moved a little under every pass.
+    property bool dil_edited: false
+    function dil_left(i: int, typed: string) {
+        if control.dil_edited { control.apply(i, typed) }
+    }
+
     width: fill
     height: content
     minHeight: 58
@@ -88,7 +96,8 @@ ColorInputs : Item {
             rightPadding: control.showAlpha && control.mode != 0 ? 1 : 8
             // What each field holds, said to a screen reader (none shows a label).
             Accessible.name: control.mode == 0 ? dTr("Hex") : control.mode == 1 ? dTr("Red") : dTr("Hue")
-            onEditingFinished: { control.apply(0, f0.text) }
+            onTextEdited: { control.dil_edited = true }
+            onEditingFinished: { control.dil_left(0, f0.text) }
         }
         TextField {
             id: f1
@@ -101,7 +110,8 @@ ColorInputs : Item {
             leftPadding: control.showAlpha ? 1 : 8
             rightPadding: control.showAlpha ? 1 : 8
             Accessible.name: control.mode == 1 ? dTr("Green") : dTr("Saturation")
-            onEditingFinished: { control.apply(1, f1.text) }
+            onTextEdited: { control.dil_edited = true }
+            onEditingFinished: { control.dil_left(1, f1.text) }
         }
         TextField {
             id: f2
@@ -114,7 +124,8 @@ ColorInputs : Item {
             leftPadding: control.showAlpha ? 1 : 8
             rightPadding: control.showAlpha ? 1 : 8
             Accessible.name: control.mode == 1 ? dTr("Blue") : control.mode == 2 ? dTr("Value") : dTr("Lightness")
-            onEditingFinished: { control.apply(2, f2.text) }
+            onTextEdited: { control.dil_edited = true }
+            onEditingFinished: { control.dil_left(2, f2.text) }
         }
         TextField {
             id: f3
@@ -127,7 +138,8 @@ ColorInputs : Item {
             leftPadding: 1
             rightPadding: 1
             Accessible.name: dTr("Alpha")
-            onEditingFinished: { control.apply(3, f3.text) }
+            onTextEdited: { control.dil_edited = true }
+            onEditingFinished: { control.dil_left(3, f3.text) }
         }
     }
 
@@ -170,6 +182,7 @@ ColorInputs : Item {
         self.f1_with(|k, cx, c| k.set_text(cx, c, t1));
         self.f2_with(|k, cx, c| k.set_text(cx, c, t2));
         self.f3_with(|k, cx, c| k.set_text(cx, c, t3));
+        self.set_dil_edited_(false);
     }
 
     // Field `i` was left with `typed` in it: the colour that makes of it, said

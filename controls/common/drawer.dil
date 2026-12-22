@@ -163,6 +163,14 @@ Drawer : ControlBase {
     width: fill
     height: fill
 
+    // The safe area, in an edge-to-edge window: the panel is drawn under the
+    // bars and the cutout, what it holds is kept clear of them -- on the edges
+    // of the screen the panel touches. Named and written as a ToolBar's.
+    property real safeTop:    Screen.edgeToEdge && control.edge != "bottom" ? Screen.safeTop : 0
+    property real safeBottom: Screen.edgeToEdge && control.edge != "top" ? Screen.safeBottom : 0
+    property real safeLeft:   Screen.edgeToEdge && control.edge != "right" ? Screen.safeLeft : 0
+    property real safeRight:  Screen.edgeToEdge && control.edge != "left" ? Screen.safeRight : 0
+
     slot contentItem: column
     slot background: backgroundHolder
 
@@ -219,6 +227,9 @@ Drawer : ControlBase {
             anchors.topMargin:    control.edge == "top"    ? -Theme.drawerRadius : 0
             anchors.bottomMargin: control.edge == "bottom" ? -Theme.drawerRadius : 0
             clip: false
+            // Shut, the panel is just off the screen, and its shadow was not:
+            // a dark line down the edge of every screen with a drawer.
+            visible: control.position > 0
             PopupBackground {
                 fill: control.color
                 cornerRadius: Theme.drawerRadius
@@ -228,12 +239,12 @@ Drawer : ControlBase {
 
         VerticalLayout {
             anchors.fill: parent
-            leftPadding: control.leftPadding
-            rightPadding: control.rightPadding
+            leftPadding: control.leftPadding + control.safeLeft
+            rightPadding: control.rightPadding + control.safeRight
             // A Drawer keeps its content a corner radius clear of the edges that
             // are not the one it comes from.
-            topPadding: control.topPadding + (control.edge != "top" ? Theme.drawerRadius : 0)
-            bottomPadding: control.bottomPadding + (control.edge != "bottom" ? Theme.drawerRadius : 0)
+            topPadding: control.topPadding + control.safeTop + (control.edge != "top" ? Theme.drawerRadius : 0)
+            bottomPadding: control.bottomPadding + control.safeBottom + (control.edge != "bottom" ? Theme.drawerRadius : 0)
             clip: false
             spacing: 0
 

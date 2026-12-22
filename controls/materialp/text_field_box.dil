@@ -57,6 +57,14 @@ TextFieldBox : Item {
 
     // ---- outlined --------------------------------------------------------
     //
+    // A ComboBox's box, lit under the pointer.
+    Rectangle {
+        visible: !art.filledContainer && art.hoverTint && art.hovered && art.active
+        anchors.fill: parent
+        radius: art.corner
+        color: Dil.alpha(Theme.onSurface, Theme.hoveredOpacity)
+    }
+
     // One path: from the right end of the gap round the box to its left end.
     // With no gap the two ends meet in the middle of the top edge.
     readonly property bool gap: !art.filledContainer && art.gapWidth > 0

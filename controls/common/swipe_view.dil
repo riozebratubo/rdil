@@ -216,6 +216,34 @@ SwipeView : Item {
 
     // A tap somewhere else -- a tab, a page indicator -- moves it there.
     onCurrentIndexChanged: {
+        control.dil_late = control.dil_outside()
+        if control.dil_late { lateFit.restart() }
+        if !control.moving { control.position = control.dil_bounded(control.currentIndex) }
+    }
+
+    // An index no page answers to. It may be a page written with it, in the
+    // same handler, and not counted yet (onPageRevChanged goes there once it
+    // is); one still without a page a moment later is brought back to the
+    // nearest there is, where the view slid off its pages and stayed blank.
+    property bool dil_late: false
+    Timer {
+        id: lateFit
+        interval: 100
+        onTriggered: { control.dil_fit() }
+    }
+    function dil_outside() -> bool {
+        return count > 0 && (currentIndex < 0 || currentIndex > count - 1)
+    }
+    function dil_bounded(i: int) -> int {
+        if count <= 0 { return i }
+        return i < 0 ? 0 : i > count - 1 ? count - 1 : i
+    }
+    function dil_fit() {
+        if !control.dil_late { return }
+        control.dil_late = false
+        control.dil_size()
+        if control.count <= 0 { return }
+        control.currentIndex = control.dil_bounded(control.currentIndex)
         if !control.moving { control.position = control.currentIndex }
     }
 
@@ -334,6 +362,10 @@ SwipeView : Item {
             control.currentIndex = control.count - 1
             control.position = control.currentIndex
             control.dil_put(control.dil_cx(control.position))
+        } else if control.dil_late && !control.dil_outside() {
+            // The page it was waiting for.
+            control.dil_late = false
+            if !control.moving { control.position = control.currentIndex }
         }
     }
 
@@ -355,6 +387,9 @@ SwipeView : Item {
         // and mirrored, page 0 is not at contentX 0.
         control.dil_put(control.dil_cx(control.position))
         control.dil_watch()
+        // (see onCurrentIndexChanged; a Repeater's pages may still be coming)
+        control.dil_late = control.dil_outside()
+        if control.dil_late { lateFit.restart() }
     }
     Component.onDestruction: native {
         let me = self.dil_root_item();

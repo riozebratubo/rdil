@@ -663,7 +663,8 @@ binding like this one is never overridden.
 current row's text until something is typed -- and Return makes current a row
 whose text is the one typed (ignoring case) and says `accepted`; text that no
 row has sets `currentIndex` to -1 and keeps what was typed. The chevron still
-opens the list.
+opens the list. With it open, Return picks the highlighted row, unless
+something was typed since a row was last gone to: then it takes the typing.
 
 ```dil
 City : VerticalLayout {

@@ -107,6 +107,8 @@ Menu : ControlBase {
     callback aboutToShow()
     callback aboutToHide()
     onOpenedChanged: {
+        control.dil_keyed = false
+        control.dil_heldRow = -1
         if control.opened {
             // At its top, however far the last showing was scrolled.
             sv.offset = 0
@@ -272,8 +274,30 @@ Menu : ControlBase {
         if top < 0 { return }
         let h: real = dil_rowHeight(currentIndex)
         let viewH: real = control.height
-        if top + h > sv.offset + viewH { sv.offset = top + h - viewH }
-        if top < sv.offset { sv.offset = top }
+        if top + h > sv.offset + viewH { control.dil_keyed = true; sv.offset = top + h - viewH }
+        if top < sv.offset { control.dil_keyed = true; sv.offset = top }
+    }
+
+    // Rows the keys scrolled under a resting pointer are hovered though it
+    // never moved, and each took the highlight back from the arrows. From such
+    // a scroll until the pointer MOVES a hovered row is only remembered
+    // (dil_hoveredRow), and taken as it does.
+    property bool dil_keyed: false
+    property int  dil_heldRow: -1
+    HoverHandler { id: cardHover }
+    readonly property real dil_hx: cardHover.point.x
+    readonly property real dil_hy: cardHover.point.y
+    onDil_hxChanged: { control.dil_pointerMoved() }
+    onDil_hyChanged: { control.dil_pointerMoved() }
+    function dil_pointerMoved() {
+        if !control.dil_keyed { return }
+        control.dil_keyed = false
+        let i: int = control.dil_heldRow
+        control.dil_heldRow = -1
+        if i < 0 || !control.opened || !cardHover.hovered { return }
+        control.currentIndex = i
+        control.dil_hoverRow = i
+        control.dil_hoverTick = control.dil_hoverTick + 1
     }
 
     // Where row `i` of the column sits, in dp from the column's own top --
@@ -336,9 +360,14 @@ Menu : ControlBase {
     // a hovered row sets the current one and where the pointer rests, the
     // menu bar asks whether it is open, and its own popup says it was closed
     // from outside.
-    function dil_setCurrent(i: int) { currentIndex = i }
+    // (-1: the row it was on is gone, whoever put it there)
+    function dil_setCurrent(i: int) { if i < 0 || !dil_keyed { currentIndex = i } }
     function dil_cascades() -> bool { return cascade }
     function dil_hoveredRow(i: int) {
+        if dil_keyed {
+            dil_heldRow = i
+            return
+        }
         dil_hoverRow = i
         dil_hoverTick = dil_hoverTick + 1
     }

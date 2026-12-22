@@ -564,7 +564,9 @@ DatePicker : Item {
             if n == 0 {
                 return Date::invalid();
             }
-            if slot == 0 && run == 2 && n <= 2 {
+            // One or two digits of a year are this century's, whatever the
+            // format writes: 25 typed for a yyyy was the year 25.
+            if slot == 0 && n <= 2 {
                 v += 2000;
             }
             f[slot as usize] = v;

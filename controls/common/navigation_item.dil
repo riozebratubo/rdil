@@ -189,7 +189,7 @@ NavigationItem : ButtonBase {
                 height: Theme.navBadgeDotSize
                 radius: Theme.navBadgeDotSize * 0.5
                 color: Theme.navBadgeColor
-                x: Math.round(control.dil_iconCX + control.icon_width * 0.5 - Theme.navBadgeDotSize * 0.5)
+                x: Math.round(control.dil_iconCX + (control.dil_mirrored ? -0.5 : 0.5) * control.icon_width - Theme.navBadgeDotSize * 0.5)
                 y: Math.round(control.dil_iconCY - control.icon_width * 0.5 - Theme.navBadgeDotSize * 0.25)
             }
             Rectangle {
@@ -199,7 +199,7 @@ NavigationItem : ButtonBase {
                 width: Math.max(Theme.navBadgeSize, badgeText.implicitWidth + 8)
                 radius: Theme.navBadgeSize * 0.5
                 color: Theme.navBadgeColor
-                x: Math.round(control.dil_iconCX + 4)
+                x: Math.round(control.dil_mirrored ? control.dil_iconCX - 4 - width : control.dil_iconCX + 4)
                 y: Math.round(control.dil_iconCY - control.icon_width * 0.5 - Theme.navBadgeSize * 0.4)
                 Text {
                     id: badgeText

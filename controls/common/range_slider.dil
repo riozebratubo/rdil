@@ -172,7 +172,8 @@ RangeSlider : Item {
         return self.cx().tree.focus_arrival() < 0;
     }
     onVisualFocusChanged: {
-        if !control.visualFocus { control.dil_keyHandle = 1 }
+        // (the key's release goes elsewhere once the focus has gone)
+        if !control.visualFocus { control.dil_keyHandle = 1; control.dil_keyHeld = false }
         else if control.activeFocus && control.dil_cameBack() { control.dil_keyHandle = 2 }
     }
     Keys.onTabPressed:     { accepted = false; if control.dil_keyHandle == 1 { control.dil_keyHandle = 2; accepted = true } }
@@ -225,8 +226,8 @@ RangeSlider : Item {
     }
 
     // Left and Right along a horizontal one (swapped when mirrored),
-    // Up and Down along a vertical one; a step of `stepSize`, or 0.1 when
-    // there is none. The key handle shows pressed while the key is down, as
+    // Up and Down along a vertical one; a step of `stepSize`, or a tenth of
+    // the range when there is none. The key handle shows pressed while the key is down, as
     // a focused handle does.
     property bool dil_keyHeld: false
     // A Keys.on<Key>Pressed handler starts accepted: each one
@@ -252,7 +253,7 @@ RangeSlider : Item {
     }
 
     function dil_nudge(by: int) {
-        let step: real = control.stepSize > 0 ? control.stepSize : 0.1
+        let step: real = control.stepSize > 0 ? control.stepSize : Math.abs(control.to - control.from) * 0.1
         let d: real = (control.to >= control.from ? by : -by) * step
         if control.dil_keyHandle == 1 {
             let n: real = Math.max(control.dil_lo, Math.min(control.dil_hi, control.first_value + d))
@@ -314,6 +315,7 @@ RangeSlider : Item {
                 if along <= control.dil_slop() { return }
                 control.dil_taken = true
                 area.preventStealing = true
+                control.dil_pickOverlapped(x, y)
             }
             control.moveTo(control.at(x, y))
         }
@@ -332,6 +334,23 @@ RangeSlider : Item {
             control.holding = 0
         }
     }
+    // Two handles on one place, pressed on them: the way the drag sets off says
+    // which is meant, the second toward `to` and the first toward `from` (at
+    // an end, the only one that can move). Taken from which half of the
+    // handle the press fell on, half the drags held the one that was stuck
+    // against the other. Pressed away from them, the press's side stands.
+    function dil_pickOverlapped(x: real, y: real) {
+        let p: real = control.dil_firstValuePos
+        if control.holding == 0 || p != control.dil_secondValuePos { return }
+        let off: real = Math.abs(control.at(control.dil_pressX, control.dil_pressY) - p)
+        if off * Math.max(0, control.dil_room) > control.handleSize { return }
+        let on: bool = control.vertical ? y < control.dil_pressY
+                     : control.dil_flip ? x < control.dil_pressX : x > control.dil_pressX
+        control.holding = p <= 0 ? 2 : p >= 1 ? 1 : on ? 2 : 1
+        control.dil_keyHandle = control.holding
+        control.dil_dragPos = p
+    }
+
     // The runtime's own touch slop, in dp.
     function dil_slop() -> real native {
         let c = self.c();
