@@ -25,8 +25,8 @@ on. Each is safe to run again: what is already installed is left alone. `-DryRun
 
 | Script | Installs |
 |---|---|
-| `install-deps-windows.ps1` | the MSVC build tools and a Windows 11 SDK (added to the Visual Studio `vswhere` finds, or the Build Tools); rustup, then the pinned toolchain (`rust-toolchain.toml`); a JDK 17 (and `JAVA_HOME`); the Android SDK's command-line tools, then `platform-tools`, `platforms;android-35`, `build-tools;35.0.0`, `cmake;3.22.1` and `ndk;27.0.12077973`, licences accepted; Python 3 and Pillow |
-| `install-deps-linux.sh` | (Debian/Ubuntu, with apt) clang, lld, CMake and the AppImage tools; rustup and the pinned toolchain; a JDK 17 and the Android SDK as above |
+| `install-deps-windows.ps1` | Git; the MSVC build tools and a Windows 11 SDK (added to the Visual Studio `vswhere` finds, or the Build Tools); rustup, then the pinned toolchain (`rust-toolchain.toml`); a JDK 17 (and `JAVA_HOME`); the Android SDK's command-line tools, then `platform-tools`, `platforms;android-35`, `build-tools;35.0.0`, `cmake;3.22.1` and `ndk;27.0.12077973`, licences accepted; Python 3 and Pillow |
+| `install-deps-linux.sh` | (Debian/Ubuntu, with apt) git, clang, lld, CMake and the AppImage tools; rustup and the pinned toolchain; a JDK 17 and the Android SDK as above |
 | `install-deps-macos.sh` | Xcode's command-line tools; rustup and the pinned toolchain; (with Homebrew) a JDK 17 and the Android SDK as above; CMake and Pillow |
 
 | Option | Windows | Linux | macOS | What it does |
@@ -125,8 +125,8 @@ Needed by:
 - `javac` + `d8`, which build the input-method, FileProvider and Bluetooth dex bridges
   rdil puts in the APK (without a JDK the app still builds, but text fields fall back to
   raw key events, and `file_provider` and Bluetooth apps fail),
-- `keytool`, only if `keys\debug.keystore` is missing (it is not in the repository: the first
-  Android build on a machine makes it).
+- `keytool`, only to make `keys\debug.keystore` when it is missing (it is not in the
+  repository: see "Signing" below).
 
 ```powershell
 winget install --id EclipseAdoptium.Temurin.17.JDK -e
@@ -233,7 +233,9 @@ other ABIs, `-Armv7` adds an armeabi-v7a lane to the same APK, `-Clean` builds t
 crate again.
 
 Signing uses `keys\debug.keystore` (password `android`, alias `androiddebugkey`), which is
-not in the repository. If it is missing, the script makes a new one with `keytool`.
+not in the repository. If it is missing, the build stops before compiling and says what to put
+there, with the `keytool` command that makes one (`RDIL_MAKE_DEBUG_KEY=1` lets the build make it):
+an app signed with a new key cannot update one installed with the old.
 
 ### Android checklist
 
@@ -443,8 +445,8 @@ hoc, which runs on the machine that built them and, after right-click > Open, on
 
 ## 4.2 Android from a Mac
 
-1. A JDK 17: `brew install openjdk@17` (and `export JAVA_HOME=$(/usr/libexec/java_home -v 17)`
-   if it is not found).
+1. A JDK 17: `brew install openjdk@17`. `build.sh` finds it there; for `sdkmanager` by hand,
+   `export JAVA_HOME="$(brew --prefix)/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home"`.
 2. The SDK: `brew install --cask android-commandlinetools`, then
    `sdkmanager --sdk_root=$HOME/Library/Android/sdk "platforms;android-35" "build-tools;35.0.0" "ndk;27.3.13750724" "platform-tools"`
    and accept the licences it shows (`sdkmanager --licenses`). `build.sh` looks in

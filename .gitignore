@@ -37,7 +37,7 @@ tools/unicode/cldr/json/
 # a converted sample is a workspace of its own: its lock file is made by each build
 samples/*/Cargo.lock
 
-# the signing keys: private, each machine has its own (the first Android build makes keys/debug.keystore)
+# the signing keys: private, each machine has its own (RDIL_MAKE_DEBUG_KEY=1 lets a build make keys/debug.keystore)
 /keys/
 *.keystore
 *.jks

@@ -15,7 +15,30 @@
 #>
 # -AppsDir: a folder of more apps to build after the samples; -AppsOnly: only those
 # (an apps folder's own build-all scripts pass both).
-param([Parameter(Mandatory)] [ValidateSet('windows', 'android')] [string] $Platform, [string] $AppsDir = '', [switch] $AppsOnly)
+[CmdletBinding(PositionalBinding = $false)]
+param(
+    [Parameter(Mandatory)] [ValidateSet('windows', 'android')] [string] $Platform,
+    [string] $AppsDir = '',
+    [switch] $AppsOnly,
+    # build.ps1's own options
+    [Parameter(ValueFromRemainingArguments)] [object[]] $BuildOptions = @()
+)
+
+# build.ps1's options by name, to splat: "-Name value", or "-Name" alone for a switch.
+$extra = @{}
+for ($i = 0; $i -lt $BuildOptions.Count; ++$i) {
+    if ("$($BuildOptions[$i])" -notmatch '^-([A-Za-z]\w*):?$') { throw "build-all: $($BuildOptions[$i]) is not an option (they are passed to build.ps1 as -Name or -Name value)" }
+    $name = $Matches[1]
+    $value = $true
+    if ($i + 1 -lt $BuildOptions.Count -and "$($BuildOptions[$i + 1])" -notmatch '^-[A-Za-z]') {
+        $value = $BuildOptions[++$i]
+        if ("$value" -in 'True', 'False') { $value = "$value" -eq 'True' }
+    }
+    $extra[$name] = $value
+}
+# -Debug is CmdletBinding's common parameter, so it never reaches $BuildOptions
+if ($PSBoundParameters.ContainsKey('Debug')) { $extra['Debug'] = [bool]$PSBoundParameters['Debug'] }
+$DebugPreference = 'SilentlyContinue'
 
 $rust = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $build = Join-Path $rust 'build.ps1'
@@ -32,12 +55,13 @@ foreach ($b in $builds) {
     Write-Host "=== $($b.Name) [$Platform]$about ===" -ForegroundColor Cyan
     $buildArgs = @{ Project = $b.Dir; Platform = $Platform; LocalRdil = $true }
     if ($b.Variant) { $buildArgs['Variant'] = $b.Variant }
+    foreach ($k in $extra.Keys) { $buildArgs[$k] = $extra[$k] }
     $ok = $true
     $why = ''
     $sw = [Diagnostics.Stopwatch]::StartNew()
     try {
         $global:LASTEXITCODE = 0
-        & $build @buildArgs @args
+        & $build @buildArgs
         if ($LASTEXITCODE) { $ok = $false; $why = "exit $LASTEXITCODE" }
     } catch {
         $ok = $false

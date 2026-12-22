@@ -13,7 +13,7 @@ opt() { printf '  --      %-18s %s\n' "$1" "$2"; }
 
 echo "to build"
 if xcode-select -p >/dev/null 2>&1; then ok xcode "$(xcode-select -p)"; else miss xcode "xcode-select --install (or Xcode from the App Store)"; fi
-for t in clang lipo codesign ditto plutil; do
+for t in clang lipo codesign ditto plutil git; do
     if command -v $t >/dev/null 2>&1; then ok $t "$(command -v $t)"; else miss $t "Xcode's command-line tools"; fi
 done
 if command -v rustup >/dev/null 2>&1; then

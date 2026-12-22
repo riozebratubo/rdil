@@ -14,7 +14,7 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 extra=() names=()
 while [ $# -gt 0 ]; do
     case "$1" in
-        --mac-arch) extra+=(--mac-arch "$2"); shift 2 ;;
+        --mac-arch) [ $# -ge 2 ] || { echo "--mac-arch needs a value" >&2; exit 2; }; extra+=(--mac-arch "$2"); shift 2 ;;
         --no-metal) extra+=(--no-metal); shift ;;
         *) names+=("$1"); shift ;;
     esac

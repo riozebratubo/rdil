@@ -20,7 +20,7 @@ while [ $# -gt 0 ]; do
     case "$1" in
         --force) force=1 ;;
         --list) list=1 ;;
-        --home) shift; home="$1" ;;
+        --home) [ $# -ge 2 ] || { echo "--home needs a folder" >&2; exit 2; }; shift; home="$1" ;;
         -h|--help) sed -n '2,12p' "$0"; exit 0 ;;
         -*) echo "unknown option $1" >&2; exit 2 ;;
         *) version="$1" ;;

@@ -15,4 +15,4 @@ if [ $# -gt 0 ] && [ "${1#-}" = "$1" ]; then
     serial=(--serial "$1")
     shift
 fi
-exec "$here/build.sh" "$app" --install "${serial[@]}" "$@"
+exec "$here/build.sh" "$app" --install ${serial[@]+"${serial[@]}"} "$@"

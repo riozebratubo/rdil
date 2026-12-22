@@ -262,8 +262,9 @@ already installed. **The key is the app's identity**, more so than its package n
 
 ### 4.1 The debug key, and why you must not ship with it
 
-With no configuration, `build.ps1` signs with `keys\debug.keystore`. It makes that file the
-first time with `keytool`, with password `android` and alias `androiddebugkey`. That key is fine
+With no configuration, `build.ps1` signs with `keys\debug.keystore` (password `android`, alias
+`androiddebugkey`). When it is missing the build stops and says how to make it with `keytool` (or
+makes it, with `RDIL_MAKE_DEBUG_KEY=1`). That key is fine
 for your own phone and for testers who install by hand. It is wrong for anything public:
 
 - anyone can make an APK with the same well-known password, and a different copy of

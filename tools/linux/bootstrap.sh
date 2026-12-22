@@ -35,6 +35,8 @@ need python3 python3 "the sysroot and Android scripts"
 need readelf binutils "check-glibc.sh"
 need dpkg dpkg "make-sysroot.py unpacks Debian packages"
 need curl curl "the AppImage runtime"
+need git git "installs the rdil version an app's Manifest.json names"
+opt cmake cmake "fetches PDFium, Tesseract, FFmpeg and Firebase, for the apps that use them"
 need mksquashfs squashfs-tools "the AppImage"
 lld="$(command -v ld.lld || true)"
 shopt -s nullglob
@@ -67,10 +69,11 @@ if [ "$android" = 1 ]; then
     echo "Android (build.sh --platform android)"
     sdk="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-$HOME/Android/Sdk}}"
     if [ -d "$sdk" ]; then ok SDK "$sdk"; else miss SDK "set ANDROID_HOME (sdkmanager)"; fi
+    newest() { [ $# -eq 0 ] || printf '%s\n' "$@" | sort -V | tail -1; }   # (by version: 9 before 10)
     ndks=("$sdk"/ndk/*)
-    if [ -n "${ANDROID_NDK_HOME:-}" ] || [ ${#ndks[@]} -gt 0 ]; then ok NDK "${ANDROID_NDK_HOME:-${ndks[-1]}}"; else miss NDK "sdkmanager \"ndk;27.2.12479018\""; fi
+    if [ -n "${ANDROID_NDK_HOME:-}" ] || [ ${#ndks[@]} -gt 0 ]; then ok NDK "${ANDROID_NDK_HOME:-$(newest "${ndks[@]}")}"; else miss NDK "sdkmanager \"ndk;27.0.12077973\""; fi
     bt=("$sdk"/build-tools/*)
-    if [ ${#bt[@]} -gt 0 ]; then ok build-tools "${bt[-1]}"; else miss build-tools "sdkmanager \"build-tools;36.1.0\""; fi
+    if [ ${#bt[@]} -gt 0 ]; then ok build-tools "$(newest "${bt[@]}")"; else miss build-tools "sdkmanager \"build-tools;35.0.0\""; fi
     jdk="$(python3 -I -B -c 'import sys; sys.path.insert(0, sys.argv[1]); import build_android; print(build_android.find_javac() or "")' "$rust/tools/android")"
     if [ -n "$jdk" ]; then ok javac "$jdk"; else miss javac "a JDK 17: apksigner, d8 and keytool need it"; apt+=(openjdk-17-jdk-headless); fi
     opt adb android-sdk-platform-tools-common "--install and deploy.sh"

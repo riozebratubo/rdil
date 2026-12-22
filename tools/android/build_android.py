@@ -41,6 +41,25 @@ def die(message):
     sys.exit(f'build-android: {message}')
 
 
+INSTALLER = './install-deps-macos.sh' if sys.platform == 'darwin' else './install-deps-linux.sh'
+KEY_HELP = '''no signing key: %(file)s is missing.
+
+Android builds sign the APK with a keystore that is kept out of the repository. Put this
+file in place:
+
+    %(file)s
+        a Java keystore (JKS or PKCS12) holding one key:
+        alias "androiddebugkey", store password "android", key password "android"
+
+Use the copy you already sign with if you have one (apps installed with another key cannot
+be updated by this build). To make a new one:
+
+    keytool -genkeypair -keystore "%(file)s" -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+
+or set RDIL_MAKE_DEBUG_KEY=1 and the build makes it. To sign with a release key instead, set
+RDIL_KEYSTORE, RDIL_KEY_ALIAS, RDIL_STORE_PASS (and RDIL_KEY_PASS).'''
+
+
 def run(args, what, **kw):
     if subprocess.run(args, **kw).returncode != 0:
         die(f'{what} failed')
@@ -54,7 +73,7 @@ def newest(directory):
         if os.path.isdir(path) and re.fullmatch(r'\d+(\.\d+)*\.?', version):
             found.append(([int(x) for x in version.split('.') if x], path))
     if not found:
-        die(f'no versioned directories under {directory}')
+        die(f'nothing installed under {directory}: run {INSTALLER}, which installs what is missing')
     return max(found)[1]
 
 
@@ -64,6 +83,8 @@ def find_javac():
     if os.environ.get('JAVA_HOME'):
         candidates.append(os.path.join(os.environ['JAVA_HOME'], 'bin', 'javac'))
     candidates.append(shutil.which('javac'))
+    # Homebrew's, which it leaves off PATH and out of /usr/libexec/java_home (install-deps-macos.sh)
+    candidates += [f'{prefix}/opt/openjdk@17/bin/javac' for prefix in ('/opt/homebrew', '/usr/local')]
     for pattern in (f'{home}/OpenJDK*/*/bin/javac', '/usr/lib/jvm/*/bin/javac',
                     f'{home}/.asdf/installs/java/*/bin/javac'):
         candidates += sorted(glob.glob(pattern), reverse=True)
@@ -81,7 +102,7 @@ class Tools:
         if not sdk:
             sdk = next((d for d in (f'{home}/Android/Sdk', f'{home}/Library/Android/sdk') if os.path.isdir(d)), None)
         if not sdk or not os.path.isdir(sdk):
-            die('Android SDK not found. Set ANDROID_HOME.')
+            die(f'Android SDK not found. Set ANDROID_HOME, or run {INSTALLER} to install it.')
         ndk = os.environ.get('ANDROID_NDK_HOME') or os.environ.get('ANDROID_NDK_ROOT') or newest(os.path.join(sdk, 'ndk'))
         bt = newest(os.path.join(sdk, 'build-tools'))
         host = 'darwin-x86_64' if sys.platform == 'darwin' else 'linux-x86_64'
@@ -89,7 +110,7 @@ class Tools:
         platforms = [(int(m.group(1)), p) for p in glob.glob(os.path.join(sdk, 'platforms/android-*'))
                      if (m := re.fullmatch(r'android-(\d+)', os.path.basename(p)))]
         if not platforms:
-            die(f'no numbered android-<n> platform under {sdk}/platforms')
+            die(f'no numbered android-<n> platform under {sdk}/platforms: run {INSTALLER}, which installs one')
         self.sdk, self.ndk, self.build_tools = sdk, ndk, bt
         self.level, platform = max(platforms)
         self.android_jar = os.path.join(platform, 'android.jar')
@@ -100,7 +121,7 @@ class Tools:
         self.adb = os.path.join(sdk, 'platform-tools/adb')
         for tool in (self.clang, self.ar, self.strip, self.aapt2, self.zipalign, self.apksigner, self.d8, self.android_jar):
             if not os.path.exists(tool):
-                die(f'missing tool: {tool}')
+                die(f'missing tool: {tool} (run {INSTALLER} to install what is missing)')
         self.javac = find_javac()
         if self.javac:
             # apksigner, d8 and keytool run `java` from PATH
@@ -301,9 +322,47 @@ def dex_name(i, prefix=''):
     return f'{prefix}classes{"" if i == 0 else i + 1}.dex'
 
 
+def pick_device(tools, serial):
+    """(adb, serial): the device asked for, else the one attached."""
+    adb = tools.adb if os.path.exists(tools.adb) else shutil.which('adb')
+    if not adb:
+        die(f'adb not found (run {INSTALLER})')
+    serial = serial or os.environ.get('ANDROID_SERIAL')
+    if not serial:
+        listed = subprocess.run([adb, 'devices'], capture_output=True, text=True).stdout.splitlines()[1:]
+        attached = [line.split()[0] for line in listed if line.strip().endswith('device')]
+        if len(attached) != 1:
+            die('no device or emulator attached' if not attached else f'more than one device attached ({", ".join(attached)}): pass --serial')
+        serial = attached[0]
+    return adb, serial
+
+
+def preflight(o, tools):
+    """What signing, --aab and --install need, before anything is compiled; pick_device's answer
+    with --install. A missing debug key stops the build: one made anew would sign with another key
+    than the apps on your phone were installed with, and Android refuses such an update."""
+    key = os.path.join(o.root, 'keys/debug.keystore')
+    if os.environ.get('RDIL_KEYSTORE'):
+        if not os.path.exists(os.environ['RDIL_KEYSTORE']):
+            die(f'RDIL_KEYSTORE names no file: {os.environ["RDIL_KEYSTORE"]}')
+        if not os.environ.get('RDIL_KEY_ALIAS') or not os.environ.get('RDIL_STORE_PASS'):
+            die('RDIL_KEYSTORE needs RDIL_KEY_ALIAS and RDIL_STORE_PASS (and RDIL_KEY_PASS when it differs)')
+    elif not os.path.exists(key) and os.environ.get('RDIL_MAKE_DEBUG_KEY') != '1':
+        die(KEY_HELP % {'file': key})
+    if o.aab:
+        bundletool = os.environ.get('BUNDLETOOL_JAR')
+        if not bundletool or not os.path.exists(bundletool):
+            die('--aab needs bundletool: download bundletool-all-<version>.jar from '
+                'https://github.com/google/bundletool/releases and set BUNDLETOOL_JAR to its path.')
+        if not tools.javac:
+            die('--aab needs a JDK (java and jarsigner): set JAVA_HOME')
+    return pick_device(tools, o.serial) if o.install else (None, None)
+
+
 def build(o):
     root = o.root
     tools = Tools()
+    adb, serial = preflight(o, tools)
     newest_sdk = tools.level
     target_sdk, android_jar = newest_sdk, tools.android_jar
 
@@ -339,6 +398,8 @@ def build(o):
         die(f'{o.project} has no {leaf}')
     # (named after the app's folder, as DIL's builds)
     base = os.path.basename(os.path.normpath(o.project))
+    if base == 'app':   # <name>/app, an app beside its core: named <name>
+        base = os.path.basename(os.path.dirname(os.path.normpath(o.project))) or base
     app_full = f'{base}-{o.variant}' if o.variant else base
     tree = ET.parse(manifest)
     man = tree.getroot()
@@ -544,12 +605,8 @@ def build(o):
     run([tools.zipalign, '-f', '4', raw, aligned], 'zipalign')
     ks, alias, ks_pass, key_pass = os.path.join(root, 'keys/debug.keystore'), 'androiddebugkey', 'android', 'android'
     if os.environ.get('RDIL_KEYSTORE'):
-        ks = os.environ['RDIL_KEYSTORE']
-        if not os.path.exists(ks):
-            die(f'RDIL_KEYSTORE names no file: {ks}')
-        alias, ks_pass = os.environ.get('RDIL_KEY_ALIAS'), os.environ.get('RDIL_STORE_PASS')
-        if not alias or not ks_pass:
-            die('RDIL_KEYSTORE needs RDIL_KEY_ALIAS and RDIL_STORE_PASS (and RDIL_KEY_PASS when it differs)')
+        # (checked before the build, as --aab's and --install's needs: preflight)
+        ks, alias, ks_pass = os.environ['RDIL_KEYSTORE'], os.environ['RDIL_KEY_ALIAS'], os.environ['RDIL_STORE_PASS']
         key_pass = os.environ.get('RDIL_KEY_PASS') or ks_pass
     if not os.path.exists(ks):
         keytool = os.path.join(os.path.dirname(tools.javac), 'keytool') if tools.javac else shutil.which('keytool')
@@ -583,12 +640,7 @@ def build(o):
 
     # ---- 6. --aab: the App Bundle Play takes, and the native debug symbols ----
     if o.aab:
-        bundletool = os.environ.get('BUNDLETOOL_JAR')
-        if not bundletool or not os.path.exists(bundletool):
-            die('--aab needs bundletool: download bundletool-all-<version>.jar from '
-                'https://github.com/google/bundletool/releases and set BUNDLETOOL_JAR to its path.')
-        if not tools.javac:
-            die('--aab needs a JDK (java and jarsigner): set JAVA_HOME')
+        bundletool = os.environ['BUNDLETOOL_JAR']
         with open(link_manifest, encoding='utf-8') as f:
             if not version_code and 'versionCode' not in f.read():
                 die("--aab needs a version: version_name and version_code in Cargo.toml's [package.metadata.rdil]")
@@ -624,16 +676,6 @@ def build(o):
 
     # ---- 7. --install ----
     if o.install:
-        adb = tools.adb if os.path.exists(tools.adb) else shutil.which('adb')
-        if not adb:
-            die('adb not found')
-        serial = o.serial or os.environ.get('ANDROID_SERIAL')
-        if not serial:
-            listed = subprocess.run([adb, 'devices'], capture_output=True, text=True).stdout.splitlines()[1:]
-            attached = [line.split()[0] for line in listed if line.strip().endswith('device')]
-            if len(attached) != 1:
-                die('no device or emulator attached' if not attached else f'more than one device attached ({", ".join(attached)}): pass --serial')
-            serial = attached[0]
         dev = [adb, '-s', serial]
         print(f'\ninstalling to {serial}', flush=True)
         run(dev + ['install', '-r', apk], 'adb install')

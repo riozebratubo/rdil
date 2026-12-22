@@ -13,7 +13,7 @@ function Get-NewestVersion([string] $dir) {
         $parsed = $null
         if ($v -and [version]::TryParse($v, [ref]$parsed)) { [pscustomobject]@{ Version = $parsed; Path = $_.FullName } }
     } | Sort-Object Version | Select-Object -Last 1
-    if (-not $best) { throw "no versioned directories under $dir" }
+    if (-not $best) { throw "nothing installed under $dir`: run .\install-deps-windows.ps1, which installs what is missing" }
     $best.Path
 }
 
@@ -33,14 +33,20 @@ function Find-AndroidTools {
     $sdk = $env:ANDROID_SDK_ROOT
     if (-not $sdk) { $sdk = $env:ANDROID_HOME }
     if (-not $sdk) { $sdk = Join-Path $env:LOCALAPPDATA 'Android\Sdk' }
-    if (-not (Test-Path $sdk)) { throw 'Android SDK not found. Set ANDROID_SDK_ROOT.' }
-    $ndk = Get-NewestVersion (Join-Path $sdk 'ndk')
+    if (-not (Test-Path $sdk)) { throw 'Android SDK not found. Set ANDROID_SDK_ROOT, or run .\install-deps-windows.ps1 to install it.' }
+    # ANDROID_NDK_HOME (or ANDROID_NDK_ROOT), else the newest in the SDK, as build_android.py has it
+    $ndk = if ($env:ANDROID_NDK_HOME) { $env:ANDROID_NDK_HOME } else { $env:ANDROID_NDK_ROOT }
+    if ($ndk -and -not (Test-Path (Join-Path $ndk 'toolchains\llvm\prebuilt\windows-x86_64\bin\clang.exe'))) {
+        Write-Warning "ANDROID_NDK_HOME is $ndk, which is not an NDK for Windows: using the newest one in the SDK"
+        $ndk = $null
+    }
+    if (-not $ndk) { $ndk = Get-NewestVersion (Join-Path $sdk 'ndk') }
     $bt  = Get-NewestVersion (Join-Path $sdk 'build-tools')
     $bin = Join-Path $ndk 'toolchains\llvm\prebuilt\windows-x86_64\bin'
     # the highest numbered platform; a preview one ("android-Baklava") is named, and skipped
-    $platform = Get-ChildItem (Join-Path $sdk 'platforms') -Directory | Where-Object { $_.Name -match '^android-[0-9]+$' } |
+    $platform = Get-ChildItem (Join-Path $sdk 'platforms') -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^android-[0-9]+$' } |
         Sort-Object { [int]($_.Name -replace 'android-', '') } | Select-Object -Last 1 -ExpandProperty FullName
-    if (-not $platform) { throw "no numbered android-<n> platform under $sdk\platforms" }
+    if (-not $platform) { throw "no numbered android-<n> platform under $sdk\platforms: run .\install-deps-windows.ps1, which installs one" }
     $t = @{
         Sdk = $sdk; Ndk = $ndk; BuildTools = $bt
         Clang = Join-Path $bin 'clang.exe'; ClangXX = Join-Path $bin 'clang++.exe'; Ar = Join-Path $bin 'llvm-ar.exe'; Strip = Join-Path $bin 'llvm-strip.exe'
@@ -49,7 +55,7 @@ function Find-AndroidTools {
         AndroidJar = Join-Path $platform 'android.jar'
         PlatformLevel = [int]((Split-Path $platform -Leaf) -replace 'android-', '')
     }
-    foreach ($k in 'Clang', 'Ar', 'Strip', 'Aapt2', 'ZipAlign', 'ApkSigner', 'D8', 'AndroidJar') { if (-not (Test-Path $t[$k])) { throw "missing tool: $($t[$k])" } }
+    foreach ($k in 'Clang', 'Ar', 'Strip', 'Aapt2', 'ZipAlign', 'ApkSigner', 'D8', 'AndroidJar') { if (-not (Test-Path $t[$k])) { throw "missing tool: $($t[$k]) (.\install-deps-windows.ps1 installs what is missing)" } }
     $t.Javac = Find-Javac
     $t
 }

@@ -21,7 +21,8 @@
                         Gradle. -> out\<app>.apk (-Debug: out\<app>-debug.apk, debuggable,
                         and out\<app>-debug-symbols\). -Armv7 adds an armeabi-v7a lane,
                         -Aab the App Bundle Play takes. The key is keys\debug.keystore
-                        unless RDIL_KEYSTORE (with RDIL_KEY_ALIAS, RDIL_STORE_PASS,
+                        (kept out of the repository: the build says what to put there
+                        when it is missing) unless RDIL_KEYSTORE (with RDIL_KEY_ALIAS, RDIL_STORE_PASS,
                         RDIL_KEY_PASS) names a release one.
     -Platform windows   cargo; the app's build script writes the manifest, the version
                         resource and the link arguments. -> out\<app>-win64\<id>.exe, with
@@ -126,6 +127,21 @@ if ($Stl) { Write-Host "-Stl $Stl is DIL's: rdil links Rust's own standard libra
 if (-not $Project) { throw 'name the app: -Project <folder> (or the first argument), relative to the current folder or full -- samples\blank, ..\myapp' }
 $dir = (Resolve-Path $Project).Path
 if (-not (Test-Path (Join-Path $dir 'Cargo.toml'))) { throw "no Cargo.toml in $dir" }
+
+# Options of the other platform's do nothing here: said, rather than left to be wondered about.
+$notHere = if ($Platform -eq 'windows') { 'Abi', 'MinSdk', 'Install', 'Serial', 'Aab', 'Armv7', 'TargetSdk' }
+           else { 'Gl', 'HybridCrt', 'Run', 'SignCert', 'SignPassword', 'Zip' }
+foreach ($n in $notHere) {
+    if ($PSBoundParameters.ContainsKey($n) -and "$($PSBoundParameters[$n])" -notin '', 'False') {
+        Write-Warning "-$n does nothing for -Platform $Platform"
+    }
+}
+# What -SignCert needs, before anything is compiled.
+if ($SignCert -and $Platform -eq 'windows') {
+    if (-not (Test-Path -LiteralPath $SignCert)) { throw "-SignCert names no file: $SignCert" }
+    $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" -ErrorAction SilentlyContinue | Sort-Object FullName | Select-Object -Last 1
+    if (-not $signtool) { throw 'signtool.exe not found: install a Windows SDK (.\install-deps-windows.ps1)' }
+}
 
 # -Variant all: each variant the Cargo.toml lists, exactly as -Variant <name> builds it, then a
 # table of what came out.
@@ -321,8 +337,6 @@ foreach ($name in $ship.Keys) {
 }
 
 if ($SignCert) {
-    $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" | Sort-Object FullName | Select-Object -Last 1
-    if (-not $signtool) { throw 'signtool.exe not found' }
     $signArgs = @('sign', '/f', $SignCert, '/fd', 'SHA256', '/tr', 'http://timestamp.digicert.com', '/td', 'SHA256')
     if ($SignPassword) { $signArgs += @('/p', $SignPassword) }
     foreach ($f in (@("$id.exe") + @($besides | Where-Object { $_ -match '\.(exe|dll)$' }))) {

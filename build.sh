@@ -40,6 +40,8 @@
 #   --armv7                    Android: an armeabi-v7a lane in the APK and the bundle
 #   --aab                      Android: also the App Bundle (BUNDLETOOL_JAR, a JDK)
 #   --install, --serial ID     Android: adb install and start (default $ANDROID_SERIAL)
+#                              (signed with keys/debug.keystore, or the RDIL_KEYSTORE release key;
+#                              RDIL_MAKE_DEBUG_KEY=1 makes a debug key when there is none)
 #   --compiler X, --stl X      DIL's; taken and ignored (rustc, Rust's own standard library)
 #
 # tools/linux/bootstrap.sh and tools/macos/bootstrap.sh say what is missing.
@@ -53,6 +55,10 @@ all_args=("$@") rdil_root_arg=''
 platform=android project='' app='' linux=() android=() mac=() variant='' local_rdil=0
 common=()
 while [ $# -gt 0 ]; do
+    case "$1" in
+        --platform | --project | --rdil-root | --variant | --compiler | --stl | --features | --out-dir | --arch | --mac-arch | --sign | \
+        --abi | --min-sdk | --target-sdk | --serial) [ $# -ge 2 ] || die "$1 needs a value (see --help)" ;;
+    esac
     case "$1" in
         --platform) platform="$2"; shift 2 ;;
         --project) project="$2"; shift 2 ;;
@@ -158,6 +164,15 @@ fi
 var=()
 [ -z "$variant" ] || var=(--variant "$variant")
 
+# Another platform's options do nothing here (Android's on a desktop, and Linux's on Android, stop
+# the build below): said, rather than left to be wondered about.
+for a in ${all_args[@]+"${all_args[@]}"}; do
+    case "$a" in
+        --mac-arch | --no-metal | --no-zip | --sign) [ "$platform" = macos ] || echo "warning: $a does nothing for --platform $platform (it is macOS's)" >&2 ;;
+        --arch | --no-appimage) [ "$platform" != macos ] || echo "warning: $a does nothing for --platform macos (it is Linux's; --mac-arch picks a Mac's)" >&2 ;;
+    esac
+done
+
 case "$platform" in
     linux)
         [ ${#android[@]} -eq 0 ] || die "${android[0]} is Android's"
@@ -166,7 +181,7 @@ case "$platform" in
         [ ${#android[@]} -eq 0 ] || die "${android[0]} is Android's"
         exec "$here/tools/macos/build-macos.sh" --project "$project" --package "$pkg" ${var[@]+"${var[@]}"} ${common[@]+"${common[@]}"} ${mac[@]+"${mac[@]}"} ;;
     android)
-        [ ${#linux[@]} -eq 0 ] || die "${linux[0]} is Linux's"
+        [ ${#linux[@]} -eq 0 ] || die "${linux[0]} is not for Android (--install starts the app on a device)"
         exec python3 -I "$here/tools/android/build_android.py" --project "$project" --package "$pkg" ${var[@]+"${var[@]}"} ${common[@]+"${common[@]}"} ${android[@]+"${android[@]}"} ;;
     *) die "--platform is linux, macos or android" ;;
 esac

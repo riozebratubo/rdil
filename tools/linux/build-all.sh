@@ -19,7 +19,7 @@ shift
 arch="$(uname -m)" appimage=1 names=()
 while [ $# -gt 0 ]; do
     case "$1" in
-        --arch) arch="$2"; shift 2 ;;
+        --arch) [ $# -ge 2 ] || { echo "--arch needs a value" >&2; exit 2; }; arch="$2"; shift 2 ;;
         --no-appimage) appimage=0; shift ;;
         *) names+=("$1"); shift ;;
     esac

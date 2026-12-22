@@ -69,6 +69,45 @@ Write-Host "ime bridge  $(if ($javac) { "javac $javac" } else { 'off: no JDK fou
 Write-Host ''
 
 # ---------------------------------------------------------------------------
+# What signing, -Aab and -Install need, before anything is compiled
+# ---------------------------------------------------------------------------
+# keys\ is not in the repository: each machine has its own copy. A build that made a new key
+# whenever the file was missing would sign with another key than the one the apps on your phone
+# were installed with, and Android refuses such an update.
+$debugKey = Join-Path $root 'keys\debug.keystore'
+if ($env:RDIL_KEYSTORE) {
+    if (-not (Test-Path $env:RDIL_KEYSTORE)) { throw "RDIL_KEYSTORE names no file: $env:RDIL_KEYSTORE" }
+    if (-not $env:RDIL_KEY_ALIAS -or -not $env:RDIL_STORE_PASS) { throw 'RDIL_KEYSTORE needs RDIL_KEY_ALIAS and RDIL_STORE_PASS (and RDIL_KEY_PASS when it differs)' }
+} elseif (-not (Test-Path $debugKey) -and $env:RDIL_MAKE_DEBUG_KEY -ne '1') {
+    throw @"
+no signing key: $debugKey is missing.
+
+Android builds sign the APK with a keystore that is kept out of the repository. Put this
+file in place:
+
+    $debugKey
+        a Java keystore (JKS or PKCS12) holding one key:
+        alias "androiddebugkey", store password "android", key password "android"
+
+Use the copy you already sign with if you have one (apps installed with another key cannot
+be updated by this build). To make a new one:
+
+    keytool -genkeypair -keystore "$debugKey" -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+
+or set RDIL_MAKE_DEBUG_KEY=1 and the build makes it. To sign with a release key instead, set
+RDIL_KEYSTORE, RDIL_KEY_ALIAS, RDIL_STORE_PASS (and RDIL_KEY_PASS).
+"@
+}
+if ($Aab) {
+    $bundletool = $env:BUNDLETOOL_JAR
+    if (-not $bundletool -or -not (Test-Path $bundletool)) {
+        throw '-Aab needs bundletool: download bundletool-all-<version>.jar from https://github.com/google/bundletool/releases and set BUNDLETOOL_JAR to its path.'
+    }
+    if (-not $javac) { throw '-Aab needs a JDK (java and jarsigner): set JAVA_HOME' }
+}
+if ($Install) { $dev = @(Select-Device $t.Adb $Serial) }
+
+# ---------------------------------------------------------------------------
 # The app: its name, its manifest
 # ---------------------------------------------------------------------------
 # A variant with no AndroidManifest.<variant>.xml of its own builds from the plain one, its
@@ -158,7 +197,8 @@ foreach ($a in $abis) {
     foreach ($up in @((Split-Path $lane.Library), (Split-Path (Split-Path $lane.Library)))) {
         $shared = Join-Path $up 'rdil_shared_libs'
         if (Test-Path $shared) {
-            $needs = [System.Text.Encoding]::Latin1.GetString([System.IO.File]::ReadAllBytes($lane.Library))
+            # (Latin-1, a character a byte; by number, as Windows PowerShell has no Encoding.Latin1)
+            $needs = [System.Text.Encoding]::GetEncoding(28591).GetString([System.IO.File]::ReadAllBytes($lane.Library))
             $extra = @(Get-ChildItem $shared -Filter '*.so' | Where-Object { $needs.Contains($_.Name + [char]0) } | ForEach-Object { $_.FullName })
             break
         }
@@ -193,7 +233,8 @@ if ($java.Count) {
         if ($LASTEXITCODE) { throw 'javac (the APK''s classes) failed' }
         # long argument lists go through a file
         $d8Args = Join-Path $work 'd8-args.txt'
-        Set-Content -Path $d8Args -Encoding ascii -Value (@('--release', '--min-api', "$MinSdk", '--lib', $androidJar, '--output', $dex) + @(Get-ChildItem $classes -Recurse -Filter '*.class' | ForEach-Object { $_.FullName }) + $jars)
+        # (UTF-8 without a byte order mark, which d8 reads: a path may have an accent)
+        [IO.File]::WriteAllLines($d8Args, [string[]](@('--release', '--min-api', "$MinSdk", '--lib', $androidJar, '--output', $dex) + @(Get-ChildItem $classes -Recurse -Filter '*.class' | ForEach-Object { $_.FullName }) + $jars))
         & $d8 "@$d8Args"
         if ($LASTEXITCODE) { throw 'd8 (the APK''s classes) failed' }
         $appDex = @(Get-ChildItem $dex -Filter 'classes*.dex' | Sort-Object { if ($_.BaseName -eq 'classes') { 1 } else { [int]($_.BaseName -replace 'classes', '') } })
@@ -358,7 +399,7 @@ if ($aarRes.Count) {
     & $javac -source 8 -target 8 '-Xlint:-options' -nowarn -encoding UTF-8 -d $rClasses @rSources
     if ($LASTEXITCODE) { throw 'javac (R classes) failed' }
     $rArgs = Join-Path $work 'r-d8-args.txt'
-    Set-Content -Path $rArgs -Encoding ascii -Value (@('--release', '--min-api', "$MinSdk", '--lib', $androidJar, '--output', $rDex) + @(Get-ChildItem $rClasses -Recurse -Filter '*.class' | ForEach-Object { $_.FullName }))
+    [IO.File]::WriteAllLines($rArgs, [string[]](@('--release', '--min-api', "$MinSdk", '--lib', $androidJar, '--output', $rDex) + @(Get-ChildItem $rClasses -Recurse -Filter '*.class' | ForEach-Object { $_.FullName })))
     & $d8 "@$rArgs"
     if ($LASTEXITCODE) { throw 'd8 (R classes) failed' }
     $appDex += @(Get-ChildItem $rDex -Filter 'classes*.dex')
@@ -405,17 +446,17 @@ if ($appDex.Count) { Write-Host ('packed {0} dex file(s): {1:N0} bytes' -f $appD
 & $zipalign -f 4 $apkRaw $apkAligned
 if ($LASTEXITCODE) { throw 'zipalign failed' }
 
-$ks = Join-Path $root 'keys\debug.keystore'
+$ks = $debugKey
 $ksAlias = 'androiddebugkey'; $ksPass = 'android'; $keyPass = 'android'
 if ($env:RDIL_KEYSTORE) {
     # a release key: RDIL_KEYSTORE, RDIL_KEY_ALIAS, RDIL_STORE_PASS, RDIL_KEY_PASS
+    # (checked before the build)
     $ks = $env:RDIL_KEYSTORE
-    if (-not (Test-Path $ks)) { throw "RDIL_KEYSTORE names no file: $ks" }
-    if (-not $env:RDIL_KEY_ALIAS -or -not $env:RDIL_STORE_PASS) { throw 'RDIL_KEYSTORE needs RDIL_KEY_ALIAS and RDIL_STORE_PASS (and RDIL_KEY_PASS when it differs)' }
     $ksAlias = $env:RDIL_KEY_ALIAS; $ksPass = $env:RDIL_STORE_PASS
     $keyPass = if ($env:RDIL_KEY_PASS) { $env:RDIL_KEY_PASS } else { $ksPass }
 }
 if (-not (Test-Path $ks)) {
+    # only with RDIL_MAKE_DEBUG_KEY=1: the check before the build stopped it otherwise
     $keytool = if ($javac) { Join-Path (Split-Path $javac) 'keytool.exe' } else { $null }
     if (-not $keytool -or -not (Test-Path $keytool)) { throw 'keytool not found: it ships with any JDK (set JAVA_HOME), or put a keystore at keys\debug.keystore (storepass and keypass "android", alias "androiddebugkey")' }
     Write-Host 'generating keys\debug.keystore'
@@ -455,12 +496,7 @@ if ($DebugBuild) {
 #    The base module is the APK's content in other places: the manifest and the resource
 #    table as protobuf, dex/ for the classes, lib/ and assets/ as in the APK.
 # ---------------------------------------------------------------------------
-if ($Aab) {
-    $bundletool = $env:BUNDLETOOL_JAR
-    if (-not $bundletool -or -not (Test-Path $bundletool)) {
-        throw '-Aab needs bundletool: download bundletool-all-<version>.jar from https://github.com/google/bundletool/releases and set BUNDLETOOL_JAR to its path.'
-    }
-    if (-not $javac) { throw '-Aab needs a JDK (java and jarsigner): set JAVA_HOME' }
+if ($Aab) {   # (bundletool and the JDK: found before the build)
     if (-not $versionCode -and -not (Select-String -Path $linkManifest -Pattern 'android:versionCode' -Quiet)) { throw '-Aab needs a version: version_name and version_code in Cargo.toml''s [package.metadata.rdil]' }
     $jdk = Split-Path $javac
     $protoApk = Join-Path $work 'proto.apk'; $baseZip = Join-Path $work 'base.zip'
@@ -501,8 +537,7 @@ if ($Aab) {
 # 7. -Install
 # ---------------------------------------------------------------------------
 if ($Install) {
-    $adb = $t.Adb
-    $dev = @(Select-Device $adb $Serial)
+    $adb = $t.Adb   # (the device: picked before the build)
     Write-Host ''
     Write-Host "installing to $($dev[1])"
     & $adb @dev install -r $apk

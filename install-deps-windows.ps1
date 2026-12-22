@@ -13,6 +13,7 @@
       rustup          Rustlang.Rustup, then `rustup toolchain install` here (the pinned nightly)
       MSVC + SDK      the Visual Studio vswhere finds gets Workload.VCTools (or NativeDesktop)
                       and Windows11SDK.26100; with none, Microsoft.VisualStudio.2022.BuildTools
+      Git             Git.Git, when there is no git on PATH
       JDK 17          EclipseAdoptium.Temurin.17.JDK, and JAVA_HOME (user) when unset
       Android SDK     the command-line tools into %LOCALAPPDATA%\Android\Sdk (or
                       ANDROID_SDK_ROOT / ANDROID_HOME), its licences accepted, then
@@ -64,9 +65,33 @@ function Install-Winget([string] $id, [string[]] $extra = @()) {
     Run 'winget' (@('install', '--id', $id, '-e', '--accept-package-agreements', '--accept-source-agreements') + $extra)
 }
 
+# Adds components to the Visual Studio in $installPath. Its installer's --passive needs administrator
+# rights, and it is a program with a window, which `&` would not wait for: started elevated, and waited for.
+function Add-VsComponents([string] $installPath, [string[]] $components) {
+    $setup = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\setup.exe'
+    $argv = @('modify', '--installPath', "`"$installPath`"")
+    foreach ($c in $components) { $argv += '--add'; $argv += $c }
+    $argv += @('--includeRecommended', '--passive', '--norestart')
+    Write-Host "   > $setup $($argv -join ' ')"
+    Write-Host '     (Windows asks for administrator rights; close Visual Studio first)'
+    if ($DryRun) { return }
+    $p = Start-Process -FilePath $setup -ArgumentList $argv -Verb RunAs -Wait -PassThru
+    if ($p.ExitCode -in 3010, 1641) { Write-Warning 'Visual Studio asks for a restart before its new components are used'; return }
+    if ($p.ExitCode) { throw "the Visual Studio installer failed (exit $($p.ExitCode)); its logs are dd_*.log in $env:TEMP" }
+    $now = @(& $vswhere -latest -products * -requires $components -property installationPath)
+    if (-not ($now.Count -gt 0 -and $now[0])) {
+        throw 'the components are not there yet: let the Visual Studio Installer finish if it is still open (or add them in it), then run this again'
+    }
+}
+
 if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
     throw 'winget is not available: install "App Installer" from the Microsoft Store, then run this again.'
 }
+
+# ---- Git ------------------------------------------------------------------------------
+Step 'Git (installs the rdil version an app''s Manifest.json names)'
+if (Get-Command git -ErrorAction SilentlyContinue) { Write-Host "   ok: $((Get-Command git).Source)" }
+else { Install-Winget 'Git.Git' }
 
 # ---- MSVC build tools + Windows SDK -------------------------------------------------------
 Step 'MSVC build tools and a Windows 11 SDK'
@@ -79,9 +104,7 @@ if ($vs) {
     if ($tools.Count -gt 0 -and $tools[0] -and $sdk.Count -gt 0 -and $sdk[0]) {
         Write-Host '   ok: MSVC x64 and the Windows 11 SDK are there'
     } else {
-        $setup = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\setup.exe'
-        Run $setup @('modify', '--installPath', $vs, '--add', 'Microsoft.VisualStudio.Component.VC.Tools.x86.x64',
-                     '--add', $Sdk26100, '--includeRecommended', '--passive', '--norestart', '--wait')
+        Add-VsComponents $vs @('Microsoft.VisualStudio.Component.VC.Tools.x86.x64', $Sdk26100)
     }
 } else {
     $override = '--wait --passive --norestart --add Microsoft.VisualStudio.Workload.VCTools --add ' + $Sdk26100 + ' --includeRecommended'

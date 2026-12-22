@@ -3,7 +3,7 @@
 # (rust-toolchain.toml), clang and lld, the AppImage tools, CMake (the fetched libraries); then a JDK 17 and the Android SDK with its
 # build components (APKs); with --test, what the headless test runs need. Safe to run again.
 #
-#   ./install-deps-linux.sh [--no-android] [--test] [--video] [--dry-run]
+#   ./install-deps-linux.sh [--help] [--no-android] [--test] [--video] [--dry-run]
 #
 #   --no-android   skip the JDK and the Android SDK
 #   --test         also the test session's tools (gnome-shell, Xwayland, x11-utils, dbus, python3-gi, Pillow)
@@ -23,7 +23,8 @@ while [ $# -gt 0 ]; do
         --test) test=1; shift ;;
         --video) video=1; shift ;;
         --dry-run) dry=1; shift ;;
-        *) echo "install-deps-linux: unknown option $1" >&2; exit 2 ;;
+        -h|--help) sed -n '2,/^set -e/p' "${BASH_SOURCE[0]}" | sed '$d' | sed 's/^# \{0,1\}//'; exit 0 ;;
+        *) echo "install-deps-linux: unknown option $1 (see --help)" >&2; exit 2 ;;
     esac
 done
 
@@ -35,7 +36,7 @@ sudo=''; [ "$(id -u)" = 0 ] || sudo=sudo
 command -v apt-get > /dev/null || { echo "install-deps-linux: apt-get not found; docs/BUILD_ENVIRONMENT.md lists the packages" >&2; exit 1; }
 
 # (cmake: PDFium, Tesseract, FFmpeg and Firebase are fetched through `cmake -P` when an app needs them)
-pkgs=(clang lld python3 binutils dpkg curl squashfs-tools unzip ca-certificates cmake)
+pkgs=(clang lld python3 binutils dpkg curl squashfs-tools unzip ca-certificates cmake git)
 [ "$android" = 0 ] || pkgs+=(openjdk-17-jdk-headless)
 [ "$test" = 0 ] || pkgs+=(gnome-shell xwayland x11-utils dbus python3-gi gir1.2-gtk-3.0 python3-pil)
 if [ "$video" = 1 ]; then
