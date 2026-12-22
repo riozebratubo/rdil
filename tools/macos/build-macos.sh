@@ -64,7 +64,7 @@ outside=()
 [ -z "${RDIL_CARGO_CONFIG:-}" ] || outside+=(--config "$RDIL_CARGO_CONFIG")
 # What cargo says of the config's patches when -Zbuild-std resolves the standard library's own
 # workspace with them (tools/rdil-install/use.ps1's Test-RdilPatchNoise): left out.
-quiet_patches() { sed -E '/was not used in the crate graph$/d; /^help: Check that the patched package version/d; /^ +(with the dependency requirements\. If the patch|what is locked in the Cargo\.lock file, run|version\. This may also occur with an optional)/d' >&2; }
+quiet_patches() { sed -l -E '/was not used in the crate graph$/d; /^help: Check that the patched package version/d; /^ +(with the dependency requirements\. If the patch|what is locked in the Cargo\.lock file, run|version\. This may also occur with an optional)/d' >&2; }
 
 cd "$rust"
 built=()
@@ -88,7 +88,10 @@ for a in "${slices[@]}"; do
     [ "$clean" = 0 ] || cargo clean -p "$pkg" --target-dir "$target" --target "$triple" ${outside[@]+"${outside[@]}"}
     mkdir -p "$target"
     messages="$target/$pkg-macos-messages.json"
-    RUSTFLAGS="${RUSTFLAGS:-}$flags" cargo "${cargo[@]}" > "$messages" 2> >(quiet_patches)
+    # RDIL_STEPS=1 (buildall): a "[n/N]" line per unit, tools/cargo_steps.py; what cargo says of its
+    # progress comes a line at a time (sed -l), not when the build has ended
+    steps="$(python3 -I "$rust/tools/cargo_steps.py" --count "${cargo[@]}")"
+    RUSTFLAGS="${RUSTFLAGS:-}$flags" cargo "${cargo[@]}" 2> >(quiet_patches) | python3 -I "$rust/tools/cargo_steps.py" --filter "$messages" "$steps"
     [ -f "$target/$triple/$profile/$pkg" ] || die "$target/$triple/$profile/$pkg was not written"
     built+=("$target/$triple/$profile/$pkg")
     stage="$target/$triple/$profile/$pkg.macos"

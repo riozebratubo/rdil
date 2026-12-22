@@ -21,6 +21,10 @@ import threading
 import xml.etree.ElementTree as ET
 import zipfile
 
+# (run with -I, which leaves this script's folder out of the path)
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import cargo_steps  # noqa: E402  tools/cargo_steps.py
+
 ANDNS = 'http://schemas.android.com/apk/res/android'
 TOOLSNS = 'http://schemas.android.com/tools'
 ET.register_namespace('android', ANDNS)
@@ -159,11 +163,21 @@ def build_lane(tools, o, abi):
     cargo += outside
     if o.clean:
         subprocess.run(['cargo', 'clean', '-p', o.package, '--target-dir', target_dir, '--target', rust] + outside, cwd=o.root, capture_output=True)
+    # RDIL_STEPS=1 (buildall): a "[n/N]" line per unit, tools/cargo_steps.py
+    steps = cargo_steps.Steps(cargo_steps.count(cargo[1:], cwd=o.root, env=env))
     done = subprocess.Popen(cargo, cwd=o.root, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
     # the JSON read on a thread while what cargo says is shown, less what -Zbuild-std says of
     # the config's patches (none of them is the standard library's)
     got = []
-    reader = threading.Thread(target=lambda: got.append(done.stdout.read()))
+
+    def read_json():
+        lines = []
+        for line in done.stdout:
+            lines.append(line)
+            steps.line(line)
+        got.append(''.join(lines))
+
+    reader = threading.Thread(target=read_json)
     reader.start()
     for line in done.stderr:
         if not (outside and PATCH_NOISE.search(line)):
