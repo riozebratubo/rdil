@@ -1,0 +1,85 @@
+// A SwipeDelegate inside an open Drawer, found while building
+// samples/calculatortheme (2026-10-06): a sideways swipe on the history row
+// did not move it, and a short one shut the drawer instead. Held by
+// drawer_swipe_dtest.cpp; a row outside any drawer is the control.
+
+// A list row that says where it is swiped to.
+ProbeRow : SwipeDelegate {
+    readonly property real pos: swipe.position
+}
+
+DrawerSwipeProbe : Item {
+    id: root
+    width: 420
+    height: 900
+
+    // What opens the drawer with a tap, as the calculator's tool bar does.
+    ToolButton {
+        id: opener
+        x: 0
+        y: 0
+        text: "open"
+        onClicked: { dr.open() }
+    }
+
+    // The control: a row on the screen itself.
+    SwipeDelegate {
+        id: outside
+        x: 0
+        y: 700
+        width: 300
+        text: "outside"
+        swipe.right: Rectangle { color: "#c00000" }
+    }
+    readonly property real outsidePos: outside.swipe.position
+
+    Drawer {
+        id: dr
+        edge: "left"
+        drawerWidth: 320
+
+        VerticalLayout {
+            width: fill
+            height: fill
+
+            Label { text: "title" }
+
+            SwipeDelegate {
+                id: inDrawer
+                width: fill
+                text: "in the drawer"
+                swipe.right: Rectangle { color: "#c00000" }
+            }
+
+            ListView {
+                id: list
+                width: fill
+                stretch: 1
+                clip: true
+                model: 3
+                delegate: ProbeRow {
+                    width: ListView.view.width
+                    text: "row " + index
+                    swipe.right: Rectangle { color: "#c00000" }
+                    onClicked: { root.rowClicks += 1 }
+                    // Row 1 reports where it is swiped to.
+                    onPosChanged: { if (index == 1) root.listRow1Pos = pos }
+                }
+            }
+        }
+    }
+    // A closed Dialog declared after the drawer, as the calculator's settings is.
+    Dialog {
+        id: laterRow
+        title: "later"
+        standardButtons: Dialog.Close
+        Label { text: "closed" }
+    }
+
+    function drOpen() { dr.open() }
+    readonly property real drPos: dr.position
+    readonly property real inDrawerPos: inDrawer.swipe.position
+    property int rowClicks: 0
+    readonly property real listH: list.height
+    property real listRow1Pos: 0
+}

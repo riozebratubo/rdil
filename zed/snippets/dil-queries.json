@@ -1,0 +1,22 @@
+{
+  "database": {
+    "prefix": "database",
+    "body": ["Database {", "\tid: ${1:db}", "", "\tMigration {", "\t\tversion: 1", "\t\tsql: \"CREATE TABLE ${2:t}(", "\t\t\t\tid INTEGER PRIMARY KEY,", "\t\t\t\t${3:name} TEXT NOT NULL)\"", "\t}", "}"],
+    "description": "a database with its first migration"
+  },
+  "migration": {
+    "prefix": "migration",
+    "body": ["Migration {", "\tversion: ${1:2}", "\tsql: \"${2}\"", "}"],
+    "description": "a migration"
+  },
+  "query": {
+    "prefix": "query",
+    "body": ["${1:Name} {", "\tquery: \"${2:SELECT * FROM t}\"", "\treturns: ${3:list}", "}"],
+    "description": "a query"
+  },
+  "group": {
+    "prefix": "group",
+    "body": ["${1:Group} {", "\ttable: \"${2:t}\"", "", "\t$0", "}"],
+    "description": "a group of queries over one table"
+  }
+}

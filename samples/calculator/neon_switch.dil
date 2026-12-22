@@ -1,0 +1,82 @@
+// samples/calculator: a settings row with a switch drawn in the app's own
+// light -- the knob springs across (SpringAnimation in a Behavior), the track
+// fades between colours (ColorAnimation), and the whole row dims when its
+// setting is overruled by "Reduce motion".
+
+import "fonts.dil"
+
+NeonSwitch : Item {
+    id: row
+
+    property string title: ""
+    property string detail: ""
+    property bool   checked: false
+    property bool   live: true            // false: shown, but overruled
+    property color  accent: "#22e3ff"
+
+    signal toggled()
+
+    property real knob: checked ? 1 : 0
+    Behavior on knob { SpringAnimation { spring: 5; damping: 0.32; epsilon: 0.002 } }
+
+    property color track: checked ? Dil.alpha(accent, 0.55) : "#ffffff1a"
+    Behavior on track { ColorAnimation { duration: 220 } }
+
+    // From the text scale, not the words: their wrapping depends on the width
+    // layout gives, so measuring them here would be a layout cycle. The
+    // detail line is allowed a second line at the larger sizes.
+    implicitHeight: 18 + Fonts.k * (24 + (row.detail == "" ? 0 : (Fonts.k > 1.3 ? 34 : 18)))
+    opacity: live ? 1 : 0.4
+    animate opacity { duration: 200ms }
+
+    Column {
+        id: words
+        anchors.left: parent.left
+        anchors.right: rail.left
+        anchors.rightMargin: 12
+        anchors.verticalCenter: parent.verticalCenter
+        spacing: 2
+        Text { text: row.title; color: "#f4f6ff"; font.pixelSize: 17 * Fonts.k; font.weight: 500 }
+        Text {
+            width: parent.width
+            text: row.detail
+            color: "#a9a6c9"
+            font.pixelSize: 13 * Fonts.k
+            wrapMode: Text.Wrap
+            visible: row.detail != ""
+        }
+    }
+
+    Rectangle {
+        id: rail
+        anchors.right: parent.right
+        anchors.verticalCenter: parent.verticalCenter
+        width: 52
+        height: 30
+        radius: 15
+        color: row.track
+        border.width: 1
+        borderColor: row.checked ? row.accent : "#ffffff30"
+
+        Rectangle {
+            x: 3 + row.knob * (rail.width - width - 6)
+            anchors.verticalCenter: parent.verticalCenter
+            width: 24
+            height: 24
+            radius: 12
+            color: row.checked ? "#ffffff" : "#c9c6e8"
+            scale: 1 + 0.12 * Math.sin(row.knob * 3.14159)
+            layer.enabled: row.checked
+            layer.effect: Layer.Shadow
+            layer.radius: 8
+            layer.offsetX: 0
+            layer.offsetY: 0
+            layer.color: row.accent
+        }
+    }
+
+    MouseArea {
+        anchors.fill: parent
+        onClicked: row.toggled()
+    }
+}

@@ -1,0 +1,716 @@
+// Dialog: a Popup that asks something, with a title over what
+// it holds and the buttons under it.
+//
+//     Dialog {
+//         id: ask
+//         title: "Delete this?"
+//         standardButtons: Dialog.Ok | Dialog.Cancel
+//         onAccepted: { remove(file) }
+//         Label { text: "It cannot be brought back." }
+//     }
+//     Button { text: "Delete"; onClicked: { ask.open() } }
+//
+// `standardButtons` is laid out as the platform it
+// runs on: on Android, iOS and the Mac, Help, Reset and Apply at the left end,
+// then the dismissive buttons, then the affirmative ones at the right ("Cancel
+// OK"); on Windows and Linux the affirmative ones first ("OK Cancel"), as
+// WinLayout and KdeLayout have them. Each button's text is English (`OK`,
+// `Cancel`, `Save`...) unless the app gives the property for it (`okText`,
+// `cancelText`, `saveText`...) another; only the buttons asked for are made.
+// `standardButton(Dialog.Save).enabled = ...` is `disabledButtons: valid ?
+// 0 : Dialog.Save` here, a flag set of the buttons to grey out. `acceptText` and
+// `rejectText` are DIL's older way and stay: two more buttons after the standard
+// ones, in the platform's order too, either written as "" left out.
+//
+// `accept()` and `reject()` close it and say `accepted` or `rejected`; Back, Escape
+// and a press outside reject it. The roles
+// are the usual ones: Ok, Save, Open, Yes and their kin accept; Cancel, Close, No and Abort
+// reject; Discard says `discarded` and closes; Apply, Reset and Help say
+// `applied`, `reset` and `helpRequested` and leave it open.
+//
+// `closePolicy` and its `Popup.` constants are the Popup's.
+
+import "popup.dil"
+
+native {
+#include "dil/runtime/dil_popup.h"
+#include "dil/runtime/dil_focus.h"
+#include "dil/runtime/dil_screen.h"
+#include "dil/runtime/dil_mnemonic.h"
+#include "dil/runtime/dil_keycodes.h"
+#include <cstring>
+
+// The button layouts, as the flags of
+// each end, left to right. Android's (and the Mac's and iOS's, which agree on
+// what DIL draws): Help, Reset, RestoreDefaults, Apply | Cancel, Close, Abort,
+// No, NoToAll, Discard, Ok, Save, SaveAll, Open, Retry, Ignore, Yes, YesToAll.
+// Windows' WinLayout: Reset, RestoreDefaults | Yes, YesToAll, Ok, Save,
+// SaveAll, Open, Retry, Ignore, Discard, No, NoToAll, Cancel, Close, Abort,
+// Apply, Help. Linux's KdeLayout: Help, Reset, RestoreDefaults | Yes,
+// YesToAll, Ok, Save, SaveAll, Open, Retry, Ignore, Apply, Discard, No,
+// NoToAll, Cancel, Close, Abort.
+inline int dil_dialog_kind()
+{
+    const char* os_ = dil::platform::os_name();
+    return std::strcmp(os_, "windows") == 0 ? 1 : std::strcmp(os_, "linux") == 0 ? 2 : 0;
+}
+inline const int* dil_dialog_order(bool left, int& n)
+{
+    static const int kLeft[3][4] = { { 0x1000000, 0x4000000, 0x8000000, 0x2000000 },
+                                     { 0x4000000, 0x8000000 },
+                                     { 0x1000000, 0x4000000, 0x8000000 } };
+    static const int kLeftN[3] = { 4, 2, 3 };
+    static const int kRight[3][16] = {
+        { 0x400000, 0x200000, 0x40000, 0x10000, 0x20000, 0x800000, 0x400, 0x800, 0x1000, 0x2000,
+          0x80000, 0x100000, 0x4000, 0x8000 },
+        { 0x4000, 0x8000, 0x400, 0x800, 0x1000, 0x2000, 0x80000, 0x100000, 0x800000, 0x10000,
+          0x20000, 0x400000, 0x200000, 0x40000, 0x2000000, 0x1000000 },
+        { 0x4000, 0x8000, 0x400, 0x800, 0x1000, 0x2000, 0x80000, 0x100000, 0x2000000, 0x800000,
+          0x10000, 0x20000, 0x400000, 0x200000, 0x40000 } };
+    static const int kRightN[3] = { 14, 16, 15 };
+    const int k_ = dil_dialog_kind();
+    n = left ? kLeftN[k_] : kRightN[k_];
+    return left ? kLeft[k_] : kRight[k_];
+}
+}
+
+Dialog : ControlBase {
+    id: control
+
+    // How it comes and goes: DIL's form of `enter` and `exit`
+    // transitions (Popup::enter_ms in dil_popup.h) -- in ms, 0 at once, and
+    // the scale it grows from as it opens. Each style's are its Theme's.
+    property real enterDuration: Theme.popupEnterDuration
+    property real exitDuration: Theme.popupExitDuration
+    property real enterScale: Theme.popupEnterScale
+    overlay: true
+
+    // Numbered, so a flag set means the same here as there.
+    enum StandardButton {
+        NoButton        = 0
+        Ok              = 0x400
+        Save            = 0x800
+        SaveAll         = 0x1000
+        Open            = 0x2000
+        Yes             = 0x4000
+        YesToAll        = 0x8000
+        No              = 0x10000
+        NoToAll         = 0x20000
+        Abort           = 0x40000
+        Retry           = 0x80000
+        Ignore          = 0x100000
+        Close           = 0x200000
+        Cancel          = 0x400000
+        Discard         = 0x800000
+        Help            = 0x1000000
+        Apply           = 0x2000000
+        Reset           = 0x4000000
+        RestoreDefaults = 0x8000000
+    }
+
+    // What is written inside goes between the title and the buttons.
+    default property alias content: column.children
+
+    property string title: ""
+    property string acceptText: ""
+    property string rejectText: ""
+
+    property int standardButtons: Dialog.NoButton
+    // The standard buttons to grey out, as a flag set: 
+    // `standardButton(b).enabled = false`.
+    property int disabledButtons: Dialog.NoButton
+    // Shift+Enter answers as Enter does: the button with the keyboard, else the
+    // default one (an app's delete asked by Shift+Delete, the Shift still down).
+    // Off by default, as a dialog takes Enter only without modifiers.
+    property bool dil_shiftEnter: false
+
+    // The usual English texts, through dTr:
+    // an app whose catalog translates "Cancel" has every dialog's Cancel
+    // translated, with no okText/cancelText written per dialog.
+    property string okText: dTr("OK")
+    property string saveText: dTr("Save")
+    property string saveAllText: dTr("Save All")
+    property string openText: dTr("Open")
+    property string yesText: dTr("Yes")
+    property string yesToAllText: dTr("Yes to All")
+    property string noText: dTr("No")
+    property string noToAllText: dTr("No to All")
+    property string abortText: dTr("Abort")
+    property string retryText: dTr("Retry")
+    property string ignoreText: dTr("Ignore")
+    property string closeText: dTr("Close")
+    property string cancelText: dTr("Cancel")
+    property string discardText: dTr("Discard")
+    property string helpText: dTr("Help")
+    property string applyText: dTr("Apply")
+    property string resetText: dTr("Reset")
+    property string restoreDefaultsText: dTr("Restore Defaults")
+
+    property bool modal: Theme.dialogModal
+    property bool dim: control.modal
+    property int  closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+    property bool closeOnPressOutside: true
+    property bool closeOnEscape: true
+
+    // Round the content, and the room the title and the buttons keep to
+    // themselves: a Dialog has 24 on all sides of its content but 16 at the top,
+    // its title 24 on three, and its buttons 8 at their ends.
+    // (ControlBase's family: the top is the style's own while the vertical
+    // pair is the style's `padding`, and follows it once that is written.)
+    padding: Theme.dialogPadding
+    topPadding: control.verticalPadding != Theme.dialogPadding ? control.verticalPadding : Theme.dialogTopPadding
+    property real headerPadding: Theme.dialogHeaderPadding
+    property real footerPadding: Theme.dialogFooterPadding
+    spacing: Theme.spacing
+    property real margin: Theme.popupMargin
+    property color color: Theme.popupColor
+    // How far it is raised, which is how big a shadow Material style gives it.
+    property real Material.elevation: Theme.dialogElevation
+    property real cornerRadius: Theme.dialogRadius
+    property real scrimOpacity: Theme.scrimOpacity
+    property color scrimColor: Theme.scrim
+
+    // x and y: where it opens, in dp from the element it is written in.
+    // dilc gives them these names (an instance's own x and y would place its
+    // root, which nothing lays out); without them it opens centred.
+    property real dil_popupX: 0
+    property real dil_popupY: 0
+    property bool dil_placed: false
+
+    property bool opened: false
+
+    // How tall the title and the buttons are, as laid out. A dialog given
+    // a height of its own sizes its content from them -- it stretches the
+    // content between the two, and here a content that wants the room says so:
+    // `contentItem: ScrollView { height: dlg.height - dlg.implicitHeaderHeight
+    // - dlg.implicitFooterHeight - dlg.topPadding - dlg.padding }` (the content
+    // sits inside the column's own top and bottom paddings).
+    readonly property real implicitHeaderHeight: headerHolder.height
+    readonly property real implicitFooterHeight: footerHolder.height
+
+    callback accepted()
+    callback rejected()
+    callback applied()
+    callback discarded()
+    callback reset()
+    callback helpRequested()
+    callback aboutToShow()
+    callback aboutToHide()
+    // Which standard button was pressed, as its flag, before what its role
+    // does: what MessageDialog's buttonClicked(button, role) is made from.
+    callback standardButtonClicked(int button)
+
+    // opened() and closed(): `onOpened` and `onClosed` on an instance.
+    callback opened()
+    callback closed()
+    onOpenedChanged: {
+        if control.opened {
+            control.opened()
+        } else {
+            control.dil_altHeld = false   // Alt let go in another window
+            control.closed()
+        }
+    }
+
+    // How many standard buttons are at the left end and how many at the right.
+    readonly property int leftButtons: control.countStandard(true)
+    readonly property int rightButtons: control.countStandard(false)
+    readonly property bool hasButtons: control.leftButtons + control.rightButtons > 0 ||
+                                       control.acceptText != "" || control.rejectText != ""
+
+    width: fill
+    height: content
+
+    slot background: backgroundHolder
+    slot header: headerHolder
+    slot footer: footerHolder
+    slot contentItem: column
+
+    StackLayout {
+        id: backgroundHolder
+        anchors.fill: parent
+        clip: false
+        PopupBackground {
+            fill: control.color
+            cornerRadius: control.cornerRadius
+            elevation: control.Material_elevation
+        }
+    }
+
+    // The title, what the dialog holds, and the buttons, one under the other.
+    VerticalLayout {
+        id: box
+        width: fill
+        spacing: 0
+        clip: false
+
+        StackLayout {
+            id: headerHolder
+            width: fill
+            height: content
+            clip: false
+            Label {
+                text: control.title
+                fontSize: Theme.dialogTitleFontSize
+                color: Theme.onSurface
+                visible: control.title != ""
+                width: fill
+                // Cut with an ellipsis at the card's edge, as Material
+                // Dialog header is (elide: Label.ElideRight): a Text with
+                // neither elide nor wrap is painted at its natural width,
+                // however long the title.
+                elide: "ElideRight"
+                leftPadding: control.headerPadding
+                rightPadding: control.headerPadding
+                topPadding: control.headerPadding
+                bottomPadding: Theme.dialogHeaderGap
+            }
+        }
+
+        VerticalLayout {
+            width: fill
+            leftPadding: control.leftPadding
+            rightPadding: control.rightPadding
+            topPadding: control.topPadding
+            bottomPadding: control.bottomPadding
+            clip: false
+            spacing: 0
+
+            // contentItem: a plain Item filling the padding. Its children
+            // say where they go -- x, y, anchors -- and one child alone sizes it.
+            Item {
+                id: column
+                width: fill
+                height: fill
+                Layout.fillHeight: true
+            }
+        }
+
+        // The buttons, at the right-hand end as every toolkit puts them, and
+        // gone when none is asked for.
+        HorizontalLayout {
+            id: footerHolder
+            width: fill
+            height: content
+            minHeight: control.hasButtons ? Theme.dialogFooterHeight : 0
+            spacing: Theme.spacing
+            leftPadding: control.footerPadding
+            rightPadding: control.footerPadding
+            // Under the buttons, the padding the content leaves to them; the
+            // buttons of a dialog have their own row instead. Only with
+            // buttons in it: The footer is a DialogButtonBox that is hidden
+            // while it holds none, and a hidden footer takes no room -- an
+            // empty row that kept this padding gave a buttonless dialog the
+            // content's bottom padding twice.
+            bottomPadding: control.hasButtons && Theme.dialogFooterHeight <= 0 ? control.bottomPadding : 0
+            clip: false
+
+            for i in 0..control.leftButtons {
+                Button {
+                    text: control.standardText(control.standardAt(true, i))
+                    flat: true
+                    alignment: "center"
+                    Material.foreground: Theme.dialogButtonColor
+                    enabled: (control.disabledButtons & control.standardAt(true, i)) == 0
+                    onClicked: { control.clickStandard(control.standardAt(true, i)) }
+                    dil_showMnemonic: control.dil_altHeld
+                    // The button the keyboard starts on (dil_takeDefault).
+                    readonly property bool dil_isDefault: control.acceptText == ""
+                        && control.standardAt(true, i) == control.dil_defaultFlag()
+                    readonly property int dil_focusTick: control.dil_defaultTick
+                    onDil_focusTickChanged: { if dil_isDefault { forceActiveFocus() } }
+                }
+            }
+
+            Item { stretch: 1 }
+
+            for i in 0..control.rightButtons {
+                Button {
+                    text: control.standardText(control.standardAt(false, i))
+                    flat: true
+                    alignment: "center"
+                    Material.foreground: Theme.dialogButtonColor
+                    enabled: (control.disabledButtons & control.standardAt(false, i)) == 0
+                    onClicked: { control.clickStandard(control.standardAt(false, i)) }
+                    dil_showMnemonic: control.dil_altHeld
+                    // The button the keyboard starts on (dil_takeDefault).
+                    readonly property bool dil_isDefault: control.acceptText == ""
+                        && control.standardAt(false, i) == control.dil_defaultFlag()
+                    readonly property int dil_focusTick: control.dil_defaultTick
+                    onDil_focusTickChanged: { if dil_isDefault { forceActiveFocus() } }
+                }
+            }
+
+            // rejectText's then acceptText's -- swapped where the platform
+            // puts the affirmative first (dil_acceptFirst).
+            Button {
+                readonly property bool yes: control.dil_acceptFirst
+                text: yes ? control.acceptText : control.rejectText
+                flat: true
+                alignment: "center"
+                Material.foreground: Theme.dialogButtonColor
+                visible: text != ""
+                onClicked: { if yes { control.accept() } else { control.reject() } }
+                dil_showMnemonic: control.dil_altHeld
+                readonly property bool dil_isDefault: yes && control.acceptText != ""
+                readonly property int dil_focusTick: control.dil_defaultTick
+                onDil_focusTickChanged: { if dil_isDefault { forceActiveFocus() } }
+            }
+            Button {
+                readonly property bool yes: !control.dil_acceptFirst
+                text: yes ? control.acceptText : control.rejectText
+                flat: true
+                alignment: "center"
+                Material.foreground: Theme.dialogButtonColor
+                visible: text != ""
+                onClicked: { if yes { control.accept() } else { control.reject() } }
+                dil_showMnemonic: control.dil_altHeld
+                readonly property bool dil_isDefault: yes && control.acceptText != ""
+                readonly property int dil_focusTick: control.dil_defaultTick
+                onDil_focusTickChanged: { if dil_isDefault { forceActiveFocus() } }
+            }
+        }
+    }
+
+    // ---- the keyboard (2026-11-16) ------------------------------------------
+    //
+    // As Windows' dialogs: the accepting button has the keyboard as the dialog
+    // opens (on a desktop, unless something in it asked for the focus -- a
+    // field with focus: true); Enter presses the button that has it, or the
+    // accepting one from anywhere else (a field); Left/Right and Up/Down walk
+    // the buttons, round and round; a button's mnemonic ("&Delete") is pressed
+    // by Alt+D, or by D alone when no field takes the letter, and is underlined
+    // while Alt is held. Escape still rejects (the popup's own close_on_escape).
+    // A phone shows nothing new: no focus on open, and its keyboard (when one is
+    // plugged in) gets the same keys.
+    property bool dil_altHeld: false
+    property int  dil_defaultTick: 0
+
+    // Alt let go where the dialog does not hear it -- Alt+Tab to another app,
+    // and back by a click -- left the underlines up (review 2026-11-20): they
+    // go when the app loses the foreground, and at the next key that comes
+    // without Alt held (Keys.onPressed).
+    readonly property bool dil_appActive: Dil.application.active
+    onDil_appActiveChanged: { control.dil_altHeld = false }
+
+    // The accepting standard button's flag, the first in the order shown; 0
+    // for none (then acceptText's button, when there is one, is the default).
+    function dil_defaultFlag() -> int {
+        for i in 0..control.rightButtons {
+            let f = control.standardAt(false, i)
+            if control.dil_accepting(f) { return f }
+        }
+        for j in 0..control.leftButtons {
+            let g = control.standardAt(true, j)
+            if control.dil_accepting(g) { return g }
+        }
+        return 0
+    }
+    function dil_accepting(flag: int) -> bool {
+        return flag == Dialog.Ok || flag == Dialog.Save || flag == Dialog.SaveAll || flag == Dialog.Open ||
+               flag == Dialog.Yes || flag == Dialog.YesToAll || flag == Dialog.Retry || flag == Dialog.Ignore
+    }
+    // Enter from outside the buttons: what the accepting button does.
+    function dil_pressDefault() {
+        if control.acceptText != "" {
+            control.accept()
+            return
+        }
+        let f = control.dil_defaultFlag()
+        if f != 0 && (control.disabledButtons & f) == 0 { control.clickStandard(f) }
+    }
+    // A mnemonic: the button whose label marks `key`, pressed. Whether one did.
+    // A key with no code (text an input method typed, a character past ASCII)
+    // is no mnemonic, and a label without one has key 0: compared as equals,
+    // every typed character pressed the first button -- "z" typed into a
+    // dialog accepted it (review 2026-11-17, Ctl1113).
+    function dil_pressMnemonic(key: int) -> bool {
+        if key == 0 { return false }
+        if control.acceptText != "" && control.dil_mnemonicKey(control.acceptText) == key {
+            control.accept()
+            return true
+        }
+        if control.rejectText != "" && control.dil_mnemonicKey(control.rejectText) == key {
+            control.reject()
+            return true
+        }
+        for i in 0..control.rightButtons {
+            let f = control.standardAt(false, i)
+            if (control.disabledButtons & f) == 0 && control.dil_mnemonicKey(control.standardText(f)) == key {
+                control.clickStandard(f)
+                return true
+            }
+        }
+        for j in 0..control.leftButtons {
+            let g = control.standardAt(true, j)
+            if (control.disabledButtons & g) == 0 && control.dil_mnemonicKey(control.standardText(g)) == key {
+                control.clickStandard(g)
+                return true
+            }
+        }
+        return false
+    }
+    // Mnemonics are Windows' and Linux's (and a phone's hardware keyboard's):
+    // not the Mac's or iOS's, which have none and Option+letter types.
+    function dil_mnemonicKey(t: string) -> int reads() native {
+        const char* os_ = dil::platform::os_name();
+        if (std::strcmp(os_, "osx") == 0 || std::strcmp(os_, "ios") == 0)
+            return 0;
+        return dil::mnemonic::key(t);
+    }
+    function dil_desktop() -> bool reads() native { return dil::platform::is_desktop(); }
+
+    // Which button has the keyboard: 1 one of the buttons, 0 none of them.
+    function dil_onButton() -> bool native {
+        dil::Item* a_ = dil::focus::active(self.root());
+        for (dil::Item* p_ = a_; p_; p_ = p_->parent)
+            if (p_ == &footerHolder)
+                return a_ != &footerHolder;
+        return false;
+    }
+    // The keyboard is on a button, or on the dialog itself (nothing in it took
+    // it): where the arrows walk the buttons. Not from a field, whose Up and
+    // Down would otherwise jump to them.
+    function dil_onButtons() -> bool native {
+        dil::Item* a_ = dil::focus::active(self.root());
+        if (!a_ || a_ == &self.root())
+            return true;
+        for (dil::Item* p_ = a_; p_; p_ = p_->parent)
+            if (p_ == &footerHolder)
+                return true;
+        return false;
+    }
+    // The button row is laid out right to left (review 2026-11-25 #7: Right
+    // went to the button on the left).
+    function dil_buttonsMirrored() -> bool native { return footerHolder.mirrored(); }
+    // The keyboard to the next (or the last) button, round and round.
+    function dil_stepButton(forward: bool) native {
+        dil::Item* a_ = dil::focus::active(self.root());
+        dil::Item* n_ = dil::focus::next_in_chain(footerHolder, a_, forward);
+        if (n_)
+            n_->force_active_focus();
+    }
+    // Enter on the button that has the keyboard: pressed as Space presses it.
+    function dil_pressFocused() native {
+        dil::Item* a_ = dil::focus::active(self.root());
+        if (a_)
+            dil::focus::offer_key(c, *a_, *a_, dil::keys::Key_Space);
+    }
+
+    Keys.onPressed: {
+        if key == Dil.Key_Alt {
+            control.dil_altHeld = true
+            return
+        }
+        if (modifiers & Dil.AltModifier) == 0 {
+            control.dil_altHeld = false
+        }
+        let plain = modifiers == Dil.NoModifier || modifiers == Dil.KeypadModifier
+                    || (control.dil_shiftEnter && (modifiers == Dil.ShiftModifier || modifiers == Dil.ShiftModifier + Dil.KeypadModifier))
+        if (key == Dil.Key_Return || key == Dil.Key_Enter) && plain {
+            if control.dil_onButton() {
+                control.dil_pressFocused()
+            } else {
+                control.dil_pressDefault()
+            }
+            accepted = true
+        } else if (key == Dil.Key_Right || key == Dil.Key_Left) && modifiers == Dil.NoModifier && control.dil_onButtons() {
+            // The way the key points: right to left the row runs the other way.
+            control.dil_stepButton((key == Dil.Key_Right) != control.dil_buttonsMirrored())
+            accepted = true
+        } else if (key == Dil.Key_Down || key == Dil.Key_Up) && modifiers == Dil.NoModifier && control.dil_onButtons() {
+            control.dil_stepButton(key == Dil.Key_Down)
+            accepted = true
+        } else if modifiers == Dil.AltModifier || modifiers == Dil.NoModifier || modifiers == Dil.ShiftModifier {
+            // A field that took the letter never passes it on: only then is a
+            // plain letter a mnemonic.
+            if control.dil_pressMnemonic(key) { accepted = true }
+        }
+    }
+    Keys.onReleased: {
+        if key == Dil.Key_Alt { control.dil_altHeld = false }
+    }
+
+    // Up when it is asked to be, and gone when it is; aboutToShow and
+    // aboutToHide come before.
+    function open() {
+        if !control.opened {
+            aboutToShow()
+        }
+        control.present()
+    }
+
+    function close() {
+        if control.opened {
+            aboutToHide()
+        }
+        control.dismiss()
+    }
+
+    // The dim follows live: a dark/light flip (material2's dim colour differs), or
+    // a new scrimColor, scrimOpacity, dim or modal, shows while it is up.
+    // present() only read them as it opened (review 2026-11-24).
+    onScrimColorChanged: { control.dil_rescrim() }
+    onScrimOpacityChanged: { control.dil_rescrim() }
+    onDimChanged: { control.dil_rescrim() }
+    onModalChanged: { control.dil_rescrim() }
+    function dil_rescrim() native {
+        if (!self.opened())
+            return;
+        dil::Popup& p_ = dil::popup_for(&self);
+        p_.modal = self.modal();
+        p_.scrim = dil::scrim_color(self.scrimColor(), self.scrimOpacity(), self.dim());
+        dil::want_next_frame();
+    }
+
+    function present() native {
+        dil::Popup& p_ = dil::popup_for(&self);
+        p_.content = &self.root();
+        p_.enter_ms    = (float)self.enterDuration();
+        p_.exit_ms     = (float)self.exitDuration();
+        p_.enter_scale = (float)self.enterScale();
+        column.popup_content = true;
+        p_.anchor  = nullptr;
+        p_.origin  = self.dil_overlay_parent_;
+        p_.place   = dil::Popup::Place::Center;
+        // On a phone it fills the screen's width less its margins; on a
+        // desktop it is as wide as what it holds, up to the window.
+        // (A preview showing a phone shows the phone's.)
+        p_.natural_width = dil::platform::is_desktop();
+        if (self.dil_placed())
+        {
+            // From the element it is written in, or the screen's corner.
+            const dil::Item* at_ = self.dil_overlay_parent_;
+            const float s_ = c.scale > 0.0f ? c.scale : 1.0f;
+            p_.place = dil::Popup::Place::Point;
+            p_.x = (at_ ? (at_->frame.x - c.bounds.x) / s_ : 0.0f) + (float)self.dil_popupX();
+            p_.y = (at_ ? (at_->frame.y - c.bounds.y) / s_ : 0.0f) + (float)self.dil_popupY();
+        }
+        p_.margin  = (float)self.margin();
+        p_.modal   = self.modal();
+        p_.scrim   = dil::scrim_color(self.scrimColor(), self.scrimOpacity(), self.dim());
+        p_.dismiss_on_press = self.closeOnPressOutside() && (self.closePolicy() & 15) != 0;
+        p_.close_on_escape  = self.closeOnEscape() && (self.closePolicy() & 16) != 0;
+        // A press outside, or Back: it is going, and says so before it does
+        // -- and it is rejected, as a rejected Dialog
+        // closed that way (a plain Popup is only closed). The same order as
+        // reject(): closed, then rejected, then closed() from the watcher.
+        p_.on_dismiss = +[](void* s_) {
+            auto* d_ = static_cast<decltype(&self)>(s_);
+            d_->emit_aboutToHide();
+            d_->set_opened(false);
+            d_->emit_rejected();
+        };
+        p_.ctx = &self;
+        p_.open();
+        self.set_opened(true);
+        // The keyboard is the dialog's while it is up, as a Dialog's (focus:
+        // true) takes it: Tab walked the page behind a modal dialog -- never
+        // its own buttons -- Space clicked what was there and typing went
+        // into a field under it (review 2026-11-13c). Not from something in
+        // it that asked for the focus itself (a field with focus: true).
+        // A button that kept the keyboard from the last time it was open is
+        // no field asking for it: it starts again from the accepting button.
+        dil::Item* had_ = dil::focus::active(self.root());
+        for (dil::Item* up_ = had_; up_; up_ = up_->parent)
+            if (up_ == &footerHolder)
+            {
+                had_ = nullptr;
+                break;
+            }
+        if (!had_)
+        {
+            self.root().force_active_focus();
+            // ...and on Windows and Linux, onto the accepting button
+            // (dil_isDefault), as their dialogs open; a phone and the Mac show
+            // no focus until the keyboard is used.
+            if (dil::platform::is_desktop() && dil_dialog_kind() != 0)
+                self.set_dil_defaultTick(self.dil_defaultTick() + 1);
+        }
+    }
+
+    function dismiss() native {
+        dil::popup_for(&self).close();
+        self.set_opened(false);
+    }
+
+    // The platform's button order (dil_dialog_order above); `left` picks the end.
+    function countStandard(left: bool) -> int reads(standardButtons) native {
+        int k_ = 0;
+        const int* f_ = dil_dialog_order(left, k_);
+        int n_ = 0;
+        for (int i_ = 0; i_ < k_; ++i_)
+            n_ += (self.standardButtons() & f_[i_]) != 0;
+        return n_;
+    }
+
+    // The n-th standard button at one end, as its flag.
+    function standardAt(left: bool, n: int) -> int reads(standardButtons) native {
+        int k_ = 0;
+        const int* f_ = dil_dialog_order(left, k_);
+        int seen_ = 0;
+        for (int i_ = 0; i_ < k_; ++i_)
+            if ((self.standardButtons() & f_[i_]) != 0 && seen_++ == n)
+                return f_[i_];
+        return 0;
+    }
+
+    // Windows and Linux put the affirmative button first: acceptText's
+    // button before rejectText's there, as the standard ones go.
+    readonly property bool dil_acceptFirst: control.dil_kindAcceptFirst()
+    function dil_kindAcceptFirst() -> bool reads() native { return dil_dialog_kind() != 0; }
+
+    function standardText(flag: int) -> string {
+        if flag == Dialog.Ok { return control.okText }
+        if flag == Dialog.Save { return control.saveText }
+        if flag == Dialog.SaveAll { return control.saveAllText }
+        if flag == Dialog.Open { return control.openText }
+        if flag == Dialog.Yes { return control.yesText }
+        if flag == Dialog.YesToAll { return control.yesToAllText }
+        if flag == Dialog.No { return control.noText }
+        if flag == Dialog.NoToAll { return control.noToAllText }
+        if flag == Dialog.Abort { return control.abortText }
+        if flag == Dialog.Retry { return control.retryText }
+        if flag == Dialog.Ignore { return control.ignoreText }
+        if flag == Dialog.Close { return control.closeText }
+        if flag == Dialog.Cancel { return control.cancelText }
+        if flag == Dialog.Discard { return control.discardText }
+        if flag == Dialog.Help { return control.helpText }
+        if flag == Dialog.Apply { return control.applyText }
+        if flag == Dialog.Reset { return control.resetText }
+        if flag == Dialog.RestoreDefaults { return control.restoreDefaultsText }
+        return ""
+    }
+
+    // What pressing a standard button does, by its role.
+    function clickStandard(flag: int) {
+        standardButtonClicked(flag)
+        if flag == Dialog.Cancel || flag == Dialog.Close || flag == Dialog.Abort ||
+           flag == Dialog.No || flag == Dialog.NoToAll {
+            reject()
+        } else if flag == Dialog.Discard {
+            close()
+            discarded()
+        } else if flag == Dialog.Apply {
+            applied()
+        } else if flag == Dialog.Reset || flag == Dialog.RestoreDefaults {
+            reset()
+        } else if flag == Dialog.Help {
+            helpRequested()
+        } else {
+            accept()
+        }
+    }
+
+    function accept() {
+        close()
+        accepted()
+    }
+
+    function reject() {
+        close()
+        rejected()
+    }
+
+    Component.onDestruction: native { dil::popup_drop(&self); }
+}

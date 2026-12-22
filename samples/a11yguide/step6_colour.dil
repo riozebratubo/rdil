@@ -1,0 +1,245 @@
+// Step 6 of docs/ACCESSIBILITY.md -- colour, contrast and motion.
+//
+//  - Every colour comes from the Theme: text is onSurface / onSurfaceVariant
+//    on surface, which the style keeps at a readable contrast in light and in
+//    dark. Step 1's #b0b0b0 artist line on white was 2.1:1; onSurfaceVariant
+//    on surface is about 9:1.
+//  - Dark follows the system (Theme.followSystemDark), and a switch overrides it.
+//  - No state is told by colour alone: the favourite star fills in, and the
+//    playing row says "Playing" in words, with an icon, as well as being tinted.
+//  - Motion is a setting: "Reduce motion" turns off every Behavior here.
+//    DIL has no system "reduce motion" flag to read (see the guide), so the
+//    app asks, and keeps the answer (persist property).
+
+import "player_button.dil"
+import "volume_bar.dil"
+
+Step6Colour : FocusScope {
+    id: root
+
+    property bool  playing:   false
+    property bool  favourite: false
+    property real  volume:    0.6
+    property int   track:     0
+
+    persist property bool reduceMotion: false
+
+    property list<string> titles:  ["Blue in Green", "So What", "Flamenco Sketches"]
+    property list<string> artists: ["Miles Davis", "Miles Davis", "Miles Davis"]
+
+    readonly property real titleSize: 18sp
+    readonly property real bodySize:  14sp
+    readonly property real target: 48
+
+    function previous() { track = (track + 2) % 3 }
+    function next()     { track = (track + 1) % 3 }
+
+    width: fill
+    height: fill
+
+    Shortcut { sequence: "Ctrl+P";     onActivated: { root.playing = !root.playing } }
+    Shortcut { sequence: "Ctrl+Left";  onActivated: { root.previous() } }
+    Shortcut { sequence: "Ctrl+Right"; onActivated: { root.next() } }
+    Shortcut { sequence: "Ctrl+D";     onActivated: { root.favourite = !root.favourite } }
+
+    Rectangle {
+        anchors.fill: parent
+        color: Theme.surface
+    }
+
+    ScrollView {
+        width: fill
+        height: fill
+
+        VerticalLayout {
+            width: fill
+            padding: 16
+            spacing: 12
+
+            // The cover breathes while playing -- unless motion is reduced,
+            // when it simply changes size.
+            Rectangle {
+                width: 120
+                height: 120
+                alignment: "start"          // a VerticalLayout stretches a child across unless told
+                radius: 8
+                color: Theme.primary
+                scale: root.playing ? 1.0 : 0.92
+                Behavior on scale {
+                    enabled: !root.reduceMotion
+                    NumberAnimation { duration: 300; easing.type: Easing.OutCubic }
+                }
+                Accessible.ignored: true
+            }
+
+            VerticalLayout {
+                width: fill
+                spacing: 2
+                Accessible.role: Accessible.StaticText
+                Accessible.name: dTr("%1, by %2").arg(root.titles[root.track]).arg(root.artists[root.track])
+                Text {
+                    width: fill
+                    text: root.titles[root.track]
+                    font.pixelSize: root.titleSize
+                    wrapMode: Text.Wrap
+                    color: Theme.onSurface
+                }
+                Text {
+                    width: fill
+                    text: root.artists[root.track]
+                    font.pixelSize: root.bodySize
+                    wrapMode: Text.Wrap
+                    color: Theme.onSurfaceVariant
+                }
+            }
+
+            FocusScope {
+                id: transport
+                width: row.width
+                height: row.height
+                activeFocusOnTab: true
+
+                Row {
+                    id: row
+                    spacing: 0
+
+                    PlayerButton {
+                        id: prevButton
+                        targetSize: root.target
+                        fill: Theme.surfaceContainerHighest
+                        ink: Theme.onSurface
+                        ring: Theme.primary
+                        iconSource: "icons/skip_prev.svg"
+                        label: dTr("Previous track")
+                        activeFocusOnTab: false
+                        KeyNavigation.right: playButton
+                        onActivated: { root.previous() }
+                    }
+                    PlayerButton {
+                        id: playButton
+                        focus: true
+                        targetSize: root.target
+                        fill: Theme.primary
+                        ink: Theme.onPrimary
+                        ring: Theme.primary
+                        iconSource: root.playing ? "icons/pause.svg" : "icons/play.svg"
+                        label: root.playing ? dTr("Pause") : dTr("Play")
+                        activeFocusOnTab: false
+                        KeyNavigation.left: prevButton
+                        KeyNavigation.right: nextButton
+                        onActivated: { root.playing = !root.playing }
+                    }
+                    PlayerButton {
+                        id: nextButton
+                        targetSize: root.target
+                        fill: Theme.surfaceContainerHighest
+                        ink: Theme.onSurface
+                        ring: Theme.primary
+                        iconSource: "icons/skip_next.svg"
+                        label: dTr("Next track")
+                        activeFocusOnTab: false
+                        KeyNavigation.left: playButton
+                        KeyNavigation.right: favButton
+                        onActivated: { root.next() }
+                    }
+                    PlayerButton {
+                        id: favButton
+                        targetSize: root.target
+                        fill: Theme.surfaceContainerHighest
+                        // The shape changes (outline -> filled), not only the colour.
+                        ink: root.favourite ? Theme.primary : Theme.onSurface
+                        ring: Theme.primary
+                        iconSource: root.favourite ? "icons/star_filled.svg" : "icons/star.svg"
+                        label: dTr("Favourite")
+                        checkable: true
+                        checked: root.favourite
+                        activeFocusOnTab: false
+                        KeyNavigation.left: nextButton
+                        onActivated: { root.favourite = !root.favourite }
+                    }
+                }
+            }
+
+            VolumeBar {
+                width: 200
+                alignment: "start"
+                height: root.target
+                value: root.volume
+                trackColor: Theme.surfaceContainerHighest
+                fillColor: Theme.primary
+                ring: Theme.primary
+                onMoved: { root.volume = level }
+            }
+
+            Text {
+                text: dTr("Up next")
+                font.pixelSize: root.bodySize
+                font.bold: true
+                color: Theme.onSurface
+                Accessible.role: Accessible.Header
+                Accessible.name: text
+            }
+
+            for t[i] in root.titles {
+                Rectangle {
+                    width: fill
+                    height: Math.max(root.target, rowLine.implicitHeight + 16)
+                    radius: 8
+                    color: i == root.track ? Theme.secondaryContainer : Theme.surface
+                    border.width: activeFocus ? 2 : 0
+                    border.color: Theme.primary
+
+                    activeFocusOnTab: true
+                    Accessible.role: Accessible.Button
+                    Accessible.name: dTr("%1, by %2").arg(t).arg(root.artists[i])
+                    Accessible.description: i == root.track ? dTr("Track %1 of %2, now playing").arg(i + 1).arg(root.titles.length)
+                                                            : dTr("Track %1 of %2").arg(i + 1).arg(root.titles.length)
+                    Keys.onReturnPressed: { root.track = i; root.playing = true }
+                    Keys.onSpacePressed:  { root.track = i; root.playing = true }
+
+                    Row {
+                        id: rowLine
+                        anchors.left: parent.left
+                        anchors.leftMargin: 12
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: 8
+
+                        Image {
+                            width: 18; height: 18
+                            anchors.verticalCenter: parent.verticalCenter
+                            source: "icons/play.svg"
+                            tint: Theme.onSecondaryContainer
+                            visible: i == root.track
+                        }
+                        Text {
+                            text: t
+                            font.pixelSize: root.bodySize
+                            color: i == root.track ? Theme.onSecondaryContainer : Theme.onSurface
+                        }
+                        Text {
+                            text: dTr("Playing")
+                            font.pixelSize: root.bodySize
+                            font.bold: true
+                            color: Theme.onSecondaryContainer
+                            visible: i == root.track
+                        }
+                    }
+                    MouseArea { anchors.fill: parent; onClicked: { root.track = i; root.playing = true } }
+                }
+            }
+
+            // The two settings this step adds, with the shipped Switch: it is
+            // already a switch, named by its text, to every screen reader.
+            Switch {
+                text: dTr("Dark theme")
+                checked: Theme.dark
+                onToggled: { Theme.dark = checked }
+            }
+            Switch {
+                text: dTr("Reduce motion")
+                checked: root.reduceMotion
+                onToggled: { root.reduceMotion = checked }
+            }
+        }
+    }
+}

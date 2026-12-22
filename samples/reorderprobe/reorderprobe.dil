@@ -1,0 +1,36 @@
+// Probe: a repeated block over a list<string> property whose items hold an
+// if/else-if chain, then the list reassigned in a new order (Settings' reorder
+// rows in an app do this). Do the pages still show their content?
+Reorderprobe : Item {
+    id: app
+
+    property list<string> order: ["a", "b", "c"]
+
+    function swap() {
+        var o: list<string> = []
+        o.append(app.order[1])
+        o.append(app.order[0])
+        o.append(app.order[2])
+        app.order = o
+    }
+
+    VerticalLayout {
+        anchors.fill: parent
+        Button { text: "swap"; onClicked: { app.swap() } }
+        SwipeView {
+            width: fill
+            stretch: 1
+            for id[i] in app.order {
+                Item {
+                                        if id == "a" {
+                        Rectangle { anchors.fill: parent; color: "#c00" }
+                    } else if id == "b" {
+                        Rectangle { anchors.fill: parent; color: "#0a0" }
+                    } else {
+                        Rectangle { anchors.fill: parent; color: "#00c" }
+                    }
+                }
+            }
+        }
+    }
+}

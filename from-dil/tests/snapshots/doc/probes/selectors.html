@@ -1,0 +1,74 @@
+<?xml version="1.0"?>
+<html><head><style type="text/css">
+p{margin:2px 0}
+.r, .r2 {margin-left:20px}
+section p {margin-left:11px}
+div p {margin-left:12px}
+div > p.gt {margin-left:13px}
+h4 + p {margin-left:14px}
+h5 ~ p.sib {margin-left:15px}
+[data-a] {margin-left:16px}
+p[data-b="x"] {margin-left:17px}
+p[data-c~="y"] {margin-left:18px}
+p[data-d|="en"] {margin-left:19px}
+p[data-e^="st"] {margin-left:21px}
+p[data-f$="nd"] {margin-left:22px}
+p[data-g*="id"] {margin-left:23px}
+ul.q li:first-child {margin-left:24px}
+ul.q li:last-child {margin-left:25px}
+ul.n li:nth-child(2) {margin-left:26px}
+p.no:not(.yes) {margin-left:27px}
+p.fl::first-letter {font-size:30px}
+p.fline::first-line {font-weight:bold}
+p.bef::before {content:"BEFORE "}
+p.aft:after {content:" AFTER"}
+P.UPPER {margin-left:28px}
+p.Case {margin-left:29px}
+.sp1 {margin-left:31px} p.sp1 {margin-left:32px}
+#sp2 {margin-left:33px} p.x.y.z {margin-left:34px}
+.imp {margin-left:35px !important} #imp {margin-left:36px}
+.ord {margin-left:37px} .ord {margin-left:38px}
+p:hover, p.badlist {margin-left:39px}
+p.ok, p:!!, {margin-left:40px}
+@media print { p.med {margin-left:41px} }
+@media screen { p.med2 {margin-left:42px} }
+@media all { p.med3 {margin-left:43px} }
+@font-face { font-family: z; src: url(z.ttf) }
+@page { margin: 50px }
+p.afterat {margin-left:44px}
+<!-- p.cdo {margin-left:45px} -->
+p.nosemi {margin-left:46px; color:red }
+p.badprop {bogus: 1; margin-left:47px; color: ; }
+p.unclosed-value {margin-left:48px
+}
+* > p.star {margin-left:49px}
+body p.spec {margin-left:50px} p.spec {margin-left:51px}
+p.MARG {MARGIN-LEFT:52PX}
+p.esc\.dot {margin-left:53px}
+.inh {color:red; margin-left:54px; font-weight:bold; text-align:center}
+.inh p {margin-left:inherit}
+html {color:#333} body {margin:8px}
+</style></head><body>
+<p class="r">class list one</p><p class="r2">class list two</p>
+<section><p>in section</p></section>
+<div><p>in div</p><p class="gt">child</p></div>
+<h4>h4</h4><p>adjacent</p><p>not adjacent</p>
+<h5>h5</h5><p>x</p><p class="sib">general sibling</p>
+<p data-a="">attr present</p><p data-b="x">attr equals</p><p data-c="x y z">attr word</p><p data-d="en-GB">attr dash</p><p data-e="start">attr prefix</p><p data-f="end">attr suffix</p><p data-g="middle">attr substring</p>
+<ul class="q"><li>first</li><li>mid</li><li>last</li></ul>
+<ul class="n"><li>one</li><li>two</li><li>three</li></ul>
+<p class="no">not yes</p><p class="no yes">not no</p>
+<p class="fl">First letter big.</p><p class="fline">First line bold with enough words to run onto a second line of the page here.</p>
+<p class="bef">content</p><p class="aft">content</p>
+<p class="upper">upper selector</p><p class="case">case class</p><p class="Case">Case class</p>
+<p class="sp1">specificity element class</p><p class="x y z" id="sp2">id beats classes</p>
+<p class="imp" id="imp">important beats id</p><p class="ord">later wins</p>
+<p class="badlist">bad list with hover</p><p class="ok">bad list with junk</p>
+<p class="med">media print</p><p class="med2">media screen</p><p class="med3">media all</p>
+<p class="afterat">after at rules</p><p class="cdo">cdo cdc</p><p class="nosemi">no semicolon</p><p class="badprop">bad property</p><p class="unclosed-value">no semi newline</p>
+<div><p class="star">star child</p></div><p class="spec">specificity</p><p class="MARG">upper property</p><p class="esc.dot">escaped</p>
+<div class="inh"><p>inherits</p>loose in inh<span> span</span></div>
+<p style="margin-left:55px !important" class="imp">inline important</p>
+<p STYLE="MARGIN-LEFT: 56px">upper style attribute</p>
+<p style="margin-left:57px;;; junk; color:blue">junk in style</p>
+</body></html>

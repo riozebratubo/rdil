@@ -1,0 +1,21 @@
+// The preview's .qry probe (R14b): a Query whose answer, or failure, lands in a Text.
+
+Probe : Item {
+    id: app
+    width: 360
+    height: 120
+    property string line: "not run"
+
+    Query {
+        id: count
+        query: "countNotes"
+        onFinished: { app.line = "rows " + result.value }
+        onFailed: { app.line = "failed: " + message }
+    }
+
+    Column {
+        Text { text: app.line }
+        Text { text: count.busy ? "busy" : "idle" }
+        Button { text: "Count"; onClicked: count.run() }
+    }
+}

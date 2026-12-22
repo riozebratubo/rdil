@@ -1,0 +1,55 @@
+// A component the demo screen imports and instantiates twice.
+//
+// Composition. This is a component like any other -- properties, a
+// callback, a function, its own bindings and its own handler -- and the screen
+// that holds it sets its properties from its own state, reads them back, and
+// reads the geometry it gave it.
+
+StatCard : VerticalLayout {
+    id: card
+
+    property string label: "stat"
+    property string value: "0"
+    property color  accent: "#7a5af0"
+
+    // Read by a length binding, so dilc tells a parent that setting `pad` can
+    // change this component's size.
+    property real   pad:   6
+
+    // A named parameter, so a handler on an instance can use it by name.
+    signal picked(string which)
+
+    // The width layout gave this card. `width` names what layout worked out
+    // rather than the size input that feeds it, so an alias to it can only be
+    // read; tests/lang-logic-types/cases/ok_alias.dil covers the writable kind.
+    property alias cardWidth: card.width
+
+    // Anything written inside a StatCard lands here, under the hairline.
+    default property alias content: extra.children
+
+    function caption() -> string {
+        let shown = label.toUpperCase()
+        return "{shown}  {value}"
+    }
+
+    spacing: 2
+    padding: pad
+
+    Text {
+        id: heading
+        text: card.caption()
+        color: card.accent
+        font.pixelSize: 13
+        onClicked: picked(label)
+    }
+
+    // A hairline as wide as the text above it: content size, so no extra pass.
+    Rectangle {
+        width: heading.implicitWidth
+        height: 1px
+        alignment: "start"
+        color: card.accent
+    }
+
+    VerticalLayout { id: extra; spacing: 2 }
+}

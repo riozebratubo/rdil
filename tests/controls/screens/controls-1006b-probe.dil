@@ -1,0 +1,182 @@
+// Controls review PASS 5 (2026-10-06, on the uncommitted pass-4 fixes): the
+// suspicions from re-reading dil/controls, pinned down on one screen driven by
+// controls_1006b_dtest.cpp. Each check states the expected behaviour, so a FAIL is a
+// finding confirmed.
+//
+//   hbar        a TabBar with a hidden middle tab: the underline is under the
+//               current tab, as wide as it (TabBar lays out visible tabs).
+//   nbar        a TabBar with currentIndex -1: no underline outside the bar.
+//   sp          an editable SpinBox: Up steps it while its field is typed in.
+//   spr         a SpinBox with from > to (bounded either way): Up steps it.
+//   tum         a Tumbler whose model arrives after its currentIndex: the index
+//               survives (the pendingCurrentIndex).
+//   rb          a checkable RoundButton held with onPressAndHold: the hold is
+//               not also a toggle (expected: no click after pressAndHold).
+
+ControlsProbe1006b : Item {
+    id: root
+
+    // ---- a TabBar with a hidden tab ----------------------------------------
+    TabBar {
+        id: hbar
+        x: 0
+        y: 10
+        width: 300
+        currentIndex: 2
+        TabButton { id: h0; text: "zero" }
+        TabButton { id: h1; text: "one"; visible: false }
+        TabButton { id: h2; text: "two" }
+    }
+
+    // ---- a TabBar with nothing current -------------------------------------
+    TabBar {
+        id: nbar
+        x: 60
+        y: 80
+        width: 300
+        currentIndex: -1
+        TabButton { id: n0; text: "a" }
+        TabButton { id: n1; text: "b" }
+    }
+
+    // ---- an editable SpinBox: Up from the field ----------------------------
+    SpinBox {
+        id: sp
+        x: 10
+        y: 160
+        editable: true
+        value: 5
+    }
+    readonly property int spVal: sp.value
+
+    // ---- a SpinBox running backwards ---------------------------------------
+    SpinBox {
+        id: spr
+        x: 10
+        y: 240
+        from: 10
+        to: 0
+        value: 5
+    }
+    readonly property int sprVal: spr.value
+    function sprFocus() { spr.forceActiveFocus() }
+
+    // ---- a Tumbler whose values come later ---------------------------------
+    property list<string> tumItems: []
+    Tumbler {
+        id: tum
+        x: 10
+        y: 320
+        model: root.tumItems
+        currentIndex: 5
+    }
+    readonly property int tumIdx: tum.currentIndex
+    function tumLoad() {
+        root.tumItems = ["00", "01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11"]
+    }
+
+    // ---- a checkable RoundButton held --------------------------------------
+    property int rbHolds: 0
+    RoundButton {
+        id: rb
+        x: 200
+        y: 320
+        text: "+"
+        checkable: true
+        onPressAndHold: { root.rbHolds += 1 }
+    }
+    readonly property bool rbOn: rb.checked
+
+    // ---- Menu.popup(x, y) in its parent's coordinates ----------------------
+    Item {
+        id: popHost
+        x: 100
+        y: 500
+        width: 200
+        height: 100
+        Menu {
+            id: popMenu
+            MenuItem { id: popItem; text: "here" }
+        }
+    }
+    function popAt() { popMenu.popup(10, 10) }
+
+    // ---- a running BusyIndicator inside a hidden overlay --------------------
+    // The "loading" overlay idiom: Item { visible: loading; BusyIndicator {} }.
+    // Hidden, it draws nothing; it must not keep the frame loop running.
+    property bool busyOn: false
+    Item {
+        visible: false
+        BusyIndicator { id: hiddenBusy; running: root.busyOn }
+    }
+    function busyStart() { root.busyOn = true }
+
+    // ---- the APIs added after the review -----------------------------
+    // A TextField's validator: what it refuses is never typed.
+    TextField {
+        id: tfv
+        x: 10
+        y: 620
+        width: 200
+        validator: IntValidator { bottom: 0; top: 99 }
+    }
+    readonly property string tfvText: tfv.text
+    readonly property bool tfvOk: tfv.acceptableInput
+    function tfvFocus() { tfv.forceActiveFocus() }
+
+    // MenuItems in a ButtonGroup: one stays checked.
+    ButtonGroup { id: sortGroup }
+    Menu {
+        id: sortMenu
+        MenuItem { id: sortName; text: "Name"; checkable: true; checked: true; ButtonGroup.group: sortGroup }
+        MenuItem { id: sortDate; text: "Date"; checkable: true; ButtonGroup.group: sortGroup }
+    }
+    readonly property bool byName: sortName.checked
+    readonly property bool byDate: sortDate.checked
+    function sortOpen() { sortMenu.open() }
+
+    // Menu and Drawer aboutToShow / aboutToHide.
+    property int menuShows: 0
+    property int menuHides: 0
+    Menu {
+        id: shyMenu
+        onAboutToShow: { root.menuShows += 1 }
+        onAboutToHide: { root.menuHides += 1 }
+        MenuItem { id: shyItem; text: "go" }
+    }
+    function shyOpen() { shyMenu.open() }
+    property int drawerShows: 0
+    property int drawerHides: 0
+    Drawer {
+        id: drw
+        interactive: false
+        onAboutToShow: { root.drawerShows += 1 }
+        onAboutToHide: { root.drawerHides += 1 }
+    }
+    function drwOpen() { drw.open() }
+    function drwClose() { drw.close() }
+
+    // StackView clear(), popToIndex(), get(), currentItem, empty.
+    StackView {
+        id: stk
+        x: 220
+        y: 620
+        width: 150
+        height: 100
+        Item { id: pg0 }
+        Item { id: pg1 }
+        Item { id: pg2 }
+    }
+    readonly property int stkDepth: stk.depth
+    readonly property bool stkEmpty: stk.empty
+    readonly property bool stkTopIs0: stk.currentItem == pg0
+    readonly property bool stkTopIs2: stk.currentItem == pg2
+    property bool stkGet1: false
+    function stkPushTwo() {
+        stk.pushImmediate(pg1)
+        stk.pushImmediate(pg2)
+        root.stkGet1 = stk.get(1) == pg1
+    }
+    function stkPopTo0() { stk.popToIndex(0) }
+    function stkClear() { stk.clear() }
+}

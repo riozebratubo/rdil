@@ -1,0 +1,8 @@
+{
+  "name": "Audio sample",
+  "id": "audiosample",
+  "publisher": "",
+  "description": "Audio sample",
+  "min_size": [320, 400],
+  "default_size": [480, 760]
+}

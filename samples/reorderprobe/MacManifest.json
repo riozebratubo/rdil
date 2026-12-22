@@ -1,0 +1,16 @@
+{
+  "name": "Reorderprobe",
+  "id": "org.dil.reorderprobe",
+  "bundle_id": "org.dil.reorderprobe",
+  "description": "Reorderprobe",
+  "category": "public.app-category.utilities",
+  "copyright": "© Reorderprobe",
+  "min_size": [
+    320,
+    400
+  ],
+  "default_size": [
+    800,
+    600
+  ]
+}

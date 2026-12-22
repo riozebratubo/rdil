@@ -1,0 +1,101 @@
+// Controls review PASS 17 (2026-10-11): orthogonality of sizes, edges and UX,
+// probed. Each check states the expected behaviour (Material sources) or the
+// rule every style should keep; the dtest asserts it. A failure is a finding.
+//
+//   spn   the row-look SpinBox (material, materialyou, simple) centres its
+//         - and + on the number: a Row lays its children out from the top
+//         (Row does too), and the buttons are shorter than the field.
+//   hts   CheckBox, RadioButton and Switch stand the same height (as
+//         Material: all 48; a form's column of them lines up).
+//   bare  a CheckBox / RadioButton with no text centres its box in its own
+//         width (leftPadding + (availableWidth - width) / 2):
+//         the halo and the press area then agree.
+//   grw   a CheckDelegate, a SwipeDelegate and a MenuItem grow with their
+//         font as an ItemDelegate does (expected: every delegate is
+//         max(background, content + paddings)).
+//   tab   a TabButton outside a TabBar is tabHeight tall, not its parent's
+//         height (TabButton: 48 implicit, nothing fills).
+//   dly   a Button and a DelayButton given the same height round alike in a
+//         style whose buttons are pills (buttonFullRound); the own Material
+//         DelayButton is radius 2 by design, so material2 is skipped.
+//   dis   a disabled checked ToolButton still differs from a disabled
+//         unchecked one in a style that fills a checked toggle (M3: the
+//         disabled selected icon button keeps a 12% container); material2
+//         loses it (hintTextColor either way), so material2 is skipped.
+//   chk   a checked ItemDelegate reads as a highlighted one: it takes the
+//         highlight fill, so its ink should be the highlight's too.
+
+ControlsProbe1011 : Item {
+    id: root
+
+    Rectangle { anchors.fill: parent; color: Theme.surface }
+
+    // ---- spn: a SpinBox in the row look ----------------------------------------
+    SpinBox { id: spn; x: 10; y: 10; from: 0; to: 9; value: 3 }
+
+    // ---- hts: the three checkables with the same label -------------------------
+    CheckBox    { id: cbx; x: 10;  y: 80; text: "Wrap" }
+    RadioButton { id: rbx; x: 120; y: 80; text: "Wrap" }
+    Switch      { id: swx; x: 230; y: 80; text: "Wrap" }
+
+    // ---- bare: no text -----------------------------------------------------------
+    CheckBox    { id: cbb; x: 10;  y: 140 }
+    RadioButton { id: rbb; x: 80;  y: 140 }
+    Switch      { id: swb; x: 150; y: 140 }
+    readonly property real cbbIndX: cbb.indicatorX
+    readonly property real rbbIndX: rbb.indicatorX
+    readonly property real cbbIndW: cbb.indicator_width
+    readonly property real rbbIndW: rbb.indicator_width
+
+    // ---- grw: delegates given a 60 px face --------------------------------------
+    ItemDelegate  { id: idb; x: 10;  y: 200; width: 200; text: "Big"; font.pixelSize: 60 }
+    CheckDelegate { id: cdb; x: 10;  y: 290; width: 200; text: "Big"; font.pixelSize: 60 }
+    SwipeDelegate { id: sdb; x: 10;  y: 380; width: 200; text: "Big"; fontSize: 60 }
+    ItemDelegate  { id: idn; x: 220; y: 200; width: 180; text: "Norm" }
+    Button {
+        id: mbtn
+        x: 220; y: 290
+        text: "Menu"
+        Menu {
+            id: mnu
+            MenuItem { id: mib; text: "Big"; font.pixelSize: 60 }
+            MenuItem { id: min; text: "Norm" }
+        }
+    }
+    function openMenu() { mnu.open() }
+    readonly property bool menuOpened: mnu.opened
+
+    // ---- tab: a lone TabButton in a tall box --------------------------------------
+    Item {
+        x: 220; y: 380; width: 180; height: 150
+        TabButton { id: lone; text: "Lone" }
+    }
+
+    // ---- dly: a Button and a DelayButton of the same height ---------------------
+    Button      { id: bt64; x: 10;  y: 560; height: 64; text: "Go" }
+    DelayButton { id: db64; x: 120; y: 560; height: 64; text: "Go" }
+    readonly property real bt64Radius: bt64.cornerRadius
+    readonly property real db64Radius: db64.cornerRadius
+
+    // ---- dis: disabled toggles, on and off ---------------------------------------
+    ToolButton { id: tbOn;  x: 10;  y: 650; text: "B"; checkable: true; checked: true;  enabled: false }
+    ToolButton { id: tbOff; x: 80;  y: 650; text: "B"; checkable: true; checked: false; enabled: false }
+    readonly property color tbOnFill:  tbOn.shownBackground
+    readonly property color tbOffFill: tbOff.shownBackground
+    readonly property color tbOnInk:   tbOn.shownTextColor
+    readonly property color tbOffInk:  tbOff.shownTextColor
+
+    // ---- chk: a checked row and a highlighted row --------------------------------
+    ItemDelegate { id: idc; x: 10;  y: 720; width: 200; text: "Checked"; checkable: true; checked: true }
+    ItemDelegate { id: idh; x: 220; y: 720; width: 180; text: "High"; highlighted: true }
+    readonly property color idcInk:  idc.textColor
+    readonly property color idhInk:  idh.textColor
+    readonly property color idcFill: idc.background
+    readonly property color idhFill: idh.background
+
+    // ---- pat: (fluent) the same two rows, wide, for a look at their edges ------
+    // WinUI's selected row is an inset patch with the accent pill; a checked
+    // row given the highlight fill should draw the same, not a wash across.
+    ItemDelegate { id: pdc; x: 10;  y: 800; width: 180; text: "Checked"; checkable: true; checked: true }
+    ItemDelegate { id: pdh; x: 220; y: 800; width: 180; text: "High"; highlighted: true }
+}

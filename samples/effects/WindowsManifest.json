@@ -1,0 +1,8 @@
+{
+  "name": "Effects",
+  "id": "effects",
+  "publisher": "",
+  "description": "Effects",
+  "min_size": [320, 400],
+  "default_size": [720, 480]
+}

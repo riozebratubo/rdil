@@ -1,0 +1,14 @@
+{
+  "name": "Fetch",
+  "id": "fetch",
+  "publisher": "",
+  "description": "Fetch",
+  "min_size": [
+    320,
+    400
+  ],
+  "default_size": [
+    800,
+    600
+  ]
+}

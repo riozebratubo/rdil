@@ -1,0 +1,9 @@
+// aim: an alias, two-way or native-bound property (global)
+global G {
+    property int a: 1
+    property alias b: a
+}
+Screen : VerticalLayout {
+    id: root
+    Text { text: "{G.b}" }
+}

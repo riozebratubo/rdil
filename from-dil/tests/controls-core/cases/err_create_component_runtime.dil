@@ -1,0 +1,5 @@
+// expect: makes a component while running, which DIL does not
+// Dil.createComponent stays out (D8, as revised).
+Making : Item {
+    TapHandler { onTapped: { let c = Dil.createComponent("Card.dil") } }
+}

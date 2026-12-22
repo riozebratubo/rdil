@@ -1,0 +1,3 @@
+small.png 40 30
+wide.png 900 120
+tall.png 120 1500

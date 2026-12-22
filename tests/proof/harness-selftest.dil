@@ -1,0 +1,21 @@
+// rdil-test's own suite for Screen<T> and its selector engine (DIL's
+// dil/test/proof/harness-selftest.dil). The button is a Rectangle until rdil has the
+// controls. See harness_selftest.rs.
+
+HarnessSelftest : VerticalLayout {
+    id: root
+    property int taps: 0
+    spacing: 8
+
+    Rectangle {
+        id: incButton
+        height: 48
+        color: "#3a7bd5"
+        onClicked: { root.taps = root.taps + 1 }
+    }
+
+    Text {
+        id: label
+        text: "taps: {root.taps}"
+    }
+}

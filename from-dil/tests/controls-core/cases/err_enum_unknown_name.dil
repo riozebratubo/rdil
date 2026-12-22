@@ -1,0 +1,5 @@
+// expect: 'echoMode' takes TextInput.Normal
+// A name written out is still checked: this one is not one of the four.
+Screen : VerticalLayout {
+    TextInput { echoMode: "Passwrod" }
+}

@@ -1,0 +1,17 @@
+// expect: ok
+// A component that binds its own root's size at run time gives way to an
+// instance that writes the same property: `Chip { width: 120 }` is 120 wide
+// however `n` changes.
+Chip : Rectangle {
+    id: root
+    property int n: 3
+    width: 40 + n * 10
+    height: 24
+}
+
+Screen : HorizontalLayout {
+    id: root
+    Chip { width: 120 }
+    Chip { height: 48 }
+    Chip { }
+}

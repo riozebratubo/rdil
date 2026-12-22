@@ -1,0 +1,14 @@
+// expect: ok
+// Probe: toggling a state with a conditional expression. dilc wants a state
+// assigned by name, so `state = state == open ? base : open` is an error and
+// an if/else is the way to write it.
+
+StateTernary : Item {
+    id: root
+    states [ open : { box.width: 200 } ]
+    Rectangle {
+        id: box
+        width: 100; height: 40
+        onClicked: { root.state = root.state == open ? base : open }
+    }
+}

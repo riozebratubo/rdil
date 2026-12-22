@@ -1,0 +1,76 @@
+// ButtonBackground -- the brand mini-style's Button art: a soft key with a
+// darker lip along its foot that the key sinks onto while it is pressed.
+//
+// Button (dil/controls/common/button.dil) works out the colours and the state
+// and hands them in through these properties, so they are the same ones the
+// style's own ButtonBackground declares -- all of them, even those this one
+// does not draw (progress, delayBar, elevation): a control sets every one.
+
+import "state_layer.dil"
+
+ButtonBackground : Item {
+    id: art
+
+    property color fill: "#00000000"
+    property color ink: "#ffffff"
+    property real  cornerRadius: 8
+    property color outline: "#00000000"
+    property real  outlineWidth: 0
+    property bool  flat: false
+    property bool  highlighted: false
+    property bool  pressed: false
+    property bool  hovered: false
+    property bool  focused: false
+    property bool  active: true
+    property real  pressX: 0
+    property real  pressY: 0
+    property real  progress: 0
+    property bool  delayBar: false
+    property bool  checked: false
+    property real  elevation: 0
+
+    // How tall the lip is: none on a flat button, none while pressed.
+    readonly property real lip: art.flat || !art.active ? 0 : (art.pressed ? 1 : 3)
+
+    // The lip: the key's own colour, darker, showing below the face.
+    Rectangle {
+        visible: art.lip > 0
+        anchors.fill: parent
+        radius: art.cornerRadius
+        color: Dil.darker(art.fill, 1.35)
+    }
+
+    // The face, lifted by the lip.
+    Rectangle {
+        id: face
+        anchors.fill: parent
+        anchors.topMargin: 3 - art.lip
+        anchors.bottomMargin: art.lip
+        radius: art.cornerRadius
+        color: art.fill
+        border.width: art.outlineWidth
+        border.color: art.outline
+        Behavior on anchors.bottomMargin { NumberAnimation { duration: 60 } }
+
+        // A DelayButton's progress, across the face.
+        Rectangle {
+            visible: art.progress > 0
+            width: face.width * art.progress
+            height: face.height
+            radius: art.cornerRadius
+            color: Dil.alpha(art.ink, 0.24)
+        }
+
+        StateLayer {
+            anchors.fill: parent
+            ink: art.ink
+            cornerRadius: art.cornerRadius
+            pressed: art.pressed
+            hovered: art.hovered
+            focused: art.focused
+            active: art.active
+            pressX: art.pressX
+            pressY: art.pressY
+        }
+    }
+}

@@ -1,0 +1,14 @@
+// expect: ok
+// has: anim_set_fast\(self\.\w+, &\[self\.\w+\], 1\);
+// The indeterminate progress bar's pattern: an animated number of the
+// component's own, read only by a Translate's x.
+FastTranslateOneHop : Item {
+    id: art
+    width: 200; height: 20
+    property real sweep: 0
+    NumberAnimation on sweep { from: 0; to: 1; duration: 1400; loops: Animation.Infinite }
+    Rectangle {
+        x: -40; width: 80; height: 20; color: "#336699"
+        transform: Translate { x: art.width * art.sweep }
+    }
+}

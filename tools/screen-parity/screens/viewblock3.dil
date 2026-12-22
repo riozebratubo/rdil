@@ -1,0 +1,58 @@
+// In a repeated block: a view's onAdd, onPooled and onReused; its sections; a table's
+// signals; a table's editor with onCommit.
+struct Person { name: string, team: string }
+
+Screen : VerticalLayout {
+    id: root
+    property int hits: 0
+    property int pooled: 0
+    property string said: "-"
+    spacing: 2
+
+    ListModel {
+        id: people
+        ListElement { name: "ann"; team: "red" }
+        ListElement { name: "bob"; team: "red" }
+        ListElement { name: "cid"; team: "blue" }
+        ListElement { name: "dee"; team: "blue" }
+    }
+
+    Text { text: "{root.hits} {root.pooled} {root.said}" }
+    Text { text: "append"; onClicked: { people.append({ name: "eve", team: "gold" }) } }
+    Text { text: "cut"; onClicked: { people.remove(0) } }
+
+    for i in 0..2 {
+        ListView {
+            height: 50
+            model: people
+            reuseItems: true
+            section.property: "team"
+            section.delegate: Component { Text { text: "== {section}" } }
+            delegate: Text {
+                text: "{i} {model.name}"
+                ListView.onAdd: root.hits += 1
+                ListView.onPooled: root.pooled += 1
+                ListView.onReused: root.pooled += 100
+            }
+        }
+    }
+    for j in 0..2 {
+        TableView {
+            height: 40
+            editTriggers: TableView.DoubleTapped
+            onActivated: root.said = "act {row} {j}"
+            onCurrentChanged: root.said = "cur {row} {j}"
+            model: 2
+            delegate: Rectangle {
+                implicitWidth: 70
+                implicitHeight: 18
+                color: current ? "#7a5af0" : "#404050"
+                Text { text: "{row}"; color: "#f0f0f0" }
+                TableView.editDelegate: TextInput {
+                    text: "v{row}"
+                    TableView.onCommit: root.said = "commit {text} {j}"
+                }
+            }
+        }
+    }
+}

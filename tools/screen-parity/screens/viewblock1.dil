@@ -1,0 +1,35 @@
+// A ListView and a TableView in a repeated block: over a list property that changes, over
+// a number the outer copy gives, and the outer block growing and shrinking.
+Screen : VerticalLayout {
+    id: root
+    property list<string> words: ["a", "b"]
+    property int copies: 2
+    property int taps: 0
+    spacing: 3
+
+    Text { text: "append"; onClicked: { root.words.append("n{root.words.length}") } }
+    Text { text: "cut"; onClicked: { root.words.removeAt(0) } }
+    Text { text: "grow {root.copies} {root.taps}"; onClicked: { root.copies = root.copies % 3 + 1 } }
+
+    for i in root.copies {
+        ListView {
+            height: 40
+            model: root.words
+            delegate: Text { text: "{i}:{modelData}"; onClicked: { root.taps += 1 } }
+        }
+    }
+    for j in 0..2 {
+        ListView {
+            height: 30
+            model: 3 + j
+            delegate: Text { text: "{j}/{index}" }
+        }
+    }
+    for k in 2 {
+        TableView {
+            height: 40
+            model: root.words
+            delegate: Text { text: "{display}{k}"; implicitWidth: 40; implicitHeight: 16 }
+        }
+    }
+}

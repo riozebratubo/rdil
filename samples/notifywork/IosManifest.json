@@ -1,0 +1,9 @@
+{
+  "name": "Notify/Work probe",
+  "id": "org.dil.notifywork",
+  "bundle_id": "org.dil.notifywork",
+  "description": "Notify/Work probe",
+  "category": "public.app-category.utilities",
+  "copyright": "© Notify/Work probe",
+  "devices": "both"
+}

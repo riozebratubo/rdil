@@ -1,0 +1,9 @@
+// aim: Dil.callLater in a file that creates
+Card : Rectangle { width: 10; height: 10 }
+Screen : VerticalLayout {
+    id: root
+    property int n: 0
+    function settle() { n += 1 }
+    Column { id: board }
+    Text { text: "x"; onClicked: { Card.create(board); Dil.callLater(settle) } }
+}

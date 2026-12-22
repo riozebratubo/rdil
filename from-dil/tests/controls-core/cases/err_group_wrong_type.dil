@@ -1,0 +1,5 @@
+// expect: 'Slider' has no property 'group'
+Screen : VerticalLayout {
+    ButtonGroup { id: g }
+    Slider { ButtonGroup.group: g }
+}

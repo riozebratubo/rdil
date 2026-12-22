@@ -1,0 +1,22 @@
+// expect: evaluates both arms
+// dilc review pass 2 (2026-10-18): an arm of `?:` that increments. GLSL
+// evaluates one arm; fxc's output evaluates both, so k would change on
+// Windows whichever way the condition goes. Refused in the shared front end,
+// on every path.
+Case : Item {
+    Rectangle {
+        width: 40; height: 40
+        ShaderEffect {
+            u0: 0.5
+            fragment {
+                void main()
+                {
+                    lowp vec4 t = texture(source, dil_TexCoord0);
+                    highp float k = 0.0;
+                    highp float v = u0 > 0.5 ? k++ : 0.0;
+                    fColor = vec4(t.rgb, t.a) * (v + k);
+                }
+            }
+        }
+    }
+}

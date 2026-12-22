@@ -1,0 +1,123 @@
+// Background-input probe (2026-11-17): can a control on a page that is not
+// shown -- a StackLayout's other page, a StackView page under the top, a
+// SwipeView page scrolled away, an item hidden by `visible` -- have its value
+// changed by keys, the wheel, a held pointer, a Shortcut or Keys.forwardTo?
+// Every check expects NO change; a failure is a finding.
+//
+//   .\tests\regress\dtest-run.ps1 -Dir bg-input-1117 -Dil bg-input-probe.dil -Cpp bg_input_1117_dtest.cpp
+
+BgInputProbe : Item {
+    id: root
+
+    Rectangle { anchors.fill: parent; color: Theme.surface }
+
+    // ---- A: StackLayout (the TabBar + StackLayout pattern) ------------------------
+    property int aIndex: 0
+    property int aShortcut: 0
+    StackLayout {
+        id: stA
+        x: 0; y: 0; width: 300; height: 100
+        currentIndex: root.aIndex
+        Item {
+            Slider { id: slA; x: 10; y: 10; width: 200; from: 0; to: 10; stepSize: 1; value: 5; wheelEnabled: true }
+            Shortcut { sequence: "Ctrl+K"; onActivated: { root.aShortcut += 1 } }
+        }
+        Item {
+            Rectangle { anchors.fill: parent; color: "#e0e0ff" }
+        }
+    }
+    readonly property real slAValue: slA.value
+    readonly property bool slAFocus: slA.activeFocus
+    function focusSlA() { slA.forceActiveFocus() }
+    function showA0() { root.aIndex = 0 }
+    function showA1() { root.aIndex = 1 }
+
+    // ---- B: StackView ------------------------------------------------------------
+    StackView {
+        id: stB
+        x: 0; y: 120; width: 300; height: 100
+        transitionDuration: 300
+        Item {
+            id: pageBA
+            Rectangle { anchors.fill: parent; color: "#d0e0ff" }
+            Slider { id: slB; x: 10; y: 10; width: 200; from: 0; to: 10; stepSize: 1; value: 5; wheelEnabled: true }
+        }
+        Item {
+            id: pageBB
+            Rectangle { anchors.fill: parent; color: "#ffe0d0" }
+            Slider { id: slBB; x: 10; y: 10; width: 200; from: 0; to: 10; stepSize: 1; value: 5; wheelEnabled: true }
+        }
+    }
+    readonly property real slBValue: slB.value
+    readonly property real slBBValue: slBB.value
+    function focusSlBB() { slBB.forceActiveFocus() }
+    function focusSlB() { slB.forceActiveFocus() }
+    function pushBB() { stB.push(pageBB) }
+
+    // ---- C: SwipeView (the TabBar + SwipeView pattern) ---------------------------
+    SwipeView {
+        id: svC
+        x: 0; y: 240; width: 300; height: 100
+        Item {
+            Slider { id: slC; x: 10; y: 10; width: 200; from: 0; to: 10; stepSize: 1; value: 5; wheelEnabled: true }
+        }
+        Item {
+            Slider { id: slC1; x: 10; y: 10; width: 200; from: 0; to: 10; stepSize: 1; value: 5; wheelEnabled: true }
+            Button { id: btnC1; x: 10; y: 50; text: "Page 2" }
+        }
+    }
+    readonly property real slCValue: slC.value
+    readonly property real slC1Value: slC1.value
+    readonly property bool slCFocus: slC.activeFocus
+    readonly property bool slC1Focus: slC1.activeFocus
+    readonly property int  cIndex: svC.currentIndex
+    function focusSlC() { slC.forceActiveFocus() }
+    function swipeC1() { svC.setCurrentIndex(1) }
+    function swipeC0() { svC.setCurrentIndex(0) }
+
+    // ---- D: plain `visible: false` on what holds it ------------------------------
+    property bool dShown: true
+    Item {
+        x: 0; y: 360; width: 300; height: 60
+        visible: root.dShown
+        Slider { id: slD; x: 10; y: 10; width: 200; from: 0; to: 10; stepSize: 1; value: 5; wheelEnabled: true }
+    }
+    readonly property real slDValue: slD.value
+    function focusSlD() { slD.forceActiveFocus() }
+    function hideD() { root.dShown = false }
+
+    // ---- E: Keys.forwardTo a control on a StackLayout page not shown -------------
+    StackLayout {
+        x: 400; y: 0; width: 300; height: 100
+        currentIndex: 1
+        Item {
+            Slider { id: slE; x: 10; y: 10; width: 200; from: 0; to: 10; stepSize: 1; value: 5 }
+        }
+        Item { }
+    }
+    Item {
+        id: fwdE
+        x: 400; y: 120; width: 50; height: 50
+        Keys.forwardTo: [slE]
+    }
+    readonly property real slEValue: slE.value
+    function focusFwdE() { fwdE.forceActiveFocus() }
+
+    // ---- F: a ComboBox's list left open while its page goes -----------------------
+    property int fIndex: 0
+    StackLayout {
+        x: 400; y: 300; width: 300; height: 100
+        currentIndex: root.fIndex
+        Item {
+            ComboBox { id: cbF; x: 10; y: 10; width: 200; model: ["one", "two", "three"] }
+        }
+        Item { }
+    }
+    readonly property int  cbFIndex: cbF.currentIndex
+    readonly property bool cbFOpen: cbF.opened
+    function showF1() { root.fIndex = 1 }
+
+    // Somewhere neutral to hand the focus back to between checks.
+    Item { id: parking; x: 700; y: 500; width: 10; height: 10 }
+    function park() { parking.forceActiveFocus() }
+}

@@ -1,0 +1,11 @@
+// aim: a size measured in a repeated block
+Chip : VerticalLayout { Text { text: "w" } }
+Screen : VerticalLayout {
+    id: root
+    for i in 0..2 {
+        VerticalLayout {
+            Chip { id: c }
+            Text { text: "{c.implicitWidth}" }
+        }
+    }
+}

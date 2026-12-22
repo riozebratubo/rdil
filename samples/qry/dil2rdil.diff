@@ -1,0 +1,66 @@
+--- converted/app.rs
++++ hand/app.rs
+@@ -6,13 +6,9 @@
+ /// C++: `app::::default_dir` (dil2rdil)
+ #[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+ pub fn default_dir() -> String {
+-    // C++:     const char* t = getenv("TEMP");
+-    rdil::todo_cxx!("qry_app.cpp:14: a call to `getenv` (1 arguments)");
+-    // C++:     if (!t || !*t)
+-    // C++:         t = getenv("TMPDIR");
+-    rdil::todo_cxx!("qry_app.cpp:15: the variable `app::::default_dir::t`");
+-    // C++:     return t && *t ? t : ".";
+-    rdil::todo_cxx!("qry_app.cpp:17: the variable `app::::default_dir::t`");
++    // (an unset or empty variable is no answer)
++    let var = |n: &str| std::env::var(n).ok().filter(|v| !v.is_empty());
++    var("TEMP").or_else(|| var("TMPDIR")).unwrap_or_else(|| ".".to_string())
+ }
+ 
+ // C++: the global `app::dir` (dil2rdil). Borrowed for one expression at a time:
+@@ -24,13 +20,12 @@
+ /// C++: `app::open_notes` (dil2rdil)
+ #[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+ pub fn open_notes() -> String {
+-    // C++:     const auto opened = qry::notes::open((dir + "/qry-sample.db").c_str());
+-    rdil::todo_cxx!("qry_app.cpp:26: a call to `qry::notes::open`");
+-    // C++:     if (!opened.success)
+-    // C++:         return opened.summary();
+-    rdil::todo_cxx!("qry_app.cpp:27: the variable `app::open_notes::opened`");
+-    // C++:     const auto migrated = qry::notes::migrate();
+-    rdil::todo_cxx!("qry_app.cpp:29: a call to `qry::notes::migrate`");
+-    // C++:     return migrated.success ? std::string() : migrated.summary();
+-    rdil::todo_cxx!("qry_app.cpp:30: the variable `app::open_notes::migrated`");
++    let path = crate::app::DIR.with_borrow(|dir| format!("{dir}/qry-sample.db"));
++    let opened = crate::qry::notes::open(&path, rdil_sql::Options::default());
++    if !opened.success {
++        return opened.summary();
++    }
++    // (DIL's migrate() on the layer's own connection: rdil's migrate_here)
++    let migrated = crate::qry::notes::migrate_here();
++    if migrated.success { String::new() } else { migrated.summary() }
+ }
+--- converted/dil2rdil-report.md
++++ hand/dil2rdil-report.md
+@@ -1,6 +1,6 @@
+ # dil2rdil report: ../dil/samples/qry
+ 
+-Converted to `build\dil2rdil\qry`.
++Converted to `build/dil2rdil/qry`.
+ 
+ | | count |
+ |---|---|
+--- converted/qry.dil
++++ hand/qry.dil
+@@ -5,12 +5,6 @@
+ // never waits for SQLite. What each one reports is a property, and what the
+ // screen shows is a binding over them -- no handler copies a number anywhere.
+ // A `require` in the .qry that fails comes back as `onFailed`, with its message.
+-
+-native {
+-// (dil2rdil: this block's C++ was)
+-// C++: #include "qry_app.h"
+-
+-}
+ 
+ Qry : Item {
+     id: app

@@ -1,0 +1,9 @@
+// expect: 'background' is given twice
+Screen : VerticalLayout {
+    id: root
+    Button {
+        text: "x"
+        background: Rectangle { color: "#ff0000" }
+        background: Rectangle { color: "#00ff00" }
+    }
+}

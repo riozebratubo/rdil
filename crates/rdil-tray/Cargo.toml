@@ -1,0 +1,21 @@
+[package]
+name = "rdil-tray"
+description = "An icon in the system tray, and the SystemTrayIcon element (DIL's dil/tray, SYSTEM_TRAY)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+rdil-core = { path = "../rdil-core" }
+rdil-ui = { path = "../rdil-ui" }
+
+[target.'cfg(any(windows, target_os = "macos", target_os = "linux"))'.dependencies]
+rdil-sys = { path = "../rdil-sys" }
+
+[target.'cfg(all(target_os = "linux", not(target_os = "android")))'.dependencies]
+rdil-dbus = { path = "../rdil-dbus" }
+
+[lints]
+workspace = true

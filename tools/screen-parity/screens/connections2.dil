@@ -1,0 +1,63 @@
+// Connections in repeated blocks: on an instance outside the block, one inside the copy, one of
+// the copy around it, a global, and the component itself; beside the instance's own handler,
+// which runs first, and a second Connections at the top, which runs too.
+global Conn2Bus { signal tick(n: int) }
+
+Conn2Bell : Item {
+    id: bell
+    signal rang(n: int)
+    width: 1
+    height: 1
+    function ring(n: int) { bell.rang(n) }
+}
+
+Screen : VerticalLayout {
+    id: root
+    signal poked(n: int)
+    property int top: 0
+    property int second: 0
+    property int count: 0
+    property int seen: 0
+    property int changes: 0
+    property int nested: 0
+    property string order: ""
+    spacing: 2
+
+    Conn2Bell { id: bell; onRang: (n) => { root.top += n; root.order = "i" } }
+    Connections { target: bell; onRang: (n) => { root.second += 2 * n; root.order += "c" } }
+
+    Rectangle { width: 60; height: 16; color: "#7a5af0"; onClicked: bell.ring(1) }
+    Rectangle { width: 60; height: 16; color: "#3a8a50"; onClicked: { Conn2Bus.tick(3); root.poked(2) } }
+    Rectangle { width: 60; height: 16; color: "#8a3a50"; onClicked: root.count = (root.count + 1) % 5 }
+
+    Repeater {
+        model: 2 + root.count
+        Column {
+            id: row
+            property int got: 0
+            property int bus: 0
+            property int mine: 0
+            width: 200
+            Conn2Bell { id: inner }
+            Connections { target: bell; onRang: (n) => { row.got += n; root.order += "" + index } }
+            Connections { target: inner; onRang: (n) => { row.mine += n } }
+            Connections { target: Conn2Bus; function onTick(n: int) { row.bus += n } }
+            Connections {
+                target: root
+                onPoked: (n) => { root.seen += n + index }
+                onCountChanged: root.changes += 1
+            }
+            Rectangle { width: 40; height: 12; color: "#505070"; onClicked: inner.ring(index + 1) }
+            Text { text: "{index}: {row.got} {row.bus} {row.mine}" }
+            Repeater {
+                model: 2
+                Item {
+                    width: 10
+                    height: 2
+                    Connections { target: inner; onRang: (n) => { root.nested += n } }
+                }
+            }
+        }
+    }
+    Text { text: "{root.top} {root.second} {root.seen} {root.changes} {root.nested} {root.order}" }
+}

@@ -1,0 +1,38 @@
+// What dyn_dtest.cpp drives -- a Host between two Texts in a Column,
+// beside it the compiled twin of the tree the test builds, and a second Host
+// the screen itself loads (`source`) and hears (`onAction`).
+
+DynScreen : Item {
+    id: root
+    width: 400
+    height: 800
+
+    property string layoutSource: ""
+    property string lastAction: ""
+    property int    loads: 0
+
+    Column {
+        id: col
+        width: 400
+        Text { id: above; text: "above" }
+        Host { id: host; width: 400 }
+        Text { id: below; text: "below" }
+    }
+
+    // The same as the test's first tree, written out: what it must measure like.
+    Column {
+        id: twin
+        y: 500
+        Rectangle { id: twinBox; width: 200; height: 50; color: "#3366ff"; radius: 8 }
+        Text { id: twinText; text: "hello"; font.pixelSize: 20 }
+    }
+
+    Host {
+        id: sourced
+        y: 620
+        width: 400
+        source: root.layoutSource
+        onLoaded: { root.loads = root.loads + 1 }
+        onAction: (name, nodeId) => { root.lastAction = name + ":" + nodeId }
+    }
+}

@@ -1,0 +1,10 @@
+// expect: ok
+// has: anim_set_fast\(self\.\w+, &\[self\.\w+\], 1\);
+// A plain NumberAnimation on an item's rotation runs in fast frames too.
+FastNumberOnRotation : Item {
+    width: 200; height: 200
+    Rectangle {
+        width: 40; height: 40; color: "#336699"
+        NumberAnimation on rotation { from: 0; to: 360; duration: 900; loops: Animation.Infinite }
+    }
+}

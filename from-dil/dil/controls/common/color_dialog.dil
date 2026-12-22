@@ -1,0 +1,207 @@
+// ColorDialog -- as it is drawn in
+// the Material style (the one Android gets, since there is no native colour
+// dialog there): a square to pick the saturation and lightness in, a hue strip,
+// an alpha strip when asked for, the colour typed as Hex, RGB, HSV or HSL, and a
+// swatch with Cancel and OK under it.
+//
+//     ColorDialog {
+//         id: pick
+//         selectedColor: "#1e88e5"
+//         onAccepted: { app.setAccent(pick.selectedColor) }
+//     }
+//     Button { text: "Colour"; onClicked: { pick.open() } }
+//
+// `selectedColor` follows what is picked while the dialog is open,
+// and is what the dialog opens on; rejected (Cancel, Escape, a press outside),
+// it goes back to what it was when the dialog opened. `options` is: `ColorDialog.ShowAlphaChannel`
+// adds the alpha strip and a field for it, `ColorDialog.NoButtons` leaves Cancel and
+// OK out (the dialog is then closed by the app or by a press outside it). The
+// eye-dropper is not made: it is hidden on Android. `okText` and `cancelText` are the
+// buttons' words. The colour is kept as hue, saturation, lightness and alpha, as
+// The hue is kept, so a grey does not send the hue strip back to red. The body is a
+// ColorPicker (color_picker.dil), the same picker an app can put in place.
+//
+// It is a 0 by 0 element that opens a Dialog over the screen: written where it
+// belongs, it takes no room.
+
+import "dialog.dil"
+
+ColorDialog : Item {
+    id: control
+    width: 0
+    height: 0
+
+    enum Option {
+        ShowAlphaChannel    = 1
+        NoButtons           = 2
+        DontUseNativeDialog = 4
+        NoEyeDropperButton  = 8
+    }
+
+    property color selectedColor: "#ffffff"
+    property string title: ""
+    property int options: 0
+    property string okText: dTr("OK")
+    property string cancelText: dTr("Cancel")
+    property bool modal: true
+
+    readonly property bool opened: dlg.opened
+
+    callback accepted()
+    callback rejected()
+
+    // The colour as held, each 0 to 1 (the ColorPicker inside holds it).
+    readonly property real hue: picker.hue
+    readonly property real saturation: picker.saturation
+    readonly property real lightness: picker.lightness
+    readonly property real alpha: picker.alpha
+
+    readonly property bool showAlpha: (control.options & ColorDialog.ShowAlphaChannel) != 0
+    readonly property bool noButtons: (control.options & ColorDialog.NoButtons) != 0
+
+    // The square gets whatever height the dialog's 560 leaves it: 375 without
+    // the alpha strip, 32 less with it. A short screen gets less than that.
+    // Less the 12 dp the ColorPicker now keeps above its square, so the
+    // dialog stays as tall as it was.
+    readonly property real pickerHeight: Math.max(48, Math.min(375 - 12 - (control.showAlpha ? 32 : 0),
+                                          Screen.height - 185 - 12 - (control.showAlpha ? 32 : 0) - 2 * Theme.popupMargin))
+
+    // What `selectedColor` was when the dialog opened: put back when it is
+    // rejected (Cancel, Escape, a press outside, Back), as picking writes it
+    // live -- an app's `selectedColor: settings.accent` opened again on the
+    // cancelled pick (review 2026-11-21).
+    property color dil_atOpen: "#ffffff"
+
+    function open() {
+        if !dlg.opened {
+            control.dil_atOpen = control.selectedColor
+        }
+        dlg.open()
+    }
+
+    function close() {
+        dlg.close()
+    }
+
+    function accept() {
+        dlg.accept()
+    }
+
+    function reject() {
+        dlg.reject()
+    }
+
+    Dialog {
+        id: dlg
+        width: Math.min(307, Screen.width - 2 * Theme.popupMargin)
+        modal: control.modal
+        padding: 0
+        topPadding: 0
+        spacing: 0
+        headerPadding: 0
+        footerPadding: 0
+        scrimColor: "#000000"
+        scrimOpacity: 0.5
+        cornerRadius: 2
+        Material.elevation: 24
+        onAccepted: { control.accepted() }
+        onRejected: {
+            control.selectedColor = control.dil_atOpen
+            control.rejected()
+        }
+
+        // 15 dp of nothing above the square, or the title, which has 24 dp all round.
+        header: Item {
+            width: fill
+            height: control.title != "" ? titleLabel.implicitHeight : 15
+            Label {
+                id: titleLabel
+                width: fill
+                text: control.title
+                visible: control.title != ""
+                elide: "ElideRight"
+                font.weight: 700
+                font.pixelSize: 16
+                padding: 24
+            }
+        }
+
+        // The square, the strips and the typed row: picking writes the
+        // dialog's selectedColor as it goes.
+        ColorPicker {
+            id: picker
+            width: fill
+            height: fill
+            selectedColor: control.selectedColor
+            showAlpha: control.showAlpha
+            squareHeight: control.pickerHeight
+            onEdited: { control.selectedColor = picker.selectedColor }
+        }
+
+        // What the colour is, and the two buttons.
+        footer: HorizontalLayout {
+            width: fill
+            height: 56
+            spacing: 20
+
+            Label {
+                text: dTr("Color")
+                leftPadding: 20
+                alignment: "center"
+            }
+
+            Item {
+                width: 32
+                height: 32
+                alignment: "center"
+                Rectangle {
+                    anchors.fill: parent
+                    color: "#00000000"
+                    border.width: 2
+                    border.color: "#a0a0a0"
+                }
+                Checkers {
+                    x: 4
+                    y: 4
+                    width: 24
+                    height: 24
+                }
+                Rectangle {
+                    x: 4
+                    y: 4
+                    width: 24
+                    height: 24
+                    color: control.selectedColor
+                }
+            }
+
+            Item { stretch: 1 }
+
+            HorizontalLayout {
+                height: content
+                spacing: 12
+                rightPadding: 20
+                alignment: "center"
+                visible: !control.noButtons
+                // Cancel then OK -- OK first where the platform puts the
+                // affirmative first, as the Dialog's own buttons go.
+                Button {
+                    readonly property bool yes: dlg.dil_acceptFirst
+                    text: yes ? control.okText : control.cancelText
+                    flat: true
+                    highlighted: yes
+                    Material.foreground: Theme.dialogButtonColor
+                    onClicked: { if yes { dlg.accept() } else { dlg.reject() } }
+                }
+                Button {
+                    readonly property bool yes: !dlg.dil_acceptFirst
+                    text: yes ? control.okText : control.cancelText
+                    flat: true
+                    highlighted: yes
+                    Material.foreground: Theme.dialogButtonColor
+                    onClicked: { if yes { dlg.accept() } else { dlg.reject() } }
+                }
+            }
+        }
+    }
+}

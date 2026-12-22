@@ -1,0 +1,58 @@
+// ui/habit_row.dil, driven headless: what it shows, and what it says when it
+// is tapped. The row decides nothing itself, so its test is all about the
+// callbacks: a tap on the check box says check(), a tap on the row says open().
+
+import "../ui/habit_row.dil"
+
+HabitRowTest : TestCase {
+    id: tc
+
+    property int checks: 0
+    property int opens: 0
+    property int streakDays: 3
+
+    Column {
+        width: 360
+
+        HabitRow {
+            id: row
+            width: 360
+            name: "Walk"
+            doneToday: false
+            streak: tc.streakDays
+            onCheck: { tc.checks += 1 }
+            onOpen: { tc.opens += 1 }
+        }
+    }
+
+    function init() {
+        tc.checks = 0
+        tc.opens = 0
+        tc.streakDays = 3
+    }
+
+    function test_shows_the_name() {
+        verify(row.name == "Walk")
+        tap("text:'Walk'")
+        compare(tc.opens, 1)
+        compare(tc.checks, 0)
+    }
+
+    function test_check_box_says_check() {
+        tap("CheckBox")
+        compare(tc.opens, 0)
+        compare(tc.checks, 1)
+    }
+
+    rows test_streak_line {
+        row "none" { days: 0; want: "No streak yet" }
+        row "some" { days: 5; want: "5 day(s) in a row" }
+    }
+    function test_streak_line(days: int, want: string) {
+        tc.streakDays = days
+        wait(50)
+        // The label is found by its text: a tap on a missing one fails the test.
+        tap(`text:'${want}'`)
+        compare(tc.opens, 1)
+    }
+}

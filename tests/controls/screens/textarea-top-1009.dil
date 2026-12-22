@@ -1,0 +1,62 @@
+// TextArea opens at its top (2026-10-09): an app's profile text editor,
+// filled by open() and then focused, showed a long profile scrolled to its
+// bottom. A text write left the caret at the end, and a focused editor
+// scrolls to its caret. TextEdit puts the cursor at 0 on a text write
+// (setting the content); its TextInput keeps it at the end.
+//
+//   .\tests\regress\dtest-run.ps1 -Dir textarea-top-1009 -Dil textarea-top-1009.dil -Cpp textarea_top_1009_dtest.cpp
+
+TextAreaTop1009 : Pane {
+    id: root
+
+    readonly property real svOffset: contentScroll.offset
+    readonly property real taH: textAreaProfile.height
+    readonly property int  taCursor: textAreaProfile.cursorPosition
+    readonly property int  tfCursor: textFieldTitle.cursorPosition
+    readonly property int  tfLength: textFieldTitle.text.length
+
+    // As an app's open(): the title and the profile written, then focus.
+    function open()
+    {
+        textFieldTitle.text = "A profile title"
+        let s = ""
+        for (let i = 0; i < 40; i += 1) {
+            s += "line " + i + "\n"
+        }
+        textAreaProfile.text = s
+    }
+
+    function focusIt() { textAreaProfile.forceActiveFocus() }
+    function scrollDown() { contentScroll.offset = 300 }
+
+    Column {
+        anchors.fill: parent
+        spacing: 10
+
+        TextField {
+            id: textFieldTitle
+            anchors.left: parent.left
+            anchors.right: parent.right
+            placeholderText: "NAME"
+        }
+
+        Item {
+            anchors.left: parent.left
+            anchors.right: parent.right
+            height: 200
+
+            ScrollView {
+                id: contentScroll
+                anchors.left: parent.left
+                anchors.right: parent.right
+                height: 200
+
+                TextArea {
+                    id: textAreaProfile
+                    placeholderText: "CONTENT"
+                    text: ""
+                }
+            }
+        }
+    }
+}

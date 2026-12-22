@@ -1,0 +1,85 @@
+// Controls review 28 (2026-11-22) fixes, driven by controls_1122b_dtest.cpp.
+// - A SwipeView of three pages, turned by a sideways wheel (#1).
+// - A GridView of 10 cells in 3 columns that wraps (#3).
+// - A ListView of rows of fractional heights, whose starts are checked (#4).
+// - TextMetrics with a case and a letter spacing (#5).
+// The Navigator's parsing (#6, #7) is driven natively by the test.
+
+Controls1122bProbe : Item {
+    id: root
+    width: 600
+    height: 600
+
+    // #1
+    readonly property int  swipeIndex: swipe.currentIndex
+    readonly property real swipePos: swipe.position
+    function swipeTo(i: int) { swipe.setCurrentIndex(i) }
+
+    SwipeView {
+        id: swipe
+        width: 300
+        height: 100
+        Rectangle { color: "red" }
+        Rectangle { color: "green" }
+        Rectangle { color: "blue" }
+    }
+
+    // #3
+    readonly property int gridIndex: grid.currentIndex
+    function gridTo(i: int) { grid.currentIndex = i }
+
+    GridView {
+        id: grid
+        y: 110
+        width: 300
+        height: 120
+        cellWidth: 100
+        cellHeight: 30
+        focus: true
+        keyNavigationWraps: true
+        model: 10
+        delegate: Rectangle { width: 100; height: 30; color: "gray" }
+    }
+
+    // #4
+    property int rowCount: 3000
+    function listAt(i: int) { list.positionViewAtIndex(i, ListView.Beginning) }
+    function listY(y: real) { list.contentY = y }
+    readonly property real listContentY: list.contentY
+
+    ListView {
+        id: list
+        x: 310
+        width: 280
+        height: 300
+        spacing: 1.5
+        model: root.rowCount
+        delegate: Rectangle {
+            width: 280
+            // Fractional on purpose: the starts after a run of estimated rows
+            // are where rounding can go wrong.
+            height: 20.3 + (index % 7) * 3.1
+            color: index % 2 == 0 ? "white" : "silver"
+        }
+    }
+
+    // #5
+    readonly property real plainWide: tmPlain.advanceWidth
+    readonly property real upperWide: tmUpper.advanceWidth
+    readonly property real casedWide: tmCased.advanceWidth
+    readonly property real spacedWide: tmSpaced.advanceWidth
+    TextMetrics { id: tmPlain; text: "STRASSE"; font.pixelSize: 20 }
+    TextMetrics { id: tmUpper; text: "straße"; font.pixelSize: 20; font.capitalization: "AllUppercase" }
+    TextMetrics { id: tmCased; text: "straße"; font.pixelSize: 20 }
+    TextMetrics { id: tmSpaced; text: "STRASSE"; font.pixelSize: 20; font.letterSpacing: 2 }
+
+    // An IconLabel with a mnemonic, in capitals and spaced: it has to compile
+    // with the new TextMetrics fields.
+    IconLabel {
+        y: 240
+        text: "Sa&ve"
+        fontCapitalization: "AllUppercase"
+        fontLetterSpacing: 1
+        showMnemonic: true
+    }
+}

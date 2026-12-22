@@ -1,0 +1,56 @@
+// Controls review 2026-11-15, the second of the day (touch_1115_probe_dtest.cpp):
+// two fingers on the controls, Space and the pointer on one button, and a
+// SwipeDelegate and a SpinBox given more room than they ask for.
+Ctl1115Touch : Item {
+    id: root
+    width: 800; height: 860
+    property string log: ""
+
+    // What lies behind everything: a second finger on a held control used to
+    // come through to it.
+    MouseArea { anchors.fill: parent; onPressed: { root.log += "[p]" } onClicked: { root.log += "[c]" } }
+
+    Column {
+        spacing: 10
+        Row {
+            spacing: 20
+            Button { id: b1; text: "one"; width: 120; height: 60; checkable: true
+                     onClicked: { root.log += "1c" } onReleased: { root.log += "1r" } onCanceled: { root.log += "1x" }
+                     onToggled: { root.log += "1t" } }
+            Button { id: b2; text: "two"; width: 120; height: 60
+                     onClicked: { root.log += "2c" } onReleased: { root.log += "2r" } onCanceled: { root.log += "2x" } }
+        }
+        Slider { id: sl; width: 400; height: 50; from: 0; to: 100; onMoved: { root.log += "m" } }
+        Dial { id: dl; width: 120; height: 120; from: 0; to: 100 }
+
+        // A pinch under an area that takes the first finger: the second,
+        // landing on the busy area, is still the pinch's.
+        Rectangle {
+            id: canvas
+            width: 300; height: 160
+            color: "#223"
+            PinchHandler { id: zoom; target: null; onActiveChanged: { if zoom.active { root.log += "Z" } } }
+            MouseArea { id: over; anchors.fill: parent; onPressed: { root.log += "o" } }
+        }
+
+        Column {
+            width: 300
+            SwipeDelegate { id: natural; text: "n" }
+            SwipeDelegate { id: tall; text: "t"; contentItem: Rectangle { id: tallIn; height: 70; color: "#faa" } }
+            SwipeDelegate { id: given; text: "g"; height: 80 }
+        }
+
+        // A spin box left to hug its content, and one given more room.
+        Row { SpinBox { id: spinNatural; value: 5 } }
+        SpinBox { id: spinWide; width: 320; value: 5; onValueModified: { root.log += "v" } }
+    }
+
+    function focusOne() { b1.forceActiveFocus() }
+    function clear() { root.log = "" }
+    function state() -> string {
+        return (b1.pressed ? "P" : "-") + (b1.checked ? "1" : "0") + (b2.pressed ? "P" : "-")
+             + " sl:" + sl.value.toFixed(0) + (sl.pressed ? "P" : "-") + " " + root.log
+    }
+    function pinching() -> bool { return zoom.active }
+    function spun() -> int { return spinWide.value }
+}

@@ -1,0 +1,69 @@
+// Transitions: from, to, "*", reversible, one that can be switched off, sequences
+// and springs moving what the states change.
+Screen : VerticalLayout {
+    id: root
+    property bool alarm: false
+    property bool calm:  false
+    property int  taps:  0
+
+    states: [
+        State {
+            name: "lit"
+            PropertyChanges { target: band; color: "#7a5af0"; opacity: 0.8 }
+        },
+        State {
+            name: "open"
+            PropertyChanges { target: band; width: 220; height: 50; color: "#30d0a0" }
+        },
+        State {
+            name: "ringing"
+            when: root.alarm
+            PropertyChanges { target: band; color: "#e05a5a"; opacity: 0.6 }
+        }
+    ]
+
+    transitions: [
+        Transition {
+            from: "*"
+            to: "open"
+            reversible: true
+            SequentialAnimation {
+                NumberAnimation { properties: "width, height"; duration: 300; easing.type: Easing.OutCubic }
+                ColorAnimation { duration: 200 }
+            }
+        },
+        Transition {
+            from: "lit, ringing"
+            to: ""
+            enabled: !root.calm
+            SpringAnimation { properties: "opacity"; spring: 3; damping: 0.3 }
+            ColorAnimation { duration: 120 }
+        },
+        Transition {
+            to: "lit"
+            NumberAnimation { properties: "opacity"; duration: 180 }
+        }
+    ]
+
+    Rectangle {
+        id: band
+        width: 100
+        height: 30
+        color: "#2a2a34"
+        onClicked: {
+            root.taps += 1
+            if root.state == "open" { root.state = "lit" } else { root.state = "open" }
+        }
+    }
+
+    Text {
+        id: tag
+        text: "{root.state} {root.taps} {Math.round(band.width)}"
+        onClicked: { root.alarm = !root.alarm }
+    }
+
+    Text {
+        text: "back {root.calm}"
+        onClicked: { root.state = ""; root.calm = !root.calm }
+    }
+}

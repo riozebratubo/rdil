@@ -1,0 +1,42 @@
+// Controls review 33 (2026-11-23), finding 8: in an edge-to-edge window a
+// LargeTopAppBar at the top, a footer NavigationBar at the foot and a
+// BottomSheet keep clear of the system's bars; driven by win33_dtest.cpp
+// (which turns edge-to-edge on and sets the insets).
+//
+// Not an ApplicationWindow with `footer: NavigationBar`: that hits a dilc
+// layout cycle through the window's body margin, with or without this
+// review's changes (noted in findings.md) -- so the bar says position 1
+// itself, what dilc writes for a footer.
+
+Win33Probe : Item {
+    id: root
+    width: 400
+    height: 800
+
+    Rectangle { anchors.fill: parent; color: Theme.window }
+
+    LargeTopAppBar { id: topBar; title: "Inbox" }
+
+    NavigationBar {
+        id: nav
+        position: 1
+        y: root.height - nav.height
+        NavigationItem { id: navA; text: "Home" }
+        NavigationItem { text: "Mail" }
+    }
+
+    BottomSheet {
+        id: sheet
+        detents: [96, 1.0]
+        Rectangle { id: sheetFill; anchors.fill: parent; color: "#40808080" }
+    }
+
+    readonly property real navSafe: nav.safeBottom
+    readonly property real barSafe: topBar.safeTop
+    readonly property real barH: topBar.height
+    readonly property real sheetH: sheet.sheetHeight
+    readonly property real sheetMax: sheet.maxSheetHeight
+
+    function openSheet() { sheet.open() }
+    function sheetFull() { sheet.snapTo(1) }
+}

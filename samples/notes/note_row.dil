@@ -1,0 +1,67 @@
+// One note in the list: its title, the first line of what it says, and a star.
+//
+// Slide the row to the left to show Delete. Tapping the row opens it in the
+// editor, and tapping the star stars or unstars it. The row decides none of
+// that itself -- it only says what was asked, through its callbacks, and the
+// list it is in changes the note.
+
+NoteRow : VerticalLayout {
+    id: row
+
+    required property string title
+    required property string body
+    required property bool   starred
+
+    callback edit()
+    callback star()
+    callback remove()
+
+    spacing: 0
+
+    SwipeDelegate {
+        onClicked: { row.edit() }
+
+        Accessible.role: "ListItem"
+        Accessible.name: row.title
+
+        swipe.right: Rectangle {
+            width: 96
+            height: fill
+            color: Theme.error
+            onClicked: { row.remove() }
+
+            Label {
+                anchors.centerIn: parent
+                text: dTr("Delete")
+                color: Theme.onError
+            }
+        }
+
+        contentItem: HorizontalLayout {
+            padding: Theme.padding
+            spacing: Theme.spacing
+
+            VerticalLayout {
+                stretch: 1
+                spacing: 2
+                Label {
+                    text: row.title == "" ? dTr("Untitled") : row.title
+                    fontSize: Theme.largeFontSize
+                    elide: "ElideRight"
+                }
+                Label {
+                    text: row.body
+                    color: Theme.onSurfaceVariant
+                    elide: "ElideRight"
+                    visible: row.body != ""
+                }
+            }
+
+            ToolButton {
+                text: row.starred ? dTr("Starred") : dTr("Star")
+                highlighted: row.starred
+                onClicked: { row.star() }
+            }
+        }
+    }
+}

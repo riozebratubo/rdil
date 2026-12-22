@@ -1,0 +1,44 @@
+// The detail of master/detail. It is given an id and nothing else, and reads
+// the item through the Pantry's keyed functions: a binding reading
+// Pantry.qtyOf(itemId) is worked out again when Pantry.itemChanged(itemId)
+// fires, and for no other item. An item removed while the page is up shows as
+// gone rather than as a stale copy.
+
+import "globals.dil"
+import "common.dil"
+
+ItemDetailPage : Page {
+    id: page
+
+    property int itemId: 0
+
+    readonly property bool   there: Pantry.exists(page.itemId)
+    readonly property string name:  Pantry.nameOf(page.itemId)
+    readonly property int    qty:   Pantry.qtyOf(page.itemId)
+    readonly property bool   done:  Pantry.doneOf(page.itemId)
+
+    header: PageBar {
+        title: page.there ? page.name : dTr("Gone")
+        ToolButton {
+            text: dTr("Edit")
+            enabled: page.there
+            onClicked: { Nav.edit(page.itemId) }
+        }
+    }
+
+    Column {
+        anchors.fill: parent
+        padding: 16
+        spacing: 12
+
+        Label { text: page.there ? "{page.qty} to buy" : dTr("This item was removed.") }
+        Label { visible: page.there; text: page.done ? dTr("In the basket") : dTr("Still to get") }
+        Row {
+            spacing: 8
+            visible: page.there
+            Button { text: "-"; enabled: page.qty > 1; onClicked: { Pantry.save(page.itemId, page.name, page.qty - 1) } }
+            Button { text: "+"; onClicked: { Pantry.save(page.itemId, page.name, page.qty + 1) } }
+            Button { text: page.done ? dTr("Not yet") : dTr("Got it"); onClicked: { Pantry.toggle(page.itemId) } }
+        }
+    }
+}

@@ -1,0 +1,18 @@
+// A fact of the screen read in a repeated block, and in bindings written on a component
+// where it is used (both in a copy and outside one).
+Chip : Rectangle {
+    width: 10
+    height: 6
+    color: "#30d0a0"
+}
+Screen : VerticalLayout {
+    id: root
+    spacing: 2
+    for i in 0..2 {
+        VerticalLayout {
+            Text { text: "{i} {Screen.name} {Screen.virtualX}" }
+            Chip { width: 20 + i * 4 + Screen.virtualX }
+        }
+    }
+    Chip { width: 40 + Screen.virtualY }
+}

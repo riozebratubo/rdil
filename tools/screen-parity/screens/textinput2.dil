@@ -1,0 +1,42 @@
+// TextEdit: wrapping at the width it has, its line count and sizes, line height,
+// alignment, and the methods that change it.
+Screen : VerticalLayout {
+    id: root
+    property real narrow: 160
+    property int finished: 0
+    spacing: 4
+
+    TextEdit {
+        id: area
+        width: root.narrow
+        wrapMode: TextEdit.Wrap
+        text: "one two three four five six seven\neight\n\nnine tenelevenlongword"
+        lineHeight: 1.25
+        onEditingFinished: { root.finished += 1 }
+    }
+
+    TextEdit {
+        id: second
+        width: 200
+        horizontalAlignment: TextEdit.AlignHCenter
+        font.underline: true
+        text: "centred"
+    }
+
+    Text { text: "{area.lineCount} {area.length} {area.cursorPosition} {second.text} {root.finished}" }
+    Text { text: "{Math.round(area.contentHeight)} {area.canUndo} {area.canRedo}" }
+
+    Rectangle {
+        width: 60
+        height: 20
+        color: "#30d0a0"
+        onClicked: {
+            area.insert(area.length, " and more words to wrap")
+            area.cursorPosition = 3
+            second.clear()
+            second.insert(0, "again")
+            second.undo()
+            root.narrow = 220
+        }
+    }
+}

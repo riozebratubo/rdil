@@ -1,0 +1,322 @@
+// Notes Exporter -- the example app of docs/TARGETS.md, in its finished form.
+//
+// One note, kept across restarts (persist); saved where the person chooses
+// (FileDialog) and opened from anywhere (FileDialog, "Open with", a share
+// sheet, a notesx: link); shared (dil::platform::share_file / share_text);
+// a notification when an export is done; a token sealed by the platform's
+// keystore (dil::secret); and the window-level switches: full screen, keep
+// awake, edge to edge. Each section of the guide is one block of this file.
+
+
+NotesExporter : Item {
+    id: app
+
+    // ---- what survives a restart (TARGETS.md: "Where things are kept") --------
+
+    persist property string body: ""
+    persist property string fileName: "note.note"
+    persist property bool   keepAwake: false
+
+    // ---- what the screen shows -------------------------------------------------
+
+    property string status: dTr("Ready.")
+    property int    page: 0                 // 0 the note, 1 the system, 2 settings
+    property bool   fullScreen: false
+    property bool   edgeToEdge: false
+    property string token: ""
+    property bool   tokenLoaded: false
+
+    // ---- the Rust (exporter.rs) ---------------------------------------------
+
+    function writeExport(name: string, text: string) -> string native {
+        return crate::exporter::write_export(self.cx(), &name, &text);
+    }
+    function shareExport(name: string, text: string) -> bool native {
+        return crate::exporter::share_export(self.cx(), &name, &text);
+    }
+    function shareText(text: string) -> bool native {
+        return crate::exporter::share_text(self.cx(), &text);
+    }
+    function readText(path: string) -> string native {
+        return crate::exporter::read_text(&path);
+    }
+    function secretsAvailable() -> bool reads() native {
+        return crate::exporter::secrets_available();
+    }
+    function saveToken(t: string) -> bool native {
+        return crate::exporter::save_token(self.cx(), &t);
+    }
+    function loadToken() -> string native {
+        return crate::exporter::load_token(self.cx());
+    }
+    // Files the system asks the app to open: the hook goes in once the screen
+    // exists, so a file that started the app is handed over now.
+    function listenForFiles() native {
+        // (the screen, reached again when a file comes: me())
+        let me = self.me();
+        crate::exporter::on_open_file(self.cx(), Box::new(move |cx: &mut rdil_ui::Cx, path: &str| {
+            let path = path.to_string();
+            me.with(cx, move |s| {
+                s.set_body(crate::exporter::read_text(&path));
+                s.set_status(format!("Opened {path}"));
+            });
+        }));
+    }
+
+    Component.onCompleted: {
+        Theme.dark = Screen.darkMode
+        app.listenForFiles()
+        app.token = app.loadToken()
+        app.tokenLoaded = true
+    }
+
+    // ---- lifecycle and Back (TARGETS.md: "The lifecycle") ---------------------
+
+    onSuspended: { app.status = dTr("Back again.") }
+    onBackPressed: {
+        if (app.page != 0) {
+            app.page = 0
+            return true
+        }
+        return false
+    }
+
+    // ---- what other apps hand this one (TARGETS.md: "Receiving") --------------
+
+    Inbound {
+        id: inbound
+        onShared: {
+            if (text != "") {
+                app.body = app.body == "" ? text : app.body + "\n\n" + text
+            }
+            for (let i = 0; i < files.length; i++) {
+                if (mimeTypes[i] == "text/plain") {
+                    app.body = app.body + "\n\n" + app.readText(files[i])
+                }
+            }
+            app.status = dTr("Received a share.")
+            app.page = 0
+        }
+        onLinkOpened: {
+            // notesx://append/<text>
+            if (url.startsWith("notesx://append/")) {
+                app.body = app.body + "\n" + url.slice(16, url.length)
+                app.status = dTr("Appended from a link.")
+            }
+        }
+    }
+
+    // ---- files (TARGETS.md: "Saving and opening files") ------------------------
+
+    FileDialog {
+        id: saveDialog
+        title: dTr("Export the note")
+        fileMode: FileDialog.SaveFile
+        nameFilters: ["Notes (*.note)", "Text files (*.txt)"]
+        // A name typed bare gets the chosen type's extension (.note or .txt).
+        defaultSuffix: "note"
+        onAccepted: {
+            app.status = dTr("Exported to %1").arg(saveDialog.selectedFile)
+            Notification.show(dTr("Note exported"), app.fileName, "open:note")
+        }
+        onRejected: { app.status = dTr("Export cancelled.") }
+    }
+
+    FileDialog {
+        id: openDialog
+        title: dTr("Open a note")
+        nameFilters: ["Notes (*.note *.txt)", "All files (*)"]
+        onAccepted: {
+            app.body = app.readText(openDialog.selectedFile)
+            app.status = dTr("Opened %1").arg(openDialog.selectedFile)
+        }
+    }
+
+    // ---- the window ------------------------------------------------------------
+
+    ApplicationWindow {
+        anchors.fill: parent
+        visibility: app.fullScreen ? Window.FullScreen : Window.Windowed
+        edgeToEdge: app.edgeToEdge
+
+        header: ToolBar {
+            Label {
+                stretch: 1
+                text: dTr("Notes Exporter")
+                fontSize: Theme.titleFontSize
+            }
+            ToolButton {
+                text: dTr("Open")
+                onClicked: { openDialog.open() }
+            }
+        }
+
+        VerticalLayout {
+            width: fill
+            height: fill
+
+            TabBar {
+                width: fill
+                currentIndex: app.page
+                onCurrentIndexChanged: { app.page = currentIndex }
+                TabButton { text: dTr("Note") }
+                TabButton { text: dTr("System") }
+                TabButton { text: dTr("Settings") }
+            }
+
+            StackLayout {
+                width: fill
+                height: fill
+                currentIndex: app.page
+
+                // ---- the note -------------------------------------------------
+
+                VerticalLayout {
+                    width: fill
+                    height: fill
+                    padding: 12
+                    spacing: 8
+
+                    TextField {
+                        width: fill
+                        text: app.fileName
+                        placeholderText: dTr("File name")
+                        onTextEdited: { app.fileName = text }
+                    }
+                    TextArea {
+                        width: fill
+                        height: fill
+                        Layout.fillHeight: true
+                        text: app.body
+                        placeholderText: dTr("Write, paste, or share text to this app")
+                        onTextChanged: { app.body = text }
+                    }
+                    Flow {
+                        width: fill
+                        spacing: 8
+                        Button {
+                            text: dTr("Export")
+                            onClicked: {
+                                saveDialog.sourceFile = app.writeExport(app.fileName, app.body)
+                                saveDialog.selectedFile = app.fileName
+                                saveDialog.open()
+                            }
+                        }
+                        Button {
+                            text: dTr("Share file")
+                            onClicked: {
+                                if (!app.shareExport(app.fileName, app.body)) {
+                                    app.status = dTr("Nothing here can share a file.")
+                                }
+                            }
+                        }
+                        Button {
+                            text: dTr("Share text")
+                            onClicked: {
+                                if (!app.shareText(app.body)) {
+                                    app.status = dTr("Nothing here can share text.")
+                                }
+                            }
+                        }
+                        Button {
+                            text: dTr("Copy")
+                            onClicked: {
+                                Clipboard.setText(app.body)
+                                Platform.vibrate(20)
+                                app.status = dTr("Copied.")
+                            }
+                        }
+                        Button {
+                            text: dTr("Paste")
+                            onClicked: { app.body = app.body + Clipboard.text }
+                        }
+                    }
+                    Label {
+                        width: fill
+                        text: app.status
+                        wrapMode: Text.WrapAnywhere
+                    }
+                }
+
+                // ---- what the app runs on -------------------------------------
+
+                VerticalLayout {
+                    width: fill
+                    height: content
+                    padding: 12
+                    spacing: 4
+
+                    Label { text: dTr("%1 (%2, %3)").arg(Dil.platform.name).arg(Dil.platform.os).arg(Dil.platform.arch) }
+                    Label { text: Dil.platform.isMobile ? dTr("A phone or a tablet") : dTr("A desktop") }
+                    Label {
+                        visible: Dil.platform.os == "android"
+                        text: dTr("API level %1, %2 %3").arg(Dil.platform.apiLevel).arg(Dil.platform.deviceManufacturer).arg(Dil.platform.deviceModel)
+                    }
+                    Label { text: dTr("Screen %1 x %2 dp, %3, ratio %4").arg(Math.round(Screen.width)).arg(Math.round(Screen.height)).arg(Screen.orientation).arg(Screen.devicePixelRatio) }
+                    Label { text: dTr("Safe area %1 %2 %3 %4").arg(Math.round(Screen.safeLeft)).arg(Math.round(Screen.safeTop)).arg(Math.round(Screen.safeRight)).arg(Math.round(Screen.safeBottom)) }
+                    Label { text: dTr("Keyboard %1 dp, font scale %2").arg(Math.round(Screen.keyboardHeight)).arg(Screen.fontScale) }
+                    Label { text: dTr("%n screen(s); this one is %1", "", Application.screens.length).arg(Screen.name) }
+                    Label { text: dTr("State %1; dark %2").arg(Application.state).arg(Screen.darkMode) }
+                    Label { text: dTr("Started by %1").arg(inbound.launchUrl == "" ? dTr("the launcher") : inbound.launchUrl) }
+                }
+
+                // ---- settings -------------------------------------------------
+
+                VerticalLayout {
+                    width: fill
+                    height: content
+                    padding: 12
+                    spacing: 8
+
+                    Switch {
+                        text: dTr("Full screen")
+                        checked: app.fullScreen
+                        onToggled: { app.fullScreen = checked }
+                    }
+                    Switch {
+                        text: dTr("Edge to edge")
+                        checked: app.edgeToEdge
+                        onToggled: { app.edgeToEdge = checked }
+                    }
+                    Switch {
+                        text: dTr("Keep the screen on")
+                        checked: app.keepAwake
+                        onToggled: {
+                            app.keepAwake = checked
+                            Platform.setKeepAwake(checked)
+                        }
+                    }
+                    Label {
+                        text: Notification.permitted ? dTr("Notifications: allowed") : dTr("Notifications: not allowed")
+                    }
+                    Button {
+                        text: dTr("Allow notifications")
+                        visible: !Notification.permitted
+                        onClicked: { Notification.requestPermission() }
+                    }
+                    Label {
+                        text: app.secretsAvailable() ? dTr("Token: sealed by the platform") : dTr("Token: no keystore here")
+                    }
+                    TextField {
+                        id: tokenField
+                        width: fill
+                        echoMode: TextInput.Password
+                        placeholderText: dTr("API token")
+                        text: app.token
+                    }
+                    Button {
+                        text: dTr("Save token")
+                        onClicked: {
+                            app.token = tokenField.text
+                            app.status = app.saveToken(app.token) ? dTr("Token sealed.") : dTr("Could not seal it.")
+                        }
+                    }
+                    Button {
+                        text: dTr("Open the DIL site")
+                        onClicked: { Dil.openUrlExternally("https://example.com/dil") }
+                    }
+                }
+            }
+        }
+    }
+}

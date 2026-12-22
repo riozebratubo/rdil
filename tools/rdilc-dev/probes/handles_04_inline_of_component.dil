@@ -1,0 +1,15 @@
+// aim: an inline Component that is a component
+Card : Rectangle {
+    property list<int> xs: [1]
+    property int n: 0
+    signal closed()
+    function bump() { n += 1 }
+    width: 10
+    height: 10
+}
+Screen : VerticalLayout {
+    id: root
+    Column { id: board }
+    Component { id: made; Card { } }
+    Text { text: "x"; onClicked: { made.createObject(board) } }
+}

@@ -1,0 +1,16 @@
+// expect: ok
+// has: anim_set_fast\(self\.\w+, &\[self\.\w+\], 1\);
+// has: cx\.tree\.fast_touch\(
+// has: cx\.tree\.fast_touch\(
+// A RotationAnimator written `on rotation`: a fast animation of its item.
+FastRotationAnimatorOn : Item {
+    width: 200; height: 200
+    Rectangle {
+        width: 40; height: 40; color: "#336699"
+        RotationAnimator on rotation {
+            from: 0; to: 360; duration: 1000
+            loops: Animation.Infinite
+            direction: RotationAnimator.Clockwise
+        }
+    }
+}

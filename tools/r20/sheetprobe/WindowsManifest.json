@@ -1,0 +1,8 @@
+{
+  "name": "Sheet probe",
+  "id": "sheetprobe",
+  "publisher": "",
+  "description": "Sheet probe",
+  "min_size": [320, 200],
+  "default_size": [720, 330]
+}

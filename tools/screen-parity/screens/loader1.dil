@@ -1,0 +1,31 @@
+// Loader: a choice between Components, `active`, onLoaded, status, and one given a size.
+Screen : VerticalLayout {
+    id: root
+    property bool wide: false
+    property bool shown: true
+    property bool hidden: false
+    property int loads: 0
+    spacing: 4
+
+    Component { id: small; Text { text: "small" } }
+    Component { id: big; Rectangle { width: 120; height: 40; color: "#30d0a0" } }
+
+    Loader {
+        id: panel
+        active: root.shown
+        sourceComponent: root.wide ? big : small
+        onLoaded: root.loads += 1
+    }
+    Loader {
+        width: 100
+        height: 30
+        visible: !root.hidden
+        sourceComponent: Component { Rectangle { color: "#7a5af0" } }
+        onLoaded: root.loads += 10
+    }
+
+    Rectangle { width: 60; height: 24; color: "#2040ff"; onClicked: root.wide = !root.wide }
+    Rectangle { width: 60; height: 24; color: "#d03060"; onClicked: root.shown = !root.shown }
+    Rectangle { width: 60; height: 24; color: "#101010"; onClicked: root.hidden = !root.hidden }
+    Text { text: "{panel.status == Loader.Ready ? 1 : 0} {root.loads}" }
+}

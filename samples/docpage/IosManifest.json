@@ -1,0 +1,10 @@
+{
+  "name": "DocPage",
+  "id": "org.dil.docpage",
+  "bundle_id": "org.dil.docpage",
+  "description": "DocPage",
+  "category": "public.app-category.productivity",
+  "copyright": "© DocPage",
+  "devices": "both",
+  "files_visible": true
+}

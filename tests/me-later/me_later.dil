@@ -1,0 +1,43 @@
+// self.me() (D77): a native body hands a callback its component, and the callback writes
+// the component later -- DIL's `Screen* screen = &s;` captured by a lambda. Here the
+// callbacks are parked in the app's own list (lib.rs) and run by the suite between frames,
+// as a network answer would be.
+
+native {
+use crate::app::park;
+}
+
+Child : Item {
+    property int hits: 0
+
+    function poke() native {
+        let me = self.me();
+        park(Box::new(move |cx: &mut Cx| me.with(cx, |s| {
+            let h = s.hits();
+            s.set_hits(h + 1);
+        })));
+    }
+}
+
+MeLater : Item {
+    width: 200
+    height: 100
+
+    property int got: 0
+    property string said: ""
+    property int kidHits: kid.hits
+    // a binding over what a later write changes: recomputed in the same frame
+    property int twice: got * 2
+
+    function start(n: int) native {
+        let me = self.me();
+        park(Box::new(move |cx: &mut Cx| me.with(cx, move |s| {
+            s.set_got(n);
+            s.set_said(format!("got {n}"));
+        })));
+    }
+
+    function pokeKid() { kid.poke() }
+
+    Child { id: kid }
+}

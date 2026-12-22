@@ -1,0 +1,55 @@
+// Behavior as a tree: springs, smoothing, a sequence with a pause, one that can be
+// switched off, on a width that is a percentage, a colour, an x and an opacity.
+Screen : VerticalLayout {
+    id: root
+    property bool  wide:   false
+    property bool  smooth: true
+    property int   taps:   0
+    property real  aim:    wide ? 1 : 0
+
+    Rectangle {
+        id: bar
+        height: 40
+        width: root.wide ? 300 : 100
+        color: root.wide ? "#7a5af0" : "#2a2a34"
+        opacity: root.wide ? 1 : 0.5
+        Behavior on width { SmoothedAnimation { velocity: 400; maximumEasingTime: 120 } }
+        Behavior on color { SequentialAnimation { PauseAnimation { duration: 50 } ColorAnimation { duration: 200 } } }
+        Behavior on opacity {
+            enabled: root.smooth
+            SequentialAnimation {
+                PauseAnimation { duration: 100 }
+                NumberAnimation { duration: 200; easing.type: Easing.InQuad }
+            }
+        }
+        onClicked: { root.wide = !root.wide; root.taps += 1 }
+    }
+
+    Item {
+        id: field
+        height: 80
+        Rectangle {
+            id: ball
+            width: 20
+            height: 20
+            x: root.aim * 200
+            y: root.wide ? 40 : 0
+            color: "#30d0a0"
+            Behavior on x { SpringAnimation { spring: 2; damping: 0.2; epsilon: 0.25 } }
+            Behavior on y { SmoothedAnimation { velocity: 100; reversingMode: SmoothedAnimation.Immediate } }
+        }
+        Rectangle {
+            id: tail
+            width: root.wide ? 50% : 20%
+            height: 10
+            y: 60
+            color: "#ff8800"
+            Behavior on width { SpringAnimation { spring: 3; damping: 0.3; mass: 1.5; velocity: 500 } }
+        }
+    }
+
+    Text {
+        text: "{root.taps} {root.smooth} {Math.round(bar.width)} {Math.round(ball.x)}"
+        onClicked: { root.smooth = !root.smooth }
+    }
+}

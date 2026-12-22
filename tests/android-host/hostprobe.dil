@@ -1,0 +1,133 @@
+// Hostprobe -- everything rdil's Android host does for an app, a button each. What a
+// button did is logged under "RdilTest" ("name: result"), where android-host.ps1 reads it.
+
+Hostprobe : Item {
+    id: app
+
+    persist property int runs: 0
+    property int  backs: 0
+    property int  volumes: 0
+    property bool takeBack: true
+    property bool spinning: false
+    property int  bottomSafe: Math.round(Screen.safeBottom)
+
+    // what main.rs does for each name
+    function act(what: string) native {
+        crate::probe::act(self.cx(), &what);
+    }
+    function say(line: string) native {
+        crate::probe::log(&line);
+    }
+
+    Component.onCompleted: {
+        app.runs += 1
+        app.say("runs: {app.runs}")
+    }
+
+    property string phase: "{Application.state}"
+    onPhaseChanged: { app.say("state: {app.phase}") }
+
+    property string shape: "{Math.round(Screen.width)}x{Math.round(Screen.height)} {Screen.orientation} kb {Math.round(Screen.keyboardHeight)} dark {Screen.darkMode} font {Screen.fontScale}"
+    onShapeChanged: { app.say("screen: {app.shape}") }
+
+    property bool camera: Platform.hasPermission("android.permission.CAMERA")
+    onCameraChanged: { app.say("camera granted: {app.camera}") }
+
+    focus: true
+    Keys.onPressed: (event) => {
+        if (event.key == Dil.Key_Back && app.takeBack) {
+            app.backs += 1
+            app.say("back: {app.backs}")
+            event.accepted = true
+        } else if (event.key == Dil.Key_VolumeUp) {
+            app.volumes += 1
+            app.say("volume: {app.volumes}")
+            event.accepted = true
+        }
+    }
+
+    ApplicationWindow {
+        id: win
+        anchors.fill: parent
+
+        header: ToolBar {
+            Label { stretch: 1; text: "hostprobe {app.runs}" }
+            BusyIndicator { width: 32; height: 32; running: app.spinning }
+        }
+
+        VerticalLayout {
+            width: fill
+            height: fill
+            spacing: 6
+
+            HorizontalLayout {
+                width: fill
+                spacing: 6
+                TextField {
+                    id: name
+                    stretch: 1
+                    placeholderText: "a name"
+                    onTextChanged: { app.say("field: {name.text}") }
+                    onAccepted: { app.say("accepted: {name.text}") }
+                }
+                TextField {
+                    id: digits
+                    stretch: 1
+                    placeholderText: "digits"
+                    inputMethodHints: Dil.ImhDigitsOnly
+                    onTextChanged: { app.say("digits: {digits.text}") }
+                }
+            }
+
+            GridLayout {
+                width: fill
+                columns: 4
+                columnSpacing: 4
+                rowSpacing: 2
+                Repeater {
+                    model: ["info", "copy", "paste", "html", "image", "files", "data", "power",
+                            "share", "share2", "openwith", "handlers", "pick", "pickmany", "save", "folder",
+                            "camera", "permit", "buzz", "awake", "full", "nonav", "edge", "spin",
+                            "back", "url", "dark", "quit"]
+                    Button {
+                        required property string modelData
+                        stretch: 1
+                        text: modelData
+                        onClicked: {
+                            app.say("tap: {modelData}")
+                            switch (modelData) {
+                            case "full":  win.visibility = win.visibility == Window.FullScreen ? Window.Windowed : Window.FullScreen; break
+                            case "edge":  win.edgeToEdge = !win.edgeToEdge; break
+                            case "spin":  app.spinning = !app.spinning; break
+                            case "back":  app.takeBack = !app.takeBack; break
+                            case "dark":  Theme.dark = !Theme.dark; break
+                            default:      app.act(modelData)
+                            }
+                        }
+                    }
+                }
+            }
+
+            HorizontalLayout {
+                width: fill
+                spacing: 8
+                Image { width: 40; height: 40; source: "pics/dot.png" }
+                Label { stretch: 1; text: "insets {Math.round(Screen.safeTop)} {app.bottomSafe} ação 漢字 🙂 عربي" }
+            }
+
+            ListView {
+                id: list
+                width: fill
+                stretch: 1
+                clip: true
+                model: 500
+                delegate: Label {
+                    width: ListView.view.width
+                    height: 40
+                    text: "row {index}"
+                }
+                onMovementEnded: { app.say("list: {Math.round(list.contentY)}") }
+            }
+        }
+    }
+}

@@ -1,0 +1,79 @@
+// ShaderEffect: uniforms of each type bound and written by handlers, an item and a hidden
+// item as textures, and a vertex stage over a GridMesh.
+Screen : VerticalLayout {
+    id: root
+    property real t: 0.25
+    property color tint: "#f05a7a"
+    spacing: 6
+
+    Rectangle {
+        id: blob
+        width: 40
+        height: 30
+        color: "#7a5af0"
+    }
+    ShaderEffectSource { id: blobSrc; sourceItem: blob; hideSource: true }
+
+    Rectangle {
+        width: 120
+        height: 60
+        color: "white"
+        ShaderEffect {
+            time: root.t
+            tint: root.tint
+            center: Dil.point(root.t, 0.5)
+            area: Dil.rect(0, 0, 1, 1)
+            v3: Dil.vector3d(1, 2, 3)
+            mask: blobSrc
+            fragment {
+                uniform float time;
+                uniform lowp vec4 tint;
+                uniform vec2 center;
+                uniform vec4 area;
+                uniform vec3 v3;
+                uniform sampler2D mask;
+                void main()
+                {
+                    highp vec4 a = texture(source, dil_TexCoord0);
+                    highp vec4 m = texture(mask, dil_TexCoord0 - center * time);
+                    fColor = mix(a, tint, m.a) * (area.z + v3.x * 0.0);
+                }
+            }
+        }
+        onClicked: { root.t += 0.1; root.tint = "#30d0a0" }
+    }
+
+    Rectangle {
+        width: 160
+        height: 40
+        color: "#d03060"
+        ShaderEffect {
+            phase: root.t * 4
+            amp: 6
+            mesh: GridMesh { resolution: Dil.size(12, 3) }
+            vertex {
+                uniform highp mat4 dil_Matrix;
+                attribute highp vec4 dil_Vertex;
+                attribute highp vec2 dil_MultiTexCoord0;
+                varying highp vec2 dil_TexCoord0;
+                uniform float phase;
+                uniform float amp;
+                void main()
+                {
+                    dil_TexCoord0 = dil_MultiTexCoord0;
+                    highp vec4 p = dil_Vertex;
+                    p.y += sin(p.x * 0.05 + phase) * amp;
+                    gl_Position = dil_Matrix * p;
+                }
+            }
+            fragment {
+                void main()
+                {
+                    fColor = texture(source, dil_TexCoord0);
+                }
+            }
+        }
+    }
+
+    Text { text: "{Math.round(root.t * 100)}" }
+}

@@ -1,0 +1,12 @@
+// expect: a condition must be a bool
+Case : Item {
+    Rectangle {
+        width: 40; height: 40
+        ShaderEffect {
+            u0: 0.5
+            fragment {
+void main() { if (1.0) { } fColor = vec4(1.0); }
+            }
+        }
+    }
+}

@@ -1,0 +1,12 @@
+// expect: 'glow' is computed inside Card from other values, so it has no setter
+// A bound property a state changes keeps its binding: it cannot be given one.
+Card : Rectangle {
+    property bool hot: false
+    property color glow: hot ? "#ff0000" : "#000000"
+    width: 10; height: 10; color: glow
+    states [
+        lit when hot: { root.glow: "#ffff00" }
+    ]
+    id: root
+}
+Screen : VerticalLayout { Card { glow: "#ffffff" } }

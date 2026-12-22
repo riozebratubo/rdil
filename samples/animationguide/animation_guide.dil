@@ -1,0 +1,50 @@
+// samples/animationguide: the shell. One tab per step of docs/ANIMATION.md;
+// `--set step=N` in the preview opens step N directly.
+
+import "fade_card.dil"
+import "spring_card.dil"
+import "swipe_card.dil"
+import "page_flow.dil"
+import "list_motion.dil"
+
+AnimationGuide : Item {
+    id: app
+
+    property int step: 1
+
+    ApplicationWindow {
+        anchors.fill: parent
+
+        header: ToolBar {
+            Label {
+                stretch: 1
+                text: app.step == 1 ? dTr("1 - Fade in")
+                    : app.step == 2 ? dTr("2 - Spring open")
+                    : app.step == 3 ? dTr("3 - Swipe away")
+                    : app.step == 4 ? dTr("4 - Page transition")
+                    : dTr("5 - Lists and scrolling")
+            }
+        }
+
+        footer: TabBar {
+            currentIndex: app.step - 1
+            TabButton { text: dTr("Fade");   onClicked: { app.step = 1 } }
+            TabButton { text: dTr("Spring"); onClicked: { app.step = 2 } }
+            TabButton { text: dTr("Swipe");  onClicked: { app.step = 3 } }
+            TabButton { text: dTr("Pages");  onClicked: { app.step = 4 } }
+            TabButton { text: dTr("Lists");  onClicked: { app.step = 5 } }
+        }
+
+        StackLayout {
+            width: fill
+            height: fill
+            currentIndex: app.step - 1
+
+            FadeCard   { }
+            SpringPage { }
+            SwipeCard  { }
+            PageFlow   { }
+            ListMotion { }
+        }
+    }
+}

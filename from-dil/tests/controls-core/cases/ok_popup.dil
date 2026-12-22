@@ -1,0 +1,27 @@
+// expect: ok
+// style: both
+// A Popup: written where it belongs in the screen, drawn over everything.
+Screen : VerticalLayout {
+    id: root
+    spacing: 8
+    property int saves: 0
+
+    Button { text: "Save"; onClicked: { sheet.open() } }
+    Label { text: "saved {root.saves} time(s)" }
+
+    Popup {
+        id: sheet
+        modal: true
+        onOpenedChanged: { if !sheet.opened { root.saves += 1 } }
+
+        VerticalLayout {
+            width: fill
+            height: fill
+            spacing: Theme.spacing
+            clip: false
+
+            Label { text: "Save this?" }
+            Button { text: "Close"; onClicked: { sheet.close() } }
+        }
+    }
+}

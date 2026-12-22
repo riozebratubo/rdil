@@ -1,0 +1,19 @@
+[package]
+name = "rdil-doc"
+description = "rdil's documents: HTML with CSS laid out and paginated (DIL's dil::doc)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+rdil-render = { path = "../rdil-render" }
+rdil-text = { path = "../rdil-text" }
+rdil-ui = { path = "../rdil-ui" }
+
+[lints]
+workspace = true

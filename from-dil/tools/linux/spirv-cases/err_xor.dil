@@ -1,0 +1,16 @@
+// expect: `^^` is outside
+Case : Item {
+    Rectangle {
+        width: 40; height: 40
+        ShaderEffect {
+            u0: 0.5
+            fragment {
+void main() {
+    bool a = u0 > 0.1;
+    bool b = u0 < 0.9;
+    fColor = vec4((a ^^ b) ? 1.0 : 0.0);
+}
+            }
+        }
+    }
+}

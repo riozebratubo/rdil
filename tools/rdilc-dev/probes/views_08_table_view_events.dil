@@ -1,0 +1,11 @@
+// aim: a table delegate's view events
+Screen : VerticalLayout {
+    id: root
+    property list<string> words: ["a", "b"]
+    property int hits: 0
+    TableView {
+        height: 50
+        model: root.words
+        delegate: Text { text: display; TableView.onPooled: { root.hits += 1 } }
+    }
+}

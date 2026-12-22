@@ -1,0 +1,152 @@
+// The screen the Query element test drives.
+//
+// Nothing here is drawn on purpose: what is being checked is what a Query
+// reports, what its handlers see and what a binding that watches one comes to,
+// so every answer lands in a property.
+//
+//   .\tests\qry-core\qry-element-dtest.ps1
+
+QueryElement : Item {
+    id: app
+
+    property string line:     "idle"
+    property int    finishes: 0
+    property int    failures: 0
+    property string failed:   ""
+    property string why:      ""
+    property int    total:    -1
+    property string title:    ""
+    property real   average:  0
+    property bool   found:    false
+    property bool   hasStars: false
+    property int    rowStars: 0
+    property real   rowScore: 0
+    property int    lookup:   1
+    property string newTitle: "first"
+    property int    minStars: 0
+
+    // Rows into the app's model: nothing to read here but `rowCount`.
+    Query {
+        id: notes
+        query: "allNotes"
+        onFinished: { app.line = "rows {rowCount}"; app.finishes = app.finishes + 1 }
+        onFailed:   { app.failed = "{failure}"; app.failures = app.failures + 1 }
+    }
+
+    // A write: a property bound to the screen's own, the outcome in `changes`.
+    Query {
+        id: add
+        query: "addNote"
+        title: app.newTitle
+        stars: 3
+        onFinished: { app.line = "added {lastRowid} changes {changes}" }
+        onFailed:   { app.failed = "{failure}" }
+    }
+
+    Query {
+        id: count
+        query: "countNotes"
+        onFinished: { app.total = result.value; app.found = result.found }
+    }
+
+    Query {
+        id: titleOf
+        query: "titleOf"
+        noteId: app.lookup
+        onFinished: { app.title = result.value; app.found = result.found }
+    }
+
+    Query {
+        id: averageQuery
+        query: "averageStars"
+        onFinished: { app.average = result.value; app.found = result.found }
+    }
+
+    Query {
+        id: has
+        query: "hasStars"
+        stars: 5
+        onFinished: { app.hasStars = result.exists }
+    }
+
+    // A row dilc wrote, read a member at a time.
+    Query {
+        id: row
+        query: "noteById"
+        noteId: app.lookup
+        onFinished: {
+            app.found    = result.found
+            app.title    = result.title
+            app.rowStars = result.stars
+            app.rowScore = result.score
+        }
+    }
+
+    // Fails on its `require`, before any statement.
+    Query {
+        id: bad
+        query: "needsStars"
+        stars: -1
+        onFinished: { app.line = "unexpected" }
+        onFailed:   { app.failed = "{failure}"; app.why = message; app.failures = app.failures + 1 }
+    }
+
+    Query {
+        id: titles
+        query: "countTitles"
+        titles: ["first", "second"]
+        onFinished: { app.total = result.value }
+    }
+
+    // Optional properties: the one written is the one that filters.
+    Query {
+        id: filtered
+        query: "filtered"
+        minStars: app.minStars
+        onFinished: { app.total = result.value }
+    }
+
+    Query {
+        id: slow
+        query: "slow"
+        n: 2000000000
+        onFinished: { app.line = "slow done" }
+        onFailed:   { app.failed = "{failure}"; app.failures = app.failures + 1 }
+    }
+
+    Query {
+        id: wipe
+        query: "dropAll"
+        onFinished: { app.line = "dropped {changes}" }
+    }
+
+    // Bindings that watch a query with no handler at all.
+    Text { id: busyLine;   text: notes.busy ? "loading" : "resting" }
+    Text { id: whyLine;    text: bad.failure == QryFailure.Require ? "require" : "other" }
+    Text { id: countLine;  text: "{count.rowCount} {count.elapsed >= 0 ? 'timed' : 'never'}" }
+
+    // On the app's own connection, handed over.
+    Query {
+        id: plain
+        query: "countPlain"
+        ids: [1, app.minStars + 3]
+        mood: "Busy"
+        onFinished: { app.total = result.value }
+        onFailed:   { app.failed = "{failure}"; app.failures = app.failures + 1 }
+    }
+    function countPlain() { plain.run() }
+
+    function loadNotes()   { notes.run() }
+    function addNote()     { add.run() }
+    function countNotes()  { count.run() }
+    function lookTitle()   { titleOf.run() }
+    function lookAverage() { averageQuery.run() }
+    function lookHas()     { has.run() }
+    function lookRow()     { row.run() }
+    function breakIt()     { bad.run() }
+    function lookTitles()  { titles.run() }
+    function lookFiltered() { filtered.run() }
+    function startSlow()   { slow.run() }
+    function stopSlow()    { slow.cancel() }
+    function dropAll()     { wipe.run() }
+}

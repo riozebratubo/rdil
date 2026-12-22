@@ -1,0 +1,6 @@
+@@ materialyou/theme.dil :: function variantIndex(name: string) -> int reads() native {
+        return rdil_ui::dyncolor::variant_index(&name);
+@@ materialyou/theme.dil :: reads(seed, variantId, contrastLevel, dark, specVersion, systemScheme, systemColors) native {
+        // (dyncolor.rs: rdil-color's scheme, D63; the system's colours when the Theme says)
+        let role = rdil_ui::dyncolor::role_index(&role);
+        return Color::new(rdil_ui::dyncolor::theme_role(cx, role, Theme::seed(cx).u32(), Theme::variant_id(cx), Theme::contrast_level(cx), Theme::dark(cx), Theme::spec_version(cx), Theme::system_scheme(cx)));

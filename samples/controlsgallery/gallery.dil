@@ -1,0 +1,788 @@
+// The controls gallery: one screen per page of docs/dil_controls/.
+//
+// Each component below is a whole screen the preview can show by name --
+// `.\tools\preview.ps1 -App samples\controlsgallery -Variant fluent GalleryText` --
+// and tools/docs-guides/dil-controls/shoot.ps1 photographs every one of them in
+// every style. Nothing here is clever: each screen is the controls of one
+// chapter, in their usual states, so the pictures show what a screen gets by
+// writing them and nothing else.
+//
+// Two properties on every screen are for the camera:
+//   dark  -- --set dark=true puts the Theme in dark mode
+//   show  -- --set show=N opens the N-th overlay of the screen (a popup, a
+//            menu, a list...), for the screens that have any
+
+// A small grey title over each group of controls.
+Heading : Label {
+    fontSize: Theme.smallFontSize
+    color: Theme.onSurfaceVariant
+    font.weight: 600
+}
+
+// ---------------------------------------------------------------------------
+// 02 -- buttons
+// ---------------------------------------------------------------------------
+
+GalleryButtons : ApplicationWindow {
+    id: root
+    property bool dark: false
+    onDarkChanged: { Theme.dark = dark }
+    property int taps: 0
+
+    VerticalLayout {
+        width: fill
+        padding: 16
+        spacing: 12
+
+        Heading { text: "Button" }
+        Flow {
+            width: fill
+            spacing: 8
+            Button { text: "Default"; onClicked: { root.taps += 1 } }
+            Button { text: "Highlighted"; highlighted: true }
+            Button { text: "Flat"; flat: true }
+            Button { text: "Checked"; checkable: true; checked: true }
+            Button { text: "Disabled"; enabled: false }
+        }
+
+        Heading { text: "With an icon" }
+        Flow {
+            width: fill
+            spacing: 8
+            Button { text: "Add"; icon.source: "icons/add.svg"; highlighted: true }
+            Button { text: "Share"; icon.source: "icons/share.svg" }
+            Button { text: "Star"; icon.source: "icons/star.svg"; display: Display.TextUnderIcon; flat: true }
+            Button { icon.source: "icons/settings.svg"; display: Display.IconOnly }
+        }
+
+        Heading { text: "ToolButton, RoundButton, DelayButton" }
+        Flow {
+            width: fill
+            spacing: 8
+            ToolButton { icon.source: "icons/menu.svg" }
+            ToolButton { icon.source: "icons/search.svg" }
+            ToolButton { text: "Bold"; checkable: true; checked: true }
+            ToolButton { text: "Tool" }
+            RoundButton { text: "+" }
+            RoundButton { icon.source: "icons/add.svg"; highlighted: true }
+            DelayButton { text: "Hold to erase"; delay: 1500 }
+        }
+
+        Heading { text: "Customised" }
+        Flow {
+            width: fill
+            spacing: 8
+            Button { text: "A colour"; background: Theme.error; textColor: Theme.onError }
+            Button {
+                id: own
+                text: "Own background"
+                background: Rectangle {
+                    color: own.down ? Theme.tertiary : Theme.surfaceContainerHighest
+                    radius: 4
+                    border.color: Theme.tertiary
+                    border.width: 2
+                }
+            }
+            Button {
+                id: big
+                text: "Own label"
+                contentItem: Text {
+                    text: "{big.text} *"
+                    color: Theme.tertiary
+                    font.pixelSize: 20
+                    horizontalAlignment: "center"
+                    verticalAlignment: "center"
+                }
+            }
+            Button { text: "Square"; cornerRadius: 0; outline: Theme.outline; outlineWidth: 1; flat: true }
+        }
+
+        Heading { text: "AbstractButton: a swatch picker" }
+        Flow {
+            width: fill
+            spacing: 8
+            AbstractButton {
+                id: s1
+                width: 36; height: 36
+                checkable: true; checked: true; autoExclusive: true
+                contentItem: Rectangle { radius: 18; color: "#673ab7"; border.width: s1.checked ? 3 : 0; border.color: Theme.onSurface }
+            }
+            AbstractButton {
+                id: s2
+                width: 36; height: 36
+                checkable: true; autoExclusive: true
+                contentItem: Rectangle { radius: 18; color: "#e91e63"; border.width: s2.checked ? 3 : 0; border.color: Theme.onSurface }
+            }
+            AbstractButton {
+                id: s3
+                width: 36; height: 36
+                checkable: true; autoExclusive: true
+                contentItem: Rectangle { radius: 18; color: "#009688"; border.width: s3.checked ? 3 : 0; border.color: Theme.onSurface }
+            }
+            AbstractButton {
+                id: s4
+                width: 36; height: 36
+                checkable: true; autoExclusive: true
+                contentItem: Rectangle { radius: 18; color: "#ff9800"; border.width: s4.checked ? 3 : 0; border.color: Theme.onSurface }
+            }
+        }
+    }
+}
+
+// The checkables: CheckBox, RadioButton, Switch, ButtonGroup.
+GalleryChecks : ApplicationWindow {
+    id: root
+    property bool dark: false
+    onDarkChanged: { Theme.dark = dark }
+
+    VerticalLayout {
+        width: fill
+        padding: 16
+        spacing: 8
+
+        Heading { text: "CheckBox" }
+        Flow {
+            width: fill
+            spacing: 8
+            CheckBox { text: "Wrap lines"; checked: true }
+            CheckBox { text: "Off" }
+            CheckBox { text: "Disabled"; enabled: false; checked: true }
+        }
+
+        Heading { text: "RadioButton" }
+        Flow {
+            width: fill
+            spacing: 8
+            RadioButton { text: "Small"; checked: true }
+            RadioButton { text: "Medium" }
+            RadioButton { text: "Large" }
+        }
+
+        Heading { text: "Switch" }
+        Flow {
+            width: fill
+            spacing: 8
+            Switch { text: "Wi-Fi"; checked: true }
+            Switch { text: "Bluetooth" }
+            Switch { text: "Disabled"; enabled: false }
+        }
+
+        Heading { text: "A ButtonGroup of check boxes (exclusive: false)" }
+        ButtonGroup { id: toppings; exclusive: false }
+        Flow {
+            width: fill
+            spacing: 8
+            CheckBox { text: "Cheese"; checked: true; ButtonGroup.group: toppings }
+            CheckBox { text: "Olives"; ButtonGroup.group: toppings }
+            CheckBox { text: "Basil"; checked: true; ButtonGroup.group: toppings }
+        }
+        Label { text: "checkState {toppings.checkState}  (0 none, 1 some, 2 all)"; color: Theme.onSurfaceVariant }
+
+        Heading { text: "A Switch with a label that wraps" }
+        Switch {
+            id: wrapping
+            width: fill
+            checked: true
+            text: "Download over mobile data as well as Wi-Fi, which may cost money"
+            contentItem: Text {
+                text: wrapping.text
+                color: Theme.onSurface
+                font.pixelSize: wrapping.font.pixelSize
+                leftPadding: wrapping.indicator.width + wrapping.spacing
+                wrapMode: Text.WordWrap
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 03 -- text
+// ---------------------------------------------------------------------------
+
+GalleryText : ApplicationWindow {
+    id: root
+    property bool dark: false
+    onDarkChanged: { Theme.dark = dark }
+
+    VerticalLayout {
+        width: fill
+        padding: 16
+        spacing: 10
+
+        Heading { text: "Label" }
+        Label { text: "A Label: a Text on the theme's colour and size" }
+        Label { text: "Title size, in the error colour"; fontSize: Theme.titleFontSize; color: Theme.error }
+        Label { text: "A long label that is cut short with an ellipsis once it runs out of room"; width: fill; elide: "ElideRight" }
+
+        Heading { text: "TextField" }
+        TextField { placeholderText: "Name" }
+        TextField { text: "Ada Lovelace" }
+        TextField { text: "hunter2"; echoMode: "Password" }
+        TextField { text: "Read only"; readOnly: true }
+
+        Heading { text: "TextArea" }
+        TextArea { text: "A TextArea is any number of lines. It wraps by words, and grows with its text until it is given a height of its own, after which it scrolls inside its box." }
+
+        Heading { text: "SpinBox" }
+        HorizontalLayout {
+            spacing: 12
+            SpinBox { from: 0; to: 20; value: 3 }
+            SpinBox { from: 0; to: 100; value: 25; stepSize: 5; editable: true }
+        }
+    }
+}
+
+// A CodeView: read-only text with a gutter.
+GalleryCode : ApplicationWindow {
+    id: root
+    property bool dark: false
+    onDarkChanged: { Theme.dark = dark }
+    property list<CodeLine> code: [
+        CodeLine { text: "Counter : Item {'{'}", spans: [CodeSpan { start: 0, length: 7, color: "#1e88e5" }] },
+        CodeLine { text: "    property int taps: 0", spans: [CodeSpan { start: 4, length: 8, color: "#8e24aa" }, CodeSpan { start: 13, length: 3, color: "#00897b" }] },
+        CodeLine { text: "    Button {'{'}", spans: [CodeSpan { start: 4, length: 6, color: "#1e88e5" }] },
+        CodeLine { text: "        text: 'Tap'", spans: [CodeSpan { start: 14, length: 5, color: "#e65100" }] },
+        CodeLine { text: "        onClicked: {'{'} taps += 1 {'}'}", spans: [] },
+        CodeLine { text: "    {'}'}", spans: [] },
+        CodeLine { text: "{'}'}", spans: [] }
+    ]
+
+    VerticalLayout {
+        width: fill
+        padding: 16
+        spacing: 10
+        Heading { text: "CodeView: markers, the current line, a selected line" }
+        CodeView {
+            width: fill
+            height: 200
+            lines: root.code
+            markers: [3]
+            hollowMarkers: [5]
+            currentLine: 5
+            selectedLine: 2
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 04 -- sliders and pickers
+// ---------------------------------------------------------------------------
+
+GallerySliders : ApplicationWindow {
+    id: root
+    property bool dark: false
+    onDarkChanged: { Theme.dark = dark }
+
+    VerticalLayout {
+        width: fill
+        padding: 16
+        spacing: 10
+
+        Heading { text: "Slider" }
+        Slider { width: fill; from: 0; to: 100; value: 40 }
+        Slider { width: fill; from: 0; to: 10; value: 6; stepSize: 1; snapMode: Slider.SnapAlways }
+        Slider { width: fill; from: 0; to: 100; value: 70; enabled: false }
+
+        Heading { text: "RangeSlider" }
+        RangeSlider { width: fill; from: 0; to: 100; first.value: 20; second.value: 70 }
+
+        Heading { text: "Dial, a vertical Slider, Tumbler" }
+        HorizontalLayout {
+            spacing: 24
+            height: 160
+            Dial { from: 0; to: 100; value: 30; alignment: "center" }
+            Slider { vertical: true; height: 150; from: 0; to: 1; value: 0.6; alignment: "center" }
+            Tumbler { model: ["07", "08", "09", "10", "11", "12", "13"]; currentIndex: 2; visibleItemCount: 3; alignment: "center" }
+            Tumbler { model: ["00", "15", "30", "45"]; currentIndex: 2; visibleItemCount: 3; alignment: "center" }
+        }
+
+        Heading { text: "PianoKeyboard" }
+        PianoKeyboard { width: fill; height: 110; octaves: 2; baseOctave: 4 }
+    }
+}
+
+GalleryTime : ApplicationWindow {
+    id: root
+    property bool dark: false
+    onDarkChanged: { Theme.dark = dark }
+
+    VerticalLayout {
+        width: fill
+        padding: 16
+        spacing: 12
+        Heading { text: "TimePicker, 12-hour" }
+        TimePicker { hour: 7; minute: 30; is24Hour: false; alignment: "center" }
+    }
+}
+
+GalleryTime24 : ApplicationWindow {
+    id: root
+    property bool dark: false
+    onDarkChanged: { Theme.dark = dark }
+
+    VerticalLayout {
+        width: fill
+        padding: 16
+        spacing: 12
+        Heading { text: "TimePicker, 24-hour: the inner ring is 13 to 00" }
+        TimePicker { hour: 18; minute: 45; is24Hour: true; alignment: "center" }
+    }
+}
+
+// A probe, not a page: a Tumbler that does not wrap, opened on its third row.
+ProbeTumblerNoWrap : ApplicationWindow {
+    VerticalLayout {
+        width: fill
+        padding: 16
+        spacing: 12
+        Tumbler { model: ["00", "15", "30", "45"]; currentIndex: 2; visibleItemCount: 3; wrap: false }
+        Tumbler { model: ["00", "15", "30", "45"]; currentIndex: 0; visibleItemCount: 3; wrap: false }
+        Tumbler { model: ["00", "15", "30", "45", "60"]; currentIndex: 2; visibleItemCount: 5; wrap: false }
+    }
+}
+
+GalleryColor : ApplicationWindow {
+    id: root
+    property bool dark: false
+    onDarkChanged: { Theme.dark = dark }
+    property int show: 0
+    onShowChanged: { if show == 1 { pick.open() } }
+
+    property real hue: 0.6
+    property real sat: 0.8
+    property real light: 0.5
+
+    VerticalLayout {
+        width: fill
+        padding: 16
+        spacing: 12
+        Heading { text: "The colour picker's parts, used on their own" }
+        Rectangle {
+            width: fill
+            height: 160
+            SaturationLightnessPicker {
+                hue: root.hue
+                saturation: root.sat
+                lightness: root.light
+                color: Dil.hsla(root.hue, root.sat, root.light, 1)
+                onPicked: { root.sat = sat; root.light = light }
+            }
+        }
+        PickerSlider {
+            position: root.hue
+            onPicked: { root.hue = value }
+            track: Rectangle {
+                radius: 4
+                gradient: Gradient {
+                    orientation: Gradient.Horizontal
+                    GradientStop { position: 0.0;   color: "#ff0000" }
+                    GradientStop { position: 0.167; color: "#ffff00" }
+                    GradientStop { position: 0.333; color: "#00ff00" }
+                    GradientStop { position: 0.5;   color: "#00ffff" }
+                    GradientStop { position: 0.667; color: "#0000ff" }
+                    GradientStop { position: 0.833; color: "#ff00ff" }
+                    GradientStop { position: 1.0;   color: "#ff0000" }
+                }
+            }
+        }
+        Rectangle { width: fill; height: 32; radius: 6; color: Dil.hsla(root.hue, root.sat, root.light, 1) }
+        Button { text: "ColorDialog"; onClicked: { pick.open() } }
+        ColorDialog { id: pick; selectedColor: "#1e88e5"; options: ColorDialog.ShowAlphaChannel }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 05 -- indicators
+// ---------------------------------------------------------------------------
+
+GalleryIndicators : ApplicationWindow {
+    id: root
+    property bool dark: false
+    onDarkChanged: { Theme.dark = dark }
+    property int show: 0
+    onShowChanged: { if show == 1 { tip.show("Copies the page", 60000) } }
+
+    VerticalLayout {
+        width: fill
+        padding: 16
+        spacing: 12
+
+        Heading { text: "ProgressBar" }
+        ProgressBar { from: 0; to: 100; value: 35 }
+        ProgressBar { from: 0; to: 100; value: 80; wavy: true }
+        ProgressBar { indeterminate: true }
+
+        Heading { text: "BusyIndicator, LoadingIndicator (plain and contained)" }
+        HorizontalLayout {
+            spacing: 24
+            BusyIndicator { running: true }
+            LoadingIndicator { running: true }
+            LoadingIndicator { running: true; contained: true }
+        }
+
+        Heading { text: "PageIndicator" }
+        PageIndicator { count: 5; currentIndex: 1; interactive: true }
+
+        Heading { text: "ToolTip" }
+        HorizontalLayout {
+            spacing: 8
+            Item { width: 60; height: 1 }
+            ToolButton {
+                icon.source: "icons/share.svg"
+                onPressAndHold: { tip.show() }
+                ToolTip { id: tip; text: "Copies the page" }
+            }
+        }
+
+        Item { width: 1; height: 24 }
+        Heading { text: "ToastManager, inside a card" }
+        Rectangle {
+            width: fill
+            height: 120
+            radius: Theme.radius
+            color: Theme.surfaceContainer
+            Label { x: 16; y: 16; text: "A card with its own toasts" }
+            ToastManager { id: toasts }
+        }
+        Button { text: "Toast in the card"; onClicked: { toasts.show("Saved in the card", Toast.Long) } }
+    }
+    Component.onCompleted: { toasts.show("Saved in the card", Toast.Long) }
+}
+
+// ---------------------------------------------------------------------------
+// 06 -- containers
+// ---------------------------------------------------------------------------
+
+GalleryContainers : ApplicationWindow {
+    id: root
+    property bool dark: false
+    onDarkChanged: { Theme.dark = dark }
+
+    header: ToolBar {
+        ToolButton { icon.source: "icons/menu.svg" }
+        Label { text: "ToolBar as a header"; stretch: 1; fontSize: Theme.titleFontSize }
+        ToolButton { icon.source: "icons/more_vert.svg" }
+    }
+
+    VerticalLayout {
+        width: fill
+        padding: 16
+        spacing: 12
+
+        Heading { text: "Pane" }
+        Pane {
+            VerticalLayout {
+                width: fill
+                spacing: Theme.spacing
+                Label { text: "A Pane is a surface with padding" }
+                CheckBox { text: "...with controls on it" }
+            }
+        }
+        Heading { text: "Frame" }
+        Frame { Label { text: "A Frame is a Pane with a rim" } }
+        Heading { text: "GroupBox" }
+        GroupBox {
+            title: "Network"
+            VerticalLayout {
+                width: fill
+                Switch { text: "Wi-Fi"; checked: true }
+                Switch { text: "Bluetooth" }
+            }
+        }
+        GroupBox {
+            label: CheckBox { text: "Sync automatically"; checked: true }
+            Label { text: "A GroupBox whose label: slot is a CheckBox" }
+        }
+    }
+
+    footer: ToolBar {
+        Label { text: "ToolBar as a footer"; stretch: 1 }
+        Button { text: "Save"; highlighted: true }
+    }
+}
+
+GallerySplit : ApplicationWindow {
+    id: root
+    property bool dark: false
+    onDarkChanged: { Theme.dark = dark }
+
+    VerticalLayout {
+        width: fill
+        height: fill
+        padding: 16
+        spacing: 12
+        Heading { text: "SplitView, horizontal" }
+        Frame {
+            padding: 0
+            height: 200
+            SplitView {
+                width: fill
+                height: 200
+                Pane { implicitWidth: 140; minWidth: 80; Label { text: "Folders" } }
+                Pane { Label { text: "Messages" } }
+            }
+        }
+        Heading { text: "SplitView, vertical, three panes" }
+        Frame {
+            padding: 0
+            height: 300
+            SplitView {
+                orientation: Dil.Vertical
+                width: fill
+                height: 300
+                Pane { implicitHeight: 80; Label { text: "Editor" } }
+                Pane { implicitHeight: 120; Label { text: "Preview" } }
+                Pane { Label { text: "Console" } }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 07 -- navigation
+// ---------------------------------------------------------------------------
+
+GalleryNavigation : ApplicationWindow {
+    id: root
+    property bool dark: false
+    onDarkChanged: { Theme.dark = dark }
+    property int show: 0
+    onShowChanged: { if show == 1 { side.open() } }
+
+    header: ToolBar {
+        ToolButton { icon.source: "icons/menu.svg"; onClicked: { side.open() } }
+        Label { text: "Inbox"; stretch: 1; fontSize: Theme.titleFontSize }
+    }
+    footer: TabBar {
+        id: bar
+        onCurrentIndexChanged: { view.setCurrentIndex(bar.currentIndex) }
+        TabButton { text: "All" }
+        TabButton { text: "Unread" }
+        TabButton { text: "Flagged" }
+    }
+
+    VerticalLayout {
+        width: fill
+        height: fill
+        SwipeView {
+            id: view
+            width: fill
+            stretch: 1
+            onCurrentIndexChanged: { bar.currentIndex = view.currentIndex }
+            Page { Label { anchors.centerIn: parent; text: "All mail"; fontSize: Theme.titleFontSize } }
+            Page { Label { anchors.centerIn: parent; text: "3 unread"; fontSize: Theme.titleFontSize } }
+            Page { Label { anchors.centerIn: parent; text: "Nothing flagged"; fontSize: Theme.titleFontSize } }
+        }
+        PageIndicator { alignment: "center"; count: view.count; currentIndex: view.currentIndex }
+    }
+
+    Drawer {
+        id: side
+        drawerWidth: 280
+        VerticalLayout {
+            width: fill
+            spacing: Theme.spacing
+            Label { text: "Mail"; fontSize: Theme.titleFontSize }
+            ItemDelegate { text: "Inbox"; icon.source: "icons/star.svg"; highlighted: true }
+            ItemDelegate { text: "Sent"; icon.source: "icons/share.svg" }
+            ItemDelegate { text: "Trash"; icon.source: "icons/delete.svg" }
+        }
+    }
+}
+
+GalleryStack : ApplicationWindow {
+    id: root
+    property bool dark: false
+    onDarkChanged: { Theme.dark = dark }
+    property int show: 0
+    onShowChanged: { if show == 1 { stack.pushImmediate(detail) } }
+
+    header: ToolBar {
+        ToolButton { text: "<"; enabled: stack.depth > 1; onClicked: { stack.pop() } }
+        Label { text: stack.depth > 1 ? "Detail" : "Home"; stretch: 1; fontSize: Theme.titleFontSize }
+    }
+
+    StackView {
+        id: stack
+        initialItem: home
+        Page {
+            id: home
+            VerticalLayout {
+                width: fill
+                padding: 16
+                spacing: 12
+                Label { text: "The first page. A StackView shows its top page." }
+                Button { text: "Open detail"; highlighted: true; onClicked: { stack.push(detail) } }
+            }
+        }
+        Page {
+            id: detail
+            VerticalLayout {
+                width: fill
+                padding: 16
+                spacing: 12
+                Label { text: "A pushed page. Back, or the < button, pops it." }
+                Label { text: "depth {stack.depth}"; color: Theme.onSurfaceVariant }
+                Button { text: "Back"; onClicked: { stack.pop() } }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 08 -- popups, dialogs, menus, combo boxes
+// ---------------------------------------------------------------------------
+
+GalleryPopups : ApplicationWindow {
+    id: root
+    property bool dark: false
+    onDarkChanged: { Theme.dark = dark }
+    property int show: 0
+    onShowChanged: {
+        if show == 1 { sheet.open() }
+        if show == 2 { ask.open() }
+        if show == 3 { more.open() }
+        if show == 4 { sizes.open() }
+        if show == 5 { confirm.open() }
+        if show == 6 { form.open() }
+    }
+
+    VerticalLayout {
+        width: fill
+        padding: 16
+        spacing: 12
+
+        Heading { text: "ComboBox" }
+        ComboBox { id: sizes; model: ["Small", "Medium", "Large", "Enormous", "Gigantic", "Colossal"]; currentIndex: 1 }
+        ComboBox { model: ["Typed or picked"]; editable: true }
+
+        Heading { text: "Opened from buttons" }
+        Flow {
+            width: fill
+            spacing: 8
+            Button {
+                text: "Popup"
+                onClicked: { sheet.open() }
+                Popup {
+                    id: sheet
+                    modal: true
+                    width: 280
+                    VerticalLayout {
+                        width: fill
+                        spacing: Theme.spacing
+                        Label { text: "A modal Popup, over a scrim." }
+                        Button { text: "Close"; onClicked: { sheet.close() } }
+                    }
+                }
+            }
+            Button {
+                text: "Dialog"
+                onClicked: { ask.open() }
+                Dialog {
+                    id: ask
+                    title: "Delete this note?"
+                    modal: true
+                    standardButtons: Dialog.Ok | Dialog.Cancel
+                    okText: "Delete"
+                    Label { text: "It cannot be brought back."; width: fill; wrapMode: "WordWrap" }
+                }
+            }
+            ToolButton {
+                icon.source: "icons/more_vert.svg"
+                onClicked: { more.open() }
+                Menu {
+                    id: more
+                    MenuItem { text: "Copy"; icon.source: "icons/share.svg" }
+                    MenuItem { text: "Paste" }
+                    MenuSeparator { }
+                    MenuItem { text: "Wrap lines"; checkable: true; checked: true }
+                    MenuItem { text: "Delete"; enabled: false }
+                }
+            }
+            Button {
+                text: "MessageDialog"
+                onClicked: { confirm.open() }
+                MessageDialog {
+                    id: confirm
+                    title: "Profiles"
+                    text: "Delete this profile?"
+                    informativeText: "Its roasts stay in the log."
+                    buttons: MessageDialog.Yes | MessageDialog.No
+                }
+            }
+            Button {
+                text: "Dialog with a form"
+                onClicked: { form.open() }
+                Dialog {
+                    id: form
+                    title: "Rename"
+                    standardButtons: Dialog.Save | Dialog.Cancel
+                    VerticalLayout {
+                        width: fill
+                        spacing: Theme.spacing
+                        TextField { text: "Morning roast"; width: fill }
+                        CheckBox { text: "Keep a copy" }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 09 -- delegates
+// ---------------------------------------------------------------------------
+
+GalleryDelegates : ApplicationWindow {
+    id: root
+    property bool dark: false
+    onDarkChanged: { Theme.dark = dark }
+    property list<string> names: ["Ada", "Grace", "Linus", "Margaret"]
+
+    VerticalLayout {
+        width: fill
+        padding: 16
+        spacing: 12
+
+        Heading { text: "ItemDelegate, CheckDelegate, SwipeDelegate" }
+        Frame {
+            padding: Theme.frameOutlineWidth
+            VerticalLayout {
+                width: fill
+                ItemDelegate { text: "A row" }
+                ItemDelegate { text: "The current row"; highlighted: true }
+                ItemDelegate { text: "With an icon"; icon.source: "icons/settings.svg" }
+                CheckDelegate { text: "A checkable row"; checked: true }
+                CheckDelegate { text: "Another" }
+                SwipeDelegate {
+                    id: swiped
+                    text: "Swipe me to the left"
+                    swipe.right: Rectangle {
+                        color: Theme.error
+                        Label {
+                            anchors.fill: parent
+                            anchors.rightMargin: 16
+                            text: "Delete"
+                            color: Theme.onError
+                            horizontalAlignment: "end"
+                        }
+                    }
+                }
+            }
+        }
+
+        Heading { text: "A ListView of ItemDelegates" }
+        Frame {
+            padding: Theme.frameOutlineWidth
+            ListView {
+                width: fill
+                height: 200
+                model: root.names
+                delegate: ItemDelegate {
+                    text: modelData
+                    highlighted: index == 1
+                }
+            }
+        }
+    }
+}

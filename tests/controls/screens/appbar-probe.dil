@@ -1,0 +1,38 @@
+// LargeTopAppBar, driven by appbar_dtest.cpp.
+
+AppbarProbe : Item {
+    id: root
+    width: 400
+    height: 600
+
+    property string behavior: "exitUntilCollapsed"
+
+    Page {
+        anchors.fill: parent
+        header: LargeTopAppBar {
+            id: bar
+            title: "Inbox"
+            scrollTarget: list
+            scrollBehavior: root.behavior
+            navigationIcon: ToolButton { text: "=" }
+            ToolButton { text: "?" }
+        }
+        ListView {
+            id: list
+            anchors.fill: parent
+            model: 60
+            delegate: Rectangle {
+                width: 400
+                height: 48
+                color: index % 2 == 0 ? "#e0e0e0" : "#c8c8c8"
+            }
+        }
+    }
+
+    readonly property real barH: bar.barHeight
+    readonly property real frac: bar.collapsedFraction
+    readonly property real listY: list.contentY
+    readonly property real listTop: list.y
+
+    function setBehavior(b: string) { root.behavior = b }
+}

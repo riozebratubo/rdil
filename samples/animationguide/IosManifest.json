@@ -1,0 +1,9 @@
+{
+  "name": "Animation Guide",
+  "id": "org.dil.animationguide",
+  "bundle_id": "org.dil.animationguide",
+  "description": "Animation Guide",
+  "category": "public.app-category.utilities",
+  "copyright": "© DIL",
+  "devices": "both"
+}

@@ -1,0 +1,17 @@
+[package]
+name = "rdil-crypto"
+description = "rdil's crypto (DIL's dil::crypto): random bytes, SHA-256/HMAC, SHA-1, MD5, BLAKE2b, Argon2id, AES-256-GCM (AES instructions where the CPU has them), base64 -- portable, so a sealed blob opens on any platform"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+rdil-sys = { path = "../rdil-sys" }
+
+[lints]
+workspace = true

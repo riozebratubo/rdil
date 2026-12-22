@@ -1,0 +1,14 @@
+// expect: ok
+// SH-12: `float noise = noise(uv);` -- the variable's scope starts after its initialiser.
+Case : Item {
+    Rectangle {
+        width: 40; height: 40
+        ShaderEffect {
+            u0: 0.5; u1: 0.5; u2: 0.5
+            fragment {
+                float noise(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+                void main() { float noise = noise(dil_TexCoord0); fColor = vec4(noise); }
+            }
+        }
+    }
+}

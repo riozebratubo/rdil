@@ -1,0 +1,64 @@
+// SkeletonBone -- one placeholder shape of a Skeleton (skeleton.dil): a
+// rounded box in the skeleton colour, breathing (pulse) or swept by a band of
+// light (shimmer) as its Skeleton's shared `phase` runs from 0 to 1.
+//
+// The shimmer is a second box over the first, a horizontal gradient whose
+// stops follow the band. The band is a tent: clear, rising to `highlight` at
+// its middle `s`, clear again `band` further on. The stops sit at its three
+// corners and at the box's two ends, each clamped into 0..1 and coloured with
+// what the tent is there, so the band slides in from the left edge and out at
+// the right without a stop ever leaving the box.
+
+SkeletonBone : Item {
+    id: bone
+
+    property real  radius: 4
+    property color color: "#e0e0e0"
+    property color highlight: "#ffffff"
+    // "pulse", "shimmer" or "none".
+    property string animation: "pulse"
+    property real  phase: 0
+    // Half the band's width, as a share of the box.
+    property real  band: 0.35
+
+    // Pulse: from full down to 40 % and back, a cosine through the period.
+    readonly property real dil_pulse: bone.animation == "pulse"
+        ? 0.7 + 0.3 * Math.cos(bone.phase * 6.2831853) : 1
+
+    // Shimmer: the band's middle runs from a band before the start to a band
+    // past the end.
+    readonly property real dil_s: -bone.band + (1 + 2 * bone.band) * bone.phase
+    function dil_at(p: real) -> real {
+        let q: real = p < 0 ? 0 : p > 1 ? 1 : p
+        let k: real = 1 - Math.abs(q - bone.dil_s) / bone.band
+        return k < 0 ? 0 : k
+    }
+    function dil_clamp(p: real) -> real { return p < 0 ? 0 : p > 1 ? 1 : p }
+
+    Rectangle {
+        anchors.fill: parent
+        radius: bone.radius
+        color: bone.color
+        opacity: bone.dil_pulse
+    }
+
+    // Built only for a shimmer: hidden, its five stops were still worked out
+    // again on every frame of a pulse (review 2026-11-23).
+    if bone.animation == "shimmer" {
+    Rectangle {
+        anchors.fill: parent
+        radius: bone.radius
+        gradient: Gradient {
+            angle: 90
+            GradientStop { position: 0; color: Dil.alpha(bone.highlight, bone.highlight.a * bone.dil_at(0)) }
+            GradientStop { position: bone.dil_clamp(bone.dil_s - bone.band)
+                           color: Dil.alpha(bone.highlight, bone.highlight.a * bone.dil_at(bone.dil_s - bone.band)) }
+            GradientStop { position: bone.dil_clamp(bone.dil_s)
+                           color: Dil.alpha(bone.highlight, bone.highlight.a * bone.dil_at(bone.dil_s)) }
+            GradientStop { position: bone.dil_clamp(bone.dil_s + bone.band)
+                           color: Dil.alpha(bone.highlight, bone.highlight.a * bone.dil_at(bone.dil_s + bone.band)) }
+            GradientStop { position: 1; color: Dil.alpha(bone.highlight, bone.highlight.a * bone.dil_at(1)) }
+        }
+    }
+    }
+}

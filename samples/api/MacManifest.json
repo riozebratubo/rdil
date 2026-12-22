@@ -1,0 +1,16 @@
+{
+  "name": "Api",
+  "id": "org.dil.api",
+  "bundle_id": "org.dil.api",
+  "description": "Api",
+  "category": "public.app-category.utilities",
+  "copyright": "© Api",
+  "min_size": [
+    320,
+    400
+  ],
+  "default_size": [
+    800,
+    600
+  ]
+}

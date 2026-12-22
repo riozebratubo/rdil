@@ -1,0 +1,45 @@
+[package]
+name = "rdil-image"
+description = "rdil's picture codecs (DIL's dil_png, dil_inflate, dil_jpeg, dil_gif, dil_webp, dil_heif): one decoder for rdilc on the build machine and the app on the device"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+build = "build.rs"
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+# WIC on Windows, JNI on Android, for HEIC (IMAGE_HEIC)
+rdil-sys = { path = "../rdil-sys", optional = true }
+# AVIF's AV1 decoder (IMAGE_AVIF)
+rdil-dav1d = { path = "../rdil-dav1d", optional = true }
+
+[features]
+default = []
+# DIL's IMAGE_AVIF: the AVIF decoder, over dav1d (D20)
+image-avif = ["dep:rdil-dav1d"]
+# DIL's IMAGE_HEIC: HEIC through the platform's decoder
+image-heic = ["dep:rdil-sys"]
+# DIL's IMAGE_WEBP: the VP8 / VP8L decoders and animations (the container reader is always here)
+image-webp = []
+
+[[example]]
+name = "image_dump"
+path = "examples/image_dump.rs"
+required-features = ["image-avif", "image-heic", "image-webp"]
+
+# The platform's HEIC decoder where there is one on this machine (the Mac: ImageIO; Windows
+# needs the Store's extensions; Android's runs in tests/android-device).
+[[test]]
+name = "heic"
+path = "tests/heic.rs"
+required-features = ["image-heic"]
+
+[dev-dependencies]
+rdil-test = { path = "../rdil-test" }
+
+[lints]
+workspace = true

@@ -1,0 +1,11 @@
+// aim: a block's handlers or active over this kind of model
+Screen : VerticalLayout {
+    id: root
+    property bool on: true
+    property list<int> xs: [1, 2]
+    Instantiator {
+        model: root.xs
+        active: root.on
+        delegate: Timer { interval: 100 }
+    }
+}

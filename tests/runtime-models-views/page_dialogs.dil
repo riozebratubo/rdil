@@ -1,0 +1,45 @@
+// A window laid out as an app's server is (R19): closed Dialogs at the root, a Page
+// with a header, a body of buttons and a footer. A click in the body reaches its button.
+
+PageDialogsTest : Item
+{
+    id: proot
+    width: 600
+    height: 400
+    property int bodyTaps: 0
+    property int footTaps: 0
+
+    Dialog { id: shut; title: "Closed"; Label { text: "never opened" } }
+    MessageDialog { id: msg; title: "Message"; text: "never shown" }
+
+
+    Page
+    {
+        anchors.fill: parent
+
+        header: Rectangle { height: 40; color: "#eeeeee"; Label { x: 8; y: 8; text: "Header" } }
+
+        Item
+        {
+            anchors.fill: parent
+            Row
+            {
+                x: 12
+                y: 12
+                spacing: 6
+                Button { id: inBody; text: "Body"; onClicked: { proot.bodyTaps += 1 } }
+            }
+        }
+
+        footer: Rectangle
+        {
+            height: 50
+            Row
+            {
+                x: 8
+                y: 8
+                Button { id: inFoot; text: "Foot"; onClicked: { proot.footTaps += 1 } }
+            }
+        }
+    }
+}

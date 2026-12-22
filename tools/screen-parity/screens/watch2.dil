@@ -1,0 +1,35 @@
+// Handlers of changes: of a built-in property at the top and in a copy (its first value is no
+// change, but for `visible`), of an animated property, of one a Connections watches too; and
+// the areas that hold nothing, which are as big as nothing.
+Screen : VerticalLayout {
+    id: root
+    property int n: 0
+    property int widths: 0
+    property int shows: 0
+    property int steps: 0
+    property int texts: 0
+    property int rowWidths: 0
+    property real slide: n * 10
+    Behavior on slide { NumberAnimation { duration: 120 } }
+    onSlideChanged: root.steps += 1
+    onWidthChanged: root.widths += 1
+    Connections { target: root; function onWidthChanged() { root.widths += 100 } }
+    spacing: 4
+
+    Rectangle { width: 60; height: 20; color: "#7a5af0"; onClicked: root.n = (root.n + 1) % 5 }
+    Rectangle { id: box; width: 40 + root.n * 10; height: 10; visible: root.n % 2 == 0; color: "#406080"; onWidthChanged: root.widths += 1000; onVisibleChanged: root.shows += 1 }
+    Text { id: label; text: "n {root.n}"; onTextChanged: root.texts += 1 }
+    Rectangle { width: 10 + root.slide; height: 8; color: "#804060" }
+    Repeater {
+        model: 2
+        Rectangle { width: 20 + root.n * index; height: 6; color: "#303030"; onWidthChanged: root.rowWidths += 1 }
+    }
+    Row {
+        spacing: 3
+        MouseArea { onClicked: root.n = 0 }
+        DropArea { }
+        Rectangle { width: 10; height: 10; color: "#c04040" }
+    }
+    Repeater { model: 2; Row { MouseArea { } Rectangle { width: 7; height: 7; color: "#40c040" } } }
+    Text { text: "{root.widths} {root.shows} {root.steps} {root.texts} {root.rowWidths}" }
+}

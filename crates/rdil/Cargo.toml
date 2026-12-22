@@ -1,0 +1,220 @@
+# The crate an rdil app depends on. Its features are DIL's dil_app() opt-in
+# keywords (DECISIONS.md D7), lower-cased:
+#
+#   - a keyword that turns something on is a feature of the same name
+#     (SQL -> sql, HYBRID_CRT -> hybrid_crt);
+#   - a keyword followed by sub-words that pick code is one feature per word,
+#     prefixed with the keyword (AUDIO mp3 opus -> audio_mp3, audio_opus;
+#     TEXT bidi shaping emoji -> text_bidi, text_shaping, text_emoji), and the
+#     bare keyword is a feature too (audio);
+#   - a keyword followed by data, not code (LOCALES de fr, HYPHENATION en de,
+#     DYNAMIC Card Chart, TARGET_SDK 35, TRANSLATIONS ...) goes in the app's
+#     [package.metadata.rdil] instead; when the data needs code, a plain
+#     feature turns that code on (hyphenation, dynamic, locales);
+#   - single values (STYLE, NAMESPACE, MAX_LAYOUT_PASSES, COLORS, FONT_SIZES,
+#     VERSION_NAME, VERSION_CODE, PUSH_CONFIG, ...) are metadata. SQLITE system is
+#     the exception: it changes what is linked, so it is the feature sqlite_system;
+#   - modules DIL links whenever they are used, with no keyword (dil::zip, dil::xml,
+#     dil::doc, the WAV reader, dil::crypto, dil::secret), are features here, as a
+#     crate is only reached through one: zip, xml, doc, wav, qr, crypto, secret.
+#
+# Each feature pulls in the crate that implements it as that crate is written;
+# until then it is empty. tools/inventory/inventory.py checks that every DIL
+# keyword has its feature here (FEATURE_PARITY.md, "Opt-in keywords").
+[package]
+name = "rdil"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+[lints]
+workspace = true
+
+[target.'cfg(windows)'.dependencies]
+rdil-host-windows = { path = "../rdil-host-windows" }
+
+[target.'cfg(all(target_os = "linux", not(target_os = "android")))'.dependencies]
+rdil-host-linux = { path = "../rdil-host-linux" }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+rdil-host-macos = { path = "../rdil-host-macos" }
+
+[target.'cfg(target_os = "android")'.dependencies]
+rdil-host-android = { path = "../rdil-host-android" }
+
+[dependencies]
+rdil-net = { path = "../rdil-net", optional = true }
+rdil-sql = { path = "../rdil-sql", optional = true, default-features = false }
+rdil-zip = { path = "../rdil-zip", optional = true }
+rdil-xml = { path = "../rdil-xml", optional = true }
+rdil-doc = { path = "../rdil-doc", optional = true }
+rdil-wav = { path = "../rdil-wav", optional = true }
+rdil-qr = { path = "../rdil-qr", optional = true }
+rdil-pdfium = { path = "../rdil-pdfium", optional = true }
+rdil-crypto = { path = "../rdil-crypto", optional = true }
+rdil-secret = { path = "../rdil-secret", optional = true }
+rdil-notify = { path = "../rdil-notify", optional = true }
+rdil-work = { path = "../rdil-work", optional = true }
+rdil-alarm = { path = "../rdil-alarm", optional = true }
+rdil-push = { path = "../rdil-push", optional = true }
+rdil-keepalive = { path = "../rdil-keepalive", optional = true }
+rdil-autostart = { path = "../rdil-autostart", optional = true }
+rdil-volume = { path = "../rdil-volume", optional = true }
+rdil-sysstats = { path = "../rdil-sysstats", optional = true }
+rdil-nowplaying = { path = "../rdil-nowplaying", optional = true }
+rdil-files = { path = "../rdil-files", optional = true }
+rdil-process = { path = "../rdil-process", optional = true }
+rdil-tray = { path = "../rdil-tray", optional = true }
+rdil-audio = { path = "../rdil-audio", optional = true }
+rdil-ocr = { path = "../rdil-ocr", optional = true }
+rdil-media = { path = "../rdil-media", optional = true }
+rdil-video = { path = "../rdil-video", optional = true }
+rdil-bt = { path = "../rdil-bt", optional = true }
+rdil-regex = { path = "../rdil-regex", optional = true }
+# the text words reach these crates' own features
+rdil-render = { path = "../rdil-render", optional = true }
+# ...and the picture words rdil-ui's (IMAGE_WEBP / AVIF / HEIC)
+rdil-ui = { path = "../rdil-ui", optional = true }
+rdil-text = { path = "../rdil-text", optional = true }
+
+[features]
+default = []
+# networking (DIL links dil::net when it is used; here an app asks): `rdil::net`. An app
+# with REQUESTS or a WebSocket { } names rdil-net itself, as the generated code does.
+net = ["dep:rdil-net"]
+# data: SQL, ZIP, XML, documents
+# SQL and .qry (DIL's SQL): `rdil::sql`, SQLite built in. An app with QUERIES or a Query { }
+# names rdil-sql itself, as the generated code does.
+sql = ["dep:rdil-sql", "rdil-sql/bundled"]
+# DIL's SQLITE system: on Android the phone's own SQLite through JNI, none built in (the
+# desktop preview keeps the bundled engine).
+sqlite_system = ["dep:rdil-sql", "rdil-sql/system"]
+# ZIP archives, read and written (DIL's dil::zip, linked when used): `rdil::zip`
+zip = ["dep:rdil-zip"]
+# XML, read as a stream (DIL's dil::xml): `rdil::xml`
+xml = ["dep:rdil-xml"]
+# HTML documents laid out, and the DocumentPage element (DIL's
+# dil::doc): `rdil::doc`. An app with a DocumentPage { } names rdil-doc itself, as the
+# generated code does.
+doc = ["dep:rdil-doc"]
+# WAV files read and written (DIL's dil::audio WAV half; playback is `audio`): `rdil::wav`
+wav = ["dep:rdil-wav"]
+# QR codes made from text (DIL's dil::encode_qr, linked when used): `rdil::qr`
+qr = ["dep:rdil-qr"]
+# random bytes, hashes, Argon2id, AES-256-GCM, base64 (DIL's dil::crypto): `rdil::crypto`
+crypto = ["dep:rdil-crypto"]
+# a secret sealed by the platform's keystore (DIL's dil::secret): `rdil::secret`
+secret = ["dep:rdil-secret"]
+# PDFium, prebuilt and fetched once (DIL's PDFIUM): `rdil::pdfium`; its shared library
+# goes beside the binary, and into the APK beside libmain.so
+pdfium = ["dep:rdil-pdfium"]
+# Android activities and providers
+file_provider = ["rdil-host-android/file_provider"]
+result_activity = ["rdil-host-android/result_activity"]
+# text
+# REGEX: RegExp() over a pattern made while running. The engine is always in rdil-ui (a
+# literal's compiled matcher runs on it); the app's build.rs passes `regex: true` to
+# rdilc::build (dilc --regex), as it lists its .qry files.
+regex = []
+# REGEX_UNICODE: \p{...} in a pattern made while running (Unicode's property tables)
+regex_unicode = ["regex", "dep:rdil-regex", "rdil-regex/props"]
+# LOCALES and TRANSLATIONS are the app's metadata, read by rdilc's build glue:
+# `[package.metadata.rdil] locales = ["sv", "tr"]` links those collation tailorings, and
+# `translations = ["i18n/pt_BR.po"]` compiles each .po into a catalog registered at start
+# (or rdilc::build::Options::locales / ::translations). The words here only name them.
+locales = []
+translations = []
+# DIL's TEXT bidi / shaping / emoji (D19), each including the one before: right-to-left and
+# mixed-direction text (UAX #9); HarfBuzz shaping; colour glyphs. They turn on rdil-render's
+# own features, which the app's renderer then has (Cargo unifies them).
+text_bidi = ["dep:rdil-render", "rdil-render/text-bidi"]
+text_shaping = ["text_bidi", "rdil-render/text-shaping"]
+text_emoji = ["text_shaping", "rdil-render/text-emoji"]
+# DIL's HYPHENATION: words broken with a hyphen where the patterns allow, and the soft
+# hyphen honoured; hyph_<lang> links that language's patterns (DIL's `HYPHENATION de en`).
+hyphenation = ["dep:rdil-render", "rdil-render/hyphenation"]
+hyph_bg = ["hyphenation", "dep:rdil-text", "rdil-text/hyph-bg"]
+hyph_ca = ["hyphenation", "dep:rdil-text", "rdil-text/hyph-ca"]
+hyph_da = ["hyphenation", "dep:rdil-text", "rdil-text/hyph-da"]
+hyph_de = ["hyphenation", "dep:rdil-text", "rdil-text/hyph-de"]
+hyph_el = ["hyphenation", "dep:rdil-text", "rdil-text/hyph-el"]
+hyph_en = ["hyphenation", "dep:rdil-text", "rdil-text/hyph-en"]
+hyph_en_gb = ["hyphenation", "dep:rdil-text", "rdil-text/hyph-en-gb"]
+hyph_es = ["hyphenation", "dep:rdil-text", "rdil-text/hyph-es"]
+hyph_et = ["hyphenation", "dep:rdil-text", "rdil-text/hyph-et"]
+hyph_fi = ["hyphenation", "dep:rdil-text", "rdil-text/hyph-fi"]
+hyph_fr = ["hyphenation", "dep:rdil-text", "rdil-text/hyph-fr"]
+hyph_hr = ["hyphenation", "dep:rdil-text", "rdil-text/hyph-hr"]
+hyph_hu = ["hyphenation", "dep:rdil-text", "rdil-text/hyph-hu"]
+hyph_it = ["hyphenation", "dep:rdil-text", "rdil-text/hyph-it"]
+hyph_lt = ["hyphenation", "dep:rdil-text", "rdil-text/hyph-lt"]
+hyph_lv = ["hyphenation", "dep:rdil-text", "rdil-text/hyph-lv"]
+hyph_nb = ["hyphenation", "dep:rdil-text", "rdil-text/hyph-nb"]
+hyph_nl = ["hyphenation", "dep:rdil-text", "rdil-text/hyph-nl"]
+hyph_pl = ["hyphenation", "dep:rdil-text", "rdil-text/hyph-pl"]
+hyph_pt = ["hyphenation", "dep:rdil-text", "rdil-text/hyph-pt"]
+hyph_ru = ["hyphenation", "dep:rdil-text", "rdil-text/hyph-ru"]
+hyph_sk = ["hyphenation", "dep:rdil-text", "rdil-text/hyph-sk"]
+hyph_sl = ["hyphenation", "dep:rdil-text", "rdil-text/hyph-sl"]
+hyph_sv = ["hyphenation", "dep:rdil-text", "rdil-text/hyph-sv"]
+hyph_tr = ["hyphenation", "dep:rdil-text", "rdil-text/hyph-tr"]
+hyph_uk = ["hyphenation", "dep:rdil-text", "rdil-text/hyph-uk"]
+# notifications and background work
+notifications = ["dep:rdil-notify"]
+background_work = ["dep:rdil-work"]
+downloads = ["background_work", "rdil-work/downloads"]
+push = ["dep:rdil-push", "notifications"]
+alarms = ["dep:rdil-alarm", "notifications", "background_work"]
+keep_alive = ["dep:rdil-keepalive", "background_work"]
+# layouts from data
+dynamic = []
+# audio and video
+audio = ["dep:rdil-audio"]
+audio_mp3 = ["audio", "rdil-audio/mp3"]
+audio_ogg = ["audio", "rdil-audio/ogg"]
+audio_flac = ["audio", "rdil-audio/flac"]
+audio_record = ["audio", "rdil-audio/record"]
+audio_opensl = ["audio", "rdil-audio/opensl"]
+audio_opus = ["audio", "rdil-audio/opus"]
+audio_mp3enc = ["audio", "rdil-audio/mp3enc"]
+video = ["dep:rdil-video", "audio"]
+media_library = ["dep:rdil-media"]
+camera = ["rdil-host-windows/camera", "rdil-host-macos/camera", "rdil-host-linux/camera"]
+# pictures
+image_webp = ["dep:rdil-ui", "rdil-ui/image-webp"]
+image_avif = ["dep:rdil-ui", "rdil-ui/image-avif"]
+image_heic = ["dep:rdil-ui", "rdil-ui/image-heic"]
+# links, shares, Bluetooth, toasts
+links = []
+share_in = []
+share = ["rdil-host-windows/share"]
+bluetooth = ["dep:rdil-bt"]
+system_toast = ["rdil-host-android/system_toast"]
+# desktop
+process = ["dep:rdil-process"]
+system_tray = ["dep:rdil-tray"]
+autostart = ["dep:rdil-autostart"]
+system_volume = ["dep:rdil-volume"]
+system_stats = ["dep:rdil-sysstats"]
+now_playing = ["dep:rdil-nowplaying"]
+taskbar_progress = ["rdil-host-linux/taskbar_progress", "rdil-host-macos/taskbar_progress"]
+file_tools = ["dep:rdil-files"]
+ocr = ["dep:rdil-ocr"]
+# the Windows host
+opengl_fallback = ["rdil-host-windows/gl"]
+# the Mac host's Metal renderer (DIL's default there; OpenGL is the fallback)
+metal = ["rdil-host-macos/metal"]
+hybrid_crt = []
+glyph_smoothing_unhinted = ["rdil-host-windows/glyph_smoothing_unhinted"]
+glyph_smoothing_gasp = ["rdil-host-windows/glyph_smoothing_gasp"]
+key_debounce = ["rdil-host-windows/key_debounce"]
+# accessibility, tooling
+accessibility = ["rdil-host-windows/accessibility", "rdil-host-android/accessibility", "rdil-host-macos/accessibility"]
+lint = []
+# DEMANGLER: release builds keep readable panic messages (D7)
+panic_messages = []

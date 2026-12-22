@@ -1,0 +1,105 @@
+// Step 5 of docs/GRAPHICS.md: the same chart drawn imperatively on a Canvas --
+// grid labels, a gradient area, the line and its dots, in one onPaint. The
+// picture is kept until requestPaint() asks for another one.
+
+CanvasChart : Rectangle {
+    id: root
+    property list<real> values: [12, 18, 15, 24, 30, 27, 34]
+    property real maxValue: 40
+    property int picked: -1
+
+    width: 328
+    height: 220
+    radius: 16
+    color: "#1f1d26"
+    border.width: 1
+    border.color: "#2e2a3a"
+
+    // Any change to the data asks for a new picture.
+    onValuesChanged: chart.requestPaint()
+    onPickedChanged: chart.requestPaint()
+
+    Text { x: 16; y: 14; text: "Drawn by onPaint"; color: "#e8e4f0"; pixelSize: 16 }
+
+    Canvas {
+        id: chart
+        x: 8; y: 44
+        width: 312; height: 168
+
+        onPaint: {
+            let ctx = getContext("2d")
+            ctx.reset()
+
+            let left = 30
+            let top = 8
+            let w = width - left - 10
+            let h = height - top - 22
+            let n = root.values.length
+
+            // Grid and labels.
+            ctx.font = "11px sans-serif"
+            ctx.textAlign = "right"
+            ctx.textBaseline = "middle"
+            ctx.lineWidth = 1
+            for k in 0..5 {
+                let y = top + h * k / 4
+                ctx.strokeStyle = "#3a3548"
+                ctx.beginPath()
+                ctx.moveTo(left, y)
+                ctx.lineTo(left + w, y)
+                ctx.stroke()
+                ctx.fillStyle = "#8f88a3"
+                ctx.fillText("{Math.round(root.maxValue * (4 - k) / 4)}", left - 6, y)
+            }
+            ctx.textAlign = "center"
+            ctx.textBaseline = "top"
+            for i in 0..n {
+                ctx.fillText("D{i + 1}", left + w * i / (n - 1), top + h + 6)
+            }
+
+            // The area under the line.
+            let g = ctx.createLinearGradient(0, top, 0, top + h)
+            g.addColorStop(0, "#a58cffa0")
+            g.addColorStop(1, "#a58cff00")
+            ctx.fillStyle = g
+            ctx.beginPath()
+            ctx.moveTo(left, top + h)
+            for i in 0..n {
+                ctx.lineTo(left + w * i / (n - 1), top + h - root.values[i] / root.maxValue * h)
+            }
+            ctx.lineTo(left + w, top + h)
+            ctx.closePath()
+            ctx.fill()
+
+            // The line.
+            ctx.strokeStyle = "#c9b8ff"
+            ctx.lineWidth = 3
+            ctx.lineJoin = "round"
+            ctx.beginPath()
+            for i in 0..n {
+                let x = left + w * i / (n - 1)
+                let y = top + h - root.values[i] / root.maxValue * h
+                if i == 0 { ctx.moveTo(x, y) } else { ctx.lineTo(x, y) }
+            }
+            ctx.stroke()
+
+            // The dots, the picked one larger.
+            for i in 0..n {
+                ctx.fillStyle = i == root.picked ? "#f0c05a" : "#c9b8ff"
+                ctx.beginPath()
+                ctx.arc(left + w * i / (n - 1), top + h - root.values[i] / root.maxValue * h,
+                        i == root.picked ? 7 : 4, 0, Math.PI * 2)
+                ctx.fill()
+            }
+        }
+
+        MouseArea {
+            anchors.fill: parent
+            onClicked: {
+                let n = root.values.length
+                let i = Math.round((x - 30) / (chart.width - 40) * (n - 1))
+                root.picked = Math.max(0, Math.min(n - 1, i))
+            }
+        }
+    }
+}

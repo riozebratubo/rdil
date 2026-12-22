@@ -1,0 +1,43 @@
+// A SortFilterModel over a list property, and the maps between its rows and the source's.
+struct Task {
+    title: string
+    rank: int
+}
+
+Screen : VerticalLayout {
+    id: root
+    property list<Task> tasks: [Task { title: "c", rank: 3 }, Task { title: "a", rank: 1 }, Task { title: "b", rank: 2 }]
+    property int at: 0
+    spacing: 2
+
+    SortFilterModel {
+        id: ordered
+        model: root.tasks
+        sortBy: "rank"
+    }
+
+    Rectangle {
+        height: 10
+        width: 60
+        color: "#30d0a0"
+        onClicked: {
+            root.tasks.append(Task { title: "t{root.tasks.length}", rank: (root.tasks.length * 7) % 5 })
+            root.at = ordered.mapFromSource(0)
+        }
+    }
+    Rectangle {
+        height: 10
+        width: 60
+        color: "#7a5af0"
+        onClicked: {
+            if root.tasks.length > 1 {
+                root.at = ordered.mapToSource(0)
+                root.tasks.removeAt(root.at)
+            }
+        }
+    }
+    Text { text: "{ordered.count} at {root.at}" }
+    for t in ordered {
+        Text { text: "{t.rank} {t.title}" }
+    }
+}

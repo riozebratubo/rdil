@@ -1,0 +1,31 @@
+[package]
+name = "rdil-test-text-layout"
+description = "DIL's tests/text-layout i18n_finishers_dtest: localeCompare, normalize, locale case and a SortFilterModel sorted by the language, from a .dil"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+build = "build.rs"
+
+[lib]
+path = "lib.rs"
+
+[dependencies]
+rdil-core = { path = "../../crates/rdil-core" }
+rdil-ui = { path = "../../crates/rdil-ui" }
+rdil-render = { path = "../../crates/rdil-render" }
+
+[build-dependencies]
+rdilc = { path = "../../rdilc" }
+
+[dev-dependencies]
+rdil-test = { path = "../../crates/rdil-test", features = ["screen"] }
+
+[[test]]
+name = "i18n_finishers_test"
+path = "i18n_finishers_test.rs"
+harness = false
+
+[lints]
+workspace = true

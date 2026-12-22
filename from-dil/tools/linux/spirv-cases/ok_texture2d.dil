@@ -1,0 +1,20 @@
+// expect: ok
+// dilc review pass 2 (2026-10-18): texture2D() is GLSL ES 1.00's name. The
+// front end normalizes it to texture(); the GL backend registers the
+// re-emitted text (glsl_to_gles), where `texture2D` -- which neither
+// `#version 300 es` nor `#version 330 core` has -- no longer appears.
+Case : Item {
+    Rectangle {
+        width: 40; height: 40
+        ShaderEffect {
+            u0: 0.5
+            fragment {
+                void main()
+                {
+                    lowp vec4 t = texture2D(source, dil_TexCoord0);
+                    fColor = vec4(t.rgb, t.a * u0);
+                }
+            }
+        }
+    }
+}

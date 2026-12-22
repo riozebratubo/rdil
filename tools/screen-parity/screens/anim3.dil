@@ -1,0 +1,39 @@
+// Where an instance is placed is its holder's to animate: an `animate` and a Behavior on
+// the width, x and opacity of a component held here.
+Pill : Rectangle {
+    property real fillLevel: 0.5
+    height: 14
+    color: "#30d0a0"
+    Rectangle { width: parent.width * fillLevel; height: 6; color: "#101018" }
+}
+
+Screen : Item {
+    id: root
+    property bool wide: false
+    property int  taps: 0
+
+    Pill {
+        id: a
+        y: 10
+        width: root.wide ? 180 : 60
+        animate width { duration: 300ms; easing: ease-out }
+        onClicked: { root.wide = !root.wide; root.taps += 1 }
+    }
+
+    Pill {
+        id: b
+        y: 40
+        width: 80
+        x: root.wide ? 100 : 0
+        opacity: root.wide ? 1 : 0.4
+        fillLevel: root.wide ? 1 : 0.25
+        Behavior on x { NumberAnimation { duration: 200; easing.type: Easing.InOutQuad } }
+        Behavior on opacity { NumberAnimation { duration: 150 } }
+    }
+
+    Text {
+        y: 80
+        text: "{root.taps} {Math.round(a.width)} {Math.round(b.x)}"
+        onClicked: { root.wide = !root.wide }
+    }
+}

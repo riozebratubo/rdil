@@ -1,0 +1,28 @@
+// A Repeater's count, read outside it: how many copies there are.
+Screen : VerticalLayout {
+    id: root
+    property int rows: 3
+    spacing: 2
+
+    Rectangle {
+        height: 10
+        width: 40
+        color: "#7a5af0"
+        onClicked: { root.rows = root.rows % 5 + 1 }
+    }
+    Repeater {
+        id: reps
+        model: root.rows
+        delegate: Rectangle {
+            width: 30 + index * 8
+            height: 10
+            color: "#30d0a0"
+        }
+    }
+    Rectangle {
+        height: 8
+        width: 10 + reps.count * 12
+        color: "#d0a030"
+    }
+    Text { text: "{reps.count} copies" }
+}

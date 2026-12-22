@@ -1,0 +1,19 @@
+{
+  "name": "BT probe",
+  "id": "org.dil.btprobe",
+  "bundle_id": "org.dil.btprobe",
+  "description": "BT probe",
+  "category": "public.app-category.utilities",
+  "copyright": "© BT probe",
+  "min_size": [
+    320,
+    400
+  ],
+  "default_size": [
+    800,
+    600
+  ],
+  "usage": {
+    "bluetooth": "Connects to Bluetooth devices the app works with."
+  }
+}

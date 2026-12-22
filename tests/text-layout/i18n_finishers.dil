@@ -1,0 +1,42 @@
+// The i18n finishers from a .dil -- what i18n_finishers_dtest.cpp
+// drives headless: localeCompare with a locale and options, normalize(),
+// toLocaleUpperCase(), and a SortFilterModel sorted by the language.
+
+struct Word { text: string, n: int }
+
+I18nFinishers : Rectangle {
+    id: root
+    width: 300
+    height: 200
+    color: "#FFFFFFFF"
+
+    property list<Word> words: [{ text: "zebra", n: 1 }, { text: "ål", n: 2 }, { text: "ära", n: 3 },
+                                { text: "apa", n: 4 }, { text: "öl", n: 5 }]
+    property bool aware: true
+
+    SortFilterModel {
+        id: sorted
+        model: root.words
+        sortBy: "text"
+        sortLocaleAware: root.aware
+    }
+
+    function order() -> string {
+        var s = ""
+        for i in 0..sorted.count {
+            s = s + sorted.get(i).text + " "
+        }
+        return s
+    }
+
+    function cmp(a: string, b: string) -> int { return a.localeCompare(b) }
+    function cmpIn(a: string, b: string, loc: string) -> int { return a.localeCompare(b, loc) }
+    function cmpNumeric(a: string, b: string) -> int { return a.localeCompare(b, "", "numeric") }
+    function nfd(s: string) -> string { return s.normalize("NFD") }
+    function nfc(s: string) -> string { return s.normalize() }
+    function up(s: string) -> string { return s.toLocaleUpperCase() }
+    function upIn(s: string, loc: string) -> string { return s.toLocaleUpperCase(loc) }
+    function low(s: string) -> string { return s.toLocaleLowerCase() }
+
+    Text { text: "ISTANBUL".toLocaleLowerCase() + " " + root.order() }
+}

@@ -1,0 +1,64 @@
+// Button label alignment probe (2026-10-08): where the label's ink actually
+// lands inside a Button, per style. The user saw keypad text sitting high on
+// material2 (samples/calculatortheme -Variant material2) and low on
+// materialyou; btn_align_dtest.cpp measures it.
+//
+//   .\tests\regress\dtest-run.ps1 -Dir btn-align-1008 -Dil btn-align-probe.dil -Cpp btn_align_dtest.cpp -Style material2
+
+BtnAlignProbe : Item {
+    id: root
+
+    // A calculator key, as samples/calculatortheme writes one: a fixed box,
+    // the insets zeroed, its own fontSize.
+    Button {
+        id: key
+        x: 40;  y: 40
+        width: 104; height: 92
+        topInset: 0; bottomInset: 0
+        text: "8"
+        fontSize: 22.4
+    }
+    Button {
+        id: keyHi
+        x: 170; y: 40
+        width: 104; height: 92
+        topInset: 0; bottomInset: 0
+        text: "+"
+        highlighted: true
+        fontSize: 22.4
+    }
+    Button {
+        id: keyAc
+        x: 300; y: 40
+        width: 104; height: 92
+        topInset: 0; bottomInset: 0
+        text: "AC"
+        fontSize: 22.4
+    }
+
+    // A stock Button at its natural size, nothing overridden.
+    Button {
+        id: stock
+        x: 40; y: 170
+        text: "Save"
+    }
+
+    // A key shorter than its label row (samples/calculatortheme's landscape
+    // pad under material2: 14 dp padding + the em line box > 40 dp).
+    Button {
+        id: keyShort
+        x: 300; y: 170
+        width: 104; height: 40
+        topInset: 0; bottomInset: 0
+        text: "5"
+        fontSize: 22.4
+    }
+
+    // A round back button, as on an app's settings screen.
+    RoundButton {
+        id: back
+        x: 170; y: 170
+        text: "‹"
+        highlighted: true
+    }
+}

@@ -1,0 +1,31 @@
+// A TableView's signals: current cell, selection, cell taps and activation, from taps and
+// from methods.
+Screen : VerticalLayout {
+    id: root
+    property string log: ""
+    property int changes: 0
+    spacing: 3
+
+    Text { text: "{root.changes} {root.log}" }
+    Text { text: "pick"; onClicked: { table.setCurrentCell(2, 1) } }
+    Text { text: "sel"; onClicked: { table.select(1, 0) } }
+    Text { text: "none"; onClicked: { table.clearSelection() } }
+
+    TableView {
+        id: table
+        width: 220
+        height: 100
+        onCurrentChanged: root.log = "cur {row},{column} was {previousRow},{previousColumn}"
+        onSelectionChanged: root.changes += 1
+        onCellTapped: root.log = "tap {row},{column} {wasSelected}"
+        onActivated: root.log = "act {row},{column}"
+        for i in 6 {
+            Rectangle {
+                implicitWidth: 70
+                implicitHeight: 20
+                color: selected ? "#30d0a0" : current ? "#7a5af0" : "#404050"
+                Text { text: "{row}:{column}"; color: "#f0f0f0" }
+            }
+        }
+    }
+}

@@ -1,0 +1,65 @@
+// RadioIndicator -- the ring a RadioButton shows, in the Material style.
+//
+// A rounded square: an outline when it is off, filled with the accent and
+// ticked when it is on, with the state layer (and its ripple) as a circle
+// around it, wider than the box, as Material draws it.
+
+import "state_layer.dil"
+
+RadioIndicator : Item {
+    id: art
+
+    property bool checked: false
+    property bool pressed: false
+    property bool hovered: false
+    property bool focused: false
+    property bool active: true
+    property real pressX: 0
+    property real pressY: 0
+
+    readonly property real box: Theme.radioIndicatorSize
+    readonly property real halo: Theme.touchTarget
+    readonly property color line: !art.active ? Theme.disabledIndicatorColor
+                                : art.checked ? Theme.checkedIndicatorColor
+                                              : Theme.indicatorColor
+
+    width: art.box
+    height: art.box
+
+    // The state layer, centred on the box and as wide as the touch target.
+    StateLayer {
+        x: (art.box - art.halo) * 0.5
+        y: (art.box - art.halo) * 0.5
+        width: art.halo
+        height: art.halo
+        cornerRadius: art.halo * 0.5
+        ink: art.line
+        pressed: art.pressed
+        hovered: art.hovered
+        focused: art.focused
+        active: art.active
+        pressX: art.pressX + (art.halo - art.box) * 0.5
+        pressY: art.pressY + (art.halo - art.box) * 0.5
+    }
+
+    // The ring, always drawn, and the dot inside it when it is on. A border
+    // is drawn inside its frame (dil.cpp), so the box is the ring's outer
+    // edge: inset "by half the stroke" here once shaved a stroke off the
+    // ring's diameter.
+    Rectangle {
+        anchors.fill: parent
+        radius: art.box * 0.5
+        color: "#00000000"
+        border.width: Theme.indicatorStroke
+        border.color: art.line
+    }
+    Rectangle {
+        visible: art.checked
+        x: art.box * 0.25
+        y: art.box * 0.25
+        width: art.box * 0.5
+        height: art.box * 0.5
+        radius: art.box * 0.25
+        color: art.line
+    }
+}

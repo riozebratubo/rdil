@@ -1,0 +1,6 @@
+// aim: a popup's size read
+Screen : VerticalLayout {
+    id: root
+    Popup { id: p; width: 50; height: 50 }
+    Text { text: "{p.width}" }
+}

@@ -1,0 +1,5 @@
+// expect: global 'Theme' has no property 'nope'
+Screen : VerticalLayout {
+    id: root
+    Rectangle { height: 40; onClicked: { Theme.nope = 1 } }
+}

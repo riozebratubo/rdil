@@ -1,0 +1,6 @@
+// aim: display of this row
+Screen : VerticalLayout {
+    id: root
+    property list<point> pts
+    TableView { height: 50; model: root.pts; delegate: Text { text: display } }
+}

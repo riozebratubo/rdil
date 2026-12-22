@@ -1,0 +1,1029 @@
+--- converted/app.rs
++++ hand/app.rs
+@@ -18,13 +18,9 @@
+ /// C++: `app::::default_dir` (dil2rdil)
+ #[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+ pub fn default_dir() -> String {
+-    // C++:     const char* t = getenv("TEMP");
+-    rdil::todo_cxx!("app_state.cpp:29: a call to `getenv` (1 arguments)");
+-    // C++:     if (!t || !*t)
+-    // C++:         t = getenv("TMPDIR");
+-    rdil::todo_cxx!("app_state.cpp:30: the variable `app::::default_dir::t`");
+-    // C++:     return t && *t ? t : ".";
+-    rdil::todo_cxx!("app_state.cpp:32: the variable `app::::default_dir::t`");
++    // (an unset or empty variable is no answer)
++    let var = |n: &str| std::env::var(n).ok().filter(|v| !v.is_empty());
++    var("TEMP").or_else(|| var("TMPDIR")).unwrap_or_else(|| ".".to_string())
+ }
+ 
+ // C++: the global `app::dir` (dil2rdil). Borrowed for one expression at a time:
+@@ -35,23 +31,20 @@
+ 
+ /// C++: `app::open` (dil2rdil)
+ #[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn open(mut path: &str) -> bool {
++pub fn open(path: &str) -> bool {
+     crate::app::close();
+-    // C++:     if (!db().open(path.c_str()))
+-    // C++:     {
+-    // C++:         error_text() = db().error();
+-    // C++:         return false;
+-    // C++:     }
+-    rdil::todo_cxx!("app_state.cpp:42: an expression libclang does not show");
+-    // C++:     const auto migrated = qry::bills::migrate(db());
+-    rdil::todo_cxx!("app_state.cpp:47: a call to `qry::bills::migrate`");
+-    // C++:     if (!migrated.success)
+-    // C++:     {
+-    // C++:         error_text() = migrated.summary();
+-    // C++:         db().close();
+-    // C++:         return false;
+-    // C++:     }
+-    rdil::todo_cxx!("app_state.cpp:48: the variable `app::open::migrated`");
++    // (each step borrows the database alone: what it calls touches no other global)
++    let opened = crate::app::DB.with_borrow_mut(|db| if db.open(path, rdil_sql::Options::default()) { Ok(()) } else { Err(db.error().to_string()) });
++    if let Err(e) = opened {
++        crate::app::ERROR_TEXT.with_borrow_mut(|t| *t = e);
++        return false;
++    }
++    let migrated = crate::app::DB.with_borrow_mut(|db| crate::qry::bills::migrate(db));
++    if !migrated.success {
++        crate::app::ERROR_TEXT.with_borrow_mut(|t| *t = migrated.summary());
++        crate::app::DB.with_borrow_mut(|db| db.close());
++        return false;
++    }
+     crate::app::ERROR_TEXT.with_borrow_mut(|error_text| error_text.clear());
+     return true;
+ }
+@@ -59,7 +52,12 @@
+ /// C++: `app::ensure_open` (dil2rdil)
+ #[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+ pub fn ensure_open() -> bool {
+-    return crate::app::DB.with_borrow_mut(|db| crate::app::DIR.with_borrow_mut(|dir| db.is_open() || (crate::app::open(&(format!("{}/splitter.db", dir.as_str()))))));
++    // (read first, then opened: open() borrows the database itself)
++    if crate::app::DB.with_borrow(|db| db.is_open()) {
++        return true;
++    }
++    let path = crate::app::DIR.with_borrow(|dir| format!("{dir}/splitter.db"));
++    crate::app::open(&path)
+ }
+ 
+ /// C++: `app::close` (dil2rdil)
+@@ -78,14 +76,11 @@
+         crate::app::ERROR_TEXT.with_borrow_mut(|error_text| *error_text = format!("not an amount: \"{}\"", amount));
+         return -1;
+     }
+-    // C++:     const auto r = qry::Bills::AddBill().set_cents(cents).set_people(people).set_tip(tip_percent).run(db());
+-    rdil::todo_cxx!("app_state.cpp:77: a /* qry::Bills::AddBill */ () made");
+-    // C++:     if (!r.success)
+-    // C++:     {
+-    // C++:         error_text() = r.summary();
+-    // C++:         return -1;
+-    // C++:     }
+-    rdil::todo_cxx!("app_state.cpp:78: the variable `app::save_bill::r`");
++    let r = crate::app::DB.with_borrow_mut(|db| crate::qry::Bills::AddBill::new().set_cents(cents).set_people(people as i64).set_tip(tip_percent as i64).run(db));
++    if !r.success {
++        crate::app::ERROR_TEXT.with_borrow_mut(|t| *t = r.summary());
++        return -1;
++    }
+     crate::app::ERROR_TEXT.with_borrow_mut(|error_text| error_text.clear());
+     return crate::app::bill_count();
+ }
+@@ -93,19 +88,18 @@
+ /// C++: `app::bill_count` (dil2rdil)
+ #[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+ pub fn bill_count() -> i32 {
+-    // C++:     const auto r = qry::Bills::CountBills().run(db());
+-    rdil::todo_cxx!("app_state.cpp:89: a /* qry::Bills::CountBills */ () made");
+-    // C++:     return r.success && r.scalar ? (int)*r.scalar : -1;
+-    rdil::todo_cxx!("app_state.cpp:90: the variable `app::bill_count::r`");
++    let r = crate::app::DB.with_borrow_mut(|db| crate::qry::Bills::CountBills::new().run(db));
++    match (r.success, r.scalar) {
++        (true, Some(n)) => n as i32,
++        _ => -1,
++    }
+ }
+ 
+ /// C++: `app::total_cents` (dil2rdil)
+ #[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+ pub fn total_cents() -> i64 {
+-    // C++:     const auto r = qry::Bills::TotalCents().run(db());
+-    rdil::todo_cxx!("app_state.cpp:95: a /* qry::Bills::TotalCents */ () made");
+-    // C++:     return r.success && r.scalar ? *r.scalar : 0;
+-    rdil::todo_cxx!("app_state.cpp:96: the variable `app::total_cents::r`");
++    let r = crate::app::DB.with_borrow_mut(|db| crate::qry::Bills::TotalCents::new().run(db));
++    if r.success { r.scalar.unwrap_or(0) } else { 0 }
+ }
+ 
+ /// C++: `app::last_error` (dil2rdil)
+--- converted/dil2rdil-report.md
++++ hand/dil2rdil-report.md
+@@ -1,6 +1,6 @@
+ # dil2rdil report: ../dil/samples/testingguide
+ 
+-Converted to `build\dil2rdil\testingguide`.
++Converted to `build/dil2rdil/testingguide`.
+ 
+ | | count |
+ |---|---|
+@@ -80,7 +80,3 @@
+ - MacManifest.json
+ - IosManifest.json
+ - bills.qry
+-- tests/golden/splitter_dark.png
+-- tests/golden/splitter_empty.png
+-- tests/golden/splitter_filled.png
+-- tests/golden/splitter_share.png
+--- /dev/null
++++ hand/rates.rs
+@@ -0,0 +1,89 @@
++//! Converting a total into another currency (DIL's src/rates.h/.cpp, written by hand: the
++//! app's own build leaves it out, as DIL's CMakeLists does; the tests use it): the part of
++//! Splitter that would talk to a server. The server is behind `Source`, an interface of
++//! the app's own, so a test hands the Converter a fake one and never touches the network
++//! (docs/TESTING.md, "Things the app talks to").
++
++use rdil_core::signal::Signal;
++use rdil_ui::Cx;
++use std::cell::RefCell;
++use std::collections::BTreeMap;
++use std::rc::Rc;
++
++/// Where rates come from.
++pub trait Source {
++    /// Asks for how many units of `code` one unit of the bill's currency buys. `done` is
++    /// called later, on the frame thread, exactly once.
++    fn fetch(&mut self, cx: &mut Cx, code: &str, done: Box<dyn FnOnce(&mut Cx, bool, f64)>);
++}
++
++#[derive(Default)]
++struct State {
++    cache: BTreeMap<String, f64>,
++    busy: bool,
++    fetches: i32,
++    text: String,
++}
++
++pub struct Converter {
++    source: Rc<RefCell<dyn Source>>,
++    state: Rc<RefCell<State>>,
++    /// "12.34 EUR" or an error text, once a conversion is done
++    pub on_done: Rc<RefCell<Signal<Cx, String>>>,
++}
++
++impl Converter {
++    pub fn new(source: Rc<RefCell<dyn Source>>) -> Converter {
++        Converter { source, state: Rc::default(), on_done: Rc::new(RefCell::new(Signal::default())) }
++    }
++
++    /// Starts converting. A code asked for before answers from the cache, without asking
++    /// the Source.
++    pub fn convert(&self, cx: &mut Cx, cents: i64, code: &str) {
++        let hit = self.state.borrow().cache.get(code).copied();
++        if let Some(rate) = hit {
++            finish(cx, &self.state, &self.on_done, cents, code, rate);
++            return;
++        }
++        {
++            let mut s = self.state.borrow_mut();
++            s.busy = true;
++            s.fetches += 1;
++        }
++        let (state, on_done, code_s) = (self.state.clone(), self.on_done.clone(), code.to_string());
++        self.source.borrow_mut().fetch(
++            cx,
++            code,
++            Box::new(move |cx, ok, rate| {
++                state.borrow_mut().busy = false;
++                if !ok || !(rate > 0.0) {
++                    let text = format!("no rate for {code_s}");
++                    state.borrow_mut().text = text.clone();
++                    on_done.borrow_mut().emit(cx, &text);
++                    return;
++                }
++                state.borrow_mut().cache.insert(code_s.clone(), rate);
++                finish(cx, &state, &on_done, cents, &code_s, rate);
++            }),
++        );
++    }
++
++    pub fn busy(&self) -> bool {
++        self.state.borrow().busy
++    }
++
++    pub fn text(&self) -> String {
++        self.state.borrow().text.clone()
++    }
++
++    pub fn fetches(&self) -> i32 {
++        self.state.borrow().fetches
++    }
++}
++
++fn finish(cx: &mut Cx, state: &RefCell<State>, on_done: &RefCell<Signal<Cx, String>>, cents: i64, code: &str, rate: f64) {
++    let converted = (cents as f64 * rate).round() as i64;
++    let text = format!("{} {code}", crate::split::format_cents(converted));
++    state.borrow_mut().text = text.clone();
++    on_done.borrow_mut().emit(cx, &text);
++}
+--- converted/split.rs
++++ hand/split.rs
+@@ -122,8 +122,7 @@
+     s.total_cents = b.cents + s.tip_cents;
+     let mut base: i64 = s.total_cents / ((people) as i64);
+     let mut rest: i64 = s.total_cents % ((people) as i64);
+-    // C++:     s.shares.assign((size_t)people, base);
+-    rdil::todo_cxx!("split.cpp:75: std::vector::assign");
++    s.shares = vec![base; people as usize];
+     {
+         let mut i: i64 = 0;
+         while i < rest {
+@@ -141,16 +140,14 @@
+     if (people < 1) || (!(crate::split::parse_amount(amount, &mut cents))) {
+         return String::new();
+     }
+-    // C++:     const Split s = compute(Bill{ cents, people, tip_percent });
+-    rdil::todo_cxx!("split.cpp:86: a cast to crate::split::Bill");
+-    // C++:     if (s.shares.front() == s.shares.back())
+-    // C++:         return format_cents(s.shares.front()) + " each";
+-    rdil::todo_cxx!("split.cpp:87: the variable `split::share_text::s`");
++    let s = crate::split::compute(&crate::split::Bill { cents, people, tip_percent });
++    let (first, last) = (s.shares[0], *s.shares.last().unwrap_or(&s.shares[0]));
++    if first == last {
++        return format!("{} each", crate::split::format_cents(first));
++    }
+     let mut more: i32 = 0;
+-    // C++:     while (more < people && s.shares[(size_t)more] == s.shares.front())
+-    // C++:         ++more;
+-    rdil::todo_cxx!("split.cpp:90: the variable `split::share_text::s`");
+-    // C++:     return format_cents(s.shares.front()) + " for " + std::to_string(more) + ", " +
+-    // C++:            format_cents(s.shares.back()) + " for " + std::to_string(people - more);
+-    rdil::todo_cxx!("split.cpp:92: the variable `split::share_text::s`");
++    while more < people && s.shares[more as usize] == first {
++        more += 1;
++    }
++    format!("{} for {more}, {} for {}", crate::split::format_cents(first), crate::split::format_cents(last), people - more)
+ }
+--- converted/splitter.dil
++++ hand/splitter.dil
+@@ -1,17 +1,10 @@
+ // Splitter -- the app docs/TESTING.md tests: a bill, how many pay, the tip,
+ // and what each of them owes.
+ //
+-// The arithmetic is C++ (src/split.h) and saving is bills.qry (src/app_state.h);
+-// the screen only shows them. That split is what makes each part testable on
+-// its own: the C++ with plain DIL_TESTs, the screen with a Screen<ui::Splitter>
+-// or a TestCase.
+-
+-native {
+-// (dil2rdil: this block's C++ was)
+-// C++: #include "split.h"
+-// C++: #include "app_state.h"
+-
+-}
++// The arithmetic is Rust (split.rs) and saving is bills.qry (app.rs); the
++// screen only shows them. That split is what makes each part testable on its
++// own: the Rust with plain rdil_test!s, the screen with a Screen<Splitter> or a
++// TestCase.
+ 
+ Splitter : Item {
+     id: app
+@@ -40,7 +33,7 @@
+     }
+ 
+     function saveBill() native {
+-        let mut n: i32 = crate::app::save_bill(self.amount(), self.people(), self.tip());
++        let n = crate::app::save_bill(self.amount(), self.people(), self.tip());
+         if n < 0 {
+             self.set_status(crate::app::last_error());
+             return;
+--- /dev/null
++++ hand/tests/Cargo.toml
+@@ -0,0 +1,60 @@
++# testingguide's tests (DIL's samples/testingguide/tests, ported): the app's business layer,
++# its database layer and its screen, headless. A workspace of its own, as the app is.
++#
++#     cargo test --manifest-path samples/testingguide/tests/Cargo.toml --target-dir target
++#     (or one suite: ... --test split_test)
++[package]
++name = "testingguide-tests"
++version = "0.0.0"
++edition = "2024"
++publish = false
++
++[workspace]
++
++[lib]
++path = "lib.rs"
++
++[dependencies]
++rdil-ui = { path = "../../../crates/rdil-ui" }
++rdil-core = { path = "../../../crates/rdil-core" }
++rdil-render = { path = "../../../crates/rdil-render" }
++rdil-sql = { path = "../../../crates/rdil-sql" }
++# (the TestCase in splitter.test.dil is compiled into the library with the screen)
++rdil-test = { path = "../../../crates/rdil-test", features = ["screen"] }
++
++[build-dependencies]
++rdilc = { path = "../../../rdilc" }
++
++[features]
++# the picture checks (screen_test's step 6): frames drawn through OpenGL
++grab = ["rdil-test/grab"]
++
++[patch.crates-io]
++cc = { path = "../../../third_party/cc" }
++find-msvc-tools = { path = "../../../third_party/find-msvc-tools" }
++shlex = { path = "../../../third_party/shlex" }
++
++[[test]]
++name = "split_test"
++path = "split_test.rs"
++harness = false
++
++[[test]]
++name = "rates_test"
++path = "rates_test.rs"
++harness = false
++
++[[test]]
++name = "history_test"
++path = "history_test.rs"
++harness = false
++
++[[test]]
++name = "screen_test"
++path = "screen_test.rs"
++harness = false
++
++[[test]]
++name = "splitter_dil_test"
++path = "splitter_dil_test.rs"
++harness = false
+--- /dev/null
++++ hand/tests/build.rs
+@@ -0,0 +1,11 @@
++//! The app's screen, with reflection (`hooks`) so a test finds elements and spies on
++//! signals, and bills.qry as the app compiles it: the library. The TestCase beside it
++//! (splitter.test.dil) goes into splitter_dil_test alone, as DIL's tests/CMakeLists.txt
++//! makes it a test program of its own: a second compile, under tc/.
++
++fn main() {
++    println!("cargo:rerun-if-changed=build.rs");
++    let opt = rdilc::build::Options { queries: vec!["../bills.qry".to_string()], hooks: true, ..Default::default() };
++    rdilc::build::app(&["../splitter.dil"], &opt);
++    rdilc::build::app(&["../splitter.dil", "splitter.test.dil"], &rdilc::build::Options { out_sub: "tc".to_string(), ..opt });
++}
+--- /dev/null
++++ hand/tests/history_test.rs
+@@ -0,0 +1,76 @@
++//! Step 4 of docs/TESTING.md: the database (DIL's history_test.cpp). bills.qry's
++//! statements were already checked by rdilc at build time (columns, types, the SQL
++//! itself); what is left to test is behaviour -- the requires, the numbers that come back
++//! -- and that runs on a fresh ":memory:" database per test, so no test sees another's
++//! rows and nothing is left on disk.
++
++use rdil_sql::qry::Failure;
++use rdil_test::{Fixture, compare, rdil_test, rdil_test_f, rdil_test_main, verify, verify2};
++use testingguide_tests::app;
++use testingguide_tests::qry;
++
++/// The app's own layer (app.rs), opened on ":memory:" before every test.
++#[derive(Default)]
++struct Bills;
++
++impl Fixture for Bills {
++    fn init(&mut self) {
++        // verify! stops a test; in a fixture's init() a failure is reported the same way
++        // and the test body does not run.
++        verify2!(app::open(":memory:"), app::last_error());
++    }
++    fn cleanup(&mut self) {
++        app::close();
++    }
++}
++
++rdil_test_f!(Bills, starts_empty, |f| {
++    compare!(app::bill_count(), 0);
++    compare!(app::total_cents(), 0);
++});
++
++rdil_test_f!(Bills, saving_counts_and_sums, |f| {
++    compare!(app::save_bill("12.50", 2, 10), 1);
++    compare!(app::save_bill("7", 1, 0), 2);
++    compare!(app::bill_count(), 2);
++    compare!(app::total_cents(), 1950);
++});
++
++rdil_test_f!(Bills, a_bad_amount_is_refused_before_sql, |f| {
++    compare!(app::save_bill("twelve", 2, 10), -1);
++    compare!(app::last_error(), "not an amount: \"twelve\"".to_string());
++    compare!(app::bill_count(), 0);
++});
++
++rdil_test_f!(Bills, the_qry_require_is_what_refuses_zero, |f| {
++    // "0" parses, so this reaches bills.qry, whose `require cents > 0` says no.
++    compare!(app::save_bill("0", 2, 10), -1);
++    compare!(app::last_error(), "require: a bill needs an amount".to_string());
++});
++
++// The generated classes can be driven directly too, against a Database the test owns --
++// what a test of a .qry on its own looks like.
++rdil_test!(BillsQry, generated_statements_on_their_own, {
++    let mut db = rdil_sql::Database::default();
++    verify2!(db.open(":memory:", rdil_sql::Options::default()), db.error().to_string());
++    let migrated = qry::bills::migrate(&mut db);
++    verify2!(migrated.success, migrated.summary());
++
++    let added = qry::Bills::AddBill::new().set_cents(300).set_people(3).run(&mut db); // tip defaults to 0
++    verify2!(added.success, added.summary());
++    compare!(added.last_rowid, 1);
++
++    let refused = qry::Bills::AddBill::new().set_cents(300).set_people(0).run(&mut db);
++    verify!(!refused.success);
++    verify!(refused.failure == Failure::Require);
++    compare!(refused.message, "a bill needs someone to pay it".to_string());
++
++    let missing = qry::Bills::AddBill::new().set_people(2).run(&mut db); // no cents at all
++    verify!(missing.failure == Failure::MissingField);
++
++    let count = qry::Bills::CountBills::new().run(&mut db);
++    verify!(count.scalar.is_some());
++    compare!(count.scalar, Some(1));
++});
++
++rdil_test_main!();
+--- /dev/null
++++ hand/tests/lib.rs
+@@ -0,0 +1,13 @@
++//! What the tests drive: the app's own modules (its source files, as DIL's tests compile
++//! src/*.cpp again) and its screen, compiled with reflection.
++
++#![allow(warnings, clippy::all)]
++
++include!(concat!(env!("OUT_DIR"), "/dil_app.rs"));
++
++#[path = "../app.rs"]
++pub mod app;
++#[path = "../rates.rs"]
++pub mod rates;
++#[path = "../split.rs"]
++pub mod split;
+--- /dev/null
++++ hand/tests/rates_test.rs
+@@ -0,0 +1,120 @@
++//! Step 3 of docs/TESTING.md: code that waits on something else (DIL's rates_test.cpp).
++//! The Converter asks a rates::Source; the test hands it a fake one that answers later,
++//! the way a server would, through rdil_core::timer::after -- and then turns the loop with
++//! try_compare! / wait_until until the answer has arrived.
++//!
++//! DIL's loop is the process's; rdil's timers are a context's, so the test keeps one
++//! context and its pump moves that context's clock on by 5 ms a round (virtual time, as
++//! DIL's test loop has).
++
++use rdil_test::{Spy, compare, rdil_test, try_compare, verify};
++use rdil_ui::Cx;
++use std::cell::RefCell;
++use std::collections::BTreeMap;
++use std::rc::Rc;
++use testingguide_tests::rates::{Converter, Source};
++
++thread_local! {
++    static CX: RefCell<Option<Cx>> = const { RefCell::new(None) };
++}
++
++fn with_cx<R>(f: impl FnOnce(&mut Cx) -> R) -> R {
++    CX.with_borrow_mut(|c| f(c.get_or_insert_with(Cx::manual)))
++}
++
++/// One round of the loop: 5 ms later, and what is due then run.
++fn pump() {
++    with_cx(|cx| {
++        let now = rdil_core::timer::TimerHost::now_ms(cx) + 5.0;
++        cx.set_now(now);
++        rdil_core::timer::run_due_timers(cx);
++    });
++}
++
++/// A fresh context for each test, its loop the one wait_until turns.
++fn start() {
++    CX.with_borrow_mut(|c| *c = Some(Cx::manual()));
++    rdil_test::set_pump(Some(pump));
++}
++
++/// The fake: a table of rates, an answer after `delay_ms`, and a record of what it was
++/// asked. Nothing here knows about HTTP.
++struct FakeSource {
++    table: BTreeMap<String, f64>,
++    delay_ms: f64,
++    asked: Vec<String>,
++}
++
++impl Default for FakeSource {
++    fn default() -> FakeSource {
++        FakeSource { table: [("EUR".to_string(), 0.9), ("JPY".to_string(), 150.0)].into(), delay_ms: 20.0, asked: Vec::new() }
++    }
++}
++
++impl Source for FakeSource {
++    fn fetch(&mut self, cx: &mut Cx, code: &str, done: Box<dyn FnOnce(&mut Cx, bool, f64)>) {
++        self.asked.push(code.to_string());
++        let rate = self.table.get(code).copied();
++        let mut done = Some(done);
++        rdil_core::timer::after(cx, self.delay_ms, move |cx| {
++            if let Some(d) = done.take() {
++                d(cx, rate.is_some(), rate.unwrap_or(0.0));
++            }
++        });
++    }
++}
++
++fn converter() -> (Rc<RefCell<FakeSource>>, Converter) {
++    let source = Rc::new(RefCell::new(FakeSource::default()));
++    let conv = Converter::new(source.clone());
++    (source, conv)
++}
++
++rdil_test!(Rates, converts_once_the_answer_arrives, {
++    start();
++    let (source, conv) = converter();
++    with_cx(|cx| conv.convert(cx, 1000, "EUR"));
++
++    verify!(conv.busy()); // asked, not answered: the answer is 20 ms away
++    compare!(conv.text(), String::new());
++    try_compare!(conv.text(), "9.00 EUR".to_string()); // pumps the timers until it holds (5 s cap)
++    verify!(!conv.busy());
++    compare!(source.borrow().asked, vec!["EUR".to_string()]);
++});
++
++rdil_test!(Rates, a_second_conversion_uses_the_cache, {
++    start();
++    let (_source, conv) = converter();
++    with_cx(|cx| conv.convert(cx, 1000, "JPY"));
++    verify!(rdil_test::wait_until(|| !conv.busy(), 1000));
++    with_cx(|cx| conv.convert(cx, 200, "JPY"));
++    compare!(conv.text(), "300.00 JPY".to_string()); // at once: no fetch, no wait
++    compare!(conv.fetches(), 1);
++});
++
++rdil_test!(Rates, an_unknown_currency_says_so, {
++    start();
++    let (_source, conv) = converter();
++    with_cx(|cx| conv.convert(cx, 1000, "XYZ"));
++    try_compare!(conv.text(), "no rate for XYZ".to_string());
++    verify!(!conv.busy());
++});
++
++rdil_test!(Rates, on_done_fires_once_per_conversion, {
++    start();
++    let (_source, conv) = converter();
++    let spy = Spy::new(&mut *conv.on_done.borrow_mut());
++    with_cx(|cx| conv.convert(cx, 500, "EUR"));
++    compare!(spy.count(), 0);
++    verify!(spy.wait(1000)); // pumps until the next emission
++    compare!(spy.count(), 1);
++    compare!(spy.at(0), "4.50 EUR".to_string());
++});
++
++fn main() {
++    let failed = rdil_test::main();
++    // the context goes while everything it reaches is still there (a thread-local
++    // dropped at exit would outlive the runtime's own)
++    CX.with_borrow_mut(|c| drop(c.take()));
++    std::process::exit(failed);
++}
+--- /dev/null
++++ hand/tests/screen_test.rs
+@@ -0,0 +1,228 @@
++//! Steps 5 and 6 of docs/TESTING.md: the screen itself, driven headless the way a person
++//! drives it on the phone -- taps, typing, keys -- on a virtual clock, and then picture
++//! checks against goldens in golden/ (DIL's screen_test.cpp).
++//!
++//!     cargo test --manifest-path samples/testingguide/tests/Cargo.toml --target-dir target --test screen_test
++//!     ... --features grab        # step 6's pictures too (frames drawn through OpenGL)
++
++use rdil_test::screen::{Screen, ScreenOptions};
++use rdil_test::{Fixture, compare, compare_near, rdil_test_f, verify, verify2};
++use rdil_ui::reflect::{Reflect, Value};
++use std::cell::Cell;
++use std::rc::Rc;
++use testingguide_tests::app;
++use testingguide_tests::splitter::Splitter;
++use testingguide_tests::theme::Theme;
++
++/// A screen, light, its database already open.
++fn screen_with(opts: ScreenOptions, dark: bool) -> Screen<Splitter> {
++    Screen::with_setup(opts, move |cx| Theme::set_dark(cx, dark))
++}
++
++fn screen() -> Screen<Splitter> {
++    screen_with(ScreenOptions::default(), false)
++}
++
++/// Every screen test gets a fresh in-memory database before the screen is made, so the
++/// screen's own Component.onCompleted (ensure_open) keeps it instead of opening the file
++/// the app uses.
++#[derive(Default)]
++struct SplitterScreen;
++
++impl Fixture for SplitterScreen {
++    fn init(&mut self) {
++        verify2!(app::open(":memory:"), app::last_error());
++    }
++    fn cleanup(&mut self) {
++        app::close();
++    }
++}
++
++/// Writes properties the way a binding or a handler would, inside a frame of the screen.
++fn set(s: &mut Screen<Splitter>, f: impl FnOnce(&mut Splitter, &mut rdil_ui::Cx, &rdil_ui::Ctx)) {
++    s.call_with(f);
++}
++
++// ---- step 5: reading, tapping, typing ------------------------------------------------
++
++rdil_test_f!(SplitterScreen, starts_asking_for_the_bill, |f| {
++    let mut s = screen();
++    s.settle(2000);
++    compare!(s.share().to_string(), String::new()); // a DIL property reads as a method
++    let hint = s.find("text:'Enter the bill'");
++    verify!(hint.visible(&s.cx().tree));
++    let save = s.find("#saveButton");
++    verify!(!save.enabled(&s.cx().tree)); // nothing to save yet
++});
++
++rdil_test_f!(SplitterScreen, typing_the_amount_shows_the_share, |f| {
++    let mut s = screen();
++    s.settle(2000);
++    s.tap("#amountField"); // focus, as a finger would
++    s.type_text("12"); // one key event per character, as an IME sends them
++    compare!(s.amount().to_string(), "12".to_string());
++    compare!(s.share().to_string(), "6.60 each".to_string());
++    let label = s.find("text:'6.60 each'");
++    verify!(label.visible(&s.cx().tree));
++    let save = s.find("#saveButton");
++    verify!(save.enabled(&s.cx().tree));
++});
++
++rdil_test_f!(SplitterScreen, backspace_edits_the_amount, |f| {
++    let mut s = screen();
++    s.settle(2000);
++    s.tap("#amountField");
++    s.type_text("125");
++    s.key(rdil_ui::keys::Key_Backspace, 0, "");
++    compare!(s.amount().to_string(), "12".to_string());
++});
++
++rdil_test_f!(SplitterScreen, writing_a_property_from_the_test, |f| {
++    let mut s = screen();
++    set(&mut s, |k, cx, c| {
++        k.set_amount(cx, c, "10".to_string()); // what a binding or a handler would write
++        k.set_people(cx, c, 3);
++    });
++    s.frame(); // ...and the frame that recomputes what reads them
++    compare!(s.share().to_string(), "3.67 for 2, 3.66 for 1".to_string());
++    compare!(s.prop("#peopleBox", "value"), "3".to_string()); // the two-way binding wrote the SpinBox
++});
++
++rdil_test_f!(SplitterScreen, the_spin_box_buttons_change_people, |f| {
++    let mut s = screen();
++    set(&mut s, |k, cx, c| k.set_amount(cx, c, "12".to_string()));
++    s.settle(2000);
++    // The SpinBox's + is its right end: tap 12 dp in from that edge, its middle height. A
++    // rect is screen px; tap_at(x, y) takes dp, so divide by the scale.
++    let r = s.rect("#peopleBox");
++    let scale = 2.625; // ScreenOptions' default
++    s.tap_at((r.x + r.w) / scale - 12.0, (r.y + r.h * 0.5) / scale);
++    compare!(s.people(), 3);
++    compare!(s.share().to_string(), "4.40 each".to_string());
++});
++
++rdil_test_f!(SplitterScreen, saving_writes_the_database_and_emits, |f| {
++    let mut s = screen();
++    s.settle(2000);
++    let saved = s.spy("billSaved"); // the screen's own signal
++    verify!(saved.valid());
++
++    set(&mut s, |k, cx, c| k.set_amount(cx, c, "12.50".to_string()));
++    s.frame();
++    s.tap("#saveButton");
++
++    compare!(saved.count(), 1);
++    compare!(saved.value(0, 0).map(|v| v.as_int()), Some(1)); // emission 0, argument 0: the count
++    compare!(app::bill_count(), 1); // and it really is in the database
++    compare!(app::total_cents(), 1250);
++    let label = s.find("text:'1 bill(s) saved'");
++    verify!(label.visible(&s.cx().tree));
++});
++
++rdil_test_f!(SplitterScreen, calling_the_screens_functions, |f| {
++    let mut s = screen();
++    set(&mut s, |k, cx, c| k.set_amount(cx, c, "8".to_string()));
++    s.frame();
++    // A function with no arguments, run inside a real frame with the Ctx a handler would
++    // get, then a few frames more.
++    s.call_with(|k, cx, c| k.fn_save_bill(cx, c, &mut rdil_ui::generated::NoUp));
++    compare!(s.saved(), 1);
++
++    // One that takes arguments or answers something.
++    let mut text = String::new();
++    s.call_with(|k, cx, c| text = k.fn_share_text(cx, c, "100".to_string(), 4, 0));
++    compare!(text, "25.00 each".to_string());
++});
++
++rdil_test_f!(SplitterScreen, the_signal_reaches_rust, |f| {
++    // What an app's own Rust does to hear a DIL signal: attach to the component.
++    let mut s = screen();
++    let heard = Rc::new(Cell::new(0));
++    let h = heard.clone();
++    s.attach(Rc::new(move |signal: &str, args: &[Value]| {
++        if signal == "billSaved" {
++            h.set(args.first().map_or(0, |v| v.as_int()));
++        }
++    }));
++    set(&mut s, |k, cx, c| k.set_amount(cx, c, "5".to_string()));
++    s.frame();
++    s.tap("#saveButton");
++    compare!(heard.get(), 1);
++});
++
++rdil_test_f!(SplitterScreen, a_disabled_save_does_nothing, |f| {
++    let mut s = screen();
++    s.settle(2000);
++    let saved = s.spy("billSaved");
++    s.tap("#saveButton"); // enabled is false: the tap lands and is ignored
++    compare!(saved.count(), 0);
++    compare!(app::bill_count(), 0);
++});
++
++rdil_test_f!(SplitterScreen, a_refused_save_shows_why, |f| {
++    let mut s = screen();
++    set(&mut s, |k, cx, c| k.set_amount(cx, c, "0".to_string())); // parses, so Save is enabled; bills.qry refuses it
++    s.settle(2000);
++    compare!(s.share().to_string(), "0.00 each".to_string());
++    let save = s.find("#saveButton");
++    verify!(save.enabled(&s.cx().tree));
++    s.tap("#saveButton");
++    compare!(app::last_error(), "require: a bill needs an amount".to_string());
++    compare!(s.status().to_string(), "require: a bill needs an amount".to_string());
++    compare!(app::bill_count(), 0);
++});
++
++rdil_test_f!(SplitterScreen, a_wider_screen, |f| {
++    // ScreenOptions: the size in dp and the density, as on another phone.
++    let mut s = screen_with(ScreenOptions { width: 600.0, height: 900.0, scale: 2.0, ..ScreenOptions::default() }, false);
++    s.settle(2000);
++    let r = s.rect("#amountField");
++    compare_near!(r.w, (600.0 - 32.0) * 2.0, 1.0); // fill, less 16 dp padding each side
++});
++
++// ---- step 6: pictures ----------------------------------------------------------------
++
++// The default per-pixel tolerance, and no pixel allowed past it: every Screen starts from
++// an empty glyph atlas, so a picture does not depend on which tests ran before it.
++#[cfg(feature = "grab")]
++const PICTURES: rdil_test::grab::MatchOptions = rdil_test::grab::MatchOptions { tolerance: 0.02, max_px: 0 };
++
++#[cfg(feature = "grab")]
++fn golden(name: &str) -> String {
++    format!("{}/golden/{name}", env!("CARGO_MANIFEST_DIR"))
++}
++
++#[cfg(feature = "grab")]
++rdil_test_f!(SplitterScreen, picture_empty, |f| {
++    let mut s = screen();
++    s.settle(2000);
++    verify!(s.grab().matches(&golden("splitter_empty.png"), PICTURES));
++});
++
++#[cfg(feature = "grab")]
++rdil_test_f!(SplitterScreen, picture_filled, |f| {
++    let mut s = screen();
++    set(&mut s, |k, cx, c| {
++        k.set_amount(cx, c, "10".to_string());
++        k.set_people(cx, c, 3);
++        k.set_tip(cx, c, 15);
++    });
++    s.settle(2000);
++    verify!(s.grab().matches(&golden("splitter_filled.png"), PICTURES));
++    // Just one item's rect, cropped out of the same frame.
++    verify!(s.grab_of("#shareLabel").matches(&golden("splitter_share.png"), PICTURES));
++});
++
++#[cfg(feature = "grab")]
++rdil_test_f!(SplitterScreen, picture_dark, |f| {
++    let mut s = screen_with(ScreenOptions::default(), true);
++    set(&mut s, |k, cx, c| k.set_amount(cx, c, "12".to_string()));
++    s.settle(2000);
++    verify!(s.grab().matches(&golden("splitter_dark.png"), PICTURES));
++});
++
++fn main() {
++    #[cfg(feature = "grab")]
++    rdil_test::grab::prepare_grab_context();
++    std::process::exit(rdil_test::main());
++}
+--- /dev/null
++++ hand/tests/split_test.rs
+@@ -0,0 +1,163 @@
++//! Steps 1 and 2 of docs/TESTING.md: the business layer on its own (DIL's split_test.cpp).
++//! No screen, no database, no runtime: this program links split.rs and rdil-test, and
++//! starts in a few milliseconds.
++
++use rdil_test::{Fixture, bench_loop, compare, compare_ge, compare_le, expect_compare, expect_le, rdil_bench, rdil_test, rdil_test_f, rdil_test_main, rdil_test_rows, verify, verify2};
++use testingguide_tests::split::{self, Bill, Split};
++
++// ---- step 1: one test ------------------------------------------------------------
++
++rdil_test!(Split, even_split, {
++    let s = split::compute(&Bill { cents: 1200, people: 2, tip_percent: 10 }); // 12.00, two people, 10 %
++    compare!(s.tip_cents, 120);
++    compare!(s.total_cents, 1320);
++    compare!(s.shares.len(), 2);
++    compare!(s.shares[0], 660);
++    compare!(s.shares[1], 660);
++});
++
++// ---- step 2: more checks, rows, a helper -------------------------------------------
++
++rdil_test!(Split, uneven_split_hands_out_the_odd_cents, {
++    let s = split::compute(&Bill { cents: 1000, people: 3, tip_percent: 10 }); // 11.00 between three
++    compare!(s.total_cents, 1100);
++    // A Vec compares element by element, and prints whole when it fails.
++    compare!(s.shares, vec![367i64, 367, 366]);
++});
++
++rdil_test!(Split, shares_always_add_up, {
++    for people in 1..=12 {
++        for tip in (0..=30).step_by(5) {
++            let s = split::compute(&Bill { cents: 9999, people, tip_percent: tip });
++            let sum: i64 = s.shares.iter().sum();
++            // expect_ carries on, so one run reports every combination that is off.
++            expect_compare!(sum, s.total_cents);
++            expect_le!(s.shares[0] - s.shares[s.shares.len() - 1], 1);
++        }
++    }
++});
++
++rdil_test!(Split, zero_people_counts_as_one, {
++    let s = split::compute(&Bill { cents: 500, people: 0, tip_percent: 0 });
++    compare!(s.shares.len(), 1);
++    compare!(s.shares[0], 500);
++});
++
++struct ParseRow {
++    tag: &'static str,
++    text: &'static str,
++    ok: bool,
++    cents: i64,
++}
++
++const fn p(tag: &'static str, text: &'static str, ok: bool, cents: i64) -> ParseRow {
++    ParseRow { tag, text, ok, cents }
++}
++
++rdil_test_rows!(
++    Split,
++    parse_amount,
++    ParseRow,
++    [
++        p("whole", "12", true, 1200),
++        p("one decimal", "12.5", true, 1250),
++        p("two decimals", "12.50", true, 1250),
++        p("comma", "12,50", true, 1250),
++        p("spaces", "  7.05 ", true, 705),
++        p("cents only", ".99", true, 99),
++        p("empty", "", false, 0),
++        p("blank", "   ", false, 0),
++        p("three decimals", "1.234", false, 0),
++        p("two separators", "1.2.3", false, 0),
++        p("negative", "-5", false, 0),
++        p("letters", "12abc", false, 0),
++        p("separator only", ".", false, 0),
++    ],
++    |row| {
++        let mut cents = -1i64;
++        compare!(split::parse_amount(row.text, &mut cents), row.ok);
++        if row.ok {
++            compare!(cents, row.cents);
++        }
++    }
++);
++
++struct FormatRow {
++    tag: &'static str,
++    cents: i64,
++    want: &'static str,
++}
++
++const fn f(tag: &'static str, cents: i64, want: &'static str) -> FormatRow {
++    FormatRow { tag, cents, want }
++}
++
++rdil_test_rows!(
++    Split,
++    format_cents,
++    FormatRow,
++    [f("zero", 0, "0.00"), f("cents", 5, "0.05"), f("dimes", 50, "0.50"), f("whole", 1200, "12.00"), f("negative", -705, "-7.05")],
++    |row| {
++        compare!(split::format_cents(row.cents), row.want.to_string());
++    }
++);
++
++rdil_test!(Split, share_text, {
++    compare!(split::share_text("12", 2, 10), "6.60 each".to_string());
++    compare!(split::share_text("10", 3, 10), "3.67 for 2, 3.66 for 1".to_string());
++    compare!(split::share_text("abc", 2, 10), String::new());
++    compare!(split::share_text("12", 0, 10), String::new());
++});
++
++// ---- printing a type of the app's own -------------------------------------------
++
++/// What a failing compare! prints for a Split (DIL's dil_show): rdil-test's `Show`.
++fn show(s: &Split) -> String {
++    format!("Split{{tip {}, total {}, shares {:?}}}", split::format_cents(s.tip_cents), split::format_cents(s.total_cents), s.shares)
++}
++
++rdil_test!(Split, a_message_that_says_what_it_was, {
++    let s = split::compute(&Bill { cents: 999, people: 2, tip_percent: 0 });
++    verify2!(s.shares[0] - s.shares[s.shares.len() - 1] <= 1, format!("uneven: {}", show(&s)));
++    compare!(show(&s), "Split{tip 0.00, total 9.99, shares [500, 499]}".to_string());
++});
++
++// ---- a fixture ----------------------------------------------------------------------
++
++/// State every test of a group starts from; init() runs before each test and cleanup()
++/// after it, even after a failure.
++#[derive(Default)]
++struct BigBill {
++    bill: Bill,
++}
++
++impl Fixture for BigBill {
++    fn init(&mut self) {
++        self.bill = Bill { cents: 123456, people: 7, tip_percent: 15 };
++    }
++}
++
++rdil_test_f!(BigBill, tip_rounds_half_up, |f| {
++    // 1234.56 * 15 % = 185.184 -> 185.18
++    compare!(split::compute(&f.bill).tip_cents, 18518);
++});
++
++rdil_test_f!(BigBill, every_share_is_within_a_cent, |f| {
++    let s = split::compute(&f.bill);
++    compare_le!(s.shares[0] - s.shares[s.shares.len() - 1], 1);
++    compare_ge!(s.shares[s.shares.len() - 1], s.total_cents / 7);
++});
++
++// ---- a benchmark ----------------------------------------------------------------------
++
++rdil_bench!(Split, compute_many, {
++    let mut sink = 0i64;
++    bench_loop!({
++        for i in 1..=100i64 {
++            sink += split::compute(&Bill { cents: 1000 + i, people: (i % 9 + 1) as i32, tip_percent: 10 }).total_cents;
++        }
++    });
++    verify!(sink > 0);
++});
++
++rdil_test_main!();
+--- converted/tests/splitter.test.dil
++++ hand/tests/splitter.test.dil
+@@ -5,15 +5,11 @@
+ 
+ import "../splitter.dil"
+ 
+-native {
+-#include "app_state.h"
+-}
+-
+ SplitterTest : TestCase {
+     id: tc
+ 
+     function resetDatabase() native {
+-        app::open(":memory:");
++        crate::app::open(":memory:");
+     }
+ 
+     Splitter { id: sp; width: 400; height: 800 }
+--- /dev/null
++++ hand/tests/splitter_dil_test.rs
+@@ -0,0 +1,17 @@
++//! Step 7 of docs/TESTING.md: the same screen tested from DIL, as a TestCase
++//! (splitter.test.dil, DIL's splitter_dil_test). rdilc writes the suite's registration with
++//! the component, so this program only has to hold it and run. It is a program of its own
++//! (build.rs's tc/ compile), so the TestCase is in no other suite.
++
++#![allow(warnings, clippy::all)]
++
++include!(concat!(env!("OUT_DIR"), "/tc/dil_app.rs"));
++
++#[path = "../app.rs"]
++mod app;
++#[path = "../split.rs"]
++mod split;
++
++fn main() {
++    std::process::exit(rdil_test::main());
++}

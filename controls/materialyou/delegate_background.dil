@@ -1,0 +1,56 @@
+// DelegateBackground -- what a row of a list, a menu or a combo box's list
+// draws behind its label, in the Material You style.
+//
+// Style art: it only draws. The delegate decides the colours, the corners and
+// the state and hands them in: a container in `fill` (secondary container for
+// a highlighted row), a rim where one is asked for, the state layer (the
+// ripple) over it, and the keyboard focus ring inside its edge -- a row fills
+// its list's width, so a ring outside it would be cut off.
+
+import "state_layer.dil"
+
+DelegateBackground : Rectangle {
+    id: art
+
+    property color fill: "#00000000"
+    property color ink: "#000000"
+    property real  cornerRadius: 0
+    property color outline: "#00000000"
+    property real  outlineWidth: 0
+    property bool  flat: false
+    property bool  highlighted: false
+    // A combo box's current row (ItemDelegate.dil_current); only Fluent draws it.
+    property bool  current: false
+    property bool  pressed: false
+    property bool  hovered: false
+    property bool  focused: false
+    property bool  active: true
+    property real  pressX: 0
+    property real  pressY: 0
+
+    color: art.fill
+    radius: art.cornerRadius
+    border.width: art.outlineWidth
+    border.color: art.outline
+
+    StateLayer {
+        anchors.fill: parent
+        ink: art.ink
+        cornerRadius: art.cornerRadius
+        pressed: art.pressed
+        hovered: art.hovered
+        active: art.active
+        pressX: art.pressX
+        pressY: art.pressY
+    }
+
+    // Always laid out, drawn only while focused: shown from hidden, it drew one
+    // frame at its old size before the layout caught up.
+    Rectangle {
+        anchors.fill: parent
+        radius: art.cornerRadius
+        color: "#00000000"
+        border.width: art.focused && art.active ? Theme.focusRingWidth : 0
+        border.color: Theme.focusStroke
+    }
+}

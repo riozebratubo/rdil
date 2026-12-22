@@ -1,0 +1,59 @@
+// SwitchIndicator -- the brand mini-style's Switch: a squared track with a
+// squared thumb, the brand colour when on. The same properties as the style's
+// own (dil/controls/simple/switch_indicator.dil); the Switch sets them.
+
+import "state_layer.dil"
+import "../brand.dil"
+
+SwitchIndicator : Item {
+    id: art
+
+    property real position: 0      // 0 off, 1 on
+    property bool checked: false
+    property bool pressed: false
+    property bool hovered: false
+    property bool focused: false
+    property bool active: true
+    // Laid out right to left (the Switch turns this art over): nothing here
+    // must read the same either way, so nothing turns itself back.
+    property bool mirrored: false
+
+    // The size the Switch makes room for comes from the Theme, as the
+    // style's own does, so the label still lines up.
+    readonly property real trackW: Theme.switchWidth
+    readonly property real trackH: Theme.switchHeight
+    readonly property real thumb: art.trackH - 8
+    readonly property real thumbX: 4 + art.position * (art.trackW - art.thumb - 8)
+
+    width: art.trackW
+    height: art.trackH
+
+    Rectangle {
+        anchors.fill: parent
+        radius: 6
+        color: !art.active ? Theme.disabledContainer
+             : art.position > 0.5 ? Brand.seed : Theme.surfaceContainerHighest
+        border.width: art.position > 0.5 ? 0 : 2
+        border.color: Theme.outline
+    }
+
+    StateLayer {
+        anchors.fill: parent
+        cornerRadius: 6
+        ink: Theme.onSurface
+        pressed: art.pressed
+        hovered: art.hovered
+        focused: art.focused
+        active: art.active
+    }
+
+    Rectangle {
+        x: art.thumbX
+        y: 4
+        width: art.thumb
+        height: art.thumb
+        radius: 4
+        color: !art.active ? Theme.disabledIndicatorColor
+             : art.position > 0.5 ? Brand.onSeed : Theme.outline
+    }
+}

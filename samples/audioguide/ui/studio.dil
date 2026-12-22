@@ -1,0 +1,53 @@
+// What the screens see of the app's Rust (backend.rs): its state as the
+// properties of one global, written from Rust whenever something changes, and
+// everything the screens ask of it as the global's native functions. The memo
+// list is a Rust model the Memos page binds; MemoRow is its row.
+
+// One kept voice memo.
+struct MemoRow
+{
+    file: string       // absolute path of the .opus
+    name: string       // "Memo 3"
+    length: string     // "0:12"
+    date: string       // "2026-10-19 14:05"
+}
+
+global Studio
+{
+    // Where AudioRecorder writes the take (a cache file the Rust owns).
+    property string recordPath: ""
+    // A take being encoded to Opus on the worker.
+    property bool   encoding: false
+    property int    memoCount: 0
+
+    // The tone generator (Tone page), on the audio thread.
+    property bool   toneOn: false
+
+    // Memos.
+    function keepTake(wav: string) native {
+        crate::backend::keep_take(cx, &wav);
+    }
+    function deleteMemo(file: string) native {
+        crate::backend::delete_memo(cx, &file);
+    }
+    function shareMemo(file: string) native {
+        crate::backend::share_memo(cx, &file);
+    }
+
+    // The tone.
+    function toneStart(hz: real, gain: real) native {
+        crate::backend::tone_start(cx, hz, gain);
+    }
+    function toneStop() native {
+        crate::backend::tone_stop();
+    }
+    function toneSet(hz: real, gain: real) native {
+        crate::backend::tone_set(hz, gain);
+    }
+    function setLowLatency(on: bool) native {
+        crate::backend::set_low_latency(on);
+    }
+    function deviceLine() -> string reads() native {
+        return crate::backend::device_line();
+    }
+}

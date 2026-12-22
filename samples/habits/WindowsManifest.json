@@ -1,0 +1,8 @@
+{
+  "name": "Habits",
+  "id": "habits",
+  "publisher": "",
+  "description": "Habits",
+  "min_size": [320, 400],
+  "default_size": [420, 720]
+}

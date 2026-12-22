@@ -1,0 +1,133 @@
+@@ common/date_picker.dil :: function dil_parse(text: string, pattern: string, am: string, pm: string) -> date reads() native {
+        // year, month 1..12, day, hour, minute, second
+        let mut f: [i32; 6] = [-1, 1, 1, 0, 0, 0];
+        // 0 am, 1 pm, -1 no AP in the pattern
+        let mut half = -1;
+        let (t, q) = (text.as_bytes(), pattern.as_bytes());
+        let (mut i, mut p) = (0usize, 0usize);
+        let low = |ch: u8| ch.to_ascii_lowercase();
+        // How much of the text at i is `w` (any case): all of it, or 0.
+        let word = |i: usize, w: &str| -> usize {
+            let w = w.as_bytes();
+            if w.is_empty() || i + w.len() > t.len() {
+                return 0;
+            }
+            if (0..w.len()).all(|k| low(t[i + k]) == low(w[k])) { w.len() } else { 0 }
+        };
+        while p < q.len() {
+            let c = q[p];
+            let mut run = 1;
+            while p + run < q.len() && q[p + run] == c {
+                run += 1;
+            }
+            if c == b'A' || c == b'a' {
+                // AP, ap, A or a: one marker (the P after it is part of it).
+                p += if p + 1 < q.len() && (q[p + 1] == b'P' || q[p + 1] == b'p') { 2 } else { 1 };
+                let n;
+                if word(i, &am) != 0 {
+                    n = word(i, &am);
+                    half = 0;
+                } else if word(i, &pm) != 0 {
+                    n = word(i, &pm);
+                    half = 1;
+                } else if word(i, "am") != 0 {
+                    n = 2;
+                    half = 0;
+                } else if word(i, "pm") != 0 {
+                    n = 2;
+                    half = 1;
+                } else if i < t.len() && low(t[i]) == b'a' {
+                    n = 1;
+                    half = 0;
+                } else if i < t.len() && low(t[i]) == b'p' {
+                    n = 1;
+                    half = 1;
+                } else {
+                    return Date::invalid();
+                }
+                i += n;
+                // "a.m." and its kin: the rest of the marker's letters and dots.
+                while i < t.len() && (t[i] == b'.' || low(t[i]) == b'm') {
+                    i += 1;
+                }
+                continue;
+            }
+            let slot: i32 = match c {
+                b'y' => 0,
+                b'M' => 1,
+                b'd' => 2,
+                b'H' | b'h' => 3,
+                b'm' => 4,
+                b's' => 5,
+                _ => -1,
+            };
+            if slot < 0 {
+                // A literal: matched as it is, spaces as any run of spaces.
+                for _ in 0..run {
+                    if c == b' ' {
+                        while i < t.len() && t[i] == b' ' {
+                            i += 1;
+                        }
+                        continue;
+                    }
+                    if i >= t.len() || t[i] != c {
+                        return Date::invalid();
+                    }
+                    i += 1;
+                }
+                p += run;
+                continue;
+            }
+            // Up to 4 digits for a year, 2 for the rest (at least 1).
+            let most = if slot == 0 { 4 } else { 2 };
+            let (mut n, mut v) = (0, 0i32);
+            while i < t.len() && n < most && t[i].is_ascii_digit() {
+                v = v * 10 + i32::from(t[i] - b'0');
+                i += 1;
+                n += 1;
+            }
+            if n == 0 {
+                return Date::invalid();
+            }
+            if slot == 0 && run == 2 && n <= 2 {
+                v += 2000;
+            }
+            f[slot as usize] = v;
+            p += run;
+        }
+        while i < t.len() && t[i] == b' ' {
+            i += 1;
+        }
+        if i != t.len() || f[0] < 0 {
+            return Date::invalid();
+        }
+        if half >= 0 {
+            // 12-hour: 1..12, 12 am is midnight and 12 pm noon.
+            if f[3] < 1 || f[3] > 12 {
+                return Date::invalid();
+            }
+            f[3] = (f[3] % 12) + if half == 1 { 12 } else { 0 };
+        }
+        if f[1] < 1 || f[1] > 12 || f[2] < 1 || f[2] > 31 || f[3] > 23 || f[4] > 59 || f[5] > 59 {
+            return Date::invalid();
+        }
+        let d = date::from_ymd(f[0], f[1] - 1, f[2], f[3], f[4], f[5], 0);
+        // Ran over (31 April is 1 May): not a day there is.
+        if !d.valid() || d.day() != f[2] || d.month() != f[1] - 1 {
+            return Date::invalid();
+        }
+        return d;
+@@ common/code_view.dil :: function dil_columns(text: string, tab: int) -> int reads() native {
+        let step = if tab > 0 { tab } else { 1 };
+        let mut col = 0;
+        for &ch in text.as_bytes() {
+            if ch & 0xC0 == 0x80 {
+                continue; // a UTF-8 continuation byte: the same code point
+            }
+            if ch == b'\t' {
+                col += step - col % step;
+            } else {
+                col += 1;
+            }
+        }
+        return col;

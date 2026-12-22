@@ -1,0 +1,40 @@
+// Signals across files: a global declared in the other file, emitted there and here, and a
+// connect() to the other file's component, held here and created here.
+import "lib/bell_part.dil"
+
+Dot : Rectangle {
+    width: 8
+    height: 8
+    color: "#d0a030"
+}
+
+Screen : VerticalLayout {
+    id: root
+    property int total: 0
+    property string why: ""
+    spacing: 4
+
+    function heard(reason: string) { why = why + reason }
+    Connections {
+        target: Chime
+        function onRang(times) { total += times }
+    }
+
+    Bell { id: one }
+    Bell { id: two }
+
+    Rectangle {
+        width: 60
+        height: 20
+        color: "#7a5af0"
+        onClicked: {
+            one.closed.connect(heard)
+            Chime.rang(2)
+            Dot.create(board)
+            let made = Bell.create(board)
+            made.closed.connect(heard)
+        }
+    }
+    Column { id: board }
+    Text { text: "{root.total} {root.why} {one.heard} {two.heard}" }
+}

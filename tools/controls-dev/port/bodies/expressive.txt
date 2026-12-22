@@ -1,0 +1,32 @@
+@@ common/loading_indicator.dil :: function dil_points(shape: int, morph: real, w: real, h: real) -> list<point> reads() native {
+        return rdil_ui::expressive::loading_morph_points(shape, morph as f32, w as f32, h as f32, 38.0 / 48.0);
+@@ materialyou/busy_spinner.dil :: function dil_arc(mid: real, r: real, sweep: real, grow: real) -> list<point> reads() native {
+        let waves = if r > 0.0 { 2.0f32 * 3.14159265f32 * r as f32 / 15.0 } else { 0.0 };
+        let amp = Theme::progress_amplitude(self.cx()) as f32 * 0.5;
+        return rdil_ui::expressive::wave_arc(mid as f32, mid as f32, r as f32, (-sweep) as f32 * 0.5, sweep as f32, amp, waves, grow as f32 * 3.0);
+@@ materialyou/progress_track.dil :: reads() native {
+        let amp = Theme::progress_amplitude(self.cx()) as f32;
+        return rdil_ui::expressive::wave_line(x0 as f32, x1 as f32, y as f32, amp, wavelength as f32, phase as f32, ramp);
+@@ common/page_indicator.dil :: function dil_at(x: real, y: real) -> int native {
+        let c = *self.c();
+        let (me, row, first) = (self.dil_root_item(), self.row_item(), self.first_index());
+        let t = &self.cx().tree;
+        let frame = t.frame(me);
+        if x < 0.0 || y < 0.0 || x as f32 * c.scale > frame.w || y as f32 * c.scale > frame.h {
+            return -1;
+        }
+        let px = frame.x + x as f32 * c.scale;
+        let (mut best, mut far, mut i) = (-1i32, 0.0f32, 0i32);
+        for k in 0..t.child_count(row) {
+            let Some(n) = t.child_at(row, k).and_then(|it| t.get(it)) else { continue };
+            if n.no_layout {
+                continue;
+            }
+            let d = (n.frame.x + n.frame.w * 0.5 - px).abs();
+            if best < 0 || d < far {
+                best = i;
+                far = d;
+            }
+            i += 1;
+        }
+        return if best < 0 { -1 } else { best + first };

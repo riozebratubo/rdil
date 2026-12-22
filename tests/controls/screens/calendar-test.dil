@@ -1,0 +1,54 @@
+// MonthGrid and DayOfWeekRow drawn as it draws them, in the app's language.
+// Driven by calendar-test.cpp, which compares every cell with what is expected
+// (an app's suite).
+CalendarTest : VerticalLayout {
+    id: root
+    property int shownMonth: 8
+    property int shownYear: 2026
+    property date selected: Date.ymd(2026, 8, 21)
+    property int taps: 0
+
+    Text { id: heading; text: "{monthGrid.locale.standaloneMonthName(root.shownMonth)} {root.shownYear}" }
+
+    DayOfWeekRow {
+        id: weekdays
+        Layout.fillWidth: true
+        locale: monthGrid.locale
+
+        delegate: Text {
+            text: model.shortName
+            horizontalAlignment: Text.AlignHCenter
+        }
+    }
+
+    MonthGrid {
+        id: monthGrid
+        Layout.fillWidth: true
+        month: root.shownMonth
+        year: root.shownYear
+
+        delegate: Rectangle {
+            implicitWidth: 30
+            implicitHeight: 20
+            color: model.date.sameDay(root.selected) ? "#2196f3" : "transparent"
+
+            Text {
+                anchors.centerIn: parent
+                text: "{model.day}"
+                opacity: model.month == monthGrid.month ? 1.0 : 0.25
+            }
+
+            MouseArea {
+                anchors.fill: parent
+                onClicked: { root.taps = root.taps + 1; root.selected = model.date.startOfDay() }
+            }
+        }
+    }
+
+    // Left to itself, a MonthGrid shows the month it is now.
+    MonthGrid {
+        id: thisMonth
+        Layout.fillWidth: true
+        delegate: Text { text: "{model.day}" }
+    }
+}

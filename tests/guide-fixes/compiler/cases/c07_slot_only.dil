@@ -1,0 +1,7 @@
+// expect: ok
+SlotOnly : Item {
+    GroupBox {
+        label: CheckBox { text: "Sync" }
+        Label { text: "x" }
+    }
+}

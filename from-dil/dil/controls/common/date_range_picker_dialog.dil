@@ -1,0 +1,17 @@
+// DateRangePickerDialog -- a DatePickerDialog (date_picker_dialog.dil) that
+// picks a first and a last day: `startDate` and `endDate`, the headline
+// "start – end", OK greyed until both are picked.
+//
+//     DateRangePickerDialog {
+//         id: stay
+//         minimumDate: Date.today()
+//         onAccepted: { book(stay.startDate, stay.endDate) }
+//     }
+//     Button { text: "Dates"; onClicked: { stay.open() } }
+
+import "date_picker_dialog.dil"
+
+DateRangePickerDialog : DatePickerDialog {
+    id: control
+    range: true
+}

@@ -1,0 +1,52 @@
+// The runtime's own signals inside repeated blocks: a MouseArea's, a Timer's, in a block
+// and in a block inside a block, each reaching the copy that fired.
+Screen : VerticalLayout {
+    id: root
+    property int rows: 3
+    property int last: -1
+    property int presses: 0
+    property int ticks: 0
+    spacing: 2
+
+    for i in root.rows {
+        Rectangle {
+            width: 60 + i * 10
+            height: 16
+            color: "#30d0a0"
+            MouseArea {
+                width: 60
+                height: 16
+                onClicked: {
+                    root.last = i
+                    root.rows = root.rows % 5 + 1
+                }
+                onPressed: { root.presses += 1 + i }
+                onReleased: { root.presses += 100 }
+            }
+        }
+    }
+    for g in 2 {
+        HorizontalLayout {
+            spacing: 2
+            for j in 3 {
+                Rectangle {
+                    width: 20
+                    height: 14
+                    color: "#7a5af0"
+                    MouseArea {
+                        width: 20
+                        height: 14
+                        onClicked: { root.last = g * 10 + j }
+                    }
+                }
+            }
+            Timer {
+                interval: 100 + g * 50
+                running: true
+                repeat: true
+                onTriggered: { root.ticks += 1 + g }
+            }
+        }
+    }
+    Text { text: "{root.last} {root.presses} {root.ticks}" }
+}

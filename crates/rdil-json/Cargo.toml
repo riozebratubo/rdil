@@ -1,0 +1,17 @@
+[package]
+name = "rdil-json"
+description = "rdil's JSON (DIL's dil/json): one value type, a strict parser and the printer"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+rdil-sys = { path = "../rdil-sys" }
+
+[lints]
+workspace = true

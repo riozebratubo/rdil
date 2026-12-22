@@ -1,0 +1,133 @@
+// The pages navtest's routes open.
+// The enum and the struct the routes take (routes.nav imports
+// this file for them).
+enum Sort { ByTitle, ByDate }
+
+struct Filter { from: int, tags: list<string> }
+
+// Held: written in the shell's stack.
+SettingsPage : Page {
+    id: page
+    property int activations: 0
+    StackView.onActivated: { page.activations += 1 }
+    Text { text: "settings" }
+}
+
+// Held, with an argument; and on the second stack's routes.
+// A held page whose route reloads it (`reload` in routes.nav).
+ChapterPage : Page {
+    id: cp
+    property int n: 0
+    property int routedCount: 0
+    // dilc review 2026-10-19 RN-16: a reload takes the page off BEFORE its
+    // arguments and routed() -- pop, then setters + routed(), then push.
+    property int removals: 0
+    property int removalsAtRouted: -1
+    StackView.onRemoved: { cp.removals += 1 }
+    function routed() {
+        routedCount += 1
+        removalsAtRouted = removals
+    }
+}
+
+BookPage : Page {
+    id: page
+    property int bookId: 0
+    property bool keepBack: false
+    property int backAsked: 0
+    // Called by the Navigator each time the route is served.
+    property int routedCount: 0
+    property int routedWith: -1
+    function routed() {
+        routedCount += 1
+        routedWith = bookId
+    }
+    onBackPressed: {
+        backAsked += 1
+        return keepBack
+    }
+    Text { text: "book {page.bookId}" }
+}
+
+// Created on demand: nobody writes one.
+ArticlePage : Page {
+    id: page
+    required property string slug
+    property string kind: ""
+    Text { text: "{page.kind}/{page.slug}" }
+}
+
+LogsPage : Page {
+    id: page
+    property list<int> ids
+    Text { text: "{page.ids.length} logs" }
+}
+
+TintPage : Page {
+    id: page
+    property color shade: "#000000"
+    property bool strong: false
+    property real weight: 0
+    Rectangle { anchors.fill: parent; color: page.shade }
+}
+
+// N2's measurement: a page bound to something that keeps changing. Held, it is
+// worked out every tick while nobody sees it; created, it does not exist.
+global Ticker { property int n: 0 }
+
+HeavyPage : Page {
+    id: page
+    property int n: Ticker.n
+    property int twice: page.n * 2
+    property string label: "tick {page.n}"
+    property real share: page.n / 60.0
+    Text { text: page.label }
+    Text { text: "{page.twice} {page.share}" }
+    Rectangle { width: page.share * 100; height: 4 }
+}
+
+// What the created pages below were given, kept where the
+// suite can read it.
+global Seen {
+    property string q: ""
+    property int    page: 0
+    property Sort   sort: Sort.ByTitle
+    property int    from: 0
+    property int    tagCount: 0
+    property string firstTag: ""
+    property int    confirmFor: 0
+    property int    confirmsOpen: 0
+}
+
+SortedPage : Page {
+    id: page
+    property Sort sort: Sort.ByTitle
+    function routed() { Seen.sort = page.sort }
+    Text { text: "sorted" }
+}
+
+SearchPage : Page {
+    id: sp
+    property string q: ""
+    property int page: 0
+    property Sort sort: Sort.ByDate
+    property Filter f
+    function routed() {
+        Seen.q = sp.q
+        Seen.page = sp.page
+        Seen.sort = sp.sort
+        Seen.from = sp.f.from
+        Seen.tagCount = sp.f.tags.length
+        Seen.firstTag = sp.f.tags.length > 0 ? sp.f.tags[0] : ""
+    }
+    Text { text: "search {sp.q}" }
+}
+
+ConfirmDialog : Dialog {
+    id: dlg
+    property int bookId: 0
+    function routed() { Seen.confirmFor = dlg.bookId }
+    onOpened: { Seen.confirmsOpen = Seen.confirmsOpen + 1 }
+    onClosed: { Seen.confirmsOpen = Seen.confirmsOpen - 1 }
+    Text { text: "delete {dlg.bookId}?" }
+}

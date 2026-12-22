@@ -1,0 +1,397 @@
+--- converted/Cargo.toml
++++ hand/Cargo.toml
+@@ -36,6 +36,8 @@
+ rdil-ui = "1"
+ rdil-core = "1"
+ rdil-render = "1"
++rdil-text = "1"
++rdil-net = "1"
+ rdil-notify = "1"
+ rdil-work = "1"
+ 
+--- converted/app.rs
++++ hand/app.rs
+@@ -10,6 +10,9 @@
+     pub token: String,
+     pub download: i64,
+     pub refresh: rdil_core::TimerHandle,
++    /// permission asked for: the next change of permitted() is logged
++    pub asked: bool,
++    pub was_permitted: bool,
+ }
+ 
+ #[allow(unreachable_code)]
+@@ -20,77 +23,50 @@
+             token: String::new(),
+             download: 0,
+             refresh: Default::default(),
++            asked: false,
++            was_permitted: false,
+         }
+     }
+ }
+ 
+ /// C++: `app::log_path` (dil2rdil)
+ #[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn log_path(cx: &mut rdil_ui::Cx) -> String {
+-    let mut dir: String = rdil_ui::screen::platform::files_dir(cx).to_string();
+-    return format!("{}\\notifywork.log", &dir);
++pub fn log_path() -> String {
++    // (the work module's files directory: a task may run with no screen to ask)
++    let dir = rdil_work::files_dir();
++    if cfg!(windows) { format!("{dir}\\notifywork.log") } else { format!("{dir}/notifywork.log") }
+ }
+ 
+ /// C++: `app::log` (dil2rdil)
+ #[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn log(mut who: &str, mut text: &str) {
+-    let mut stamp: String = String::new();
+-    let mut now: i64 = (std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs()) as i64);
+-    // C++:     std::strftime(stamp, sizeof stamp, "%H:%M:%S", std::localtime(&now));
+-    rdil::todo_cxx!("notifywork_app.h:50: a call to `strftime` (4 arguments)");
+-    // C++:     if (FILE* f = std::fopen(log_path().c_str(), "ab"))
+-    // C++:     {
+-    // C++:         std::fprintf(f, "%s %s  %s\n", stamp, who, text.c_str());
+-    // C++:         std::fclose(f);
+-    // C++:     }
+-    rdil::todo_cxx!("notifywork_app.h:51: if with a declaration");
++pub fn log(who: &str, text: &str) {
++    // One line, stamped with the wall clock and which process wrote it.
++    let now = rdil_text::date::now();
++    let stamp = format!("{:02}:{:02}:{:02}", now.hours(), now.minutes(), now.seconds());
++    use std::io::Write as _;
++    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(crate::app::log_path()) {
++        let _ = writeln!(f, "{stamp} {who}  {text}");
++    }
+ }
+ 
+ /// C++: `app::tail` (dil2rdil)
+ #[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+ pub fn tail() -> String {
+-    let mut all: String = String::new();
+-    // C++:     if (FILE* f = std::fopen(log_path().c_str(), "rb"))
+-    // C++:     {
+-    // C++:         char   buf[4096];
+-    // C++:         size_t n;
+-    // C++:         while ((n = std::fread(buf, 1, sizeof buf, f)) > 0)
+-    // C++:             all.append(buf, n);
+-    // C++:         std::fclose(f);
+-    // C++:     }
+-    rdil::todo_cxx!("notifywork_app.h:62: if with a declaration");
+-    let mut lines: Vec<String> = Vec::new();
+-    let mut at: usize = 0;
+-    while at < (((all.len()) as u64) as usize) {
+-        // C++:         size_t nl = all.find('\n', at);
+-        rdil::todo_cxx!("notifywork_app.h:74: std::string::find");
+-        // C++:         if (nl == std::string::npos)
+-        // C++:             nl = all.size();
+-        rdil::todo_cxx!("notifywork_app.h:75: the variable `app::tail::nl`");
+-        // C++:         if (nl > at)
+-        // C++:             lines.push_back(all.substr(at, nl - at));
+-        rdil::todo_cxx!("notifywork_app.h:77: the variable `app::tail::nl`");
+-        // C++:         at = nl + 1;
+-        rdil::todo_cxx!("notifywork_app.h:79: the variable `app::tail::nl`");
+-    }
+-    let mut out: String = String::new();
+-    {
+-        let mut i: usize = lines.len();
+-        let mut n: usize = 0;
+-        while (i > 0) && (n < 40) {
+-            out.push_str((format!("{}\n", &lines[i.wrapping_sub(1)])).as_str());
+-            i -= 1; n += 1;
+-        }
+-    }
+-    return out.clone();
++    // The last ~40 lines, newest first.
++    let all = std::fs::read(crate::app::log_path()).map(|b| String::from_utf8_lossy(&b).into_owned()).unwrap_or_default();
++    let lines: Vec<&str> = all.split('\n').filter(|l| !l.is_empty()).collect();
++    let mut out = String::new();
++    for l in lines.iter().rev().take(40) {
++        out.push_str(l);
++        out.push('\n');
++    }
++    out
+ }
+ 
+ /// C++: `app::now_ms` (dil2rdil)
+ #[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+ pub fn now_ms() -> i64 {
+-    // C++:     return std::chrono::duration_cast<std::chrono::milliseconds>(
+-    // C++:                std::chrono::system_clock::now().time_since_epoch()).count();
+-    rdil::todo_cxx!("notifywork_app.h:89: std::chrono::duration_cast with 1 arguments");
++    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as i64)
+ }
+ 
+ /// C++: `app::state_name` (dil2rdil)
+@@ -123,7 +99,19 @@
+ pub fn refresh(s: &mut crate::notifywork::NotifyWorkNative<'_>) {
+     crate::app::STATE.with_borrow_mut(|state| state.log = crate::app::tail());
+     crate::app::STATE.with_borrow_mut(|state| s.set_log_text(state.log.clone()));
+-    { let dil_v1 = rdil_notify::permitted(s.cx()); s.set_permitted(dil_v1) };
++    let permitted = rdil_notify::permitted(s.cx());
++    let said = crate::app::STATE.with_borrow_mut(|state| {
++        let said = state.asked && permitted != state.was_permitted;
++        state.was_permitted = permitted;
++        if said {
++            state.asked = false;
++        }
++        said
++    });
++    if said {
++        crate::app::log("ui ", if permitted { "notifications: granted" } else { "notifications: refused" });
++    }
++    s.set_permitted(permitted);
+     { let dil_v2 = rdil_notify::can_schedule_exact(s.cx()); s.set_exact(dil_v2) };
+     s.set_ping_scheduled(rdil_work::scheduled("ping-every".to_string().as_str()));
+     crate::app::STATE.with_borrow_mut(|state| s.set_token(state.token.clone()));
+@@ -138,26 +126,21 @@
+ /// C++: `app::init`, for NotifyWork (dil2rdil)
+ #[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+ pub fn init(s: &mut crate::notifywork::NotifyWorkNative<'_>) {
+-    // C++:     dil::notify::create_channel({ "default", "Probe", "Everything the probe posts", dil::notify::Importance::Default });
+-    rdil::todo_cxx!("notifywork_app.h:132: a braced list");
+-    // C++:     dil::notify::create_channel({ "downloads", "Downloads", "Progress of the probe's downloads",
+-    // C++:                                   dil::notify::Importance::Low });
+-    rdil::todo_cxx!("notifywork_app.h:133: a braced list");
+-    let mut screen = s.me();
+-    // C++:     state.refresh  = dil::every(1000, [screen] { refresh(*screen); });
+-    rdil::todo_cxx!("notifywork_app.h:136: i32 where &mut /* C */ () is wanted");
++    rdil_notify::create_channel(s.cx(), &rdil_notify::Channel { id: "default".into(), name: "Probe".into(), description: "Everything the probe posts".into(), importance: rdil_notify::Importance::Default });
++    rdil_notify::create_channel(s.cx(), &rdil_notify::Channel { id: "downloads".into(), name: "Downloads".into(), description: "Progress of the probe's downloads".into(), importance: rdil_notify::Importance::Low });
++    let screen = s.me();
++    let t = rdil_core::timer::every(s.cx(), 1000.0, move |cx: &mut rdil_ui::Cx| screen.with(cx, |s| crate::app::refresh(s)));
++    crate::app::STATE.with_borrow_mut(|state| state.refresh = t);
+     crate::app::refresh(s);
+ }
+ 
+ /// C++: `app::ask_permission`, for NotifyWork (dil2rdil)
+ #[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+ pub fn ask_permission(s: &mut crate::notifywork::NotifyWorkNative<'_>) {
+-    let mut screen = s.me();
+-    // C++:     dil::notify::request_permission([screen](bool granted) {
+-    // C++:         log("ui ", granted ? "notifications: granted" : "notifications: refused");
+-    // C++:         refresh(*screen);
+-    // C++:     });
+-    rdil::todo_cxx!("notifywork_app.h:144: more arguments than rdil's function takes (1 for 0)");
++    // (rdil's request answers through permitted(), which refresh() reads every second; the
++    // answer is logged by the first refresh that sees it change)
++    rdil_notify::request_permission(s.cx());
++    crate::app::STATE.with_borrow_mut(|state| state.asked = true);
+ }
+ 
+ /// C++: `app::notify_now` (dil2rdil)
+@@ -184,29 +167,32 @@
+ 
+ /// C++: `app::progress_demo` (dil2rdil)
+ #[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn progress_demo() {
++pub fn progress_demo(cx: &mut rdil_ui::Cx) {
++    // Five updates of one notification, a second apart, the same id each time.
+     thread_local! {
+-        static STEP: std::cell::RefCell<i32> = std::cell::RefCell::new(0);
+-    }
+-    STEP.with_borrow_mut(|step| *step = 0);
+-    thread_local! {
++        static STEP: std::cell::Cell<i32> = const { std::cell::Cell::new(0) };
+         static T: std::cell::RefCell<rdil_core::TimerHandle> = std::cell::RefCell::new(rdil_core::TimerHandle::default());
+     }
+-    // C++:     t = dil::every(1000, [] {
+-    // C++:         dil::notify::Notification n;
+-    // C++:         n.id           = 4242;
+-    // C++:         n.channel      = "downloads";
+-    // C++:         n.title        = "Working";
+-    // C++:         n.progress     = step * 25;
+-    // C++:         n.progress_max = 100;
+-    // C++:         n.ongoing      = step < 4;
+-    // C++:         n.silent       = true;
+-    // C++:         n.body         = step < 4 ? std::to_string(step * 25) + "%" : "Done";
+-    // C++:         dil::notify::show(n);
+-    // C++:         if (++step > 4)
+-    // C++:             t.cancel();
+-    // C++:     });
+-    rdil::todo_cxx!("notifywork_app.h:176: i32 where &mut /* C */ () is wanted");
++    STEP.with(|s| s.set(0));
++    let t = rdil_core::timer::every(cx, 1000.0, |cx: &mut rdil_ui::Cx| {
++        let step = STEP.with(std::cell::Cell::get);
++        let mut n = rdil_notify::Notification::default();
++        n.id = 4242;
++        n.channel = "downloads".into();
++        n.title = "Working".into();
++        n.progress = step * 25;
++        n.progress_max = 100;
++        n.ongoing = step < 4;
++        n.silent = true;
++        n.body = if step < 4 { format!("{}%", step * 25) } else { "Done".into() };
++        rdil_notify::show(cx, &n);
++        STEP.with(|s| s.set(step + 1));
++        if step + 1 > 4 {
++            let h = T.with_borrow(|t| t.clone());
++            rdil_core::timer::TimerHost::timers(cx).cancel(h);
++        }
++    });
++    T.with_borrow_mut(|h| *h = t);
+ }
+ 
+ /// C++: `app::schedule_ping` (dil2rdil)
+@@ -237,11 +223,9 @@
+ /// C++: `app::run_ping_here` (dil2rdil)
+ #[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+ pub fn run_ping_here() {
+-    crate::app::log("ui ", &("running ping in this process...".to_string()));
+-    // C++:     const dil::work::Result r = dil::work::run("ping", "in-process");
+-    rdil::todo_cxx!("notifywork_app.h:221: an expression libclang does not show");
+-    // C++:     log("ui ", "ping in-process: " + std::to_string((int)r));
+-    rdil::todo_cxx!("notifywork_app.h:222: the variable `app::run_ping_here::r`");
++    crate::app::log("ui ", "running ping in this process...");
++    let r = rdil_work::run("ping", "in-process", None);
++    crate::app::log("ui ", &format!("ping in-process: {}", r as i32));
+ }
+ 
+ /// C++: `app::start_download` (dil2rdil)
+@@ -278,9 +262,7 @@
+ /// C++: `app::clear_log` (dil2rdil)
+ #[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+ pub fn clear_log() {
+-    // C++:     if (FILE* f = std::fopen(log_path().c_str(), "wb"))
+-    // C++:         std::fclose(f);
+-    rdil::todo_cxx!("notifywork_app.h:258: if with a declaration");
++    let _ = std::fs::write(crate::app::log_path(), b"");
+ }
+ 
+ // C++: the global `app::state` (dil2rdil). Borrowed for one expression at a time:
+--- converted/cxx.rs
++++ hand/cxx.rs
+@@ -6,34 +6,27 @@
+ /// C++: `ping` (dil2rdil)
+ #[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+ pub fn ping(cx: &mut rdil_ui::Cx, t: &mut rdil_work::Task) -> rdil_work::Result {
+-    // C++:     const dil::net::Response r =
+-    // C++:         dil::net::send(dil::net::Request(dil::net::Method::Get, "https://httpbin.org/get").timeout(15000, 15000));
+-    rdil::todo_cxx!("tasks.cpp:15: fewer arguments than rdil's function takes");
+-    // C++:     app::log("job", "ping (" + t.data() + "): " + (r.ok() ? "HTTP " + std::to_string(r.status)
+-    // C++:                                                           : "failed: " + r.message));
+-    rdil::todo_cxx!("tasks.cpp:17: the variable `::ping::r`");
+-    // C++:     if (!r.ok())
+-    // C++:         return dil::work::Result::Retry;
+-    rdil::todo_cxx!("tasks.cpp:19: the variable `::ping::r`");
++    // A network round trip, synchronous: the task runs on a thread of its own, so it may
++    // block. Retry when there is no answer, so the system tries again.
++    let r = rdil_net::send_blocking(&rdil_net::Request::new(rdil_net::Method::Get, "https://httpbin.org/get").timeout(15000, 15000), rdil_net::SyncHooks::default());
++    crate::app::log("job", &format!("ping ({}): {}", t.data(), if r.ok() { format!("HTTP {}", r.status) } else { format!("failed: {}", r.message) }));
++    if !r.ok() {
++        return rdil_work::Result::Retry;
++    }
+     let mut n = rdil_notify::Notification::default();
+     n.title = "Ping".to_string();
+-    // C++:     n.body    = "httpbin answered " + std::to_string(r.status) + " in " + std::to_string((int)r.elapsed_ms) + " ms (" +
+-    // C++:               t.data() + ")";
+-    rdil::todo_cxx!("tasks.cpp:24: the variable `::ping::r`");
++    n.body = format!("httpbin answered {} in {} ms ({})", r.status, r.elapsed_ms as i32, t.data());
+     n.payload = "ping".to_string();
+     n.silent = true;
+     let _ = rdil_notify::show(cx, &n);
+-    return rdil_work::Result::Success;
++    rdil_work::Result::Success
+ }
+ 
+ /// C++: `download_done` (dil2rdil)
+ #[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+ pub fn download_done(cx: &mut rdil_ui::Cx, t: &mut rdil_work::Task) -> rdil_work::Result {
+     let mut d: String = t.data().to_string();
+-    // C++:     for (char& c : d)
+-    // C++:         if (c == '\n')
+-    // C++:             c = ' ';
+-    rdil::todo_cxx!("tasks.cpp:36: a string's bytes changed in place");
++    let mut d = d.replace('\n', " ");
+     crate::app::log("job", &(format!("download-done: {}", &d)));
+     let mut n = rdil_notify::Notification::default();
+     n.title = "Download finished".to_string();
+@@ -45,16 +38,15 @@
+ 
+ /// C++: `push_task` (dil2rdil)
+ #[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn push_task(t: &mut rdil_work::Task) -> rdil_work::Result {
++pub fn push_task(_cx: &mut rdil_ui::Cx, t: &mut rdil_work::Task) -> rdil_work::Result {
+     crate::app::log("job", &(format!("push-task: {}", t.data())));
+     return rdil_work::Result::Success;
+ }
+ 
+-// dil2rdil: the constant `dil_task_registered_57` not translated: `::ping` used as a value
+-// DIL_TASK("ping", &ping);
+-
+-// dil2rdil: the constant `dil_task_registered_58` not translated: `::download_done` used as a value
+-// DIL_TASK("download-done", &download_done);
+-
+-// dil2rdil: the constant `dil_task_registered_59` not translated: `::push_task` used as a value
+-// DIL_TASK("push-task", &push_task);
++/// DIL's DIL_TASK lines: the tasks registered before anything runs (the app's start-up
++/// and a task process's alike).
++pub fn register_tasks() {
++    rdil_work::register_task("ping", ping);
++    rdil_work::register_task("download-done", download_done);
++    rdil_work::register_task("push-task", push_task);
++}
+--- converted/dil2rdil-report.md
++++ hand/dil2rdil-report.md
+@@ -1,6 +1,6 @@
+ # dil2rdil report: ../dil/samples/notifywork
+ 
+-Converted to `build\dil2rdil\notifywork`.
++Converted to `build/dil2rdil/notifywork`.
+ 
+ | | count |
+ |---|---|
+--- converted/main.rs
++++ hand/main.rs
+@@ -11,17 +11,17 @@
+ 
+ #[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+ fn main() -> std::process::ExitCode {
++    crate::cxx::register_tasks();
+     dil_start(|app| {
+-        crate::app::log("ui ", &"started".to_string());
+-        // C++:     dil::notify::set_tap_hook([](const dil::notify::Tap& t) {
+-        // C++:         app::log("ui ", "tapped #" + std::to_string(t.id) + " (" + t.source + "): " + t.payload);
+-        // C++:     });
+-        rdil::todo_cxx!("main.cpp:18: a lambda where no callback is wanted");
+-        // C++:     dil::work::set_download_hook([](const dil::work::DownloadStatus& s) {
+-        // C++:         app::log("ui ", "download #" + std::to_string(s.id) + " " + app::state_name(s.state) + " -> " + s.path +
+-        // C++:                             (s.error.empty() ? "" : " (" + s.error + ")"));
+-        // C++:     });
+-        rdil::todo_cxx!("main.cpp:21: a lambda where no callback is wanted");
++        crate::app::log("ui ", "started");
++        app.with_cx(|cx| {
++            rdil_notify::set_tap_hook(cx, Some(|_cx: &mut rdil_ui::Cx, t: &rdil_notify::Tap| {
++                crate::app::log("ui ", &format!("tapped #{} ({}): {}", t.id, t.source, t.payload));
++            }));
++            rdil_work::set_download_hook(cx, Some(|_cx: &mut rdil_ui::Cx, s: &rdil_work::DownloadStatus| {
++                crate::app::log("ui ", &format!("download #{} {} -> {}{}", s.id, crate::app::state_name(s.state.clone()), s.path, if s.error.is_empty() { String::new() } else { format!(" ({})", s.error) }));
++            }));
++        });
+         app.run::<notifywork::NotifyWork>()
+     })
+ }
+--- converted/notifywork.dil
++++ hand/notifywork.dil
+@@ -12,12 +12,6 @@
+ // runs meanwhile writes to the log, and it is all there when the app comes
+ // back.
+ 
+-native {
+-// (dil2rdil: this block's C++ was)
+-// C++: #include "notifywork_app.h"
+-
+-}
+-
+ NotifyWork : Item {
+     id: app
+ 
+@@ -46,7 +40,7 @@
+         crate::app::notify_in(self.cx(), seconds, repeat);
+     }
+     function progressDemo() native {
+-        crate::app::progress_demo();
++        crate::app::progress_demo(self.cx());
+     }
+     function openExactSettings() native {
+         rdil_notify::open_exact_alarm_settings(self.cx());

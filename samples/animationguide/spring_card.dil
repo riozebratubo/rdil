@@ -1,0 +1,119 @@
+// Step 2 of docs/ANIMATION.md: the card springs open when tapped.
+//
+// SpringCard drives everything from one number, `t`, which a spring pulls
+// towards 0 or 1; height, colour, the chevron and the details all read it.
+// StateCard does the same thing with a state and its `in`/`out`
+// transitions, for comparison.
+
+SpringCard : Item {
+    id: root
+
+    property bool open: false
+
+    // 0 closed, 1 open, overshooting a little on the way.
+    property real t: open ? 1 : 0
+    Behavior on t { SpringAnimation { spring: 3; damping: 0.26; epsilon: 0.001 } }
+
+    implicitHeight: card.height
+
+    Rectangle {
+        id: card
+        width: parent.width
+        // Geometry: the screen is laid out on every frame this moves.
+        height: 96 + 150 * root.t
+        radius: 20
+        color: root.open ? "#3b2f6a" : "#2b2540"
+        Behavior on color { ColorAnimation { duration: 250 } }
+        clip: true
+        onClicked: { root.open = !root.open }
+
+        Text {
+            x: 20; y: 20
+            text: dTr("Morning run")
+            color: "#f4f2ff"; font.pixelSize: 22; font.weight: 600
+        }
+        Text {
+            x: 20; y: 54
+            text: dTr("5.2 km - 27 min")
+            color: "#b9b3d9"; font.pixelSize: 15
+        }
+        Text {
+            anchors.right: parent.right; anchors.rightMargin: 20
+            y: 28
+            text: "v"
+            color: "#f4f2ff"; font.pixelSize: 20
+            rotation: 180 * root.t
+        }
+
+        // The details come in during the second half of the opening.
+        Column {
+            x: 20; y: 96
+            spacing: 4
+            opacity: Math.max(0, root.t * 2 - 1)
+            Text { text: dTr("Pace 5:11 /km"); color: "#d9d4f5"; font.pixelSize: 15 }
+            Text { text: dTr("Heart rate 148 bpm"); color: "#d9d4f5"; font.pixelSize: 15 }
+            Text { text: dTr("Elevation +42 m"); color: "#d9d4f5"; font.pixelSize: 15 }
+        }
+    }
+}
+
+// The same card with a state: entering `open` takes 350 ms easing out,
+// leaving it 200 ms easing in.
+StateCard : Item {
+    id: root
+
+    implicitHeight: card.height
+
+    states [
+        open : {
+            card.height: 246
+            card.color: "#3b2f6a"
+            details.opacity: 1
+            in  { animate card.height, card.color, details.opacity { duration: 350ms; easing: ease-out } }
+            out { animate card.height, card.color, details.opacity { duration: 200ms; easing: ease-in } }
+        }
+    ]
+
+    Rectangle {
+        id: card
+        width: parent.width
+        height: 96
+        radius: 20
+        color: "#2b2540"
+        clip: true
+        onClicked: { if root.state == open { root.state = base } else { root.state = open } }
+
+        Text {
+            x: 20; y: 20
+            text: dTr("Evening ride")
+            color: "#f4f2ff"; font.pixelSize: 22; font.weight: 600
+        }
+        Text {
+            x: 20; y: 54
+            text: dTr("18 km - 41 min")
+            color: "#b9b3d9"; font.pixelSize: 15
+        }
+        Column {
+            id: details
+            x: 20; y: 96
+            spacing: 4
+            opacity: 0
+            Text { text: dTr("Speed 26 km/h"); color: "#d9d4f5"; font.pixelSize: 15 }
+            Text { text: dTr("Cadence 84 rpm"); color: "#d9d4f5"; font.pixelSize: 15 }
+            Text { text: dTr("Elevation +120 m"); color: "#d9d4f5"; font.pixelSize: 15 }
+        }
+    }
+}
+
+SpringPage : Item {
+    id: page
+
+    Column {
+        x: 24; y: 24
+        width: page.width - 48
+        spacing: 16
+
+        SpringCard { width: parent.width }
+        StateCard  { width: parent.width }
+    }
+}

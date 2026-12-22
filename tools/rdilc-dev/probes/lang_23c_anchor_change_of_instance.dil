@@ -1,0 +1,10 @@
+// aim: a state's anchors on an instance or a copy
+Chip : Rectangle { width: 10; height: 10 }
+Screen : Item {
+    id: root
+    width: 200
+    height: 200
+    Chip { id: c }
+    states: [ State { name: "in"; AnchorChanges { target: c; anchors.right: root.right } } ]
+    Text { y: 60; text: "x"; onClicked: { root.state = "in" } }
+}

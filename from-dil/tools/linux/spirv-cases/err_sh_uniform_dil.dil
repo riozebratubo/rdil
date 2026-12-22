@@ -1,0 +1,14 @@
+// expect: starts with `dil_`
+// SH-26: a shader's own uniform in dilc's namespace.
+Case : Item {
+    Rectangle {
+        width: 40; height: 40
+        ShaderEffect {
+            dil_x: 0.5
+            fragment {
+                uniform float dil_x;
+                void main() { fColor = vec4(dil_x); }
+            }
+        }
+    }
+}

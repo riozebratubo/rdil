@@ -1,0 +1,26 @@
+// The locale built-ins, the strings that go by a language, and a binding written as a block.
+Screen : VerticalLayout {
+    id: root
+    property string s: "istanbul"
+    property int n: 0
+    spacing: 2
+
+    Text { text: "{root.s.toLocaleUpperCase(\"tr\")} {root.s.toLocaleUpperCase()} {\"b\".localeCompare(root.s)}" }
+    Text { text: "{Dil.locale(\"de\").name} {Dil.locale(\"de\").decimalPoint} {Dil.locale(\"de\").monthName(root.n, 0)}" }
+    Text { text: "{Number.fromLocaleString(Dil.locale(\"de\"), \"1.234,5\")} {root.s.normalize(\"NFD\").length}" }
+    Text {
+        text: {
+            let total = 0
+            for i in 0..root.n { total += i }
+            if total > 2 { return "big {total}" }
+            return "small {total}"
+        }
+    }
+
+    Rectangle {
+        width: 60
+        height: 20
+        color: "#7a5af0"
+        onClicked: { root.n += 1; root.s = "{root.s}i" }
+    }
+}

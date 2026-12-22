@@ -1,0 +1,37 @@
+// A Button repeated by `for` inside a Row came out at its minimum width, its
+// text cut to "...", while the same Button outside a `for` fitted its text.
+// Found 2026-10-14 building the preview panel's requests section. repbutton_dtest.cpp measures both.
+
+RepButton : VerticalLayout {
+    id: root
+    width: 100%
+    height: 100%
+    padding: 12
+    spacing: 12
+
+    property list<string> names: ["common", "users", "posts", "newpost"]
+    property list<string> late: []
+
+    Row {
+        id: plain
+        spacing: 4
+        Button { id: single; text: "newpost" }
+    }
+
+    Row {
+        id: repeated
+        spacing: 4
+        for s[i] in root.names {
+            Button { text: s }
+        }
+    }
+
+    Flow {
+        id: flowed
+        width: fill
+        spacing: 4
+        for s[i] in root.late {
+            Button { text: s }
+        }
+    }
+}

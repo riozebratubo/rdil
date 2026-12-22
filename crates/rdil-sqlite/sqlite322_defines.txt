@@ -1,0 +1,27 @@
+# The -D list of the pinned SQLite 3.22.0 (fetch_sqlite.cmake, DIL_SQLITE_ANDROID_*):
+# what an `SQLITE system` app's queries are checked against by dilc, and what its
+# preview runs on. It is Android 9's own build of SQLite -- AOSP
+# external/sqlite/dist/Android.bp at android-9.0.0_r1 -- so that the grammar, the functions and the
+# defaults a query meets here are the ones it meets on the oldest phone such an
+# app runs on. The phone never links this; it uses its own libsqlite.
+#
+# One entry per line; `#` starts a comment.
+
+# Android's grammar- and behaviour-affecting options, as Android.bp has them.
+SQLITE_TEMP_STORE=3
+SQLITE_DEFAULT_AUTOVACUUM=1
+SQLITE_DEFAULT_FILE_FORMAT=4
+SQLITE_POWERSAFE_OVERWRITE=1
+SQLITE_SECURE_DELETE
+SQLITE_DEFAULT_JOURNAL_SIZE_LIMIT=1048576
+SQLITE_ENABLE_FTS3
+SQLITE_ENABLE_FTS3_BACKWARDS
+SQLITE_ENABLE_FTS4
+SQLITE_OMIT_LOAD_EXTENSION
+SQLITE_OMIT_COMPILEOPTION_DIAGS
+
+# Android builds it SQLITE_THREADSAFE=2 (multi-thread: a connection is not
+# shared between threads). The preview opens connections from several threads
+# the same way, so serialized is kept for it -- no grammar in it.
+SQLITE_THREADSAFE=1
+SQLITE_DEFAULT_MEMSTATUS=0

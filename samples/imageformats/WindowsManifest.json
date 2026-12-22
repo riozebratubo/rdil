@@ -1,0 +1,8 @@
+{
+  "name": "Image formats",
+  "id": "imageformats",
+  "publisher": "",
+  "description": "Image formats",
+  "min_size": [320, 400],
+  "default_size": [800, 600]
+}

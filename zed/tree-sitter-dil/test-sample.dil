@@ -1,0 +1,20 @@
+Card : Rectangle {
+    id: card
+    readonly property int n: 3
+    property list<Note> notes
+    color: "#fff"
+    border { width: 1 }
+    onClicked: n += 1
+    function f(a: int) -> string {
+        if a == 1 { return "one {a}" }
+        for i in 0..3 { let x = i * 2 }
+        return
+        n = 2
+    }
+    Behavior on width { NumberAnimation { duration: 200 } }
+    for i in 0..n { Text { text: "{i}" } }
+    if n > 1 { Text { text: "big" } }
+    states: [ State { name: "a"; PropertyChanges { target: card; width: 5 } } ]
+    animate width { duration: 200ms; easing: ease-out }
+    Text { onClicked: native { self.set_taps(0); } }
+}

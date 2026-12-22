@@ -1,0 +1,14 @@
+{
+  "name": "Custom Style Guide",
+  "id": "org.dil.customstyleguide",
+  "description": "Custom Style Guide",
+  "categories": "Utility;",
+  "min_size": [
+    320,
+    400
+  ],
+  "default_size": [
+    800,
+    600
+  ]
+}

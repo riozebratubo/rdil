@@ -1,0 +1,25 @@
+// `property function`: its own body, and the one a holder gives an instance, with
+// parameters and an answer.
+Chip : Rectangle {
+    property int shown: 0
+    property function act(k: int) -> int { return k }
+    property function mark() { color = "#30d0a0" }
+    width: 30
+    height: 12
+    color: "#7a5af0"
+    onClicked: { shown = act(shown + 1); mark() }
+}
+
+Screen : VerticalLayout {
+    id: root
+    property int hits: 0
+    spacing: 4
+
+    Chip { id: plain }
+    Chip {
+        id: given
+        act: (k) => k * 3
+        function mark() { root.hits += 1 }
+    }
+    Text { text: "{plain.shown} {given.shown} {root.hits}" }
+}

@@ -1,0 +1,13 @@
+// aim: a block's handlers or active over this kind of model
+Screen : VerticalLayout {
+    id: root
+    property list<string> words: ["a", "b"]
+    property bool on: true
+    property int hits: 0
+    Repeater {
+        model: root.words
+        active: root.on
+        onItemAdded: { root.hits += 1 }
+        Text { text: modelData }
+    }
+}

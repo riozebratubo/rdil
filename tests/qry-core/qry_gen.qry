@@ -1,0 +1,348 @@
+// qry_gen.qry -- a worked example: statements dilc writes.
+//
+// One Database, so no query says which. Every `kind` is here, in both of the
+// ways a generated statement comes about:
+//
+//   * a *fragment* statement -- a select, and an update or delete that says
+//     `set`, `where` or `limit:` -- is the SQL around the lines the block gave;
+//   * a *column* statement -- an insert, an upsert, and an update or delete with
+//     neither -- is written at run time from the columns the `map` lines pair
+//     with the members of an instance (or the block's own properties), and
+//     left-out columns (a key the database fills, a `default` column) follow
+//     the values.
+
+// (DIL's file includes qry_gen_entities.h in a native block: the Rust types are lib.rs's
+// `gen::app`.)
+
+enum Level { Low, Mid = 5, High = 9 }
+enum Dir { ASC, DESC }
+
+Database {
+    id: shop
+
+    Migration {
+        version: 1
+        sql: "CREATE TABLE posts(
+                  id      INTEGER PRIMARY KEY,
+                  text    TEXT NOT NULL,
+                  user_id INTEGER,
+                  kind    TEXT NOT NULL DEFAULT 'Post',
+                  created TEXT DEFAULT 'never',
+                  score   REAL,
+                  data    BLOB,
+                  level   INTEGER NOT NULL DEFAULT 0,
+                  tags    TEXT
+              )"
+    }
+    // What `conflict: \"text\"` is checked against.
+    Migration { version: 2; sql: "CREATE UNIQUE INDEX posts_text ON posts(text)" }
+    // A key of two columns.
+    Migration {
+        version: 3
+        sql: "CREATE TABLE tags(
+                  post_id INTEGER NOT NULL,
+                  name    TEXT NOT NULL,
+                  weight  INTEGER,
+                  PRIMARY KEY (post_id, name)
+              )"
+    }
+    // No rowid: `limit:` on a delete picks by the key.
+    Migration { version: 4; sql: "CREATE TABLE kv(k TEXT PRIMARY KEY, v TEXT) WITHOUT ROWID" }
+
+    // Described, not migrated: dilc learns the key and the default from here.
+    table notes {
+        column int    id    key
+        column string body
+        column int    stars null default
+    }
+}
+
+// What blocks share, reused by `use`: a where line, an order and a property.
+ByUserOrdered {
+    property int userId
+    where "user_id = {userId}"
+    order: "id"
+}
+
+Posts {
+    table:  "posts"
+    entity: native "app::Post"
+
+    // ---- select -----------------------------------------------------------
+    AllPosts {
+        kind: select
+        order: "id"
+    }
+
+    PostsOfUser {
+        kind: select
+        property int userId
+        where "user_id = {userId}"
+        order: "id"
+    }
+
+    // `returns: one` gets a LIMIT 1 by itself.
+    GetPost {
+        kind: select
+        property int postId
+        where "id = {postId}"
+        returns: one
+    }
+
+    PostExists {
+        kind: select
+        property int userId
+        where "user_id = {userId}"
+        returns: exists
+    }
+
+    // Conditional where lines, an order with a hole, a limit and an offset that
+    // are properties -- the offset optional, so it may be left out.
+    Search {
+        kind: select
+        property int    userId: null
+        property string pattern: ""
+        property Dir    dir: Dir.ASC
+        property int    count: 100
+        property int    skip: null
+        where "user_id = {userId}"  when userId != null
+        where "text LIKE {pattern}" when pattern != ""
+        order: "id {{dir}}"
+        limit: count
+        offset: skip
+    }
+
+    Newest {
+        kind: select
+        order: "id DESC"
+        limit: 2
+    }
+
+    // An offset with no limit: SQLite wants one before it.
+    SkipFirst {
+        kind: select
+        property int skip: 1
+        order: "id"
+        offset: skip
+    }
+
+    UsesShared {
+        use ByUserOrdered
+        kind: select
+    }
+
+    // ---- insert -----------------------------------------------------------
+    // The instance's key is left out while it is 0, and the new rowid goes back
+    // into it. `created`, `tags` have no member of Post: left to the database.
+    AddPost {
+        kind: insert
+        instance: post
+        require post.text != "" "a post needs text"
+    }
+
+    // A batch: every row is checked first, then one statement each in one
+    // transaction.
+    AddPosts {
+        kind: insert
+        instances: post
+        require post.text != "" "a post needs text"
+    }
+
+    // The entity has one member: the others are the database's to fill.
+    AddTextOnly {
+        kind: insert
+        instance: post
+        entity: native "app::TextOnly"
+    }
+
+    // A class with getters and setters, camelCase members.
+    AddCamel {
+        kind: insert
+        instance: post
+        entity: native "app::PostCls"
+        map natural camel
+    }
+
+    // Explicit lines: another member's name, `on null` the other way round (an
+    // owner of 0 is written as NULL), and a codec's to_db().
+    AddMapped {
+        kind: insert
+        instance: post
+        entity: native "app::PostMapped"
+        map id      -> key
+        map text    -> body
+        map user_id -> owner on null 0
+        map tags    -> tags via "app::TagsCodec"
+    }
+
+    // From the block's own properties: no instance. `userId` is the camel case
+    // of `user_id`; an unset optional binds NULL; a property holding its default
+    // (level Low, kind "") leaves a `default` column to the database.
+    AddPostProps {
+        kind: insert
+        property string text
+        property int    userId: null
+        property string kind: ""
+        property Level  level: Level.Low
+        property real   score: null
+        map natural camel
+    }
+
+    // ---- upsert -----------------------------------------------------------
+    // On the key (id) by default; only a row that has one can conflict.
+    SavePostById {
+        kind: upsert
+        instance: post
+    }
+
+    // On another unique index: the row is found by its text.
+    SavePost {
+        kind: upsert
+        instance: post
+        conflict: "text"
+    }
+
+    SavePosts {
+        kind: upsert
+        instances: post
+        conflict: "text"
+    }
+
+    // ---- update -----------------------------------------------------------
+    // The key finds the row; every other paired column is set.
+    UpdatePost {
+        kind: update
+        instance: post
+    }
+
+    // From properties: `id` finds the row, `text` is set.
+    RenamePost {
+        kind: update
+        property int    id
+        property string text
+    }
+
+    // A fragment statement: the lines say it.
+    UpdateText {
+        kind: update
+        property int    postId
+        property string text
+        set   "text = {text}"
+        where "id = {postId}"
+    }
+
+    BumpScores {
+        kind: update
+        property real by
+        set "score = COALESCE(score, 0) + {by}"
+        where all
+    }
+
+    // ---- delete -----------------------------------------------------------
+    DeletePost {
+        kind: delete
+        instance: post
+    }
+
+    DeleteById {
+        kind: delete
+        property int id
+    }
+
+    RemoveUser {
+        kind: delete
+        property int userId
+        where "user_id = {userId}"
+    }
+
+    // A limit on a delete: the rows are picked by a sub-select on the rowid.
+    TrimOld {
+        kind: delete
+        property int userId
+        property int count: 2
+        where "user_id = {userId}"
+        order: "id"
+        limit: count
+    }
+
+    DeleteAll {
+        kind: delete
+        where all
+    }
+}
+
+// Composite key: two columns find a row.
+Tags {
+    table: "tags"
+
+    AddTag {
+        kind: insert
+        property int    postId
+        property string name
+        property int    weight: null
+        map natural
+        map post_id -> postId
+    }
+
+    SetWeight {
+        kind: update
+        property int    postId
+        property string name
+        property int    weight
+        map natural
+        map post_id -> postId
+    }
+
+    DeleteTag {
+        kind: delete
+        property int    postId
+        property string name
+        map natural
+        map post_id -> postId
+    }
+}
+
+// A table with no rowid, and a text key.
+Pairs {
+    table: "kv"
+
+    SaveKv {
+        kind: upsert
+        property string k
+        property string v
+    }
+
+    // The key of a table with no rowid stands in for it.
+    TrimKv {
+        kind: delete
+        property string prefix
+        where "k LIKE {prefix}"
+        limit: 1
+    }
+}
+
+// A described table: dilc reads the key and `default` from the description.
+Notes {
+    table: "notes"
+
+    AddNote {
+        kind: insert
+        property string body
+        property int    stars: null
+    }
+
+    NoteRows {
+        kind: select
+        order: "id"
+    }
+}
+
+// A struct dilc writes, from a generated select: no entity.
+Plain {
+    table: "posts"
+
+    PostSummaries {
+        kind: select
+        order: "id"
+    }
+}

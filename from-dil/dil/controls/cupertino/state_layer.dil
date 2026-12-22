@@ -1,0 +1,40 @@
+// StateLayer -- how the Cupertino style shows that a control is being used.
+//
+// UIKit has no ripple: a touched control dims -- a veil of its content colour
+// over it -- and lets go as the finger lifts. This is that for the controls
+// that hand their state to a layer rather than to a part of their own (a
+// TabButton, a Dial): a veil for hover and press, and the FocusRing. Every
+// style has a StateLayer with these properties; pressX and pressY are not used
+// here.
+
+import "focus_ring.dil"
+
+StateLayer : Item {
+    id: layer
+
+    property color ink: Theme.onSurface
+    property real  cornerRadius: 0
+    property bool  pressed: false
+    property bool  hovered: false
+    property bool  focused: false
+    property bool  active: true
+    property real  pressX: 0
+    property real  pressY: 0
+
+    readonly property real veil: !layer.active ? 0
+                               : layer.pressed ? Theme.pressedOpacity
+                               : layer.hovered ? Theme.hoveredOpacity
+                               : 0
+
+    Rectangle {
+        anchors.fill: parent
+        radius: layer.cornerRadius
+        color: Dil.alpha(layer.ink, layer.veil)
+    }
+
+    FocusRing {
+        anchors.fill: parent
+        shown: layer.focused && layer.active
+        cornerRadius: layer.cornerRadius
+    }
+}

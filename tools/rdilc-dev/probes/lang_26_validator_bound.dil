@@ -1,0 +1,6 @@
+// aim: a validator's <name>
+Screen : VerticalLayout {
+    id: root
+    property regexp rx: /a+/
+    TextInput { height: 20; validator: RegularExpressionValidator { regularExpression: root.rx } }
+}

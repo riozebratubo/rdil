@@ -1,0 +1,1145 @@
+--- converted/app.rs
++++ hand/app.rs
+@@ -1,616 +1,547 @@
+-//! The C++ namespace `app` of btprobe, converted by dil2rdil (D77): what it could not
+-//! translate is `rdil::todo_cxx!` with the C++ above it, and dil2rdil-report.md lists it.
+-
+-#![allow(dead_code, unused_imports, unused_parens, unused_assignments, non_snake_case, non_upper_case_globals, clippy::all)]
+-
+-/// C++: `app::ChrRef` (dil2rdil)
+-#[derive(Clone)]
++//! What btprobe.dil's `native { }` blocks reach for (DIL's btprobe_app.h and
++//! btprobe_rows.cpp), finished by hand from dil2rdil's conversion: the whole of the probe's
++//! Bluetooth code. Every rdil_bt callback runs on the frame thread; one that writes the
++//! screen reaches it through `me().with(..)` (D77), which runs on the next frame with the
++//! screen's native view, so each writes the screen's properties exactly as an onClicked
++//! would.
++
++use crate::btprobe::{BtProbeNative, Row};
++use rdil_bt::{Advert, Device, Discovery, Gatt, GattEvents, GattOptions, Outcome, Rfcomm, RfcommOptions, Scan, ScanOptions, StreamEvents};
++use rdil_ui::Cx;
++use std::cell::RefCell;
++use std::rc::Rc;
++
++type Screen<'a, 'b> = &'a mut BtProbeNative<'b>;
++
++#[derive(Clone, Default)]
+ pub struct ChrRef {
+     pub svc: String,
+     pub chr: String,
+     pub props: i32,
+ }
+ 
+-#[allow(unreachable_code)]
+-impl Default for ChrRef {
+-    fn default() -> Self {
+-        ChrRef {
+-            svc: String::new(),
+-            chr: String::new(),
+-            props: 0,
++#[derive(Default)]
++pub struct State {
++    // BLE
++    pub scan: Option<Rc<dyn Scan>>,
++    /// addresses, in the found list's order
++    pub found: Vec<String>,
++    pub gatt: Option<Rc<dyn Gatt>>,
++    /// the characteristics list's rows
++    pub chrs: Vec<ChrRef>,
++    /// the characteristic acted on
++    pub sel: i32,
++
++    // Classic
++    pub discovery: Option<Rc<dyn Discovery>>,
++    /// addresses, in the list's order
++    pub classic: Vec<String>,
++    pub link: Option<Rc<dyn Rfcomm>>,
++
++    pub log: String,
++}
++
++thread_local! {
++    pub static STATE: RefCell<State> = RefCell::new(State { sel: -1, ..State::default() });
++}
++
++fn state<R>(f: impl FnOnce(&mut State) -> R) -> R {
++    STATE.with_borrow_mut(f)
++}
++
++// ---- the three lists the screen repeats (btprobe_rows.cpp) ----
++
++#[allow(non_camel_case_types)]
++#[derive(Clone, Copy, PartialEq, Eq, Debug)]
++pub enum Which {
++    kFound = 0,
++    kChars = 1,
++    kClassic = 2,
++}
++
++thread_local! {
++    static FOUND: rdil_ui::model::AppModelSlot<Row> = const { std::cell::Cell::new(None) };
++    static CHARS: rdil_ui::model::AppModelSlot<Row> = const { std::cell::Cell::new(None) };
++    static CLASSIC: rdil_ui::model::AppModelSlot<Row> = const { std::cell::Cell::new(None) };
++}
++
++/// Created on first use, in the context.
++fn list(cx: &mut Cx, which: Which) -> rdil_ui::model::AppRows<'_, Row> {
++    match which {
++        Which::kFound => rdil_ui::model::app_model(cx, &FOUND),
++        Which::kChars => rdil_ui::model::app_model(cx, &CHARS),
++        Which::kClassic => rdil_ui::model::app_model(cx, &CLASSIC),
++    }
++}
++
++pub fn rows(cx: &mut Cx, which: i32) -> Option<rdil_ui::model::ModelId<Row>> {
++    let w = match which {
++        0 => Which::kFound,
++        1 => Which::kChars,
++        _ => Which::kClassic,
++    };
++    list(cx, w).id()
++}
++
++fn rows_put(cx: &mut Cx, which: Which, index: usize, title: &str, detail: &str) {
++    let mut m = list(cx, which);
++    let r = Row { title: title.to_string(), detail: detail.to_string() };
++    if index as i32 >= m.count() {
++        m.append(r);
++    } else if m.row(index as i32).is_some_and(|was| was.title != r.title || was.detail != r.detail) {
++        m.set(index as i32, r);
++    }
++}
++
++fn rows_clear(cx: &mut Cx, which: Which) {
++    list(cx, which).clear();
++}
++
++// ---- little helpers ----
++
++fn clock_text() -> String {
++    thread_local! {
++        static START: std::time::Instant = std::time::Instant::now();
++    }
++    let ms = START.with(|s| s.elapsed().as_millis()) as u64;
++    format!("{}.{:03}", (ms / 1000) % 10000, ms % 1000)
++}
++
++/// Newest first, capped, so the Log tab stays cheap to lay out.
++fn log(s: Screen, line: &str) {
++    let text = state(|st| {
++        st.log = format!("{}  {line}\n{}", clock_text(), st.log);
++        if st.log.len() > 6000 {
++            let cut = st.log[..5000].rfind('\n').map_or(5000, |c| c + 1);
++            st.log.truncate(cut);
+         }
+-    }
+-}
+-
+-/// C++: `app::Which` (dil2rdil)
+-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug, Default)]
+-pub enum Which {
+-    #[default]
+-    kFound,
+-    kChars,
+-    kClassic,
+-}
+-
+-/// C++: `app::clock_text` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn clock_text() -> String {
+-    // C++:     using namespace std::chrono;
+-    rdil::todo_cxx!("btprobe_app.h:71: a declaration that is not a variable");
+-    // C++:     const long long ms = duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count();
+-    rdil::todo_cxx!("btprobe_app.h:72: std::chrono::duration_cast with 1 arguments");
+-    let mut buf: String = String::new();
+-    // C++:     snprintf(buf, sizeof buf, "%lld.%03lld", (ms / 1000) % 10000, ms % 1000);
+-    rdil::todo_cxx!("btprobe_app.h:74: the variable `app::clock_text::ms`");
+-    return buf.clone();
+-}
+-
+-/// C++: `app::log`, for BtProbe (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn log(s: &mut crate::btprobe::BtProbeNative<'_>, mut line: &str) {
+-    // C++:     state.log = clock_text() + "  " + line + "\n" + state.log;
+-    rdil::todo_cxx!("btprobe_app.h:82: the variable `app::state`");
+-    // C++:     if (state.log.size() > 6000)
+-    // C++:     {
+-    // C++:         const size_t cut = state.log.rfind('\n', 5000);
+-    // C++:         state.log.resize(cut == std::string::npos ? 5000 : cut + 1);
+-    // C++:     }
+-    rdil::todo_cxx!("btprobe_app.h:83: the variable `app::state`");
+-    // C++:     s.set_logText(state.log);
+-    rdil::todo_cxx!("btprobe_app.h:88: the variable `app::state`");
++        st.log.clone()
++    });
++    s.set_log_text(text);
+     s.set_last_line(line.to_string());
+ }
+ 
+-/// C++: `app::show_bytes` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn show_bytes(mut b: &str) -> String {
++/// "0a 1b ff  |..A|": the bytes, and what of them is printable.
++fn show_bytes(b: &[u8]) -> String {
+     if b.is_empty() {
+         return "(empty)".to_string();
+     }
+-    let mut hex: String = String::new();
+-    let mut text: String = String::new();
+-    let mut h: String = String::new();
+-    for c in b.bytes() {
+-        h = format!("{:02x} ", (c) as i32);
+-        hex.push_str(&h);
+-        // C++:         text += (c >= 32 && c < 127) ? (char)c : '.';
+-        rdil::todo_cxx!("btprobe_app.h:103: i8 where &str is wanted");
+-    }
+-    // C++:     hex.pop_back();
+-    rdil::todo_cxx!("btprobe_app.h:105: std::string::pop_back");
+-    return format!("{}  |{}|", &hex, &text);
+-}
+-
+-/// C++: `app::parse_payload` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn parse_payload(mut r#in: &str) -> String {
+-    let mut body: String = String::new();
+-    // C++:     if (in.compare(0, 2, "0x") == 0)
+-    // C++:         body = in.substr(2);
+-    // C++:     else if (in.compare(0, 4, "hex:") == 0)
+-    // C++:         body = in.substr(4);
+-    // C++:     else
+-    // C++:         return in;
+-    rdil::todo_cxx!("btprobe_app.h:113: std::string::compare");
+-    let mut out: String = String::new();
+-    let mut nibble: i32 = -1;
+-    for c in body.bytes() {
+-        let mut v: i32 = -1;
+-        if (((c) as i32) >= (('0') as i32)) && (((c) as i32) <= (('9') as i32)) {
+-            v = ((c) as i32) - (('0') as i32);
+-        } else if (((c) as i32) >= (('a') as i32)) && (((c) as i32) <= (('f') as i32)) {
+-            v = (((c) as i32) - (('a') as i32)) + 10;
+-        } else if (((c) as i32) >= (('A') as i32)) && (((c) as i32) <= (('F') as i32)) {
+-            v = (((c) as i32) - (('A') as i32)) + 10;
++    let hex: Vec<String> = b.iter().map(|c| format!("{c:02x}")).collect();
++    let text: String = b.iter().map(|&c| if (32..127).contains(&c) { c as char } else { '.' }).collect();
++    format!("{}  |{text}|", hex.join(" "))
++}
++
++/// "0x01ff" or "hex: 01 ff" is bytes; anything else is sent as its text.
++fn parse_payload(input: &str) -> Vec<u8> {
++    let body = if let Some(b) = input.strip_prefix("0x") {
++        b
++    } else if let Some(b) = input.strip_prefix("hex:") {
++        b
++    } else {
++        return input.as_bytes().to_vec();
++    };
++    let mut out = Vec::new();
++    let mut nibble: Option<u8> = None;
++    for c in body.chars() {
++        let Some(v) = c.to_digit(16) else { continue };
++        match nibble.take() {
++            None => nibble = Some(v as u8),
++            Some(n) => out.push(n * 16 + v as u8),
+         }
+-        if v < 0 {
+-            continue;
+-        }
+-        if nibble < 0 {
+-            nibble = v;
+-        } else {
+-            // C++:             out += (char)(nibble * 16 + v);
+-            rdil::todo_cxx!("btprobe_app.h:133: i8 where &str is wanted");
+-            nibble = -1;
+-        }
+-    }
+-    return out.clone();
+-}
+-
+-/// C++: `app::props_text` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn props_text(mut p: i32) -> String {
+-    let mut s: String = String::new();
+-    // C++:     auto add = [&](int bit, const char* name) {
+-    // C++:         if (p & bit)
+-    // C++:             s += (s.empty() ? "" : " ") + std::string(name);
+-    // C++:     };
+-    rdil::todo_cxx!("btprobe_app.h:143: a lambda where no callback is wanted");
+-    // C++:     add(dil::bt::kRead, "read");
+-    rdil::todo_cxx!("btprobe_app.h:147: operator() with 3 operands");
+-    // C++:     add(dil::bt::kWrite, "write");
+-    rdil::todo_cxx!("btprobe_app.h:148: operator() with 3 operands");
+-    // C++:     add(dil::bt::kWriteNoResponse, "write-nr");
+-    rdil::todo_cxx!("btprobe_app.h:149: operator() with 3 operands");
+-    // C++:     add(dil::bt::kNotify, "notify");
+-    rdil::todo_cxx!("btprobe_app.h:150: operator() with 3 operands");
+-    // C++:     add(dil::bt::kIndicate, "indicate");
+-    rdil::todo_cxx!("btprobe_app.h:151: operator() with 3 operands");
+-    return if s.is_empty() { "-".to_string() } else { s.clone() };
+-}
+-
+-/// C++: `app::short_uuid` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn short_uuid(mut u: &str) -> String {
+-    thread_local! {
+-        static K_BASE: std::cell::RefCell<String> = std::cell::RefCell::new("-0000-1000-8000-00805f9b34fb".to_string());
+-    }
+-    // C++:     if (u.size() == 36 && u.compare(0, 4, "0000") == 0 && u.compare(8, 28, kBase) == 0)
+-    // C++:         return "0x" + u.substr(4, 4);
+-    rdil::todo_cxx!("btprobe_app.h:159: std::string::compare");
+-    return u.to_string();
+-}
+-
+-/// C++: `app::show_access`, for BtProbe (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn show_access(s: &mut crate::btprobe::BtProbeNative<'_>) {
++    }
++    out
++}
++
++fn props_text(p: i32) -> String {
++    let names = [(rdil_bt::READ, "read"), (rdil_bt::WRITE, "write"), (rdil_bt::WRITE_NO_RESPONSE, "write-nr"), (rdil_bt::NOTIFY, "notify"), (rdil_bt::INDICATE, "indicate")];
++    let s: Vec<&str> = names.iter().filter(|(bit, _)| p & bit != 0).map(|(_, n)| *n).collect();
++    if s.is_empty() { "-".to_string() } else { s.join(" ") }
++}
++
++/// The base UUID's 16-bit ones as "0x2a37", the rest in full.
++fn short_uuid(u: &str) -> String {
++    const BASE: &str = "-0000-1000-8000-00805f9b34fb";
++    if u.len() == 36 && u.starts_with("0000") && &u[8..] == BASE {
++        return format!("0x{}", &u[4..8]);
++    }
++    u.to_string()
++}
++
++// ---- the adapter and the permissions ----
++
++fn show_access(s: Screen) {
+     s.set_access(rdil_bt::has_access());
+     s.set_location_off(rdil_bt::scan_needs_location_on());
+ }
+ 
+-/// C++: `app::init`, for BtProbe (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn init(s: &mut crate::btprobe::BtProbeNative<'_>) {
+-    let mut screen = s.me();
++pub fn init(s: Screen) {
++    let me = s.me();
+     s.set_power(rdil_bt::power_name(rdil_bt::power()).to_string());
+-    crate::app::show_access(s);
+-    // C++:     dil::bt::on_power_changed([screen](dil::bt::Power p) {
+-    // C++:         screen->set_power(dil::bt::power_name(p));
+-    // C++:         log(*screen, std::string("adapter: ") + dil::bt::power_name(p));
+-    // C++:     });
+-    rdil::todo_cxx!("btprobe_app.h:181: a lambda where no callback is wanted");
+-    let mut perms: String = String::new();
+-    for p in (rdil_bt::access_permissions()).iter() {
+-        // C++:         perms += (perms.empty() ? "" : ", ") + p.substr(p.rfind('.') + 1);
+-        rdil::todo_cxx!("btprobe_app.h:187: std::string::rfind");
+-    }
+-    { let dil_a1 = &(format!("started; power {}, needs {}", rdil_bt::power_name(rdil_bt::power()).to_string().as_str(), &perms)); crate::app::log(s, dil_a1) };
+-}
+-
+-/// C++: `app::request_access`, for BtProbe (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn request_access(s: &mut crate::btprobe::BtProbeNative<'_>) {
+-    let mut screen = s.me();
+-    // C++:     log(s, "asking for access (dil::bt::request_access)");
+-    rdil::todo_cxx!("btprobe_app.h:195: &str where &str is wanted");
+-    // C++:     dil::bt::request_access([screen](bool granted) {
+-    // C++:         show_access(*screen);
+-    // C++:         log(*screen, granted ? "access granted" : "access refused");
+-    // C++:     });
+-    rdil::todo_cxx!("btprobe_app.h:196: a lambda where no callback is wanted");
+-}
+-
+-/// C++: `app::power_on`, for BtProbe (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn power_on(s: &mut crate::btprobe::BtProbeNative<'_>) {
+-    { let dil_a1 = if rdil_bt::request_power_on(s.cx()) { "asked to turn Bluetooth on" } else { "could not ask to turn Bluetooth on" }; crate::app::log(s, dil_a1) };
+-}
+-
+-/// C++: `app::stop_scan`, for BtProbe (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn stop_scan(s: &mut crate::btprobe::BtProbeNative<'_>) {
+-    // C++:     if (state.scan)
+-    // C++:         state.scan->stop();
+-    rdil::todo_cxx!("btprobe_app.h:215: the variable `app::state`");
+-    // C++:     state.scan.reset();
+-    rdil::todo_cxx!("btprobe_app.h:217: the variable `app::state`");
++    show_access(s);
++    rdil_bt::on_power_changed(
++        s.cx(),
++        Some(Box::new(move |cx: &mut Cx, p| {
++            me.with(cx, move |s| {
++                s.set_power(rdil_bt::power_name(p).to_string());
++                log(s, &format!("adapter: {}", rdil_bt::power_name(p)));
++            });
++        })),
++    );
++    let perms: Vec<String> = rdil_bt::access_permissions().iter().map(|p| p[p.rfind('.').map_or(0, |i| i + 1)..].to_string()).collect();
++    log(s, &format!("started; power {}, needs {}", rdil_bt::power_name(rdil_bt::power()), perms.join(", ")));
++}
++
++pub fn request_access(s: Screen) {
++    let me = s.me();
++    log(s, "asking for access (rdil_bt::request_access)");
++    rdil_bt::request_access(
++        s.cx(),
++        Box::new(move |cx: &mut Cx, granted| {
++            me.with(cx, move |s| {
++                show_access(s);
++                log(s, if granted { "access granted" } else { "access refused" });
++            });
++        }),
++    );
++}
++
++pub fn power_on(s: Screen) {
++    let asked = rdil_bt::request_power_on(s.cx());
++    log(s, if asked { "asked to turn Bluetooth on" } else { "could not ask to turn Bluetooth on" });
++}
++
++// ---- BLE: scan ----
++
++pub fn stop_scan(s: Screen) {
++    if let Some(sc) = state(|st| st.scan.take()) {
++        sc.stop();
++    }
+     s.set_scanning(false);
+ }
+ 
+-/// C++: `app::start_scan`, for BtProbe (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn start_scan(s: &mut crate::btprobe::BtProbeNative<'_>, mut only_named: bool) {
+-    crate::app::stop_scan(s);
+-    // C++:     state.found.clear();
+-    rdil::todo_cxx!("btprobe_app.h:225: the variable `app::state`");
+-    { let dil_a1 = (crate::app::Which::kFound) as i32; crate::app::rows_clear(s.cx(), dil_a1) };
++pub fn start_scan(s: Screen, only_named: bool) {
++    stop_scan(s);
++    state(|st| st.found.clear());
++    rows_clear(s.cx(), Which::kFound);
+     s.set_found_count(0);
+-    let mut screen = s.me();
+-    let mut o = rdil_bt::ScanOptions::default();
+-    o.duration_ms = 20000;
+-    // C++:     state.scan    = dil::bt::Scan::start(
+-    // C++:         o,
+-    // C++:         [screen, only_named](const dil::bt::Advert& a) {
+-    // C++:             if (only_named && a.name.empty())
+-    // C++:                 return;
+-    // C++:             size_t i = 0;
+-    // C++:             while (i < state.found.size() && state.found[i] != a.address)
+-    // C++:                 ++i;
+-    // C++:             if (i == state.found.size())
+-    // C++:             {
+-    // C++:                 state.found.push_back(a.address);
+-    // C++:                 screen->set_foundCount((int)state.found.size());
+-    // C++:             }
+-    // C++:             std::string detail = a.address + "  " + std::to_string(a.rssi) + " dBm";
+-    // C++:             if (!a.connectable)
+-    // C++:                 detail += "  not connectable";
+-    // C++:             for (const std::string& u : a.services)
+-    // C++:                 detail += "  " + short_uuid(u);
+-    // C++:             if (a.manufacturer_id >= 0)
+-    // C++:             {
+-    // C++:                 char id[16];
+-    // C++:                 snprintf(id, sizeof id, "  mfr 0x%04x", a.manufacturer_id);
+-    // C++:                 detail += id;
+-    // C++:             }
+-    // C++:             rows_put(kFound, (int)i, a.name.empty() ? "(no name)" : a.name, detail);
+-    // C++:         },
+-    // C++:         [screen](const std::string& why) {
+-    // C++:             screen->set_scanning(false);
+-    // C++:             log(*screen, why.empty() ? "scan finished" : "scan stopped: " + why);
+-    // C++:         });
+-    rdil::todo_cxx!("btprobe_app.h:232: the variable `app::state`");
++    let me = s.me();
++
++    let o = ScanOptions { duration_ms: 20000, ..ScanOptions::default() };
++    let sc = rdil_bt::start_scan(
++        s.cx(),
++        o,
++        Box::new(move |cx: &mut Cx, a: &Advert| {
++            if only_named && a.name.is_empty() {
++                return;
++            }
++            let (i, added) = state(|st| match st.found.iter().position(|f| *f == a.address) {
++                Some(i) => (i, None),
++                None => {
++                    st.found.push(a.address.clone());
++                    (st.found.len() - 1, Some(st.found.len() as i32))
++                }
++            });
++            if let Some(n) = added {
++                me.with(cx, move |s| s.set_found_count(n));
++            }
++            let mut detail = format!("{}  {} dBm", a.address, a.rssi);
++            if !a.connectable {
++                detail += "  not connectable";
++            }
++            for u in &a.services {
++                detail += &format!("  {}", short_uuid(u));
++            }
++            if a.manufacturer_id >= 0 {
++                detail += &format!("  mfr 0x{:04x}", a.manufacturer_id);
++            }
++            rows_put(cx, Which::kFound, i, if a.name.is_empty() { "(no name)" } else { &a.name }, &detail);
++        }),
++        Box::new(move |cx: &mut Cx, why: &str| {
++            let why = why.to_string();
++            me.with(cx, move |s| {
++                s.set_scanning(false);
++                log(s, &if why.is_empty() { "scan finished".to_string() } else { format!("scan stopped: {why}") });
++            });
++        }),
++    );
++    state(|st| st.scan = Some(sc));
+     s.set_scanning(true);
+-    // C++:     log(s, "scanning");
+-    rdil::todo_cxx!("btprobe_app.h:263: &str where &str is wanted");
+-}
+-
+-/// C++: `app::show_selected`, for BtProbe (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn show_selected(s: &mut crate::btprobe::BtProbeNative<'_>) {
+-    // C++:     const bool    any = state.sel >= 0 && state.sel < (int)state.chrs.size();
+-    rdil::todo_cxx!("btprobe_app.h:273: the variable `app::state`");
+-    // C++:     const ChrRef* c   = any ? &state.chrs[(size_t)state.sel] : nullptr;
+-    rdil::todo_cxx!("btprobe_app.h:274: the variable `app::show_selected::any`");
+-    // C++:     s.set_selName(c ? short_uuid(c->chr) + " in " + short_uuid(c->svc) : std::string());
+-    rdil::todo_cxx!("btprobe_app.h:275: the variable `app::show_selected::c`");
+-    // C++:     s.set_selRead(c && (c->props & dil::bt::kRead));
+-    rdil::todo_cxx!("btprobe_app.h:276: the variable `app::show_selected::c`");
+-    // C++:     s.set_selWrite(c && (c->props & (dil::bt::kWrite | dil::bt::kWriteNoResponse)));
+-    rdil::todo_cxx!("btprobe_app.h:277: the variable `app::show_selected::c`");
+-    // C++:     s.set_selNotify(c && (c->props & (dil::bt::kNotify | dil::bt::kIndicate)));
+-    rdil::todo_cxx!("btprobe_app.h:278: the variable `app::show_selected::c`");
+-}
+-
+-/// C++: `app::disconnect_ble`, for BtProbe (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn disconnect_ble(s: &mut crate::btprobe::BtProbeNative<'_>) {
+-    // C++:     if (state.gatt)
+-    // C++:     {
+-    // C++:         state.gatt->close();
+-    // C++:         log(s, "disconnected (by the app)");
+-    // C++:     }
+-    rdil::todo_cxx!("btprobe_app.h:284: the variable `app::state`");
+-    // C++:     state.gatt.reset();
+-    rdil::todo_cxx!("btprobe_app.h:289: the variable `app::state`");
+-    // C++:     state.chrs.clear();
+-    rdil::todo_cxx!("btprobe_app.h:290: the variable `app::state`");
+-    // C++:     state.sel = -1;
+-    rdil::todo_cxx!("btprobe_app.h:291: the variable `app::state`");
+-    { let dil_a1 = (crate::app::Which::kChars) as i32; crate::app::rows_clear(s.cx(), dil_a1) };
++    log(s, "scanning");
++}
++
++// ---- BLE: a connection ----
++
++fn show_selected(s: Screen) {
++    let c = state(|st| if st.sel >= 0 && (st.sel as usize) < st.chrs.len() { Some(st.chrs[st.sel as usize].clone()) } else { None });
++    s.set_sel_name(c.as_ref().map_or(String::new(), |c| format!("{} in {}", short_uuid(&c.chr), short_uuid(&c.svc))));
++    s.set_sel_read(c.as_ref().is_some_and(|c| c.props & rdil_bt::READ != 0));
++    s.set_sel_write(c.as_ref().is_some_and(|c| c.props & (rdil_bt::WRITE | rdil_bt::WRITE_NO_RESPONSE) != 0));
++    s.set_sel_notify(c.as_ref().is_some_and(|c| c.props & (rdil_bt::NOTIFY | rdil_bt::INDICATE) != 0));
++}
++
++pub fn disconnect_ble(s: Screen) {
++    if let Some(g) = state(|st| st.gatt.take()) {
++        g.close();
++        log(s, "disconnected (by the app)");
++    }
++    state(|st| {
++        st.chrs.clear();
++        st.sel = -1;
++    });
++    rows_clear(s.cx(), Which::kChars);
+     s.set_gatt_state("not connected".to_string());
+-    s.set_device("".to_string());
++    s.set_device(String::new());
+     s.set_mtu(0);
+-    crate::app::show_selected(s);
+-}
+-
+-/// C++: `app::connect_ble`, for BtProbe (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn connect_ble(s: &mut crate::btprobe::BtProbeNative<'_>, mut index: i32) {
+-    // C++:     if (index < 0 || index >= (int)state.found.size())
+-    // C++:         return;
+-    rdil::todo_cxx!("btprobe_app.h:302: the variable `app::state`");
+-    crate::app::stop_scan(s);
+-    crate::app::disconnect_ble(s);
+-    // C++:     const std::string address = state.found[(size_t)index];
+-    rdil::todo_cxx!("btprobe_app.h:306: the variable `app::state`");
+-    let mut screen = s.me();
+-    let mut o = rdil_bt::GattOptions::default();
+-    o.mtu = 247;
+-    let mut ev = rdil_bt::GattEvents::default();
+-    // C++:     ev.on_ready = [screen] {
+-    // C++:         state.chrs.clear();
+-    // C++:         rows_clear(kChars);
+-    // C++:         for (const dil::bt::Service& sv : state.gatt->services())
+-    // C++:             for (const dil::bt::Characteristic& c : sv.characteristics)
+-    // C++:             {
+-    // C++:                 ChrRef r;
+-    // C++:                 r.svc   = sv.uuid;
+-    // C++:                 r.chr   = c.uuid;
+-    // C++:                 r.props = c.properties;
+-    // C++:                 rows_put(kChars, (int)state.chrs.size(), short_uuid(c.uuid),
+-    // C++:                          "in " + short_uuid(sv.uuid) + "  " + props_text(c.properties));
+-    // C++:                 state.chrs.push_back(r);
+-    // C++:             }
+-    // C++:         screen->set_gattState("connected");
+-    // C++:         screen->set_mtu(state.gatt->mtu());
+-    // C++:         screen->set_tab(1);
+-    // C++:         log(*screen, "ready: " + std::to_string(state.gatt->services().size()) + " services, " +
+-    // C++:                          std::to_string(state.chrs.size()) + " characteristics, MTU " +
+-    // C++:                          std::to_string(state.gatt->mtu()));
+-    // C++:     };
+-    rdil::todo_cxx!("btprobe_app.h:312: a lambda where no callback is wanted");
+-    // C++:     ev.on_notify = [screen](const std::string&, const std::string& chr, const std::string& value) {
+-    // C++:         screen->set_lastValue(show_bytes(value));
+-    // C++:         screen->set_notifyCount(screen->notifyCount() + 1);
+-    // C++:         log(*screen, "notify " + short_uuid(chr) + ": " + show_bytes(value));
+-    // C++:     };
+-    rdil::todo_cxx!("btprobe_app.h:333: a lambda where no callback is wanted");
+-    // C++:     ev.on_closed = [screen](const std::string& why) {
+-    // C++:         screen->set_gattState(why.empty() ? "disconnected" : "closed: " + why);
+-    // C++:         log(*screen, why.empty() ? "the device disconnected" : "connection closed: " + why);
+-    // C++:     };
+-    rdil::todo_cxx!("btprobe_app.h:338: a lambda where no callback is wanted");
+-    // C++:     state.gatt = dil::bt::Gatt::connect(address, o, ev);
+-    rdil::todo_cxx!("btprobe_app.h:342: the variable `app::state`");
+-    // C++:     s.set_device(address);
+-    rdil::todo_cxx!("btprobe_app.h:343: the variable `app::connect_ble::address`");
++    show_selected(s);
++}
++
++pub fn connect_ble(s: Screen, index: i32) {
++    let Some(address) = state(|st| usize::try_from(index).ok().and_then(|i| st.found.get(i).cloned())) else { return };
++    stop_scan(s);
++    disconnect_ble(s);
++    let me = s.me();
++
++    let o = GattOptions { mtu: 247, ..GattOptions::default() };
++    let ev = GattEvents {
++        on_ready: Some(Box::new(move |cx: &mut Cx| {
++            let Some(g) = state(|st| st.gatt.clone()) else { return };
++            state(|st| st.chrs.clear());
++            rows_clear(cx, Which::kChars);
++            let services = g.services();
++            for sv in &services {
++                for c in &sv.characteristics {
++                    let n = state(|st| {
++                        st.chrs.push(ChrRef { svc: sv.uuid.clone(), chr: c.uuid.clone(), props: c.properties });
++                        st.chrs.len() - 1
++                    });
++                    rows_put(cx, Which::kChars, n, &short_uuid(&c.uuid), &format!("in {}  {}", short_uuid(&sv.uuid), props_text(c.properties)));
++                }
++            }
++            let (mtu, chrs) = (g.mtu(), state(|st| st.chrs.len()));
++            me.with(cx, move |s| {
++                s.set_gatt_state("connected".to_string());
++                s.set_mtu(mtu);
++                s.set_tab(1);
++                log(s, &format!("ready: {} services, {chrs} characteristics, MTU {mtu}", services.len()));
++            });
++        })),
++        on_notify: Some(Box::new(move |cx: &mut Cx, _svc: &str, chr: &str, value: &[u8]| {
++            let (chr, shown) = (short_uuid(chr), show_bytes(value));
++            me.with(cx, move |s| {
++                s.set_last_value(shown.clone());
++                let n = s.notify_count();
++                s.set_notify_count(n + 1);
++                log(s, &format!("notify {chr}: {shown}"));
++            });
++        })),
++        on_closed: Some(Box::new(move |cx: &mut Cx, why: &str| {
++            let why = why.to_string();
++            me.with(cx, move |s| {
++                s.set_gatt_state(if why.is_empty() { "disconnected".to_string() } else { format!("closed: {why}") });
++                log(s, &if why.is_empty() { "the device disconnected".to_string() } else { format!("connection closed: {why}") });
++            });
++        })),
++    };
++    let g = rdil_bt::connect_gatt(s.cx(), &address, o, ev);
++    state(|st| st.gatt = Some(g));
++    s.set_device(address.clone());
+     s.set_gatt_state("connecting".to_string());
+     s.set_notify_count(0);
+-    s.set_last_value("".to_string());
+-    // C++:     log(s, "connecting to " + address);
+-    rdil::todo_cxx!("btprobe_app.h:347: the variable `app::connect_ble::address`");
+-}
+-
+-/// C++: `app::select_chr`, for BtProbe (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn select_chr(s: &mut crate::btprobe::BtProbeNative<'_>, mut index: i32) {
+-    // C++:     state.sel = index;
+-    rdil::todo_cxx!("btprobe_app.h:353: the variable `app::state`");
+-    crate::app::show_selected(s);
+-}
+-
+-// dil2rdil: `app::report` not translated: its signature has a type with no Rust here.
+-// dil::bt::Done report(Screen& s, const std::string& what)
+-// {
+-//     Screen* screen = &s;
+-//     return [screen, what](const dil::bt::Result& r) {
+-//         if (!r.ok)
+-//         {
+-//             log(*screen, what + " failed: " + r.error);
+-//             return;
+-//         }
+-//         std::string more;
+-//         if (!r.value.empty())
+-//         {
+-//             more = ": " + show_bytes(r.value);
+-//             screen->set_lastValue(show_bytes(r.value));
+-//         }
+-//         else if (r.number != 0)
+-//             more = ": " + std::to_string(r.number);
+-//         log(*screen, what + " ok" + more);
+-//         if (state.gatt)
+-//             screen->set_mtu(state.gatt->mtu());
+-//     };
+-// }
+-
+-// dil2rdil: `app::selected` not translated: its signature has a type with no Rust here.
+-// inline const ChrRef* selected()
+-// {
+-//     return state.gatt && state.sel >= 0 && state.sel < (int)state.chrs.size() ? &state.chrs[(size_t)state.sel]
+-//                                                                               : nullptr;
+-// }
+-
+-/// C++: `app::read_chr`, for BtProbe (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn read_chr(s: &mut crate::btprobe::BtProbeNative<'_>) {
+-    // C++:     if (const ChrRef* c = selected())
+-    // C++:         state.gatt->read(c->svc, c->chr, report(s, "read " + short_uuid(c->chr)));
+-    rdil::todo_cxx!("btprobe_app.h:391: if with a declaration");
+-}
+-
+-/// C++: `app::write_chr`, for BtProbe (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn write_chr(s: &mut crate::btprobe::BtProbeNative<'_>, mut text: &str) {
+-    // C++:     if (const ChrRef* c = selected())
+-    // C++:     {
+-    // C++:         const std::string bytes = parse_payload(text);
+-    // C++:         state.gatt->write(c->svc, c->chr, bytes, dil::bt::WriteType::Default,
+-    // C++:                           report(s, "write " + short_uuid(c->chr) + " (" + std::to_string(bytes.size()) + " bytes)"));
+-    // C++:     }
+-    rdil::todo_cxx!("btprobe_app.h:398: if with a declaration");
+-}
+-
+-/// C++: `app::subscribe_chr`, for BtProbe (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn subscribe_chr(s: &mut crate::btprobe::BtProbeNative<'_>, mut on: bool) {
+-    // C++:     if (const ChrRef* c = selected())
+-    // C++:         state.gatt->subscribe(c->svc, c->chr, on,
+-    // C++:                               report(s, std::string(on ? "subscribe " : "unsubscribe ") + short_uuid(c->chr)));
+-    rdil::todo_cxx!("btprobe_app.h:409: if with a declaration");
+-}
+-
+-/// C++: `app::read_rssi`, for BtProbe (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn read_rssi(s: &mut crate::btprobe::BtProbeNative<'_>) {
+-    // C++:     if (state.gatt)
+-    // C++:         state.gatt->read_rssi(report(s, "rssi"));
+-    rdil::todo_cxx!("btprobe_app.h:417: the variable `app::state`");
+-}
+-
+-/// C++: `app::kind_text` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn kind_text(mut k: rdil_bt::Kind) -> String {
+-    match k.clone() {
+-        rdil_bt::Kind::Classic => {
+-            return "classic".to_string();
+-        }
+-        rdil_bt::Kind::Le => {
+-            return "le".to_string();
+-        }
+-        rdil_bt::Kind::Dual => {
+-            return "dual".to_string();
+-        }
+-        _ => {
+-            return "?".to_string();
+-        }
+-    }
+-}
+-
+-/// C++: `app::put_classic`, for BtProbe (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn put_classic(s: &mut crate::btprobe::BtProbeNative<'_>, d: &rdil_bt::Device, mut r#where: &str) {
+-    let mut i: usize = 0;
+-    // C++:     while (i < state.classic.size() && state.classic[i] != d.address)
+-    // C++:         ++i;
+-    rdil::todo_cxx!("btprobe_app.h:440: the variable `app::state`");
+-    // C++:     if (i == state.classic.size())
+-    // C++:         state.classic.push_back(d.address);
+-    rdil::todo_cxx!("btprobe_app.h:442: the variable `app::state`");
+-    let mut detail: String = format!("{}  {}  {}", &d.address, crate::app::kind_text(d.kind.clone()).as_str(), r#where);
++    s.set_last_value(String::new());
++    log(s, &format!("connecting to {address}"));
++}
++
++pub fn select_chr(s: Screen, index: i32) {
++    state(|st| st.sel = index);
++    show_selected(s);
++}
++
++/// What every operation's answer does: say so.
++fn report(s: Screen, what: String) -> rdil_bt::Done {
++    let me = s.me();
++    Box::new(move |cx: &mut Cx, r: &Outcome| {
++        let r = r.clone();
++        let mtu = state(|st| st.gatt.as_ref().map(|g| g.mtu()));
++        me.with(cx, move |s| {
++            if !r.ok {
++                log(s, &format!("{what} failed: {}", r.error));
++                return;
++            }
++            let mut more = String::new();
++            if !r.value.is_empty() {
++                more = format!(": {}", show_bytes(&r.value));
++                s.set_last_value(show_bytes(&r.value));
++            } else if r.number != 0 {
++                more = format!(": {}", r.number);
++            }
++            log(s, &format!("{what} ok{more}"));
++            if let Some(mtu) = mtu {
++                s.set_mtu(mtu);
++            }
++        });
++    })
++}
++
++fn selected() -> Option<(Rc<dyn Gatt>, ChrRef)> {
++    state(|st| {
++        let g = st.gatt.clone()?;
++        let c = usize::try_from(st.sel).ok().and_then(|i| st.chrs.get(i).cloned())?;
++        Some((g, c))
++    })
++}
++
++pub fn read_chr(s: Screen) {
++    if let Some((g, c)) = selected() {
++        let done = report(s, format!("read {}", short_uuid(&c.chr)));
++        g.read(s.cx(), &c.svc, &c.chr, done);
++    }
++}
++
++pub fn write_chr(s: Screen, text: &str) {
++    if let Some((g, c)) = selected() {
++        let bytes = parse_payload(text);
++        let done = report(s, format!("write {} ({} bytes)", short_uuid(&c.chr), bytes.len()));
++        g.write(s.cx(), &c.svc, &c.chr, &bytes, rdil_bt::WriteType::Default, done);
++    }
++}
++
++pub fn subscribe_chr(s: Screen, on: bool) {
++    if let Some((g, c)) = selected() {
++        let done = report(s, format!("{}{}", if on { "subscribe " } else { "unsubscribe " }, short_uuid(&c.chr)));
++        g.subscribe(s.cx(), &c.svc, &c.chr, on, done);
++    }
++}
++
++pub fn read_rssi(s: Screen) {
++    if let Some(g) = state(|st| st.gatt.clone()) {
++        let done = report(s, "rssi".to_string());
++        g.read_rssi(s.cx(), done);
++    }
++}
++
++// ---- Classic ----
++
++fn kind_text(k: rdil_bt::Kind) -> &'static str {
++    match k {
++        rdil_bt::Kind::Classic => "classic",
++        rdil_bt::Kind::Le => "le",
++        rdil_bt::Kind::Dual => "dual",
++        rdil_bt::Kind::Unknown => "?",
++    }
++}
++
++/// The row of one device, and the list's new length.
++fn put_classic(cx: &mut Cx, d: &Device, place: &str) -> i32 {
++    let (i, n) = state(|st| {
++        let i = st.classic.iter().position(|a| *a == d.address).unwrap_or_else(|| {
++            st.classic.push(d.address.clone());
++            st.classic.len() - 1
++        });
++        (i, st.classic.len() as i32)
++    });
++    let mut detail = format!("{}  {}  {place}", d.address, kind_text(d.kind));
+     if d.rssi != 0 {
+-        detail.push_str((format!("  {} dBm", d.rssi.to_string().as_str())).as_str());
+-    }
+-    { let dil_a1 = (crate::app::Which::kClassic) as i32; let dil_a2 = (i) as i32; let dil_a3 = &(if d.name.is_empty() { "(no name)".to_string() } else { d.name.clone() }); let dil_a4 = &detail; crate::app::rows_put(s.cx(), dil_a1, dil_a2, dil_a3, dil_a4) };
+-    // C++:     s.set_classicCount((int)state.classic.size());
+-    rdil::todo_cxx!("btprobe_app.h:448: the variable `app::state`");
+-}
+-
+-/// C++: `app::list_paired`, for BtProbe (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn list_paired(s: &mut crate::btprobe::BtProbeNative<'_>) {
+-    // C++:     state.classic.clear();
+-    rdil::todo_cxx!("btprobe_app.h:454: the variable `app::state`");
+-    { let dil_a1 = (crate::app::Which::kClassic) as i32; crate::app::rows_clear(s.cx(), dil_a1) };
+-    let mut devices: Vec<rdil_bt::Device> = rdil_bt::paired();
+-    for d in devices.iter() {
+-        crate::app::put_classic(s, d, "paired");
+-    }
+-    // C++:     s.set_classicCount((int)state.classic.size());
+-    rdil::todo_cxx!("btprobe_app.h:459: the variable `app::state`");
+-    { let dil_a2 = &(format!("{} paired devices", (((devices.len()) as u64).to_string()).as_str())); crate::app::log(s, dil_a2) };
+-}
+-
+-/// C++: `app::discover`, for BtProbe (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn discover(s: &mut crate::btprobe::BtProbeNative<'_>) {
+-    // C++:     if (state.discovery)
+-    // C++:         state.discovery->stop();
+-    rdil::todo_cxx!("btprobe_app.h:466: the variable `app::state`");
+-    let mut screen = s.me();
+-    // C++:     state.discovery = dil::bt::Discovery::start(
+-    // C++:         [screen](const dil::bt::Device& d) { put_classic(*screen, d, "found"); },
+-    // C++:         [screen](const std::string& why) {
+-    // C++:             screen->set_discovering(false);
+-    // C++:             log(*screen, why.empty() ? "discovery finished" : "discovery: " + why);
+-    // C++:         });
+-    rdil::todo_cxx!("btprobe_app.h:469: the variable `app::state`");
++        detail += &format!("  {} dBm", d.rssi);
++    }
++    rows_put(cx, Which::kClassic, i, if d.name.is_empty() { "(no name)" } else { &d.name }, &detail);
++    n
++}
++
++pub fn list_paired(s: Screen) {
++    state(|st| st.classic.clear());
++    rows_clear(s.cx(), Which::kClassic);
++    let devices = rdil_bt::paired();
++    for d in &devices {
++        put_classic(s.cx(), d, "paired");
++    }
++    s.set_classic_count(state(|st| st.classic.len() as i32));
++    log(s, &format!("{} paired devices", devices.len()));
++}
++
++pub fn discover(s: Screen) {
++    if let Some(d) = state(|st| st.discovery.take()) {
++        d.stop();
++    }
++    let me = s.me();
++    let d = rdil_bt::start_discovery(
++        s.cx(),
++        Box::new(move |cx: &mut Cx, d: &Device| {
++            let n = put_classic(cx, d, "found");
++            me.with(cx, move |s| s.set_classic_count(n));
++        }),
++        Box::new(move |cx: &mut Cx, why: &str| {
++            let why = why.to_string();
++            me.with(cx, move |s| {
++                s.set_discovering(false);
++                log(s, &if why.is_empty() { "discovery finished".to_string() } else { format!("discovery: {why}") });
++            });
++        }),
++    );
++    state(|st| st.discovery = Some(d));
+     s.set_discovering(true);
+-    // C++:     log(s, "discovering");
+-    rdil::todo_cxx!("btprobe_app.h:476: &str where &str is wanted");
+-}
+-
+-/// C++: `app::close_classic`, for BtProbe (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn close_classic(s: &mut crate::btprobe::BtProbeNative<'_>) {
+-    // C++:     if (state.link)
+-    // C++:     {
+-    // C++:         state.link->close();
+-    // C++:         log(s, "link closed (by the app)");
+-    // C++:     }
+-    rdil::todo_cxx!("btprobe_app.h:482: the variable `app::state`");
+-    // C++:     state.link.reset();
+-    rdil::todo_cxx!("btprobe_app.h:487: the variable `app::state`");
++    log(s, "discovering");
++}
++
++pub fn close_classic(s: Screen) {
++    if let Some(l) = state(|st| st.link.take()) {
++        l.close();
++        log(s, "link closed (by the app)");
++    }
+     s.set_link_state("not connected".to_string());
+ }
+ 
+-/// C++: `app::connect_classic`, for BtProbe (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn connect_classic(s: &mut crate::btprobe::BtProbeNative<'_>, mut index: i32, mut secure: bool) {
+-    // C++:     if (index < 0 || index >= (int)state.classic.size())
+-    // C++:         return;
+-    rdil::todo_cxx!("btprobe_app.h:494: the variable `app::state`");
+-    // C++:     if (state.discovery)
+-    // C++:         state.discovery->stop();
+-    rdil::todo_cxx!("btprobe_app.h:496: the variable `app::state`");
++pub fn connect_classic(s: Screen, index: i32, secure: bool) {
++    let Some(address) = state(|st| usize::try_from(index).ok().and_then(|i| st.classic.get(i).cloned())) else { return };
++    if let Some(d) = state(|st| st.discovery.clone()) {
++        d.stop();
++    }
+     s.set_discovering(false);
+-    crate::app::close_classic(s);
+-    // C++:     const std::string address = state.classic[(size_t)index];
+-    rdil::todo_cxx!("btprobe_app.h:500: the variable `app::state`");
+-    let mut screen = s.me();
+-    let mut o = rdil_bt::RfcommOptions::default();
+-    o.secure = secure;
+-    let mut ev = rdil_bt::StreamEvents::default();
+-    // C++:     ev.on_connected = [screen] {
+-    // C++:         screen->set_linkState("connected");
+-    // C++:         log(*screen, "rfcomm connected");
+-    // C++:     };
+-    rdil::todo_cxx!("btprobe_app.h:506: a lambda where no callback is wanted");
+-    // C++:     ev.on_data = [screen](const std::string& bytes) {
+-    // C++:         std::string rx = screen->rxText() + bytes;
+-    // C++:         if (rx.size() > 3000)
+-    // C++:             rx.erase(0, rx.size() - 3000);
+-    // C++:         screen->set_rxText(rx);
+-    // C++:         log(*screen, "rx " + show_bytes(bytes));
+-    // C++:     };
+-    rdil::todo_cxx!("btprobe_app.h:510: a lambda where no callback is wanted");
+-    // C++:     ev.on_closed = [screen](const std::string& why) {
+-    // C++:         screen->set_linkState(why.empty() ? "closed by the device" : "closed: " + why);
+-    // C++:         log(*screen, why.empty() ? "rfcomm closed by the device" : "rfcomm closed: " + why);
+-    // C++:     };
+-    rdil::todo_cxx!("btprobe_app.h:517: a lambda where no callback is wanted");
+-    // C++:     state.link = dil::bt::Rfcomm::connect(address, o, ev);
+-    rdil::todo_cxx!("btprobe_app.h:521: the variable `app::state`");
++    close_classic(s);
++    let me = s.me();
++
++    let o = RfcommOptions { secure, ..RfcommOptions::default() };
++    let ev = StreamEvents {
++        on_connected: Some(Box::new(move |cx: &mut Cx| {
++            me.with(cx, |s| {
++                s.set_link_state("connected".to_string());
++                log(s, "rfcomm connected");
++            });
++        })),
++        on_data: Some(Box::new(move |cx: &mut Cx, bytes: &[u8]| {
++            let bytes = bytes.to_vec();
++            me.with(cx, move |s| {
++                let mut rx = format!("{}{}", s.rx_text(), String::from_utf8_lossy(&bytes));
++                if rx.len() > 3000 {
++                    let mut cut = rx.len() - 3000;
++                    while !rx.is_char_boundary(cut) {
++                        cut += 1;
++                    }
++                    rx.drain(..cut);
++                }
++                s.set_rx_text(rx);
++                log(s, &format!("rx {}", show_bytes(&bytes)));
++            });
++        })),
++        on_closed: Some(Box::new(move |cx: &mut Cx, why: &str| {
++            let why = why.to_string();
++            me.with(cx, move |s| {
++                s.set_link_state(if why.is_empty() { "closed by the device".to_string() } else { format!("closed: {why}") });
++                log(s, &if why.is_empty() { "rfcomm closed by the device".to_string() } else { format!("rfcomm closed: {why}") });
++            });
++        })),
++    };
++    let l = rdil_bt::connect_rfcomm(s.cx(), &address, o, ev);
++    state(|st| st.link = Some(l));
+     s.set_link_state("connecting".to_string());
+-    // C++:     s.set_linkDevice(address);
+-    rdil::todo_cxx!("btprobe_app.h:523: the variable `app::connect_classic::address`");
+-    // C++:     log(s, std::string("rfcomm ") + (secure ? "secure" : "insecure") + " connect to " + address);
+-    rdil::todo_cxx!("btprobe_app.h:524: the variable `app::connect_classic::address`");
+-}
+-
+-/// C++: `app::send_classic`, for BtProbe (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn send_classic(s: &mut crate::btprobe::BtProbeNative<'_>, mut text: &str, mut crlf: bool) {
+-    // C++:     if (!state.link)
+-    // C++:         return;
+-    rdil::todo_cxx!("btprobe_app.h:530: the variable `app::state`");
+-    let mut bytes: String = crate::app::parse_payload(text);
++    s.set_link_device(address.clone());
++    log(s, &format!("rfcomm {} connect to {address}", if secure { "secure" } else { "insecure" }));
++}
++
++pub fn send_classic(s: Screen, text: &str, crlf: bool) {
++    let Some(l) = state(|st| st.link.clone()) else { return };
++    let mut bytes = parse_payload(text);
+     if crlf {
+-        bytes.push_str("\r\n");
+-    }
+-    // C++:     log(s, state.link->send(bytes) ? "tx " + show_bytes(bytes) : std::string("tx refused: not connected"));
+-    rdil::todo_cxx!("btprobe_app.h:535: the variable `app::state`");
+-}
+-
+-/// C++: `app::::list` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn list(cx: &mut rdil_ui::Cx, mut which: i32) -> rdil_ui::model::AppRows<'_, crate::btprobe::Row> {
+-    thread_local! {
+-        static FOUND: rdil_ui::model::AppModelSlot<crate::btprobe::Row> = const { std::cell::Cell::new(None) };
+-    }
+-    thread_local! {
+-        static CHARS: rdil_ui::model::AppModelSlot<crate::btprobe::Row> = const { std::cell::Cell::new(None) };
+-    }
+-    thread_local! {
+-        static CLASSIC: rdil_ui::model::AppModelSlot<crate::btprobe::Row> = const { std::cell::Cell::new(None) };
+-    }
+-    return if which == ((crate::app::Which::kFound) as i32) { rdil_ui::model::app_model(cx, &FOUND) } else { if which == ((crate::app::Which::kChars) as i32) { rdil_ui::model::app_model(cx, &CHARS) } else { rdil_ui::model::app_model(cx, &CLASSIC) } };
+-}
+-
+-/// C++: `app::rows` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn rows(cx: &mut rdil_ui::Cx, mut which: i32) -> Option<rdil_ui::model::ModelId<crate::btprobe::Row>> {
+-    return crate::app::list(cx, which).id();
+-}
+-
+-/// C++: `app::rows_put` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn rows_put(cx: &mut rdil_ui::Cx, mut which: i32, mut index: i32, mut title: &str, mut detail: &str) {
+-    let mut m: rdil_ui::model::AppRows<'_, crate::btprobe::Row> = crate::app::list(cx, which);
+-    let mut r = crate::btprobe::Row::default();
+-    r.title = title.to_string();
+-    r.detail = detail.to_string();
+-    if index >= m.count() {
+-        m.append(r.clone());
+-    } else {
+-        // C++:         const ui::Row& was = m.row(index);
+-        rdil::todo_cxx!("btprobe_rows.cpp:39: dil::VecModel::row");
+-        // C++:         if (was.title != r.title || was.detail != r.detail)
+-        // C++:             m.set(index, r);
+-        rdil::todo_cxx!("btprobe_rows.cpp:40: the variable `app::rows_put::was`");
+-    }
+-}
+-
+-/// C++: `app::rows_clear` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn rows_clear(cx: &mut rdil_ui::Cx, mut which: i32) {
+-    crate::app::list(cx, which).clear();
+-}
++        bytes.extend_from_slice(b"\r\n");
++    }
++    log(s, &if l.send(&bytes) { format!("tx {}", show_bytes(&bytes)) } else { "tx refused: not connected".to_string() });
++}
+--- converted/btprobe.dil
++++ hand/btprobe.dil
+@@ -11,12 +11,6 @@
+ // `native` functions. The permission lines below are the .dil builtin
+ // Platform.hasPermission(), which follows a request's answer (and Settings)
+ // with no code of its own.
+-
+-native {
+-// (dil2rdil: this block's C++ was)
+-// C++: #include "btprobe_app.h"
+-
+-}
+ 
+ // One row of any of the three lists. C++ fills them (btprobe_rows.cpp).
+ struct Row {

@@ -1,0 +1,181 @@
+// The controls-review pass-2 fixes of 2026-10-02, pinned down (tools/
+// dil-review/controls-1002/README.md): one screen per finding, driven by
+// controls_fixes2_dtest.cpp through dil::test::Screen.
+//
+// What is here, and the finding each part holds:
+//   dr      Drawer: a tap on the open panel stays open, the scrim's closes,
+//           the release of a drag slides rather than snaps, and opened()/
+//           closed() say only the whole way in and the whole way out
+//   edgeBtn a button under the shut drawer's edge strip: a tap there lands
+//   split   SplitView, vertical: the handle follows the finger, step by step
+//   bar     TabBar: tabs added or taken away at run time are spread again
+//   m       Menu: the arrows walk the rows (wrapping, skipping separators and
+//           disabled rows), Return picks, hover is tried by the dtest
+//   cb      ComboBox opened with currentIndex -1: nothing highlighted, the
+//           arrows start at the first row, a second tap on the box closes
+//   di      Dial: a drag across the gap at the bottom does not jump
+//   slCan   Slider, SnapOnRelease: a cancelled grab settles on a step
+
+ControlsFixes2Test : Item {
+    id: root
+
+    // ---- Drawer -----------------------------------------------------------
+    property int drOpened: 0
+    property int drClosed: 0
+    readonly property real drPos: dr.position
+    readonly property bool drShown: dr.opened
+    Drawer {
+        id: dr
+        edge: "left"
+        drawerWidth: 280
+        onOpened: { root.drOpened += 1 }
+        onClosed: { root.drClosed += 1 }
+        Label { text: "inside" }
+    }
+    function drOpen()  { dr.open() }
+    function drClose() { dr.close() }
+
+    // Under the shut drawer's edge strip: a tap at the screen's left edge
+    // falls through the passive strip and lands here.
+    property int edgeClicks: 0
+    Button {
+        id: edgeBtn
+        x: 0
+        y: 840
+        width: 200
+        text: "edge"
+        onClicked: { root.edgeClicks += 1 }
+    }
+
+    VerticalLayout {
+        x: 24
+        y: 0
+        width: 380
+        spacing: 8
+
+        // ---- SplitView, vertical ------------------------------------------
+        SplitView {
+            id: split
+            width: 300
+            height: 300
+            orientation: Dil.Vertical
+            Item { id: paneA; SplitView.preferredHeight: 100 }
+            Item { id: paneB; SplitView.fillHeight: true }
+        }
+
+        // ---- TabBar, dynamic tabs -----------------------------------------
+        TabBar {
+            id: bar
+            width: 300
+            for i in 0..root.nTabs {
+                TabButton { text: "t{i}" }
+            }
+        }
+
+        // ---- ComboBox, nothing current ------------------------------------
+        ComboBox {
+            id: cb
+            width: 200
+            model: ["a", "b", "c"]
+            currentIndex: -1
+            onActivated: { root.comboPicks += 1 }
+        }
+
+        // ---- Dial, the gap at the bottom -----------------------------------
+        // Aligned, not stretched: a layout child with no alignment takes the
+        // whole width, and the dtest's angle arithmetic wants its circle.
+        Dial { id: di; from: 0; to: 100; value: 0; size: 100; alignment: "start" }
+
+        // ---- Slider, a cancelled grab ---------------------------------------
+        Slider { id: slCan; width: 300; from: 0; to: 100; stepSize: 10
+                 snapMode: Slider.SnapOnRelease }
+    }
+
+    property int nTabs: 2
+    readonly property int tabCount: bar.count
+    readonly property int tabIndex: bar.currentIndex
+    function moreTabs()  { root.nTabs = 4 }
+    function fewerTabs() { root.nTabs = 2 }
+    function pickLast()  { bar.currentIndex = 3 }
+
+    readonly property int  comboHi: cb.highlightedIndex
+    readonly property bool comboOpen: cb.opened
+    readonly property int  comboIndex: cb.currentIndex
+    property int comboPicks: 0
+
+    readonly property real dialValue: di.value
+    readonly property real cnValue: slCan.value
+
+    // ---- Menu ---------------------------------------------------------------
+    // The column's rows, as the index counts them: 0 alpha, 1 a separator,
+    // 2 beta (disabled), 3 gamma. The arrows land on 0 and 3 only.
+    property int menuPicked: -1
+    readonly property int  menuIndex: m.currentIndex
+    readonly property bool menuOpen: m.opened
+    Item {
+        id: anchorBox
+        x: 24
+        y: 700
+        width: 40
+        height: 40
+        Menu {
+            id: m
+            MenuItem { text: "alpha"; onTriggered: { root.menuPicked = 0 } }
+            MenuSeparator { }
+            MenuItem { text: "beta"; enabled: false; onTriggered: { root.menuPicked = 2 } }
+            MenuItem { text: "gamma"; onTriggered: { root.menuPicked = 3 } }
+        }
+    }
+    function menuOpenNow() { m.open() }
+
+    // ---- probes (controls_fixes2_dtest.cpp) --------------------------------
+    // A DragHandler set up the way the drawer's strip is -- the axes bound,
+    // not literal -- and the dial's own arithmetic driven directly: they split
+    // "the control's math is wrong" from "the input never reached it".
+    property bool horiz: true
+    property int dhActive: 0
+    property int dhMoved: 0
+    Item {
+        id: dragProbe
+        x: 330
+        y: 640
+        width: 60
+        height: 60
+        DragHandler {
+            id: dph
+            target: null   // as the drawer's strip
+            xAxis.enabled: root.horiz
+            yAxis.enabled: !root.horiz
+            onActiveChanged: { if dph.active { root.dhActive += 1 } }
+            onTranslationChanged: { root.dhMoved += 1 }
+        }
+    }
+
+    // ...and the drawer's strip-over-blocker arrangement: a MouseArea takes
+    // the press, the DragHandler above it steals once the finger has moved.
+    property int stealActive: 0
+    property int blockPresses: 0
+    MouseArea {
+        id: blockProbe
+        x: 330
+        y: 560
+        width: 60
+        height: 60
+        onPressed: { root.blockPresses += 1 }
+    }
+    Item {
+        id: stealProbe
+        x: 330
+        y: 560
+        width: 60
+        height: 60
+        DragHandler {
+            id: sph
+            target: null
+            xAxis.enabled: true
+            onActiveChanged: { if sph.active { root.stealActive += 1 } }
+        }
+    }
+
+    function dialTurn() { di.turnTo(15, 70, false) }
+}

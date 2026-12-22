@@ -1,0 +1,26 @@
+// expect: fragment stage's
+// dilc review 2026-10-18: a derivative in a VERTEX stage. Accepted, dilc
+// wrote OpDPdx under the Vertex execution model -- invalid SPIR-V, silently
+// -- and MSL that Metal refuses when the app starts.
+Case : Item {
+    Rectangle {
+        width: 40; height: 40
+        ShaderEffect {
+            vertex {
+                uniform highp mat4 dil_Matrix;
+                attribute highp vec4 dil_Vertex;
+                attribute highp vec2 dil_MultiTexCoord0;
+                varying highp vec2 dil_TexCoord0;
+                void main()
+                {
+                    dil_TexCoord0 = dil_MultiTexCoord0;
+                    float d = dFdx(dil_Vertex.x);
+                    gl_Position = dil_Matrix * (dil_Vertex + vec4(d));
+                }
+            }
+            fragment {
+                void main() { fColor = vec4(dil_TexCoord0, 0.0, 1.0); }
+            }
+        }
+    }
+}

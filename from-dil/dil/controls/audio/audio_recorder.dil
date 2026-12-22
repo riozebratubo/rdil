@@ -1,0 +1,36 @@
+// AudioRecorder { } -- the microphone into a WAV file (16-bit PCM).
+// Needs dil_app(... AUDIO record): `record` adds
+// RECORD_AUDIO to the Android manifest; an Apple app's manifest JSON gives the
+// microphone usage string. record() asks for the permission first.
+//
+//     AudioRecorder { id: rec; outputLocation: "take.wav" }   // under files_dir()
+//     Button { text: rec.recording ? "Stop" : "Record"
+//              onClicked: rec.recording ? rec.stop() : rec.record() }
+//     ProgressBar { value: rec.level }                       // a level meter
+//
+// MediaRecorder's names where they are the usual ones (recorderState,
+// outputLocation, actualLocation, duration, errorOccurred), without the
+// CaptureSession around it.
+
+native object AudioRecorder class "dil::AudioRecorderObject" header "dil/audio/dil_audio_objects.h"
+{
+    enum RecorderState { StoppedState, RecordingState }
+
+    property string outputLocation read getOutputLocation write setOutputLocation
+    property int sampleRate read getSampleRate write setSampleRate
+    property int channelCount read getChannelCount write setChannelCount
+
+    readonly property string actualLocation read getActualLocation
+    readonly property int recorderState read getRecorderState
+    readonly property bool recording read getRecording
+    readonly property int duration read getDuration
+    readonly property real level read getLevel
+    readonly property string errorString read getErrorString
+
+    function record()
+    function stop()
+
+    signal recorderStateChanged()
+    signal durationChanged(int duration)
+    signal errorOccurred(string errorString)
+}

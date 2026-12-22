@@ -1,0 +1,96 @@
+// EditableToolBarModel -- an EditableToolBar made from a list instead of
+// children: one ToolButton a row, arranged by the user as any EditableToolBar's
+// pieces are.
+//
+//     EditableToolBarModel {
+//         order: Prefs.barOrder
+//         known: Prefs.barKnown
+//         onSaved: (order, known) => { Prefs.barOrder = order; Prefs.barKnown = known }
+//         onTriggered: (action) => { app.run(action) }   // a click, or a row of ⋯
+//         model: [
+//             { key: "back",  text: dTr("Back"),  glyph: "" },
+//             { key: "copy",  text: dTr("Copy"),  glyph: "", disabled: selected == 0 },
+//             { key: "div" },                                    // a divider in the default bar
+//             { key: "zoomIn",  text: dTr("Zoom in"),  glyph: "", group: "zoom" },
+//             { key: "zoomOut", text: dTr("Zoom out"), glyph: "", group: "zoom" },
+//         ]
+//         iconFamily: "Segoe Fluent Icons"
+//     }
+//
+// A row's key is what triggered() says when it is clicked; rows that give one
+// `group` are one piece of the bar (they move together, and that group is the
+// key the order saves; `groupText` on any of them names it in the menus).
+// A row whose key is "div" is a divider of the default bar. Its button shows the glyph (in iconFamily), else the icon, else the
+// text; the text is its tip and its row in ⋯.
+//
+// The two flags are written the way round that leaves them false: a DIL
+// struct field that is not written is false (DIL has no field defaults), so
+// `enabled` and `deletable` would have had to be written `true` on every row.
+// `disabled: true` greys a button and its row in ⋯; `fixed: true` keeps it
+// from being deleted (it can still be moved).
+//
+// `delegate:` gives each row an element of the screen's own instead of the
+// ToolButton; `index` is its row, and its `clicked` triggers the row.
+
+native {
+#include "dil/runtime/dil_toolbar.h"
+}
+
+struct EditableToolBarItem {
+    key: string
+    text: string
+    glyph: string
+    icon: string
+    disabled: bool
+    fixed: bool
+    group: string
+    // A group's name in the menus that list pieces; any one of its rows
+    // gives it. Empty: its rows' texts, joined.
+    groupText: string
+}
+
+EditableToolBarModel : EditableToolBar {
+    id: control
+
+    property list<EditableToolBarItem> model: []
+    readonly property int dil_count: control.model.length
+
+    slot delegate: pieceHolder clicked dil_click
+
+    function dil_click(i: int) {
+        if i >= 0 && i < control.model.length { control.triggered(control.model[i].key) }
+    }
+
+    for i in 0..dil_count {
+        StackLayout {
+            id: pieceHolder
+            width: content
+            height: fill
+            readonly property EditableToolBarItem row: control.model[i]
+            readonly property bool isDiv: pieceHolder.row.key == "div"
+            EditableToolBar.dil_role: pieceHolder.isDiv ? 6 : 0
+            EditableToolBar.key: pieceHolder.isDiv ? "" : (pieceHolder.row.group != "" ? pieceHolder.row.group : pieceHolder.row.key)
+            EditableToolBar.action: pieceHolder.row.key
+            EditableToolBar.text: pieceHolder.row.text
+            EditableToolBar.groupText: pieceHolder.row.groupText
+            EditableToolBar.glyph: pieceHolder.row.glyph
+            EditableToolBar.icon: pieceHolder.row.icon
+            EditableToolBar.deletable: !pieceHolder.row.fixed
+            EditableToolBar.enabled: !pieceHolder.row.disabled
+
+            ToolButton {
+                id: pieceButton
+                enabled: !pieceHolder.row.disabled
+                text: pieceHolder.row.glyph == "" && pieceHolder.row.icon == "" ? pieceHolder.row.text : ""
+                icon.glyph: pieceHolder.row.glyph
+                icon.family: control.iconFamily
+                icon.source: pieceHolder.row.icon
+                display: pieceHolder.row.glyph != "" || pieceHolder.row.icon != "" ? Display.IconOnly : Display.TextOnly
+                ToolTip.visible: pieceButton.hovered && pieceHolder.row.text != "" && pieceButton.text == ""
+                ToolTip.text: pieceHolder.row.text
+                Accessible.name: pieceHolder.row.text
+                onClicked: { control.dil_click(i) }
+            }
+        }
+    }
+}

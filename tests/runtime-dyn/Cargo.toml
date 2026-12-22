@@ -1,0 +1,39 @@
+[package]
+name = "rdil-test-runtime-dyn"
+description = "DIL's tests/runtime-dyn: dynamic layouts from data -- the registry, trees, documents, the store, repeats, Host"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+build = "build.rs"
+
+[lib]
+path = "lib.rs"
+
+[dependencies]
+rdil-core = { path = "../../crates/rdil-core" }
+rdil-ui = { path = "../../crates/rdil-ui" }
+rdil-render = { path = "../../crates/rdil-render" }
+rdil-json = { path = "../../crates/rdil-json" }
+rdil-dyn = { path = "../../crates/rdil-dyn" }
+rdil-net = { path = "../../crates/rdil-net" }
+
+[build-dependencies]
+rdilc = { path = "../../rdilc" }
+
+[dev-dependencies]
+rdil-test = { path = "../../crates/rdil-test", features = ["screen"] }
+
+[[test]]
+name = "dyn_test"
+path = "dyn_test.rs"
+harness = false
+
+[lints]
+workspace = true
+
+[[test]]
+name = "dyn_net"
+path = "dyn_net.rs"
+harness = false

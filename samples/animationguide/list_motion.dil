@@ -1,0 +1,73 @@
+// Step 5 of docs/ANIMATION.md: lists that animate their rows, and a
+// scroller that animates itself.
+//
+//   populate / add / move   a positioner sliding its items into place
+//   a bound contentY, animated            "back to the top"
+
+ListMotion : Item {
+    id: root
+
+    property int count: 6
+
+    // Where "Top" scrolls the list: contentY is bound to it, so moving it
+    // moves the content, and a finger still scrolls freely in between.
+    property real scrollTo: 0
+    NumberAnimation {
+        id: toTop
+        target: root; property: "scrollTo"; to: 0
+        duration: 450; easing.type: Easing.OutCubic
+    }
+
+    Row {
+        x: 24; y: 16
+        spacing: 12
+        Button { text: dTr("Add"); onClicked: { root.count += 1 } }
+        Button { text: dTr("Remove"); onClicked: { if root.count > 0 { root.count -= 1 } } }
+        Button { text: dTr("Top"); onClicked: { root.scrollTo = flick.contentY; toTop.restart() } }
+    }
+
+    Flickable {
+        id: flick
+        x: 0; y: 76
+        width: root.width
+        height: root.height - 76
+        clip: true
+        contentHeight: column.height + 32
+        contentY: root.scrollTo
+
+        ScrollBar.vertical: ScrollBar { }
+
+        Column {
+            id: column
+            x: 24; y: 8
+            width: flick.width - 48
+            spacing: 10
+
+            // The first layout: every row slides down from the top and fades
+            // in, the later ones taking longer, so they arrive in a cascade.
+            populate: Transition {
+                NumberAnimation { properties: "y"; from: 0; duration: 250 + ViewTransition.index * 60; easing.type: Easing.OutCubic }
+                NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 250 + ViewTransition.index * 60 }
+            }
+            // A new row grows in at the end.
+            add: Transition {
+                NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 250 }
+                NumberAnimation { property: "scale"; from: 0.8; to: 1; duration: 250; easing.type: Easing.OutBack }
+            }
+            // Rows the others push aside glide there.
+            move: Transition {
+                NumberAnimation { properties: "y"; duration: 250; easing.type: Easing.OutCubic }
+            }
+
+            for i in 0..root.count {
+                Rectangle {
+                    width: column.width
+                    height: 64
+                    radius: 14
+                    color: i % 2 == 0 ? "#2b2540" : "#24364a"
+                    Text { x: 16; y: 20; text: "Run {i + 1}"; color: "#f4f2ff"; font.pixelSize: 17 }
+                }
+            }
+        }
+    }
+}

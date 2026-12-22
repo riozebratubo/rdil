@@ -1,0 +1,91 @@
+// DatePicker / DateRangePicker / DatePickerDialog (2026-11-23), driven by
+// datepicker_dtest.cpp.
+
+DatePickerProbe : Item {
+    id: root
+    width: 900
+    height: 640
+
+    Rectangle { anchors.fill: parent; color: Theme.window }
+
+    property int edits: 0
+    property int rangeEdits: 0
+    property int accepts: 0
+    property int rejects: 0
+
+    Row {
+        x: 16
+        y: 16
+        spacing: 24
+
+        DatePicker {
+            id: single
+            objectName: "single"
+            selectedDate: Date.ymd(2026, 10, 23)
+            minimumDate: Date.ymd(2026, 9, 5)
+            maximumDate: Date.ymd(2027, 1, 10)
+            onEdited: { root.edits = root.edits + 1 }
+        }
+        DateRangePicker {
+            id: span
+            objectName: "span"
+            onEdited: { root.rangeEdits = root.rangeEdits + 1 }
+            Component.onCompleted: { span.showDate(Date.ymd(2026, 10, 1)) }
+        }
+        DatePicker {
+            id: timed
+            objectName: "timed"
+            showTime: true
+            selectedDate: Date.ymd(2026, 10, 23, 14, 5, 9)
+        }
+    }
+
+    // An app's: the neighbouring months' days drawn, not picked.
+    DatePicker {
+        id: noAdj
+        objectName: "noAdj"
+        x: 16
+        y: 360
+        selectedDate: Date.ymd(2026, 10, 23)
+        adjacentDaysSelectable: false
+    }
+
+    DatePickerDialog {
+        id: dlg
+        selectedDate: Date.ymd(2026, 10, 23)
+        maximumDate: Date.ymd(2026, 11, 31)
+        onAccepted: { root.accepts = root.accepts + 1 }
+        onRejected: { root.rejects = root.rejects + 1 }
+    }
+
+    // What the tests read.
+    readonly property real   cell: Theme.datePickerCellSize
+    readonly property string singleText: Dil.formatDate(single.selectedDate, "yyyy-MM-dd")
+    readonly property int    singleMonth: single.shownMonth
+    readonly property int    singleYear: single.shownYear
+    readonly property bool   singleBack: single.canGoBack
+    readonly property bool   singleOn: single.canGoOn
+    readonly property bool   singleValid: single.valid
+    readonly property string singleError: single.inputError
+    readonly property string startText: Dil.formatDate(span.startDate, "yyyy-MM-dd")
+    readonly property string endText: Dil.formatDate(span.endDate, "yyyy-MM-dd")
+    readonly property bool   spanValid: span.valid
+    readonly property string timedText: Dil.formatDateTime(timed.selectedDate, "yyyy-MM-dd HH:mm:ss")
+    readonly property string dlgText: Dil.formatDate(dlg.selectedDate, "yyyy-MM-dd")
+    readonly property bool   dlgOpen: dlg.opened
+    readonly property string noAdjText: Dil.formatDate(noAdj.selectedDate, "yyyy-MM-dd")
+    readonly property int    noAdjMonth: noAdj.shownMonth
+
+    function pickSingle(y: int, m: int, d: int) { single.pick(Date.ymd(y, m, d)) }
+    function pickSpan(y: int, m: int, d: int) { span.pick(Date.ymd(y, m, d)) }
+    function stepSingle(by: int) { single.stepMonth(by) }
+    function typeSingle(t: string) { single.inputMode = "keyboard"; single.dil_typed(1, t) }
+    function singleMode(m: string) { single.inputMode = m }
+    function openDialog() { dlg.open() }
+    function dialogPick(y: int, m: int, d: int) { dlg.selectedDate = Date.ymd(y, m, d) }
+    function rejectDialog() { dlg.reject() }
+    function acceptDialog() { dlg.accept() }
+    function timedPick(y: int, m: int, d: int) { timed.pick(Date.ymd(y, m, d)) }
+    function singleYears() { single.dil_openYears() }
+    function singlePickYear(y: int) { single.dil_pickYear(y) }
+}

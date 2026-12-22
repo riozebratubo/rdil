@@ -1,0 +1,694 @@
+// EditableToolBar -- a ToolBar whose user arranges it: puts its buttons in an
+// order of their own, deletes some, puts them back and adds dividers. What
+// does not fit goes into a ⋯ menu, rightmost first.
+//
+//     EditableToolBar {
+//         id: bar
+//         order: Prefs.barOrder
+//         known: Prefs.barKnown
+//         onSaved: (order, known) => { Prefs.barOrder = order; Prefs.barKnown = known }
+//         onTriggered: (action) => { app.run(action) }      // a row of ⋯
+//
+//         ToolButton { EditableToolBar.key: "back"; text: "Back"; onClicked: { app.back() } }
+//         ToolButton { EditableToolBar.key: "up"; text: "Up"; onClicked: { app.up() } }
+//         TextField  { EditableToolBar.key: "path"; EditableToolBar.deletable: false; stretch: 1 }
+//         EditableToolBarDivider {}
+//         ToolButton { EditableToolBar.key: "copy"; text: "Copy"; onClicked: { app.copy() } }
+//         ToolButton { EditableToolBar.pinned: true; text: "Menu"; onClicked: { bar.startEdit() } }
+//     }
+//
+// Each child is a piece by its `EditableToolBar.key`; several children with one
+// key are one piece that moves as one (a group; `EditableToolBar.groupText`
+// on one of them names it in the menus). `EditableToolBar.pinned`
+// keeps a child at the right-hand end, out of the order. The written order is
+// the default one, an EditableToolBarDivider standing for a divider there.
+//
+// The order is a list of keys ("div": a divider, as many as the user wants).
+// The bar does not keep it: `order` and `known` come from the app, and
+// `saved(order, known)` hands them back when the user saves. Both are empty
+// for the default bar, which then follows the app's written order as it
+// changes. A key in `known` but not in `order` was deleted by the user; a key
+// in neither (a later version's button) goes in after its neighbour in the
+// default order.
+//
+// startEdit() makes the pieces movable: each is outlined, pressed and moved it
+// follows the pointer and the others move aside, a right click (or a long
+// press) offers Delete, Insert button ▸ and Insert divider. save(), discard()
+// and reset() end or undo it; Escape discards and Ctrl+S saves
+// (editShortcuts). `menuButton: true` puts a ☰ at the end with those, and the
+// app's own rows (menuRows) under them.
+//
+// The pieces stay the children the screen wrote: the order is applied to the
+// row natively (dil_toolbar.h), nothing is built again when it changes.
+
+native {
+#include "dil/runtime/dil_toolbar.h"
+}
+
+EditableToolBar : ControlBase {
+    id: control
+
+    default property alias content: row.children
+
+    // ---- the look: a ToolBar's -------------------------------------------------
+    property color Material.background: Theme.toolBarColor
+    property color color: control.Material_background
+    property real  Material.elevation: Theme.toolBarElevation
+    padding: Theme.toolBarPadding
+    verticalPadding: control.padding != Theme.toolBarPadding ? control.padding : 0
+    spacing: Theme.spacing
+    property real barHeight: Theme.toolBarHeight
+
+    width: fill
+    height: content
+    implicitHeight: Math.max(control.barHeight, row.implicitHeight + control.topPadding + control.bottomPadding)
+
+    // While arranged: the box round each piece, the dragged one under the
+    // pointer, the dividers.
+    property color outlineColor: Theme.outline
+    property real  outlineRadius: 4
+    property color ghostColor: Theme.base
+    property color ghostBorderColor: Theme.accent
+    property color dividerColor: Theme.outlineVariant
+    property real  dividerHeight: 18
+    // A divider's handle while arranged; below 0, the row's height.
+    property real  dividerEditWidth: 10
+    property real  dividerEditHeight: -1
+    // The glyphs of the built-in buttons and menu rows, in `iconFamily`.
+    // Empty: ⋯ and ☰ are drawn, the rows have none.
+    property string iconFamily: ""
+    property real   glyphSize: 16
+    property color  glyphColor: Theme.onSurface
+    property string moreGlyph: ""
+    property string menuGlyph: ""
+    property string editGlyph: ""
+    property string saveGlyph: ""
+    property string discardGlyph: ""
+    property string resetGlyph: ""
+    property string deleteGlyph: ""
+    property string insertGlyph: ""
+    property string dividerGlyph: ""
+    property real   menuWidth: 260
+
+    // The words of the built-in buttons and menus.
+    property string moreText: "More"
+    property string menuText: "Menu"
+    property string editText: "Edit buttons"
+    property string saveText: "Save changes"
+    property string discardText: "Discard changes"
+    property string resetText: "Reset to default"
+    property string deleteText: "Delete"
+    property string insertText: "Insert button"
+    property string insertDividerText: "Insert divider"
+    property string dividerText: "Divider"
+    property string noneDeletedText: "Every button is in the bar"
+
+    // ---- the arrangement ---------------------------------------------------------
+    property list<string> order: []
+    property list<string> known: []
+    // What has no room goes into ⋯; false: it is cut off at the end.
+    property bool overflow: true
+    // Escape discards and Ctrl+S saves while the bar is arranged.
+    property bool editShortcuts: true
+    // A ☰ at the end: Edit buttons, or Save / Discard / Reset, then menuRows.
+    property bool menuButton: false
+    property list<string> menuRows: []
+    property list<string> menuGlyphs: []
+    // The app's rows under the piece menu's own (right click while arranged).
+    property list<string> pieceMenuRows: []
+    property list<string> pieceMenuGlyphs: []
+
+    readonly property bool editing: control.dil_editing
+    // The order shown: what is being arranged, or what the app gave, merged
+    // with the pieces the bar has.
+    readonly property list<string> keys: control.dil_editing ? control.dil_editKeys
+                                                              : control.dil_merge(control.order, control.known, control.dil_version)
+    // The written order, and the pieces that could be put back now.
+    readonly property list<string> defaultOrder: control.dil_defaults(control.dil_version)
+    readonly property list<string> deletedKeys: control.dil_deletedOf(control.keys, control.dil_version)
+    // The rows ⋯ has: each piece that had no room, by its action.
+    readonly property list<string> overflowActions: control.dil_cut(control.dil_version)
+
+    callback triggered(action: string)
+    callback saved(order: list<string>, known: list<string>)
+    callback menuRowTriggered(index: int)
+    callback pieceMenuTriggered(index: int, key: string)
+
+    // Arranging: the order shown becomes the bar's own copy until save() or discard().
+    function startEdit() {
+        if control.dil_editing { return }
+        control.dil_editKeys = control.keys
+        control.dil_editing = true
+        control.dil_push()
+    }
+    // The copy handed to the app (saved); empty lists for the default bar.
+    function save() {
+        if !control.dil_editing { return }
+        let o = control.dil_editKeys
+        if control.dil_isDefault(o, control.dil_version) {
+            control.saved(control.dil_none, control.dil_none)
+        } else {
+            control.saved(o, control.dil_knownNow(control.dil_version))
+        }
+        control.dil_endEdit()
+    }
+    function discard() {
+        if !control.dil_editing { return }
+        control.dil_endEdit()
+    }
+    // The copy put back to the written order (still to be saved).
+    function reset() {
+        if control.dil_editing { control.dil_editKeys = control.defaultOrder }
+    }
+    // A piece's (or an action's) name: its EditableToolBar.text, its tip, its key.
+    function pieceText(key: string) -> string {
+        if key == "div" { return control.dividerText }
+        return control.dil_textOf(key, control.dil_version)
+    }
+
+    // ---- inside -------------------------------------------------------------------
+    property bool          dil_editing: false
+    property list<string>  dil_editKeys: []
+    readonly property list<string> dil_none: []
+    // Bumped (on the next frame) when what the native side says changed.
+    property int           dil_version: 0
+    // Where the end items begin while arranged, in the bar's dp.
+    // The edge of the end items nearest the pieces while arranged, in the
+    // bar's dp (their left edge; right to left, their right one), and the
+    // part of the bar the pieces have: 0..edge, or edge..width mirrored.
+    readonly property real dil_editRight: control.dil_editRightDp(control.dil_version, control.width)
+    readonly property bool dil_editRtl: control.dil_rtl(control.dil_version)
+
+    function dil_endEdit() {
+        control.dil_dragEnd()
+        control.dil_editing = false
+        control.dil_push()
+    }
+    function dil_dragEnd() {
+        editArea.held = -1
+        editArea.moving = false
+        control.dil_setDragged(-1)
+    }
+
+    onKeysChanged: { control.dil_push() }
+    onOverflowChanged: { control.dil_push() }
+    // How the bar's own items look, handed to the runtime whenever it changes.
+    onDividerColorChanged: { control.dil_look() }
+    onOutlineColorChanged: { control.dil_look() }
+    onColorChanged: { control.dil_look() }
+    onDividerHeightChanged: { control.dil_look() }
+    onDividerEditWidthChanged: { control.dil_look() }
+    onDividerEditHeightChanged: { control.dil_look() }
+    onOutlineRadiusChanged: { control.dil_look() }
+
+    function dil_attach() native {
+        dil::toolbar_for(&self).attach(self.n_row_, &self, +[](void* p_) {
+            auto* s_ = static_cast<decltype(&self)>(p_);
+            s_->set_dil_version(s_->dil_version() + 1);
+        });
+        // What the written order is, now: the first frame shows the bar, not
+        // an empty one waiting a frame for it.
+        self.n_row_.apply_order_();
+        self.set_dil_version(self.dil_version() + 1);
+    }
+    function dil_look() native {
+        dil::ToolBarLook l_;
+        l_.divider             = self.dividerColor();
+        l_.outline             = self.outlineColor();
+        l_.backdrop            = self.color();
+        l_.divider_height      = (float)self.dividerHeight();
+        l_.divider_edit_width  = (float)self.dividerEditWidth();
+        l_.divider_edit_height = (float)self.dividerEditHeight();
+        l_.outline_radius      = (float)self.outlineRadius();
+        dil::toolbar_for(&self).set_look(l_);
+    }
+    function dil_push() native {
+        dil::ToolBarState& s_ = dil::toolbar_for(&self);
+        s_.set_keys(self.keys());
+        s_.set_editing(self.dil_editing());
+        s_.set_overflow(self.overflow());
+    }
+
+    function dil_defaults(v: int) -> list<string> reads() native {
+        (void)v;
+        return dil::toolbar_for(&self).defaults();
+    }
+    function dil_cut(v: int) -> list<string> reads() native {
+        (void)v;
+        return dil::toolbar_for(&self).cut();
+    }
+    function dil_merge(o: list<string>, k: list<string>, v: int) -> list<string> reads() native {
+        (void)v;
+        const dil::ToolBarState& s_ = dil::toolbar_for(&self);
+        return dil::toolbar::merge(o, k, s_.defaults(), s_.fixed());
+    }
+    function dil_deletedOf(keys: list<string>, v: int) -> list<string> reads() native {
+        (void)v;
+        const dil::ToolBarState& s_ = dil::toolbar_for(&self);
+        return dil::toolbar::deleted(keys, s_.defaults(), s_.fixed());
+    }
+    function dil_knownNow(v: int) -> list<string> reads() native {
+        (void)v;
+        return dil::toolbar::known_of(dil::toolbar_for(&self).defaults());
+    }
+    function dil_isDefault(keys: list<string>, v: int) -> bool reads() native {
+        (void)v;
+        return keys == dil::toolbar_for(&self).defaults();
+    }
+    function dil_divs(keys: list<string>) -> int reads() native { return dil::toolbar::count_divs(keys); }
+    function dil_moved(keys: list<string>, from: int, to: int) -> list<string> reads() native {
+        return dil::toolbar::moved(keys, from, to);
+    }
+    function dil_removed(keys: list<string>, at: int) -> list<string> reads() native {
+        return dil::toolbar::removed(keys, at);
+    }
+    function dil_inserted(keys: list<string>, at: int, key: string) -> list<string> reads() native {
+        return dil::toolbar::inserted(keys, at, key);
+    }
+    function dil_textOf(k: string, v: int) -> string reads() native {
+        (void)v;
+        return dil::toolbar_for(&self).text_of(k);
+    }
+    function dil_glyphOf(k: string, v: int) -> string reads() native {
+        (void)v;
+        return dil::toolbar_for(&self).glyph_of(k);
+    }
+    function dil_familyOf(k: string, v: int) -> string reads() native {
+        (void)v;
+        const std::string f_ = dil::toolbar_for(&self).family_of(k);
+        return f_.empty() ? self.iconFamily() : f_;
+    }
+    function dil_iconOf(k: string, v: int) -> string reads() native {
+        (void)v;
+        return dil::toolbar_for(&self).icon_of(k);
+    }
+    function dil_enabledOf(a: string, v: int) -> bool reads() native {
+        (void)v;
+        return dil::toolbar_for(&self).enabled_of(a);
+    }
+    function dil_deletable(k: string, v: int) -> bool reads() native {
+        (void)v;
+        return dil::toolbar_for(&self).deletable(k);
+    }
+    function dil_editRightDp(v: int, w: real) -> real reads() native {
+        (void)v;
+        const dil::ToolBarState& s_ = dil::toolbar_for(&self);
+        const float              r_ = s_.edit_right();
+        if (r_ < 0.0f || c.scale <= 0.0f)
+            return s_.rtl() ? 0.0 : w;
+        return (r_ - self.root().frame.x) / c.scale;
+    }
+    function dil_rtl(v: int) -> bool reads() native {
+        (void)v;
+        return dil::toolbar_for(&self).rtl();
+    }
+    // Where something put in at x (dp over editArea) goes in the order.
+    function dil_slotAt(x: real) -> int native {
+        return dil::toolbar_for(&self).slot_at(self.n_editArea_.frame.x + (float)x * c.scale);
+    }
+    function dil_insertedAt(keys: list<string>, pos: int, key: string) -> list<string> reads() native {
+        return dil::toolbar::inserted_at(keys, pos, key);
+    }
+    // The pointer, x in dp over editArea: the piece under it, where the piece
+    // held would go, a piece's box (x, y, w, h in the bar's dp).
+    function dil_pieceAt(x: real) -> int native {
+        return dil::toolbar_for(&self).piece_at(self.n_editArea_.frame.x + (float)x * c.scale);
+    }
+    function dil_dropAt(x: real, held: int) -> int native {
+        return dil::toolbar_for(&self).drop_index(self.n_editArea_.frame.x + (float)x * c.scale, held);
+    }
+    function dil_span(at: int) -> list<real> native {
+        dil::Rect r_{};
+        if (!dil::toolbar_for(&self).box(at, r_) || c.scale <= 0.0f)
+            return std::vector<double>{ -1.0, 0.0, 0.0, 0.0 };
+        const dil::Rect& f_ = self.root().frame;
+        return std::vector<double>{ (r_.x - f_.x) / c.scale, (r_.y - f_.y) / c.scale, r_.w / c.scale, r_.h / c.scale };
+    }
+    function dil_setDragged(at: int) native { dil::toolbar_for(&self).set_dragged(at); }
+
+    Component.onCompleted: {
+        control.dil_look()
+        control.dil_attach()
+        control.dil_push()
+    }
+    Component.onDestruction: native {
+        dil::toolbar_drop(&self);
+    }
+
+    slot background: backgroundHolder
+
+    StackLayout {
+        id: backgroundHolder
+        anchors.fill: parent
+        clip: false
+        ToolBarBackground { fill: control.color; elevation: control.Material_elevation }
+    }
+
+    HorizontalLayout {
+        id: row
+        anchors.fill: parent
+        anchors.leftMargin: control.leftPadding
+        anchors.rightMargin: control.rightPadding
+        anchors.topMargin: control.topPadding
+        anchors.bottomMargin: control.bottomPadding
+        spacing: control.spacing
+        // Too narrow for every piece (arranged, overflow off, or nothing
+        // left to put in ⋯): those past the end items are cut at the bar's
+        // edge. Set natively (dil_toolbar.h's fit), not here.
+
+        // (The dividers, the outlines drawn while arranged and the backdrop
+        // behind the pinned end items are the bar's own, made natively and
+        // kept in this row by its order hook -- dil_toolbar.h.)
+
+        // What had no room, in a menu, in the bar's order.
+        ToolButton {
+            id: moreButton
+            EditableToolBar.dil_role: 4
+            ToolTip.visible: moreButton.hovered
+            ToolTip.text: control.moreText
+            Accessible.name: control.moreText
+            onClicked: {
+                control.dil_version = control.dil_version + 1   // read the rows' state again
+                moreMenu.popup(moreButton, 0, moreButton.height + 4)
+            }
+            contentItem: Item {
+                implicitWidth: control.glyphSize + 4
+                implicitHeight: control.glyphSize + 4
+                Text {
+                    visible: control.moreGlyph != ""
+                    anchors.centerIn: parent
+                    text: control.moreGlyph
+                    font.family: control.iconFamily
+                    font.pixelSize: control.glyphSize
+                    color: control.glyphColor
+                }
+                Row {
+                    visible: control.moreGlyph == ""
+                    anchors.centerIn: parent
+                    spacing: 3
+                    Rectangle { width: 3; height: 3; radius: 1.5; color: control.glyphColor }
+                    Rectangle { width: 3; height: 3; radius: 1.5; color: control.glyphColor }
+                    Rectangle { width: 3; height: 3; radius: 1.5; color: control.glyphColor }
+                }
+            }
+        }
+
+        // ☰ (menuButton): arranging the bar, then the app's rows.
+        ToolButton {
+            id: menuButtonItem
+            EditableToolBar.dil_role: 5
+            visible: control.menuButton
+            ToolTip.visible: menuButtonItem.hovered
+            ToolTip.text: control.menuText
+            Accessible.name: control.menuText
+            onClicked: { barMenu.popup(menuButtonItem, 0, menuButtonItem.height + 4) }
+            contentItem: Item {
+                implicitWidth: control.glyphSize + 4
+                implicitHeight: control.glyphSize + 4
+                Text {
+                    visible: control.menuGlyph != ""
+                    anchors.centerIn: parent
+                    text: control.menuGlyph
+                    font.family: control.iconFamily
+                    font.pixelSize: control.glyphSize
+                    color: control.glyphColor
+                }
+                Column {
+                    visible: control.menuGlyph == ""
+                    anchors.centerIn: parent
+                    spacing: 3
+                    Rectangle { width: 14; height: 2; radius: 1; color: control.glyphColor }
+                    Rectangle { width: 14; height: 2; radius: 1; color: control.glyphColor }
+                    Rectangle { width: 14; height: 2; radius: 1; color: control.glyphColor }
+                }
+            }
+        }
+    }
+
+    // ---- arranging -------------------------------------------------------------------
+    // Over the pieces (not the end items): a piece pressed and moved follows
+    // the pointer and the others move aside as it passes their middle; nothing
+    // a piece does runs meanwhile. A right click or a long press: pieceMenu.
+    MouseArea {
+        id: editArea
+        visible: control.dil_editing
+        x: control.dil_editRtl ? Math.max(0, control.dil_editRight) : 0
+        y: 0
+        z: 1
+        width: control.dil_editRtl ? Math.max(0, control.width - control.dil_editRight) : Math.max(0, control.dil_editRight)
+        height: control.height
+        hoverEnabled: true
+        preventStealing: true
+        acceptedButtons: Dil.LeftButton | Dil.RightButton
+        property int  hover: -1     // the piece under the pointer, by its place in keys
+        property int  held: -1      // the piece pressed -- while it is dragged, its place now
+        property bool moving: false
+        property real pressX: 0
+        property real grab: 0       // where on the piece it was taken, dp from its left edge
+        property real heldY: 0
+        property real heldW: 0
+        property real heldH: 0
+        property real ghostX: 0     // in the bar's dp
+        property int  menuAt: -1    // the piece the menu is about (-1: none)
+        property int  menuSlot: 0   // where the menu puts a piece in the order
+        onPressed: (mouse) => {
+            if mouse.button == Dil.RightButton { return }
+            editArea.held = control.dil_pieceAt(mouse.x)
+            editArea.moving = false
+            editArea.pressX = mouse.x
+            if editArea.held >= 0 {
+                let b = control.dil_span(editArea.held)
+                editArea.grab = editArea.x + mouse.x - b[0]
+                editArea.heldY = b[1]
+                editArea.heldW = b[2]
+                editArea.heldH = b[3]
+            }
+        }
+        onPositionChanged: (mouse) => {
+            if !editArea.pressed || editArea.held < 0 {
+                editArea.hover = control.dil_pieceAt(mouse.x)
+                return
+            }
+            if !editArea.moving {
+                if Math.abs(mouse.x - editArea.pressX) < 5 { return }
+                editArea.moving = true
+                editArea.hover = -1
+                control.dil_setDragged(editArea.held)
+            }
+            editArea.ghostX = Math.max(editArea.x, Math.min(editArea.x + editArea.width - editArea.heldW,
+                                                            editArea.x + mouse.x - editArea.grab))
+            let to = control.dil_dropAt(mouse.x, editArea.held)
+            if to != editArea.held {
+                control.dil_editKeys = control.dil_moved(control.dil_editKeys, editArea.held, to)
+                editArea.held = to
+                control.dil_setDragged(to)
+            }
+        }
+        onReleased: { control.dil_dragEnd() }
+        // The press taken away (the window left, a popup): no ghost left up.
+        onCanceled: { control.dil_dragEnd() }
+        onClicked: (mouse) => {
+            if mouse.button == Dil.RightButton {
+                editArea.menuAt = control.dil_pieceAt(mouse.x)
+                editArea.menuSlot = control.dil_slotAt(mouse.x)
+                pieceMenu.popup(editArea, mouse.x, mouse.y)
+            }
+        }
+        onPressAndHold: (mouse) => {
+            if editArea.moving { return }
+            editArea.menuAt = control.dil_pieceAt(mouse.x)
+            editArea.menuSlot = control.dil_slotAt(mouse.x)
+            control.dil_dragEnd()
+            pieceMenu.popup(editArea, mouse.x, mouse.y)
+        }
+        ToolTip.visible: editArea.containsMouse && editArea.hover >= 0 && !editArea.moving
+        ToolTip.text: editArea.hover >= 0 && editArea.hover < control.keys.length ? control.pieceText(control.keys[editArea.hover]) : ""
+    }
+
+    // The piece being dragged, under the pointer; its place in the bar is drawn faint.
+    Rectangle {
+        id: ghost
+        visible: editArea.moving
+        z: 2
+        x: editArea.ghostX
+        y: editArea.heldY
+        width: editArea.heldW
+        height: editArea.heldH
+        radius: control.outlineRadius
+        color: control.ghostColor
+        border.width: 1
+        border.color: control.ghostBorderColor
+        readonly property string key: editArea.held >= 0 && editArea.held < control.keys.length ? control.keys[editArea.held] : ""
+        readonly property string glyph: control.dil_glyphOf(ghost.key, control.dil_version)
+        readonly property string icon: control.dil_iconOf(ghost.key, control.dil_version)
+        Text {
+            visible: ghost.glyph != ""
+            anchors.centerIn: parent
+            text: ghost.glyph
+            font.family: control.dil_familyOf(ghost.key, control.dil_version)
+            font.pixelSize: control.glyphSize
+            color: control.glyphColor
+        }
+        Image {
+            visible: ghost.glyph == "" && ghost.icon != ""
+            anchors.centerIn: parent
+            width: control.glyphSize
+            height: control.glyphSize
+            source: ghost.icon
+        }
+        Rectangle {
+            visible: ghost.key == "div"
+            width: 1
+            height: control.dividerHeight
+            anchors.centerIn: parent
+            color: control.dividerColor
+        }
+        Text {
+            visible: ghost.glyph == "" && ghost.icon == "" && ghost.key != "div"
+            anchors.centerIn: parent
+            width: parent.width - 8
+            horizontalAlignment: Text.AlignHCenter
+            elide: Text.ElideRight
+            text: control.pieceText(ghost.key)
+            font.pixelSize: Theme.fontSize
+            color: control.glyphColor
+        }
+    }
+
+    Shortcut { sequence: "Escape"; enabled: control.dil_editing && control.editShortcuts; onActivated: { control.discard() } }
+    Shortcut { sequence: "Ctrl+S"; enabled: control.dil_editing && control.editShortcuts; onActivated: { control.save() } }
+
+    // ---- the menus --------------------------------------------------------------------
+    Menu {
+        id: moreMenu
+        menuWidth: control.menuWidth
+        Instantiator {
+            model: control.overflowActions
+            delegate: MenuItem {
+                text: control.pieceText(modelData)
+                icon.glyph: control.dil_glyphOf(modelData, control.dil_version)
+                icon.family: control.dil_familyOf(modelData, control.dil_version)
+                icon.source: control.dil_iconOf(modelData, control.dil_version)
+                icon.width: control.glyphSize
+                enabled: control.dil_enabledOf(modelData, control.dil_version)
+                onTriggered: { control.triggered(modelData) }
+            }
+        }
+    }
+
+    Menu {
+        id: barMenu
+        menuWidth: control.menuWidth
+        MenuItem {
+            visible: !control.dil_editing
+            height: visible ? implicitHeight : 0
+            text: control.editText
+            icon.glyph: control.editGlyph
+            icon.family: control.iconFamily
+            icon.width: control.glyphSize
+            onTriggered: { control.startEdit() }
+        }
+        MenuItem {
+            visible: control.dil_editing
+            height: visible ? implicitHeight : 0
+            text: control.saveText
+            icon.glyph: control.saveGlyph
+            icon.family: control.iconFamily
+            icon.width: control.glyphSize
+            onTriggered: { control.save() }
+        }
+        MenuItem {
+            visible: control.dil_editing
+            height: visible ? implicitHeight : 0
+            text: control.discardText
+            icon.glyph: control.discardGlyph
+            icon.family: control.iconFamily
+            icon.width: control.glyphSize
+            onTriggered: { control.discard() }
+        }
+        MenuItem {
+            visible: control.dil_editing
+            height: visible ? implicitHeight : 0
+            text: control.resetText
+            icon.glyph: control.resetGlyph
+            icon.family: control.iconFamily
+            icon.width: control.glyphSize
+            onTriggered: { control.reset() }
+        }
+        MenuSeparator {
+            visible: control.menuRows.length > 0
+            height: visible ? implicitHeight : 0
+        }
+        Instantiator {
+            model: control.menuRows
+            delegate: MenuItem {
+                text: modelData
+                icon.glyph: index < control.menuGlyphs.length ? control.menuGlyphs[index] : ""
+                icon.family: control.iconFamily
+                icon.width: control.glyphSize
+                onTriggered: { control.menuRowTriggered(index) }
+            }
+        }
+    }
+
+    // A right click (or a long press) on the bar while it is arranged: the
+    // piece under it deleted, or a deleted one (or a divider) put right after
+    // it -- between the two pieces around it when it was on none.
+    Menu {
+        id: pieceMenu
+        menuWidth: control.menuWidth
+        readonly property string key: editArea.menuAt >= 0 && editArea.menuAt < control.dil_editKeys.length
+                                      ? control.dil_editKeys[editArea.menuAt] : ""
+        MenuItem {
+            text: pieceMenu.key == "" ? control.deleteText : control.deleteText + " \"" + control.pieceText(pieceMenu.key) + "\""
+            icon.glyph: control.deleteGlyph
+            icon.family: control.iconFamily
+            icon.width: control.glyphSize
+            enabled: pieceMenu.key != "" && control.dil_deletable(pieceMenu.key, control.dil_version)
+            onTriggered: { control.dil_editKeys = control.dil_removed(control.dil_editKeys, editArea.menuAt) }
+        }
+        MenuSeparator {}
+        Menu {
+            title: control.insertText
+            menuWidth: control.menuWidth
+            MenuItem {
+                visible: control.deletedKeys.length == 0
+                height: visible ? implicitHeight : 0
+                text: control.noneDeletedText
+                enabled: false
+            }
+            Instantiator {
+                model: control.deletedKeys
+                delegate: MenuItem {
+                    text: control.pieceText(modelData)
+                    icon.glyph: control.dil_glyphOf(modelData, control.dil_version)
+                    icon.family: control.dil_familyOf(modelData, control.dil_version)
+                    icon.source: control.dil_iconOf(modelData, control.dil_version)
+                    icon.width: control.glyphSize
+                    onTriggered: { control.dil_editKeys = control.dil_insertedAt(control.dil_editKeys, editArea.menuSlot, modelData) }
+                }
+            }
+        }
+        MenuItem {
+            text: control.insertDividerText
+            icon.glyph: control.dividerGlyph
+            icon.family: control.iconFamily
+            icon.width: control.glyphSize
+            onTriggered: { control.dil_editKeys = control.dil_insertedAt(control.dil_editKeys, editArea.menuSlot, "div") }
+        }
+        MenuSeparator {
+            visible: control.pieceMenuRows.length > 0
+            height: visible ? implicitHeight : 0
+        }
+        Instantiator {
+            model: control.pieceMenuRows
+            delegate: MenuItem {
+                text: modelData
+                icon.glyph: index < control.pieceMenuGlyphs.length ? control.pieceMenuGlyphs[index] : ""
+                icon.family: control.iconFamily
+                icon.width: control.glyphSize
+                onTriggered: { control.pieceMenuTriggered(index, pieceMenu.key) }
+            }
+        }
+    }
+}

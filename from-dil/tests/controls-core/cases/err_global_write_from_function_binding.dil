@@ -1,0 +1,10 @@
+// expect: assigns 'Theme.dark'
+// Writing a global is a write: a binding cannot call a function that does it.
+Screen : VerticalLayout {
+    id: root
+    function flip() -> bool {
+        Theme.dark = !Theme.dark
+        return Theme.dark
+    }
+    Rectangle { height: 40; visible: flip() }
+}

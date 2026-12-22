@@ -1,0 +1,179 @@
+// ToastManager -- Android's toast, shown in a box a screen chooses.
+//
+//     ToastManager { id: toasts; anchors.fill: parent }
+//     Button { text: "Save"; onClicked: { save(); toasts.show("Saved", Toast.Short) } }
+//
+// Most screens need none of this: `Toast.show("Saved")` from any handler, or
+// dil::toast::show() from C++, shows one over the whole screen with no element
+// at all (dil/runtime/dil_toast.h). A ToastManager is for toasts that belong to
+// part of a screen -- a pane of a split view, a card -- and shows them the same
+// way inside its own box: at the bottom centre, one at a time, each waiting
+// for the one before it to go (a repeat of the one showing keeps it up
+// instead, a repeat of the last waiting is dropped, and at most five wait),
+// for Toast.Short (2 s) or Toast.Long (3.5 s), in
+// the style's toast look (Theme.toast*: M3's snackbar colours in material,
+// Android's grey pill in material2, ...), which Toast.show() draws with too.
+// It takes no touches; whatever is under it still gets them. Write it last
+// among its siblings, so it is drawn over them. A screen reader says each
+// toast as it comes (its bubble is an Accessible.AlertMessage), and on an
+// edge-to-edge screen it keeps above the navigation bar.
+//
+// An app that declares its own ToastManager (a ported app's)
+// gets that one instead.
+
+native {
+#include "dil/runtime/dil_toast.h"
+}
+
+ToastManager : Item {
+    id: manager
+
+    // A repeat said to a screen reader as Toast.show()'s toasts are.
+    function dil_say(text: string) native {
+        dil::toast::post_announcement(text);
+    }
+
+    // The look, the style's by default.
+    property color color: Theme.toastColor
+    property color textColor: Theme.toastTextColor
+    property real  fontSize: Theme.toastFontSize
+    property real  cornerRadius: Theme.toastRadius
+    property real  bottomMargin: Theme.toastMargin
+    property real  maximumWidth: 400
+
+    // What is waiting, oldest first, and for how long each is to show.
+    property list<string> dil_texts: []
+    property list<int>    dil_durations: []
+    property string       dil_current: ""
+    property bool         dil_shown: false
+
+    // How wide a toast may be: the box less 24 dp either side, and no wider
+    // than maximumWidth.
+    readonly property real dil_cap: Math.max(0, Math.min(manager.width - 48, manager.maximumWidth))
+
+    readonly property bool busy: manager.dil_current != ""
+    readonly property int  count: manager.dil_texts.length + (manager.busy ? 1 : 0)
+
+    width: fill
+    height: fill
+
+    // How many may wait behind the one showing; past that the oldest waiting
+    // goes.
+    readonly property int dil_maxWaiting: 5
+
+    // Queues a toast; `duration` is Toast.Short (0) or Toast.Long (1). The
+    // same words as the one showing keep it up for its time again (one that
+    // is fading comes back); the same as the last waiting are not queued
+    // twice; and no more than five wait (review 2026-11-21: a loop of
+    // show() queued toasts for minutes).
+    function show(text: string, duration: int) {
+        if text == "" {
+            return
+        }
+        if manager.dil_current == text && manager.dil_texts.length == 0 {
+            if duration == 1 {
+                holdTimer.interval = 3500
+            }
+            fadeTimer.stop()
+            manager.dil_shown = true
+            holdTimer.restart()
+            // ...and a screen reader hears it again: the bubble's name does not
+            // change, so it would not be said as a new alert (2026-12-10).
+            manager.dil_say(text)
+            return
+        }
+        let n: int = manager.dil_texts.length
+        if n > 0 && manager.dil_texts[n - 1] == text {
+            if duration == 1 {
+                manager.dil_durations[n - 1] = 1
+            }
+            return
+        }
+        manager.dil_texts.append(text)
+        manager.dil_durations.append(duration)
+        if manager.dil_texts.length > manager.dil_maxWaiting && manager.dil_current != "" {
+            manager.dil_texts.removeAt(0)
+            manager.dil_durations.removeAt(0)
+        }
+        // dil_current itself rather than `busy`, which is worked out from it
+        // after the handler: two shows in one handler would both see it idle.
+        if manager.dil_current == "" {
+            manager.dil_next()
+        }
+    }
+
+    // Drops the one showing and every one waiting.
+    function clear() {
+        manager.dil_texts.clear()
+        manager.dil_durations.clear()
+        holdTimer.stop()
+        fadeTimer.stop()
+        manager.dil_shown = false
+        manager.dil_current = ""
+    }
+
+    function dil_next() {
+        if manager.dil_texts.length == 0 {
+            manager.dil_current = ""
+            return
+        }
+        manager.dil_current = manager.dil_texts[0]
+        holdTimer.interval = manager.dil_durations[0] == 1 ? 3500 : 2000
+        manager.dil_texts.removeAt(0)
+        manager.dil_durations.removeAt(0)
+        manager.dil_shown = true
+        holdTimer.restart()
+    }
+
+    Rectangle {
+        id: bubble
+        visible: manager.busy
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: parent.bottom
+        // Edge to edge, the box runs under the navigation bar; in the
+        // safe-area layout (the default) the screen already stops above it.
+        anchors.bottomMargin: manager.bottomMargin + (Screen.edgeToEdge ? Screen.safeBottom : 0)
+        width: Math.min(label.implicitWidth + Theme.toastPaddingX * 2, manager.dil_cap)
+        height: Math.max(Theme.toastMinHeight, label.implicitHeight + Theme.toastPaddingY * 2)
+        radius: Math.min(manager.cornerRadius, height / 2)
+        color: manager.color
+        opacity: manager.dil_shown ? 1 : 0
+        animate opacity { duration: 200ms }
+        // Said as it comes, where the screen reader's focus is (only in an
+        // app built with accessibility; otherwise dilc drops it).
+        // Out of the tree once it fades: no screen reader lands on a toast
+        // that is no longer there, and the next one -- the same words after a
+        // second save -- is a new alert, said again.
+        Accessible.role: Accessible.AlertMessage
+        Accessible.name: manager.dil_current
+        Accessible.ignored: !manager.dil_shown
+
+        Text {
+            id: label
+            anchors.centerIn: parent
+            width: Math.min(implicitWidth, manager.dil_cap - Theme.toastPaddingX * 2)
+            text: manager.dil_current
+            color: manager.textColor
+            font.pixelSize: manager.fontSize
+            wrapMode: Text.WordWrap
+            horizontalAlignment: Text.AlignHCenter
+        }
+    }
+
+    // Shown for its time, then faded out, then the next.
+    Timer {
+        id: holdTimer
+        repeat: false
+        onTriggered: {
+            manager.dil_shown = false
+            fadeTimer.restart()
+        }
+    }
+
+    Timer {
+        id: fadeTimer
+        interval: 250
+        repeat: false
+        onTriggered: { manager.dil_next() }
+    }
+}

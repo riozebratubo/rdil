@@ -1,0 +1,91 @@
+// Hand-written upserts, each shape dilc rewrites for SQLite 3.22
+// (--sqlite android). sqlsys_upsert_dtest.cpp runs them on the bundled engine
+// as written and on 3.22 as rewritten; both have to say the same.
+
+Database {
+    id: up
+
+    Migration {
+        version: 1
+        sql: "CREATE TABLE kv (
+                  k    TEXT PRIMARY KEY,
+                  v    TEXT NOT NULL,
+                  n    INTEGER NOT NULL DEFAULT 0,
+                  born TEXT NOT NULL DEFAULT ''
+              );
+              CREATE TABLE pair (
+                  id INTEGER PRIMARY KEY,
+                  a  INTEGER NOT NULL,
+                  b  INTEGER NOT NULL,
+                  c  TEXT,
+                  UNIQUE (a, b)
+              )"
+    }
+
+    // A table the app makes itself, described, for check_schema(): which
+    // read the columns with table_xinfo, a pragma 3.22 does not have (it
+    // answers nothing, and every table read as missing there).
+    table ext {
+        column string k    key
+        column string v
+        column int    n
+    }
+}
+
+Kv {
+    database: up
+
+    // DO UPDATE with an expression over the row that is there, a column the
+    // update leaves alone (born), and excluded.
+    Put {
+        property string k
+        property string v
+        query: "INSERT INTO kv (k, v, born) VALUES ({k}, {v}, 'first')
+                ON CONFLICT(k) DO UPDATE SET v = excluded.v, n = n + 1"
+        returns: changes
+    }
+
+    // DO NOTHING.
+    Keep {
+        property string k
+        property string v
+        query: "INSERT INTO kv (k, v) VALUES ({k}, {v}) ON CONFLICT (k) DO NOTHING"
+        returns: changes
+    }
+
+    // A two-column target on a UNIQUE that is not the key, excluded in an
+    // expression, and the same bind twice.
+    PutPair {
+        property int    a
+        property int    b
+        property string c
+        query: "INSERT INTO pair (a, b, c) VALUES ({a}, {b}, {c} || '/' || {c})
+                ON CONFLICT (a, b) DO UPDATE SET c = excluded.c || '!'"
+        returns: changes
+    }
+}
+
+// Lists in IN (...): a mark a value, which SQLite before 3.32 takes no more
+// than 999 of in a statement -- past 64 values the 3.22 build writes them as
+// literals instead, and has to find what the bundled engine finds with marks.
+Lists {
+    database: up
+
+    KeysIn {
+        property list<string> keys
+        query: "SELECT count(*) FROM kv WHERE k IN ({keys})"
+        returns: scalar int
+    }
+
+    PairsIn {
+        property list<int> ids
+        query: "SELECT count(*) FROM pair WHERE a IN ({ids})"
+        returns: scalar int
+    }
+
+    HalvesIn {
+        property list<real> xs
+        query: "SELECT count(*) FROM pair WHERE a + 0.5 IN ({xs})"
+        returns: scalar int
+    }
+}

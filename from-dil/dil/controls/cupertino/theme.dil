@@ -1,0 +1,806 @@
+// Theme -- the Cupertino style: iOS's look (Apple's Human Interface Guidelines),
+// read by every control.
+//
+// Every style declares the same properties (see dil/controls/material/theme.dil
+// for what each one means to a control), so a screen that reads Theme compiles
+// under any style. What this style adds on top is UIKit's own vocabulary -- the
+// semantic colours (systemBlue, label, secondaryLabel, systemFill,
+// separator, systemGroupedBackground, ...) which its parts draw with.
+//
+// - `dark` follows Screen.darkMode -- the phone's dark appearance, Windows'
+//   app mode -- while `followSystemDark` is on, and the whole palette is the
+//   light or the dark variant of UIKit's colours.
+// - The tint (iOS's word for the accent) is systemBlue, #007AFF in the light
+//   appearance and #0A84FF in the dark. An app's own colour (Material.accent
+//   or Material.primary on its ApplicationWindow, or `tint` written here)
+//   wins, and stays the same in both appearances.
+// - Sizes are the HIG's: a 44 dp target for anything touched, 17 sp body text,
+//   10 to 14 dp corners. They are the same on every platform, so an app on a
+//   desktop draws at the size a phone would.
+//
+// The text is the platform's own face: San Francisco is not ours to bundle,
+// so a phone shows Roboto and Windows Segoe UI. There is no blur: the bars and
+// sheets are the solid colours the translucent ones settle to.
+
+native {
+#include "dil/render/dil_font.h"
+}
+
+// Toast.show()'s toasts (dil/runtime/dil_toast.h) in this style's toast*
+// knobs, as a ToastManager draws its own: asked at each toast frame, so a
+// dark/light flip shows at once.
+native {
+#include "dil/runtime/dil_toast.h"
+#ifndef DIL_PREVIEW_PANEL   // the preview's panel copy: no ui::Theme
+namespace {
+const bool dil_toast_look_ = dil::toast::set_look_source(+[](dil::toast::Look& l_) {
+    l_.fill    = ui::Theme::toastColor().u32();
+    l_.ink     = ui::Theme::toastTextColor().u32();
+    l_.text_dp = (float)ui::Theme::toastFontSize();
+    l_.radius  = (float)ui::Theme::toastRadius();
+    l_.min_h   = (float)ui::Theme::toastMinHeight();
+    l_.pad_h   = (float)ui::Theme::toastPaddingX();
+    l_.pad_v   = (float)ui::Theme::toastPaddingY();
+    l_.bottom  = (float)ui::Theme::toastMargin();
+});
+}
+#endif
+}
+
+// Pull to refresh's look (dil/runtime/dil_flick.h dil::pull): the pull* knobs,
+// asked at each use, so a dark/light flip shows at once.
+native {
+#include "dil/runtime/dil_flick.h"
+#ifndef DIL_PREVIEW_PANEL   // the preview's panel copy: no ui::Theme
+namespace {
+const bool dil_pull_look_ = dil::pull::set_look_source(+[](dil::pull::Look& l_) {
+    l_.mode      = (int)ui::Theme::pullMode();
+    l_.threshold = (float)ui::Theme::pullThreshold();
+    l_.max       = (float)ui::Theme::pullMax();
+    l_.size      = (float)ui::Theme::pullSize();
+    l_.stroke    = (float)ui::Theme::pullStroke();
+    l_.spinner   = (float)ui::Theme::pullSpinner();
+    l_.disc      = ui::Theme::pullDiscColor().u32();
+    l_.arc       = ui::Theme::pullArcColor().u32();
+});
+}
+#endif
+}
+
+// Menu.cascade's default and the menu delay (Theme.menuCascade,
+// Theme.menuShowDelay below).
+native {
+#include "dil/runtime/dil_popup.h"
+#include "dil/runtime/dil_screen.h"
+}
+
+global Theme {
+    // ---- set -----------------------------------------------------------------
+
+    property bool  dark: false
+    // Whether `dark` follows the system's dark mode while the app runs: the
+    // root ApplicationWindow writes Screen.darkMode into it at start and on
+    // every change. A screen that wants its own says followSystemDark = false.
+    property bool  followSystemDark: true
+
+    // How big a dp is on a Windows display, as a share of 1/96 in. No effect on
+    // Android or in the preview.
+    property real  desktopScale: 0.8
+
+    // iOS's accent: systemBlue, unless the app chose its own.
+    property color tint: customAccent ? accentColor
+                       : customPrimary ? primaryColor
+                       : dark ? "#0a84ff" : "#007aff"
+    property color accentLight: "#007aff"
+    property color accentDark:  "#0a84ff"
+    property color onAccentLight: "#ffffff"
+    property color onAccentDark:  "#ffffff"
+
+    // Material.primary and Material.accent, as an app's ApplicationWindow
+    // writes them (application_window.dil), with `customPrimary` and
+    // `customAccent` set.
+    property color primaryColor:  "#00000000"
+    property color accentColor:   "#00000000"
+    property bool  customPrimary: false
+    property bool  customAccent:  false
+
+    // ---- UIKit's semantic colours ---------------------------------------------
+    //
+    // Light then dark, from UIColor's system colours (iOS 17). The fills and
+    // separators are translucent there and here, so a control looks right on a
+    // grouped background and on a cell alike.
+
+    property color systemGreen:  dark ? "#30d158" : "#34c759"
+    property color systemRed:    dark ? "#ff453a" : "#ff3b30"
+    property color systemOrange: dark ? "#ff9f0a" : "#ff9500"
+
+    // systemGray .. systemGray6.
+    property color gray:   "#8e8e93"
+    property color gray2:  dark ? "#636366" : "#aeaeb2"
+    property color gray3:  dark ? "#48484a" : "#c7c7cc"
+    property color gray4:  dark ? "#3a3a3c" : "#d1d1d6"
+    property color gray5:  dark ? "#2c2c2e" : "#e5e5ea"
+    property color gray6:  dark ? "#1c1c1e" : "#f2f2f7"
+
+    // Backgrounds: systemBackground and systemGroupedBackground, and the cells
+    // that sit on the latter (secondarySystemGroupedBackground) and on those
+    // (tertiary).
+    property color background:         dark ? "#000000" : "#ffffff"
+    property color groupedBackground:  dark ? "#000000" : "#f2f2f7"
+    property color cellFill:           dark ? "#1c1c1e" : "#ffffff"
+    property color cellFillRaised:     dark ? "#2c2c2e" : "#f2f2f7"
+    // A navigation or tab bar's fill, and a menu's or a sheet's.
+    property color barFill:            dark ? "#1d1d1f" : "#f9f9f9"
+    property color sheetFill:          dark ? "#2c2c2e" : "#ffffff"
+    property color alertFill:          dark ? "#2c2c2e" : "#f4f4f4"
+
+    // label .. quaternaryLabel.
+    property color label:           dark ? "#ffffff" : "#000000"
+    property color labelSecondary:  dark ? "#ebebf599" : "#3c3c4399"
+    property color labelTertiary:   dark ? "#ebebf54d" : "#3c3c434d"
+    property color labelQuaternary: dark ? "#ebebf52e" : "#3c3c432e"
+    // The secondary label as an opaque colour over the grouped background, for
+    // where a translucent one will not do (Text.color is drawn as it is).
+    property color labelSecondaryOpaque: dark ? "#98989f" : "#8a8a8e"
+
+    // systemFill .. quaternarySystemFill: the well of a text field, an off
+    // switch's track, a slider's groove, a pressed row.
+    property color fillPrimary:    dark ? "#7878805c" : "#78788033"
+    property color fillSecondary:  dark ? "#78788051" : "#78788028"
+    property color fillTertiary:   dark ? "#7676803d" : "#7676801f"
+    property color fillQuaternary: dark ? "#7676802d" : "#74748014"
+
+    // separator (translucent, between rows) and opaqueSeparator.
+    property color separator:       dark ? "#54545899" : "#3c3c4349"
+    property color opaqueSeparator: dark ? "#38383a"   : "#c6c6c8"
+
+    // What a tinted (accent at 15%) button and a pressed one are made of.
+    property color tintedFill:      Dil.alpha(tint, dark ? 0.24 : 0.15)
+    property color tintedFillDisabled: fillQuaternary
+    // The row a finger is on.
+    property color rowPressed:      dark ? "#3a3a3c" : "#d1d1d6"
+    property color rowHover:        dark ? "#ffffff0f" : "#0000000a"
+
+    // The keyboard focus ring (a desktop's Tab): iOS has none, this is the
+    // tint at half strength.
+    property color focusStroke:     Dil.alpha(tint, 0.5)
+    property real  focusRingMargin: 2
+
+    // The corners: a control's, a grouped cell's, a sheet's.
+    property real  controlRadius:   10
+    property real  cardRadius:      10
+    property real  sheetRadius:     14
+
+    // ---- palette roles, Material 3 names -------------------------------------
+
+    property color primary:            tint
+    property color onPrimary:          "#ffffff"
+    property color primaryContainer:   tintedFill
+    property color onPrimaryContainer: tint
+    property color secondary:          labelSecondaryOpaque
+    property color onSecondary:        background
+    property color secondaryContainer: fillTertiary
+    property color onSecondaryContainer: label
+    property color tertiary:           tint
+    property color error:              systemRed
+    property color onError:            "#ffffff"
+    property color surface:            groupedBackground
+    property color onSurface:          label
+    property color surfaceVariant:     gray5
+    property color onSurfaceVariant:   labelSecondaryOpaque
+    property color surfaceContainerLow:     cellFill
+    property color surfaceContainer:        cellFill
+    property color surfaceContainerHigh:    sheetFill
+    property color surfaceContainerHighest: sheetFill
+    property color inverseSurface:     dark ? "#f2f2f7" : "#1c1c1e"
+    property color inverseOnSurface:   dark ? "#000000" : "#ffffff"
+    property color outline:            gray2
+    property color outlineVariant:     opaqueSeparator
+    property color scrim:              "#000000"
+    property color shadow:             "#000000"
+
+    // ---- palette roles, usual names ------------------------------------------
+
+    property color accent:          tint
+    property color onAccent:        onPrimary   // what is written on the accent
+    property color window:          groupedBackground
+    property color windowText:      label
+    property color base:            cellFill
+    property color alternateBase:   gray6
+    property color text:            label
+    property color button:          tintedFill
+    property color buttonText:      tint
+    property color brightText:      "#ffffff"
+    property color highlight:       tint
+    property color highlightedText: "#ffffff"
+    property color placeholderText: labelTertiary
+    property color toolTipBase:     sheetFill
+    property color toolTipText:     label
+    property color link:            tint
+    property color mid:             gray2
+    property color midlight:        opaqueSeparator
+
+    property color disabledText:      labelTertiary
+    property color disabledContainer: fillQuaternary
+
+    // Hover and press as a veil of the content colour. iOS dims the content
+    // rather than washing it, so the press is the stronger of the two.
+    property real hoveredOpacity: 0.06
+    property real focusedOpacity: 0
+    property real pressedOpacity: 0.14
+
+    // ---- palette roles, material names ----------------------------------
+
+    // The read-only Material palette -- `Material.foreground`,
+    // `Material.hintTextColor` and the rest compile to Theme's property of the
+    // same name -- laid on this style's roles, so a screen written for
+    // material2 compiles and matches under this style too. `background` is
+    // UIKit's, above.
+    property color foreground:                  onSurface
+    property color primaryTextColor:            onSurface
+    property color primaryHighlightedTextColor: onPrimary
+    property color secondaryTextColor:          onSurfaceVariant
+    property color hintTextColor:               placeholderText
+    property color textSelectionColor:          Dil.alpha(accent, 0.4)
+    property color dividerColor:                outlineVariant
+    property color frameColor:                  outline
+    property color iconColor:                   onSurfaceVariant
+    property color iconDisabledColor:           disabledText
+    property color dialogColor:                 surfaceContainerHigh
+    property color tooltipColor:                toolTipBase
+    property color toolTextColor:               toolBarTextColor
+    property color rippleColor:                 Dil.alpha(onSurface, pressedOpacity)
+    property color highlightedRippleColor:      Dil.alpha(accent, pressedOpacity)
+    property color listHighlightColor:          Dil.alpha(onSurface, 0.12)
+    property color backgroundDimColor:          Dil.alpha(scrim, 0.32)
+    property color dropShadowColor:             Dil.alpha(shadow, 0.25)
+    property color raisedButtonColor:           buttonColor
+    property color raisedButtonDisabledColor:   disabledContainer
+
+    // ---- sizes, in dp --------------------------------------------------------
+
+    property real spacing:       8
+    property real padding:       16
+    property real radius:        cardRadius      // cards, panes
+    property real smallRadius:   controlRadius   // text fields, menus
+    property real controlHeight: 44
+    property real touchTarget:   44
+
+    // A text size as this style measures it, the height of the line. With an
+    // app built with FONT_SIZES em every size is the em, and this
+    // gives the em that draws the style's face at the same glyphs, so the
+    // controls look as they always have (dil::font::style_px).
+    function textSize(px: real) -> real reads() native {
+        return dil::font::style_px((float)px) * (dil::platform::is_desktop() ? 1.1f : 1.0f);
+    }
+    // Text on a desktop a step larger than the ramp below (desktopTextScale):
+    // at desktopScale's 0.8 the iOS sizes read small on a Mac's screen
+    // (2026-12-03). textSize() applies it; an app sizing text of its own in
+    // px multiplies by it to stay in step.
+    property real desktopTextScale: platformDesktopInputs() ? 1.1 : 1.0
+
+    // ---- type, in sp ---------------------------------------------------------
+    //
+    // The text styles: Body 17, Callout 16, Subheadline 15, Footnote 13,
+    // Caption 12, Title 3 20, Title 1 28, Large Title 34.
+
+    // Every size here is the style's own ramp times 16/14 (one step up, as
+    // Fluent's), so the proportions between them are the style's.
+    property real fontSize:         textSize(17sp * 8 / 7)
+    property real smallFontSize:    textSize(13sp * 8 / 7)
+    property real largeFontSize:    textSize(20sp * 8 / 7)
+    // ComboBox, TextField, TextArea and an outlined SpinBox: the large size on
+    // a phone; on a desktop the body's, as a Mac draws its fields and pop-up
+    // buttons in the text's own size (larger, every field and drop-down stood
+    // out from the labels by them; 2026-12-03).
+    property real inputFontSize:    platformDesktopInputs() ? fontSize : largeFontSize
+    function platformDesktopInputs() -> bool reads() native { return dil::platform::is_desktop(); }
+    property real labelFontSize:    textSize(17sp * 8 / 7)
+    property real titleFontSize:    textSize(20sp * 8 / 7)
+    property real headlineFontSize: textSize(34sp * 8 / 7)
+
+    // ---- Button --------------------------------------------------------------
+    //
+    // A Button is UIKit's tinted one: the tint at 15% behind tint-coloured
+    // text. Highlighted is the filled button (tint, white text); flat is the
+    // plain one, text alone, dimmed while it is pressed.
+
+    property color buttonColor:                 tintedFill
+    property color buttonTextColor:             tint
+    property color highlightedButtonColor:      tint
+    property color highlightedButtonTextColor:  "#ffffff"
+    property color flatButtonColor:             "#00000000"
+    property color flatHighlightedButtonColor:     flatButtonColor
+    property color toolButtonHighlightedColor:     fillTertiary
+    property color flatHighlightedButtonTextColor: tint
+    // A checked flat Button or ToolButton -- a toolbar toggle (bold, mute) --
+    // shows it: UIKit's selected state: the tinted fill under the tint's label.
+    property color flatCheckedButtonColor:      tintedFill
+    property color flatCheckedButtonTextColor:  tint
+    property color flatButtonTextColor:         tint
+    property color checkedButtonColor:          tint
+    property color checkedButtonTextColor:      "#ffffff"
+    property color disabledButtonColor:         fillQuaternary
+    property color disabledButtonTextColor:     labelTertiary
+    // A checked button that is also highlighted (a highlighted toggle): its
+    // own fill, where the checked one is the highlighted one already, or the
+    // two looked the same on and off (review 2026-11-24d #11).
+    property color highlightedCheckedButtonColor: Dil.darker(highlightedButtonColor, 1.25)
+    // A checked button that is disabled: a faded trace of the checked fill
+    // (and, where that fill is the unchecked one, a faded checked label), so
+    // a toggle that is on but may not change now reads as on beside an off
+    // one (review 2026-11-24d #11).
+    property color checkedDisabledButtonColor:  Dil.alpha(checkedButtonColor, checkedButtonColor.a * 0.38)
+    property color checkedDisabledButtonTextColor: disabledButtonTextColor
+    property color buttonOutline:               "#00000000"
+    property real  buttonOutlineWidth:          0
+    property real  buttonRadius:                12
+    // Whether a Button rounds to a pill whatever its height (material2's
+    // FullScale, M3's filled button): the radius is half the background's
+    // height. Off, buttonRadius as it is.
+    property bool  buttonFullRound:             false
+    // A ToolButton's corners.
+    property real  toolButtonRadius:            smallRadius
+    property real  toolButtonMinHeight:         0       // hugs what it holds
+    property real  toolButtonMinWidth:          0
+    // A ToolButton's room round its label, across and down (material2: 6).
+    property real  toolButtonPadding:           padding
+    property real  toolButtonVerticalPadding:   buttonPadding
+    // An icon-only ToolButton's state as a disc in its middle, inset this
+    // share of its height (material2: 0.1464); 0 is the whole box.
+    property real  toolButtonRoundInset:        0
+    // Icon-to-label spacing of a ToolButton, RoundButton and TabButton
+    // (material2: 6; a Button keeps `spacing`).
+    property real  toolButtonSpacing:           spacing
+    // DelayButton: the progress runs across the button.
+    property real  delayButtonRadius:           buttonRadius
+    property real  delayBarHeight:              0
+    property real  delayButtonHPadding:         -1      // -1: a Button's own
+    property color delayTrackColor:             fillTertiary
+    property color delayBarColor:               tint
+    property real  buttonPadding:               8
+    property real  buttonHorizontalPadding:     20
+    property real  buttonFlatPadding:           12
+    property real  buttonIconPadding:           12
+    property real  buttonHeight:                44
+    property real  buttonInset:                 0
+    property real  roundButtonSize:             44
+    // A RoundButton's room round its label (material2's 12): one whose
+    // label or icon is wider than the circle grows into a pill.
+    property real  roundButtonPadding:          10
+    property real  buttonMinWidth:              44
+    property real  buttonFontSize:              labelFontSize
+    property int   buttonFontWeight:            0
+    property real  delegateFontSize:            fontSize
+    property int   delegateFontWeight:          0
+    // A CheckDelegate's and a SwipeDelegate's type: both read the ListView
+    // font (Material: 16 regular) where ItemDelegate reads ItemView's (14 medium).
+    property real  listFontSize:                delegateFontSize
+    property int   listFontWeight:              delegateFontWeight
+    property real  delegateSpacing:             16
+    // A list row's room at its ends (ItemDelegate, CheckDelegate,
+    // SwipeDelegate; material2 16).
+    property real  delegatePadding:             padding
+
+    // ---- CheckBox, RadioButton, Switch ---------------------------------------
+    //
+    // iOS has no check box: the convention is SF Symbols' checkmark.circle, a
+    // 22 dp circle, empty in a grey ring and filled with the tint and a white
+    // tick when on. A radio is the same circle with the tint's ring and dot.
+
+    property real  indicatorSize:        22
+    // The radio ring's box (material2 and M3: 20; the check box's 18).
+    property real  radioIndicatorSize:   indicatorSize
+    property real  indicatorStroke:      1.5
+    property real  indicatorRadius:      11
+    property real  indicatorSpacing:     12
+    // A CheckBox's or RadioButton's indicator this far in from the leading
+    // edge (centred in a touch target; material2 pads 8), and the room at
+    // the far end.
+    property real  indicatorPadding:     (touchTarget - indicatorSize) * 0.5
+    property real  indicatorEndPadding:  0
+    property color indicatorColor:       gray3
+    property color checkedIndicatorColor: tint
+    property color indicatorTickColor:   "#ffffff"
+    property color disabledIndicatorColor: fillPrimary
+
+    // UISwitch: 51 x 31, a 27 dp white thumb, the green of "on".
+    property real  switchWidth:          51
+    property real  switchHeight:         31
+    property real  switchPad:            0
+    property real  switchBareGap:        0
+    property real  switchMinHeight:      touchTarget
+    property real  switchThumbSize:      27
+    // The thumb while off (M3: 16, on it is switchThumbSize's 24).
+    property real  switchThumbOffSize:   switchThumbSize
+    property color switchTrackColor:     dark ? "#39393d" : "#e9e9ea"
+    property color switchTrackOnColor:   systemGreen
+    property color switchThumbColor:     "#ffffff"
+    property color switchThumbOnColor:   "#ffffff"
+    property color switchTrackOutline:   "#00000000"
+
+    // ---- Slider, Dial, SpinBox, ProgressBar, BusyIndicator -------------------
+
+    property real  trackThickness:       4
+    property real  handleSize:           28
+    property real  sliderLength:         touchTarget * 4
+    // How far in from either end a slider's handle travel begins (as
+    // Material's padding, 6).
+    property real  sliderPadding:        0
+    property color trackColor:           dark ? "#39393d" : "#e9e9ea"
+    property color trackActiveColor:     tint
+    property color handleColor:          "#ffffff"
+    property real  dialSize:             72
+    property real  dialStroke:           4
+    property real  progressHeight:       4
+    // A ProgressBar's track behind its fill (material2: the accent at 0.25).
+    property color progressTrackColor:   trackColor
+    property real  busySize:             28
+    property real  busyPad:              0
+    property real  busyStroke:           3
+    // What ProgressBar.wavy, BusyIndicator.wavy and LoadingIndicator read:
+    // a wave is the Material You style's; here the bar and ring stay plain.
+    property bool  progressWavy:         false
+    property real  progressAmplitude:    3
+    property real  progressWavelength:   40
+    property bool  busyWavy:             false
+    property color loadingColor:          trackActiveColor
+    property color loadingContainedColor: trackActiveColor
+    property color loadingContainerColor: progressTrackColor
+
+    // Skeleton: loading stand-ins. `skeletonAnimation`
+    // is "pulse", "shimmer" or "none"; the periods are one breath and one sweep.
+    property color  skeletonColor:          dark ? "#2c2c2e" : "#e5e5ea"
+    property color  skeletonHighlightColor: dark ? "#3a3a3c" : "#f2f2f7"
+    property string skeletonAnimation:      "pulse"
+    property real   skeletonRadius:         6
+    property real   skeletonLineHeight:     12
+    property real   skeletonLineSpacing:    8
+    property real   skeletonPulsePeriod:    1800
+    property real   skeletonShimmerPeriod:  1500
+
+    // NavigationBar / NavigationRail / NavigationSuite.
+    // navIndicatorStyle: "pill" behind the icon (Material 3), "line" (Fluent:
+    // under the item in a bar, at its start in a rail) or "none". Label
+    // visibility: "always", "selected" or "never".
+    property real   navBarHeight:              49
+    property color  navBarColor:               dark ? "#1c1c1ef0" : "#f9f9f9f0"
+    property color  navBarDivider:             dark ? "#ffffff26" : "#0000004d"
+    property real   navRailWidth:              80
+    property color  navRailColor:              dark ? "#1c1c1e" : "#f2f2f7"
+    property color  navRailDivider:            dark ? "#ffffff26" : "#0000004d"
+    property real   navItemIconSize:           24
+    property string navIndicatorStyle:         "none"
+    property real   navIndicatorWidth:         64
+    property real   navRailIndicatorWidth:     56
+    property real   navIndicatorHeight:        32
+    property real   navIndicatorRadius:        16
+    property color  navIndicatorColor:         "#00000000"
+    property color  navIconColor:              "#8e8e93"
+    property color  navIconSelectedColor:      accent
+    property color  navLabelColor:             "#8e8e93"
+    property color  navLabelSelectedColor:     accent
+    property real   navLabelFontSize:          10
+    property real   navLabelSelectedFontSize:  10
+    property int    navLabelWeight:            500
+    property int    navLabelSelectedWeight:    500
+    property real   navLabelGap:               2
+    property string navBarLabelVisibility:     "always"
+    property string navRailLabelVisibility:    "always"
+    property real   navRailItemHeight:         56
+    property real   navRailSpacing:            8
+    property real   navRailTopPadding:         16
+    property color  navBadgeColor:             dark ? "#ff453a" : "#ff3b30"
+    property color  navBadgeTextColor:         "#ffffff"
+    property real   navBadgeSize:              18
+    property real   navBadgeDotSize:           8
+    property real   navBadgeFontSize:          12
+    property real   navSuiteBreakpoint:        600
+
+    // LargeTopAppBar: the bar collapses from appBarLargeHeight
+    // (or appBarMediumHeight) to appBarCollapsedHeight as its list scrolls. The
+    // colour and divider move to their scrolled values once content is under it;
+    // appBarTitleCentered puts the small title in the middle (iOS), and
+    // appBarLargeTitleFades fades the big title as it goes (Material) rather than
+    // letting it slide under the bar (iOS).
+    property real   appBarCollapsedHeight:     44
+    property real   appBarMediumHeight:        96
+    property real   appBarLargeHeight:         96
+    property color  appBarColor:               window
+    property color  appBarScrolledColor:       dark ? "#1c1c1ef0" : "#f9f9f9f0"
+    property color  appBarDivider:             "#00000000"
+    property color  appBarScrolledDivider:     dark ? "#ffffff26" : "#0000004d"
+    property color  appBarTitleColor:          onSurface
+    property real   appBarSmallTitleSize:      17
+    property int    appBarSmallTitleWeight:    600
+    property real   appBarMediumTitleSize:     34
+    property real   appBarLargeTitleSize:      34
+    property int    appBarLargeTitleWeight:    700
+    property bool   appBarTitleCentered:       true
+    property bool   appBarLargeTitleFades:     false
+    property real   appBarSideMargin:          16
+    property real   appBarLargeTitleBottom:    8
+
+    // Pull to refresh: pullMode 0 is Material's (a disc
+    // comes down over the content, which stays), 1 iOS's (the content is pulled
+    // down and a spinner shows in the gap). Sizes in dp; the threshold is how far
+    // a pull must go to refresh. The runtime reads these through the look
+    // registered at the top of this file.
+    property int    pullMode:                  1
+    property real   pullThreshold:             64
+    property real   pullMax:                   160
+    property real   pullSize:                  40
+    property real   pullStroke:                2.5
+    property real   pullSpinner:               22
+    property color  pullDiscColor:             "#00000000"
+    property color  pullArcColor:              "#8e8e93"
+
+    // BottomSheet: its card, how wide it may get and how
+    // far below the top it stops when fully up; the drag handle and the strip it
+    // sits in at the top of the sheet.
+    property color  sheetColor:                dark ? "#1c1c1e" : "#ffffff"
+    property real   sheetElevation:            0
+    property real   sheetMaxWidth:             640
+    property real   sheetTopInset:             10
+    property real   sheetHandleWidth:          36
+    property real   sheetHandleHeight:         5
+    property color  sheetHandleColor:          dark ? "#5a5a5f" : "#c7c7cc"
+    property real   sheetHandleArea:           20
+    property real   sheetPadding:              16
+
+    // ---- Frame, GroupBox, Pane, Label ---------------------------------------
+    //
+    // A Pane or a Frame is a grouped cell: the cell fill, 10 dp corners and no
+    // rim.
+
+    property color paneColor:            cellFill
+    property color frameOutline:         "#00000000"
+    property real  frameOutlineWidth:    0
+    property real  framePadding:         16
+    // Between a GroupBox's title and its frame (material2: 6).
+    property real  groupBoxSpacing:      spacing * 0.5
+    property color labelColor:           label
+    property color titleColor:           labelSecondaryOpaque
+
+    // ---- icons ---------------------------------------------------------------
+
+    property real  iconSize:             22
+
+    // ---- Popup, Dialog, Drawer, Menu, ToolTip --------------------------------
+    //
+    // Menus and popovers: 14 dp corners, a wide soft shadow, no rim. An alert
+    // is 14 dp too, on its own fill.
+
+    property color popupColor:           sheetFill
+    property real  popupRadius:          sheetRadius
+    property real  popupPadding:         16
+    property real  popupMargin:          16
+    property real  scrimOpacity:         0.4
+    property real  dialogPadding:        20
+    property real  dialogTopPadding:     20
+    property real  dialogHeaderPadding:  20
+    property real  dialogHeaderGap:      4
+    property real  dialogFooterPadding:  8
+    property real  dialogFooterHeight:   56
+    property real  dialogRadius:         sheetRadius
+    property real  dialogTitleFontSize:  textSize(17sp * 8 / 7)
+    property bool  dialogModal:          true
+    property color dialogButtonColor:    tint
+    property real  menuWidth:            250
+    property bool  menuFixedWidth:       false
+    // Menu.cascade for every Menu that does not say: submenus open beside
+    // their row on a desktop, the menu staying up, and in place of their menu
+    // on a phone, as the default is. An app may set it once for every menu.
+    property bool  menuCascade:          platformMenuCascade()
+    property real  menuOverlap:          0       // Menu.overlap: dp over the menu it cascades from
+    // How long the pointer rests on a row before its submenu opens, or another
+    // row's closes, in ms: the system's (Windows' MenuShowDelay), else 400.
+    property int   menuShowDelay:        platformMenuShowDelay()
+    function platformMenuCascade() -> bool reads() native { return dil::platform::is_desktop(); }
+    function platformMenuShowDelay() -> int reads() native { return dil::menu_show_delay_ms(); }
+    // UITableView's hairline under every row (DelegateBackground): a phone's
+    // or a tablet's, as iOS draws it; none on a desktop, as macOS' menus and
+    // lists draw none. An app may set it either way.
+    property bool  rowSeparators:        platformRowSeparators()
+    function platformRowSeparators() -> bool reads() native { return dil::platform::is_mobile(); }
+    property color menuColor:            sheetFill
+    property real  menuRadius:           sheetRadius
+    property real  menuPadding:          6
+    // How close to the screen's edges a Menu may come (material2: 0).
+    property real  menuMargin:           popupMargin
+    property real  menuItemRadius:       8       // rows are inset, so their highlight is rounded
+    property real  menuSidePadding:      6
+    property real  menuFontSize:         fontSize
+    property real  menuItemPadding:      16
+    property real  menuItemHeight:       44
+    // A menu row's room above and below its label (material2's
+    // menuItemVerticalPadding, 12); here the row is left to menuItemHeight.
+    property real  menuItemVerticalPadding: delegateVerticalPadding
+    property bool  menuCheckLeading:     false   // the tick trails, as UIMenu draws it
+    property color drawerColor:          gray6
+    property real  drawerWidth:          320
+    property real  drawerPadding:        8
+    property real  drawerSpacing:        4
+    property real  drawerRadius:         0
+    // The strip along a Drawer's edge (and its open panel's inner edge) that
+    // takes a drag, in dp.
+    property real  drawerDragMargin:     20
+    property color toolTipColor:         dark ? "#48484a" : "#2c2c2e"
+    property color toolTipTextColor:     "#ffffff"
+    property real  toolTipRadius:        8
+    property real  toolTipPadding:       8
+    // How a Popup, Dialog, Menu and ComboBox list come and go (the enter
+    // and exit transitions), in ms, and the scale they open from: a plain fade, as iOS menus and alerts come and go.
+    // 0 is at once. A ToolTip fades by toolTipFadeDuration.
+    property real  popupEnterDuration:   200
+    property real  popupExitDuration:    150
+    property real  popupEnterScale:      1
+    property real  toolTipFadeDuration:  150
+    property real  toolTipDelay:         500
+    property real  toolTipTimeout:       5000
+    // Between the tip and the item it is about (it opens above it), the room
+    // at its ends, and the least it is tall (material2: 24, 16, 32).
+    property real  toolTipGap:           4
+    property real  toolTipHorizontalPadding: toolTipPadding
+    property real  toolTipMinHeight:     0
+    // The tip's type (material2: 14 medium; M3: body small).
+    property real  toolTipFontSize:      smallFontSize
+    property int   toolTipFontWeight:    0
+
+    // ---- ToastManager ---------------------------------------------------------
+    // a HUD-dark bubble, the tool tip's colours, the 44 pt touch row.
+    property color toastColor:           dark ? "#48484a" : "#2c2c2e"
+    property color toastTextColor:       "#ffffff"
+    property real  toastFontSize:        15
+    property real  toastRadius:          14
+    property real  toastMinHeight:       44
+    property real  toastPaddingX:        16
+    property real  toastPaddingY:        12
+    // How far above the bottom inset (navigation bar, keyboard) it floats.
+    property real  toastMargin:          24
+
+    // ---- ApplicationWindow, Page, ToolBar, TabBar, SwipeView, SplitView -----
+    //
+    // A page is the grouped background; the navigation bar and the tab bar are
+    // the bar fill, 44 and 49 dp tall in UIKit.
+
+    property color pageColor:            groupedBackground
+    property color toolBarColor:         barFill
+    property color toolBarTextColor:     tint
+    property real  toolBarHeight:        44
+    property real  toolBarPadding:       8
+    property color tabBarColor:          barFill
+    property real  tabHeight:            49
+    property color tabTextColor:         gray
+    property color tabSelectedTextColor: tint
+    property color tabIndicatorColor:    "#00000000"    // the selected tab is coloured, not underlined
+    property real  tabIndicatorHeight:   0
+    // Between a TabBar's tabs (material2: 1).
+    property real  tabSpacing:           0
+    // A TabButton's room at its ends (material2: 12).
+    property real  tabButtonPadding:     12
+    property real  pageIndicatorSize:    7
+    property real  pageIndicatorSpacing: 9
+    property color pageIndicatorColor:        gray3
+    property color pageIndicatorCurrentColor: labelSecondaryOpaque
+    // The dot under a finger, and the row's padding (material2: 6).
+    property color pageIndicatorPressedColor: Dil.alpha(pageIndicatorCurrentColor, 0.5)
+    property real  pageIndicatorPadding: pageIndicatorSpacing * 0.5
+    property real  splitHandleWidth:     8
+    property color splitHandleColor:     separator
+    property color splitHandleHoverColor:   gray2
+    property color splitHandlePressedColor: tint
+    // No grip on the handle (gripLength 0).
+    property color splitGripColor:            "#00000000"
+    property real  splitGripLength:           0
+    property real  splitGripThickness:        0
+    property real  splitGripPressedLength:    0
+    property real  splitGripPressedThickness: 0
+    property real  transitionDuration:   350     // a push slides in over 0.35 s
+
+    // ---- scroll bars ---------------------------------------------------------
+
+    property color scrollBarColor:        "#00000080"
+    property color scrollBarPressedColor: "#000000b3"
+    property color scrollBarTrackColor:   "#00000000"
+
+    // ---- defaults the style decides ------------------------------------------
+
+    // A UITextField keeps its placeholder inside the well.
+    property bool  textFieldFloatingLabel: false
+    property real  textFieldPaddingX:      12
+    property real  textFieldPaddingY:      10
+    property real  textFieldMinHeight:     44
+    property bool  spinBoxOutlined:        true
+    // The box a SpinBox's number and its -/+ are written on.
+    property color spinBoxColor:           buttonColor
+    // The corners of an outlined SpinBox's -/+ squares' state layer (2).
+    property real  spinBoxIndicatorRadius: controlRadius
+    // A Tumbler's row (material2: 40, five rows in 200) and its type.
+    property real  tumblerRowHeight:       touchTarget
+    property real  tumblerFontSize:        largeFontSize
+
+    property bool  comboBoxFillsWidth: true
+    property bool  comboTriangle:      false   // a chevron
+    // A selected row is a grey wash, not a tint.
+    property color delegateHighlight:     fillTertiary
+    property color delegateHighlightText: label
+    // The open list is a menu under the box, rows split by hairlines.
+    property bool  comboPopupOverBox:  false
+    property real  comboPopupElevation: 24
+    property color comboPopupColor:    sheetFill
+    property real  comboPopupRadius:   sheetRadius
+    property real  comboPopupPadding:  6
+    property real  comboRowInset:      6
+    property real  comboRowRadius:     8
+    property color comboRowHighlight:  rowPressed
+    // What is written on that fill: the current row's text.
+    property color comboRowHighlightText: onSecondaryContainer
+    property bool  comboRowsAccent:      false
+    // How the open list marks the current row: its fill stays on it (the
+    // pointer and the keys get the hover look), and / or a check at its start.
+    property bool  comboCurrentFill:   false
+    property bool  comboCurrentCheck:  true
+    property real  comboBoxMinWidth:   0
+    // How many rows the open list shows before it scrolls; 0 shows every row
+    // the screen has room for.
+    property real  comboPopupMaxRows:  5
+
+    // ---- elevation -----------------------------------------------------------
+    //
+    // How far a surface is raised, in dp of shadow. UIKit raises nothing but
+    // menus, popovers and alerts (PopupBackground throws it).
+
+    property real buttonElevation:     0
+    property real buttonDownElevation: 0
+    property real paneElevation:       0
+    property real toolBarElevation:    0
+    property real popupElevation:      24
+    property real dialogElevation:     40
+    property real menuElevation:       24
+    property real drawerElevation:     0
+
+    // A list row is 44 dp tall with its label centred: the target does it.
+    property real delegateVerticalPadding: 0
+    // ---- TimePicker ----------------------------------------------
+    //
+    // The dial, the hand and the mark at its end, the two boxes above it and
+    // the AM/PM toggles; the numbers' sizes.
+
+    property real  timePickerDialSize:           256
+    property color timePickerDialColor:          surfaceContainerHighest
+    property color timePickerHandColor:          primary
+    property color timePickerOnHandColor:        onPrimary
+    property color timePickerNumberColor:        onSurface
+    property color timePickerInnerNumberColor:   onSurfaceVariant
+    property color timePickerBoxColor:           surfaceContainerHighest
+    property color timePickerOnBoxColor:         onSurface
+    property color timePickerSelectedBoxColor:   primaryContainer
+    property color timePickerOnSelectedBoxColor: onPrimaryContainer
+    property color timePickerPeriodColor:        secondaryContainer
+    property color timePickerOnPeriodColor:      onSecondaryContainer
+    property real  timePickerBoxRadius:          12
+    property real  timePickerDisplayFontSize:    52
+    property real  timePickerNumberFontSize:     18
+
+    // DatePicker / DatePickerDialog (date_picker.dil): a day's square, the
+    // day's text, the large date over the dialog; `datePickerCircle` marks a
+    // day with a disc (else a rounded box `datePickerCellRadius` round).
+    property real  datePickerCellSize:          44
+    property real  datePickerFontSize:          17
+    property real  datePickerHeadlineFontSize:  28
+    property bool  datePickerCircle:            true
+    property real  datePickerCellRadius:        22
+    property color datePickerSelectedColor:     accent
+    property color datePickerOnSelectedColor:   onAccent
+    property color datePickerTodayColor:        accent
+    property color datePickerDayColor:          onSurface
+    property color datePickerOtherMonthColor:   Dil.alpha(onSurfaceVariant, 0.7)
+    property color datePickerDisabledColor:     Dil.alpha(onSurface, 0.38)
+    property color datePickerWeekdayColor:      onSurfaceVariant
+    property color datePickerHeaderColor:       onSurface
+    property color datePickerRangeColor:        Dil.alpha(accent, 0.16)
+    property color datePickerOnRangeColor:      onSurface
+    property color datePickerErrorColor:        error
+
+}

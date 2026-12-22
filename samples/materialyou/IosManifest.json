@@ -1,0 +1,9 @@
+{
+  "name": "Material You",
+  "id": "org.dil.materialyou",
+  "bundle_id": "org.dil.materialyou",
+  "description": "Material You",
+  "category": "public.app-category.utilities",
+  "copyright": "© Material You",
+  "devices": "both"
+}

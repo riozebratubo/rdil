@@ -1,0 +1,97 @@
+// Recipe 5: loading states. One enum says what the page is doing, derived
+// from the Request element's polled properties and the model's count; every
+// part of the screen reads that one value. Rows already shown stay up
+// (dimmed) while a refresh is in flight.
+
+import "globals.dil"
+import "common.dil"
+
+LoadingPage : Page {
+    id: page
+
+    property model<Todo> todos bind "(crate::app::todo_rows(cx))"
+    property int  userId: 1
+    property bool asked: false          // has anything been sent yet?
+    property string lastError: ""
+
+    readonly property LoadState state: todosReq.busy           ? LoadState.Loading
+                                     : !page.asked             ? LoadState.Idle
+                                     : page.lastError != ""    ? LoadState.Failed
+                                     : page.todos.count == 0   ? LoadState.Empty
+                                                               : LoadState.Ready
+
+    function load(user: int) {
+        page.userId = user
+        page.asked = true
+        page.lastError = ""
+        todosReq.send()                 // a second send() supersedes the first
+    }
+
+    Request {
+        id: todosReq
+        request: "todos"
+        userId: page.userId             // evaluated again by every send()
+        onFailed: { page.lastError = "{failure}: {message}" }
+    }
+
+    header: PageBar {
+        title: dTr("Loading states")
+        ToolButton {
+            text: dTr("Cancel")
+            visible: todosReq.busy
+            onClicked: { todosReq.cancel() }
+        }
+    }
+
+    Column {
+        id: tools
+        width: page.width
+        padding: 12
+        spacing: 8
+        Row {
+            spacing: 8
+            Button { text: dTr("User 1"); onClicked: { page.load(1) } }
+            Button { text: dTr("User 2"); onClicked: { page.load(2) } }
+            Button { text: dTr("Nobody"); onClicked: { page.load(99) } }
+        }
+        Label { text: "State: {page.state}" }
+        ProgressBar {
+            width: page.width - 24
+            visible: page.state == LoadState.Loading
+            indeterminate: todosReq.progress < 0
+            value: todosReq.progress < 0 ? 0 : todosReq.progress
+        }
+    }
+
+    ListView {
+        anchors.top: tools.bottom
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        model: page.todos
+        opacity: page.state == LoadState.Loading ? 0.5 : 1.0
+        delegate: CheckDelegate {
+            width: ListView.view.width
+            text: model.title
+            checked: model.completed
+            enabled: false
+        }
+    }
+
+    // One place says what an empty screen means.
+    Column {
+        anchors.centerIn: parent
+        spacing: 8
+        visible: page.state == LoadState.Idle || page.state == LoadState.Empty || page.state == LoadState.Failed
+        Label {
+            text: page.state == LoadState.Idle  ? dTr("Pick a user to load their todos")
+                : page.state == LoadState.Empty ? dTr("Nothing to do")
+                                                : "Could not load: {page.lastError}"
+        }
+        Button {
+            visible: page.state == LoadState.Failed
+            text: dTr("Try again")
+            onClicked: { page.load(page.userId) }
+        }
+    }
+}

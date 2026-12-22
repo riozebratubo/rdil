@@ -1,0 +1,42 @@
+// PathView: rows along a path with an attribute and onPath read in the delegate, the
+// current row and the offset changed from outside.
+Screen : VerticalLayout {
+    id: root
+    property real big: 1
+    spacing: 3
+
+    Text {
+        text: "{wheel.count} rows, current {wheel.currentIndex}"
+        onClicked: { wheel.incrementCurrentIndex() }
+    }
+    Text { text: "back"; onClicked: { wheel.decrementCurrentIndex() } }
+    Text { text: "five"; onClicked: { wheel.currentIndex = 5 } }
+    Text { text: "end"; onClicked: { wheel.positionViewAtIndex(7, PathView.Beginning) } }
+    Text { text: "grow {root.big}"; onClicked: { root.big += 1 } }
+
+    PathView {
+        id: wheel
+        height: 160
+        pathItemCount: 5
+        preferredHighlightBegin: 0.5
+        preferredHighlightEnd: 0.5
+        path: Path {
+            startX: 20
+            startY: 80
+            PathAttribute { name: "size"; value: 20 }
+            PathLine { x: 150; y: 40 }
+            PathAttribute { name: "size"; value: 30 + root.big }
+            PathLine { x: 280; y: 80 }
+            PathAttribute { name: "size"; value: 20 }
+        }
+        for i in 12 {
+            Rectangle {
+                width: PathView.size
+                height: 24
+                visible: PathView.onPath
+                color: PathView.isCurrentItem ? "#30d0a0" : "#404050"
+                Text { text: "{i}"; color: "#f0f0f0" }
+            }
+        }
+    }
+}

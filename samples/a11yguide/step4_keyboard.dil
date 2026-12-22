@@ -1,0 +1,161 @@
+// Step 4 of docs/ACCESSIBILITY.md -- the keyboard.
+//
+// The buttons and the bar are components now (player_button.dil,
+// volume_bar.dil), each in the tab chain with a focus ring and its own keys.
+// On top of that the screen adds:
+//
+//  - a FocusScope around the transport row, with Left/Right moving inside
+//    it (KeyNavigation), so Tab goes past the row in one press;
+//  - Return and Space on the queue rows;
+//  - Shortcuts that work wherever focus is: Ctrl+P play/pause, Ctrl+Left and
+//    Ctrl+Right previous/next, Ctrl+D favourite.
+//
+// Nothing here changes what a finger does.
+
+import "player_button.dil"
+import "volume_bar.dil"
+
+Step4Keyboard : FocusScope {
+    id: root
+
+    property bool  playing:   false
+    property bool  favourite: false
+    property real  volume:    0.6
+    property int   track:     0
+
+    property list<string> titles:  ["Blue in Green", "So What", "Flamenco Sketches"]
+    property list<string> artists: ["Miles Davis", "Miles Davis", "Miles Davis"]
+
+    function previous() { track = (track + 2) % 3 }
+    function next()     { track = (track + 1) % 3 }
+
+    width: fill
+    height: fill
+
+    Shortcut { sequence: "Ctrl+P";     onActivated: { root.playing = !root.playing } }
+    Shortcut { sequence: "Ctrl+Left";  onActivated: { root.previous() } }
+    Shortcut { sequence: "Ctrl+Right"; onActivated: { root.next() } }
+    Shortcut { sequence: "Ctrl+D";     onActivated: { root.favourite = !root.favourite } }
+
+    Rectangle {
+        anchors.fill: parent
+        color: "#ffffff"
+    }
+
+    Column {
+        width: fill
+        padding: 16
+        spacing: 12
+
+        Rectangle {
+            width: 120
+            height: 120
+            radius: 8
+            color: "#5b6ee1"
+            Accessible.ignored: true
+        }
+
+        Column {
+            spacing: 2
+            Accessible.role: Accessible.StaticText
+            Accessible.name: dTr("%1, by %2").arg(root.titles[root.track]).arg(root.artists[root.track])
+            Text { text: root.titles[root.track]; font.pixelSize: 16; color: "#222222" }
+            Text { text: root.artists[root.track]; font.pixelSize: 11; color: "#b0b0b0" }
+        }
+
+        // One stop for Tab: the scope remembers which of its buttons had
+        // focus, and Left/Right move between them.
+        FocusScope {
+            id: transport
+            width: row.width
+            height: row.height
+            activeFocusOnTab: true
+
+            Row {
+                id: row
+                spacing: 6
+
+                PlayerButton {
+                    id: prevButton
+                    iconSource: "icons/skip_prev.svg"
+                    label: dTr("Previous track")
+                    activeFocusOnTab: false
+                    KeyNavigation.right: playButton
+                    onActivated: { root.previous() }
+                }
+                PlayerButton {
+                    id: playButton
+                    focus: true                    // the scope's first choice
+                    iconSource: root.playing ? "icons/pause.svg" : "icons/play.svg"
+                    label: root.playing ? dTr("Pause") : dTr("Play")
+                    fill: "#5b6ee1"
+                    ink: "#ffffff"
+                    activeFocusOnTab: false
+                    KeyNavigation.left: prevButton
+                    KeyNavigation.right: nextButton
+                    onActivated: { root.playing = !root.playing }
+                }
+                PlayerButton {
+                    id: nextButton
+                    iconSource: "icons/skip_next.svg"
+                    label: dTr("Next track")
+                    activeFocusOnTab: false
+                    KeyNavigation.left: playButton
+                    KeyNavigation.right: favButton
+                    onActivated: { root.next() }
+                }
+                PlayerButton {
+                    id: favButton
+                    iconSource: root.favourite ? "icons/star_filled.svg" : "icons/star.svg"
+                    label: dTr("Favourite")
+                    checkable: true
+                    checked: root.favourite
+                    ink: root.favourite ? "#a06e00" : "#555555"
+                    activeFocusOnTab: false
+                    KeyNavigation.left: nextButton
+                    onActivated: { root.favourite = !root.favourite }
+                }
+            }
+        }
+
+        VolumeBar {
+            width: 200
+            value: root.volume
+            onMoved: { root.volume = level }
+        }
+
+        Text {
+            text: dTr("Up next")
+            font.pixelSize: 13
+            font.bold: true
+            color: "#222222"
+            Accessible.role: Accessible.Header
+            Accessible.name: text
+        }
+
+        for t[i] in root.titles {
+            Rectangle {
+                width: 280; height: 36
+                color: i == root.track ? "#f0f2ff" : "#ffffff"
+                border.width: activeFocus ? 2 : 0
+                border.color: "#1a56db"
+
+                activeFocusOnTab: true
+                Accessible.role: Accessible.Button
+                Accessible.name: dTr("%1, by %2").arg(t).arg(root.artists[i])
+                Accessible.description: i == root.track ? dTr("Track %1 of %2, now playing").arg(i + 1).arg(root.titles.length)
+                                                        : dTr("Track %1 of %2").arg(i + 1).arg(root.titles.length)
+                Keys.onReturnPressed: { root.track = i; root.playing = true }
+                Keys.onSpacePressed:  { root.track = i; root.playing = true }
+
+                Text {
+                    x: 8; anchors.verticalCenter: parent.verticalCenter
+                    text: t
+                    font.pixelSize: 12
+                    color: "#444444"
+                }
+                MouseArea { anchors.fill: parent; onClicked: { root.track = i; root.playing = true } }
+            }
+        }
+    }
+}

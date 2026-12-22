@@ -1,0 +1,89 @@
+// Settings: how the app looks and which language it speaks. The page owns its
+// own settings -- `persist` keeps them across restarts -- and the shell reads
+// them by the page's id, so nothing else has to carry them.
+
+import "globals.dil"
+
+SettingsPage : Page {
+    id: page
+
+    persist property int    themeMode: 0      // 0 follow the system, 1 light, 2 dark
+    persist property string languageTag: ""   // "" follow the system, "en", "pt_BR"
+
+    // The language is Rust's to set (rdil_text::i18n); the page only remembers it.
+    // Applied when the page is built -- at start, since the page is held -- and
+    // whenever it changes.
+    Component.onCompleted: { Tracker.setLanguage(page.languageTag) }
+    onLanguageTagChanged: { Tracker.setLanguage(page.languageTag) }
+
+    header: ToolBar {
+        ToolButton {
+            text: dTr("Back")
+            onClicked: { Nav.back() }
+        }
+        Label {
+            stretch: 1
+            text: dTr("Settings")
+            fontSize: Theme.titleFontSize
+        }
+    }
+
+    VerticalLayout {
+        anchors.fill: parent
+        padding: 16
+        spacing: 4
+
+        Label {
+            text: dTr("Theme")
+            fontSize: Theme.largeFontSize
+        }
+        // RadioButtons are exclusive with their siblings: each set of choices
+        // is a column of its own, or picking a language would uncheck the theme.
+        VerticalLayout {
+            width: fill
+            height: content
+            RadioButton {
+                text: dTr("Follow the system")
+                checked: page.themeMode == 0
+                onClicked: { page.themeMode = 0 }
+            }
+            RadioButton {
+                text: dTr("Light")
+                checked: page.themeMode == 1
+                onClicked: { page.themeMode = 1 }
+            }
+            RadioButton {
+                text: dTr("Dark")
+                checked: page.themeMode == 2
+                onClicked: { page.themeMode = 2 }
+            }
+        }
+
+        Label {
+            topPadding: 16
+            text: dTr("Language")
+            fontSize: Theme.largeFontSize
+        }
+        VerticalLayout {
+            width: fill
+            height: content
+            RadioButton {
+                text: dTr("Follow the system")
+                checked: page.languageTag == ""
+                onClicked: { page.languageTag = "" }
+            }
+            // A language's own name is not translated: it is how its speakers find it.
+            RadioButton {
+                text: "English"
+                checked: page.languageTag == "en"
+                onClicked: { page.languageTag = "en" }
+            }
+            RadioButton {
+                text: "Português (Brasil)"
+                checked: page.languageTag == "pt_BR"
+                onClicked: { page.languageTag = "pt_BR" }
+            }
+        }
+        Item { height: fill }
+    }
+}

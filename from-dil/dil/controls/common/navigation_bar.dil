@@ -1,0 +1,45 @@
+// NavigationBar -- Material's bottom navigation bar (iOS's tab bar, Fluent's
+// top-level navigation): three to five destinations along the bottom of the
+// screen, each an icon with a label, the current one marked.
+//
+//     ApplicationWindow {
+//         footer: NavigationBar {
+//             id: nav
+//             NavigationItem { icon.glyph: ""; text: "Home" }
+//             NavigationItem { icon.glyph: ""; text: "Mail"; badge: "3" }
+//             NavigationItem { icon.glyph: ""; text: "Profile" }
+//         }
+//         StackLayout {
+//             anchors.fill: parent
+//             currentIndex: nav.currentIndex
+//             ...
+//         }
+//     }
+//
+// `currentIndex` is the destination that is on: a tap moves it, and writing
+// it moves the mark. Every item gets the same width. `labelVisibility` is
+// "always", "selected" or "never" (the style's default). For a rail on a wide
+// screen see NavigationRail, and NavigationSuite for one that picks.
+
+import "navigation_bar_base.dil"
+
+NavigationBar : NavigationBarBase {
+    id: control
+    vertical: false
+
+    // ToolBar.position, as far as a bottom bar needs it: 1 is a
+    // window's or a page's footer, which dilc writes when it is given to
+    // `footer:` (as for a ToolBar). A footer in an edge-to-edge window
+    // reaches under the navigation bar and keeps its items above it.
+    property int position: 0
+    property real safeBottom: Screen.edgeToEdge && control.position == 1 ? Screen.safeBottom : 0
+    property real safeLeft:   Screen.edgeToEdge && control.position == 1 ? Screen.safeLeft : 0
+    property real safeRight:  Screen.edgeToEdge && control.position == 1 ? Screen.safeRight : 0
+    dil_padBottom: control.safeBottom
+    dil_padLeft: control.safeLeft
+    dil_padRight: control.safeRight
+
+    width: fill
+    height: content
+    implicitHeight: Theme.navBarHeight + control.safeBottom
+}

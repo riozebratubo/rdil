@@ -1,0 +1,4 @@
+// expect: unknown builtin 'Notification.post'
+Screen : Item {
+    function go() { Notification.post("a", "b") }
+}

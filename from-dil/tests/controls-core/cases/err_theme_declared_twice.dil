@@ -1,0 +1,8 @@
+// expect: 'Theme' is already declared
+// A screen that uses the shipped controls cannot declare a Theme of its own:
+// the controls read the style's.
+global Theme { property color accent: "#ff0000" }
+Screen : VerticalLayout {
+    id: root
+    Button { text: "x" }
+}

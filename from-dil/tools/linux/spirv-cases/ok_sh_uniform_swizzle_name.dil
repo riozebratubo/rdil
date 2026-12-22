@@ -1,0 +1,20 @@
+// expect: ok
+// SH-6: a shader's own uniforms named like swizzle letters (r, t): GL's #define
+// and the HLSL rename rewrote `c.r` / `.t`.
+Case : Item {
+    Rectangle {
+        width: 40; height: 40
+        ShaderEffect {
+            r: 0.5; t: 0.25
+            fragment {
+                uniform highp float r;
+                uniform highp float t;
+                void main()
+                {
+                    vec4 c = texture(source, dil_TexCoord0);
+                    fColor = vec4(c.r * r, c.g * t, c.b * dil_TexCoord0.t, c.a);
+                }
+            }
+        }
+    }
+}

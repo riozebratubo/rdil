@@ -1,0 +1,16 @@
+// Step 6 of docs/GRAPHICS.md: an element the app's C++ draws. dilc writes
+// ui::ChartViewBase from this declaration (storage, getters, setters that
+// repaint, the functions as pure virtuals); chartview.h derives ChartView from
+// it and overrides paint(). A native element is declared in a file of its own,
+// which screens import.
+//
+// Its properties are single values (int, real, bool, string, color, a native
+// type); a list goes in through a function, which may take one.
+
+native element ChartView : PaintedItem class "ChartView" header "chartview.h"
+{
+    property real maxValue: 40
+    property color lineColor: "#c9b8ff"
+    property int picked: -1
+    function setValues(values: list<real>)
+}

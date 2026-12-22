@@ -1,0 +1,34 @@
+// A group's create() from inside the repeated block whose view shows the DelegateModel:
+// that copy's view makes the row.
+Screen : VerticalLayout {
+    id: root
+    property list<int> rows: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+    property int made: 0
+    spacing: 3
+
+    DelegateModel {
+        id: dm
+        model: root.rows
+        delegate: Rectangle {
+            width: 100
+            height: 18
+            color: "#404050"
+            Text { text: "{index} {DelegateModel.inPersistedItems}"; color: "#f0f0f0" }
+        }
+    }
+
+    Text { text: "{root.made} {dm.persistedItems.count}" }
+
+    for i in 2 {
+        VerticalLayout {
+            Text {
+                text: "make {i}"
+                onClicked: {
+                    let item = dm.items.create(12 + i)
+                    root.made += 1
+                }
+            }
+            ListView { height: 40; cacheBuffer: 0; model: dm }
+        }
+    }
+}

@@ -1,0 +1,137 @@
+// TagChip, InputChip and TagCloud -- the components the guide
+// (docs/CUSTOM_CONTROLS_AND_STYLES.md) builds up in its first part.
+//
+// TagChip is a filter chip: a control of its own, based on AbstractButton so
+// it has every button's press, hover, focus, Space and Accessible.*, drawn
+// through AbstractButton's two slots. InputChip is a TagChip with a remove
+// button beside its label: two controls in one Item, because a press on the
+// remove button must not also toggle the chip. TagCloud lays a list of tags out
+// as chips and keeps the list in step with them.
+
+// A tag as the cloud holds it: its word and whether it is picked.
+struct Tag {
+    name: string
+    on: bool
+}
+
+TagChip : AbstractButton {
+    id: chip
+
+    // What a screen may set. Each defaults to the Theme, so the chip follows
+    // the style and the dark mode until a screen says otherwise.
+    property color tint: Theme.primary
+    property color tintInk: Theme.onPrimary
+    property color fill: Theme.surfaceContainerHigh
+    property color ink: chip.checked ? chip.tintInk : Theme.onSurface
+    property color rim: Theme.outline
+    // The style's own button shape: a pill where its buttons are pills
+    // (material, materialyou, material2), its button corner elsewhere
+    // (simple 8, fluent 4, cupertino 12) -- so a chip sits right beside
+    // the style's buttons without a line per style.
+    property real  cornerRadius: Theme.buttonFullRound ? height / 2 : Theme.buttonRadius
+    property bool  showCheck: true
+
+    checkable: true
+    padding: 12
+    verticalPadding: 6
+    font.pixelSize: Theme.labelFontSize
+    minHeight: 32
+    opacity: chip.enabled ? 1 : 0.38
+
+    background: Rectangle {
+        radius: chip.cornerRadius
+        color: chip.checked ? chip.tint : chip.fill
+        border.width: chip.visualFocus ? 2 : (chip.checked ? 0 : 1)
+        border.color: chip.visualFocus ? Theme.onSurface : chip.rim
+        Behavior on color { ColorAnimation { duration: 120 } }
+
+        // The state layer: a veil of the ink while pressed or hovered.
+        Rectangle {
+            anchors.fill: parent
+            radius: parent.radius
+            color: chip.down ? Dil.alpha(chip.ink, Theme.pressedOpacity)
+                 : chip.hovered ? Dil.alpha(chip.ink, Theme.hoveredOpacity)
+                 : "#00000000"
+        }
+    }
+    contentItem: Text {
+        text: chip.checked && chip.showCheck ? "✓ " + chip.text : chip.text
+        color: chip.ink
+        font.pixelSize: chip.font.pixelSize
+        horizontalAlignment: Text.AlignHCenter
+        verticalAlignment: Text.AlignVCenter
+    }
+}
+
+// A chip with a remove button. Composition, not inheritance: the remove
+// button is a second control, with its own tab stop and its own name for a
+// screen reader, laid over the chip's trailing end.
+InputChip : Item {
+    id: chip
+
+    property string text: ""
+    property bool   removable: true
+    property alias  checked: body.checked
+
+    signal toggled()
+    signal removed()
+
+    width: body.width
+    height: body.height
+
+    TagChip {
+        id: body
+        text: chip.text
+        showCheck: false
+        rightPadding: chip.removable ? 34 : 12
+        onToggled: { chip.toggled() }
+    }
+
+    AbstractButton {
+        id: close
+        visible: chip.removable
+        anchors.right: body.right
+        anchors.rightMargin: 4
+        anchors.verticalCenter: body.verticalCenter
+        width: 26
+        height: 26
+        Accessible.name: dTr("Remove %1").arg(chip.text)
+        onClicked: { chip.removed() }
+
+        background: Rectangle {
+            radius: 13
+            color: close.down ? Dil.alpha(body.ink, 0.24)
+                 : close.hovered || close.visualFocus ? Dil.alpha(body.ink, 0.12)
+                 : "#00000000"
+        }
+        contentItem: Text {
+            text: "×"
+            color: body.ink
+            font.pixelSize: 18
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+        }
+    }
+}
+
+// A list of tags as chips that wrap onto as many lines as they need. Picking a
+// chip writes the list back (`checked <=> t.on`), so whoever handed the cloud
+// its tags sees every pick without a signal.
+TagCloud : Flow {
+    id: cloud
+
+    property list<Tag> tags: []
+    readonly property int picked: cloud.countPicked()
+
+    function countPicked() -> int {
+        let n = 0
+        for t in cloud.tags { if t.on { n += 1 } }
+        return n
+    }
+
+    spacing: 8
+
+    for t[i] in cloud.tags {
+        TagChip { text: t.name; checked <=> t.on }
+    }
+}

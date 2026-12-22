@@ -1,0 +1,252 @@
+// samples/calculator: one key, and every effect a key can have.
+//
+//   squish   the key sinks under the finger and springs back past its size
+//            (a Behavior holding a SpringAnimation, on a property of its own)
+//   ripple   a glowing ring grows out of the point pressed and fades
+//            (a ParallelAnimation restarted on every press)
+//   wave     a press elsewhere reaches this key a little later the further
+//            away it is, and bumps it (PauseAnimation timed from a binding)
+//   enter    the scientific keys fly in one after another (a delay per key,
+//            then Easing.OutBack), and drop out together
+//   flip     a label that changes -- 2nd, DEG/RAD -- turns over edgewise
+//            (a Scale transform squeezed to nothing and opened again)
+//
+// Each effect is switched by a property the screen binds to its settings.
+
+CalcKey : Item {
+    id: key
+
+    // What it is.
+    property string label: ""
+    property int    kind: 0              // 0 digit, 1 operator, 2 function, 3 equals, 4 utility
+    property bool   lit: false           // 2nd held, an angle unit shown
+    property real   labelSize: 26
+
+    // How it moves.
+    property bool squishOn: true
+    property bool rippleOn: true
+    property bool waveOn: true
+    property bool lively: true           // false: reduced motion, the mode switch only fades
+    property bool shown: true
+    property int  order: 0               // place in the fly-in
+
+    // The wave: where the last press was, in the keypad's dp, and this key's
+    // own centre there. A new serial is a new press.
+    property int  waveSerial: 0
+    property real waveX: 0
+    property real waveY: 0
+    property real centerX: 0
+    property real centerY: 0
+    property real unit: 72               // a key's pitch: distance is counted in it
+
+    signal pressedAt()
+    signal tapped()
+    signal held()
+
+    // The animated state.
+    property real squish: area.pressed && squishOn ? 0.86 : 1
+    Behavior on squish { SpringAnimation { spring: 6; damping: 0.22; epsilon: 0.002 } }
+
+    property real enter: 1
+    property real bump: 0
+    property int  waveDelay: 0
+    property real rippleR: 0
+    property real rippleA: 0
+    property real rippleX: 0
+    property real rippleY: 0
+    property real flipK: 1
+    property string face: ""
+
+    readonly property color ink: kind == 3 ? "#ffffff"
+                               : kind == 1 ? "#5ff0ff"
+                               : kind == 2 ? (lit ? "#ffffff" : "#c9b8ff")
+                               : kind == 4 ? "#ff7ad9"
+                               : "#f4f6ff"
+    readonly property color glowColor: kind == 1 ? "#22e3ff"
+                                     : kind == 2 ? "#a78bff"
+                                     : kind == 4 ? "#ff3df2"
+                                     : kind == 3 ? "#ffffff"
+                                     : "#8fd8ff"
+    // The glow colour again as numbers, for the ripple's shader.
+    readonly property real glowR: kind == 1 ? 0.13 : kind == 2 ? 0.65 : kind == 4 ? 1.0 : kind == 3 ? 1.0 : 0.56
+    readonly property real glowG: kind == 1 ? 0.89 : kind == 2 ? 0.55 : kind == 4 ? 0.24 : kind == 3 ? 1.0 : 0.85
+    readonly property real glowB: kind == 1 ? 1.0 : kind == 2 ? 1.0 : kind == 4 ? 0.95 : kind == 3 ? 1.0 : 1.0
+    readonly property color fill: kind == 1 ? "#22e3ff1c"
+                                : kind == 2 ? (lit ? "#8b5cff88" : "#ffffff0a")
+                                : kind == 4 ? "#ff3df217"
+                                : "#ffffff12"
+    readonly property color edge: kind == 1 ? "#22e3ff50"
+                                : kind == 2 ? (lit ? "#c9b8ffaa" : "#ffffff16")
+                                : kind == 4 ? "#ff3df240"
+                                : "#ffffff22"
+
+    opacity: enter
+    visible: enter > 0.01
+    enabled: shown
+    scale: squish * (0.35 + 0.65 * enter) * (1 + 0.08 * bump)
+
+    Component.onCompleted: {
+        key.enter = key.shown ? 1 : 0
+        key.face = key.label
+    }
+
+    onShownChanged: {
+        if (key.shown) {
+            leave.stop()
+            if (key.lively) arrive.restart()
+            else fadeIn.restart()
+        } else {
+            arrive.stop()
+            fadeIn.stop()
+            leave.restart()
+        }
+    }
+
+    onLabelChanged: {
+        if (key.face == "" || key.face == key.label) {
+            key.face = key.label
+            return
+        }
+        if (key.lively) flip.restart()
+        else key.face = key.label
+    }
+
+    onWaveSerialChanged: {
+        if (!key.waveOn || !key.shown) return
+        const dx = key.centerX - key.waveX
+        const dy = key.centerY - key.waveY
+        const d = Math.sqrt(dx * dx + dy * dy) / key.unit
+        if (d < 0.5 || d > 3.2) return
+        key.waveDelay = Math.round(d * 55)
+        wave.restart()
+    }
+
+    SequentialAnimation {
+        id: arrive
+        PauseAnimation { duration: key.order * 24 }
+        NumberAnimation { target: key; property: "enter"; from: 0; to: 1; duration: 460; easing.type: Easing.OutBack; easing.overshoot: 2.2 }
+    }
+    NumberAnimation { id: fadeIn; target: key; property: "enter"; from: 0; to: 1; duration: 150 }
+    NumberAnimation { id: leave; target: key; property: "enter"; to: 0; duration: 170; easing.type: Easing.InQuad }
+
+    SequentialAnimation {
+        id: wave
+        PauseAnimation { duration: key.waveDelay }
+        NumberAnimation { target: key; property: "bump"; from: 0; to: 1; duration: 110; easing.type: Easing.OutQuad }
+        NumberAnimation { target: key; property: "bump"; to: 0; duration: 380; easing.type: Easing.OutElastic; easing.amplitude: 1.1; easing.period: 0.4 }
+    }
+
+    ParallelAnimation {
+        id: ripple
+        NumberAnimation { target: key; property: "rippleR"; from: 4; to: Math.max(key.width, key.height) * 1.15; duration: 520; easing.type: Easing.OutCubic }
+        NumberAnimation { target: key; property: "rippleA"; from: 0.85; to: 0; duration: 620; easing.type: Easing.InQuad }
+    }
+
+    SequentialAnimation {
+        id: flip
+        NumberAnimation { target: key; property: "flipK"; to: 0; duration: 90; easing.type: Easing.InQuad }
+        ScriptAction { script: { key.face = key.label } }
+        NumberAnimation { target: key; property: "flipK"; to: 1; duration: 220; easing.type: Easing.OutBack }
+    }
+
+    // The glow round the equals key, and the faint one under every key.
+    Rectangle {
+        id: body
+        anchors.fill: parent
+        radius: Math.min(width, height) * 0.32
+        color: key.fill
+        border.width: 1
+        borderColor: key.edge
+        layer.enabled: key.kind == 3
+        layer.effect: Layer.Shadow
+        layer.radius: 14
+        layer.offsetX: 0
+        layer.offsetY: 0
+        layer.color: "#ff3df2aa"
+        gradient: Gradient {
+            angle: 135
+            GradientStop { position: 0; color: key.kind == 3 ? "#ff3df2" : Dil.lighter(key.fill, 1.0) }
+            GradientStop { position: 1; color: key.kind == 3 ? "#7a4dff" : key.fill }
+        }
+    }
+
+    // A sheen across the top half: the glass.
+    Rectangle {
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.top: parent.top
+        anchors.margins: 1
+        height: parent.height * 0.5
+        radius: body.radius
+        gradient: Gradient {
+            GradientStop { position: 0; color: "#ffffff14" }
+            GradientStop { position: 1; color: "#ffffff00" }
+        }
+    }
+
+    // The ripple: a filled disc and a brighter ring, drawn by a shader over a
+    // rounded rectangle the key's own shape and multiplied by its alpha, so it
+    // is cut to the rounded corners exactly (a clip is a scissor rectangle,
+    // which cannot follow them). Only there while a ripple runs: an idle key
+    // has no layer.
+    Rectangle {
+        anchors.fill: parent
+        radius: body.radius
+        color: "#ffffff"
+        visible: key.rippleA > 0.003
+        ShaderEffect {
+            u0: key.rippleX / Math.max(key.width, 1)
+            u1: key.rippleY / Math.max(key.height, 1)
+            u2: key.rippleR / Math.max(key.height, 1)
+            u3: key.rippleA
+            u4: key.glowR
+            u5: key.glowG
+            u6: key.glowB
+            u7: key.width / Math.max(key.height, 1)
+            fragment {
+                void main()
+                {
+                    vec2 p = vec2(dil_TexCoord0.x * u7, dil_TexCoord0.y);
+                    float d = length(p - vec2(u0 * u7, u1));
+                    float disc = (1.0 - smoothstep(u2 - 0.02, u2, d)) * 0.28;
+                    float ring = 1.0 - smoothstep(0.0, 0.035, abs(d - u2));
+                    float a = clamp(disc + ring, 0.0, 1.0) * u3;
+                    vec4 s = texture(source, dil_TexCoord0);
+                    fColor = vec4(vec3(u4, u5, u6) * a, a) * s.a;
+                }
+            }
+        }
+    }
+
+    // The wave lights the edge as it passes.
+    Rectangle {
+        anchors.fill: parent
+        radius: body.radius
+        color: "transparent"
+        border.width: 1.5
+        borderColor: Dil.alpha(key.glowColor, 0.9 * key.bump)
+    }
+
+    Text {
+        id: caption
+        anchors.centerIn: parent
+        text: key.face
+        color: key.ink
+        font.pixelSize: key.labelSize
+        font.weight: key.kind == 0 ? 400 : 500
+        transform: Scale { xScale: key.flipK; origin.x: caption.width / 2 }
+    }
+
+    MouseArea {
+        id: area
+        anchors.fill: parent
+        onPressed: {
+            key.rippleX = x
+            key.rippleY = y
+            if (key.rippleOn) ripple.restart()
+            key.pressedAt()
+        }
+        onClicked: key.tapped()
+        onPressAndHold: key.held()
+    }
+}

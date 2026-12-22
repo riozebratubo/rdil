@@ -1,0 +1,14 @@
+{
+  "name": "Fluent",
+  "id": "org.dil.fluent",
+  "description": "Fluent",
+  "categories": "Utility;",
+  "min_size": [
+    320,
+    400
+  ],
+  "default_size": [
+    900,
+    860
+  ]
+}

@@ -1,0 +1,44 @@
+// TableView over a count with `columns`, TableView.onPooled and onReused, a VerticalHeader
+// following it, positioned from buttons.
+Screen : VerticalLayout {
+    id: root
+    property int pooled: 0
+    property int reused: 0
+    property int rows: 40
+    spacing: 3
+
+    Text { text: "p{root.pooled} r{root.reused} {table.rows}" }
+    Text { text: "end"; onClicked: { table.positionViewAtRow(root.rows - 1, TableView.AlignBottom) } }
+    Text { text: "top"; onClicked: { table.positionViewAtRow(0, TableView.AlignTop) } }
+    Text { text: "fewer"; onClicked: { root.rows -= 3 } }
+    Text { text: "more"; onClicked: { root.rows += 5 } }
+
+    Row {
+        VerticalHeaderView {
+            width: 30
+            height: 100
+            syncView: table
+            delegate: Rectangle {
+                implicitWidth: 30
+                implicitHeight: 20
+                color: "#705030"
+                Text { text: display; color: "#f0f0f0" }
+            }
+        }
+        TableView {
+            id: table
+            width: 200
+            height: 100
+            for i in root.rows {
+                Rectangle {
+                    implicitWidth: 70
+                    implicitHeight: 20
+                    color: row % 2 == 0 ? "#404050" : "#303040"
+                    TableView.onPooled: root.pooled += 1
+                    TableView.onReused: root.reused += 1
+                    Text { text: "{row}:{column}"; color: "#f0f0f0" }
+                }
+            }
+        }
+    }
+}

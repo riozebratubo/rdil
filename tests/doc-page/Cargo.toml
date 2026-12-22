@@ -1,0 +1,32 @@
+[package]
+name = "rdil-test-doc-page"
+description = "R14c: DocumentPage as an element (DIL's samples/docpage, made a test) over rdil-doc"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+build = "build.rs"
+
+[lib]
+path = "lib.rs"
+
+[dependencies]
+rdil-doc = { path = "../../crates/rdil-doc" }
+rdil-core = { path = "../../crates/rdil-core" }
+rdil-ui = { path = "../../crates/rdil-ui" }
+rdil-render = { path = "../../crates/rdil-render" }
+
+[build-dependencies]
+rdilc = { path = "../../rdilc" }
+
+[dev-dependencies]
+rdil-test = { path = "../../crates/rdil-test", features = ["screen"] }
+
+[[test]]
+name = "doc_page"
+path = "doc_page.rs"
+harness = false
+
+[lints]
+workspace = true

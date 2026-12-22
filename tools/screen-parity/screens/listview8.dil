@@ -1,0 +1,46 @@
+// ListView: delayRemove holding a removed row until a button lets it go, and a literal
+// currentIndex that a tap also writes.
+Screen : VerticalLayout {
+    id: root
+    property bool hold: true
+    property int removed: 0
+    property int taps: 0
+    spacing: 3
+
+    ListModel {
+        id: items
+        ListElement { name: "a" }
+        ListElement { name: "b" }
+        ListElement { name: "c" }
+        ListElement { name: "d" }
+    }
+
+    Text { text: "remove {list.count} {root.removed} {list.currentIndex}"; onClicked: { items.remove(1) } }
+    Text {
+        text: "append"
+        onClicked: {
+            root.taps += 1
+            items.append({ name: "n{root.taps}" })
+        }
+    }
+    Text { text: root.hold ? "let go" : "hold"; onClicked: { root.hold = !root.hold } }
+
+    ListView {
+        id: list
+        height: 130
+        currentIndex: 1
+        for it in items {
+            Rectangle {
+                width: 150
+                height: 22
+                color: ListView.isCurrentItem ? "#30d0a0" : "#404050"
+                onClicked: { list.currentIndex = 0 }
+                ListView.onRemove: {
+                    ListView.delayRemove = root.hold
+                    root.removed += 1
+                }
+                Text { text: it.name; color: "#f0f0f0" }
+            }
+        }
+    }
+}

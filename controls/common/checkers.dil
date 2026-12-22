@@ -1,0 +1,40 @@
+// Checkers -- the squares that show through a colour that is not solid: the
+// checkers.png (ColorDialog's alpha track and its swatch), tiled at 8 dp with
+// #e0e0e0 in the top-left square and white in the next.
+//
+// A fragment shader rather than a picture, so it costs no asset and stays sharp
+// at any density. It is as big as it is given; `radius` rounds its corners (half
+// the size: a circle, as a round swatch is).
+
+Checkers : Item {
+    id: root
+
+    property real radius: 0
+
+    readonly property real dil_r: Math.max(0, Math.min(root.radius, Math.min(root.width, root.height) * 0.5))
+
+    ShaderEffect {
+        u0: root.width / 8
+        u1: root.height / 8
+        u2: root.width
+        u3: root.height
+        u4: root.dil_r
+        // A pixel, in dp: the rounded edge is smoothed over one pixel, as
+        // every other shape's is. Over a dp it was 2-3 px of blur on a phone.
+        u5: 1.0 / Math.max(1.0, Screen.devicePixelRatio)
+        fragment {
+            void main()
+            {
+                vec2 cell = floor(dil_TexCoord0 * vec2(u0, u1));
+                float grey = mod(cell.x + cell.y, 2.0) < 0.5 ? 224.0 / 255.0 : 1.0;
+                // Inside the rounded rectangle, smoothed over a pixel (u5 dp)
+                // at its edge.
+                vec2 size = vec2(u2, u3);
+                vec2 q = abs(dil_TexCoord0 * size - size * 0.5) - (size * 0.5 - vec2(u4));
+                float d = length(max(q, vec2(0.0))) + min(max(q.x, q.y), 0.0) - u4;
+                float a = u4 > 0.0 ? clamp(0.5 - d / u5, 0.0, 1.0) : 1.0;
+                fColor = vec4(vec3(grey) * a, a);
+            }
+        }
+    }
+}

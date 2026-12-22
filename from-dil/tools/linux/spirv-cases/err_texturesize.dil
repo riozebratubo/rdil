@@ -1,0 +1,12 @@
+// expect: textureSize
+Case : Item {
+    Rectangle {
+        width: 40; height: 40
+        ShaderEffect {
+            u0: 0.5
+            fragment {
+                void main() { fColor = vec4(vec2(textureSize(source, 0)), 0.0, 1.0); }
+            }
+        }
+    }
+}

@@ -1,0 +1,12 @@
+// expect: ok
+// lacks: anim_set_fast\(
+// An Animator inside a Behavior moves the Behavior's property.
+AnimatorInBehavior : Item {
+    width: 200; height: 200
+    Rectangle {
+        id: r
+        width: 40; height: 40; color: "#336699"
+        Behavior on opacity { OpacityAnimator { duration: 200 } }
+        TapHandler { onTapped: r.opacity = r.opacity < 1 ? 1 : 0.4 }
+    }
+}

@@ -1,0 +1,394 @@
+--- converted/app.rs
++++ hand/app.rs
+@@ -86,12 +86,16 @@
+     let mut screen = s.me();
+     let mut r = rdil_net::Request::new(rdil_net::Method::Get, s.download_url());
+     r.download_to = crate::app::file_in_dir("download.bin");
+-    // C++:     r.on_progress = [screen](const dil::net::Progress& p) {
+-    // C++:         screen->set_dlProgress(p.fraction());
+-    // C++:         screen->set_dlKb((int)(p.received / 1024));
+-    // C++:         screen->set_dlTotalKb((int)(p.to_receive > 0 ? p.to_receive / 1024 : 0));
+-    // C++:     };
+-    rdil::todo_cxx!("fetch_app.h:144: a lambda where no callback is wanted");
++    // Called on the frame thread, at most once per frame drawn: the value is the latest
++    // rather than every step, so a fast connection cannot outrun the screen.
++    r.on_progress = Some(rdil_net::progress_handler(move |cx: &mut rdil_ui::Cx, p: &rdil_net::Progress| {
++        let p = p.clone();
++        screen.with(cx, move |screen| {
++            screen.set_dl_progress(p.fraction() as f64);
++            screen.set_dl_kb((p.received / 1024) as i32);
++            screen.set_dl_total_kb(if p.to_receive > 0 { (p.to_receive / 1024) as i32 } else { 0 });
++        });
++    }));
+     crate::app::STATE.with_borrow_mut(|state| state.download = { let dil_cb0 = move |cx: &mut rdil_ui::Cx, r2: &rdil_net::Response| {
+         let r2 = r2.clone();
+         screen.with(cx, move |screen| {
+@@ -113,24 +117,17 @@
+ 
+ /// C++: `app::make_upload_file` (dil2rdil)
+ #[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn make_upload_file(mut kb: i32) -> String {
+-    let mut path: String = crate::app::file_in_dir("upload.txt");
+-    // C++:     FILE*             f    = fopen(path.c_str(), "wb");
+-    rdil::todo_cxx!("fetch_app.h:178: a call to `fopen` (2 arguments)");
+-    // C++:     if (!f)
+-    // C++:         return std::string();
+-    rdil::todo_cxx!("fetch_app.h:179: the variable `app::make_upload_file::f`");
+-    {
+-        let mut i: i32 = 0;
+-        while i < (kb * 16) {
+-            // C++:         fprintf(f, "%04d DIL uploads this line to show a multipart body moving.\n", i);
+-            rdil::todo_cxx!("fetch_app.h:182: fprintf to a FILE");
+-            i += 1;
+-        }
+-    }
+-    // C++:     fclose(f);
+-    rdil::todo_cxx!("fetch_app.h:183: a call to `fclose` (1 arguments)");
+-    return path.clone();
++pub fn make_upload_file(kb: i32) -> String {
++    // The file the upload sends, made the first time it is needed.
++    let path = crate::app::file_in_dir("upload.txt");
++    let mut text = String::new();
++    for i in 0..kb * 16 {
++        text.push_str(&format!("{i:04} DIL uploads this line to show a multipart body moving.\n"));
++    }
++    if std::fs::write(&path, text).is_err() {
++        return String::new();
++    }
++    path
+ }
+ 
+ /// C++: `app::start_upload`, for Fetch (dil2rdil)
+@@ -151,12 +148,14 @@
+     body = ((body.field("from".to_string().as_str(), "DIL".to_string().as_str())).field("version".to_string().as_str(), "13".to_string().as_str())).file("report".to_string().as_str(), &path, "text/plain".to_string().as_str());
+     let mut r = rdil_net::Request::new(rdil_net::Method::Post, s.upload_url());
+     body.apply(&mut r);
+-    // C++:     r.on_progress = [screen](const dil::net::Progress& p) {
+-    // C++:         screen->set_upProgress(p.fraction());
+-    // C++:         screen->set_upKb((int)(p.sent / 1024));
+-    // C++:         screen->set_upTotalKb((int)(p.to_send > 0 ? p.to_send / 1024 : 0));
+-    // C++:     };
+-    rdil::todo_cxx!("fetch_app.h:214: a lambda where no callback is wanted");
++    r.on_progress = Some(rdil_net::progress_handler(move |cx: &mut rdil_ui::Cx, p: &rdil_net::Progress| {
++        let p = p.clone();
++        screen.with(cx, move |screen| {
++            screen.set_up_progress(p.fraction() as f64);
++            screen.set_up_kb((p.sent / 1024) as i32);
++            screen.set_up_total_kb(if p.to_send > 0 { (p.to_send / 1024) as i32 } else { 0 });
++        });
++    }));
+     let _ = { let dil_cb0 = move |cx: &mut rdil_ui::Cx, r2: &rdil_net::Response| {
+         let r2 = r2.clone();
+         screen.with(cx, move |screen| {
+@@ -296,12 +295,11 @@
+ /// C++: `app::now_us` (dil2rdil)
+ #[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+ pub fn now_us() -> i64 {
+-    // C++:     using clock = std::chrono::steady_clock;
+-    rdil::todo_cxx!("fetch_app.h:374: a declaration that is not a variable");
+-    // C++:     return (int64_t)std::chrono::duration_cast<std::chrono::microseconds>(
+-    // C++:                clock::now().time_since_epoch())
+-    // C++:         .count();
+-    rdil::todo_cxx!("fetch_app.h:375: std::chrono::duration_cast with 1 arguments");
++    // (a steady clock's microseconds, from the first time it is asked)
++    thread_local! {
++        static T0: std::time::Instant = std::time::Instant::now();
++    }
++    T0.with(|t0| t0.elapsed().as_micros() as i64)
+ }
+ 
+ /// C++: `app::json_begin`, for Fetch (dil2rdil)
+@@ -333,29 +331,24 @@
+                 return;
+             }
+             let mut started: i64 = crate::app::now_us();
+-            // C++:         dil::json::Error       err;
+-            rdil::todo_cxx!("fetch_app.h:413: rdil_json::Error made empty (no Default in rdil)");
+-            // C++:         const dil::json::Value doc = r.json(&err);
+-            rdil::todo_cxx!("fetch_app.h:414: more arguments than rdil's function takes (1 for 0)");
++            // The bridge: the body, parsed. It parses every time it is called, so a handler
++            // that wants the document twice keeps what it got.
++            let parsed = r.json();
+             screen.set_js_parse_us(((crate::app::now_us() - started)) as i32);
+-            // C++:         if (!err.ok())
+-            // C++:         {
+-            // C++:             // A body that is not JSON is a null value and a line and column,
+-            // C++:             // not something to catch.
+-            // C++:             screen->set_jsError(err.summary());
+-            // C++:             return;
+-            // C++:         }
+-            rdil::todo_cxx!("fetch_app.h:417: the variable `app::fetch_json::(lambda at ..\\dil\\samples\\fetch\\fetch_app.h:402:32)::operator()::err`");
+-            // C++:         const dil::json::Value& show = doc["slideshow"];
+-            rdil::todo_cxx!("fetch_app.h:425: the variable `app::fetch_json::(lambda at ..\\dil\\samples\\fetch\\fetch_app.h:402:32)::operator()::doc`");
+-            // C++:         screen->set_jsTitle(show["title"].to_string());
+-            rdil::todo_cxx!("fetch_app.h:426: the variable `app::fetch_json::(lambda at ..\\dil\\samples\\fetch\\fetch_app.h:402:32)::operator()::show`");
+-            // C++:         screen->set_jsAuthor(show["author"].to_string());
+-            rdil::todo_cxx!("fetch_app.h:427: the variable `app::fetch_json::(lambda at ..\\dil\\samples\\fetch\\fetch_app.h:402:32)::operator()::show`");
+-            // C++:         screen->set_jsDate(show["date"].to_string());
+-            rdil::todo_cxx!("fetch_app.h:428: the variable `app::fetch_json::(lambda at ..\\dil\\samples\\fetch\\fetch_app.h:402:32)::operator()::show`");
+-            // C++:         screen->set_jsCount(fill_slides(show));
+-            rdil::todo_cxx!("fetch_app.h:429: the variable `app::fetch_json::(lambda at ..\\dil\\samples\\fetch\\fetch_app.h:402:32)::operator()::show`");
++            let doc = match parsed {
++                Ok(doc) => doc,
++                // A body that is not JSON is a line and column, not something to catch.
++                Err(err) => {
++                    screen.set_js_error(err.summary());
++                    return;
++                }
++            };
++            let show = &doc["slideshow"];
++            screen.set_js_title(show["title"].to_string_or(""));
++            screen.set_js_author(show["author"].to_string_or(""));
++            screen.set_js_date(show["date"].to_string_or(""));
++            let n = crate::app::fill_slides(screen.cx(), show);
++            screen.set_js_count(n);
+         });
+     }; rdil_net::get(s.cx(), &dil_a1, dil_cb1) };
+ }
+@@ -365,37 +358,34 @@
+ pub fn post_json(s: &mut crate::fetch::FetchNative<'_>) {
+     crate::app::json_begin(s);
+     let mut body = rdil_json::object();
+-    // C++:     body["from"]    = "DIL";
+-    rdil::todo_cxx!("fetch_app.h:441: rdil_json::Value::new");
+-    // C++:     body["version"] = 13;
+-    rdil::todo_cxx!("fetch_app.h:442: rdil_json::Value::new");
+-    // C++:     body["pages"]   = 5;
+-    rdil::todo_cxx!("fetch_app.h:443: rdil_json::Value::new");
+-    // C++:     body["exact"]   = 9007199254740993LL;   // past what a double holds, and it survives
+-    rdil::todo_cxx!("fetch_app.h:444: rdil_json::Value::new");
+-    // C++:     body["ratio"]   = 0.1;
+-    rdil::todo_cxx!("fetch_app.h:445: rdil_json::Value::new");
+-    // C++:     body["tags"].push_back("json").push_back("net");
+-    rdil::todo_cxx!("fetch_app.h:446: rdil_json::Value::push_back (rdil has no such method)");
+-    let mut screen = s.me();
+-    // C++:     dil::net::post(s.jsonPostUrl(), body.dump(), "application/json",
+-    // C++:                    [screen](const dil::net::Response& r) {
+-    // C++:                        screen->set_jsBusy(false);
+-    // C++:                        screen->set_jsOutcome(r.summary());
+-    // C++:                        screen->set_jsBytes((int)r.size());
+-    // C++:                        if (!r.ok())
+-    // C++:                            return;
+-    // C++: 
+-    // C++:                        // httpbin parses what it was sent and hands it back
+-    // C++:                        // under "json", so what lands here went out as a Value,
+-    // C++:                        // across the network, and came back as one -- the big
+-    // C++:                        // id included, exactly as it was written.
+-    // C++:                        const int64_t          started = now_us();
+-    // C++:                        const dil::json::Value echo    = r.json();
+-    // C++:                        screen->set_jsParseUs((int)(now_us() - started));
+-    // C++:                        screen->set_jsEcho(echo["json"].dump(2));
+-    // C++:                    });
+-    rdil::todo_cxx!("fetch_app.h:450: a value of the C++ type `impl Into<Vec<u8>>`");
++    body.set("from", "DIL".into());
++    body.set("version", 13.into());
++    body.set("pages", 5.into());
++    body.set("exact", 9007199254740993i64.into()); // past what a double holds, and it survives
++    body.set("ratio", 0.1.into());
++    let tags = body.entry("tags");
++    tags.push("json".into());
++    tags.push("net".into());
++    let mut screen = s.me();
++    let url = s.json_post_url().to_string();
++    rdil_net::post(s.cx(), &url, body.dump(), "application/json", move |cx: &mut rdil_ui::Cx, r: &rdil_net::Response| {
++        let r = r.clone();
++        screen.with(cx, move |screen| {
++            screen.set_js_busy(false);
++            screen.set_js_outcome(r.summary());
++            screen.set_js_bytes(r.size() as i32);
++            if !r.ok() {
++                return;
++            }
++            // httpbin parses what it was sent and hands it back under "json", so what lands
++            // here went out as a Value, across the network, and came back as one -- the big
++            // id included, exactly as it was written.
++            let started = crate::app::now_us();
++            let echo = r.json().unwrap_or_default();
++            screen.set_js_parse_us((crate::app::now_us() - started) as i32);
++            screen.set_js_echo(echo["json"].dump_indented(2));
++        });
++    });
+ }
+ 
+ /// C++: `app::ms_since` (dil2rdil)
+@@ -439,15 +429,22 @@
+             let mut ms1: i32 = crate::app::ms_since(t0);
+             let mut one: String = format!("{}{}", first.summary().as_str(), (if first.from_cache { " from the cache" } else { " from the network" }));
+             let mut t1: i64 = crate::app::now_us();
+-            // C++:         dil::net::get(url, [screen, one, ms1, t1](const dil::net::Response& second) {
+-            // C++:             screen->set_mrBusy(false);
+-            // C++:             screen->set_mrOutcome("first: " + one + " in " + std::to_string(ms1) + " ms\nsecond: " +
+-            // C++:                                   second.summary() + (second.from_cache ? " from the cache" : " from the network") +
+-            // C++:                                   " in " + std::to_string(ms_since(t1)) + " ms\n" +
+-            // C++:                                   "stored: " + std::to_string(dil::net::cache::count()) + " answers, " +
+-            // C++:                                   std::to_string(dil::net::cache::size() / 1024) + " KB");
+-            // C++:         });
+-            rdil::todo_cxx!("fetch_app.h:507: a lambda holding the screen itself (keep `&self` in a variable first)");
++            let me = screen.me();
++            let url = url.clone();
++            rdil_net::get(screen.cx(), &url, move |cx: &mut rdil_ui::Cx, second: &rdil_net::Response| {
++                let second = second.clone();
++                me.with(cx, move |screen| {
++                    screen.set_mr_busy(false);
++                    screen.set_mr_outcome(format!(
++                        "first: {one} in {ms1} ms\nsecond: {}{} in {} ms\nstored: {} answers, {} KB",
++                        second.summary(),
++                        if second.from_cache { " from the cache" } else { " from the network" },
++                        crate::app::ms_since(t1),
++                        rdil_net::cache::count(),
++                        rdil_net::cache::size() / 1024
++                    ));
++                });
++            });
+         });
+     }
+     }; rdil_net::get(s.cx(), &url, dil_cb0) };
+@@ -468,31 +465,48 @@
+     s.set_mr_rows(0);
+     let mut screen = s.me();
+     let mut r = rdil_net::Request::new(rdil_net::Method::Get, s.stream_url());
+-    let mut count = std::rc::Rc::new(std::cell::RefCell::new(0));
+-    // C++:     auto rows = dil::json::stream_elements(r, "", [screen, count](dil::json::Value&& row) {
+-    // C++:         if (++*count % 250 == 0)
+-    // C++:         {
+-    // C++:             screen->set_mrRows(*count);
+-    // C++:             screen->set_mrLastRow(row["title"].to_string());
+-    // C++:         }
+-    // C++:         return true;
+-    // C++:     });
+-    rdil::todo_cxx!("fetch_app.h:537: dil::json::stream_elements (no rdil twin found)");
++    // The rows reach `each` with no context, so what the screen shows of them goes through
++    // shared numbers the request's progress (on the frame thread) puts on the screen.
++    let count = std::sync::Arc::new(std::sync::atomic::AtomicI32::new(0));
++    let last = std::sync::Arc::new(std::sync::Mutex::new(String::new()));
++    let rows = {
++        let (count, last) = (count.clone(), last.clone());
++        rdil_net::stream_elements(&mut r, "", move |row: rdil_json::Value| {
++            let n = count.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
++            if n % 250 == 0 {
++                *last.lock().unwrap_or_else(|p| p.into_inner()) = row["title"].to_string_or("");
++            }
++            true
++        }, rdil_json::Options::default())
++    };
++    {
++        let (count, last) = (count.clone(), last.clone());
++        r.on_progress = Some(rdil_net::progress_handler(move |cx: &mut rdil_ui::Cx, _: &rdil_net::Progress| {
++            let n = count.load(std::sync::atomic::Ordering::Relaxed);
++            let l = last.lock().unwrap_or_else(|p| p.into_inner()).clone();
++            screen.with(cx, move |screen| {
++                screen.set_mr_rows(n - n % 250);
++                if !l.is_empty() {
++                    screen.set_mr_last_row(l);
++                }
++            });
++        }));
++    }
+     let mut t0: i64 = crate::app::now_us();
+     let _ = { let dil_cb0 = {
+-        let count = count.clone();
++        let (count, rows) = (count.clone(), rows.clone());
+         move |cx: &mut rdil_ui::Cx, done: &rdil_net::Response| {
+         let done = done.clone();
+         screen.with(cx, move |screen| {
+             screen.set_mr_busy(false);
+-            screen.set_mr_rows((*count.borrow_mut()));
+-            // C++:         if (done.ok() && !rows->finish())
+-            // C++:         {
+-            // C++:             screen->set_mrOutcome("not JSON: " + rows->error().summary());
+-            // C++:             return;
+-            // C++:         }
+-            rdil::todo_cxx!("fetch_app.h:549: the variable `app::stream_rows::rows`");
+-            screen.set_mr_outcome(format!("{}, {} rows in {} ms, never more than one of them in memory", done.summary().as_str(), (((*count.borrow_mut())).to_string()).as_str(), crate::app::ms_since(t0).to_string().as_str()));
++            let n = count.load(std::sync::atomic::Ordering::Relaxed);
++            screen.set_mr_rows(n);
++            let mut st = rows.lock().unwrap_or_else(|p| p.into_inner());
++            if done.ok() && !st.finish() {
++                screen.set_mr_outcome(format!("not JSON: {}", st.error().summary()));
++                return;
++            }
++            screen.set_mr_outcome(format!("{}, {} rows in {} ms, never more than one of them in memory", done.summary(), n, crate::app::ms_since(t0)));
+         });
+     }
+     }; rdil_net::send(s.cx(), r.clone(), dil_cb0) };
+@@ -551,25 +565,21 @@
+ pub fn fill_slides(cx: &mut rdil_ui::Cx, slideshow: &rdil_json::Value) -> i32 {
+     let mut rows: Vec<crate::fetch::Slide> = Vec::new();
+     rows.reserve((slideshow["slides"]).size());
+-    // C++:     for (const dil::json::Value& s : slideshow["slides"])
+-    // C++:     {
+-    // C++:         ui::Slide row;
+-    // C++:         row.title = s["title"].to_string();
+-    // C++:         row.kind  = s["type"].to_string("-");
+-    // C++: 
+-    // C++:         // "items" is in some of httpbin's slides and not in others, which is
+-    // C++:         // the ordinary shape of an API: a member that is not there reads as
+-    // C++:         // nothing rather than as a mistake to check for.
+-    // C++:         for (const dil::json::Value& item : s["items"])
+-    // C++:         {
+-    // C++:             if (!row.detail.empty())
+-    // C++:                 row.detail += "  -  ";
+-    // C++:             row.detail += item.to_string();
+-    // C++:         }
+-    // C++: 
+-    // C++:         rows.push_back(std::move(row));
+-    // C++:     }
+-    rdil::todo_cxx!("fetch_json.cpp:40: a range-for over rdil_json::Value (no iter() in rdil)");
++    for s in slideshow["slides"].elements() {
++        let mut row = crate::fetch::Slide::default();
++        row.title = s["title"].to_string_or("");
++        row.kind = s["type"].to_string_or("-");
++        // "items" is in some of httpbin's slides and not in others, which is the ordinary
++        // shape of an API: a member that is not there reads as nothing rather than as a
++        // mistake to check for.
++        for item in s["items"].elements() {
++            if !row.detail.is_empty() {
++                row.detail.push_str("  -  ");
++            }
++            row.detail.push_str(&item.to_string_or(""));
++        }
++        rows.push(row);
++    }
+     let mut n: i32 = (rows.len()) as i32;
+     crate::app::deck(cx).assign(rows);
+     return n;
+--- converted/dil2rdil-report.md
++++ hand/dil2rdil-report.md
+@@ -1,6 +1,6 @@
+ # dil2rdil report: ../dil/samples/fetch
+ 
+-Converted to `build\dil2rdil\fetch`.
++Converted to `build/dil2rdil/fetch`.
+ 
+ | | count |
+ |---|---|
+--- converted/fetch.dil
++++ hand/fetch.dil
+@@ -28,13 +28,6 @@
+ // through `native { }` and `bind`, and the declarative layer over it is
+ // written on top of this API rather than inside DIL.
+ 
+-native {
+-// (dil2rdil: this block's C++ was)
+-// C++: #include "fetch_app.h"
+-// C++: #include "dil/net/dil_net.h"
+-
+-}
+-
+ // One slide of what the JSON page fetches. C++ fills these out of the array in
+ // the response -- see fetch_json.cpp -- and the page below repeats them.
+ struct Slide {
+@@ -200,9 +193,10 @@
+     function sendPost(url: string) native {
+         crate::app::begin(self);
+         let screen = self.me();
+-        // C++:         dil::net::post(url, app::post_body(), "application/json",
+-        // C++:                        [screen](const dil::net::Response& r) { app::arrived(*screen, r); });
+-        rdil::todo_cxx!("fetch.dil:193: a value of the C++ type `impl Into<Vec<u8>>`");
++        rdil_net::post(self.cx(), &url, crate::app::post_body(), "application/json", move |cx: &mut rdil_ui::Cx, r: &rdil_net::Response| {
++            let r = r.clone();
++            screen.with(cx, move |screen| crate::app::arrived(screen, &r));
++        });
+     }
+ 
+     function startDownload() native {

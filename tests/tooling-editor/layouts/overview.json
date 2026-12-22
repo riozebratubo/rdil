@@ -1,0 +1,21 @@
+{
+  "type": "Column",
+  "id": "overview",
+  "spacing": 12,
+  "children": [
+    { "type": "Text", "text": "Today, updated {@updated}", "font": { "pixelSize": 16 }, "color": "#808080" },
+    {
+      "type": "Grid",
+      "columns": 2,
+      "spacing": 10,
+      "children": [
+        { "type": "Rectangle", "id": "visitors", "width": 150, "height": 80, "radius": 8, "color": "@accent" },
+        { "type": "Rectangle", "id": "orders", "width": 150, "height": 80, "radius": 8, "color": "#e08a00" },
+        { "type": "Rectangle", "id": "revenue", "width": 150, "height": 80, "radius": 8, "color": "#2e9e5b" },
+        { "type": "Rectangle", "id": "uptime", "width": 150, "height": 80, "radius": 8, "color": "#8a4fd0" }
+      ]
+    },
+    { "type": "Rectangle", "width": "100%", "height": "8px", "radius": 4, "color": "@accent" },
+    { "type": "Text", "text": "The accent comes from the store; the bar above reads it too.", "color": "#808080", "wrapMode": "WordWrap", "width": "100%" }
+  ]
+}

@@ -1,0 +1,13 @@
+// aim: an alias of a property a state or an animation moves
+Card : Rectangle {
+    property alias o: box.opacity
+    property bool dim: false
+    width: 20
+    height: 20
+    Rectangle { id: box; width: 10; height: 10; Behavior on opacity { NumberAnimation { } } }
+}
+Screen : VerticalLayout {
+    id: root
+    Card { id: c }
+    Text { text: "{c.o}" }
+}

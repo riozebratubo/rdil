@@ -1,0 +1,49 @@
+// A StackView: pages pushed, popped, replaced and cleared, with the slide and with none,
+// the back key, and what each page hears as it comes up, goes down and leaves.
+Screen : VerticalLayout {
+    id: root
+    property int said: 0
+    property int go: 0
+    spacing: 4
+
+    onGoChanged: {
+        if go == 1 { stack.push(second) }
+        if go == 2 { stack.push(third) }
+        if go == 3 { stack.pop() }
+        if go == 4 { stack.replace(third) }
+        if go == 5 { stack.popToIndex(0) }
+        if go == 6 { stack.pushImmediate(second) }
+        if go == 7 { stack.clear() }
+    }
+
+    StackView {
+        id: stack
+        width: fill
+        height: 200
+        initialItem: first
+        Rectangle {
+            id: first
+            color: "#334455"
+            StackView.onActivated: { root.said += 1 }
+            StackView.onDeactivated: { root.said += 10 }
+            Button { text: "Second"; onClicked: { stack.push(second) } }
+        }
+        Rectangle {
+            id: second
+            color: "#445533"
+            StackView.onActivated: { root.said += 100 }
+            StackView.onRemoved: { root.said += 1000 }
+            HorizontalLayout {
+                Button { text: "Third"; onClicked: { stack.push(third) } }
+                Button { text: "Back"; onClicked: { stack.pop() } }
+            }
+        }
+        Rectangle {
+            id: third
+            color: "#553344"
+            StackView.onRemoved: { root.said += 10000 }
+            Button { text: "Home"; onClicked: { stack.popToIndex(0) } }
+        }
+    }
+    Label { text: "{stack.depth} {root.said}" }
+}

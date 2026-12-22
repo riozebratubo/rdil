@@ -1,0 +1,31 @@
+// A component of another file, created while running: called, read and written through its
+// handle, tapped (which queues a Dil.callLater there, as the screen queues one), and destroyed.
+import "lib/tally_card.dil"
+Screen : VerticalLayout {
+    id: root
+    property int total: 0
+    property list<Tally> all
+    spacing: 4
+    property int settled: 0
+    function settle() { settled += 1 }
+
+    Rectangle {
+        width: 60
+        height: 20
+        color: "#7a5af0"
+        onClicked: {
+            let made = Tally.create(board, { n: 1 })
+            made.bump()
+            Dil.callLater(settle)
+            made.n = made.n + 1
+            all.append(made)
+            total += made.n + made.xs.length
+            if all.length > 3 {
+                all[0].destroy()
+                all.removeAt(0)
+            }
+        }
+    }
+    Column { id: board; spacing: 2 }
+    Text { text: "{root.total} {board.count} {root.settled}" }
+}

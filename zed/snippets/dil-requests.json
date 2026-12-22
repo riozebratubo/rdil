@@ -1,0 +1,14 @@
+{
+  "service": {
+    "prefix": "service",
+    "body": ["Service {", "\tid: ${1:service}", "", "\tbase    \"${2:https://example.com/api/}\"", "\theader  string \"Accept\": \"application/json\"", "\ttimeout connect 20000 read 20000", "}"],
+    "description": "the block every call reuses"
+  },
+  "request": {
+    "prefix": "req",
+    "body": ["${1:Name} {", "\tid: ${2:name}", "\tuse request ${3:Service}", "\turl  \"${4:path}\"", "\tverb ${5:get}", "\tresult ${6:string}", "}"],
+    "description": "a request"
+  },
+  "param": { "prefix": "param", "body": "param ${1:raw} ${2:string} \"${3:Name}\"", "description": "a parameter" },
+  "body json": { "prefix": "bodyjson", "body": "body raw \"{${1:Body}}\" type \"application/json\"", "description": "JSON body" }
+}

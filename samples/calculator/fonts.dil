@@ -1,0 +1,9 @@
+// samples/calculator: one scale for every size of text in the app. `user`
+// is the Text size setting (0.8 to 1.5, persisted by the screen); `k` is what
+// every font size is multiplied by -- the app's own base, 20% over the sizes
+// written, times the setting.
+
+global Fonts {
+    property real user: 1
+    property real k: 1.2 * user
+}

@@ -1,0 +1,39 @@
+// expect: ok
+// A component of the app's own with slots, and a component as a slot's value.
+Badge : Rectangle {
+    property string label: ""
+    width: 30
+    height: 20
+    color: "#ff8800"
+    Text { text: label }
+}
+Card : Item {
+    id: card
+    slot header: top
+    slot footer: bottom
+    property real room: 8
+    width: 200
+    height: 120
+    StackLayout {
+        id: top
+        anchors.top: parent.top
+        width: parent.width
+        height: 40
+        Text { text: "default header" }
+    }
+    VerticalLayout {
+        id: bottom
+        anchors.bottom: parent.bottom
+        width: parent.width
+        Text { text: "default footer" }
+    }
+}
+Screen : VerticalLayout {
+    id: root
+    property int n: 3
+    Card {
+        header: Badge { label: "{n}" }
+        footer: Text { text: "mine"; font.pixelSize: 11 }
+    }
+    Card { }
+}

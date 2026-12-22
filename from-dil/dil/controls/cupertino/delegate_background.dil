@@ -1,0 +1,74 @@
+// DelegateBackground -- what a row of a list draws behind its label, in the
+// Cupertino style.
+//
+// A UITableView row: the row's own colour across it, and under a finger the
+// grey of a touched cell (systemGray4, its dark twin) -- gone the moment the
+// finger lifts. A highlighted (selected) row keeps a lighter wash. Rows are
+// split by a hairline separator running from 16 dp in from the left to the
+// right edge -- on iOS; on macOS none (Theme.rowSeparators). Keyboard focus
+// is the FocusRing, inside the row.
+
+import "focus_ring.dil"
+
+DelegateBackground : Item {
+    id: art
+
+    property color fill: "#00000000"
+    property color ink: "#000000"
+    property real  cornerRadius: 0
+    property color outline: "#00000000"
+    property real  outlineWidth: 0
+    property bool  flat: false
+    property bool  highlighted: false
+    // A combo box's current row (ItemDelegate.dil_current); only Fluent draws it.
+    property bool  current: false
+    property bool  pressed: false
+    property bool  hovered: false
+    property bool  focused: false
+    property bool  active: true
+    property real  pressX: 0
+    property real  pressY: 0
+
+    // A highlighted row's fill is the theme's highlight, the grey wash.
+    readonly property color wash: !art.active ? "#00000000"
+                                : art.pressed ? Theme.rowPressed
+                                : art.hovered ? Theme.rowHover
+                                : "#00000000"
+
+    Rectangle {
+        anchors.fill: parent
+        color: art.fill
+        radius: art.cornerRadius
+        border.width: art.outlineWidth
+        border.color: art.outline
+    }
+    Rectangle {
+        anchors.fill: parent
+        radius: art.cornerRadius
+        color: art.wash
+    }
+
+    // The hairline: half a dp of the separator colour along the bottom, inset
+    // from the leading edge -- the right-hand one right to left, as
+    // UITableView's is (review 2026-11-22d #3). On iOS only
+    // (Theme.rowSeparators): macOS' menus and lists draw none.
+    Rectangle {
+        visible: Theme.rowSeparators
+        x: art.LayoutMirroring.enabled ? 0 : 16
+        y: art.height - 0.5
+        width: Math.max(0, art.width - 16)
+        height: 0.5
+        color: Theme.separator
+    }
+
+    // Inside the row: the ring paints Theme.focusRingMargin past what it
+    // fills, and a row's holder, its neighbours and a ListView's clip all cut
+    // what lies outside it -- drawn round the row, Tab onto a delegate showed
+    // nothing (review 2026-11-24d #4). Inset so the 2 dp rim ends 2 dp in.
+    FocusRing {
+        anchors.fill: parent
+        anchors.margins: Theme.focusRingMargin + 2
+        shown: art.focused && art.active
+        cornerRadius: Math.max(0, art.cornerRadius - Theme.focusRingMargin - 2)
+    }
+}

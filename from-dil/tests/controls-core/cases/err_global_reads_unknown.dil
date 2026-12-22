@@ -1,0 +1,6 @@
+// expect: unknown name 'root'
+global A { property real x: root }
+Screen : VerticalLayout {
+    id: root
+    Rectangle { height: A.x }
+}

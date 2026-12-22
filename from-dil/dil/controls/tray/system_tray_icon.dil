@@ -1,0 +1,157 @@
+// SystemTrayIcon -- an icon in the desktop's system tray, with a tooltip, a menu,
+// clicks and messages, and the app's own window shown, hidden and closed-to-tray
+// from it: Dil.labs.platform's SystemTrayIcon near enough, over dil::tray
+// (dil/tray/dil_tray.h).
+//
+//     SystemTrayIcon {
+//         id: tray
+//         shown: true                                  // `visible` (Item's own `visible` is not the icon)
+//         tooltip: "an app: " + Srv.onlineCount + " connected"
+//         closeHidesWindow: true                       // the window's close button hides it, while the icon is up
+//         menu: [
+//             TrayMenuItem { id: "show", text: "Show" },
+//             TrayMenuItem { separator: true },
+//             TrayMenuItem { id: "quiet", text: "Quiet", checkable: true, checked: app.quiet },
+//             TrayMenuItem { id: "quit", text: "Exit" }
+//         ]
+//         onActivated: (reason) => { if reason == SystemTrayIcon.Trigger { tray.toggleWindow() } }
+//         onTriggered: (id) => { if id == "quit" { tray.quit() } else if id == "show" { tray.showWindow() } }
+//     }
+//
+// `icon` is "" for the app's own icon, or a PNG or JPEG file (a path or a
+// file:// URL). A menu item is in a submenu when its `parent` is another
+// item's id. A checkable item is not flipped by the tray: the app hears
+// `triggered` and binds `checked` to its own state, as above.
+//
+// Windows, Linux (a StatusNotifierItem: KDE, XFCE, Cinnamon, MATE, LXQt; GNOME
+// with the AppIndicator extension) and macOS; `available` is false elsewhere
+// and on a Linux desktop with no tray. It is a 0 by 0 element: written where
+// it belongs, it takes no room. One icon per app.
+//
+// Opt-in: dil_app(... SYSTEM_TRAY).
+
+native object TrayIconClient class "dil::TrayIconClient" header "dil/tray/dil_tray_object.h"
+{
+    readonly property bool available read getAvailable
+    readonly property bool windowShown read getWindowShown
+
+    function setVisible(on: bool)
+    function setIcon(source: string) -> bool
+    function setToolTip(text: string)
+    function setTitle(text: string)
+    function setMenu(ids: list<string>, texts: list<string>, flags: list<int>, parents: list<string>)
+    function showMessage(title: string, text: string, kind: int) -> bool
+    function showWindow()
+    function hideWindow()
+    function toggleWindow()
+    function setCloseHidesWindow(on: bool)
+    function quit()
+
+    signal activated(int reason)
+    signal triggered(string id)
+    signal messageClicked()
+}
+
+struct TrayMenuItem {
+    id: string
+    text: string
+    disabled: bool       // greyed out (a struct's fields start false)
+    checkable: bool
+    checked: bool
+    separator: bool
+    parent: string
+}
+
+SystemTrayIcon : Item {
+    id: control
+    width: 0
+    height: 0
+
+    // The activation reason.
+    enum ActivationReason {
+        Unknown = 0
+        Context = 1
+        DoubleClick = 2
+        Trigger = 3
+        MiddleClick = 4
+    }
+    // The message icon, for showMessage().
+    enum MessageIcon {
+        NoIcon = 0
+        Information = 1
+        Warning = 2
+        Critical = 3
+    }
+
+    property bool   shown: true            // `visible`: whether the icon is in the tray
+    property string icon: ""
+    property string tooltip: ""
+    property string title: ""
+    property list<TrayMenuItem> menu: []
+    // Only while the icon is in the tray (shown, and `available`): with none
+    // there to bring the window back, the close button closes the app.
+    property bool   closeHidesWindow: false
+    readonly property bool available: client.available
+    // The app's own window is up (read when asked: it is the desktop's).
+    readonly property bool windowShown: client.windowShown
+    // The icon file could not be read (the app's own icon is shown).
+    readonly property bool iconError: control.dil_iconError
+    property bool dil_iconError: false
+
+    callback activated(reason: int)
+    callback triggered(id: string)
+    callback messageClicked()
+
+    function showMessage(title: string, message: string, icon: int) -> bool {
+        // dil::tray's kinds: 0 information, 1 warning, 2 critical, 3 none --
+        // NoIcon shows no icon (it used to show information's).
+        let kind: int = icon == 2 ? 1 : icon == 3 ? 2 : icon == 0 ? 3 : 0
+        return client.showMessage(title, message, kind)
+    }
+    function show() { control.shown = true }
+    function hide() { control.shown = false }
+    function showWindow() { client.showWindow() }
+    function hideWindow() { client.hideWindow() }
+    function toggleWindow() { client.toggleWindow() }
+    // Ends the app, even when closing its window only hides it.
+    function quit() { client.quit() }
+
+    function dil_sendMenu() {
+        let ids: list<string> = []
+        let texts: list<string> = []
+        let flags: list<int> = []
+        let parents: list<string> = []
+        for m in control.menu {
+            ids.append(m.id)
+            texts.append(m.text)
+            flags.append((m.disabled ? 0 : 1) + (m.checkable ? 2 : 0) + (m.checked ? 4 : 0) + (m.separator ? 8 : 0))
+            parents.append(m.parent)
+        }
+        client.setMenu(ids, texts, flags, parents)
+    }
+    function dil_sendIcon() {
+        control.dil_iconError = !client.setIcon(control.icon)
+    }
+
+    TrayIconClient {
+        id: client
+        onActivated: { control.activated(reason) }
+        onTriggered: { control.triggered(id) }
+        onMessageClicked: { control.messageClicked() }
+    }
+
+    Component.onCompleted: {
+        control.dil_sendIcon()
+        client.setToolTip(control.tooltip)
+        client.setTitle(control.title)
+        control.dil_sendMenu()
+        client.setCloseHidesWindow(control.closeHidesWindow)
+        client.setVisible(control.shown)
+    }
+    onShownChanged: { client.setVisible(control.shown) }
+    onIconChanged: { control.dil_sendIcon() }
+    onTooltipChanged: { client.setToolTip(control.tooltip) }
+    onTitleChanged: { client.setTitle(control.title) }
+    onMenuChanged: { control.dil_sendMenu() }
+    onCloseHidesWindowChanged: { client.setCloseHidesWindow(control.closeHidesWindow) }
+}

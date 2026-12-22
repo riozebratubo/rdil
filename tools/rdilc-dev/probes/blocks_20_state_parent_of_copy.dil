@@ -1,0 +1,18 @@
+// aim: a state's parent of a copy
+Screen : Item {
+    id: root
+    property bool on: false
+    width: 100
+    height: 100
+    states: [
+        State {
+            name: "on"
+            when: root.on
+            ParentChange { target: cell; parent: other }
+        }
+    ]
+    Item { id: other }
+    for i in 0..1 {
+        Rectangle { id: cell; width: 10; height: 10 }
+    }
+}

@@ -1,0 +1,31 @@
+[package]
+name = "rdil-test-runtime-tips"
+description = "DIL's tests/runtime-tips: the attached ToolTip's shared hosts, one a window"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+build = "build.rs"
+
+[lib]
+path = "lib.rs"
+
+[dependencies]
+rdil-core = { path = "../../crates/rdil-core" }
+rdil-ui = { path = "../../crates/rdil-ui" }
+rdil-render = { path = "../../crates/rdil-render" }
+
+[build-dependencies]
+rdilc = { path = "../../rdilc" }
+
+[dev-dependencies]
+rdil-test = { path = "../../crates/rdil-test", features = ["screen"] }
+
+[[test]]
+name = "tips_test"
+path = "tips_test.rs"
+harness = false
+
+[lints]
+workspace = true

@@ -1,0 +1,6 @@
+// expect: names no component this app has
+// A page pushed by its file names a component dilc knows.
+Pages : Item {
+    StackView { id: stack; initialItem: home; Item { id: home } }
+    TapHandler { onTapped: { stack.push("Nowhere.dil", { tab: 1 }) } }
+}

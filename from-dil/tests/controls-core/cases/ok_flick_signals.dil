@@ -1,0 +1,33 @@
+// expect: ok
+// What a Flickable-based view says as it starts and stops moving, the margins
+// of a list, a dialog that says it is about to show, and the two properties a
+// handler and a validator take only to say what DIL does anyway.
+Moving : Item {
+    id: root
+    property int events: 0
+    ListView {
+        width: 200
+        height: 200
+        model: 5
+        topMargin: 4
+        bottomMargin: 8
+        leftMargin: 2
+        rightMargin: 2
+        delegate: Text { text: "row" }
+        onDragStarted: { root.events = root.events + 1 }
+        onDragEnded: { root.events = root.events + 1 }
+        onFlickStarted: { root.events = root.events + 1 }
+        onFlickEnded: { root.events = root.events + 1 }
+        onMovementStarted: { root.events = root.events + 1 }
+        onMovementEnded: { root.events = root.events + 1 }
+    }
+    DragHandler { target: null }
+    TextInput { validator: IntValidator { bottom: 0; top: 9; locale: "C" } }
+}
+
+Asking : Dialog {
+    id: dlg
+    property int shown: 0
+    onAboutToShow: { dlg.shown = dlg.shown + 1 }
+    onAboutToHide: { dlg.shown = dlg.shown - 1 }
+}

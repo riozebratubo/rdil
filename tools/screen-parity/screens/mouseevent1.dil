@@ -1,0 +1,35 @@
+// A function taking a MouseEvent changes the handler's own: `mouse.accepted = false` lets the
+// press through to the area below, from a component's function, an element's and a delegate's.
+Screen : Item {
+    id: root
+    property int below: 0
+    property int above: 0
+    property int rows: 0
+    function decide(mouse: MouseEvent) {
+        if (mouse.x < 150) { mouse.accepted = false } else { root.above += 10 }
+    }
+    function seen(m: MouseEvent) { if (!m.accepted) { root.rows += 1 } }
+
+    MouseArea { width: 300; height: 200; onPressed: root.below += 1 }
+    MouseArea {
+        id: over
+        width: 300
+        height: 120
+        function inner(ev: MouseEvent) { ev.accepted = ev.y > 30; root.above += 1 }
+        onPressed: (mouse) => { root.decide(mouse); if (mouse.accepted) { over.inner(mouse) } }
+    }
+    Column {
+        y: 130
+        Repeater {
+            model: 3
+            delegate: MouseArea {
+                width: 200
+                height: 24
+                function pick(ev: MouseEvent) { ev.accepted = ev.x > 40 }
+                onPressed: (mouse) => { pick(mouse); root.seen(mouse) }
+                Rectangle { width: 200; height: 20; color: "#404060" }
+            }
+        }
+    }
+    Text { y: 210; text: "{root.below} {root.above} {root.rows}" }
+}

@@ -1,0 +1,41 @@
+// `active` of an Instantiator over a list property and over a worked-out list: off, it has
+// no objects; on again, it makes them from the rows there are then.
+Screen : VerticalLayout {
+    id: root
+    property bool on: true
+    property list<int> xs: [1, 2]
+    property int n: 2
+    property int made: 0
+    property int rings: 0
+    spacing: 2
+    Instantiator {
+        model: root.xs
+        active: root.on
+        delegate: Timer { interval: modelData * 20; running: true; repeat: true; onTriggered: root.rings += 1 }
+        onObjectAdded: root.made += 1
+        onObjectRemoved: root.made -= 1
+    }
+    Instantiator {
+        model: [root.n, root.n + 1]
+        active: !root.on
+        delegate: Timer { interval: modelData * 30; running: true }
+        onObjectAdded: root.made += 100
+        onObjectRemoved: root.made -= 100
+    }
+    Rectangle {
+        width: 30
+        height: 10
+        color: "#7a5af0"
+        onClicked: { root.on = !root.on }
+    }
+    Rectangle {
+        width: 30
+        height: 10
+        color: "#d0a030"
+        onClicked: {
+            root.xs.append(3)
+            root.n += 1
+        }
+    }
+    Text { text: "{root.made} {root.rings}" }
+}

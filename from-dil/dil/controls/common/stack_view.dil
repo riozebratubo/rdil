@@ -1,0 +1,337 @@
+// StackView: pages on a stack, the top one shown, pushed
+// and popped with a slide.
+//
+//     StackView {
+//         id: stack
+//         initialItem: home
+//
+//         Page { id: home;   Button { text: "Open"; onClicked: { stack.push(detail) } } }
+//         Page { id: detail; Button { text: "Back"; onClicked: { stack.pop() } } }
+//     }
+//
+// Every page a screen can show is written inside it and named by its id:
+// `stack.push(detail)` takes the element itself -- an `element`, DIL's name
+// for one, worked out where the C++ is written -- so nothing is created by
+// name and nothing has to be found while running. A script pushes a Component or a
+// URL, which would need a registry of components by name.
+//
+// Only the pages on the stack are drawn, and only the two a transition is
+// between are drawn at once. Pushing slides the new page in from the trailing
+// edge over the one below -- the left-hand one in a right-to-left language,
+//  -- and popping slides it back out. `transition: "none"`
+// turns the slide off and swaps the pages instead, and a page that wants an
+// animation of its own reads `stack.slide`, which runs 0 to 1 through every
+// move -- DIL's answer to `pushEnter` and `pushExit`, which name
+// animations for the pages themselves.
+//
+// The back key pops it, after any popup that is open has had the key: a
+// screen with a StackView needs nothing written for that.
+
+native {
+#include "dil/runtime/dil_nav.h"
+#include "dil/runtime/dil_i18n.h"
+}
+
+StackView : Item {
+    id: control
+
+    default property alias content: pages.children
+
+    // The page it starts on. Left out, it is the first one written inside.
+    property element initialItem
+
+    // How far the move that is running has got, 0 to 1. A page may read it.
+    property real slide: 1
+
+    property string transition: "slide"
+    property real   transitionDuration: Theme.transitionDuration
+
+    // pushEnter, pushExit, popEnter and popExit, as dilc reads them: each
+    // `pushEnter: Transition { NumberAnimation { property: "opacity"; from: 0;
+    // to: 1; duration: 200 } }` becomes these five values for its role, and
+    // the page that moves runs that property. With none of the four written
+    // the move is the slide. `property` is "" for a role nobody wrote.
+    property string pushEnter.property: ""
+    property real   pushEnter.from:     0
+    property real   pushEnter.to:       1
+    property real   pushEnter.duration: 250
+    property int    pushEnter.easing:   0
+    property string pushExit.property:  ""
+    property real   pushExit.from:      1
+    property real   pushExit.to:        0
+    property real   pushExit.duration:  250
+    property int    pushExit.easing:    0
+    property string popEnter.property:  ""
+    property real   popEnter.from:      0
+    property real   popEnter.to:        1
+    property real   popEnter.duration:  250
+    property int    popEnter.easing:    0
+    property string popExit.property:   ""
+    property real   popExit.from:       1
+    property real   popExit.to:         0
+    property real   popExit.duration:   250
+    property int    popExit.easing:     0
+
+    // How long the running move takes when it is the stack's own transitions
+    // that are running, in ms; 0 for the slide.
+    property real customMs: 0
+
+    // How many pages are on the stack, as `depth` is; `empty` when
+    // there are none (after clear()), and `currentItem`, the top page, as
+    // null when empty.
+    property int depth: 0
+    readonly property bool empty: control.depth == 0
+    property int dil_moves: 0
+    readonly property element currentItem: control.dil_top()
+
+    readonly property bool busy: control.slide < 1
+
+    width: fill
+    height: fill
+
+    // The pages themselves. Each is given the whole box, whatever it says for
+    // itself, as StackView sizes its items; the box clips, so a page on
+    // its way in or out is cut off at the edge rather than drawn over what is
+    // beside the view.
+    Item {
+        id: pages
+        anchors.fill: parent
+        clip: true
+    }
+
+    // While a move runs, a press on either page is eaten, as StackView
+    // filters its children's presses while busy: a second tap on a row during
+    // the slide does not push again, nor a Back tapped while popping pop twice.
+    // A press that began before the move keeps its own grab, so its release
+    // still reaches what it pressed.
+    MouseArea {
+        anchors.fill: parent
+        enabled: control.busy
+        preventStealing: true
+    }
+    // ...and the wheel with it: a slider under the pointer on the page being
+    // covered stepped while it slid away (review 2026-11-17). Keys are kept
+    // from that page by the runtime (Item::keys_gate: only the top page).
+    Item {
+        anchors.fill: parent
+        enabled: control.busy
+        WheelHandler { orientation: Dil.Vertical }
+        WheelHandler { orientation: Dil.Horizontal }
+    }
+
+    NumberAnimation {
+        id: slideAnim
+        target: control
+        property: "slide"
+        from: 0
+        to: 1
+        duration: control.transitionDuration
+        easing.type: Easing.OutCubic
+    }
+
+    // The same run for the stack's own transitions, which each ease their own
+    // property: `slide` is time itself, 0 to 1 over the longest of them.
+    NumberAnimation {
+        id: customAnim
+        target: control
+        property: "slide"
+        from: 0
+        to: 1
+        duration: control.customMs
+        easing.type: Easing.Linear
+    }
+
+    // The box's size, watched: the pages are placed from it, so they are
+    // placed again whenever it changes.
+    property real boxWidth: pages.width
+    property real boxHeight: pages.height
+
+    onBoxWidthChanged:  { control.dil_place() }
+    onBoxHeightChanged: { control.dil_place() }
+    onSlideChanged:     { control.dil_place() }
+
+    // ---- what a screen calls -----------------------------------------------
+
+    function push(page: element) {
+        if dil_push(page) { started() }
+    }
+
+    function pop() {
+        if dil_pop() { started() }
+    }
+
+    function replace(page: element) {
+        if dil_replace(page) { started() }
+    }
+
+    // clear(): every page off, the first one too, at once.
+    function clear() {
+        if dil_clear() { settled() }
+    }
+
+    // popToIndex(index): back down to the page at `index`,
+    // bottom first, sliding the top one out; popToIndex(indexOf(page)) is
+    // pop(page).
+    function popToIndex(index: int) {
+        if dil_popTo(index) { started() }
+    }
+
+    // get(index): the page at `index`, bottom first, or null.
+    function get(index: int) -> element reads(depth, dil_moves) native {
+        return dil::stack_at(const_cast<void*>(static_cast<const void*>(&self)), index);
+    }
+
+    function dil_clear() -> bool native { return dil::stack_clear(&self); }
+    function dil_popTo(index: int) -> bool native { return dil::stack_pop_to(&self, index); }
+    function dil_top() -> element reads(depth, dil_moves) native { return dil::stack_top(const_cast<void*>(static_cast<const void*>(&self))); }
+
+    // push(item, {}, StackView.Immediate) and pop(StackView.Immediate):
+    // the same moves with no transition.
+    function pushImmediate(page: element) {
+        if dil_push(page) { settled() }
+    }
+
+    function popImmediate() {
+        if dil_pop() { settled() }
+    }
+
+    // insertItem(index, item): the page at `index`, bottom first
+    // (the top when past it), with no transition.
+    function insertItem(index: int, page: element) {
+        if dil_insert(index, page) { settled() }
+    }
+
+    function dil_insert(index: int, page: element) -> bool native {
+        return dil::stack_insert(&self, index, page);
+    }
+
+    // Where a page is on the stack, bottom first (the attached
+    // StackView.index), or -1 when it is not on it.
+    function indexOf(page: element) -> int native {
+        return dil::stack_index_of(&self, page);
+    }
+
+    // A page written inside another StackView may be pushed here: it leaves
+    // that stack and is shown in this one -- how an app moves its screens
+    // between a phone's one stack and the panes of a landscape split.
+
+    // What every move does once the stack has changed: the depth is what it is
+    // now, and the slide starts again -- or is simply over, when there is no
+    // transition to play.
+    function started() {
+        depth = dil_depth()
+        dil_moves += 1
+        customMs = transition == "none" ? 0 : dil_move_ms()
+        if customMs > 0 {
+            customAnim.restart()
+        } else if transition == "slide" && transitionDuration > 0 {
+            slideAnim.restart()
+        } else {
+            slide = 1
+            dil_place()
+        }
+    }
+
+    function settled() {
+        depth = dil_depth()
+        dil_moves += 1
+        customMs = 0
+        slide = 1
+        dil_place()
+    }
+
+    // Another view took one of this one's pages (see push): its depth and what
+    // it shows follow, at once. The runtime moves the count; this watches it.
+    property int dil_taken: 0
+    onDil_takenChanged: { control.settled() }
+
+    // What the back key does: pop, unless this is the only page left.
+    function backPressed() -> bool {
+        if depth > 1 {
+            pop()
+            return true
+        }
+        return false
+    }
+
+    // ---- the stack itself, kept in dil/runtime/dil_nav.h -------------------
+
+    function dil_push(page: element) -> bool native {
+        return dil::stack_push(&self, page);
+    }
+
+    function dil_pop() -> bool native {
+        return dil::stack_pop(&self);
+    }
+
+    function dil_replace(page: element) -> bool native {
+        return dil::stack_replace(&self, page);
+    }
+
+    function dil_depth() -> int native {
+        return dil::stack_depth(&self);
+    }
+
+    // What the four roles say, handed over; answers how long the move that is
+    // starting runs when they are in use, and 0 when the slide is.
+    function dil_move_ms() -> real native {
+        auto prop_ = [](const std::string& p_) {
+            return p_ == "opacity" ? 1 : p_ == "x" ? 2 : p_ == "y" ? 3 : p_ == "scale" ? 4
+                 : p_ == "rotation" ? 5 : 0;
+        };
+        dil::stack_move(&self, 0, prop_(self.pushEnter_property()), (float)self.pushEnter_from(),
+                        (float)self.pushEnter_to(), (float)self.pushEnter_duration(), self.pushEnter_easing());
+        dil::stack_move(&self, 1, prop_(self.pushExit_property()), (float)self.pushExit_from(),
+                        (float)self.pushExit_to(), (float)self.pushExit_duration(), self.pushExit_easing());
+        dil::stack_move(&self, 2, prop_(self.popEnter_property()), (float)self.popEnter_from(),
+                        (float)self.popEnter_to(), (float)self.popEnter_duration(), self.popEnter_easing());
+        dil::stack_move(&self, 3, prop_(self.popExit_property()), (float)self.popExit_from(),
+                        (float)self.popExit_to(), (float)self.popExit_duration(), self.popExit_easing());
+        return dil::stack_move_ms(&self);
+    }
+
+    function dil_place() native {
+        dil::stack_place(&self, pages, (float)self.slide(), (float)self.customMs(),
+                         self.root().mirrored());
+        // Each page's x, visible and size mode was just written directly;
+        // nothing declared here depends on that, so nothing else would tell
+        // the layout to look at the pages again once the slide animation --
+        // which forces one every frame while it runs -- has settled.
+        self.layout_dirty_ = true;
+    }
+
+    function dil_start() native {
+        dil::stack_init(&self, pages, self.initialItem());
+        // The slide in fast frames: the page moves by what it drew, without
+        // the screen being built again, until the frame that ends it.
+        dil::stack_fast_slide(&self, slideAnim, +[](void* p_) {
+            return (float)static_cast<decltype(&self)>(p_)->slide();
+        });
+        dil::stack_hook_changed(&self, +[](void* p_) {
+            auto* s_ = static_cast<decltype(&self)>(p_);
+            s_->set_dil_taken(s_->dil_taken() + 1);
+        });
+        // A stack that is not on screen -- itself or anything holding it
+        // hidden, as a page stack is under a full-window reader -- leaves
+        // the key alone: popping a page nobody can see would swallow the
+        // Back meant for whatever is covering it.
+        dil::stack_hook_back(&self, +[](void* p_, const dil::Ctx& c_) {
+            auto* s_ = static_cast<decltype(&self)>(p_);
+            for (const dil::Item* it_ = &s_->root(); it_; it_ = it_->parent)
+                if (!it_->visible)
+                    return false;
+            return s_->fn_backPressed(c_);
+        });
+    }
+
+    Component.onCompleted: {
+        control.dil_start()
+        control.dil_move_ms()
+        depth = control.dil_depth()
+        control.dil_place()
+    }
+
+    Component.onDestruction: native {
+        dil::stack_drop(&self);
+    }
+}

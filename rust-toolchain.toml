@@ -1,0 +1,20 @@
+# rdil's pinned toolchain (DECISIONS.md D5). Release builds rebuild std with
+# -Zbuild-std, which needs a nightly and rust-src. Moving the pin is a decision of
+# its own: re-run the size floor (tools/size-floor) and the suites, and note the
+# new date in DECISIONS.md D5.
+[toolchain]
+channel = "nightly-2026-12-01"
+profile = "minimal"
+components = ["rust-src", "clippy", "rustfmt", "miri"]
+targets = [
+    "x86_64-pc-windows-msvc",
+    "aarch64-linux-android",
+    "armv7-linux-androideabi",
+    "x86_64-unknown-linux-gnu",
+    "aarch64-unknown-linux-gnu",
+    "x86_64-apple-darwin",
+    "aarch64-apple-darwin",
+    "aarch64-apple-ios",
+    "aarch64-apple-ios-sim",
+    "x86_64-apple-ios",
+]

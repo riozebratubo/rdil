@@ -1,0 +1,34 @@
+// `native struct` (D52): `class` is the Rust path of the app's own struct, `header`
+// ignored. native_struct1.cxx.dil is dilc's twin.
+native {
+// dilc writes == for a native struct itself; Rust's class derives these
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Meta {
+    pub id: i32,
+    pub weight: i32,
+}
+}
+
+native struct Meta class "Meta" header "unused" {
+    id: int
+    weight: int
+}
+
+Screen : VerticalLayout {
+    id: root
+    property Meta m
+    spacing: 4
+
+    Rectangle {
+        width: 60
+        height: 20
+        color: "#7a5af0"
+        onClicked: native {
+            let mut m = self.m().clone();
+            m.id += 1;
+            m.weight += 10;
+            self.set_m(m);
+        }
+    }
+    Text { text: "{root.m.id} {root.m.weight} {root.m.id + root.m.weight}" }
+}

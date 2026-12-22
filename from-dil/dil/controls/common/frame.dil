@@ -1,0 +1,63 @@
+// Frame: a Pane with a rim around it.
+//
+//     Frame {
+//         ColumnLayout {
+//             Label { text: "Network" }
+//             Switch { text: "Wi-Fi" }
+//         }
+//     }
+//
+// What is written inside is placed as in a Pane: contentItem.
+
+Frame : ControlBase {
+    id: control
+
+    default property alias content: column.children
+
+    property color background: "#00000000"
+    property color outline: Theme.frameOutline
+    property real  outlineWidth: Theme.frameOutlineWidth
+    property real  cornerRadius: Theme.radius
+    // Paddings round the content, each side following its pair, and
+    // `spacing`: ControlBase's.
+    padding: Theme.framePadding
+    spacing: Theme.spacing
+
+    width: fill
+    height: content
+
+    slot background: backgroundHolder
+
+    StackLayout {
+        id: backgroundHolder
+        anchors.fill: parent
+        // Disabled, the frame keeps its look: what is inside shows
+        // that it is off.
+        Rectangle {
+            color: control.background
+            radius: control.cornerRadius
+            border.width: control.outlineWidth
+            border.color: control.outline
+        }
+    }
+
+    VerticalLayout {
+        width: fill
+        height: fill
+        leftPadding: control.leftPadding
+        rightPadding: control.rightPadding
+        topPadding: control.topPadding
+        bottomPadding: control.bottomPadding
+        clip: false
+        spacing: 0
+
+        // contentItem: a plain Item filling the padding. Its children
+        // say where they go -- x, y, anchors -- and one child alone sizes it.
+        Item {
+            id: column
+            width: fill
+            height: fill
+            Layout.fillHeight: true
+        }
+    }
+}

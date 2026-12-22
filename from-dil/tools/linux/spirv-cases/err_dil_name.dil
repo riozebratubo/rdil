@@ -1,0 +1,22 @@
+// expect: reserves for the helpers
+// dilc review pass 2 (2026-10-18): names in dilc's own dil_ namespace. The
+// HLSL prelude defines dil_mod/dil_tex/dil_shader_main and the MSL emitter
+// writes dil_ helpers of its own; a shared refusal in declare()/
+// parse_function() is cleaner than per-backend renames.
+Case : Item {
+    Rectangle {
+        width: 40; height: 40
+        ShaderEffect {
+            u0: 0.5
+            fragment {
+                highp float dil_mod(highp float x, highp float y) { return x + y; }
+                void main()
+                {
+                    lowp vec4 t = texture(source, dil_TexCoord0);
+                    highp float dil_tex = dil_mod(u0, 0.25);
+                    fColor = vec4(t.rgb * dil_tex, t.a);
+                }
+            }
+        }
+    }
+}

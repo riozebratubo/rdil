@@ -1,0 +1,38 @@
+// ListView: a delegate that reads its section and the ones around it.
+Screen : VerticalLayout {
+    id: root
+    property int taps: 0
+    spacing: 3
+
+    ListModel {
+        id: items
+        ListElement { name: "ant"; kind: "insect" }
+        ListElement { name: "bee"; kind: "insect" }
+        ListElement { name: "cat"; kind: "mammal" }
+        ListElement { name: "dog"; kind: "mammal" }
+        ListElement { name: "owl"; kind: "bird" }
+    }
+
+    Text {
+        text: "append {items.count}"
+        onClicked: {
+            root.taps += 1
+            items.append({ name: "n{root.taps}", kind: root.taps % 2 == 0 ? "bird" : "fish" })
+        }
+    }
+    Text { text: "remove"; onClicked: { items.remove(1) } }
+    Text { text: "rename"; onClicked: { items.setProperty(0, "kind", "bug{root.taps}") } }
+
+    ListView {
+        height: 120
+        section.property: "kind"
+        for it in items {
+            Rectangle {
+                width: 260
+                height: 20
+                color: ListView.section != ListView.previousSection ? "#705030" : "#404050"
+                Text { text: "{it.name} {ListView.previousSection}|{ListView.section}|{ListView.nextSection}"; color: "#f0f0f0" }
+            }
+        }
+    }
+}

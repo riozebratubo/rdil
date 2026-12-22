@@ -1,0 +1,15 @@
+{
+  "name": "Calculator",
+  "id": "calculator",
+  "publisher": "",
+  "description": "Calculator",
+  "icon": "icon-256.png",
+  "min_size": [
+    320,
+    400
+  ],
+  "default_size": [
+    480,
+    760
+  ]
+}

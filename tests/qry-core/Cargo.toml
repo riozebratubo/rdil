@@ -1,0 +1,52 @@
+[package]
+name = "rdil-test-qry-core"
+description = "DIL's tests/qry-core: the .qry layer, rdilc's Rust output and rdil-sql's runtime that reads it"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+build = "build.rs"
+
+[lib]
+path = "lib.rs"
+
+[dependencies]
+rdil-sql = { path = "../../crates/rdil-sql" }
+rdil-ui = { path = "../../crates/rdil-ui" }
+rdil-core = { path = "../../crates/rdil-core" }
+
+[build-dependencies]
+rdilc = { path = "../../rdilc" }
+
+[dev-dependencies]
+rdil-test = { path = "../../crates/rdil-test" }
+
+[[test]]
+name = "qry_unit"
+path = "qry_unit.rs"
+harness = false
+
+
+[[test]]
+name = "qry_map"
+path = "qry_map.rs"
+harness = false
+
+[[test]]
+name = "qry_gen"
+path = "qry_gen.rs"
+harness = false
+
+[[test]]
+name = "qry_g2"
+path = "qry_g2.rs"
+harness = false
+
+[[test]]
+name = "qry_async"
+path = "qry_async.rs"
+harness = false
+
+[lints]
+workspace = true

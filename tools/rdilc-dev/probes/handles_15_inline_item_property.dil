@@ -1,0 +1,8 @@
+// aim: reading what an inline Component did not declare, through a handle
+Screen : VerticalLayout {
+    id: root
+    property real seen: 0
+    Column { id: board }
+    Component { id: made; Rectangle { width: 10; height: 10 } }
+    Text { text: "x"; onClicked: { let c = made.createObject(board); root.seen = c.width } }
+}

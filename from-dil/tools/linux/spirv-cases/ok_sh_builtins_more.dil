@@ -1,0 +1,32 @@
+// expect: ok
+// Improvement: fwidth, floatBitsToInt/Uint, intBitsToFloat, uintBitsToFloat,
+// roundEven, modf (into a local, a swizzle, a global), asinh/acosh/atanh, normalize(float).
+Case : Item {
+    Rectangle {
+        width: 40; height: 40
+        ShaderEffect {
+            u0: 0.5; u1: 0.5; u2: 0.5
+            fragment {
+                float whole = 0.0;
+                void main()
+                {
+                    float d = length(dil_TexCoord0 - vec2(0.5)) - u0;
+                    float aa = fwidth(d);
+                    int bits = floatBitsToInt(u0);
+                    uvec2 ub = floatBitsToUint(dil_TexCoord0);
+                    float back = intBitsToFloat(bits) + uintBitsToFloat(ub.x);
+                    float r = roundEven(u1 * 4.0);
+                    float ip;
+                    float fr = modf(u0 * 3.0, ip);
+                    vec4 v = vec4(0.0);
+                    v.y = modf(u1 * 5.0, v.x);
+                    float g = modf(u2 * 7.0, whole);
+                    vec3 h = asinh(vec3(u0)) + acosh(vec3(1.0 + u1)) + atanh(vec3(u2 * 0.5));
+                    float n = normalize(d);
+                    fColor = vec4(smoothstep(-aa, aa, d) + back * 0.0 + r * 0.0, fr + ip * 0.0 + v.x * 0.0 + v.y,
+                                  g + whole * 0.0, h.x * 0.1 + n * 0.0);
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,77 @@
+// Label: a Text that takes its colour and size from the Theme.
+//
+//     Label { text: "Volume" }
+//     Label { text: "Danger"; color: Theme.error; fontSize: Theme.titleFontSize }
+//
+// Everything a Text takes, with the theme's defaults: what a screen would
+// otherwise write on every label it has. `wrapMode`, `elide` and the
+// alignments are strings here, holding the name a Text is given after the dot.
+
+Label : ControlBase {
+    id: control
+
+    property alias text: t.text
+    property alias maximumLineCount: t.maximumLineCount
+    property alias hyphenation: t.hyphenation
+    property alias hyphenationLanguage: t.hyphenationLanguage
+    property alias lineHeight: t.lineHeight
+    property alias font.family: t.font.family
+    property alias font.weight: t.font.weight
+    property alias font.italic: t.font.italic
+    property alias font.bold: t.font.bold
+    property alias font.strikeout: t.font.strikeout
+    property alias font.underline: t.font.underline
+
+    // Enums, as the name after the dot: "NoWrap", "WordWrap", "WrapAnywhere"
+    // or "Wrap"; "ElideNone", "ElideLeft", "ElideMiddle", "ElideRight",
+    // "ElideMiddleStart" or "ElideMiddleEnd" (DIL's own); and
+    // "start", "center" or "end".
+    property string wrapMode: "NoWrap"
+    property string elide: "ElideNone"
+
+    // "MixedCase" (as written), "AllUppercase", "AllLowercase" or "Capitalize":
+    // what is shown is in that case, `text` stays as written.
+    property string font.capitalization: "MixedCase"
+    property string horizontalAlignment: "start"
+    property string verticalAlignment: "center"
+
+    // Material.foreground, which a Label is drawn in and inherits from
+    // what holds it: a ToolBar written with a Material.foreground
+    // of its own colours the Labels inside it.
+    property color Material.foreground: Theme.labelColor
+    property color color: control.enabled ? control.Material_foreground : Theme.disabledText
+    property real  fontSize: Theme.fontSize
+
+    // The long spelling of the size. It follows `fontSize` until a screen sets it.
+    property real font.pixelSize: control.fontSize
+
+    // padding -- room between the box and the text, which grows the
+    // box -- is ControlBase's: none, unless a screen gives some.
+
+    // What it measures to is the text's own size: the Text fills the box, and
+    // an element whose children all fill it has no content size of its own, so
+    // the size is worked out here instead -- the same way IconLabel does it.
+    width: content
+    height: content
+    implicitWidth: t.implicitWidth + control.leftPadding + control.rightPadding
+    implicitHeight: t.implicitHeight + control.topPadding + control.bottomPadding
+
+    Accessible.role: Accessible.StaticText
+    Accessible.name: control.text
+
+    Text {
+        id: t
+        anchors.fill: parent
+        anchors.leftMargin: control.leftPadding
+        anchors.rightMargin: control.rightPadding
+        anchors.topMargin: control.topPadding
+        anchors.bottomMargin: control.bottomPadding
+        color: control.color
+        font.pixelSize: control.font_pixelSize
+        font.capitalization: control.font_capitalization
+        wrapMode: control.wrapMode
+        elide: control.elide
+        horizontalAlignment: control.horizontalAlignment
+        verticalAlignment: control.verticalAlignment
+    }
+}

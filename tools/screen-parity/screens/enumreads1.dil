@@ -1,0 +1,38 @@
+// An enum property read back as its word, through an alias, and changed by a state: the
+// family's word and its number, constant and worked out while running.
+Labelled : VerticalLayout {
+    property alias cut: label.elide
+    property alias wrap: label.wrapMode
+    property alias caps: label.font.capitalization
+    property alias kind: label.style
+    Text { id: label; width: 80; text: "words that do not fit in eighty"; elide: Text.ElideRight; styleColor: "#803020" }
+}
+
+Screen : VerticalLayout {
+    id: root
+    property int n: 0
+    property bool on: false
+    spacing: 4
+
+    Rectangle { width: 60; height: 20; color: "#7a5af0"; onClicked: { root.n += 1; root.on = !root.on } }
+    Rectangle { width: 60; height: 20; color: "#3a8a50"; onClicked: { a.cut = "ElideMiddle"; a.kind = "Raised"; a.caps = "AllUppercase" } }
+    Rectangle { width: 60; height: 20; color: "#8a3a50"; onClicked: { plain.elide = Text.ElideLeft; b.wrap = "WordWrap" } }
+
+    Labelled { id: a }
+    Labelled { id: b; cut: root.n % 4; kind: root.on ? "Outline" : "Normal" }
+    Text { id: plain; width: 70; text: "another long line of words"; elide: root.on ? Text.ElideMiddle : Text.ElideRight }
+    Text { text: "{a.cut} {a.caps} {a.kind} / {b.cut} {b.wrap} {b.kind} / {plain.elide}" }
+    Text { text: plain.elide == Text.ElideRight ? "right" : "not right"; color: "#204080" }
+
+    Text {
+        id: moved
+        width: 90
+        text: "a line a state cuts and wraps some other way"
+        elide: root.n % 2 == 0 ? Text.ElideRight : Text.ElideLeft
+        states: State {
+            name: "busy"
+            when: root.on
+            PropertyChanges { target: moved; elide: root.n % 3 == 0 ? "ElideMiddle" : "ElideLeft"; wrapMode: "WrapAnywhere"; font.capitalization: root.n % 5 }
+        }
+    }
+}

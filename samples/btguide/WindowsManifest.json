@@ -1,0 +1,14 @@
+{
+  "name": "Pulse",
+  "id": "btguide",
+  "publisher": "",
+  "description": "Pulse",
+  "min_size": [
+    320,
+    400
+  ],
+  "default_size": [
+    800,
+    600
+  ]
+}

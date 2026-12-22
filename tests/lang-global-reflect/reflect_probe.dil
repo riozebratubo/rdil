@@ -1,0 +1,36 @@
+// `global X reflect` (2026-11-30): a global whose property table Rust walks in
+// every build, through X::PROPS, X::dil_prop() and X::dil_set_prop() -- what an app's settings code uses to
+// load, save, reset or export every property without naming each one.
+
+enum Side { Top, Bottom, Left, Right }
+
+struct IntSetting
+{
+    key: string
+    value: int
+    def: int
+    min: int
+    max: int
+}
+
+global Cfg reflect
+{
+    readonly property IntSetting delay: IntSetting { key: "delay", value: 300, def: 300, min: 0, max: 2000 }
+    readonly property Side side: Side.Bottom
+    readonly property bool shown: true
+    // Derived: in the table, but with no setter.
+    readonly property bool longDelay: delay.value > 1000
+}
+
+// A plain global beside it: the table is the reflected one's alone.
+global Plain
+{
+    property int n: 1
+}
+
+ReflectProbe : Item {
+    width: 100
+    height: 100
+    readonly property int delayNow: Cfg.delay.value
+    readonly property bool longNow: Cfg.longDelay
+}

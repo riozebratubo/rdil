@@ -1,0 +1,46 @@
+// An app's add-library dialog in a landscape phone (2026-10-18): driven by
+// dialog_size_test.rs (DIL's an app's suite). A Dialog given
+// a height of its own, its contentItem a ScrollView sized from `dlg.height` less the title
+// and the buttons, holding more than fits. `dlg.height` read the dialog's content height,
+// which that ScrollView is part of: the ScrollView grew to everything it held (6312 dp),
+// nothing scrolled, and the fields ran under the buttons and past the dialog.
+// docs/debugging/DEBUGGING_A_LAYOUT_BUG.md tells the story.
+
+DialogSizeProbe : Item {
+    id: root
+
+    // Taller than the screen in the second case: the popup is fitted to
+    // the room it opens in (as above a keyboard), and so is the ScrollView.
+    property real dlgHeight: 300
+
+    function show() { addLibrary.open() }
+
+    Dialog {
+        id: addLibrary
+        title: "Add a library"
+        modal: true
+        width: 500
+        height: root.dlgHeight
+        acceptText: "Next"
+        rejectText: "Cancel"
+
+        contentItem: ScrollView {
+            id: sv
+            width: fill
+            height: addLibrary.height - addLibrary.implicitHeaderHeight - addLibrary.implicitFooterHeight
+                    - addLibrary.topPadding - addLibrary.padding
+
+            VerticalLayout {
+                width: fill
+                spacing: 8
+                for i in 0..12 {
+                    Rectangle {
+                        width: fill
+                        height: 48
+                        color: "#c0c0c0"
+                    }
+                }
+            }
+        }
+    }
+}

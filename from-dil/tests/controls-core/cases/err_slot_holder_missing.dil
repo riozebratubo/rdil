@@ -1,0 +1,6 @@
+// expect: no element with id 'nope' to hold slot 'art'
+Card : Item {
+    slot art: nope
+    width: 10; height: 10
+}
+Screen : VerticalLayout { Card { } }

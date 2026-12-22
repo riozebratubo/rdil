@@ -1,0 +1,52 @@
+// exec(), matchAll(), lastIndex, named groups read as
+// m.groups.<name> and m.group(), a match read as JavaScript's array (m[i],
+// m.length, `if (m)`, `m != null`), lookbehind and \p{...} in literals, and a
+// pattern built while running in an app with REGEX but not REGEX_UNICODE.
+// Driven by regex2-screen.cpp.
+//
+//   .\tests\rdil-test.ps1 -Suites rdil-test-text-strings-regex/regex_screens
+Regex2Screen : Item {
+    id: root
+    property string subject: "on 2026-10-17 and 1999-01-02"
+    property regexp each: /\d+/g
+    property string log: ""
+    property int lastSeen: -1
+    property string userPattern: `\\p{L}+`
+
+    readonly property string tYear: /(?<year>\d{4})-(?<month>\d{2})/.exec(subject).groups.year
+    readonly property string tMonthByName: /(?<year>\d{4})-(?<month>\d{2})/.exec(subject).group("month")
+    readonly property int tIndex: /\d{4}/.exec(subject).index
+    readonly property string tFirst: /(\d{4})-(\d{2})/.exec(subject)[1]
+    readonly property int tLength: /(\d{4})-(\d{2})-(\d{2})/.exec(subject).length
+    readonly property bool tNoMatch: /zzz/.exec(subject) == null
+    readonly property int tAll: subject.matchAll(/\d{4}/g).length
+    readonly property string tBehind: "cost $12 and $5".replace(/(?<=\$)\d+/g, "N")
+    readonly property string tProp: "Ünïcode ΩMEGA".replace(/\p{Lu}/gu, "_")
+    readonly property string tSwap: "Ada Lovelace".replace(/(?<first>\w+)\s(?<last>\w+)/, "$<last>, $<first>")
+    readonly property bool tRuntimeValid: RegExp(userPattern, "u").valid
+    readonly property string tRuntimeError: RegExp(userPattern, "u").error
+    readonly property bool tRuntimeNamed: RegExp("(?<n>\\d+)", "").valid
+
+    function walk() {
+        // Each exec moves the property's lastIndex, as JavaScript's does.
+        var m = each.exec(subject)
+        while (m) {
+            log += m[0] + "@" + m.index + ";"
+            m = each.exec(subject)
+        }
+        lastSeen = each.lastIndex
+        each.lastIndex = 5
+        var again = each.exec(subject)
+        if (again != null) {
+            log += "from5:" + again[0]
+        }
+        for d in subject.matchAll(/(?<y>\d{4})-\d{2}/g) {
+            log += "|" + d.groups.y
+        }
+        let r = RegExp("(?<k>[a-z]+)", "g")
+        let w = r.exec("ab cd")
+        log += "|" + w.group("k") + r.lastIndex
+    }
+
+    TapHandler { onTapped: root.walk() }
+}

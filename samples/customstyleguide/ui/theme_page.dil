@@ -1,0 +1,121 @@
+// The guide's third part: theming. The Theme every style declares, dark mode,
+// the accent, and the app's own tokens (brand.dil) beside them.
+
+import "brand.dil"
+
+// One colour of the Theme, named.
+Swatch : Column {
+    id: sw
+    required property string name
+    property color value: "#000000"
+    spacing: 4
+    Rectangle {
+        width: 64
+        height: 40
+        radius: 8
+        color: sw.value
+        border.width: 1
+        border.color: Theme.outlineVariant
+    }
+    Text {
+        text: sw.name
+        color: Theme.onSurfaceVariant
+        font.pixelSize: 11
+    }
+}
+
+// A card drawn from the app's own tokens rather than the style's.
+BrandCard : Rectangle {
+    id: card
+    property string title: ""
+    property string body: ""
+    radius: Brand.cardRadius
+    color: Brand.card
+    height: content
+    Column {
+        x: 16
+        width: card.width - 32
+        topPadding: 14
+        bottomPadding: 14
+        spacing: 6
+        Text { text: card.title; color: Brand.cardInk; font.pixelSize: 16; font.weight: 600 }
+        Text { width: parent.width; text: card.body; color: Brand.cardInk; wrapMode: Text.WordWrap
+               font.pixelSize: 13 }
+    }
+}
+
+ThemePage : Flickable {
+    id: page
+
+    // The accents a user may pick: light and dark shade of each.
+    readonly property list<color> lights: ["#00796b", "#6750a4", "#b3261e", "#1565c0", "#ef6c00"]
+    readonly property list<color> darks:  ["#4db6ac", "#d0bcff", "#f2b8b5", "#90caf9", "#ffb74d"]
+    property int pick: 0
+
+    function choose(i: int) {
+        page.pick = i
+        Brand.seedLight = page.lights[i]
+        Brand.seedDark = page.darks[i]
+    }
+
+    contentHeight: col.height + 32
+
+    Column {
+        id: col
+        x: 16
+        y: 16
+        width: page.width - 32
+        spacing: Brand.gap
+
+        Switch {
+            text: "Dark"
+            checked: Theme.dark
+            onToggled: { Theme.dark = checked }
+        }
+
+        Row {
+            spacing: 10
+            for c[i] in page.lights {
+                Rectangle {
+                    width: 36
+                    height: 36
+                    radius: 18
+                    color: Theme.dark ? page.darks[i] : c
+                    border.width: page.pick == i ? 3 : 0
+                    border.color: Theme.onSurface
+                    Accessible.role: "RadioButton"
+                    Accessible.name: "accent {i + 1}"
+                    onClicked: { page.choose(i) }
+                }
+            }
+        }
+
+        Flow {
+            width: parent.width
+            spacing: 10
+            Swatch { name: "primary"; value: Theme.primary }
+            Swatch { name: "onPrimary"; value: Theme.onPrimary }
+            Swatch { name: "primaryCont."; value: Theme.primaryContainer }
+            Swatch { name: "secondaryCont."; value: Theme.secondaryContainer }
+            Swatch { name: "surface"; value: Theme.surface }
+            Swatch { name: "surfaceCont."; value: Theme.surfaceContainer }
+            Swatch { name: "outline"; value: Theme.outline }
+            Swatch { name: "error"; value: Theme.error }
+        }
+
+        Row {
+            spacing: 8
+            Button { text: "Tonal" }
+            Button { text: "Filled"; highlighted: true }
+            Button { text: "Text"; flat: true }
+            CheckBox { text: "On"; checked: true }
+        }
+        Slider { width: parent.width; value: 0.6 }
+
+        BrandCard {
+            width: parent.width
+            title: "Brand tokens"
+            body: "This card reads Brand.card, Brand.cardInk and Brand.cardRadius -- the app's own global -- and follows Theme.dark with the controls."
+        }
+    }
+}

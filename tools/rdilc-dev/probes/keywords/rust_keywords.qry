@@ -1,0 +1,10 @@
+// A column and a member named with Rust keywords: rdilc refuses both (2026-12-13; before,
+// the generated struct said `pub type: String` and the app failed to compile).
+Database {
+    id: kw
+    Migration { version: 1; sql: "CREATE TABLE t(id INTEGER PRIMARY KEY, type TEXT NOT NULL)" }
+}
+AllT {
+    query: "SELECT id, type FROM t"
+    returns: list
+}

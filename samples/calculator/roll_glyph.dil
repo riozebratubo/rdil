@@ -1,0 +1,76 @@
+// samples/calculator: one cell of the display -- a token's glyph, and the
+// digit-group separator after it. When the glyph changes, the old one rolls
+// up and out as the new one rolls up from below, as an odometer's wheel does;
+// a cell that is new rolls in from nothing. `stagger` holds a cell back, so a
+// result changing every digit at once ripples along the line.
+
+RollGlyph : Item {
+    id: cell
+
+    property string glyph: ""
+    property string suffix: ""
+    property real   size: 64
+    property color  ink: "#ffffff"
+    property bool   rollOn: true
+    property int    stagger: 0
+
+    property string was: ""
+    property string old: ""
+    property real   t: 1
+
+    implicitWidth: now.implicitWidth * (rollOn ? Math.max(t, 0.35) : 1) + sep.implicitWidth
+    implicitHeight: now.implicitHeight
+    clip: true
+
+    function roll() {
+        if (cell.glyph == cell.was) return
+        cell.old = cell.was
+        cell.was = cell.glyph
+        if (cell.rollOn) wheel.restart()
+        else cell.t = 1
+    }
+
+    Component.onCompleted: {
+        cell.t = 0
+        cell.roll()
+    }
+    onGlyphChanged: cell.roll()
+
+    SequentialAnimation {
+        id: wheel
+        PropertyAction { target: cell; property: "t"; value: 0 }
+        PauseAnimation { duration: cell.stagger }
+        NumberAnimation { target: cell; property: "t"; to: 1; duration: 340; easing.type: Easing.OutBack; easing.overshoot: 1.4 }
+    }
+
+    Text {
+        id: before
+        y: -cell.t * cell.height * 0.9
+        text: cell.old
+        color: cell.ink
+        font.pixelSize: cell.size
+        font.weight: 300
+        opacity: 1 - cell.t
+        visible: cell.t < 1
+    }
+
+    Text {
+        id: now
+        y: (1 - cell.t) * cell.height * 0.9
+        text: cell.glyph
+        color: cell.ink
+        font.pixelSize: cell.size
+        font.weight: 300
+        opacity: Math.min(1, cell.t * 1.4)
+    }
+
+    Text {
+        id: sep
+        x: now.implicitWidth * (cell.rollOn ? Math.max(cell.t, 0.35) : 1)
+        text: cell.suffix
+        color: cell.ink
+        font.pixelSize: cell.size
+        font.weight: 300
+        opacity: 0.75
+    }
+}

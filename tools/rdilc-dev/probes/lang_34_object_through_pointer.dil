@@ -1,0 +1,12 @@
+// aim: a native object's property or function through a pointer
+native object Tally class "Counter" header "c.h" {
+    property int count read count write set_count
+    signal bumped(int now)
+    function bump(by: int)
+}
+Screen : VerticalLayout {
+    id: root
+    property Tally held
+    Tally { id: tally }
+    Text { text: "{root.held ? root.held.count : -1}"; onClicked: { root.held = tally; root.held.bump(1); root.held.count = 5 } }
+}

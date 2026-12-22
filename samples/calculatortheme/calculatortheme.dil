@@ -1,0 +1,654 @@
+// samples/calculatortheme -- samples/calculator's calculator on the stock DIL
+// controls, with no animation of its own.
+//
+//   The same engine (samples/calculator/calc_engine.h) and the same keys:
+//   expression entry with precedence and parentheses, a live preview, the
+//   person's own number separators, simple and scientific (the tabs at the
+//   top, and turning a phone on its side), 2nd functions, DEG/RAD, memory,
+//   Ans, and a history of the last 100 calculations that is kept.
+//
+//   Everything on the screen is a DIL control -- ApplicationWindow, ToolBar,
+//   TabBar, Button, Label, Drawer, SwipeDelegate, Dialog, Slider -- coloured
+//   from Theme, so it looks like whichever STYLE it was built with (each style
+//   is a variant: CMakeLists.txt). The app declares no Animation, Behavior or
+//   `animate`; what moves is only what a style's controls do themselves.
+//
+//   The history is a Drawer: tap a row to put its expression back on the
+//   line, swipe it aside to delete it (SwipeDelegate's onOpened). Settings is a Dialog with the text size.
+
+// One scale for the app's own text: the Text size setting (0.8 to 1.5),
+// persisted by the screen. Every size of the app's own is a Theme size times
+// `k`; the controls' own text stays the style's.
+global TextScale {
+    property real k: 1
+}
+
+// A key: the token or command it sends, its 2nd-function twin, how it looks,
+// and where it sits -- in the simple pad (4 x 5) or the scientific one (5 x 5).
+// kind: 0 a digit, 1 an operator, 2 scientific, 3 equals, 4 a command.
+struct KeyDef {
+    id: string
+    alt: string
+    label: string
+    altLabel: string
+    kind: int
+    sci: bool
+    row: int
+    col: int
+}
+
+CalculatorTheme : Item {
+    id: root
+
+    // ---------------------------------------------------------- state ----
+
+    property list<string> tokens: []
+    property bool   justEvaluated: false
+    property bool   deg: true
+    property bool   second: false
+    property string ans: "0"
+    property string memory: ""
+    property string errorText: ""
+    property string lastExprTokens: ""
+    property string lastRaw: ""
+    property string echo: ""                 // "12×3 =" over a result
+
+    property bool sci: false
+    readonly property bool landscape: width > height
+
+    persist property string historyBlob: ""
+    persist property real textSize: 1
+
+    // ---------------------------------------------------- the engine ----
+
+    function glyphsOf(t: list<string>) -> list<string> reads() native {
+        return crate::calc::glyphs(&t);
+    }
+    function suffixesOf(t: list<string>) -> list<string> reads() native {
+        return crate::calc::suffixes(&t);
+    }
+    function prettyOf(spaced: string) -> string reads() native {
+        return crate::calc::pretty(&crate::calc::split(&spaced));
+    }
+    function formatRaw(raw: string) -> string reads() native {
+        return crate::calc::format(crate::calc::value_of(&raw));
+    }
+
+    function previewOf(t: list<string>, degrees: bool, last: string) -> string reads() native {
+        if !crate::calc::has_operation(&t) {
+            return String::new();
+        }
+        let mut r = crate::calc::preview(t.clone(), degrees, crate::calc::value_of(&last));
+        if r.err.clone() != crate::calc::Err::None {
+            return String::new();
+        }
+        return crate::calc::format(r.value);
+    }
+
+    // A key into the engine: what it did, as calc::Outcome -- 0 edited,
+    // 1 evaluated, 2 evaluated a fun number, 3 an error, 4 ignored.
+    function apply(id: string) -> int native {
+        let mut s = crate::calc::State::default();
+        s.tokens = self.tokens().clone();
+        s.just = self.just_evaluated();
+        s.deg = self.deg();
+        s.ans = self.ans().to_string();
+        s.mem = self.memory().to_string();
+        let mut r = crate::calc::press(&mut s, &id);
+        self.set_tokens(s.tokens.clone());
+        self.set_just_evaluated(s.just);
+        self.set_deg(s.deg);
+        self.set_ans(s.ans.clone());
+        self.set_memory(s.mem.clone());
+        self.set_error_text(r.error.clone());
+        if (r.outcome.clone() == crate::calc::Outcome::Evaluated) || (r.outcome.clone() == crate::calc::Outcome::Fun) {
+            self.set_last_expr_tokens(r.expr.clone());
+            self.set_last_raw(r.raw.clone());
+        }
+        return (r.outcome) as i32;
+    }
+
+    // An expression from the history, back on the line to be edited.
+    function setExpr(spaced: string) native {
+        self.set_tokens(crate::calc::split(&spaced));
+        self.set_just_evaluated(false);
+        self.set_error_text(String::new());
+    }
+
+    function pasteText(text: string) -> bool native {
+        let mut s = crate::calc::State::default();
+        s.tokens = self.tokens().clone();
+        s.just = self.just_evaluated();
+        if !(crate::calc::paste(&mut s, &text)) {
+            return false;
+        }
+        self.set_tokens(s.tokens.clone());
+        self.set_just_evaluated(s.just);
+        self.set_error_text(String::new());
+        return true;
+    }
+
+    // ------------------------------------------------------- the keys ----
+
+    property list<KeyDef> keys: [
+        // The simple pad.
+        { id: "AC",   label: "AC", kind: 4, row: 0, col: 0 },
+        { id: "back", label: "⌫",  kind: 4, row: 0, col: 1 },
+        { id: "%",    label: "%",  kind: 4, row: 0, col: 2 },
+        { id: "/",    label: "÷",  kind: 1, row: 0, col: 3 },
+        { id: "7", label: "7", row: 1, col: 0 },
+        { id: "8", label: "8", row: 1, col: 1 },
+        { id: "9", label: "9", row: 1, col: 2 },
+        { id: "*", label: "×", kind: 1, row: 1, col: 3 },
+        { id: "4", label: "4", row: 2, col: 0 },
+        { id: "5", label: "5", row: 2, col: 1 },
+        { id: "6", label: "6", row: 2, col: 2 },
+        { id: "-", label: "−", kind: 1, row: 2, col: 3 },
+        { id: "1", label: "1", row: 3, col: 0 },
+        { id: "2", label: "2", row: 3, col: 1 },
+        { id: "3", label: "3", row: 3, col: 2 },
+        { id: "+", label: "+", kind: 1, row: 3, col: 3 },
+        { id: "neg", label: "±", kind: 4, row: 4, col: 0 },
+        { id: "0",   label: "0", row: 4, col: 1 },
+        { id: ".",   label: ".", row: 4, col: 2 },
+        { id: "=",   label: "=", kind: 3, row: 4, col: 3 },
+
+        // The scientific pad.
+        { id: "2nd", label: "2nd", kind: 2, sci: true, row: 0, col: 0 },
+        { id: "deg", label: "DEG", kind: 2, sci: true, row: 0, col: 1 },
+        { id: "(",   label: "(",   kind: 2, sci: true, row: 0, col: 2 },
+        { id: ")",   label: ")",   kind: 2, sci: true, row: 0, col: 3 },
+        { id: "Ans", label: "Ans", kind: 2, sci: true, row: 0, col: 4 },
+        { id: "MC",  label: "MC",  kind: 2, sci: true, row: 1, col: 0 },
+        { id: "MR",  label: "MR",  kind: 2, sci: true, row: 1, col: 1 },
+        { id: "M+",  label: "M+",  kind: 2, sci: true, row: 1, col: 2 },
+        { id: "M-",  label: "M−",  kind: 2, sci: true, row: 1, col: 3 },
+        { id: "EE",  label: "EE",  kind: 2, sci: true, row: 1, col: 4 },
+        { id: "sin(", alt: "asin(", label: "sin", altLabel: "sin⁻¹", kind: 2, sci: true, row: 2, col: 0 },
+        { id: "cos(", alt: "acos(", label: "cos", altLabel: "cos⁻¹", kind: 2, sci: true, row: 2, col: 1 },
+        { id: "tan(", alt: "atan(", label: "tan", altLabel: "tan⁻¹", kind: 2, sci: true, row: 2, col: 2 },
+        { id: "pi",  label: "π",   kind: 2, sci: true, row: 2, col: 3 },
+        { id: "e",   label: "e",   kind: 2, sci: true, row: 2, col: 4 },
+        { id: "ln(",   alt: "exp(",   label: "ln",  altLabel: "eˣ",  kind: 2, sci: true, row: 3, col: 0 },
+        { id: "log(",  alt: "pow10(", label: "log", altLabel: "10ˣ", kind: 2, sci: true, row: 3, col: 1 },
+        { id: "sqrt(", alt: "cbrt(",  label: "√",   altLabel: "∛",   kind: 2, sci: true, row: 3, col: 2 },
+        { id: "sq",    alt: "cube",   label: "x²",  altLabel: "x³",  kind: 2, sci: true, row: 3, col: 3 },
+        { id: "^",     alt: "root",   label: "xʸ",  altLabel: "ʸ√x", kind: 2, sci: true, row: 3, col: 4 },
+        { id: "!",     label: "x!",  kind: 2, sci: true, row: 4, col: 0 },
+        { id: "inv",   label: "1/x", kind: 2, sci: true, row: 4, col: 1 },
+        { id: "abs(",  label: "|x|", kind: 2, sci: true, row: 4, col: 2 },
+        { id: "log2(", alt: "pow2(", label: "log₂", altLabel: "2ˣ", kind: 2, sci: true, row: 4, col: 3 },
+        { id: "rand",  label: "rand", kind: 2, sci: true, row: 4, col: 4 }
+    ]
+
+    function labelOf(k: KeyDef) -> string {
+        if (k.id == "deg") return root.deg ? "DEG" : "RAD"
+        if (root.second && k.alt != "") return k.altLabel
+        return k.label
+    }
+
+    // A scientific key that is switched on: 2nd while it is, DEG while it says RAD.
+    function litOf(k: KeyDef) -> bool {
+        return (k.id == "2nd" && root.second) || (k.id == "deg" && !root.deg)
+    }
+
+    // ----------------------------------------------------- the layout ----
+    //
+    // In the room under the tool bar: the display on top, the keys under it.
+    // In portrait the scientific keys sit over the simple ones; in landscape,
+    // beside them.
+
+    readonly property real gap: 6
+    readonly property real side: 10
+    readonly property real areaW: body.width
+    readonly property real areaH: body.height
+
+    readonly property real displayH: landscape ? areaH * 0.30 : (sci ? areaH * 0.25 : areaH * 0.34)
+
+    readonly property real padX: side
+    readonly property real padY: displayH + side
+    readonly property real padW: areaW - side * 2
+    readonly property real padH: areaH - padY - side
+
+    readonly property real sciH: landscape ? padH : (areaH - areaH * 0.25 - side * 2) * 0.44
+    readonly property real sciW: landscape ? padW * 0.56 : padW
+
+    function simpleX0() -> real { return root.sci && root.landscape ? root.padX + root.sciW + root.gap * 2 : root.padX }
+    function simpleY0() -> real { return root.sci && !root.landscape ? root.padY + root.sciH + root.gap : root.padY }
+    function simpleW() -> real { return root.sci && root.landscape ? root.padW - root.sciW - root.gap * 2 : root.padW }
+    function simpleH() -> real { return root.sci && !root.landscape ? root.padH - root.sciH - root.gap : root.padH }
+
+    function cellW(k: KeyDef) -> real {
+        const w = k.sci ? root.sciW : root.simpleW()
+        const cols = k.sci ? 5 : 4
+        return (w - root.gap * (cols - 1)) / cols
+    }
+    function cellH(k: KeyDef) -> real {
+        const h = k.sci ? root.sciH : root.simpleH()
+        return (h - root.gap * 4) / 5
+    }
+    function keyX(k: KeyDef) -> real {
+        const x0 = k.sci ? root.padX : root.simpleX0()
+        return x0 + k.col * (root.cellW(k) + root.gap)
+    }
+    function keyY(k: KeyDef) -> real {
+        const y0 = k.sci ? root.padY : root.simpleY0()
+        return y0 + k.row * (root.cellH(k) + root.gap)
+    }
+
+    // ---------------------------------------------------- the display ----
+
+    readonly property list<string> cells: root.glyphsOf(root.tokens)
+    readonly property list<string> gaps: root.suffixesOf(root.tokens)
+    readonly property string preview: root.previewOf(root.tokens, root.deg, root.ans)
+
+    // The line as one string: each token and the space the engine puts after it.
+    function lineOf(c: list<string>, g: list<string>) -> string {
+        let out = ""
+        for (let i = 0; i < c.length; i++) {
+            out += c[i]
+            if (i < g.length) out += g[i]
+        }
+        return out
+    }
+    readonly property string lineText: root.lineOf(root.cells, root.gaps)
+
+    // The type shrinks as the line grows, down to a floor; past that the line
+    // is cut at its start.
+    readonly property real lineMax: (landscape ? 44 : (sci ? 52 : 64)) * TextScale.k
+    readonly property real lineSize: Math.max(20, Math.min(root.lineMax, (root.areaW - root.side * 2 - 24) / Math.max(1, root.lineText.length * 0.56)))
+
+    // What a copy takes: the result after =, else the preview, else the line.
+    function copyText() -> string {
+        return root.justEvaluated || root.preview == "" ? root.cells.join("") : root.preview
+    }
+
+    // ----------------------------------------------------- the presses ----
+
+    function hit(k: KeyDef) {
+        if (k.id == "2nd") {
+            root.second = !root.second
+            return
+        }
+        const id = root.second && k.alt != "" ? k.alt : k.id
+        const before = root.echo
+        const outcome = root.apply(id)
+        if (outcome == 1 || outcome == 2) {
+            root.echo = root.prettyOf(root.lastExprTokens) + " ="
+            root.remember(root.lastExprTokens, root.lastRaw)
+        } else if (!root.justEvaluated && before != "" && root.tokens.length == 0) {
+            root.echo = ""
+        }
+        if (root.second && k.alt != "") root.second = false
+    }
+
+    // A long press: on ⌫ it clears everything; anywhere else it is a press.
+    function hold(k: KeyDef) {
+        if (k.id == "back") {
+            root.apply("AC")
+            root.echo = ""
+        } else {
+            root.hit(k)
+        }
+    }
+
+    function typed(id: string) {
+        for k in root.keys {
+            if (k.id == id) {
+                root.hit(k)
+                return
+            }
+        }
+        root.apply(id)
+    }
+
+    // ------------------------------------------------------ history ----
+
+    ListModel {
+        id: history
+        ListElement { expr: ""; raw: "" }
+    }
+
+    function remember(expr: string, raw: string) {
+        history.insert(0, { expr: expr, raw: raw })
+        while (history.count > 100) history.remove(history.count - 1)
+        root.saveHistory()
+    }
+
+    function forget(row: int) {
+        history.remove(row)
+        root.saveHistory()
+    }
+
+    function saveHistory() {
+        let out = ""
+        for (let i = 0; i < history.count; i++) {
+            if (i > 0) out += ";"
+            out += history.get(i).expr + "|" + history.get(i).raw
+        }
+        root.historyBlob = out
+    }
+
+    function loadHistory() {
+        history.clear()
+        if (root.historyBlob == "") return
+        const rows = root.historyBlob.split(";")
+        for r in rows {
+            const f = r.split("|")
+            if (f.length == 2) history.append({ expr: f[0], raw: f[1] })
+        }
+    }
+
+    // A row tapped: the drawer shuts and the expression is back on the line.
+    function restore(expr: string) {
+        historyDrawer.close()
+        root.setExpr(expr)
+        root.echo = ""
+    }
+
+    // ------------------------------------------------------ lifecycle ----
+
+    onTextSizeChanged: { TextScale.k = root.textSize }
+
+    Component.onCompleted: {
+        TextScale.k = root.textSize
+        root.wasLandscape = root.landscape
+        root.sci = root.landscape
+        root.loadHistory()
+        root.forceActiveFocus()
+    }
+
+    // Turning the phone picks the mode; the tabs pick it until the next turn.
+    property bool wasLandscape: false
+    onLandscapeChanged: {
+        if (root.landscape == root.wasLandscape) return
+        root.wasLandscape = root.landscape
+        root.sci = root.landscape
+    }
+
+    focus: true
+    Keys.onPressed: {
+        if (modifiers == Dil.ControlModifier && key == Dil.Key_C) {
+            Clipboard.setText(root.copyText())
+            Toast.show(dTr("Copied"))
+            accepted = true
+            return
+        }
+        if (modifiers == Dil.ControlModifier && key == Dil.Key_V) {
+            root.pasteText(Clipboard.text)
+            accepted = true
+            return
+        }
+        if (key == Dil.Key_Return || key == Dil.Key_Enter || text == "=") { root.typed("="); accepted = true; return }
+        if (key == Dil.Key_Backspace) { root.typed("back"); accepted = true; return }
+        if (key == Dil.Key_Delete) { root.typed("AC"); accepted = true; return }
+        if (text == "") return
+        if ("0123456789+-*/^()%!.".includes(text)) { root.typed(text); accepted = true; return }
+        if (text == ",") { root.typed("."); accepted = true; return }
+        if (text == "x" || text == "X") { root.typed("*"); accepted = true; return }
+    }
+
+    // ===================================================== the picture ====
+
+    ApplicationWindow {
+        anchors.fill: parent
+
+        header: ToolBar {
+            ToolButton {
+                icon.source: "icons/history.svg"
+                Accessible.name: dTr("History")
+                onClicked: { historyDrawer.open() }
+            }
+            // `width: 0` and a stretch: the bar's own width is `fill`, which
+            // would take the whole row from the buttons either side.
+            TabBar {
+                width: 0
+                stretch: 1
+                currentIndex: root.sci ? 1 : 0
+                onCurrentIndexChanged: { root.sci = currentIndex == 1 }
+                TabButton { text: dTr("Simple") }
+                TabButton { text: dTr("Scientific") }
+            }
+            ToolButton {
+                icon.source: "icons/tune.svg"
+                Accessible.name: dTr("Settings")
+                onClicked: { settings.open() }
+            }
+        }
+
+        Item {
+            id: body
+            width: fill
+            height: fill
+
+            // ---------------------------------------------- display ----
+
+            Rectangle {
+                id: display
+                x: root.side
+                y: root.side
+                width: root.areaW - root.side * 2
+                height: root.displayH - root.side
+                radius: Theme.radius
+                color: Theme.surfaceContainerHigh
+                clip: true
+
+                // What is on: DEG or RAD, 2nd, M.
+                Row {
+                    x: 12
+                    y: 8
+                    spacing: 10
+                    Label {
+                        visible: root.sci
+                        text: root.deg ? "DEG" : "RAD"
+                        color: Theme.primary
+                        fontSize: Theme.smallFontSize * TextScale.k
+                    }
+                    Label {
+                        visible: root.second
+                        text: "2nd"
+                        color: Theme.primary
+                        fontSize: Theme.smallFontSize * TextScale.k
+                    }
+                    Label {
+                        visible: root.memory != ""
+                        text: "M"
+                        color: Theme.primary
+                        fontSize: Theme.smallFontSize * TextScale.k
+                    }
+                }
+
+                // The expression a result came from.
+                Label {
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.leftMargin: 12
+                    anchors.rightMargin: 12
+                    anchors.bottom: line.top
+                    text: root.justEvaluated ? root.echo : ""
+                    color: Theme.onSurfaceVariant
+                    fontSize: Theme.fontSize * 1.2 * TextScale.k
+                    elide: "ElideLeft"
+                    horizontalAlignment: "end"
+                }
+
+                // The line, or a 0 while it is empty, or the mistake.
+                Label {
+                    id: line
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.leftMargin: 12
+                    anchors.rightMargin: 12
+                    anchors.bottom: previewLine.top
+                    text: root.errorText != "" ? root.errorText : (root.tokens.length == 0 ? "0" : root.lineText)
+                    color: root.errorText != "" ? Theme.error
+                         : root.tokens.length == 0 ? Theme.onSurfaceVariant : Theme.onSurface
+                    fontSize: root.errorText != "" ? Theme.headlineFontSize * TextScale.k : root.lineSize
+                    elide: "ElideLeft"
+                    horizontalAlignment: "end"
+                }
+
+                // What it comes to so far.
+                Label {
+                    id: previewLine
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.leftMargin: 12
+                    anchors.rightMargin: 12
+                    anchors.bottom: parent.bottom
+                    anchors.bottomMargin: 8
+                    text: root.preview == "" || root.justEvaluated || root.errorText != "" ? " " : "= " + root.preview
+                    color: Theme.primary
+                    fontSize: Theme.fontSize * 1.4 * TextScale.k
+                    elide: "ElideLeft"
+                    horizontalAlignment: "end"
+                }
+
+                // A long press copies.
+                TapHandler {
+                    onLongPressed: {
+                        Clipboard.setText(root.copyText())
+                        Toast.show(dTr("Copied"))
+                    }
+                }
+            }
+
+
+            // ----------------------------------------------- keypad ----
+
+            Item {
+                id: pad
+                anchors.fill: parent
+
+                for k[ki] in root.keys {
+                    Button {
+                        x: root.keyX(k)
+                        y: root.keyY(k)
+                        width: root.cellW(k)
+                        height: root.cellH(k)
+                        topInset: 0
+                        bottomInset: 0
+                        visible: !k.sci || root.sci
+                        text: root.labelOf(k)
+                        flat: k.kind == 2 && !root.litOf(k)
+                        highlighted: k.kind == 1 || k.kind == 3 || root.litOf(k)
+                        fontSize: k.sci ? Math.min(Theme.fontSize * 1.1 * TextScale.k, root.cellH(k) * 0.45, root.cellW(k) * 0.3)
+                                        : Math.min(Theme.fontSize * 1.6 * TextScale.k, root.cellH(k) * 0.5)
+                        Accessible.name: k.id == "back" ? dTr("Backspace") : root.labelOf(k)
+                        onClicked: { root.hit(k) }
+                        onPressAndHold: { root.hold(k) }
+                    }
+                }
+            }
+        }
+    }
+
+    // ------------------------------------------------- history drawer ----
+
+    Drawer {
+        id: historyDrawer
+        edge: "left"
+        onClosed: { root.forceActiveFocus() }
+
+        VerticalLayout {
+            width: fill
+            height: fill
+            spacing: Theme.spacing
+            // At least 12 dp in from the panel's edges: material2's drawer,
+            // has no padding of its own.
+            padding: Math.max(0, 12 - Theme.drawerPadding)
+            clip: false
+
+            HorizontalLayout {
+                width: fill
+                Label {
+                    stretch: 1
+                    text: dTr("History")
+                    fontSize: Theme.titleFontSize * TextScale.k
+                }
+                Button {
+                    id: clearHistory
+                    flat: true
+                    visible: history.count > 0
+                    text: dTr("Clear")
+                    onClicked: {
+                        history.clear()
+                        root.saveHistory()
+                    }
+                }
+            }
+
+
+            Label {
+                visible: history.count == 0
+                text: dTr("No calculations yet")
+                color: Theme.onSurfaceVariant
+                fontSize: Theme.fontSize * TextScale.k
+            }
+
+            // A list in a layout takes no height of its own: the stretch gives
+            // it what the title and the empty note leave.
+            ListView {
+                width: fill
+                stretch: 1
+                clip: true
+                model: history
+
+                delegate: SwipeDelegate {
+                    width: ListView.view.width
+                    text: root.prettyOf(model.expr) + " = " + root.formatRaw(model.raw)
+                    fontSize: Theme.fontSize * TextScale.k
+                    onClicked: { root.restore(model.expr) }
+                    // Swiped all the way aside, the row is gone, as on the
+                    // calculator's tape: no second tap on Delete.
+                    onOpened: { root.forget(index) }
+                    swipe.right: Rectangle {
+                        color: Theme.error
+                        Label {
+                            anchors.fill: parent
+                            rightPadding: Theme.padding
+                            text: dTr("Delete")
+                            color: Theme.onError
+                            horizontalAlignment: "end"
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // ------------------------------------------------------ settings ----
+
+    Dialog {
+        id: settings
+        title: dTr("Settings")
+        standardButtons: Dialog.Close
+        modal: true
+        onClosed: { root.forceActiveFocus() }
+
+        VerticalLayout {
+            width: fill
+            spacing: Theme.spacing
+
+            Label {
+                text: dTr("Text size: %1%").arg(Math.round(root.textSize * 100))
+            }
+            Slider {
+                width: fill
+                from: 0.8
+                to: 1.5
+                stepSize: 0.05
+                snapMode: Slider.SnapAlways
+                value: root.textSize
+                onMoved: { root.textSize = Math.round(value * 20) / 20 }
+            }
+            Label {
+                width: fill
+                wrapMode: "WordWrap"
+                text: dTr("Long-press ⌫ to clear · long-press the display to copy · swipe a history row aside to delete it")
+                color: Theme.onSurfaceVariant
+                fontSize: Theme.smallFontSize
+            }
+        }
+    }
+}

@@ -1,0 +1,37 @@
+<html><head><style>
+p{margin:0}
+.dn{display:none}.db{display:block}.di{display:inline}.vh{visibility:hidden}
+.sc{font-variant:small-caps}
+.ls0{list-style:square}.ls1{list-style:none}.ls2{list-style:inside upper-roman}
+.bg{background:#ff0 none}
+.pl{padding-left:40px}.pr{padding-right:200px}.pa{padding:20px}.pt{padding-top:20px}.pb{padding-bottom:20px}
+.bd{border:4px solid red}
+.pbb{page-break-before:always}.bb{break-before:page}
+.ind{text-indent:20px}
+.mr{margin-right:200px}.ma{margin:0 auto;width:100px}
+td.pad{padding:20px}
+table.b{border:3px solid blue}
+.fw{font-weight:700}.fn{font-weight:normal}.fsn{font-style:normal}
+.tn{text-decoration:none}
+div.d span{display:block}
+</style></head><body>
+<p>before none</p><p class="dn">display none</p><p>after none <span class="dn">hidden span</span> tail</p>
+<div class="dn"><p>in a hidden div</p></div><ul><li class="dn">hidden item</li><li>shown item</li></ul>
+<p><span class="db">span as block</span> rest of line <span class="vh">invisible words</span> end</p>
+<div class="d"><span>one</span><span>two</span></div>
+<p class="sc">Small Caps Words</p>
+<ul class="ls0"><li>square by shorthand</li></ul><ul class="ls1"><li>no marker</li></ul><ul class="ls2"><li>inside roman</li></ul>
+<p class="bg">background shorthand with none</p>
+<p class="pl">padding left and enough words that it must wrap onto a second line of the page here.</p>
+<p class="pr">padding right and enough words that it must wrap onto a second line of the page here.</p>
+<p class="pa">padding all round and enough words that it must wrap onto a second line of the page here.</p>
+<p class="pt">padding top</p><p class="pb">padding bottom</p><p>after</p>
+<p class="bd">border on a paragraph</p>
+<p class="ind">indented twenty</p>
+<p class="mr">margin right and enough words that it must wrap onto a second line of the page here.</p>
+<p class="ma">auto margins</p>
+<table class="b"><tr><td class="pad">padded cell</td><td>plain cell</td></tr></table>
+<h3 class="fn">normal weight heading</h3><p><em class="fsn">upright em</em> <b class="fn">light b</b> <u class="tn">u with none</u> <s class="tn">s with none</s></p>
+<p hidden>hidden attribute</p>
+<p class="pbb">page break before</p><p class="bb">break before page</p>
+</body></html>

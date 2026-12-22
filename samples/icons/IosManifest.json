@@ -1,0 +1,9 @@
+{
+  "name": "Icons",
+  "id": "org.dil.icons",
+  "bundle_id": "org.dil.icons",
+  "description": "Icons",
+  "category": "public.app-category.utilities",
+  "copyright": "© Icons",
+  "devices": "both"
+}

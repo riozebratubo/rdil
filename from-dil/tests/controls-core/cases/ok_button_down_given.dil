@@ -1,0 +1,8 @@
+// expect: ok
+// `down` follows `pressed` unless a screen gives it a value.
+Screen : VerticalLayout {
+    id: root
+    property bool held: false
+    Button { text: "Held"; down: held }
+    Button { text: "Tap"; onClicked: { held = !held } }
+}

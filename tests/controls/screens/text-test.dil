@@ -1,0 +1,96 @@
+// v10 stage 3: the text controls, the combo box and the list delegates,
+// driven by text-test.cpp.
+//
+// Children, in order: 0 TextField, 1 TextField (password), 2 TextArea,
+// 3 ComboBox, 4 Tumbler, 5 ItemDelegate, 6 CheckDelegate, 7 SwipeDelegate,
+// 8 SwipeDelegate, 9 a Text reporting what happened.
+TextTest : VerticalLayout {
+    id: root
+    spacing: 6
+    padding: 10
+
+    property int accepted: 0
+    property int edits: 0
+    property int picks: 0
+    // What an activated handler read, as read there: the row just
+    // picked -- also when the box's currentIndex is bound, as a settings
+    // screen binds it to the stored value.
+    property string pickedText: ""
+    property string boundPickedText: ""
+    property int    stored: 2
+    property int rowClicks: 0
+    property int rowChecks: 0
+    property int opens: 0
+    property int closes: 0
+    property bool hidden: false
+
+    TextField {
+        id: name
+        placeholderText: "Name"
+        onAccepted: { root.accepted += 1 }
+        onTextEdited: { root.edits += 1 }
+    }
+    TextField {
+        id: secret
+        placeholderText: "Password"
+        text: "hunter2"
+        echoMode: root.hidden ? "Password" : "Normal"
+    }
+    TextArea {
+        id: notes
+        height: 120
+        placeholderText: "Notes"
+    }
+    ComboBox {
+        id: sizes
+        model: ["Small", "Medium", "Large"]
+        onActivated: {
+            root.picks += 1
+            root.pickedText = sizes.currentText
+        }
+    }
+    Tumbler {
+        id: hours
+        model: ["09", "10", "11", "12"]
+        currentIndex: 1
+    }
+    ItemDelegate {
+        id: row
+        text: "A row"
+        onClicked: { root.rowClicks += 1 }
+    }
+    CheckDelegate {
+        id: checkRow
+        text: "A checkable row"
+        onToggled: { root.rowChecks += 1 }
+    }
+    // Each with a swipe.right of its own: a side nobody writes is not there,
+    // and the row no longer moves that way (the controls fixes of 2026-10-02).
+    SwipeDelegate {
+        id: swipeA
+        text: "Swipe me"
+        swipe.right: Rectangle { color: "#b3261e" }
+        onOpened: { root.opens += 1 }
+        onClosed: { root.closes += 1 }
+    }
+    SwipeDelegate {
+        id: swipeB
+        text: "Or me"
+        swipe.right: Rectangle { color: "#b3261e" }
+        onOpened: { root.opens += 1 }
+    }
+    Text {
+        text: "{root.accepted} {root.picks} {sizes.currentText} {hours.currentText}"
+        color: "#ffffff"
+    }
+    // After the report, so the children above keep their places.
+    ComboBox {
+        id: boundSizes
+        model: ["Small", "Medium", "Large"]
+        currentIndex: root.stored
+        onActivated: {
+            root.boundPickedText = boundSizes.currentText
+            root.stored = index
+        }
+    }
+}

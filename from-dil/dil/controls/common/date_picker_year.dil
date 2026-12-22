@@ -1,0 +1,65 @@
+// DatePickerYear -- one year on a DatePicker's page of years (date_picker.dil):
+// its number, filled when it is the year on screen, ringed when it is this
+// year, greyed when the picker's limits leave it out. Not for apps on its own.
+
+DatePickerYear : Item {
+    id: control
+
+    property int  year: 2026
+    property bool allowed: true
+    property bool current: false
+    property bool thisYear: false
+    // The keys' ring: the year the arrows are on (the page has the focus).
+    property bool ringed: false
+    property real mark: 36
+    property real fontSize: Theme.datePickerFontSize
+
+    callback clicked()
+
+    Accessible.role: Accessible.Button
+    Accessible.name: "{control.year}"
+    Accessible.checkable: true
+    Accessible.checked: control.current
+
+    Rectangle {
+        id: yearMark
+        anchors.centerIn: parent
+        width: control.width - 8
+        height: control.mark
+        radius: Theme.datePickerCircle ? control.mark / 2 : Theme.datePickerCellRadius
+        color: control.current ? Theme.datePickerSelectedColor : "#00000000"
+        border.width: control.thisYear && !control.current ? 1 : 0
+        border.color: Theme.datePickerTodayColor
+        StateLayer {
+            anchors.fill: parent
+            cornerRadius: yearMark.radius
+            ink: control.current ? Theme.datePickerOnSelectedColor : Theme.datePickerDayColor
+            hovered: yearArea.hovered && control.allowed
+            pressed: yearArea.pressed && control.allowed
+            focused: control.ringed
+        }
+    }
+    Rectangle {
+        visible: control.ringed
+        anchors.centerIn: parent
+        width: yearMark.width + 2
+        height: yearMark.height + 2
+        radius: Theme.datePickerCircle ? (yearMark.height + 2) / 2 : Theme.datePickerCellRadius + 1
+        color: "#00000000"
+        border.width: 2
+        border.color: Theme.datePickerTodayColor
+    }
+    Label {
+        anchors.centerIn: parent
+        text: "{control.year}"
+        fontSize: control.fontSize
+        color: control.current ? Theme.datePickerOnSelectedColor
+             : !control.allowed ? Theme.datePickerDisabledColor : Theme.datePickerDayColor
+    }
+    MouseArea {
+        id: yearArea
+        anchors.fill: parent
+        hoverEnabled: true
+        onClicked: { if control.allowed { control.clicked() } }
+    }
+}

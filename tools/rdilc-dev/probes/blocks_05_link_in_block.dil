@@ -1,0 +1,9 @@
+// aim: a handler of this kind in a repeated block (two-way)
+Stepper : Rectangle { property int value: 0; width: 10; height: 10 }
+Screen : VerticalLayout {
+    id: root
+    property int held: 1
+    for i in 0..2 {
+        Stepper { value <=> root.held }
+    }
+}

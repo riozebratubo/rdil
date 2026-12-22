@@ -1,0 +1,13 @@
+// aim: a handler replacing a binding in a repeated block
+Screen : VerticalLayout {
+    id: root
+    property int n: 0
+    for i in 0..2 {
+        Rectangle {
+            id: box
+            width: 10 + root.n
+            height: 10
+            onClicked: { box.width = 40 }
+        }
+    }
+}

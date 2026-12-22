@@ -1,0 +1,7 @@
+// expect: a RotationAnimator moves rotation; write it `on rotation`
+ErrAnimatorWrongOn : Item {
+    Rectangle {
+        width: 40; height: 40
+        RotationAnimator on opacity { to: 0.5; duration: 100 }
+    }
+}

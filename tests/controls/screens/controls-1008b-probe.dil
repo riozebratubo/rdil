@@ -1,0 +1,109 @@
+// Controls review PASS 14 (2026-10-08): geometry and UX findings probed.
+// Each check states the expected behaviour (Material sources) or the style's
+// own stated geometry; the dtest asserts it, so a failure is a finding, not
+// a regression.
+//
+//   rb    a RadioButton's ring is as wide as Theme.indicatorSize says (its
+//         outer edge on the indicator box). The style parts inset the ring
+//         Rectangle by half its stroke "which a border is centred on" -- but
+//         borders have been drawn INSIDE the frame since pass 9, so the ring
+//         now loses a stroke width all round.
+//   cb    (material2) Material CheckBox puts its box at padding 8.
+//   sw    an M3 switch (52 x 32): the thumb is 16 dp off and 24 dp on
+//         (switchNormalHandleHeight 16,
+//         switchCheckedHandleHeight 24; M3's spec).
+//   sl    (material2) Material Slider has padding 6: the handle at
+//         value 0 starts 6 dp in, not on the control's edge.
+//   ar    a Button with autoRepeat: the release after the repeats clicks
+//         once more (handleRelease -> trigger(); wasHeld is only the hold
+//         timer's), for the pointer and for Space alike.
+//   tb    (material2) Material ToolButton: padding 6, and its Ripple
+//         background is 48 x 48 -- a text ToolButton is 48 tall.
+//   tt    a ToolTip shows ABOVE the item it is written in (material2
+//         ToolTip: y: -implicitHeight - 24; Basic: -3).
+//   gb    (material2) Material GroupBox indents its title by
+//         max(leftPadding, roundedScale) = 12.
+//   mb    (material2) Material MenuBarItem is 40 tall (its background);
+//         DIL's is a Button with the style's 6 dp shadow insets, 52.
+//   dlg   a Dialog with no buttons is content + its paddings tall: it hides
+//         the footer (DialogButtonBox visible: count > 0).
+
+ControlsProbe1008b : Item {
+    id: root
+
+    // The page: the styles whose rings are translucent black (material2's
+    // secondaryTextColor, fluent's controlStrongStroke) vanish on the test
+    // host's black screen.
+    Rectangle { anchors.fill: parent; color: Theme.surface }
+
+    RadioButton { id: rb; x: 10; y: 10; text: "Ring" }
+
+    CheckBox { id: cb; x: 10; y: 60; text: "Box" }
+
+    Switch { id: sw;  x: 10; y: 110; text: "Wi-Fi" }
+    Switch { id: sw2; x: 10; y: 160; text: "Data"; checked: true }
+
+    Slider { id: sl; x: 10; y: 220; width: 200; from: 0; to: 1; value: 0 }
+
+    property int arClicks: 0
+    Button {
+        id: ar
+        x: 10; y: 280
+        text: "Repeat"
+        autoRepeat: true
+        autoRepeatDelay: 100
+        autoRepeatInterval: 50
+        onClicked: { root.arClicks = root.arClicks + 1 }
+    }
+
+    ToolButton { id: tb; x: 10; y: 350; text: "Edit" }
+    Label { id: tbl; x: 200; y: 350; text: "Edit"; fontSize: Theme.labelFontSize; font.weight: Theme.buttonFontWeight }
+    // A hamburger drawn as the screen's own contentItem (the skeleton's
+    // menu button): no text, no icon -- "square" all the same.
+    ToolButton {
+        id: tbh
+        x: 80; y: 350
+        contentItem: Item { implicitWidth: 24; implicitHeight: 18 }
+    }
+    // ...and a label too long for the 48 dp floor: the whole box.
+    ToolButton { id: tbw; x: 10; y: 400; text: "Preferences and more" }
+    readonly property real tbhRadius: tbh.cornerRadius
+    readonly property real tbhInset: tbh.leftInset
+    readonly property real tbwRadius: tbw.cornerRadius
+    readonly property real tbwInset: tbw.leftInset
+
+    Button {
+        id: tt
+        x: 150; y: 450
+        text: "Tip"
+        ToolTip { id: tip; text: "Hint" }
+    }
+    function showTip() { tip.show() }
+    readonly property bool tipUp: tip.opened
+
+    GroupBox {
+        id: gb
+        x: 10; y: 540
+        width: 300
+        title: "Net"
+        Label { text: "inside" }
+    }
+
+    MenuBar {
+        id: mb
+        x: 10; y: 630
+        width: 300
+        MenuBarItem { id: mbi; text: "File" }
+    }
+
+    // A square-cornered control with a ripple (a tab): the grown ripple must
+    // be the tab's own square, as its hover veil is -- not a pill.
+    TabButton { id: tab; x: 10; y: 700; width: 160; height: 48; text: "Tab" }
+
+    Dialog {
+        id: dlg
+        Item { width: 200; height: 40 }
+    }
+    function dlgOpen() { dlg.open() }
+    readonly property bool dlgUp: dlg.opened
+}

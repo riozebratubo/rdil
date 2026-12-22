@@ -1,0 +1,40 @@
+// expect: ok
+// style: both
+// An enum given a value rather than written out: a component carries the name
+// as a string and whoever writes it on the element maps it there.
+// A component of the screen's own doing the same: the property is a string,
+// and the element it holds takes the name from it.
+Field : Item {
+    id: control
+    property string mode: "Normal"
+    property string how: "start"
+    readonly property alias value: inner.text
+
+    width: fill
+    height: 40
+
+    TextInput {
+        id: inner
+        anchors.fill: parent
+        echoMode: control.mode
+        horizontalAlignment: control.how
+    }
+}
+
+Screen : VerticalLayout {
+    id: root
+    property bool hide: false
+
+    TextField { id: secret; echoMode: root.hide ? "Password" : "Normal" }
+    TextField { echoMode: "PasswordEchoOnEdit" }
+    TextArea { height: 100; wrapMode: "WrapAnywhere"; horizontalAlignment: "center" }
+
+    Field { id: mine; mode: root.hide ? "NoEcho" : "Normal"; how: "end" }
+
+    Text {
+        text: "{secret.text} {mine.value}"
+        wrapMode: root.hide ? "WordWrap" : "NoWrap"
+        elide: Text.ElideRight
+        width: 200
+    }
+}

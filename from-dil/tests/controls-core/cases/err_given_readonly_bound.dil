@@ -1,0 +1,7 @@
+// expect: 'twice' is readonly: Card decides it
+Card : Rectangle {
+    property real pad: 4
+    readonly property real twice: pad * 2
+    width: 10; height: twice
+}
+Screen : VerticalLayout { Card { twice: 3 } }

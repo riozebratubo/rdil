@@ -1,0 +1,26 @@
+// `global X reflect`: a property read and written by name (reflect1.cxx.dil, dilc's twin,
+// writes the same value through the setter).
+global Cfg reflect {
+    property int n: 1
+    property string tag: "a"
+    property int twice: n * 2
+}
+
+Screen : VerticalLayout {
+    id: root
+    spacing: 4
+
+    Rectangle {
+        width: 60
+        height: 20
+        color: "#7a5af0"
+        onClicked: native {
+            let n = match dil_types::Cfg::dil_prop(self.cx(), "n") {
+                Some(Value::Int(v)) => v,
+                _ => -100,
+            };
+            dil_types::Cfg::dil_set_prop(self.cx(), "n", &Value::Int(n + 3));
+        }
+    }
+    Text { text: "{Cfg.n} {Cfg.tag} {Cfg.twice}" }
+}

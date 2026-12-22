@@ -1,0 +1,111 @@
+// The music player: one Audio element over the four formats, a seek bar,
+// volume, loop -- and audio focus handled the way a music app should: duck
+// under a navigation prompt, pause for a call and come back after it, stop
+// for good when another player takes over.
+
+MusicPage : VerticalLayout {
+    id: page
+
+    property string format: "ogg"
+    property real   volume: 0.8
+    property bool   ducked: false          // quieter while something else talks
+    property bool   resumeOnFocus: false   // paused for a transient loss
+
+    // "1:05" for a number of milliseconds.
+    function clock(ms: int) -> string {
+        let s = Math.floor(ms / 1000)
+        let r = s % 60
+        return Math.floor(s / 60) + ":" + (r < 10 ? "0" : "") + r
+    }
+
+    width: fill
+    height: content
+    padding: 16
+    spacing: 12
+
+    Audio {
+        id: music
+        source: "sounds/tune." + page.format
+        volume: page.ducked ? page.volume * 0.25 : page.volume
+        loops: loop.checked ? Audio.Infinite : 1
+
+        onErrorOccurred: { Toast.show(dTr("Can't play: %1").arg(message)) }
+
+        onFocusLost: {
+            if canDuck {
+                page.ducked = true                  // a navigation prompt: play on, quieter
+            } else if transient {
+                page.resumeOnFocus = music.playing  // a call: pause, and come back after it
+                music.pause()
+            } else {
+                page.resumeOnFocus = false          // another player took over: stay stopped
+                music.pause()
+            }
+        }
+        onFocusGained: {
+            page.ducked = false
+            if page.resumeOnFocus {
+                page.resumeOnFocus = false
+                music.play()
+            }
+        }
+    }
+
+    Flow {
+        width: fill
+        spacing: 8
+        Repeater {
+            model: ["ogg", "mp3", "flac", "wav"]
+            delegate: Button {
+                text: modelData.toUpperCase()
+                checkable: true
+                checked: page.format == modelData
+                onClicked: { page.format = modelData }
+            }
+        }
+    }
+
+    Label {
+        text: music.status == Audio.Loading ? dTr("Loading…")
+            : music.status == Audio.Invalid ? music.errorString
+            : page.clock(music.position) + " / " + page.clock(music.duration)
+    }
+
+    Slider {
+        width: fill
+        from: 0
+        to: music.duration > 0 ? music.duration : 1
+        value: music.position
+        enabled: music.seekable
+        onMoved: { music.seek(value) }
+    }
+
+    HorizontalLayout {
+        width: fill
+        height: content
+        spacing: 8
+        Button {
+            text: music.playing ? dTr("Pause") : dTr("Play")
+            highlighted: true
+            onClicked: { music.toggle() }
+        }
+        Button { text: dTr("Stop"); onClicked: { music.stop() } }
+        Button { text: dTr("−10 s"); onClicked: { music.seek(Math.max(0, music.position - 10000)) } }
+        Button { text: dTr("+10 s"); onClicked: { music.seek(music.position + 10000) } }
+    }
+
+    HorizontalLayout {
+        width: fill
+        height: content
+        spacing: 8
+        Label { text: dTr("Volume") }
+        Slider { stretch: 1; from: 0; to: 1; value: page.volume; onMoved: { page.volume = value } }
+        CheckBox { id: loop; text: dTr("Loop") }
+    }
+
+    Label {
+        visible: page.ducked
+        text: dTr("Ducked: something else is speaking")
+        color: Theme.onSurfaceVariant
+    }
+}

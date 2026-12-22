@@ -1,0 +1,41 @@
+// Cascading submenus (the Menu.cascade, 2026-11-28): a menu with a submenu
+// row and a row holding a menu of its own (openBeside), driven by
+// menu_cascade_probe_dtest.cpp. `cascadeOn` switches the outer menu between
+// cascading and the phone behaviour (the submenu in the menu's place).
+
+MenuCascadeProbe : Item {
+    id: root
+    width: 900
+    height: 700
+
+    property bool cascadeOn: true
+    property int  firstPicked: 0
+    property int  innerPicked: 0
+    property int  ctxPicked: 0
+
+    Rectangle { anchors.fill: parent; color: Theme.window }
+
+    Menu {
+        id: menu
+        cascade: root.cascadeOn
+        MenuItem { text: "First"; onTriggered: { root.firstPicked = root.firstPicked + 1 } }
+        Menu {
+            id: sub
+            title: "More"
+            MenuItem { text: "Inner"; onTriggered: { root.innerPicked = root.innerPicked + 1 } }
+            MenuItem { text: "Inner two" }
+        }
+        MenuItem { text: "Plain" }
+        MenuItem {
+            text: "Has menu"
+            Menu {
+                id: ctx
+                MenuItem { text: "Ctx pick"; onTriggered: { root.ctxPicked = root.ctxPicked + 1 } }
+            }
+        }
+    }
+
+    function openMenu() { menu.popup(100, 100) }
+    function openMenuAt(x: real) { menu.popup(x, 100) }
+    function openCtx() { ctx.openBeside() }
+}

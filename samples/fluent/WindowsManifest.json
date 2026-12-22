@@ -1,0 +1,14 @@
+{
+  "name": "Fluent",
+  "id": "fluent",
+  "publisher": "",
+  "description": "Fluent",
+  "min_size": [
+    320,
+    400
+  ],
+  "default_size": [
+    900,
+    860
+  ]
+}

@@ -1,0 +1,2481 @@
+# ICU 78.2, Unicode 17.0
+-1		 ÁΩÚM	,Ϸ¼,
+-1		,Ϸ¼,	!
+-1		!	‛ǦẃϠ
+-1		‛ǦẃϠ	’ḳѰ#
+-1		’ḳѰ#	‛ţĭϿƲ
+-1		‛ţĭϿƲ	‛БƼẑ
+-1		‛БƼẑ	(a)
+-1		(a)	#‧~ƫǢ
+-1		#‧~ƫǢ	#1
+-1		#1	†ÔŒÅ
+-1		†ÔŒÅ	†ҒҚ
+-1		†ҒҚ	͵س
+-1		͵س	͵ϓѶ
+-1		͵ϓѶ	|ΔѤỹ
+-1		|ΔѤỹ	$5
+-1		$5	€5
+-1		€5	02
+-1		02	1
+-1		1	1.5
+-1		1.5	¼ӜĞ
+-1		¼ӜĞ	10
+-1		10	2
+-1		2	²ḆӤĚ
+-1		²ḆӤĚ	³Ƭ
+-1		³Ƭ	4ḞҞv
+-1		4ḞҞv	6ͲȊ
+-1		6ͲȊ	8Кأẏ¶
+-1		8Кأẏ¶	ء
+0		ء	ء
+-1		ء	آب
+-1		آب	أḓẈz
+-1		أḓẈz	اӅѲƃज
+-1		اӅѲƃज	رYҤŲϿ
+-1		رYҤŲϿ	شمس
+-1		شمس	ص[Ùẟ#
+-1		ص[Ùẟ#	ف
+-1		ف	ف;Ǿṭ
+-1		ف;Ǿṭ	قلم
+-1		قلم	ك,ЁȈΘ
+-1		ك,ЁȈΘ	كتاب
+-1		كتاب	ىѨ
+-1		ىѨ	a
+-1		a	A
+-1		A	á
+-1		á	Á
+0		Á	Á
+-1		Á	à
+-1		à	â
+-1		â	å
+-1		å	Å
+-1		Å	ä
+-1		ä	Ä
+-1		Ä	Ȧ
+-1		Ȧ	Ą
+-1		Ą	a b
+-1		a b	a_b
+-1		a_b	a-b
+-1		a-b	a.b
+-1		a.b	a'b
+-1		a'b	a1
+-1		a1	A1
+-1		A1	Ạطí
+-1		Ạطí	aal
+-1		aal	Aalborg
+-1		Aalborg	Aarhus
+-1		Aarhus	ab
+-1		ab	ąbc
+-1		ąbc	Ḁǆ
+-1		Ḁǆ	ae
+-1		ae	æ
+-1		æ	Æ
+-1		Æ	æble
+-1		æble	ǢƸ
+-1		ǢƸ	Æα
+-1		Æα	ȀḬϪ
+-1		ȀḬϪ	ål
+-1		ål	Apfel
+-1		Apfel	Äpfel
+-1		Äpfel	år
+-1		år	ära
+-1		ära	Arger
+-1		Arger	Ärger
+-1		Ärger	ärter
+-1		ärter	ĀɍӸЪ—
+-1		ĀɍӸЪ—	åsna
+-1		åsna	ĂṱϬҤĭ
+-1		ĂṱϬҤĭ	ÀӇƛḠ
+-1		ÀӇƛḠ	ȺƋĜƟש
+-1		ȺƋĜƟש	b
+-1		b	B
+-1		B	ƃȂϖ
+-1		ƃȂϖ	ƃƛ
+-1		ƃƛ	ƃЏṲT
+-1		ƃЏṲT	c
+-1		c	C
+-1		C	ć
+0		ć	ć
+-1		ć	č
+-1		č	ç
+-1		ç	čaj
+-1		čaj	cam
+-1		cam	çẢṡΦỵ
+-1		çẢṡΦỵ	çay
+-1		çay	čđ
+-1		čđ	cena
+-1		cena	ch
+-1		ch	Ch
+-1		Ch	CH
+-1		CH	chata
+-1		chata	ćma
+-1		ćma	co-op
+-1		co-op	coop
+-1		coop	cote
+-1		cote	coté
+-1		coté	côte
+-1		côte	côté
+-1		côté	cs
+-1		cs	csak
+-1		csak	čṭƛघ[
+-1		čṭƛघ[	cukor
+-1		cukor	ćϗӰǀ
+-1		ćϗӰǀ	çש
+-1		çש	ȼӨ
+-1		ȼӨ	d
+-1		d	đ
+-1		đ	dağ
+-1		dağ	đak
+-1		đak	dal
+-1		dal	dz
+-1		dz	dž
+-1		dž	Ǆ,Ĝ¢ؿ
+-1		Ǆ,Ĝ¢ؿ	džep
+-1		džep	dzs
+-1		dzs	dzsungel
+-1		dzsungel	ḏЃçΪ
+-1		ḏЃçΪ	ƊÙỵР
+-1		ƊÙỵР	Ƌ
+-1		Ƌ	e
+-1		e	é
+-1		é	è
+-1		è	È
+-1		È	ê
+-1		ê	Ê
+-1		Ê	ë
+-1		ë	ę
+-1		ę	Ḙ
+-1		Ḙ	Ȇ.
+-1		Ȇ.	Ḙciǆ
+-1		Ḙciǆ	ĚǆЖ
+-1		ĚǆЖ	ȆȄ
+-1		ȆȄ	ĖƎάҢ
+-1		ĖƎάҢ	EƠ
+-1		EƠ	ȆȐ
+-1		ȆȐ	ĔÛṔṶ
+-1		ĔÛṔṶ	ẺỹǋȞ
+-1		ẺỹǋȞ	ĘӞŪ
+-1		ĘӞŪ	Ēइŋ
+-1		Ēइŋ	ĚऐȄ
+-1		ĚऐȄ	ɆƤ
+-1		ɆƤ	ƎҎƧÀ
+-1		ƎҎƧÀ	Ɛλब‐
+-1		Ɛλब‐	f
+-1		f	Ḟ
+-1		Ḟ	FȿӒؿ
+-1		FȿӒؿ	FβŵĦ
+-1		FβŵĦ	g
+-1		g	ğ
+-1		ğ	Ĝ
+-1		Ĝ	Ģ
+-1		Ģ	gy
+-1		gy	gyár
+-1		gyár	győr
+-1		győr	ĜẕØϢỲ
+-1		ĜẕØϢỲ	Ǧऔ
+-1		Ǧऔ	Ǥ‛ΙЩĄ
+-1		Ǥ‛ΙЩĄ	ǤβṀ
+-1		ǤβṀ	h
+-1		h	Ĥ
+-1		Ĥ	Ĥ¨Ү
+-1		Ĥ¨Ү	Ḧƙ
+-1		Ḧƙ	hrad
+-1		hrad	HŶĢ
+-1		HŶĢ	i
+-1		i	I
+-1		I	í
+-1		í	ĭ
+-1		ĭ	İ
+-1		İ	ì^
+-1		ì^	ĩa
+-1		ĩa	îḦ
+-1		îḦ	îĤẌ
+-1		îĤẌ	ȊĮҚɋỲ
+-1		ȊĮҚɋỲ	ĲŀҬșҴ
+-1		ĲŀҬșҴ	ĲѢΥЫث
+-1		ĲѢΥЫث	ilk
+-1		ilk	ȊṄẄ
+-1		ȊṄẄ	Istanbul
+-1		Istanbul	İstanbul
+-1		İstanbul	item 02
+-1		item 02	item 10
+-1		item 10	item 2
+-1		item 2	ivan
+-1		ivan	ȊӾ´ǼҦ
+-1		ȊӾ´ǼҦ	ı
+-1		ı	ıhlamur
+-1		ıhlamur	j
+-1		j	j#चÃ
+-1		j#चÃ	k
+-1		k	kÂÝȂ
+-1		kÂÝȂ	ḳÄƻƜѲ
+-1		ḳÄƻƜѲ	ǩḆѤǆ;
+-1		ǩḆѤǆ;	ķƴ
+-1		ķƴ	ķϵŬõ
+-1		ķϵŬõ	ƙQךΊح
+-1		ƙQךΊح	ƙẝΪŰż
+-1		ƙẝΪŰż	l
+-1		l	ł
+-1		ł	łɆ
+-1		łɆ	lj
+-1		lj	Ǉ²ḍ
+-1		Ǉ²ḍ	ljubav
+-1		ljubav	ǇӘѠ
+-1		ǇӘѠ	ll
+-1		ll	llama
+-1		llama	lody
+-1		lody	łódź
+-1		łódź	luz
+-1		luz	ly
+-1		ly	ļẏन
+-1		ļẏन	ŀल
+-1		ŀल	ȽهǤ†Ǵ
+-1		ȽهǤ†Ǵ	ƛऌĖӮЪ
+-1		ƛऌĖӮЪ	m
+-1		m	ṀȦ
+-1		ṀȦ	Mac
+-1		Mac	Mc
+-1		Mc	ṀĲӼؽ
+-1		ṀĲӼؽ	n
+-1		n	ń
+-1		ń	ñ
+-1		ñ	Ñ
+-1		Ñ	Ṇ
+-1		Ṇ	Ṋ
+-1		Ṋ	Ǹ’
+-1		Ǹ’	ñandú
+-1		ñandú	nj
+-1		nj	njiva
+-1		njiva	ǋύב
+-1		ǋύב	ṆṶ‧
+-1		ṆṶ‧	nube
+-1		nube	ny
+-1		ny	nyár
+-1		nyár	ṄӪИ
+-1		ṄӪИ	ȠṄỿث
+-1		ȠṄỿث	ŋΧЅ
+-1		ŋΧЅ	o
+-1		o	ó
+-1		ó	ô
+-1		ô	ö
+-1		ö	Ö
+-1		Ö	ő
+-1		ő	ø
+-1		ø	Ø
+-1		Ø	oe
+-1		oe	ØĖ
+-1		ØĖ	œ
+-1		œ	ŎË¸đ
+-1		ŎË¸đ	ŒӔƷȽ
+-1		ŒӔƷȽ	Ofen
+-1		Ofen	öl
+-1		öl	øl
+-1		øl	ÓḽΟҰ
+-1		ÓḽΟҰ	oso
+-1		oso	Österreich
+-1		Österreich	oـŰआ
+-1		oـŰआ	Óƿ
+-1		Óƿ	ỎƄΤबƠ
+-1		ỎƄΤबƠ	ÖϨन
+-1		ÖϨन	ÔҊÿɋȼ
+-1		ÔҊÿɋȼ	ǾҚ´प
+-1		ǾҚ´प	ƟȂ
+-1		ƟȂ	p
+-1		p	ṖϦ
+-1		ṖϦ	ƤӾĂ
+-1		ƤӾĂ	q
+-1		q	r
+-1		r	R
+-1		R	ř
+-1		ř	Ṛ
+-1		Ṛ	rak
+-1		rak	řeka
+-1		řeka	resume
+-1		resume	Resume
+-1		Resume	résumé
+-1		résumé	ṘẊḬρΙ
+-1		ṘẊḬρΙ	ṟϬɉ
+-1		ṟϬɉ	s
+-1		s	ś
+-1		ś	š
+-1		š	ş
+-1		ş	sabun
+-1		sabun	ŝǼ<
+-1		ŝǼ<	şeker
+-1		şeker	ſȨȐḠƔ
+-1		ſȨȐḠƔ	ss
+-1		ss	ß
+-1		ß	Strasse
+-1		Strasse	Straße
+-1		Straße	sz
+-1		sz	szó
+-1		szó	šΜ
+-1		šΜ	șי
+-1		șי	ȿؼĵד
+-1		ȿؼĵד	t
+-1		t	ṫ
+-1		ṫ	ṭ
+-1		ṭ	th
+-1		th	ṫḱẺ
+-1		ṫḱẺ	țـǇŃנ
+-1		țـǇŃנ	ƾĠμŔ
+-1		ƾĠμŔ	ƾź‗ζ.
+-1		ƾź‗ζ.	ƾМӨ
+-1		ƾМӨ	ty
+-1		ty	u
+-1		u	ú
+-1		ú	ŭ
+-1		ŭ	ü
+-1		ü	Ü
+-1		Ü	ű
+-1		ű	Ṳ
+-1		Ṳ	Ṷ
+-1		Ṷ	Ȕ ϻŨ
+-1		Ȕ ϻŨ	Ũ®Ĥḑ
+-1		Ũ®Ĥḑ	Übel
+-1		Übel	Ufer
+-1		Ufer	ȔĢऐ
+-1		ȔĢऐ	ṲǰÅىa
+-1		ṲǰÅىa	Ûα|ǪE
+-1		Ûα|ǪE	ǓЉɍ
+-1		ǓЉɍ	ȖҰסşc
+-1		ȖҰסşc	ȔѶɏĮ
+-1		ȔѶɏĮ	v
+-1		v	var
+-1		var	vår
+-1		vår	Vår
+-1		Vår	ṽǓЧǄ
+-1		ṽǓЧǄ	w
+-1		w	ẘQҊƙş
+-1		ẘQҊƙş	x
+-1		x	Ẋ
+-1		Ẋ	x10y
+-1		x10y	x1y
+-1		x1y	x9y
+-1		x9y	Xف
+-1		Xف	XŶЙ
+-1		XŶЙ	Xǂİ
+-1		Xǂİ	ẊѼσþ
+-1		ẊѼσþ	y
+-1		y	ý
+-1		ý	ỷ
+-1		ỷ	Ŷa
+-1		Ŷa	yu
+-1		yu	yü
+-1		yü	yxa
+-1		yxa	ȳӍ
+-1		ȳӍ	ɏ
+-1		ɏ	ɏĮ
+-1		ɏĮ	ɏľỎӀ
+-1		ɏľỎӀ	z
+-1		z	ź
+0		ź	ź
+0		ź	ź
+-1		ź	ẑ
+-1		ẑ	ž
+-1		ž	ż
+-1		ż	ẓ
+-1		ẓ	ẕ
+-1		ẕ	żaba
+-1		żaba	zebra
+-1		zebra	Zebra
+-1		Zebra	źle
+-1		źle	zs
+-1		zs	zsák
+-1		zsák	ẓɏRƠ
+-1		ẓɏRƠ	żҰĜӦĠ
+-1		żҰĜӦĠ	Ȥ
+0		Ȥ	Ȥ
+-1		Ȥ	Ȥ·Ąढ
+-1		Ȥ·Ąढ	ƷЯΌӢ
+-1		ƷЯΌӢ	ƸɍṈḢ*
+-1		ƸɍṈḢ*	þ
+-1		þ	ƿẆ
+-1		ƿẆ	ƿӮY
+-1		ƿӮY	ƻЯ³ΜҔ
+-1		ƻЯ³ΜҔ	ƧӅ
+-1		ƧӅ	ƼɁḘŅ
+-1		ƼɁḘŅ	ǂƧƃ
+-1		ǂƧƃ	ά·(ȿƈ
+-1		ά·(ȿƈ	αΓ
+-1		αΓ	αλφα
+-1		αλφα	Άλφα
+-1		Άλφα	Β
+-1		Β	βήτα
+-1		βήτα	γάμμα
+-1		γάμμα	ϵ
+-1		ϵ	έȢĚȖŃ
+-1		έȢĚȖŃ	ͷه
+-1		ͷه	ϛӘϠ
+-1		ϛӘϠ	ζţŨŝ
+-1		ζţŨŝ	ηϷH
+-1		ηϷH	Ϊ‗·ש
+-1		Ϊ‗·ש	ΊđŇ
+-1		ΊđŇ	Ίšϵ
+-1		Ίšϵ	Ιǂc~
+-1		Ιǂc~	ιϮ#ΤҼ
+-1		ιϮ#ΤҼ	ͿÑd
+-1		ͿÑd	ϗलỺ
+-1		ϗलỺ	λŤС
+-1		λŤС	ΌНƎؼẸ
+-1		ΌНƎؼẸ	ϻ4ؿ÷
+-1		ϻ4ؿ÷	ϻĮσŖ
+-1		ϻĮσŖ	ΡĞḤ
+-1		ΡĞḤ	ρÖȼ
+-1		ρÖȼ	ΤÅĉ
+-1		ΤÅĉ	φ
+-1		φ	ΧЩ
+-1		ΧЩ	ΨƔ
+-1		ΨƔ	ΨӾ0
+-1		ΨӾ0	ΩҎȐ
+-1		ΩҎȐ	ϠϬ¼
+-1		ϠϬ¼	ϷӅ
+-1		ϷӅ	ϨΤ;Ḙ
+-1		ϨΤ;Ḙ	Ϭś
+-1		Ϭś	ϬǓϰϻ
+-1		ϬǓϰϻ	Ӑ
+-1		Ӑ	ӐЦṱ
+-1		ӐЦṱ	Ӛ
+-1		Ӛ	ӘĄƊḤƊ
+-1		ӘĄƊḤƊ	ӚҾҼĀȔ
+-1		ӚҾҼĀȔ	БΓĉƔĤ
+-1		БΓĉƔĤ	ВȢRǸĠ
+-1		ВȢRǸĠ	ВनṂ
+-1		ВनṂ	Ѓ
+-1		Ѓ	ГȔѨ+Ü
+-1		ГȔѨ+Ü	ґанок
+-1		ґанок	Ӻ
+-1		Ӻ	Ӻס
+-1		Ӻס	ҔЯ
+-1		ҔЯ	ҘẼ£aȦ
+-1		ҘẼ£aȦ	ҘŘ
+-1		ҘŘ	ҘऊϢ
+-1		ҘऊϢ	еда
+-1		еда	ёлка
+-1		ёлка	ӖӅƙЊ
+-1		ӖӅƙЊ	ӖऐΦ
+-1		ӖऐΦ	ЄҪ
+-1		ЄҪ	жук
+-1		жук	ӁलTЋİ
+-1		ӁलTЋİ	ҊoỤ³ज
+-1		ҊoỤ³ज	їжак
+-1		їжак	ІҌȨӺϝ
+-1		ІҌȨӺϝ	К
+-1		К	ЌɃǇ.
+-1		ЌɃǇ.	КÊΣ³
+-1		КÊΣ³	Қḋͱ\ẘ
+-1		Қḋͱ\ẘ	Л„H
+-1		Л„H	Љ’Ṕ
+-1		Љ’Ṕ	ЊǩηӰ
+-1		ЊǩηӰ	Ӧف
+-1		Ӧف	ОḦ‧²Ќ
+-1		ОḦ‧²Ќ	Ћ
+-1		Ћ	ЎǦ
+-1		ЎǦ	ӲṚẕƯ
+-1		ӲṚẕƯ	ӲҜƿϷ‧
+-1		ӲҜƿϷ‧	ХÓǢ
+-1		ХÓǢ	ӼЩƴ
+-1		ӼЩƴ	ӾιẼΦӔ
+-1		ӾιẼΦӔ	Ҳ
+-1		Ҳ	ѾҀέṔÑ
+-1		ѾҀέṔÑ	ҶɆþАҐ
+-1		ҶɆþАҐ	ҶŶ
+-1		ҶŶ	ШحΌΔÝ
+-1		ШحΌΔÝ	ШkẑЌȺ
+-1		ШkẑЌȺ	ШѤỼϾ
+-1		ШѤỼϾ	ЪḨ С
+-1		ЪḨ С	ӸؽӦĦY
+-1		ӸؽӦĦY	ҌḚҶऐ
+-1		ҌḚҶऐ	ҌṆӘφǄ
+-1		ҌṆӘφǄ	Ӭ
+-1		Ӭ	ӬḵΜ
+-1		ӬḵΜ	ЮɍŞĪ
+-1		ЮɍŞĪ	яблоко
+-1		яблоко	Яблоко
+-1		Яблоко	Ѫ
+-1		Ѫ	ѬƪΙҪȢ
+-1		ѬƪΙҪȢ	ѮƢ
+-1		ѮƢ	Ѳí>Җ
+-1		Ѳí>Җ	ҨΓſФ
+-1		ҨΓſФ	אבא
+-1		אבא	בǰ
+-1		בǰ	בΙŦ,
+-1		בΙŦ,	דGĮ
+-1		דGĮ	חḂҦ
+-1		חḂҦ	י
+-1		י	ס³ƃПĲ
+-1		ס³ƃПĲ	צ
+-1		צ	צढҪǍǇ
+-1		צढҪǍǇ	קӁ†
+-1		קӁ†	שלום
+-1		שלום	आОΥर
+-1		आОΥर	ऊẢȸṣआ
+-1		ऊẢȸṣआ	औƃ
+-1		औƃ	कमल
+-1		कमल	खेल
+-1		खेल	घ
+-1		घ	त
+-1		त	दӼ
+-1		दӼ	स
+-1		स	सÄ
+-1		सÄ	सـƿ÷
+-1		ő	ǾҚ´प
+1		कमल	ź
+1		ΧЩ	ṆṶ‧
+-1		ķƴ	Ø
+-1		ı	ӬḵΜ
+-1		æ	İstanbul
+-1		†ҒҚ	č
+1		ĩa	Ǧऔ
+1		ɏľỎӀ	c
+-1		a1	ӁलTЋİ
+-1		ő	γάμμα
+1		ВनṂ	FȿӒؿ
+-1		h	lody
+1		đak	aal
+1		y	dal
+1		ly	dzsungel
+1		ly	j#चÃ
+-1		φ	ӼЩƴ
+1		ϻ4ؿ÷	f
+-1		B	אבא
+1		t	ćma
+1		dž	,Ϸ¼,
+-1		أḓẈz	cs
+-1		A	ṄӪИ
+-1		îĤẌ	zs
+1		ǤβṀ	Äpfel
+-1		FβŵĦ	ÓḽΟҰ
+1		ṆṶ‧	ilk
+1		győr	‛БƼẑ
+1		Ϭś	ƾĠμŔ
+-1		ĲŀҬșҴ	Mc
+1		ķϵŬõ	csak
+1		ɏ	Ñ
+1		Ɛλब‐	EƠ
+1		szó	čaj
+-1		ì^	yü
+-1		Á	p
+1		ſȨȐḠƔ	øl
+1		ȆȐ	côte
+1		БΓĉƔĤ	ǇӘѠ
+1		zs	dzsungel
+-1		ê	Übel
+1		Mac	ąbc
+-1		FȿӒؿ	ϨΤ;Ḙ
+-1		‛БƼẑ	ȀḬϪ
+1		ȔĢऐ	ƤӾĂ
+-1		еда	Ҳ
+-1		Ẋ	έȢĚȖŃ
+-1		Strasse	Ȥ·Ąढ
+1		ҊoỤ³ज	FȿӒؿ
+1		İ	dz
+-1		îĤẌ	ỷ
+-1		gyár	îḦ
+1		Ҳ	ǓЉɍ
+1		j	csak
+-1		Äpfel	yü
+1		Ǹ’	ǇӘѠ
+-1		Ȧ	ſȨȐḠƔ
+-1		nj	ß
+1		ӬḵΜ	źle
+-1		$5	csak
+-1		d	nj
+1		t	gy
+-1		ǇӘѠ	sabun
+1		R	ę
+-1		†ҒҚ	x9y
+-1		Ą	Ȇ.
+1		яблоко	ОḦ‧²Ќ
+1		ЎǦ	ĔÛṔṶ
+-1		ŒӔƷȽ	ёлка
+-1		İstanbul	ȿؼĵד
+-1		öl	Ӻ
+-1		ƟȂ	ϨΤ;Ḙ
+1		côté	a
+-1		1	Ѳí>Җ
+1		ź	ĲѢΥЫث
+-1		I	ƟȂ
+1		ОḦ‧²Ќ	ǋύב
+1		Ṳ	ĲѢΥЫث
+1		י	|ΔѤỹ
+1		ř	!
+-1		2	ӐЦṱ
+1		ӐЦṱ	ż
+-1		ɆƤ	ХÓǢ
+1		ƿӮY	Ä
+-1		łɆ	Ü
+1		ỎƄΤबƠ	item 02
+1		l	ĩa
+-1		Xف	Ӻ
+-1		Ḙ	Ø
+1		ӬḵΜ	Strasse
+1		yxa	1
+-1		Resume	ȔĢऐ
+1		łɆ	côte
+-1		ƸɍṈḢ*	ҨΓſФ
+1		י	řeka
+-1		é	ηϷH
+-1		Ḟ	ñandú
+-1		ƾĠμŔ	ӐЦṱ
+1		ϵ	a_b
+1		ηϷH	Ēइŋ
+-1		år	ѬƪΙҪȢ
+1		Ȥ	Ñ
+-1		ƙQךΊح	ЄҪ
+-1		çש	dzsungel
+1		ly	10
+1		еда	gy
+-1		â	ІҌȨӺϝ
+-1		È	ȔѶɏĮ
+-1		cam	ĔÛṔṶ
+-1		øl	ş
+1		Ȥ	hrad
+-1		ŋΧЅ	Ѫ
+-1		ΧЩ	ѮƢ
+-1		‛ǦẃϠ	čđ
+1		ṫ	C
+-1		yxa	К
+-1		łódź	szó
+1		Ũ®Ĥḑ	ty
+-1		A1	दӼ
+-1		ƿẆ	ВȢRǸĠ
+-1		ȊṄẄ	ty
+-1		č	Resume
+1		ШkẑЌȺ	luz
+1		zebra	Ḙciǆ
+-1		s	स
+-1		á	dağ
+1		XŶЙ	ȀḬϪ
+1		ṀĲӼؽ	çay
+-1		اӅѲƃज	Xǂİ
+-1		ĖƎάҢ	Άλφα
+1		ȊӾ´ǼҦ	ىѨ
+1		त	‛БƼẑ
+1		ẘQҊƙş	csak
+1		ŎË¸đ	ƃȂϖ
+-1		Ēइŋ	ɏľỎӀ
+-1		hrad	ǇӘѠ
+1		К	Ofen
+-1		ѾҀέṔÑ	י
+-1		b	ȖҰסşc
+1		ϬǓϰϻ	ȺƋĜƟש
+-1		Ĥ¨Ү	I
+-1		item 10	Xف
+1		þ	ỎƄΤबƠ
+1		dž	b
+1		Mc	dzs
+-1		اӅѲƃज	رYҤŲϿ
+1		ϻ4ؿ÷	Ñ
+1		r	ivan
+-1		A1	ȊṄẄ
+1		घ	łódź
+1		ivan	ilk
+-1		ƃȂϖ	ȔѶɏĮ
+-1		ĖƎάҢ	k
+1		ɏĮ	ǤβṀ
+-1		شمس	item 2
+1		ӁलTЋİ	čṭƛघ[
+-1		í	lody
+0		ĔÛṔṶ	ĔÛṔṶ
+-1		Xف	ẓ
+-1		Ö	vår
+-1		Aalborg	ØĖ
+1		Ȥ	ṫḱẺ
+1		कमल	ẺỹǋȞ
+-1		ẘQҊƙş	ϷӅ
+-1		j	źle
+-1		ȳӍ	Л„H
+-1		Άλφα	ΩҎȐ
+-1		Ṛ	К
+-1		آب	ιϮ#ΤҼ
+-1		ǤβṀ	घ
+-1		Ǧऔ	lj
+1		Ӭ	ú
+1		ŝǼ<	Ǧऔ
+1		ƼɁḘŅ	A1
+-1		ƎҎƧÀ	u
+-1		Ȧ	Æα
+-1		 ÁΩÚM	קӁ†
+-1		ń	zebra
+-1		’ḳѰ#	Resume
+1		ÖϨन	ǤβṀ
+-1		Ȧ	ҘऊϢ
+-1		ά·(ȿƈ	ηϷH
+-1		Ίšϵ	Ѓ
+-1		ɏľỎӀ	ƷЯΌӢ
+1		αΓ	resume
+-1		çש	БΓĉƔĤ
+-1		ý	Ѫ
+1		ѬƪΙҪȢ	ĘӞŪ
+-1		y	ź
+1		EƠ	ḏЃçΪ
+1		ąbc	ab
+1		ƾĠμŔ	ğ
+1		ý	Ǆ,Ĝ¢ؿ
+1		Ȥ·Ąढ	ż
+-1		Xǂİ	ƷЯΌӢ
+1		ṀĲӼؽ	ك,ЁȈΘ
+-1		ẘQҊƙş	ӖӅƙЊ
+1		ɏĮ	ljubav
+-1		$5	żҰĜӦĠ
+1		é	02
+1		ЪḨ С	Ћ
+-1		Ĥ¨Ү	सÄ
+1		È	ƃƛ
+1		nube	ƎҎƧÀ
+1		ΌНƎؼẸ	ṀȦ
+1		ǂƧƃ	Ạطí
+1		ӲҜƿϷ‧	C
+1		Ṇ	llama
+1		ƛऌĖӮЪ	È
+1		їжак	Ϊ‗·ש
+-1		‛ţĭϿƲ	ķƴ
+-1		A	coté
+1		zebra	Ärger
+1		ҌḚҶऐ	I
+-1		B	ñ
+-1		ẘQҊƙş	ѮƢ
+1		œ	č
+-1		‛ţĭϿƲ	ṫḱẺ
+1		ВनṂ	côte
+1		їжак	͵س
+1		ӁलTЋİ	!
+-1		l	Љ’Ṕ
+1		Ȕ ϻŨ	ȊĮҚɋỲ
+1		ΊđŇ	ȠṄỿث
+-1		ivan	ṀĲӼؽ
+1		ӖऐΦ	ń
+1		džep	ćma
+1		έȢĚȖŃ	ɏĮ
+1		कमल	h
+-1		a	cena
+1		Ṷ	ärter
+1		v	ŎË¸đ
+-1		aal	ƟȂ
+1		Ѓ	Ḟ
+1		ära	(a)
+-1		r	yxa
+-1		ŋΧЅ	К
+-1		Xǂİ	ӲṚẕƯ
+1		ŭ	şeker
+1		1.5	 ÁΩÚM
+1		ВनṂ	ء
+-1		ǩḆѤǆ;	öl
+1		ƼɁḘŅ	Ṇ
+1		ẘQҊƙş	ṫ
+1		कमल	Ṋ
+1		яблоко	ż
+1		ƧӅ	ḳÄƻƜѲ
+-1		item 02	p
+-1		åsna	ӘĄƊḤƊ
+-1		lj	vår
+1		cena	͵س
+1		îĤẌ	dzsungel
+-1		ͷه	ѮƢ
+-1		zs	ЪḨ С
+1		ΡĞḤ	Ṷ
+1		îĤẌ	Ḧƙ
+1		Ḟ	³Ƭ
+-1		ΧЩ	צढҪǍǇ
+-1		h	ϛӘϠ
+-1		ll	řeka
+-1		#‧~ƫǢ	Ą
+1		ź	ę
+-1		ljubav	ƟȂ
+1		Ǧऔ	co-op
+-1		résumé	γάμμα
+1		chata	#1
+1		džep	6ͲȊ
+1		ṲǰÅىa	ş
+1		ϠϬ¼	æble
+1		żҰĜӦĠ	 ÁΩÚM
+-1		R	ź
+-1		6ͲȊ	Ϊ‗·ש
+-1		К	सÄ
+1		I	³Ƭ
+1		Ҳ	dzs
+-1		í	ШkẑЌȺ
+-1		ĩa	j#चÃ
+-1		ĭ	l
+-1		$5	ĔÛṔṶ
+1		ŝǼ<	ì^
+-1		اӅѲƃज	ВनṂ
+-1		q	ṘẊḬρΙ
+-1		f	FȿӒؿ
+1		ҘŘ	#‧~ƫǢ
+-1		ź	ӖӅƙЊ
+-1		ƃƛ	ý
+1		ѬƪΙҪȢ	ź
+-1		ź	י
+-1		dž	Ǉ²ḍ
+1		yxa	ȖҰסşc
+1		ЄҪ	ĘӞŪ
+1		ηϷH	ł
+1		ỷ	Ufer
+1		ü	ĔÛṔṶ
+1		żaba	aal
+-1		ƸɍṈḢ*	φ
+1		ƙẝΪŰż	ĀɍӸЪ—
+1		Ȥ	Vår
+-1		‛БƼẑ	g
+-1		ny	ӐЦṱ
+1		Ѳí>Җ	th
+-1		Straße	ƷЯΌӢ
+1		Ӻ	A1
+-1		ك,ЁȈΘ	жук
+1		è	a b
+1		ỎƄΤबƠ	coop
+1		ẘQҊƙş	e
+1		FβŵĦ	,Ϸ¼,
+-1		‛БƼẑ	Österreich
+-1		w	ż
+1		ŝǼ<	Á
+1		ҨΓſФ	ӖऐΦ
+1		ȆȐ	a1
+1		gyár	A
+1		ƷЯΌӢ	a1
+1		КÊΣ³	ñ
+-1		ab	жук
+-1		é	ऊẢȸṣआ
+-1		x9y	ШحΌΔÝ
+-1		İstanbul	קӁ†
+1		Ģ	ĖƎάҢ
+-1		ż	חḂҦ
+-1		ȽهǤ†Ǵ	ХÓǢ
+-1		Ƌ	ķƴ
+-1		ḳÄƻƜѲ	צढҪǍǇ
+-1		nube	Қḋͱ\ẘ
+1		ẑ	co-op
+1		š	ƃƛ
+-1		ğ	ȊӾ´ǼҦ
+-1		ilk	ρÖȼ
+-1		šΜ	ЎǦ
+1		sz	ő
+1		k	â
+-1		CH	ú
+1		КÊΣ³	ƃȂϖ
+1		ШѤỼϾ	Ạطí
+1		th	Ḁǆ
+1		स	HŶĢ
+1		FȿӒؿ	çẢṡΦỵ
+1		th	ẺỹǋȞ
+1		ǓЉɍ	Ĥ
+-1		ƿӮY	ЪḨ С
+-1		Aalborg	ly
+1		ӾιẼΦӔ	ΩҎȐ
+1		בΙŦ,	ӖऐΦ
+1		ШѤỼϾ	ṀȦ
+-1		yü	Ȥ·Ąढ
+1		ss	Ǉ²ḍ
+-1		ı	ɏĮ
+1		ƷЯΌӢ	Ü
+1		ĘӞŪ	co-op
+-1		š	Strasse
+1		ź	ú
+1		ӚҾҼĀȔ	ϬǓϰϻ
+1		q	Ṇ
+-1		Ǉ²ḍ	ź
+1		ΌНƎؼẸ	œ
+1		ſȨȐḠƔ	ǋύב
+-1		†ÔŒÅ	ҶŶ
+-1		ķϵŬõ	ś
+1		בǰ	ƃȂϖ
+1		y	ṆṶ‧
+-1		n	ǋύב
+1		בΙŦ,	Aalborg
+-1		A	B
+-1		oe	ϻĮσŖ
+-1		s	ẓ
+1		ṄӪИ	ê
+1		ẊѼσþ	Arger
+-1		ļẏन	ϛӘϠ
+1		ґанок	öl
+1		résumé	ŒӔƷȽ
+-1		ά·(ȿƈ	еда
+-1		dzsungel	ιϮ#ΤҼ
+-1		ı	Ǉ²ḍ
+-1		ẊѼσþ	ΨӾ0
+1		स	ȔѶɏĮ
+1		γάμμα	ł
+-1		s	ӁलTЋİ
+-1		Ṋ	Übel
+-1		ء	Ûα|ǪE
+1		zebra	ɏ
+1		ƻЯ³ΜҔ	Vår
+1		Ιǂc~	ȊṄẄ
+-1		îĤẌ	ű
+-1		ΤÅĉ	ӘĄƊḤƊ
+-1		ṄӪИ	КÊΣ³
+1		yü	Ǉ²ḍ
+1		ĭ	ȆȄ
+-1		ёлка	ҌṆӘφǄ
+1		a'b	³Ƭ
+-1		szó	ǓЉɍ
+1		th	ń
+-1		b	ЌɃǇ.
+1		ivan	ء
+1		ҌṆӘφǄ	ÖϨन
+-1		yü	ž
+1		ṽǓЧǄ	ń
+1		ͷه	ő
+-1	numeric	 ÁΩÚM	,Ϸ¼,
+-1	numeric	,Ϸ¼,	!
+-1	numeric	!	‛ǦẃϠ
+-1	numeric	‛ǦẃϠ	’ḳѰ#
+-1	numeric	’ḳѰ#	‛ţĭϿƲ
+-1	numeric	‛ţĭϿƲ	‛БƼẑ
+-1	numeric	‛БƼẑ	(a)
+-1	numeric	(a)	#‧~ƫǢ
+-1	numeric	#‧~ƫǢ	#1
+-1	numeric	#1	†ÔŒÅ
+-1	numeric	†ÔŒÅ	†ҒҚ
+-1	numeric	†ҒҚ	͵س
+-1	numeric	͵س	͵ϓѶ
+-1	numeric	͵ϓѶ	|ΔѤỹ
+-1	numeric	|ΔѤỹ	$5
+-1	numeric	$5	€5
+-1	numeric	€5	1
+-1	numeric	1	1.5
+-1	numeric	1.5	2
+0	numeric	2	02
+-1	numeric	02	4ḞҞv
+-1	numeric	4ḞҞv	6ͲȊ
+-1	numeric	6ͲȊ	8Кأẏ¶
+-1	numeric	8Кأẏ¶	10
+-1	numeric	10	¼ӜĞ
+-1	numeric	¼ӜĞ	²ḆӤĚ
+-1	numeric	²ḆӤĚ	³Ƭ
+-1	numeric	³Ƭ	ء
+0	numeric	ء	ء
+-1	numeric	ء	آب
+-1	numeric	آب	أḓẈz
+-1	numeric	أḓẈz	اӅѲƃज
+-1	numeric	اӅѲƃज	رYҤŲϿ
+-1	numeric	رYҤŲϿ	شمس
+-1	numeric	شمس	ص[Ùẟ#
+-1	numeric	ص[Ùẟ#	ف
+-1	numeric	ف	ف;Ǿṭ
+-1	numeric	ف;Ǿṭ	قلم
+-1	numeric	قلم	ك,ЁȈΘ
+-1	numeric	ك,ЁȈΘ	كتاب
+-1	numeric	كتاب	ىѨ
+-1	numeric	ىѨ	a
+-1	numeric	a	A
+-1	numeric	A	á
+-1	numeric	á	Á
+0	numeric	Á	Á
+-1	numeric	Á	à
+-1	numeric	à	â
+-1	numeric	â	å
+-1	numeric	å	Å
+-1	numeric	Å	ä
+-1	numeric	ä	Ä
+-1	numeric	Ä	Ȧ
+-1	numeric	Ȧ	Ą
+-1	numeric	Ą	a b
+-1	numeric	a b	a_b
+-1	numeric	a_b	a-b
+-1	numeric	a-b	a.b
+-1	numeric	a.b	a'b
+-1	numeric	a'b	a1
+-1	numeric	a1	A1
+-1	numeric	A1	Ạطí
+-1	numeric	Ạطí	aal
+-1	numeric	aal	Aalborg
+-1	numeric	Aalborg	Aarhus
+-1	numeric	Aarhus	ab
+-1	numeric	ab	ąbc
+-1	numeric	ąbc	Ḁǆ
+-1	numeric	Ḁǆ	ae
+-1	numeric	ae	æ
+-1	numeric	æ	Æ
+-1	numeric	Æ	æble
+-1	numeric	æble	ǢƸ
+-1	numeric	ǢƸ	Æα
+-1	numeric	Æα	ȀḬϪ
+-1	numeric	ȀḬϪ	ål
+-1	numeric	ål	Apfel
+-1	numeric	Apfel	Äpfel
+-1	numeric	Äpfel	år
+-1	numeric	år	ära
+-1	numeric	ära	Arger
+-1	numeric	Arger	Ärger
+-1	numeric	Ärger	ärter
+-1	numeric	ärter	ĀɍӸЪ—
+-1	numeric	ĀɍӸЪ—	åsna
+-1	numeric	åsna	ĂṱϬҤĭ
+-1	numeric	ĂṱϬҤĭ	ÀӇƛḠ
+-1	numeric	ÀӇƛḠ	ȺƋĜƟש
+-1	numeric	ȺƋĜƟש	b
+-1	numeric	b	B
+-1	numeric	B	ƃȂϖ
+-1	numeric	ƃȂϖ	ƃƛ
+-1	numeric	ƃƛ	ƃЏṲT
+-1	numeric	ƃЏṲT	c
+-1	numeric	c	C
+-1	numeric	C	ć
+0	numeric	ć	ć
+-1	numeric	ć	č
+-1	numeric	č	ç
+-1	numeric	ç	čaj
+-1	numeric	čaj	cam
+-1	numeric	cam	çẢṡΦỵ
+-1	numeric	çẢṡΦỵ	çay
+-1	numeric	çay	čđ
+-1	numeric	čđ	cena
+-1	numeric	cena	ch
+-1	numeric	ch	Ch
+-1	numeric	Ch	CH
+-1	numeric	CH	chata
+-1	numeric	chata	ćma
+-1	numeric	ćma	co-op
+-1	numeric	co-op	coop
+-1	numeric	coop	cote
+-1	numeric	cote	coté
+-1	numeric	coté	côte
+-1	numeric	côte	côté
+-1	numeric	côté	cs
+-1	numeric	cs	csak
+-1	numeric	csak	čṭƛघ[
+-1	numeric	čṭƛघ[	cukor
+-1	numeric	cukor	ćϗӰǀ
+-1	numeric	ćϗӰǀ	çש
+-1	numeric	çש	ȼӨ
+-1	numeric	ȼӨ	d
+-1	numeric	d	đ
+-1	numeric	đ	dağ
+-1	numeric	dağ	đak
+-1	numeric	đak	dal
+-1	numeric	dal	dz
+-1	numeric	dz	dž
+-1	numeric	dž	Ǆ,Ĝ¢ؿ
+-1	numeric	Ǆ,Ĝ¢ؿ	džep
+-1	numeric	džep	dzs
+-1	numeric	dzs	dzsungel
+-1	numeric	dzsungel	ḏЃçΪ
+-1	numeric	ḏЃçΪ	ƊÙỵР
+-1	numeric	ƊÙỵР	Ƌ
+-1	numeric	Ƌ	e
+-1	numeric	e	é
+-1	numeric	é	è
+-1	numeric	è	È
+-1	numeric	È	ê
+-1	numeric	ê	Ê
+-1	numeric	Ê	ë
+-1	numeric	ë	ę
+-1	numeric	ę	Ḙ
+-1	numeric	Ḙ	Ȇ.
+-1	numeric	Ȇ.	Ḙciǆ
+-1	numeric	Ḙciǆ	ĚǆЖ
+-1	numeric	ĚǆЖ	ȆȄ
+-1	numeric	ȆȄ	ĖƎάҢ
+-1	numeric	ĖƎάҢ	EƠ
+-1	numeric	EƠ	ȆȐ
+-1	numeric	ȆȐ	ĔÛṔṶ
+-1	numeric	ĔÛṔṶ	ẺỹǋȞ
+-1	numeric	ẺỹǋȞ	ĘӞŪ
+-1	numeric	ĘӞŪ	Ēइŋ
+-1	numeric	Ēइŋ	ĚऐȄ
+-1	numeric	ĚऐȄ	ɆƤ
+-1	numeric	ɆƤ	ƎҎƧÀ
+-1	numeric	ƎҎƧÀ	Ɛλब‐
+-1	numeric	Ɛλब‐	f
+-1	numeric	f	Ḟ
+-1	numeric	Ḟ	FȿӒؿ
+-1	numeric	FȿӒؿ	FβŵĦ
+-1	numeric	FβŵĦ	g
+-1	numeric	g	ğ
+-1	numeric	ğ	Ĝ
+-1	numeric	Ĝ	Ģ
+-1	numeric	Ģ	gy
+-1	numeric	gy	gyár
+-1	numeric	gyár	győr
+-1	numeric	győr	ĜẕØϢỲ
+-1	numeric	ĜẕØϢỲ	Ǧऔ
+-1	numeric	Ǧऔ	Ǥ‛ΙЩĄ
+-1	numeric	Ǥ‛ΙЩĄ	ǤβṀ
+-1	numeric	ǤβṀ	h
+-1	numeric	h	Ĥ
+-1	numeric	Ĥ	Ĥ¨Ү
+-1	numeric	Ĥ¨Ү	Ḧƙ
+-1	numeric	Ḧƙ	hrad
+-1	numeric	hrad	HŶĢ
+-1	numeric	HŶĢ	i
+-1	numeric	i	I
+-1	numeric	I	í
+-1	numeric	í	ĭ
+-1	numeric	ĭ	İ
+-1	numeric	İ	ì^
+-1	numeric	ì^	ĩa
+-1	numeric	ĩa	îḦ
+-1	numeric	îḦ	îĤẌ
+-1	numeric	îĤẌ	ȊĮҚɋỲ
+-1	numeric	ȊĮҚɋỲ	ĲŀҬșҴ
+-1	numeric	ĲŀҬșҴ	ĲѢΥЫث
+-1	numeric	ĲѢΥЫث	ilk
+-1	numeric	ilk	ȊṄẄ
+-1	numeric	ȊṄẄ	Istanbul
+-1	numeric	Istanbul	İstanbul
+-1	numeric	İstanbul	item 2
+0	numeric	item 2	item 02
+-1	numeric	item 02	item 10
+-1	numeric	item 10	ivan
+-1	numeric	ivan	ȊӾ´ǼҦ
+-1	numeric	ȊӾ´ǼҦ	ı
+-1	numeric	ı	ıhlamur
+-1	numeric	ıhlamur	j
+-1	numeric	j	j#चÃ
+-1	numeric	j#चÃ	k
+-1	numeric	k	kÂÝȂ
+-1	numeric	kÂÝȂ	ḳÄƻƜѲ
+-1	numeric	ḳÄƻƜѲ	ǩḆѤǆ;
+-1	numeric	ǩḆѤǆ;	ķƴ
+-1	numeric	ķƴ	ķϵŬõ
+-1	numeric	ķϵŬõ	ƙQךΊح
+-1	numeric	ƙQךΊح	ƙẝΪŰż
+-1	numeric	ƙẝΪŰż	l
+-1	numeric	l	ł
+-1	numeric	ł	łɆ
+-1	numeric	łɆ	lj
+-1	numeric	lj	Ǉ²ḍ
+-1	numeric	Ǉ²ḍ	ljubav
+-1	numeric	ljubav	ǇӘѠ
+-1	numeric	ǇӘѠ	ll
+-1	numeric	ll	llama
+-1	numeric	llama	lody
+-1	numeric	lody	łódź
+-1	numeric	łódź	luz
+-1	numeric	luz	ly
+-1	numeric	ly	ļẏन
+-1	numeric	ļẏन	ŀल
+-1	numeric	ŀल	ȽهǤ†Ǵ
+-1	numeric	ȽهǤ†Ǵ	ƛऌĖӮЪ
+-1	numeric	ƛऌĖӮЪ	m
+-1	numeric	m	ṀȦ
+-1	numeric	ṀȦ	Mac
+-1	numeric	Mac	Mc
+-1	numeric	Mc	ṀĲӼؽ
+-1	numeric	ṀĲӼؽ	n
+-1	numeric	n	ń
+-1	numeric	ń	ñ
+-1	numeric	ñ	Ñ
+-1	numeric	Ñ	Ṇ
+-1	numeric	Ṇ	Ṋ
+-1	numeric	Ṋ	Ǹ’
+-1	numeric	Ǹ’	ñandú
+-1	numeric	ñandú	nj
+-1	numeric	nj	njiva
+-1	numeric	njiva	ǋύב
+-1	numeric	ǋύב	ṆṶ‧
+-1	numeric	ṆṶ‧	nube
+-1	numeric	nube	ny
+-1	numeric	ny	nyár
+-1	numeric	nyár	ṄӪИ
+-1	numeric	ṄӪИ	ȠṄỿث
+-1	numeric	ȠṄỿث	ŋΧЅ
+-1	numeric	ŋΧЅ	o
+-1	numeric	o	ó
+-1	numeric	ó	ô
+-1	numeric	ô	ö
+-1	numeric	ö	Ö
+-1	numeric	Ö	ő
+-1	numeric	ő	ø
+-1	numeric	ø	Ø
+-1	numeric	Ø	oe
+-1	numeric	oe	ØĖ
+-1	numeric	ØĖ	œ
+-1	numeric	œ	ŎË¸đ
+-1	numeric	ŎË¸đ	ŒӔƷȽ
+-1	numeric	ŒӔƷȽ	Ofen
+-1	numeric	Ofen	öl
+-1	numeric	öl	øl
+-1	numeric	øl	ÓḽΟҰ
+-1	numeric	ÓḽΟҰ	oso
+-1	numeric	oso	Österreich
+-1	numeric	Österreich	oـŰआ
+-1	numeric	oـŰआ	Óƿ
+-1	numeric	Óƿ	ỎƄΤबƠ
+-1	numeric	ỎƄΤबƠ	ÖϨन
+-1	numeric	ÖϨन	ÔҊÿɋȼ
+-1	numeric	ÔҊÿɋȼ	ǾҚ´प
+-1	numeric	ǾҚ´प	ƟȂ
+-1	numeric	ƟȂ	p
+-1	numeric	p	ṖϦ
+-1	numeric	ṖϦ	ƤӾĂ
+-1	numeric	ƤӾĂ	q
+-1	numeric	q	r
+-1	numeric	r	R
+-1	numeric	R	ř
+-1	numeric	ř	Ṛ
+-1	numeric	Ṛ	rak
+-1	numeric	rak	řeka
+-1	numeric	řeka	resume
+-1	numeric	resume	Resume
+-1	numeric	Resume	résumé
+-1	numeric	résumé	ṘẊḬρΙ
+-1	numeric	ṘẊḬρΙ	ṟϬɉ
+-1	numeric	ṟϬɉ	s
+-1	numeric	s	ś
+-1	numeric	ś	š
+-1	numeric	š	ş
+-1	numeric	ş	sabun
+-1	numeric	sabun	ŝǼ<
+-1	numeric	ŝǼ<	şeker
+-1	numeric	şeker	ſȨȐḠƔ
+-1	numeric	ſȨȐḠƔ	ss
+-1	numeric	ss	ß
+-1	numeric	ß	Strasse
+-1	numeric	Strasse	Straße
+-1	numeric	Straße	sz
+-1	numeric	sz	szó
+-1	numeric	szó	šΜ
+-1	numeric	šΜ	șי
+-1	numeric	șי	ȿؼĵד
+-1	numeric	ȿؼĵד	t
+-1	numeric	t	ṫ
+-1	numeric	ṫ	ṭ
+-1	numeric	ṭ	th
+-1	numeric	th	ṫḱẺ
+-1	numeric	ṫḱẺ	țـǇŃנ
+-1	numeric	țـǇŃנ	ƾĠμŔ
+-1	numeric	ƾĠμŔ	ƾź‗ζ.
+-1	numeric	ƾź‗ζ.	ƾМӨ
+-1	numeric	ƾМӨ	ty
+-1	numeric	ty	u
+-1	numeric	u	ú
+-1	numeric	ú	ŭ
+-1	numeric	ŭ	ü
+-1	numeric	ü	Ü
+-1	numeric	Ü	ű
+-1	numeric	ű	Ṳ
+-1	numeric	Ṳ	Ṷ
+-1	numeric	Ṷ	Ȕ ϻŨ
+-1	numeric	Ȕ ϻŨ	Ũ®Ĥḑ
+-1	numeric	Ũ®Ĥḑ	Übel
+-1	numeric	Übel	Ufer
+-1	numeric	Ufer	ȔĢऐ
+-1	numeric	ȔĢऐ	ṲǰÅىa
+-1	numeric	ṲǰÅىa	Ûα|ǪE
+-1	numeric	Ûα|ǪE	ǓЉɍ
+-1	numeric	ǓЉɍ	ȖҰסşc
+-1	numeric	ȖҰסşc	ȔѶɏĮ
+-1	numeric	ȔѶɏĮ	v
+-1	numeric	v	var
+-1	numeric	var	vår
+-1	numeric	vår	Vår
+-1	numeric	Vår	ṽǓЧǄ
+-1	numeric	ṽǓЧǄ	w
+-1	numeric	w	ẘQҊƙş
+-1	numeric	ẘQҊƙş	x
+-1	numeric	x	Ẋ
+-1	numeric	Ẋ	x1y
+-1	numeric	x1y	x9y
+-1	numeric	x9y	x10y
+-1	numeric	x10y	Xف
+-1	numeric	Xف	XŶЙ
+-1	numeric	XŶЙ	Xǂİ
+-1	numeric	Xǂİ	ẊѼσþ
+-1	numeric	ẊѼσþ	y
+-1	numeric	y	ý
+-1	numeric	ý	ỷ
+-1	numeric	ỷ	Ŷa
+-1	numeric	Ŷa	yu
+-1	numeric	yu	yü
+-1	numeric	yü	yxa
+-1	numeric	yxa	ȳӍ
+-1	numeric	ȳӍ	ɏ
+-1	numeric	ɏ	ɏĮ
+-1	numeric	ɏĮ	ɏľỎӀ
+-1	numeric	ɏľỎӀ	z
+-1	numeric	z	ź
+0	numeric	ź	ź
+0	numeric	ź	ź
+-1	numeric	ź	ẑ
+-1	numeric	ẑ	ž
+-1	numeric	ž	ż
+-1	numeric	ż	ẓ
+-1	numeric	ẓ	ẕ
+-1	numeric	ẕ	żaba
+-1	numeric	żaba	zebra
+-1	numeric	zebra	Zebra
+-1	numeric	Zebra	źle
+-1	numeric	źle	zs
+-1	numeric	zs	zsák
+-1	numeric	zsák	ẓɏRƠ
+-1	numeric	ẓɏRƠ	żҰĜӦĠ
+-1	numeric	żҰĜӦĠ	Ȥ
+0	numeric	Ȥ	Ȥ
+-1	numeric	Ȥ	Ȥ·Ąढ
+-1	numeric	Ȥ·Ąढ	ƷЯΌӢ
+-1	numeric	ƷЯΌӢ	ƸɍṈḢ*
+-1	numeric	ƸɍṈḢ*	þ
+-1	numeric	þ	ƿẆ
+-1	numeric	ƿẆ	ƿӮY
+-1	numeric	ƿӮY	ƻЯ³ΜҔ
+-1	numeric	ƻЯ³ΜҔ	ƧӅ
+-1	numeric	ƧӅ	ƼɁḘŅ
+-1	numeric	ƼɁḘŅ	ǂƧƃ
+-1	numeric	ǂƧƃ	ά·(ȿƈ
+-1	numeric	ά·(ȿƈ	αΓ
+-1	numeric	αΓ	αλφα
+-1	numeric	αλφα	Άλφα
+-1	numeric	Άλφα	Β
+-1	numeric	Β	βήτα
+-1	numeric	βήτα	γάμμα
+-1	numeric	γάμμα	ϵ
+-1	numeric	ϵ	έȢĚȖŃ
+-1	numeric	έȢĚȖŃ	ͷه
+-1	numeric	ͷه	ϛӘϠ
+-1	numeric	ϛӘϠ	ζţŨŝ
+-1	numeric	ζţŨŝ	ηϷH
+-1	numeric	ηϷH	Ϊ‗·ש
+-1	numeric	Ϊ‗·ש	ΊđŇ
+-1	numeric	ΊđŇ	Ίšϵ
+-1	numeric	Ίšϵ	Ιǂc~
+-1	numeric	Ιǂc~	ιϮ#ΤҼ
+-1	numeric	ιϮ#ΤҼ	ͿÑd
+-1	numeric	ͿÑd	ϗलỺ
+-1	numeric	ϗलỺ	λŤС
+-1	numeric	λŤС	ΌНƎؼẸ
+-1	numeric	ΌНƎؼẸ	ϻ4ؿ÷
+-1	numeric	ϻ4ؿ÷	ϻĮσŖ
+-1	numeric	ϻĮσŖ	ΡĞḤ
+-1	numeric	ΡĞḤ	ρÖȼ
+-1	numeric	ρÖȼ	ΤÅĉ
+-1	numeric	ΤÅĉ	φ
+-1	numeric	φ	ΧЩ
+-1	numeric	ΧЩ	ΨƔ
+-1	numeric	ΨƔ	ΨӾ0
+-1	numeric	ΨӾ0	ΩҎȐ
+-1	numeric	ΩҎȐ	ϠϬ¼
+-1	numeric	ϠϬ¼	ϷӅ
+-1	numeric	ϷӅ	ϨΤ;Ḙ
+-1	numeric	ϨΤ;Ḙ	Ϭś
+-1	numeric	Ϭś	ϬǓϰϻ
+-1	numeric	ϬǓϰϻ	Ӑ
+-1	numeric	Ӑ	ӐЦṱ
+-1	numeric	ӐЦṱ	Ӛ
+-1	numeric	Ӛ	ӘĄƊḤƊ
+-1	numeric	ӘĄƊḤƊ	ӚҾҼĀȔ
+-1	numeric	ӚҾҼĀȔ	БΓĉƔĤ
+-1	numeric	БΓĉƔĤ	ВȢRǸĠ
+-1	numeric	ВȢRǸĠ	ВनṂ
+-1	numeric	ВनṂ	Ѓ
+-1	numeric	Ѓ	ГȔѨ+Ü
+-1	numeric	ГȔѨ+Ü	ґанок
+-1	numeric	ґанок	Ӻ
+-1	numeric	Ӻ	Ӻס
+-1	numeric	Ӻס	ҔЯ
+-1	numeric	ҔЯ	ҘẼ£aȦ
+-1	numeric	ҘẼ£aȦ	ҘŘ
+-1	numeric	ҘŘ	ҘऊϢ
+-1	numeric	ҘऊϢ	еда
+-1	numeric	еда	ёлка
+-1	numeric	ёлка	ӖӅƙЊ
+-1	numeric	ӖӅƙЊ	ӖऐΦ
+-1	numeric	ӖऐΦ	ЄҪ
+-1	numeric	ЄҪ	жук
+-1	numeric	жук	ӁलTЋİ
+-1	numeric	ӁलTЋİ	ҊoỤ³ज
+-1	numeric	ҊoỤ³ज	їжак
+-1	numeric	їжак	ІҌȨӺϝ
+-1	numeric	ІҌȨӺϝ	К
+-1	numeric	К	ЌɃǇ.
+-1	numeric	ЌɃǇ.	КÊΣ³
+-1	numeric	КÊΣ³	Қḋͱ\ẘ
+-1	numeric	Қḋͱ\ẘ	Л„H
+-1	numeric	Л„H	Љ’Ṕ
+-1	numeric	Љ’Ṕ	ЊǩηӰ
+-1	numeric	ЊǩηӰ	Ӧف
+-1	numeric	Ӧف	ОḦ‧²Ќ
+-1	numeric	ОḦ‧²Ќ	Ћ
+-1	numeric	Ћ	ЎǦ
+-1	numeric	ЎǦ	ӲṚẕƯ
+-1	numeric	ӲṚẕƯ	ӲҜƿϷ‧
+-1	numeric	ӲҜƿϷ‧	ХÓǢ
+-1	numeric	ХÓǢ	ӼЩƴ
+-1	numeric	ӼЩƴ	ӾιẼΦӔ
+-1	numeric	ӾιẼΦӔ	Ҳ
+-1	numeric	Ҳ	ѾҀέṔÑ
+-1	numeric	ѾҀέṔÑ	ҶɆþАҐ
+-1	numeric	ҶɆþАҐ	ҶŶ
+-1	numeric	ҶŶ	ШحΌΔÝ
+-1	numeric	ШحΌΔÝ	ШkẑЌȺ
+-1	numeric	ШkẑЌȺ	ШѤỼϾ
+-1	numeric	ШѤỼϾ	ЪḨ С
+-1	numeric	ЪḨ С	ӸؽӦĦY
+-1	numeric	ӸؽӦĦY	ҌḚҶऐ
+-1	numeric	ҌḚҶऐ	ҌṆӘφǄ
+-1	numeric	ҌṆӘφǄ	Ӭ
+-1	numeric	Ӭ	ӬḵΜ
+-1	numeric	ӬḵΜ	ЮɍŞĪ
+-1	numeric	ЮɍŞĪ	яблоко
+-1	numeric	яблоко	Яблоко
+-1	numeric	Яблоко	Ѫ
+-1	numeric	Ѫ	ѬƪΙҪȢ
+-1	numeric	ѬƪΙҪȢ	ѮƢ
+-1	numeric	ѮƢ	Ѳí>Җ
+-1	numeric	Ѳí>Җ	ҨΓſФ
+-1	numeric	ҨΓſФ	אבא
+-1	numeric	אבא	בǰ
+-1	numeric	בǰ	בΙŦ,
+-1	numeric	בΙŦ,	דGĮ
+-1	numeric	דGĮ	חḂҦ
+-1	numeric	חḂҦ	י
+-1	numeric	י	ס³ƃПĲ
+-1	numeric	ס³ƃПĲ	צ
+-1	numeric	צ	צढҪǍǇ
+-1	numeric	צढҪǍǇ	קӁ†
+-1	numeric	קӁ†	שלום
+-1	numeric	שלום	आОΥर
+-1	numeric	आОΥर	ऊẢȸṣआ
+-1	numeric	ऊẢȸṣआ	औƃ
+-1	numeric	औƃ	कमल
+-1	numeric	कमल	खेल
+-1	numeric	खेल	घ
+-1	numeric	घ	त
+-1	numeric	त	दӼ
+-1	numeric	दӼ	स
+-1	numeric	स	सÄ
+-1	numeric	सÄ	सـƿ÷
+-1	base	 ÁΩÚM	,Ϸ¼,
+-1	base	,Ϸ¼,	!
+-1	base	!	‛ǦẃϠ
+-1	base	‛ǦẃϠ	’ḳѰ#
+-1	base	’ḳѰ#	‛ţĭϿƲ
+-1	base	‛ţĭϿƲ	‛БƼẑ
+-1	base	‛БƼẑ	(a)
+-1	base	(a)	#‧~ƫǢ
+-1	base	#‧~ƫǢ	#1
+-1	base	#1	†ÔŒÅ
+-1	base	†ÔŒÅ	†ҒҚ
+-1	base	†ҒҚ	͵س
+-1	base	͵س	͵ϓѶ
+-1	base	͵ϓѶ	|ΔѤỹ
+-1	base	|ΔѤỹ	$5
+-1	base	$5	€5
+-1	base	€5	02
+-1	base	02	1
+-1	base	1	1.5
+-1	base	1.5	¼ӜĞ
+-1	base	¼ӜĞ	10
+-1	base	10	2
+-1	base	2	²ḆӤĚ
+-1	base	²ḆӤĚ	³Ƭ
+-1	base	³Ƭ	4ḞҞv
+-1	base	4ḞҞv	6ͲȊ
+-1	base	6ͲȊ	8Кأẏ¶
+-1	base	8Кأẏ¶	ء
+0	base	ء	ء
+-1	base	ء	آب
+-1	base	آب	أḓẈz
+-1	base	أḓẈz	اӅѲƃज
+-1	base	اӅѲƃज	رYҤŲϿ
+-1	base	رYҤŲϿ	شمس
+-1	base	شمس	ص[Ùẟ#
+-1	base	ص[Ùẟ#	ف
+-1	base	ف	ف;Ǿṭ
+-1	base	ف;Ǿṭ	قلم
+-1	base	قلم	ك,ЁȈΘ
+-1	base	ك,ЁȈΘ	كتاب
+-1	base	كتاب	ىѨ
+-1	base	ىѨ	a
+0	base	a	A
+0	base	A	á
+0	base	á	Á
+0	base	Á	à
+0	base	à	â
+0	base	â	ä
+0	base	ä	Ä
+0	base	Ä	å
+0	base	å	Å
+0	base	Å	Ą
+0	base	Ą	Ȧ
+0	base	Ȧ	Á
+-1	base	Á	a b
+-1	base	a b	a_b
+-1	base	a_b	a-b
+-1	base	a-b	a.b
+-1	base	a.b	a'b
+-1	base	a'b	A1
+0	base	A1	a1
+-1	base	a1	Ạطí
+-1	base	Ạطí	aal
+-1	base	aal	Aalborg
+-1	base	Aalborg	Aarhus
+-1	base	Aarhus	ab
+-1	base	ab	ąbc
+-1	base	ąbc	Ḁǆ
+-1	base	Ḁǆ	æ
+0	base	æ	Æ
+0	base	Æ	ae
+-1	base	ae	æble
+-1	base	æble	ǢƸ
+-1	base	ǢƸ	Æα
+-1	base	Æα	ȀḬϪ
+-1	base	ȀḬϪ	ål
+-1	base	ål	Äpfel
+0	base	Äpfel	Apfel
+-1	base	Apfel	år
+-1	base	år	ära
+-1	base	ära	Ärger
+0	base	Ärger	Arger
+-1	base	Arger	ärter
+-1	base	ärter	ĀɍӸЪ—
+-1	base	ĀɍӸЪ—	åsna
+-1	base	åsna	ĂṱϬҤĭ
+-1	base	ĂṱϬҤĭ	ÀӇƛḠ
+-1	base	ÀӇƛḠ	ȺƋĜƟש
+-1	base	ȺƋĜƟש	b
+0	base	b	B
+-1	base	B	ƃȂϖ
+-1	base	ƃȂϖ	ƃƛ
+-1	base	ƃƛ	ƃЏṲT
+-1	base	ƃЏṲT	c
+0	base	c	C
+0	base	C	ç
+0	base	ç	č
+0	base	č	ć
+0	base	ć	ć
+-1	base	ć	čaj
+-1	base	čaj	cam
+-1	base	cam	çẢṡΦỵ
+-1	base	çẢṡΦỵ	çay
+-1	base	çay	čđ
+-1	base	čđ	cena
+-1	base	cena	ch
+0	base	ch	Ch
+0	base	Ch	CH
+-1	base	CH	chata
+-1	base	chata	ćma
+-1	base	ćma	co-op
+-1	base	co-op	coop
+-1	base	coop	côte
+0	base	côte	cote
+0	base	cote	coté
+0	base	coté	côté
+-1	base	côté	cs
+-1	base	cs	csak
+-1	base	csak	čṭƛघ[
+-1	base	čṭƛघ[	cukor
+-1	base	cukor	ćϗӰǀ
+-1	base	ćϗӰǀ	çש
+-1	base	çש	ȼӨ
+-1	base	ȼӨ	d
+0	base	d	đ
+-1	base	đ	dağ
+-1	base	dağ	đak
+-1	base	đak	dal
+-1	base	dal	dz
+0	base	dz	dž
+-1	base	dž	Ǆ,Ĝ¢ؿ
+-1	base	Ǆ,Ĝ¢ؿ	džep
+-1	base	džep	dzs
+-1	base	dzs	dzsungel
+-1	base	dzsungel	ḏЃçΪ
+-1	base	ḏЃçΪ	ƊÙỵР
+-1	base	ƊÙỵР	Ƌ
+-1	base	Ƌ	e
+0	base	e	é
+0	base	é	è
+0	base	è	ê
+0	base	ê	ë
+0	base	ë	ę
+0	base	ę	Ê
+0	base	Ê	È
+0	base	È	Ḙ
+-1	base	Ḙ	Ȇ.
+-1	base	Ȇ.	Ḙciǆ
+-1	base	Ḙciǆ	ĚǆЖ
+-1	base	ĚǆЖ	ȆȄ
+-1	base	ȆȄ	ĖƎάҢ
+-1	base	ĖƎάҢ	EƠ
+-1	base	EƠ	ȆȐ
+-1	base	ȆȐ	ĔÛṔṶ
+-1	base	ĔÛṔṶ	ẺỹǋȞ
+-1	base	ẺỹǋȞ	ĘӞŪ
+-1	base	ĘӞŪ	Ēइŋ
+-1	base	Ēइŋ	ĚऐȄ
+-1	base	ĚऐȄ	ɆƤ
+-1	base	ɆƤ	ƎҎƧÀ
+-1	base	ƎҎƧÀ	Ɛλब‐
+-1	base	Ɛλब‐	f
+0	base	f	Ḟ
+-1	base	Ḟ	FȿӒؿ
+-1	base	FȿӒؿ	FβŵĦ
+-1	base	FβŵĦ	g
+0	base	g	ğ
+0	base	ğ	Ĝ
+0	base	Ĝ	Ģ
+-1	base	Ģ	gy
+-1	base	gy	gyár
+-1	base	gyár	győr
+-1	base	győr	ĜẕØϢỲ
+-1	base	ĜẕØϢỲ	Ǧऔ
+-1	base	Ǧऔ	Ǥ‛ΙЩĄ
+-1	base	Ǥ‛ΙЩĄ	ǤβṀ
+-1	base	ǤβṀ	h
+0	base	h	Ĥ
+-1	base	Ĥ	Ĥ¨Ү
+-1	base	Ĥ¨Ү	Ḧƙ
+-1	base	Ḧƙ	hrad
+-1	base	hrad	HŶĢ
+-1	base	HŶĢ	i
+0	base	i	I
+0	base	I	İ
+0	base	İ	í
+0	base	í	ĭ
+-1	base	ĭ	ì^
+-1	base	ì^	ĩa
+-1	base	ĩa	îḦ
+-1	base	îḦ	îĤẌ
+-1	base	îĤẌ	ȊĮҚɋỲ
+-1	base	ȊĮҚɋỲ	ĲŀҬșҴ
+-1	base	ĲŀҬșҴ	ĲѢΥЫث
+-1	base	ĲѢΥЫث	ilk
+-1	base	ilk	ȊṄẄ
+-1	base	ȊṄẄ	İstanbul
+0	base	İstanbul	Istanbul
+-1	base	Istanbul	item 02
+-1	base	item 02	item 10
+-1	base	item 10	item 2
+-1	base	item 2	ivan
+-1	base	ivan	ȊӾ´ǼҦ
+-1	base	ȊӾ´ǼҦ	ı
+-1	base	ı	ıhlamur
+-1	base	ıhlamur	j
+-1	base	j	j#चÃ
+-1	base	j#चÃ	k
+-1	base	k	kÂÝȂ
+-1	base	kÂÝȂ	ḳÄƻƜѲ
+-1	base	ḳÄƻƜѲ	ǩḆѤǆ;
+-1	base	ǩḆѤǆ;	ķƴ
+-1	base	ķƴ	ķϵŬõ
+-1	base	ķϵŬõ	ƙQךΊح
+-1	base	ƙQךΊح	ƙẝΪŰż
+-1	base	ƙẝΪŰż	l
+0	base	l	ł
+-1	base	ł	łɆ
+-1	base	łɆ	lj
+-1	base	lj	Ǉ²ḍ
+-1	base	Ǉ²ḍ	ljubav
+-1	base	ljubav	ǇӘѠ
+-1	base	ǇӘѠ	ll
+-1	base	ll	llama
+-1	base	llama	lody
+-1	base	lody	łódź
+-1	base	łódź	luz
+-1	base	luz	ly
+-1	base	ly	ļẏन
+-1	base	ļẏन	ŀल
+-1	base	ŀल	ȽهǤ†Ǵ
+-1	base	ȽهǤ†Ǵ	ƛऌĖӮЪ
+-1	base	ƛऌĖӮЪ	m
+-1	base	m	ṀȦ
+-1	base	ṀȦ	Mac
+-1	base	Mac	Mc
+-1	base	Mc	ṀĲӼؽ
+-1	base	ṀĲӼؽ	n
+0	base	n	ñ
+0	base	ñ	Ñ
+0	base	Ñ	ń
+0	base	ń	Ṋ
+0	base	Ṋ	Ṇ
+-1	base	Ṇ	Ǹ’
+-1	base	Ǹ’	ñandú
+-1	base	ñandú	nj
+-1	base	nj	njiva
+-1	base	njiva	ǋύב
+-1	base	ǋύב	ṆṶ‧
+-1	base	ṆṶ‧	nube
+-1	base	nube	ny
+-1	base	ny	nyár
+-1	base	nyár	ṄӪИ
+-1	base	ṄӪИ	ȠṄỿث
+-1	base	ȠṄỿث	ŋΧЅ
+-1	base	ŋΧЅ	o
+0	base	o	ó
+0	base	ó	ô
+0	base	ô	ö
+0	base	ö	Ö
+0	base	Ö	ő
+0	base	ő	ø
+0	base	ø	Ø
+-1	base	Ø	œ
+0	base	œ	oe
+0	base	oe	ØĖ
+-1	base	ØĖ	ŎË¸đ
+-1	base	ŎË¸đ	ŒӔƷȽ
+-1	base	ŒӔƷȽ	Ofen
+-1	base	Ofen	öl
+0	base	öl	øl
+-1	base	øl	ÓḽΟҰ
+-1	base	ÓḽΟҰ	oso
+-1	base	oso	Österreich
+-1	base	Österreich	oـŰआ
+-1	base	oـŰआ	Óƿ
+-1	base	Óƿ	ỎƄΤबƠ
+-1	base	ỎƄΤबƠ	ÖϨन
+-1	base	ÖϨन	ÔҊÿɋȼ
+-1	base	ÔҊÿɋȼ	ǾҚ´प
+-1	base	ǾҚ´प	ƟȂ
+-1	base	ƟȂ	p
+-1	base	p	ṖϦ
+-1	base	ṖϦ	ƤӾĂ
+-1	base	ƤӾĂ	q
+-1	base	q	r
+0	base	r	ř
+0	base	ř	Ṛ
+0	base	Ṛ	R
+-1	base	R	rak
+-1	base	rak	řeka
+-1	base	řeka	résumé
+0	base	résumé	resume
+0	base	resume	Resume
+-1	base	Resume	ṘẊḬρΙ
+-1	base	ṘẊḬρΙ	ṟϬɉ
+-1	base	ṟϬɉ	s
+0	base	s	š
+0	base	š	ś
+0	base	ś	ş
+-1	base	ş	sabun
+-1	base	sabun	ŝǼ<
+-1	base	ŝǼ<	şeker
+-1	base	şeker	ſȨȐḠƔ
+-1	base	ſȨȐḠƔ	ß
+0	base	ß	ss
+-1	base	ss	Straße
+0	base	Straße	Strasse
+-1	base	Strasse	sz
+-1	base	sz	szó
+-1	base	szó	šΜ
+-1	base	šΜ	șי
+-1	base	șי	ȿؼĵד
+-1	base	ȿؼĵד	t
+0	base	t	ṭ
+0	base	ṭ	ṫ
+-1	base	ṫ	th
+-1	base	th	ṫḱẺ
+-1	base	ṫḱẺ	țـǇŃנ
+-1	base	țـǇŃנ	ƾĠμŔ
+-1	base	ƾĠμŔ	ƾź‗ζ.
+-1	base	ƾź‗ζ.	ƾМӨ
+-1	base	ƾМӨ	ty
+-1	base	ty	u
+0	base	u	ú
+0	base	ú	ü
+0	base	ü	Ü
+0	base	Ü	ű
+0	base	ű	ŭ
+0	base	ŭ	Ṷ
+0	base	Ṷ	Ṳ
+-1	base	Ṳ	Ȕ ϻŨ
+-1	base	Ȕ ϻŨ	Ũ®Ĥḑ
+-1	base	Ũ®Ĥḑ	Übel
+-1	base	Übel	Ufer
+-1	base	Ufer	ȔĢऐ
+-1	base	ȔĢऐ	ṲǰÅىa
+-1	base	ṲǰÅىa	Ûα|ǪE
+-1	base	Ûα|ǪE	ǓЉɍ
+-1	base	ǓЉɍ	ȖҰסşc
+-1	base	ȖҰסşc	ȔѶɏĮ
+-1	base	ȔѶɏĮ	v
+-1	base	v	vår
+0	base	vår	var
+0	base	var	Vår
+-1	base	Vår	ṽǓЧǄ
+-1	base	ṽǓЧǄ	w
+-1	base	w	ẘQҊƙş
+-1	base	ẘQҊƙş	x
+0	base	x	Ẋ
+-1	base	Ẋ	x10y
+-1	base	x10y	x1y
+-1	base	x1y	x9y
+-1	base	x9y	Xف
+-1	base	Xف	XŶЙ
+-1	base	XŶЙ	Xǂİ
+-1	base	Xǂİ	ẊѼσþ
+-1	base	ẊѼσþ	y
+0	base	y	ý
+0	base	ý	ỷ
+-1	base	ỷ	Ŷa
+-1	base	Ŷa	yü
+0	base	yü	yu
+-1	base	yu	yxa
+-1	base	yxa	ȳӍ
+-1	base	ȳӍ	ɏ
+-1	base	ɏ	ɏĮ
+-1	base	ɏĮ	ɏľỎӀ
+-1	base	ɏľỎӀ	z
+0	base	z	ž
+0	base	ž	ź
+0	base	ź	ż
+0	base	ż	ẓ
+0	base	ẓ	ź
+0	base	ź	ẕ
+0	base	ẕ	ẑ
+0	base	ẑ	ź
+-1	base	ź	żaba
+-1	base	żaba	Zebra
+0	base	Zebra	zebra
+-1	base	zebra	źle
+-1	base	źle	zs
+-1	base	zs	zsák
+-1	base	zsák	ẓɏRƠ
+-1	base	ẓɏRƠ	żҰĜӦĠ
+-1	base	żҰĜӦĠ	Ȥ
+0	base	Ȥ	Ȥ
+-1	base	Ȥ	Ȥ·Ąढ
+-1	base	Ȥ·Ąढ	ƷЯΌӢ
+-1	base	ƷЯΌӢ	ƸɍṈḢ*
+-1	base	ƸɍṈḢ*	þ
+-1	base	þ	ƿẆ
+-1	base	ƿẆ	ƿӮY
+-1	base	ƿӮY	ƻЯ³ΜҔ
+-1	base	ƻЯ³ΜҔ	ƧӅ
+-1	base	ƧӅ	ƼɁḘŅ
+-1	base	ƼɁḘŅ	ǂƧƃ
+-1	base	ǂƧƃ	ά·(ȿƈ
+-1	base	ά·(ȿƈ	αΓ
+-1	base	αΓ	αλφα
+0	base	αλφα	Άλφα
+-1	base	Άλφα	Β
+-1	base	Β	βήτα
+-1	base	βήτα	γάμμα
+-1	base	γάμμα	ϵ
+-1	base	ϵ	έȢĚȖŃ
+-1	base	έȢĚȖŃ	ͷه
+-1	base	ͷه	ϛӘϠ
+-1	base	ϛӘϠ	ζţŨŝ
+-1	base	ζţŨŝ	ηϷH
+-1	base	ηϷH	Ϊ‗·ש
+-1	base	Ϊ‗·ש	ΊđŇ
+-1	base	ΊđŇ	Ίšϵ
+-1	base	Ίšϵ	Ιǂc~
+-1	base	Ιǂc~	ιϮ#ΤҼ
+-1	base	ιϮ#ΤҼ	ͿÑd
+-1	base	ͿÑd	ϗलỺ
+-1	base	ϗलỺ	λŤС
+-1	base	λŤС	ΌНƎؼẸ
+-1	base	ΌНƎؼẸ	ϻ4ؿ÷
+-1	base	ϻ4ؿ÷	ϻĮσŖ
+-1	base	ϻĮσŖ	ΡĞḤ
+-1	base	ΡĞḤ	ρÖȼ
+-1	base	ρÖȼ	ΤÅĉ
+-1	base	ΤÅĉ	φ
+-1	base	φ	ΧЩ
+-1	base	ΧЩ	ΨƔ
+-1	base	ΨƔ	ΨӾ0
+-1	base	ΨӾ0	ΩҎȐ
+-1	base	ΩҎȐ	ϠϬ¼
+-1	base	ϠϬ¼	ϷӅ
+-1	base	ϷӅ	ϨΤ;Ḙ
+-1	base	ϨΤ;Ḙ	Ϭś
+-1	base	Ϭś	ϬǓϰϻ
+-1	base	ϬǓϰϻ	Ӑ
+-1	base	Ӑ	ӐЦṱ
+-1	base	ӐЦṱ	Ӛ
+-1	base	Ӛ	ӘĄƊḤƊ
+-1	base	ӘĄƊḤƊ	ӚҾҼĀȔ
+-1	base	ӚҾҼĀȔ	БΓĉƔĤ
+-1	base	БΓĉƔĤ	ВȢRǸĠ
+-1	base	ВȢRǸĠ	ВनṂ
+-1	base	ВनṂ	Ѓ
+-1	base	Ѓ	ГȔѨ+Ü
+-1	base	ГȔѨ+Ü	ґанок
+-1	base	ґанок	Ӻ
+-1	base	Ӻ	Ӻס
+-1	base	Ӻס	ҔЯ
+-1	base	ҔЯ	ҘẼ£aȦ
+-1	base	ҘẼ£aȦ	ҘŘ
+-1	base	ҘŘ	ҘऊϢ
+-1	base	ҘऊϢ	еда
+-1	base	еда	ёлка
+-1	base	ёлка	ӖӅƙЊ
+-1	base	ӖӅƙЊ	ӖऐΦ
+-1	base	ӖऐΦ	ЄҪ
+-1	base	ЄҪ	жук
+-1	base	жук	ӁलTЋİ
+-1	base	ӁलTЋİ	ҊoỤ³ज
+-1	base	ҊoỤ³ज	їжак
+-1	base	їжак	ІҌȨӺϝ
+-1	base	ІҌȨӺϝ	К
+-1	base	К	ЌɃǇ.
+-1	base	ЌɃǇ.	КÊΣ³
+-1	base	КÊΣ³	Қḋͱ\ẘ
+-1	base	Қḋͱ\ẘ	Л„H
+-1	base	Л„H	Љ’Ṕ
+-1	base	Љ’Ṕ	ЊǩηӰ
+-1	base	ЊǩηӰ	Ӧف
+-1	base	Ӧف	ОḦ‧²Ќ
+-1	base	ОḦ‧²Ќ	Ћ
+-1	base	Ћ	ЎǦ
+-1	base	ЎǦ	ӲṚẕƯ
+-1	base	ӲṚẕƯ	ӲҜƿϷ‧
+-1	base	ӲҜƿϷ‧	ХÓǢ
+-1	base	ХÓǢ	ӼЩƴ
+-1	base	ӼЩƴ	ӾιẼΦӔ
+-1	base	ӾιẼΦӔ	Ҳ
+-1	base	Ҳ	ѾҀέṔÑ
+-1	base	ѾҀέṔÑ	ҶɆþАҐ
+-1	base	ҶɆþАҐ	ҶŶ
+-1	base	ҶŶ	ШحΌΔÝ
+-1	base	ШحΌΔÝ	ШkẑЌȺ
+-1	base	ШkẑЌȺ	ШѤỼϾ
+-1	base	ШѤỼϾ	ЪḨ С
+-1	base	ЪḨ С	ӸؽӦĦY
+-1	base	ӸؽӦĦY	ҌḚҶऐ
+-1	base	ҌḚҶऐ	ҌṆӘφǄ
+-1	base	ҌṆӘφǄ	Ӭ
+-1	base	Ӭ	ӬḵΜ
+-1	base	ӬḵΜ	ЮɍŞĪ
+-1	base	ЮɍŞĪ	Яблоко
+0	base	Яблоко	яблоко
+-1	base	яблоко	Ѫ
+-1	base	Ѫ	ѬƪΙҪȢ
+-1	base	ѬƪΙҪȢ	ѮƢ
+-1	base	ѮƢ	Ѳí>Җ
+-1	base	Ѳí>Җ	ҨΓſФ
+-1	base	ҨΓſФ	אבא
+-1	base	אבא	בǰ
+-1	base	בǰ	בΙŦ,
+-1	base	בΙŦ,	דGĮ
+-1	base	דGĮ	חḂҦ
+-1	base	חḂҦ	י
+-1	base	י	ס³ƃПĲ
+-1	base	ס³ƃПĲ	צ
+-1	base	צ	צढҪǍǇ
+-1	base	צढҪǍǇ	קӁ†
+-1	base	קӁ†	שלום
+-1	base	שלום	आОΥर
+-1	base	आОΥर	ऊẢȸṣआ
+-1	base	ऊẢȸṣआ	औƃ
+-1	base	औƃ	कमल
+-1	base	कमल	खेल
+-1	base	खेल	घ
+-1	base	घ	त
+-1	base	त	दӼ
+-1	base	दӼ	स
+-1	base	स	सÄ
+-1	base	सÄ	सـƿ÷
+-1	accent	 ÁΩÚM	,Ϸ¼,
+-1	accent	,Ϸ¼,	!
+-1	accent	!	‛ǦẃϠ
+-1	accent	‛ǦẃϠ	’ḳѰ#
+-1	accent	’ḳѰ#	‛ţĭϿƲ
+-1	accent	‛ţĭϿƲ	‛БƼẑ
+-1	accent	‛БƼẑ	(a)
+-1	accent	(a)	#‧~ƫǢ
+-1	accent	#‧~ƫǢ	#1
+-1	accent	#1	†ÔŒÅ
+-1	accent	†ÔŒÅ	†ҒҚ
+-1	accent	†ҒҚ	͵س
+-1	accent	͵س	͵ϓѶ
+-1	accent	͵ϓѶ	|ΔѤỹ
+-1	accent	|ΔѤỹ	$5
+-1	accent	$5	€5
+-1	accent	€5	02
+-1	accent	02	1
+-1	accent	1	1.5
+-1	accent	1.5	¼ӜĞ
+-1	accent	¼ӜĞ	10
+-1	accent	10	2
+-1	accent	2	²ḆӤĚ
+-1	accent	²ḆӤĚ	³Ƭ
+-1	accent	³Ƭ	4ḞҞv
+-1	accent	4ḞҞv	6ͲȊ
+-1	accent	6ͲȊ	8Кأẏ¶
+-1	accent	8Кأẏ¶	ء
+0	accent	ء	ء
+-1	accent	ء	آب
+-1	accent	آب	أḓẈz
+-1	accent	أḓẈz	اӅѲƃज
+-1	accent	اӅѲƃज	رYҤŲϿ
+-1	accent	رYҤŲϿ	شمس
+-1	accent	شمس	ص[Ùẟ#
+-1	accent	ص[Ùẟ#	ف
+-1	accent	ف	ف;Ǿṭ
+-1	accent	ف;Ǿṭ	قلم
+-1	accent	قلم	ك,ЁȈΘ
+-1	accent	ك,ЁȈΘ	كتاب
+-1	accent	كتاب	ىѨ
+-1	accent	ىѨ	a
+0	accent	a	A
+-1	accent	A	á
+0	accent	á	Á
+0	accent	Á	Á
+-1	accent	Á	à
+-1	accent	à	â
+-1	accent	â	å
+0	accent	å	Å
+-1	accent	Å	ä
+0	accent	ä	Ä
+-1	accent	Ä	Ȧ
+-1	accent	Ȧ	Ą
+-1	accent	Ą	a b
+-1	accent	a b	a_b
+-1	accent	a_b	a-b
+-1	accent	a-b	a.b
+-1	accent	a.b	a'b
+-1	accent	a'b	A1
+0	accent	A1	a1
+-1	accent	a1	Ạطí
+-1	accent	Ạطí	aal
+-1	accent	aal	Aalborg
+-1	accent	Aalborg	Aarhus
+-1	accent	Aarhus	ab
+-1	accent	ab	ąbc
+-1	accent	ąbc	Ḁǆ
+-1	accent	Ḁǆ	ae
+-1	accent	ae	æ
+0	accent	æ	Æ
+-1	accent	Æ	æble
+-1	accent	æble	ǢƸ
+-1	accent	ǢƸ	Æα
+-1	accent	Æα	ȀḬϪ
+-1	accent	ȀḬϪ	ål
+-1	accent	ål	Apfel
+-1	accent	Apfel	Äpfel
+-1	accent	Äpfel	år
+-1	accent	år	ära
+-1	accent	ära	Arger
+-1	accent	Arger	Ärger
+-1	accent	Ärger	ärter
+-1	accent	ärter	ĀɍӸЪ—
+-1	accent	ĀɍӸЪ—	åsna
+-1	accent	åsna	ĂṱϬҤĭ
+-1	accent	ĂṱϬҤĭ	ÀӇƛḠ
+-1	accent	ÀӇƛḠ	ȺƋĜƟש
+-1	accent	ȺƋĜƟש	b
+0	accent	b	B
+-1	accent	B	ƃȂϖ
+-1	accent	ƃȂϖ	ƃƛ
+-1	accent	ƃƛ	ƃЏṲT
+-1	accent	ƃЏṲT	c
+0	accent	c	C
+-1	accent	C	ć
+0	accent	ć	ć
+-1	accent	ć	č
+-1	accent	č	ç
+-1	accent	ç	čaj
+-1	accent	čaj	cam
+-1	accent	cam	çẢṡΦỵ
+-1	accent	çẢṡΦỵ	çay
+-1	accent	çay	čđ
+-1	accent	čđ	cena
+-1	accent	cena	ch
+0	accent	ch	Ch
+0	accent	Ch	CH
+-1	accent	CH	chata
+-1	accent	chata	ćma
+-1	accent	ćma	co-op
+-1	accent	co-op	coop
+-1	accent	coop	cote
+-1	accent	cote	coté
+-1	accent	coté	côte
+-1	accent	côte	côté
+-1	accent	côté	cs
+-1	accent	cs	csak
+-1	accent	csak	čṭƛघ[
+-1	accent	čṭƛघ[	cukor
+-1	accent	cukor	ćϗӰǀ
+-1	accent	ćϗӰǀ	çש
+-1	accent	çש	ȼӨ
+-1	accent	ȼӨ	d
+-1	accent	d	đ
+-1	accent	đ	dağ
+-1	accent	dağ	đak
+-1	accent	đak	dal
+-1	accent	dal	dz
+-1	accent	dz	dž
+-1	accent	dž	Ǆ,Ĝ¢ؿ
+-1	accent	Ǆ,Ĝ¢ؿ	džep
+-1	accent	džep	dzs
+-1	accent	dzs	dzsungel
+-1	accent	dzsungel	ḏЃçΪ
+-1	accent	ḏЃçΪ	ƊÙỵР
+-1	accent	ƊÙỵР	Ƌ
+-1	accent	Ƌ	e
+-1	accent	e	é
+-1	accent	é	è
+0	accent	è	È
+-1	accent	È	ê
+0	accent	ê	Ê
+-1	accent	Ê	ë
+-1	accent	ë	ę
+-1	accent	ę	Ḙ
+-1	accent	Ḙ	Ȇ.
+-1	accent	Ȇ.	Ḙciǆ
+-1	accent	Ḙciǆ	ĚǆЖ
+-1	accent	ĚǆЖ	ȆȄ
+-1	accent	ȆȄ	ĖƎάҢ
+-1	accent	ĖƎάҢ	EƠ
+-1	accent	EƠ	ȆȐ
+-1	accent	ȆȐ	ĔÛṔṶ
+-1	accent	ĔÛṔṶ	ẺỹǋȞ
+-1	accent	ẺỹǋȞ	ĘӞŪ
+-1	accent	ĘӞŪ	Ēइŋ
+-1	accent	Ēइŋ	ĚऐȄ
+-1	accent	ĚऐȄ	ɆƤ
+-1	accent	ɆƤ	ƎҎƧÀ
+-1	accent	ƎҎƧÀ	Ɛλब‐
+-1	accent	Ɛλब‐	f
+-1	accent	f	Ḟ
+-1	accent	Ḟ	FȿӒؿ
+-1	accent	FȿӒؿ	FβŵĦ
+-1	accent	FβŵĦ	g
+-1	accent	g	ğ
+-1	accent	ğ	Ĝ
+-1	accent	Ĝ	Ģ
+-1	accent	Ģ	gy
+-1	accent	gy	gyár
+-1	accent	gyár	győr
+-1	accent	győr	ĜẕØϢỲ
+-1	accent	ĜẕØϢỲ	Ǧऔ
+-1	accent	Ǧऔ	Ǥ‛ΙЩĄ
+-1	accent	Ǥ‛ΙЩĄ	ǤβṀ
+-1	accent	ǤβṀ	h
+-1	accent	h	Ĥ
+-1	accent	Ĥ	Ĥ¨Ү
+-1	accent	Ĥ¨Ү	Ḧƙ
+-1	accent	Ḧƙ	hrad
+-1	accent	hrad	HŶĢ
+-1	accent	HŶĢ	i
+0	accent	i	I
+-1	accent	I	í
+-1	accent	í	ĭ
+-1	accent	ĭ	İ
+-1	accent	İ	ì^
+-1	accent	ì^	ĩa
+-1	accent	ĩa	îḦ
+-1	accent	îḦ	îĤẌ
+-1	accent	îĤẌ	ȊĮҚɋỲ
+-1	accent	ȊĮҚɋỲ	ĲŀҬșҴ
+-1	accent	ĲŀҬșҴ	ĲѢΥЫث
+-1	accent	ĲѢΥЫث	ilk
+-1	accent	ilk	ȊṄẄ
+-1	accent	ȊṄẄ	Istanbul
+-1	accent	Istanbul	İstanbul
+-1	accent	İstanbul	item 02
+-1	accent	item 02	item 10
+-1	accent	item 10	item 2
+-1	accent	item 2	ivan
+-1	accent	ivan	ȊӾ´ǼҦ
+-1	accent	ȊӾ´ǼҦ	ı
+-1	accent	ı	ıhlamur
+-1	accent	ıhlamur	j
+-1	accent	j	j#चÃ
+-1	accent	j#चÃ	k
+-1	accent	k	kÂÝȂ
+-1	accent	kÂÝȂ	ḳÄƻƜѲ
+-1	accent	ḳÄƻƜѲ	ǩḆѤǆ;
+-1	accent	ǩḆѤǆ;	ķƴ
+-1	accent	ķƴ	ķϵŬõ
+-1	accent	ķϵŬõ	ƙQךΊح
+-1	accent	ƙQךΊح	ƙẝΪŰż
+-1	accent	ƙẝΪŰż	l
+-1	accent	l	ł
+-1	accent	ł	łɆ
+-1	accent	łɆ	lj
+-1	accent	lj	Ǉ²ḍ
+-1	accent	Ǉ²ḍ	ljubav
+-1	accent	ljubav	ǇӘѠ
+-1	accent	ǇӘѠ	ll
+-1	accent	ll	llama
+-1	accent	llama	lody
+-1	accent	lody	łódź
+-1	accent	łódź	luz
+-1	accent	luz	ly
+-1	accent	ly	ļẏन
+-1	accent	ļẏन	ŀल
+-1	accent	ŀल	ȽهǤ†Ǵ
+-1	accent	ȽهǤ†Ǵ	ƛऌĖӮЪ
+-1	accent	ƛऌĖӮЪ	m
+-1	accent	m	ṀȦ
+-1	accent	ṀȦ	Mac
+-1	accent	Mac	Mc
+-1	accent	Mc	ṀĲӼؽ
+-1	accent	ṀĲӼؽ	n
+-1	accent	n	ń
+-1	accent	ń	ñ
+0	accent	ñ	Ñ
+-1	accent	Ñ	Ṇ
+-1	accent	Ṇ	Ṋ
+-1	accent	Ṋ	Ǹ’
+-1	accent	Ǹ’	ñandú
+-1	accent	ñandú	nj
+-1	accent	nj	njiva
+-1	accent	njiva	ǋύב
+-1	accent	ǋύב	ṆṶ‧
+-1	accent	ṆṶ‧	nube
+-1	accent	nube	ny
+-1	accent	ny	nyár
+-1	accent	nyár	ṄӪИ
+-1	accent	ṄӪИ	ȠṄỿث
+-1	accent	ȠṄỿث	ŋΧЅ
+-1	accent	ŋΧЅ	o
+-1	accent	o	ó
+-1	accent	ó	ô
+-1	accent	ô	ö
+0	accent	ö	Ö
+-1	accent	Ö	ő
+-1	accent	ő	ø
+0	accent	ø	Ø
+-1	accent	Ø	oe
+-1	accent	oe	ØĖ
+-1	accent	ØĖ	œ
+-1	accent	œ	ŎË¸đ
+-1	accent	ŎË¸đ	ŒӔƷȽ
+-1	accent	ŒӔƷȽ	Ofen
+-1	accent	Ofen	öl
+-1	accent	öl	øl
+-1	accent	øl	ÓḽΟҰ
+-1	accent	ÓḽΟҰ	oso
+-1	accent	oso	Österreich
+-1	accent	Österreich	oـŰआ
+-1	accent	oـŰआ	Óƿ
+-1	accent	Óƿ	ỎƄΤबƠ
+-1	accent	ỎƄΤबƠ	ÖϨन
+-1	accent	ÖϨन	ÔҊÿɋȼ
+-1	accent	ÔҊÿɋȼ	ǾҚ´प
+-1	accent	ǾҚ´प	ƟȂ
+-1	accent	ƟȂ	p
+-1	accent	p	ṖϦ
+-1	accent	ṖϦ	ƤӾĂ
+-1	accent	ƤӾĂ	q
+-1	accent	q	r
+0	accent	r	R
+-1	accent	R	ř
+-1	accent	ř	Ṛ
+-1	accent	Ṛ	rak
+-1	accent	rak	řeka
+-1	accent	řeka	resume
+0	accent	resume	Resume
+-1	accent	Resume	résumé
+-1	accent	résumé	ṘẊḬρΙ
+-1	accent	ṘẊḬρΙ	ṟϬɉ
+-1	accent	ṟϬɉ	s
+-1	accent	s	ś
+-1	accent	ś	š
+-1	accent	š	ş
+-1	accent	ş	sabun
+-1	accent	sabun	ŝǼ<
+-1	accent	ŝǼ<	şeker
+-1	accent	şeker	ſȨȐḠƔ
+-1	accent	ſȨȐḠƔ	ss
+-1	accent	ss	ß
+-1	accent	ß	Strasse
+-1	accent	Strasse	Straße
+-1	accent	Straße	sz
+-1	accent	sz	szó
+-1	accent	szó	šΜ
+-1	accent	šΜ	șי
+-1	accent	șי	ȿؼĵד
+-1	accent	ȿؼĵד	t
+-1	accent	t	ṫ
+-1	accent	ṫ	ṭ
+-1	accent	ṭ	th
+-1	accent	th	ṫḱẺ
+-1	accent	ṫḱẺ	țـǇŃנ
+-1	accent	țـǇŃנ	ƾĠμŔ
+-1	accent	ƾĠμŔ	ƾź‗ζ.
+-1	accent	ƾź‗ζ.	ƾМӨ
+-1	accent	ƾМӨ	ty
+-1	accent	ty	u
+-1	accent	u	ú
+-1	accent	ú	ŭ
+-1	accent	ŭ	ü
+0	accent	ü	Ü
+-1	accent	Ü	ű
+-1	accent	ű	Ṳ
+-1	accent	Ṳ	Ṷ
+-1	accent	Ṷ	Ȕ ϻŨ
+-1	accent	Ȕ ϻŨ	Ũ®Ĥḑ
+-1	accent	Ũ®Ĥḑ	Übel
+-1	accent	Übel	Ufer
+-1	accent	Ufer	ȔĢऐ
+-1	accent	ȔĢऐ	ṲǰÅىa
+-1	accent	ṲǰÅىa	Ûα|ǪE
+-1	accent	Ûα|ǪE	ǓЉɍ
+-1	accent	ǓЉɍ	ȖҰסşc
+-1	accent	ȖҰסşc	ȔѶɏĮ
+-1	accent	ȔѶɏĮ	v
+-1	accent	v	var
+-1	accent	var	vår
+0	accent	vår	Vår
+-1	accent	Vår	ṽǓЧǄ
+-1	accent	ṽǓЧǄ	w
+-1	accent	w	ẘQҊƙş
+-1	accent	ẘQҊƙş	x
+-1	accent	x	Ẋ
+-1	accent	Ẋ	x10y
+-1	accent	x10y	x1y
+-1	accent	x1y	x9y
+-1	accent	x9y	Xف
+-1	accent	Xف	XŶЙ
+-1	accent	XŶЙ	Xǂİ
+-1	accent	Xǂİ	ẊѼσþ
+-1	accent	ẊѼσþ	y
+-1	accent	y	ý
+-1	accent	ý	ỷ
+-1	accent	ỷ	Ŷa
+-1	accent	Ŷa	yu
+-1	accent	yu	yü
+-1	accent	yü	yxa
+-1	accent	yxa	ȳӍ
+-1	accent	ȳӍ	ɏ
+-1	accent	ɏ	ɏĮ
+-1	accent	ɏĮ	ɏľỎӀ
+-1	accent	ɏľỎӀ	z
+-1	accent	z	ź
+0	accent	ź	ź
+0	accent	ź	ź
+-1	accent	ź	ẑ
+-1	accent	ẑ	ž
+-1	accent	ž	ż
+-1	accent	ż	ẓ
+-1	accent	ẓ	ẕ
+-1	accent	ẕ	żaba
+-1	accent	żaba	Zebra
+0	accent	Zebra	zebra
+-1	accent	zebra	źle
+-1	accent	źle	zs
+-1	accent	zs	zsák
+-1	accent	zsák	ẓɏRƠ
+-1	accent	ẓɏRƠ	żҰĜӦĠ
+-1	accent	żҰĜӦĠ	Ȥ
+0	accent	Ȥ	Ȥ
+-1	accent	Ȥ	Ȥ·Ąढ
+-1	accent	Ȥ·Ąढ	ƷЯΌӢ
+-1	accent	ƷЯΌӢ	ƸɍṈḢ*
+-1	accent	ƸɍṈḢ*	þ
+-1	accent	þ	ƿẆ
+-1	accent	ƿẆ	ƿӮY
+-1	accent	ƿӮY	ƻЯ³ΜҔ
+-1	accent	ƻЯ³ΜҔ	ƧӅ
+-1	accent	ƧӅ	ƼɁḘŅ
+-1	accent	ƼɁḘŅ	ǂƧƃ
+-1	accent	ǂƧƃ	ά·(ȿƈ
+-1	accent	ά·(ȿƈ	αΓ
+-1	accent	αΓ	αλφα
+-1	accent	αλφα	Άλφα
+-1	accent	Άλφα	Β
+-1	accent	Β	βήτα
+-1	accent	βήτα	γάμμα
+-1	accent	γάμμα	ϵ
+-1	accent	ϵ	έȢĚȖŃ
+-1	accent	έȢĚȖŃ	ͷه
+-1	accent	ͷه	ϛӘϠ
+-1	accent	ϛӘϠ	ζţŨŝ
+-1	accent	ζţŨŝ	ηϷH
+-1	accent	ηϷH	Ϊ‗·ש
+-1	accent	Ϊ‗·ש	ΊđŇ
+-1	accent	ΊđŇ	Ίšϵ
+-1	accent	Ίšϵ	Ιǂc~
+-1	accent	Ιǂc~	ιϮ#ΤҼ
+-1	accent	ιϮ#ΤҼ	ͿÑd
+-1	accent	ͿÑd	ϗलỺ
+-1	accent	ϗलỺ	λŤС
+-1	accent	λŤС	ΌНƎؼẸ
+-1	accent	ΌНƎؼẸ	ϻ4ؿ÷
+-1	accent	ϻ4ؿ÷	ϻĮσŖ
+-1	accent	ϻĮσŖ	ΡĞḤ
+-1	accent	ΡĞḤ	ρÖȼ
+-1	accent	ρÖȼ	ΤÅĉ
+-1	accent	ΤÅĉ	φ
+-1	accent	φ	ΧЩ
+-1	accent	ΧЩ	ΨƔ
+-1	accent	ΨƔ	ΨӾ0
+-1	accent	ΨӾ0	ΩҎȐ
+-1	accent	ΩҎȐ	ϠϬ¼
+-1	accent	ϠϬ¼	ϷӅ
+-1	accent	ϷӅ	ϨΤ;Ḙ
+-1	accent	ϨΤ;Ḙ	Ϭś
+-1	accent	Ϭś	ϬǓϰϻ
+-1	accent	ϬǓϰϻ	Ӑ
+-1	accent	Ӑ	ӐЦṱ
+-1	accent	ӐЦṱ	Ӛ
+-1	accent	Ӛ	ӘĄƊḤƊ
+-1	accent	ӘĄƊḤƊ	ӚҾҼĀȔ
+-1	accent	ӚҾҼĀȔ	БΓĉƔĤ
+-1	accent	БΓĉƔĤ	ВȢRǸĠ
+-1	accent	ВȢRǸĠ	ВनṂ
+-1	accent	ВनṂ	Ѓ
+-1	accent	Ѓ	ГȔѨ+Ü
+-1	accent	ГȔѨ+Ü	ґанок
+-1	accent	ґанок	Ӻ
+-1	accent	Ӻ	Ӻס
+-1	accent	Ӻס	ҔЯ
+-1	accent	ҔЯ	ҘẼ£aȦ
+-1	accent	ҘẼ£aȦ	ҘŘ
+-1	accent	ҘŘ	ҘऊϢ
+-1	accent	ҘऊϢ	еда
+-1	accent	еда	ёлка
+-1	accent	ёлка	ӖӅƙЊ
+-1	accent	ӖӅƙЊ	ӖऐΦ
+-1	accent	ӖऐΦ	ЄҪ
+-1	accent	ЄҪ	жук
+-1	accent	жук	ӁलTЋİ
+-1	accent	ӁलTЋİ	ҊoỤ³ज
+-1	accent	ҊoỤ³ज	їжак
+-1	accent	їжак	ІҌȨӺϝ
+-1	accent	ІҌȨӺϝ	К
+-1	accent	К	ЌɃǇ.
+-1	accent	ЌɃǇ.	КÊΣ³
+-1	accent	КÊΣ³	Қḋͱ\ẘ
+-1	accent	Қḋͱ\ẘ	Л„H
+-1	accent	Л„H	Љ’Ṕ
+-1	accent	Љ’Ṕ	ЊǩηӰ
+-1	accent	ЊǩηӰ	Ӧف
+-1	accent	Ӧف	ОḦ‧²Ќ
+-1	accent	ОḦ‧²Ќ	Ћ
+-1	accent	Ћ	ЎǦ
+-1	accent	ЎǦ	ӲṚẕƯ
+-1	accent	ӲṚẕƯ	ӲҜƿϷ‧
+-1	accent	ӲҜƿϷ‧	ХÓǢ
+-1	accent	ХÓǢ	ӼЩƴ
+-1	accent	ӼЩƴ	ӾιẼΦӔ
+-1	accent	ӾιẼΦӔ	Ҳ
+-1	accent	Ҳ	ѾҀέṔÑ
+-1	accent	ѾҀέṔÑ	ҶɆþАҐ
+-1	accent	ҶɆþАҐ	ҶŶ
+-1	accent	ҶŶ	ШحΌΔÝ
+-1	accent	ШحΌΔÝ	ШkẑЌȺ
+-1	accent	ШkẑЌȺ	ШѤỼϾ
+-1	accent	ШѤỼϾ	ЪḨ С
+-1	accent	ЪḨ С	ӸؽӦĦY
+-1	accent	ӸؽӦĦY	ҌḚҶऐ
+-1	accent	ҌḚҶऐ	ҌṆӘφǄ
+-1	accent	ҌṆӘφǄ	Ӭ
+-1	accent	Ӭ	ӬḵΜ
+-1	accent	ӬḵΜ	ЮɍŞĪ
+-1	accent	ЮɍŞĪ	Яблоко
+0	accent	Яблоко	яблоко
+-1	accent	яблоко	Ѫ
+-1	accent	Ѫ	ѬƪΙҪȢ
+-1	accent	ѬƪΙҪȢ	ѮƢ
+-1	accent	ѮƢ	Ѳí>Җ
+-1	accent	Ѳí>Җ	ҨΓſФ
+-1	accent	ҨΓſФ	אבא
+-1	accent	אבא	בǰ
+-1	accent	בǰ	בΙŦ,
+-1	accent	בΙŦ,	דGĮ
+-1	accent	דGĮ	חḂҦ
+-1	accent	חḂҦ	י
+-1	accent	י	ס³ƃПĲ
+-1	accent	ס³ƃПĲ	צ
+-1	accent	צ	צढҪǍǇ
+-1	accent	צढҪǍǇ	קӁ†
+-1	accent	קӁ†	שלום
+-1	accent	שלום	आОΥर
+-1	accent	आОΥर	ऊẢȸṣआ
+-1	accent	ऊẢȸṣआ	औƃ
+-1	accent	औƃ	कमल
+-1	accent	कमल	खेल
+-1	accent	खेल	घ
+-1	accent	घ	त
+-1	accent	त	दӼ
+-1	accent	दӼ	स
+-1	accent	स	सÄ
+-1	accent	सÄ	सـƿ÷

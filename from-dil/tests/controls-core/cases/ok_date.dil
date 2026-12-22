@@ -1,0 +1,40 @@
+// expect: ok
+// A `date` value: made, read, moved, compared and written in the active language.
+Dates : VerticalLayout {
+    id: root
+    property date selected: Date.ymd(2026, 8, 21)
+    property date maximum: Date.now()
+    property int shownMonth: root.selected.getMonth()
+    property int shownYear: root.selected.getFullYear()
+
+    // JavaScript's month overflow: month 12 is January of the next year.
+    function next() -> date {
+        return Date.ymd(root.shownYear, root.shownMonth + 1, 1)
+    }
+
+    function selectable(d: date) -> bool {
+        return d.startOfDay() <= root.maximum.startOfDay()
+    }
+
+    Text { text: Dil.formatDate(root.selected, Locale.LongFormat) }
+    Text { text: Dil.formatDate(root.selected, Locale.ShortFormat) }
+    Text { text: Dil.formatDate(root.selected, "dddd d 'de' MMMM yyyy") }
+    Text { text: "{Date.monthName(root.shownMonth)} {root.shownYear}" }
+    Text { text: Date.dayName(0, Locale.ShortFormat) }
+    Text { text: "{Date.firstDayOfWeek()}" }
+    Text { text: "{root.selected.getDay()} {root.selected.getDate()} {root.selected.getHours()}" }
+    Text { text: root.selected.isValid() ? "valid" : "never" }
+    Text { text: "{root.selected.daysTo(root.maximum)}" }
+    Text { visible: root.selected.sameDay(root.maximum); text: "today" }
+    Text { visible: root.selected < root.maximum && root.maximum >= root.selected; text: "past" }
+    Text { visible: root.selected != root.maximum && root.selected == root.selected; text: "differs" }
+    Text { text: Dil.formatDate(root.selected.addDays(7).addMonths(-1), Locale.ShortFormat) }
+    Text { text: Dil.formatDate(root.next(), "MMMM") }
+
+    for cell in Calendar.days(root.shownYear, root.shownMonth) {
+        Text { text: "{cell.day} {cell.month} {cell.weekNumber}"; visible: cell.today }
+    }
+    for w in Calendar.weekdays() {
+        Text { text: w.shortName }
+    }
+}

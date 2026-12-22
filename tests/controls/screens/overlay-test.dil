@@ -1,0 +1,122 @@
+// v10 stage 4: what is drawn over the screen -- Popup and the rest -- driven
+// by overlay-test.cpp.
+OverlayTest : VerticalLayout {
+    id: root
+    spacing: 6
+    padding: 10
+
+    property int opens: 0
+    property int closes: 0
+    property int picks: 0
+
+    Button {
+        id: opener
+        text: "Open"
+        onClicked: { sheet.open() }
+    }
+
+    Popup {
+        id: sheet
+        modal: true
+        width: 200
+        onOpenedChanged: {
+            if sheet.opened { root.opens += 1 } else { root.closes += 1 }
+        }
+
+        VerticalLayout {
+            width: fill
+            height: fill
+            spacing: Theme.spacing
+            clip: false
+
+            Label { id: sheetLabel; text: "Save this?" }
+            Button {
+                id: sheetClose
+                text: "Close"
+                onClicked: { sheet.close() }
+            }
+        }
+    }
+
+    Button {
+        id: tail
+        text: "Underneath"
+        onClicked: { root.closes += 100 }
+    }
+
+    Drawer {
+        id: menu
+        drawerWidth: 150
+
+        ItemDelegate {
+            id: inbox
+            text: "Inbox"
+            onClicked: { root.picks += 1; menu.close() }
+        }
+    }
+
+    ToolButton {
+        id: more
+        text: "More"
+        onClicked: { moreMenu.open() }
+        onPressAndHold: { tip.show() }
+
+        Menu {
+            id: moreMenu
+            menuWidth: 180
+
+            MenuItem { id: copyItem; text: "Copy"; onTriggered: { root.picks += 1 } }
+            MenuSeparator { }
+            MenuItem {
+                id: wrapItem
+                text: "Wrap"
+                checkable: true
+                onToggled: { root.wrapped = wrapItem.checked }
+            }
+        }
+
+        ToolTip { id: tip; text: "More actions" }
+    }
+
+    // A menu on a button at the right edge, wider than the room beside it:
+    // pushed back inside the screen, Theme.menuMargin off its edge.
+    ToolButton {
+        id: edge
+        text: "Edge"
+        Layout.alignment: Dil.AlignRight
+        onClicked: { edgeMenu.open() }
+
+        Menu {
+            id: edgeMenu
+            menuWidth: 180
+            MenuItem { text: "Copy" }
+        }
+    }
+
+    property bool wrapped: false
+    property int removed: 0
+    property int kept: 0
+
+    Button {
+        id: asker
+        text: "Delete"
+        onClicked: { ask.open() }
+    }
+
+    Dialog {
+        id: ask
+        title: "Delete this?"
+        acceptText: "Delete"
+        rejectText: "Cancel"
+        modal: true
+        onAccepted: { root.removed += 1 }
+        onRejected: { root.kept += 1 }
+
+        Label { id: askBody; text: "It cannot be brought back." }
+    }
+
+    Text {
+        text: "{root.opens} {root.closes} {sheet.opened}"
+        color: "#ffffff"
+    }
+}

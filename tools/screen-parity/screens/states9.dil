@@ -1,0 +1,58 @@
+// AnchorChanges: a state moves what an item is anchored to, and an AnchorAnimation in the
+// transition takes it there.
+Screen : Item {
+    id: root
+    property int taps: 0
+
+    states: [
+        State {
+            name: "right"
+            AnchorChanges { target: tag; anchors.right: parent.right; anchors.left: undefined }
+            PropertyChanges { target: tag; color: "#7a5af0" }
+        },
+        State {
+            name: "low"
+            AnchorChanges { target: tag; anchors.top: band.bottom; anchors.left: band.left }
+        }
+    ]
+
+    transitions: [
+        Transition {
+            to: "right"
+            AnchorAnimation { duration: 240; easing.type: Easing.OutCubic }
+            ColorAnimation { duration: 200 }
+        },
+        Transition {
+            from: "right"
+            AnchorAnimation { targets: [tag]; duration: 120 }
+        }
+    ]
+
+    Rectangle {
+        id: band
+        x: 20
+        y: 40
+        width: 120
+        height: 40
+        color: "#2a2a34"
+        onClicked: {
+            root.taps += 1
+            if root.state == "" { root.state = "right" } else if root.state == "right" { root.state = "low" } else { root.state = "" }
+        }
+    }
+
+    Rectangle {
+        id: tag
+        anchors.left: parent.left
+        anchors.top: parent.top
+        width: 50
+        height: 20
+        color: "#30d0a0"
+    }
+
+    Text {
+        y: 120
+        text: "{root.state} {root.taps} {Math.round(tag.x)} {Math.round(tag.y)}"
+        onClicked: { root.state = "" }
+    }
+}

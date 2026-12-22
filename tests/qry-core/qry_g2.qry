@@ -1,0 +1,93 @@
+// qry_g2.qry -- a worked example: an instance beside `where`,
+// `set` and `limit:`; an instance on a select, into a model; `as`; `returning`;
+// the registry's run_async.
+
+// (DIL's file includes qry_g2_entities.h in a native block: the Rust types are lib.rs's
+// `g2::app`.)
+
+Database {
+    id: g2
+    Migration {
+        version: 1
+        sql: "CREATE TABLE notes(
+                  id      INTEGER PRIMARY KEY,
+                  owner   INTEGER NOT NULL,
+                  title   TEXT NOT NULL,
+                  stars   INTEGER NOT NULL DEFAULT 0,
+                  pinned  INTEGER NOT NULL DEFAULT 0,
+                  created TEXT NOT NULL DEFAULT 'now'
+              )"
+    }
+}
+
+Notes {
+    database: g2
+    table:    "notes"
+    entity:   native "app::Note"
+
+    // Column statements, as stage 3 built them.
+    AddNote { kind: insert  instance: note }
+
+    // An instance beside `set` and `where`: binds read its members.
+    StarOwners {
+        kind: update
+        instance: note
+        set "stars = stars + 1"
+        where "owner = {note.owner}"
+    }
+    // ...beside `set` with no `where`: the key finds the row, from the instance.
+    PinIt {
+        kind: update
+        instance: note
+        set "pinned = {note.pinned}"
+    }
+    // ...beside `limit:`, with a batch of rows and the row's own name.
+    DropOldest {
+        kind: delete
+        instances: notes as note
+        where "owner = {note.owner}"
+        order: "id"
+        limit: 1
+    }
+    // A select given a row: rows like it, into a model.
+    SameOwner {
+        kind: select
+        instance: probe
+        where "owner = {probe.owner}"
+        where "id <> {probe.id}"
+        order: "id"
+        into model "app::same_owner()" key "id"
+    }
+    SameOwnerList {
+        kind: select
+        instance: probe
+        where "owner = {probe.owner}"
+        order: "id"
+    }
+
+    // `returning`, on a column statement and on a fragment one.
+    AddReturning {
+        kind: insert
+        instance: note
+        returning "id, created"
+        returns: one
+    }
+    BumpReturning {
+        kind: update
+        property int owner
+        set "stars = stars + 10"
+        where "owner = {owner}"
+        returning "id, stars"
+    }
+}
+
+// The registry's run_async: a property-only query, by its id.
+Counted {
+    database: g2
+    CountOwner {
+        id: countOwner
+        property int owner
+        query: "SELECT count(*) FROM notes WHERE owner = {owner}"
+        returns: scalar int
+    }
+}

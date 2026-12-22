@@ -1,0 +1,70 @@
+// A screen that holds a WebSocket { } -- what ws_element_dtest.cpp
+// drives (tests/net-http/ws_element.rs), against servers/ws_server.py.
+
+WsElement : Rectangle {
+    id: root
+    width: 300
+    height: 200
+    color: "#FFFFFFFF"
+
+    property string target: "ws://127.0.0.1:18290/echo"
+    property string last: ""
+    property int received: 0
+    property int opens: 0
+    property int closes: 0
+    property int code: 0
+    property string errors: ""
+    property string lastStatus: ""
+
+    WebSocket {
+        id: live
+        url: root.target
+        cleartext: true
+        requestedProtocols: ""
+        onOpened: {
+            root.opens = root.opens + 1
+            live.sendTextMessage("hello from dil")
+        }
+        onTextMessageReceived: {
+            root.last = message
+            root.received = root.received + 1
+        }
+        onBinaryMessageReceived: {
+            root.last = "binary:" + message
+        }
+        onClosed: {
+            root.closes = root.closes + 1
+            root.code = code
+        }
+        onErrorOccurred: {
+            root.errors = message
+        }
+        onStatusChanged: {
+            root.lastStatus = live.statusText
+        }
+    }
+
+    Text {
+        text: "status {live.statusText} protocol {live.protocol}"
+    }
+
+    function start() {
+        live.active = true
+    }
+
+    function stop() {
+        live.active = false
+    }
+
+    function say(t: string) -> bool {
+        return live.sendTextMessage(t)
+    }
+
+    function sayBytes(b64: string) -> bool {
+        return live.sendBinaryMessage(b64)
+    }
+
+    function statusNow() -> int {
+        return live.status
+    }
+}

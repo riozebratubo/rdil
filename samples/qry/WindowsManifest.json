@@ -1,0 +1,14 @@
+{
+  "name": "Queries",
+  "id": "qry",
+  "publisher": "",
+  "description": "Queries",
+  "min_size": [
+    320,
+    400
+  ],
+  "default_size": [
+    800,
+    600
+  ]
+}

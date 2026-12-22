@@ -1,0 +1,14 @@
+{
+  "name": "Icons",
+  "id": "org.dil.icons",
+  "description": "Icons",
+  "categories": "Utility;",
+  "min_size": [
+    320,
+    400
+  ],
+  "default_size": [
+    800,
+    600
+  ]
+}

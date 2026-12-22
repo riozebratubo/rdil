@@ -1,0 +1,19 @@
+// What a screen reads of notifications: whether they are permitted (no, with no backend),
+// and the taps on them. DIL's count is the process's, so it is read from where it stood --
+// and nothing shows it before that is known, or one script's taps would show in the next.
+Screen : VerticalLayout {
+    id: root
+    property int base: -1
+    property int taps: base < 0 ? 0 : Notification.tapCount - base
+    spacing: 2
+
+    Component.onCompleted: { base = Notification.tapCount }
+
+    Rectangle {
+        height: 12
+        width: Notification.permitted ? 60 : 20 + root.taps * 3
+        color: "#30d0a0"
+    }
+    Text { text: "{Notification.permitted} {root.taps}" }
+    Text { text: root.taps > 0 ? Notification.lastTap : "-" }
+}

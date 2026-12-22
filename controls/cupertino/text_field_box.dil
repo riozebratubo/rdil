@@ -1,0 +1,43 @@
+// TextFieldBox -- what a TextField or a TextArea sits in, in the Cupertino style.
+//
+// UITextField's roundedRect well, as iOS 17 settles it: a 10 dp rounded box
+// filled with the tertiary system fill, no rim. Under the pointer the fill
+// deepens a shade; with focus it gets a 1.5 dp rim of the tint, which a phone
+// does not need (its caret and keyboard say as much) but a desktop does. A
+// ComboBox and an outlined SpinBox sit in the same well.
+
+TextFieldBox : Item {
+    id: art
+
+    property bool focused: false
+    property bool hovered: false
+    // Held down (a ComboBox's box; a text box leaves it false: a press there
+    // is the field's), and where the press landed, for a ripple.
+    property bool pressed: false
+    property real pressX: 0
+    property real pressY: 0
+    // A ComboBox's box: lit under the pointer as well, where the style draws it
+    // (material2's hover veil); a text box leaves it false.
+    property bool hoverTint: false
+    property bool active: true
+    property bool filled: false
+    // `Material.containerStyle: Material.Filled`; this style's box is
+    // filled already, so there is nothing to change.
+    property bool filledContainer: false
+    // The colour of the rim while the field has focus.
+    property color accent: Theme.accent
+    // Where a floating label breaks the outline; this style has none.
+    property real gapStart: 0
+    property real gapWidth: 0
+
+    Rectangle {
+        anchors.fill: parent
+        radius: Theme.controlRadius
+        color: !art.active ? Theme.fillQuaternary
+             : art.pressed ? Theme.fillPrimary
+             : art.hovered && !art.focused ? Theme.fillSecondary
+             : Theme.fillTertiary
+        border.width: art.focused && art.active ? 1.5 : 0
+        border.color: art.accent
+    }
+}

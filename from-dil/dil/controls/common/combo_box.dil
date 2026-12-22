@@ -1,0 +1,814 @@
+// ComboBox: one of a list, picked from a list that opens
+// over the screen.
+//
+//     ComboBox { model: ["Small", "Medium", "Large"]; onActivated: { size = currentText } }
+//     ComboBox { model: root.cities; currentIndex: 2 }
+//
+// The list is drawn by the overlay -- `overlay: true` on the element below --
+// so it is never clipped by whatever the combo box sits in, and it is placed
+// under the box, or over it when there is no room. Tapping an item picks it;
+// tapping anywhere else, or the back key, closes it.
+
+import "item_delegate.dil"
+
+native {
+#include "dil/runtime/dil_popup.h"
+#include "dil/runtime/dil_i18n.h"
+}
+
+ComboBox : ControlBase {
+    id: control
+
+    // How it comes and goes: DIL's form of `enter` and `exit`
+    // transitions (Popup::enter_ms in dil_popup.h) -- in ms, 0 at once, and
+    // the scale it grows from as it opens. Each style's are its Theme's.
+    property real enterDuration: Theme.popupEnterDuration
+    property real exitDuration: Theme.popupExitDuration
+    property real enterScale: Theme.popupEnterScale
+
+    // Control.hoverEnabled: whether a mouse pointer over it shows.
+    property bool hoverEnabled: true
+
+    property list<string> model: []
+    property int  currentIndex: 0
+    // A row of the list is a MenuItem tall: the delegate IS a MenuItem, so a
+    // combo box's list and a menu read as one.
+    property real rowHeight: Theme.menuItemHeight
+    // The most the open list may be: the style's Theme.comboPopupMaxRows
+    // whole rows and the card's padding above and below them (without the
+    // padding the last row was cut short by it, and a list of that many
+    // scrolled) -- or 0, no cap, where the style shows every row and the
+    // screen alone cuts the list (Material: the window less its margins).
+    property real maxPopupHeight: Theme.comboPopupMaxRows > 0
+                                  ? control.rowHeight * Theme.comboPopupMaxRows + Theme.comboPopupPadding * 2
+                                  : 0
+
+    // Roles, for a model that is a list of structs: `textRole` names the
+    // field each row shows, `valueRole` the one it stands for. dilc reads them
+    // where the model is written (they must be string literals) and hands the
+    // control the text of those fields: `model` the texts, `values` the values.
+    property string       textRole:  ""
+    property string       valueRole: ""
+    property list<string> values:    []
+
+    readonly property int    count: control.model.length
+    readonly property string currentText: control.currentIndex >= 0 &&
+                                          control.currentIndex < control.count
+                                        ? control.model[control.currentIndex] : ""
+    readonly property string currentValue: control.currentIndex >= 0 &&
+                                           control.currentIndex < control.values.length
+                                         ? control.values[control.currentIndex] : ""
+
+    // What the box shows: the current row's text, unless the app says otherwise
+    // (`displayText`).
+    property string displayText: control.currentText
+
+    // An editable combo box: the box is a text field. `editText` is what it
+    // holds -- the current row's text until something is typed -- and Return
+    // says `accepted`, after making current a row whose text is the one typed
+    // (ignoring case). The chevron still opens the
+    // list.
+    property bool   editable: false
+    property string editText: ""
+    callback accepted()
+    // The field follows the current row's text -- except through an accept
+    // that found no row: accepting sets currentIndex to -1 and keeps
+    // what was typed (its `accepting` guard), so the field is not wiped by
+    // the empty text of no row. The guard is lifted once the recompute the
+    // write set off has run (Dil.callLater), since the watcher runs then.
+    property bool dil_keepEdit: false
+    onDisplayTextChanged: { if !control.dil_keepEdit { control.editText = control.displayText } }
+    Component.onCompleted: {
+        control.editText = control.displayText
+        control.dil_focusSetup()
+    }
+    // Editable, focus given to the box goes to its field (Item's focus proxy,
+    // as SpinBox's and TextField's): Tab lands where the typing is, 
+    // focusInEvent hands a Tab's focus to the field. It stayed on the box,
+    // and an editable box reached by Tab took no typing at all. The arrows
+    // still reach the handlers below (a one-line TextInput leaves them alone).
+    onEditableChanged: { control.dil_focusSetup() }
+    function dil_focusSetup() native {
+        self.root().set_focus_proxy(self.editable() ? &self.n_editor_ : nullptr);
+    }
+    function dil_accept() {
+        let found: int = control.dil_findTyped()
+        if found >= 0 {
+            currentIndex = found
+        } else {
+            dil_keepEdit = true
+            if currentIndex != -1 { currentIndex = -1 }
+            Dil.callLater(dil_releaseEdit)
+        }
+        accepted()
+    }
+    // The row whose text is the one typed, ignoring case (MatchFixedString).
+    function dil_findTyped() -> int {
+        let typed: string = control.editText.toLowerCase()
+        for i in 0..count {
+            if model[i].toLowerCase() == typed { return i }
+        }
+        return -1
+    }
+    // After an accept that found no row: the app may have added the typed text
+    // in onAccepted (`model.append(editText)`), and the
+    // acceptInput looks again then and makes that row current. Here the new
+    // model reaches the box once the handler's writes are flushed, which they
+    // are by the time this runs (review 2026-11-23e).
+    function dil_releaseEdit() {
+        if currentIndex == -1 {
+            let found: int = control.dil_findTyped()
+            if found >= 0 { currentIndex = found }
+        }
+        dil_keepEdit = false
+    }
+
+    // The row under the pointer or the arrows while the list is open.
+    property int highlightedIndex: -1
+
+    // Whether its list is open, which the box draws from.
+    property bool opened: false
+
+    // Pressed only while the pointer is still over the box: ComboBox
+    // handleMove asks setPressed(contains(point)), so a finger dragged off
+    // lets the pressed look go.
+    readonly property bool pressed: area.pressed && area.containsMouse
+    // Where the press landed, taken as it lands (a ripple stays there).
+    property real dil_pressX: 0
+    property real dil_pressY: 0
+    readonly property bool hovered: area.hovered
+    readonly property bool visualFocus: control.activeFocus
+
+    // A new model: an index that no longer names a row goes to the first one,
+    // or to -1 when there are none, and a list that fills after being empty
+    // starts at its first row -- what setting the model leaves (it puts every new
+    // model at 0; an index that is still a row is kept here, so a
+    // `currentIndex:` binding worked out in the same frame as the model is
+    // not overridden).
+    property bool dil_wasEmpty: false
+    onModelChanged: { control.dil_fitIndex() }
+    function dil_fitIndex() {
+        // The highlight names a row of the list as it now is.
+        if highlightedIndex >= count { highlightedIndex = count - 1 }
+        if count == 0 {
+            if currentIndex != -1 { currentIndex = -1 }
+            dil_wasEmpty = true
+            return
+        }
+        if currentIndex >= count || (currentIndex < 0 && dil_wasEmpty) {
+            currentIndex = 0
+        }
+        dil_wasEmpty = false
+    }
+
+    // `activated` when one is picked, whether or not it changed.
+    callback activated(int index)
+
+    property color textColor: control.enabled ? Theme.onSurface : Theme.disabledText
+    property real  fontSize: Theme.inputFontSize
+    // The long spellings of the text's face -- Label's whole set: the size
+    // follows `fontSize` until a screen sets it. The box's text and the
+    // editable one's field take them all; the list's rows the family and size.
+    property real   font.pixelSize: control.fontSize
+    property string font.family: ""
+    property int    font.weight: 0
+    // bold is the weight read as a yes or no: bold past Medium (see
+    // Button); set, it moves the drawn weight to Bold or back to Normal.
+    property bool   font.bold: control.font_weight > 500
+    property bool   font.italic: false
+    property bool   font.strikeout: false
+    property bool   font.underline: false
+    // Font.MixedCase, AllUppercase, AllLowercase, Capitalize: how the
+    // text is shown; what is typed is kept as typed.
+    property string font.capitalization: "MixedCase"
+    readonly property int dil_shownWeight: control.font_bold == (control.font_weight > 500)
+                                           ? control.font_weight
+                                           : (control.font_bold ? 700 : 400)
+    // The text starts where a TextField's does (Material: its field's
+    // textFieldHorizontalPadding), so a form's boxes line up their words.
+    // ControlBase's padding, a TextField's: the vertical pair is the style's
+    // while `padding` is, and follows it once it is written.
+    padding: Theme.textFieldPaddingX
+    verticalPadding: control.padding != Theme.textFieldPaddingX ? control.padding : Theme.textFieldPaddingY
+
+    // The style decides: filling the row (DIL's default) or as wide as the
+    // text, the chevron and the padding, and at least Theme.comboBoxMinWidth
+    // (the usual one). A screen that gives it a `width` of its own replaces this.
+    width: Theme.comboBoxFillsWidth ? 100% : Math.max(Theme.comboBoxMinWidth,
+                                                       control.leftPadding + shown.implicitWidth +
+                                                       (Theme.comboTriangle ? 40 : control.rightPadding + Theme.spacing + 14))
+    height: content
+    // As tall as a TextField: the text boxes stand the same height -- and
+    // taller when the face asks for it (its field's contentHeight
+    // plus textFieldVerticalPadding above and below).
+    implicitHeight: (control.editable ? editor.implicitHeight : shown.implicitHeight)
+                    + control.topPadding + control.bottomPadding
+    minHeight: Theme.textFieldMinHeight
+    activeFocusOnTab: true
+
+    Accessible.role: Accessible.ComboBox
+    Accessible.name: control.currentText
+
+    slot background: boxHolder
+
+    StackLayout {
+        id: boxHolder
+        anchors.fill: parent
+        clip: false
+        TextFieldBox {
+            focused: control.visualFocus || control.opened
+            hovered: control.hovered
+            // Held, the box shows it (Material ripples, Fluent and
+            // Cupertino deepen the fill; review 2026-11-24d #2). An editable
+            // box's text part takes its own presses, so only the chevron's
+            // end lights it.
+            pressed: control.pressed
+            pressX: control.dil_pressX
+            pressY: control.dil_pressY
+            hoverTint: true
+            active: control.enabled
+            filled: true
+        }
+    }
+
+    HorizontalLayout {
+        anchors.fill: parent
+        anchors.leftMargin: control.leftPadding
+        anchors.rightMargin: Theme.comboTriangle ? 0 : control.rightPadding
+        spacing: Theme.comboTriangle ? 0 : Theme.spacing
+
+        Text {
+            id: shown
+            stretch: 1
+            visible: !control.editable
+            text: control.displayText
+            color: control.textColor
+            font.pixelSize: control.font_pixelSize
+            font.family: control.font_family
+            font.weight: control.dil_shownWeight
+            font.italic: control.font_italic
+            font.strikeout: control.font_strikeout
+            font.underline: control.font_underline
+            font.capitalization: control.font_capitalization
+            elide: Text.ElideRight
+            verticalAlignment: "center"
+        }
+
+        // Editable: a field instead of the text, typed into in place.
+        Item {
+            id: editorBox
+            stretch: 1
+            visible: control.editable
+            height: fill
+            TextInput {
+                id: editor
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                text: control.editText
+                // From the start of the box -- its right-hand end right to left,
+                // as the plain box's text and a TextField's begin; the implicit
+                // alignment follows the text, so Latin stayed at the left
+                // against the chevron (review 2026-11-25 #5).
+                horizontalAlignment: "start"
+                color: control.textColor
+                font.pixelSize: control.font_pixelSize
+                font.family: control.font_family
+                font.weight: control.dil_shownWeight
+                font.italic: control.font_italic
+                font.strikeout: control.font_strikeout
+                font.underline: control.font_underline
+                font.capitalization: control.font_capitalization
+                selectByMouse: true
+                onTextEdited:  { control.editText = editor.text }
+                onAccepted:    { control.dil_accept() }
+            }
+        }
+
+        // The chevron: a V drawn rather than a picture, turned over while the
+        // list is open. Material draws a small solid triangle instead, in a
+        // 40 x 24 cell of its own, and leaves it be when the list opens.
+        Shape {
+            width: Theme.comboTriangle ? 40 : 14
+            height: Theme.comboTriangle ? 24 : 14
+            alignment: "center"
+            rotation: control.opened && !Theme.comboTriangle ? 180 : 0
+            ShapePath {
+                strokeColor: Theme.comboTriangle ? "#00000000" : control.textColor
+                strokeWidth: 2
+                fillColor: "#00000000"
+                capStyle: ShapePath.RoundCap
+                joinStyle: ShapePath.RoundJoin
+                // Centred on the 14-box's middle (y 7), so the half-turn that
+                // flips it open leaves it exactly where it was.
+                startX: 2
+                startY: 4.5
+                PathLine { x: 7; y: 9.5 }
+                PathLine { x: 12; y: 4.5 }
+            }
+            ShapePath {
+                strokeColor: "#00000000"
+                strokeWidth: 0
+                fillColor: Theme.comboTriangle ? control.textColor : "#00000000"
+                startX: 15
+                startY: 10
+                PathLine { x: 25; y: 10 }
+                PathLine { x: 20; y: 15 }
+            }
+        }
+    }
+
+    MouseArea {
+        id: area
+        anchors.fill: parent
+        hoverEnabled: control.hoverEnabled
+        // Editable, a press on the text is the field's (the caret, the
+        // selection); only the chevron's end opens the list -- the row
+        // mirrors right to left, so the chevron is at the left-hand end then.
+        onPressed: {
+            if control.editable && (control.mirrored ? x > control.dil_chevronRoom
+                                                     : x < control.width - control.dil_chevronRoom) {
+                accepted = false
+            } else {
+                control.dil_pressX = x
+                control.dil_pressY = y
+            }
+        }
+        onClicked: {
+            if !control.editable { control.forceActiveFocus() }
+            if control.opened { control.close() } else { control.open() }
+        }
+    }
+    readonly property real dil_chevronRoom: Theme.comboTriangle ? 40 : control.rightPadding + Theme.spacing + 14
+
+    // `mirrored`: laid out right to left, as a right-to-left language
+    // lays every screen out (the row above mirrors by itself).
+    readonly property bool mirrored: control.LayoutMirroring.enabled
+
+    // Keys. Closed, the arrows walk the list itself --
+    // `currentIndex` moves and `activated` says so. Open, they move the
+    // highlight and nothing is picked until Return or Enter takes the
+    // highlighted row; Escape closes the list and leaves the pick alone.
+    // Space opens and closes the list, on its release.
+    // Space counts only when its press landed here too (a key release
+    // asks `pressed` first): a box the focus reached while Space was already
+    // down does not open on the release it never began.
+    property bool dil_spaceHeld: false
+    // Ours: false makes a closed box pick nothing by keys -- Home, End,
+    // the arrows and typed letters are left for what is around it (a page
+    // that scrolls), and only the open list picks. Space, Return, Enter and
+    // Alt+Down / Alt+Up open it. For a box in a long page of settings, where
+    // a box that kept the keyboard saved whatever a key walked it to.
+    property bool dil_closedKeysPick: true
+    // Keys may walk the box: open, editable, or a box that picks while closed.
+    readonly property bool dil_keysWalk: control.dil_closedKeysPick || control.opened || control.editable
+    Keys.onPressed: {
+        if !control.dil_keysWalk && key == Dil.Key_F4 {
+            control.open()
+            accepted = true
+        }
+        if key == Dil.Key_Space && !isAutoRepeat && !control.editable {
+            control.dil_spaceHeld = true
+            accepted = true
+        }
+        // Home and End: the first or last row -- highlighted while the
+        // list is open, made current (and activated) while it is closed. An
+        // editable box's field takes them first, for its caret.
+        if key == Dil.Key_Home && control.count > 0 && control.dil_keysWalk {
+            if control.opened { control.highlight(0) } else { control.dil_moveTo(0) }
+            accepted = true
+        }
+        if key == Dil.Key_End && control.count > 0 && control.dil_keysWalk {
+            if control.opened { control.highlight(control.count - 1) } else { control.dil_moveTo(control.count - 1) }
+            accepted = true
+        }
+        // Key search: a typed character walks to the next row whose text
+        // starts with it, wrapping, from the row after the current (or, open,
+        // the highlighted) one -- highlighted while the list is up, made
+        // current and activated while it is closed. Keys that carry no text,
+        // and Space (the open/close toggle above), never search; one whose
+        // text no row starts with (Tab, Backspace) finds nothing and is left
+        // for whoever else wants it. An editable box's field takes the
+        // typing instead.
+        if !control.editable && key != Dil.Key_Space && text != "" && control.dil_keysWalk {
+            let from: int = control.opened ? control.highlightedIndex : control.currentIndex
+            let idx: int = control.dil_match(from + 1, text)
+            if idx >= 0 {
+                if control.opened { control.highlight(idx) } else { control.dil_moveTo(idx) }
+                accepted = true
+            }
+        }
+    }
+    onVisualFocusChanged: { if !control.visualFocus { control.dil_spaceHeld = false } }
+    Keys.onReleased: {
+        if key == Dil.Key_Space && !isAutoRepeat && !control.editable && control.dil_spaceHeld {
+            control.dil_spaceHeld = false
+            // On an open list Space takes the highlighted row, as Return
+            // does (it toggles the popup open); it only closed it.
+            if control.opened { control.pick(control.highlightedIndex) } else { control.open() }
+            accepted = true
+        }
+    }
+    Keys.onDownPressed: {
+        if !control.dil_keysWalk {
+            // Alt+Down opens; a bare arrow is left for the page around.
+            accepted = (modifiers & Dil.AltModifier) != 0
+            if accepted { control.open() }
+        } else {
+            if control.opened { control.highlight(control.highlightedIndex + 1) } else { control.step(1) }
+            accepted = true
+        }
+    }
+    Keys.onUpPressed: {
+        // Open with nothing highlighted (-1), Up does nothing
+        // decrementCurrentIndex asks index > 0; Down highlights the first.
+        if !control.dil_keysWalk {
+            accepted = (modifiers & Dil.AltModifier) != 0
+            if accepted { control.open() }
+        } else {
+            if control.opened {
+                if control.highlightedIndex > 0 { control.highlight(control.highlightedIndex - 1) }
+            } else {
+                control.step(-1)
+            }
+            accepted = true
+        }
+    }
+    // A Keys.on<Key>Pressed handler starts accepted: each one
+    // below that may pass its key on says `accepted = false` first, or the
+    // key it leaves alone never reaches what is around (a list, a dialog's
+    // Back, KeyNavigation).
+    Keys.onReturnPressed: {
+        accepted = false
+        if control.opened {
+            control.pick(control.highlightedIndex)
+            accepted = true
+        } else if !control.dil_keysWalk {
+            control.open()
+            accepted = true
+        }
+    }
+    Keys.onEnterPressed: {
+        accepted = false
+        if control.opened {
+            control.pick(control.highlightedIndex)
+            accepted = true
+        } else if !control.dil_keysWalk {
+            control.open()
+            accepted = true
+        }
+    }
+    Keys.onEscapePressed: {
+        accepted = false
+        if control.opened {
+            control.close()
+            accepted = true
+        }
+    }
+
+    // ---- the list ----------------------------------------------------------
+    //
+    // `overlay: true`: its parent neither places nor paints it. The Popup gives
+    // it a rectangle under the box, in the screen's own coordinates.
+
+    Item {
+        id: list
+        overlay: true
+        height: control.dil_listWant
+
+        // The card: the style's colour and corners, raised as far as the style
+        // raises it (Material: 4, with its shadow).
+        PopupBackground {
+            anchors.fill: parent
+            fill: Theme.comboPopupColor
+            cornerRadius: Theme.comboPopupRadius
+            elevation: Theme.comboPopupElevation
+        }
+
+        ScrollView {
+            id: sv
+            anchors.fill: parent
+            // Swiped only when it holds more rows than it shows: a list
+            // that holds them all is not pulled about.
+            flickableDirection: Flickable.AutoFlickIfNeeded
+
+            // A list with more rows than it shows says so: the style's bar,
+            // shown for as long as the list is open (a bar that only showed
+            // while the rows moved left the rest of the list unannounced),
+            // and draggable. None on a list that holds them all: AsNeeded only
+            // shows over something to scroll, and an endless linger keeps it.
+            ScrollBar.vertical: ScrollBar {
+                policy: ScrollBar.AsNeeded
+                dil_linger: 1e9
+            }
+
+            VerticalLayout {
+                width: fill
+                topPadding: Theme.comboPopupPadding
+                bottomPadding: Theme.comboPopupPadding
+                // Room for the bar, so it never sits over a row's text or
+                // highlight: on the side the bar is, the left right to left
+                // (review 2026-11-25 #6).
+                leftPadding: Theme.comboRowInset + (control.dil_listScrolls && control.mirrored ? 8 : 0)
+                rightPadding: Theme.comboRowInset + (control.dil_listScrolls && !control.mirrored ? 8 : 0)
+                // The rows are made as the list opens and go as it shuts (
+                // are a ListView's, made when the popup is): a closed box of a
+                // few hundred rows held a control for each of them, built with
+                // the screen and walked every frame.
+                for i in 0..control.dil_rows {
+                    // Each row's holder: what `delegate:` gives takes the place of
+                    // the ItemDelegate below, one per row (see the slot).
+                    StackLayout {
+                        id: rowHolder
+                        Layout.fillWidth: true
+                        height: control.rowHeight
+                        // The lit row: the one the arrows or the pointer are
+                        // on while the list is open (the current one, as the
+                        // list opens). Where the style keeps its fill on the
+                        // current row (Theme.comboCurrentFill) the lit one is
+                        // drawn as a hovered row; elsewhere the lit row takes
+                        // the list highlight and the current one is told
+                        // apart by the style's art (Fluent's grey pill), a
+                        // check at its start (Theme.comboCurrentCheck:
+                        // Cupertino's), or its text (the accent).
+                        ItemDelegate {
+                            id: comboRow
+                            text: control.model[i]
+                            highlighted: Theme.comboCurrentFill ? i == control.currentIndex : i == control.dil_litRow
+                            background: (Theme.comboCurrentFill ? i == control.currentIndex : i == control.dil_litRow)
+                                        ? Theme.comboRowHighlight : "#00000000"
+                            dil_current: i == control.currentIndex
+                            dil_lit: Theme.comboCurrentFill && i == control.dil_litRow
+                            // Every row leaves the check's room at its start,
+                            // so the texts line up.
+                            leftPadding: Theme.comboCurrentCheck && !control.mirrored
+                                         ? comboRow.horizontalPadding + control.dil_checkRoom : comboRow.horizontalPadding
+                            rightPadding: Theme.comboCurrentCheck && control.mirrored
+                                          ? comboRow.horizontalPadding + control.dil_checkRoom : comboRow.horizontalPadding
+                            Material.foreground: Theme.comboRowsAccent
+                                                 ? (i == control.currentIndex ? Theme.accent : Theme.onSurface)
+                                                 : (i == control.currentIndex ? Theme.comboRowHighlightText : Theme.onSurface)
+                            fontSize: control.font_pixelSize
+                            font.family: control.font_family
+                            font.weight: 0      // MenuItem: the 16 of a menu, not the 14 medium of a list
+                            cornerRadius: Theme.comboRowRadius
+                            // The pointer moves the highlight.
+                            onHoveredChanged: { if hovered { control.highlightedIndex = i } }
+                            onClicked: { control.pick(i) }
+
+                            // The current row's check, in the check's room at
+                            // the row's start (the right-hand end mirrored).
+                            Shape {
+                                visible: Theme.comboCurrentCheck && i == control.currentIndex
+                                width: 14
+                                height: 14
+                                x: control.mirrored ? comboRow.width - comboRow.horizontalPadding - 14
+                                                    : comboRow.horizontalPadding
+                                y: (comboRow.height - 14) * 0.5
+                                ShapePath {
+                                    strokeColor: comboRow.textColor
+                                    strokeWidth: 2
+                                    fillColor: "#00000000"
+                                    capStyle: ShapePath.RoundCap
+                                    joinStyle: ShapePath.RoundJoin
+                                    startX: 2
+                                    startY: 7.5
+                                    PathLine { x: 5.5; y: 11 }
+                                    PathLine { x: 12; y: 3 }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // The room a row keeps at its start for the current row's check, where
+    // the style draws one: the 14 of the check and a gap before the text.
+    readonly property real dil_checkRoom: 24
+
+    // How many rows the list holds: all of them while it is open, none shut.
+    readonly property int dil_rows: control.opened ? control.count : 0
+    // The list is scrolled to the highlighted row once it has its rows: open()
+    // asked for that while it had none, and a scroll past the end of nothing is
+    // put back to the top.
+    onDil_rowsChanged: { if dil_rows > 0 { control.highlight(control.highlightedIndex) } }
+
+    // What the list asks to be: every row and the card's padding, capped at
+    // maxPopupHeight where there is one. The screen cuts it further and the
+    // rows scroll (the popup measures it inside what is left of the screen).
+    readonly property real dil_listWant: control.maxPopupHeight > 0
+        ? Math.min(control.maxPopupHeight, control.count * control.rowHeight + Theme.comboPopupPadding * 2)
+        : control.count * control.rowHeight + Theme.comboPopupPadding * 2
+
+    // Whether the open list holds more rows than it shows: more than its cap
+    // asks for, or more than the screen left it (its placed height, once placed).
+    readonly property bool dil_listScrolls: control.opened &&
+        (control.count * control.rowHeight + Theme.comboPopupPadding * 2 > control.dil_listWant + 0.5 ||
+         (sv.height > 0 && control.dil_listWant > sv.height + 0.5))
+
+    // Which row is drawn highlighted: the highlighted one while the list is
+    // up, else the current one (the list is only seen open, so this is the
+    // current row exactly until a key or the pointer moves off it).
+    readonly property int dil_litRow: control.highlightedIndex >= 0 ? control.highlightedIndex
+                                                                    : control.currentIndex
+
+    // The row the arrows are on, kept inside the list's window: a list longer
+    // than five rows scrolls under the highlight, keeping the highlighted
+    // row visible. -1 -- a combo box with no current row, as the list opens --
+    // highlights nothing and leaves the list at its top; the
+    // arrows never pass it in, they count down to 0 at most.
+    function highlight(i: int) {
+        if count == 0 { return }
+        if i < 0 {
+            highlightedIndex = -1
+            sv.offset = 0
+            return
+        }
+        let n: int = i
+        if n < 0 { n = 0 }
+        if n > count - 1 { n = count - 1 }
+        highlightedIndex = n
+        // The row's span in the list, the list's padding with it at either
+        // end: the first row brought into view shows the top padding too, and
+        // the last the bottom (review 2026-11-25 #8: offset stayed at the
+        // padding, the row flush with the card's edge).
+        let top: real = n == 0 ? 0 : Theme.comboPopupPadding + n * rowHeight
+        let end: real = Theme.comboPopupPadding + (n + 1) * rowHeight
+                        + (n == count - 1 ? Theme.comboPopupPadding : 0)
+        // The list's own height once it has been placed -- the screen may
+        // have left it less than it asked for -- else what it asks for.
+        let want: real = dil_listWant
+        let viewH: real = sv.height > 0 ? Math.min(sv.height, want) : want
+        if end > sv.offset + viewH { sv.offset = end - viewH }
+        if top < sv.offset { sv.offset = top }
+    }
+
+    // `delegate:` -- one element per row, made by the screen that
+    // writes it, where `index` is the row: `delegate: ItemDelegate { text:
+    // combo.textAt(index) }`. Its clicked picks the row, as for a
+    // delegate's clicked.
+    slot delegate: rowHolder clicked pick
+
+    function open() native {
+        // Already open: nothing to do -- it put the
+        // highlight back on the current row under the arrows' feet.
+        if (self.opened()) return;
+        dil::Popup& p_ = dil::popup_for(&self);
+        p_.content = &list;
+        p_.enter_ms    = (float)self.enterDuration();
+        p_.exit_ms     = (float)self.exitDuration();
+        p_.enter_scale = (float)self.enterScale();
+        p_.anchor  = &self.root();
+        p_.gap     = 4.0f;
+        p_.over_anchor = Theme::comboPopupOverBox();
+        // This highlights the current row as the list opens, scrolled into view
+        // -- or nothing, scrolled to the top, when no row is current (-1).
+        self.fn_highlight(c, self.currentIndex());
+        p_.max_height = (float)self.maxPopupHeight();
+        // A press on the box closes the list and does nothing else: tapping
+        // an open combo box shuts it, rather than opening it again.
+        p_.swallow_anchor_press = true;
+        // Goes when the app loses the foreground, as a native list does.
+        p_.menu_like = true;
+        // On the monitor the box is on, not the one most of its window is on.
+        p_.own_monitor = true;
+        // Closed, nothing is highlighted: -1.
+        p_.on_dismiss = +[](void* s_) {
+            auto* d_ = static_cast<decltype(&self)>(s_);
+            d_->set_opened(false);
+            d_->set_highlightedIndex(-1);
+        };
+        p_.ctx = &self;
+        p_.open();
+        self.set_opened(true);
+    }
+
+    function close() native {
+        dil::popup_for(&self).close();
+        self.set_opened(false);
+        self.set_highlightedIndex(-1);
+    }
+
+    // Picks a row: `currentIndex` moves, the list closes, and `activated` is
+    // said whether or not the index changed.
+    //
+    // It is said from a watcher, after the recompute that follows: what the
+    // handler reads -- currentText, currentValue, displayText -- is derived
+    // from currentIndex and only recomputes then, and a handler sees the
+    // row just picked. The count moves on every pick, so picking the row that
+    // was already current is still said.
+    property int dil_picks: 0
+    property int dil_picked: -1
+    onDil_picksChanged: { activated(dil_picked) }
+
+    function dil_activate(index: int) {
+        currentIndex = index
+        dil_picked = index
+        dil_picks += 1
+    }
+
+    // A key that walks the closed box (Home, End, a typed letter): `activated`
+    // only when it lands on another row -- the
+    // row it is already on is no pick. A row taken from the open list says
+    // `activated` whether it changed or not (pick).
+    function dil_moveTo(index: int) {
+        if index != currentIndex { dil_activate(index) }
+    }
+
+    function pick(index: int) {
+        if index >= 0 && index < count {
+            dil_activate(index)
+            // An editable box shows the row taken, whatever was typed: with
+            // the row that was current taken again nothing changes, so the
+            // field would keep the typing (Return on the open list after
+            // typing a text no row has).
+            if editable {
+                dil_keepEdit = false
+                editText = model[index]
+            }
+        }
+        close()
+    }
+
+    function textAt(index: int) -> string {
+        if index >= 0 && index < count { return model[index] }
+        return ""
+    }
+
+    function valueAt(index: int) -> string {
+        if index >= 0 && index < values.length { return values[index] }
+        return ""
+    }
+
+    function indexOfValue(v: string) -> int {
+        for i in 0..values.length {
+            if values[i] == v { return i }
+        }
+        return -1
+    }
+
+    function find(text: string) -> int {
+        for i in 0..count {
+            if model[i] == text { return i }
+        }
+        return -1
+    }
+
+    // A starts-with match that wraps: the first row at
+    // or after `start`, round the end, whose text starts with `prefix`,
+    // ignoring case (MatchFlags default); -1 with none.
+    function dil_match(start: int, prefix: string) -> int {
+        if count <= 0 { return -1 }
+        let want: string = prefix.toLowerCase()
+        for n in 0..count {
+            let i: int = (start + n) % count
+            if i < 0 { i = i + count }
+            if model[i].toLowerCase().startsWith(want) { return i }
+        }
+        return -1
+    }
+
+    function step(by: int) {
+        let n: int = currentIndex + by
+        if n >= 0 && n < count {
+            dil_activate(n)
+        }
+    }
+
+    Component.onDestruction: native { dil::popup_drop(&self); }
+
+    // wheelEnabled: whether the mouse wheel over it picks the row before or after, while its list is shut.
+    // Off unless a screen asks: a control in a page that scrolls
+    // would otherwise take the wheel from the page as the pointer passed
+    // over it. The handler is only there while it is on.
+    property bool wheelEnabled: false
+    if control.wheelEnabled {
+        Item {
+            anchors.fill: parent
+            WheelHandler {
+                onWheel: { control.dil_wheel(deltaY != 0 ? deltaY : deltaX) }
+            }
+        }
+    }
+    // A notch away from the person is the row before; said
+    // `activated`, as a key's pick is.
+    function dil_wheel(notches: real) {
+        if !control.enabled || control.opened || notches == 0 { return }
+        let n: int = control.dil_wheelSteps(notches)
+        if n != 0 { control.step(n > 0 ? -1 : 1) }
+    }
+    // A touchpad's wheel comes as small parts of a notch, many a second: they
+    // are gathered until they make a whole one (as TabBar gathers them),
+    // and a turn the other way starts over. Each part used to be a row.
+    property real dil_wheelAcc: 0
+    function dil_wheelSteps(notches: real) -> int {
+        if (control.dil_wheelAcc > 0) != (notches > 0) { control.dil_wheelAcc = 0 }
+        control.dil_wheelAcc += notches
+        let n: int = control.dil_wheelAcc > 0 ? Math.floor(control.dil_wheelAcc + 0.0001)
+                                              : Math.ceil(control.dil_wheelAcc - 0.0001)
+        control.dil_wheelAcc -= n
+        return n
+    }
+}

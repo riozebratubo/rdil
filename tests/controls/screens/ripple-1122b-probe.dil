@@ -1,0 +1,38 @@
+// Controls review 28 (2026-11-22) #2, driven by ripple_1122b_dtest.cpp: the
+// Material-family StateLayer's ripple goes on growing while it fades once the
+// press ends. Only for material, materialyou and material2 (the others have
+// no `grow`).
+
+Ripple1122bProbe : Item {
+    id: root
+    width: 300
+    height: 200
+
+    property bool pr: false
+    function press(on: bool) { root.pr = on }
+
+    readonly property real rdGrow: rd.grow
+    readonly property real rdFade: rd.fade
+
+    // A square row: the wave.
+    StateLayer {
+        id: sq
+        width: 100
+        height: 40
+        pressed: root.pr
+        pressX: 50
+        pressY: 20
+    }
+
+    // A rounded button: the rounded box.
+    StateLayer {
+        id: rd
+        y: 60
+        width: 100
+        height: 40
+        cornerRadius: 8
+        pressed: root.pr
+        pressX: 30
+        pressY: 20
+    }
+}

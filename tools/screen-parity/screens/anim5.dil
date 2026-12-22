@@ -1,0 +1,44 @@
+// Animator types: each moves one property of its target.
+Screen : Item {
+    id: root
+    property int taps: 0
+
+    Rectangle {
+        id: wheel
+        x: 20
+        y: 20
+        width: 40
+        height: 40
+        color: "#30d0a0"
+        onClicked: { spin.restart(); root.taps += 1 }
+    }
+    Rectangle {
+        id: dot
+        x: 100
+        y: 20
+        width: 30
+        height: 30
+        color: "#7a5af0"
+        onClicked: { if pulse.running { pulse.stop() } else { pulse.start() } }
+    }
+
+    RotationAnimator { id: spin; target: wheel; from: 0; to: 360; duration: 400 }
+    SequentialAnimation {
+        id: pulse
+        loops: 2
+        ScaleAnimator { target: dot; from: 1; to: 1.4; duration: 120 }
+        OpacityAnimator { target: dot; from: 1; to: 0.3; duration: 120 }
+        ParallelAnimation {
+            ScaleAnimator { target: dot; to: 1; duration: 100 }
+            OpacityAnimator { target: dot; to: 1; duration: 100 }
+        }
+    }
+    XAnimator { id: slide; target: dot; to: 160; duration: 200; easing.type: Easing.OutQuad }
+    YAnimator { id: drop; target: wheel; from: 20; to: 60; duration: 150 }
+
+    Text {
+        y: 110
+        text: "{root.taps} {Math.round(wheel.rotation)} {Math.round(dot.x)} {spin.running}"
+        onClicked: { slide.start(); drop.restart() }
+    }
+}

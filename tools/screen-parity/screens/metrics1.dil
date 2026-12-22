@@ -1,0 +1,31 @@
+// FontMetrics and TextMetrics: bound and written, with elide and capitalization, read back
+// into what is drawn.
+Screen : VerticalLayout {
+    id: root
+    property int size: 16
+    property string word: "measured text"
+    property real room: 60
+    spacing: 4
+
+    FontMetrics { id: face; font.pixelSize: root.size }
+    TextMetrics {
+        id: run
+        font.pixelSize: root.size
+        text: root.word
+        elide: Text.ElideRight
+        elideWidth: root.room
+        font.letterSpacing: 1
+        font.capitalization: Font.AllUppercase
+    }
+
+    Rectangle {
+        width: 20 + run.advanceWidth
+        height: face.fontHeight + 4
+        color: "#30d0a0"
+        onClicked: { root.size += 3; root.room += 25 }
+    }
+    Rectangle { width: 60; height: 20; color: "#7a5af0"; onClicked: root.word = root.word + "x" }
+
+    Text { text: "{Math.round(face.ascent)} {Math.round(face.descent)} {Math.round(face.lineSpacing)} {Math.round(face.averageCharacterWidth)}" }
+    Text { text: "{Math.round(run.advanceWidth)} {Math.round(run.textHeight)} {run.lineCount} {run.truncated}" }
+}

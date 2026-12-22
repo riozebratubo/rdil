@@ -1,0 +1,110 @@
+// ButtonBackground -- how the Fluent style draws a Button behind its label.
+//
+// Style art: it only draws. Button (dil/controls/common/button.dil) decides the
+// colours and hands them in; this part picks WinUI's fill for the state:
+//
+// - a standard button (the control fill): ControlFillColorSecondary under the
+//   pointer and Tertiary pressed, with a 1 dp rim and a darker bottom edge,
+//   the ControlElevationBorder that lifts it off the page;
+// - an accent button, or any button given an opaque colour: the same colour
+//   at 90% under the pointer and 80% pressed, with the on-accent rim;
+// - a flat (subtle) button: nothing until the pointer is over it, then
+//   SubtleFillColorSecondary, Tertiary pressed.
+//
+// Keyboard focus is the FocusRing, outside the button.
+
+import "focus_ring.dil"
+
+ButtonBackground : Item {
+    id: art
+
+    property color fill: "#00000000"
+    property color ink: "#000000"
+    property real  cornerRadius: 4
+    property color outline: "#00000000"
+    property real  outlineWidth: 0
+    property bool  flat: false
+    property bool  highlighted: false
+    property bool  pressed: false
+    property bool  hovered: false
+    property bool  focused: false
+    property bool  active: true
+    property real  pressX: 0
+    property real  pressY: 0
+    property real  progress: 0
+    // A DelayButton's: whether the style draws its progress as a track along
+    // the foot (material2 does) rather than the sweep across, and whether
+    // the button is checked, which colours that track. Not drawn here.
+    property bool  delayBar: false
+    property bool  checked: false
+    // How far the button is raised. Fluent raises none.
+    property real  elevation: 0
+
+    // Which of WinUI's three kinds this is. A colour a screen gave the button
+    // is drawn like the accent: dimmed, not replaced, under the pointer.
+    readonly property bool subtle: art.fill.a == 0
+    // A disabled button is handed the disabled fill whatever it is, so the accent
+    // one is known by `highlighted` then.
+    readonly property bool solid: !art.subtle && (art.fill.a > 0.99 || (art.highlighted && !art.flat))
+
+    // A checked one keeps the faded checked fill it is handed
+    // (Theme.checkedDisabledButtonColor), so it still reads as on (review
+    // 2026-11-24d #11); WinUI greys both alike.
+    readonly property color shownFill:
+        !art.active ? (art.subtle ? "#00000000" : art.checked && !art.flat ? art.fill
+                       : art.solid ? Theme.accentFillDisabled : Theme.controlFillDisabled)
+        : art.subtle ? (art.pressed ? Theme.subtleFillTertiary : art.hovered ? Theme.subtleFillSecondary : "#00000000")
+        : art.solid ? (art.pressed ? Dil.alpha(art.fill, 0.8) : art.hovered ? Dil.alpha(art.fill, 0.9) : art.fill)
+        : art.pressed ? Theme.controlFillTertiary : art.hovered ? Theme.controlFillSecondary : art.fill
+
+    // The rim: a screen's own outline wins; otherwise WinUI's, none on a subtle
+    // or a disabled accent button, and flat while pressed.
+    readonly property bool ownRim: art.outlineWidth > 0
+    readonly property bool rim: art.ownRim || (!art.subtle && !(art.solid && !art.active))
+    readonly property color rimColor: art.ownRim ? art.outline
+                                    : art.solid ? Theme.controlOnAccentStroke
+                                                : Theme.controlStroke
+    readonly property color edgeColor: art.solid ? Theme.controlOnAccentStrokeSecondary
+                                                 : Theme.controlStrokeSecondary
+    readonly property bool edge: art.rim && !art.ownRim && art.active && !art.pressed
+
+    Rectangle {
+        anchors.fill: parent
+        color: art.shownFill
+        radius: art.cornerRadius
+        border.width: art.rim ? (art.ownRim ? art.outlineWidth : 1) : 0
+        border.color: art.rimColor
+    }
+
+    // The bottom edge, along the straight part of the rim.
+    Rectangle {
+        visible: art.edge
+        x: art.cornerRadius
+        y: art.height - 1
+        width: Math.max(0, art.width - art.cornerRadius * 2)
+        height: 1
+        color: art.edgeColor
+    }
+
+    // A DelayButton's progress, drawn across the button: its rounded shape
+    // revealed as far as `progress`, clipping its fill -- the leading edge
+    // a straight cut, the corners kept, nothing drawn past the silhouette.
+    Item {
+        visible: art.progress > 0
+        width: art.width * art.progress
+        height: art.height
+        clip: true
+        Rectangle {
+            width: art.width
+            height: art.height
+            radius: art.cornerRadius
+            color: Dil.alpha(art.ink, 0.2)
+        }
+    }
+
+    FocusRing {
+        anchors.fill: parent
+        shown: art.focused && art.active
+        cornerRadius: art.cornerRadius
+    }
+}

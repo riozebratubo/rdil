@@ -1,0 +1,22 @@
+// DIL's tests/runtime-platform/cases/ok_testcase_helper_return.dil: verify and compare
+// stop the function they are in, a helper that answers a value too; and a test per data
+// row, whose tag says what its string says, escapes read.
+HelperReturn : TestCase {
+    function positive(x: int) -> bool {
+        verify(x > 0)
+        compare(x, 1)
+        return true
+    }
+
+    function test_uses_helper() {
+        verify(positive(1))
+    }
+
+    function test_rows(a: int, want: real) {
+        compare(a * 1.0, want)
+    }
+
+    rows test_rows {
+        row "quote \" and back\\slash" { a: 1; want: 1 }
+    }
+}

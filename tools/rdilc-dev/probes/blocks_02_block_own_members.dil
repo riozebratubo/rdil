@@ -1,0 +1,11 @@
+// aim: a block's own properties or functions
+Screen : VerticalLayout {
+    id: root
+    for i in 0..2 {
+        Text {
+            property list<int> seen: [1]
+            function twice() -> int { return seen.length * 2 }
+            text: "{twice()}"
+        }
+    }
+}

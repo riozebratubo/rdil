@@ -1,0 +1,84 @@
+// What the screens see of the app's Rust: the state the store publishes, as
+// the properties of one global, and everything the screens may ask of it, as
+// the global's native functions. src/bridge.rs writes the properties; the
+// screens only read them.
+
+// One row of the home screen's list.
+struct HabitInfo {
+    id: int
+    name: string
+    doneToday: bool
+    streak: int
+    best: int
+}
+
+// One day of the habit page's calendar.
+struct DayCell {
+    day: int           // the store's day number, handed back by setDone()
+    label: string      // "17"
+    done: bool
+    isToday: bool
+    future: bool
+}
+
+global Tracker {
+    // ---- read by the screens, written by Rust ---------------------------------
+    readonly property int total: 0
+    readonly property int doneToday: 0
+    readonly property string problem: ""      // why the database would not open; "" when it did
+
+    // The habit the habit page shows (select()), kept up to date as it changes.
+    readonly property int    selId: 0         // 0: none, or it was deleted
+    readonly property string selName: ""
+    readonly property int    selStreak: 0
+    readonly property int    selBest: 0
+    readonly property int    selTotal: 0      // days done, ever
+
+    readonly property bool   exporting: false // an export is being written
+
+    // ---- said by Rust -----------------------------------------------------------
+    // An export finished: where the file went, or "" when it could not be written.
+    signal exported(path: string)
+
+    // ---- asked by the screens, answered by Rust -------------------------------
+    function start() native {
+        crate::app::bridge::ensure(cx);
+    }
+    function add(name: string) -> int native {
+        return crate::app::habit_store::Store::add(cx, &name) as i32;
+    }
+    function rename(id: int, name: string) native {
+        crate::app::habit_store::Store::rename(cx, id as i64, &name);
+    }
+    function remove(id: int) native {
+        crate::app::habit_store::Store::remove(cx, id as i64);
+    }
+    function toggleToday(id: int) native {
+        crate::app::habit_store::Store::toggle_today(cx, id as i64);
+    }
+    function setDone(id: int, day: int, done: bool) native {
+        crate::app::habit_store::Store::set_done(cx, id as i64, day, done);
+    }
+    function select(id: int) native {
+        crate::app::bridge::select(cx, id as i64);
+    }
+    function activated() native {
+        crate::app::bridge::activated(cx);
+    }
+    function exportCsv() native {
+        crate::app::bridge::export_csv(cx);
+    }
+    function shareProgress() -> bool native {
+        return crate::app::bridge::share_progress(cx);
+    }
+
+    // "" follows the system's languages; anything else is a language the app
+    // ships a catalog for ("pt_BR"), or "en" for the source text.
+    function setLanguage(tag: string) native {
+        if tag.is_empty() {
+            rdil_text::i18n::set_follow_system(true);
+        } else {
+            rdil_text::i18n::set_language(&tag);
+        }
+    }
+}

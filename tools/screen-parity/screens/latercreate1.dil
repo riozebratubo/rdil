@@ -1,0 +1,28 @@
+// Dil.callLater in a file that creates: queued by the screen and by what it created.
+Card : Rectangle {
+    property int n: 0
+    width: 10 + n * 4
+    height: 10
+    color: "#30d0a0"
+    function settle() { n += 1 }
+    onClicked: Dil.callLater(settle)
+}
+
+Screen : VerticalLayout {
+    id: root
+    property int done: 0
+    spacing: 4
+    function settle() { done += 1 }
+
+    Rectangle {
+        width: 60
+        height: 20
+        color: "#7a5af0"
+        onClicked: {
+            Card.create(board)
+            Dil.callLater(settle)
+        }
+    }
+    Column { id: board; spacing: 2 }
+    Text { text: "{root.done} {board.count}" }
+}

@@ -1,0 +1,260 @@
+// Controls review PASS 4 (2026-10-06): the suspicions from a full re-read of
+// dil/controls, pinned down on one screen driven by controls_1006_dtest.cpp.
+// Each check states the expected behaviour. On the tree as reviewed 8 checks FAILED
+// (the findings confirmed); with the fixes of the same day all pass, and this
+// is their regression suite, together with the checks added for the minors
+// matched to the records (DelayButton, Tumbler, PageIndicator, keys, long press).
+//
+//   grp, cbA/cbB      an exclusive ButtonGroup: tapping its checked CheckBox
+//                     leaves it checked (the nextCheckState), not none.
+//   tbA/tbB           the same for autoExclusive checkable Buttons.
+//   mChk              a trailing-check MenuItem (material) follows a
+//                     programmatic `checked` after it has been tapped once.
+//   dlgUnder + mPol   a Menu whose closePolicy has no CloseOnEscape: picking
+//                     an item closes THAT menu and leaves the dialog under it.
+//   sd                a SwipeDelegate's revealed swipe.right takes its taps.
+//   dlgEsc            a Dialog closed by Escape says rejected (the
+//                     closeOrReject).
+//   cb                Space opens a focused ComboBox's list.
+//   sl, bar/tA        right to left: the Slider and the TabBar underline
+//                     follow the mirrored layout.
+
+ControlsProbe1006 : Item {
+    id: root
+
+    // ---- exclusive group: the checked CheckBox stays checked ---------------
+    ButtonGroup { id: grp }
+    CheckBox { id: cbA; x: 10; y: 10; text: "A"; checked: true; ButtonGroup.group: grp }
+    CheckBox { id: cbB; x: 120; y: 10; text: "B"; ButtonGroup.group: grp }
+    readonly property bool aOn: cbA.checked
+    readonly property bool bOn: cbB.checked
+
+    // ---- autoExclusive checkable Buttons -----------------------------------
+    Row {
+        x: 10
+        y: 70
+        Button { id: tbA; text: "one"; checkable: true; autoExclusive: true; checked: true }
+        Button { id: tbB; text: "two"; checkable: true; autoExclusive: true }
+    }
+    readonly property bool tAOn: tbA.checked
+
+    // ---- a trailing-check MenuItem after a programmatic uncheck ------------
+    Item {
+        id: chkAnchor
+        x: 10
+        y: 130
+        width: 40
+        height: 40
+        Menu {
+            id: mChk
+            MenuItem { id: chkItem; text: "wrap"; checkable: true }
+        }
+    }
+    readonly property bool chkOn: chkItem.checked
+    function chkOpen() { mChk.open() }
+    function chkReset() { chkItem.checked = false }
+
+    // ---- a menu without CloseOnEscape over a dialog ------------------------
+    property int polPicked: 0
+    Dialog {
+        id: dlgUnder
+        title: "under"
+        standardButtons: Dialog.Ok
+        Label { text: "a dialog" }
+    }
+    Menu {
+        id: mPol
+        closePolicy: Popup.CloseOnPressOutside
+        MenuItem { id: polItem; text: "pick"; onTriggered: { root.polPicked += 1 } }
+    }
+    readonly property bool underUp: dlgUnder.opened
+    readonly property bool polUp: mPol.opened
+    function polOpen() {
+        dlgUnder.open()
+        mPol.popup(40, 300)
+    }
+
+    // ---- a SwipeDelegate's revealed action ---------------------------------
+    property int delHits: 0
+    SwipeDelegate {
+        id: sd
+        x: 10
+        y: 190
+        width: 300
+        text: "a row"
+        swipe.right: Item {
+            Button {
+                id: delBtn
+                anchors.right: parent.right
+                width: 100
+                height: parent.height
+                text: "Delete"
+                onClicked: { root.delHits += 1 }
+            }
+        }
+    }
+    readonly property real rowPos: sd.swipe.position
+
+    // ---- a Dialog closed by Escape -----------------------------------------
+    property int escRejected: 0
+    property int escClosed: 0
+    Dialog {
+        id: dlgEsc
+        title: "esc"
+        standardButtons: Dialog.Ok | Dialog.Cancel
+        onRejected: { root.escRejected += 1 }
+        onClosed: { root.escClosed += 1 }
+        Label { text: "press escape" }
+    }
+    function escOpen() { dlgEsc.open() }
+    readonly property bool escUp: dlgEsc.opened
+
+    // ---- Space on a focused ComboBox ---------------------------------------
+    ComboBox {
+        id: cb
+        x: 10
+        y: 260
+        width: 200
+        model: ["one", "two", "three"]
+    }
+    function cbFocus() { cb.forceActiveFocus() }
+    readonly property bool cbUp: cb.opened
+
+    // ---- right to left: Slider and TabBar ----------------------------------
+    Slider {
+        id: sl
+        x: 10
+        y: 340
+        width: 300
+        from: 0
+        to: 1
+        value: 0.5
+    }
+    readonly property real slVal: sl.value
+
+    Item {
+        x: 10
+        y: 400
+        width: 300
+        height: 48
+        TabBar {
+            id: bar
+            TabButton { id: tA; text: "first" }
+            TabButton { id: tB; text: "second" }
+        }
+    }
+
+    Item {
+        id: svBox
+        x: 10
+        y: 470
+        width: 300
+        height: 100
+        SwipeView {
+            id: sv
+            Item { id: pg0 }
+            Item { id: pg1 }
+            Item { id: pg2 }
+        }
+    }
+    readonly property int svIndex: sv.currentIndex
+
+    // ---- the minors, matched to the records -----------------------------------------
+    property int dbActivated: 0
+    DelayButton {
+        id: db
+        x: 10
+        y: 590
+        width: 140
+        text: "hold"
+        delay: 100
+        onActivated: { root.dbActivated += 1 }
+    }
+    readonly property bool dbChecked: db.checked
+    readonly property real dbProgress: db.progress
+
+    Tumbler {
+        id: tum
+        x: 170
+        y: 590
+        model: ["a", "b", "c", "d", "e"]
+    }
+    readonly property int tumIndex: tum.currentIndex
+    readonly property bool tumWrap: tum.wrap
+    function tumFocus() { tum.forceActiveFocus() }
+
+    PageIndicator {
+        id: pind
+        x: 250
+        y: 600
+        count: 4
+        interactive: true
+    }
+    readonly property int pindIndex: pind.currentIndex
+
+    Slider {
+        id: ks
+        x: 10
+        y: 700
+        width: 200
+        from: 0
+        to: 10
+        value: 5
+    }
+    readonly property real ksVal: ks.value
+    function ksFocus() { ks.forceActiveFocus() }
+
+    RangeSlider {
+        id: rs
+        x: 10
+        y: 760
+        width: 300
+        from: 0
+        to: 1
+        first.value: 0.2
+        second.value: 0.8
+    }
+    readonly property real rsFirst: rs.first.value
+    function rsFocus() { rs.forceActiveFocus() }
+
+    SpinBox {
+        id: spin
+        x: 10
+        y: 820
+        from: 0
+        to: 10
+        value: 3
+    }
+    readonly property int spinVal: spin.value
+    function spinFocus() { spin.forceActiveFocus() }
+
+    Item {
+        id: stBox
+        x: 320
+        y: 700
+        width: 90
+        height: 90
+        StackView {
+            id: st
+            transitionDuration: 400
+            Page { id: sp0 }
+            Page { id: sp1 }
+        }
+    }
+    function stPush() { st.push(sp1) }
+
+    // ---- a long press: a click unless someone listens for pressAndHold ------
+    property int lpPlainClicks: 0
+    property int lpHeardClicks: 0
+    property int lpHolds: 0
+    Button { id: lpPlain; x: 10; y: 880; width: 120; text: "plain"; onClicked: { root.lpPlainClicks += 1 } }
+    Button {
+        id: lpHeard
+        x: 150
+        y: 880
+        width: 120
+        text: "heard"
+        onClicked: { root.lpHeardClicks += 1 }
+        onPressAndHold: { root.lpHolds += 1 }
+    }
+}

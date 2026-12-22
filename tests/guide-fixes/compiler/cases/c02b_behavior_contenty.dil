@@ -1,0 +1,15 @@
+// expect: ok
+// Probe: README says "a `Behavior on contentY` animates either" (a binding or
+// an assignment). Does its generated reader have the same problem?
+
+BehaviorContentY : Item {
+    property real target: 0
+    Flickable {
+        id: flick
+        width: 200; height: 200
+        contentHeight: 1000
+        contentY: target
+        Behavior on contentY { NumberAnimation { duration: 300 } }
+        Rectangle { width: 200; height: 1000; color: "#334" }
+    }
+}

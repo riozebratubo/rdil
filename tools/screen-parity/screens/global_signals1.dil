@@ -1,0 +1,56 @@
+// A global's signals (D41): heard by the screen and by components it holds, at once and
+// held ones first; emitted by the screen, by a held component, and from the handler of a
+// component's own signal.
+global Bus {
+    property int sent: 0
+    signal said(who: string, n: int)
+}
+
+Ear : Rectangle {
+    id: ear
+    property int heard: 0
+    property string order: ""
+    signal tapped()
+    width: 60
+    height: 20
+    color: "#7a5af0"
+    Connections {
+        target: Bus
+        function onSaid(who, n) { ear.heard += n; ear.order = who; Bus.sent += 1 }
+    }
+    onClicked: {
+        Bus.said("ear", 1)
+        ear.tapped()
+    }
+}
+
+Screen : VerticalLayout {
+    id: root
+    property int total: 0
+    property string log: ""
+    spacing: 4
+
+    Connections {
+        target: Bus
+        function onSaid(who, n) { root.total += n * 100; root.log = "{root.log}{who}:{Bus.sent};" }
+    }
+
+    Ear { id: one }
+    Ear {
+        id: two
+        onTapped: { Bus.said("tapped", 5) }
+    }
+
+    Rectangle {
+        width: 60
+        height: 20
+        color: "#30d0a0"
+        onClicked: {
+            Bus.said("screen", 10)
+            root.log = "{root.log}after:{one.heard} {two.heard};"
+        }
+    }
+
+    Text { text: "{root.total} {one.heard} {two.heard} {one.order} {Bus.sent}" }
+    Text { text: root.log }
+}

@@ -1,0 +1,66 @@
+[package]
+name = "rdil-test-runtime-models-views"
+description = "DIL's runtime-models-views cases not in screen-parity: a Connections on a global in a block's copies"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+build = "build.rs"
+
+[lib]
+path = "lib.rs"
+
+[dependencies]
+rdil-ui = { path = "../../crates/rdil-ui" }
+rdil-render = { path = "../../crates/rdil-render" }
+
+[build-dependencies]
+rdilc = { path = "../../rdilc" }
+
+[dev-dependencies]
+rdil-test = { path = "../../crates/rdil-test", features = ["screen"] }
+
+[[test]]
+name = "blocks_global"
+path = "blocks_global.rs"
+harness = false
+
+
+[[test]]
+name = "shape_for"
+path = "shape_for.rs"
+harness = false
+
+[[test]]
+name = "global_dialog"
+path = "global_dialog.rs"
+harness = false
+
+[[test]]
+name = "shown_later"
+path = "shown_later.rs"
+harness = false
+
+[[test]]
+name = "page_dialogs"
+path = "page_dialogs.rs"
+harness = false
+
+[[test]]
+name = "sheet_shown"
+path = "sheet_shown.rs"
+harness = false
+
+[[test]]
+name = "pathview"
+path = "pathview.rs"
+harness = false
+
+[[test]]
+name = "stretch_factor"
+path = "stretch_factor.rs"
+harness = false
+
+[lints]
+workspace = true

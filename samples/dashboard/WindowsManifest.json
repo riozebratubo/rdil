@@ -1,0 +1,14 @@
+{
+  "name": "Dashboard sample",
+  "id": "dashboardsample",
+  "publisher": "",
+  "description": "Dashboard sample",
+  "min_size": [
+    320,
+    400
+  ],
+  "default_size": [
+    480,
+    760
+  ]
+}

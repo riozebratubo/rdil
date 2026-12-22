@@ -1,0 +1,27 @@
+{
+  "grammars": [
+    {
+      "name": "dilblocks",
+      "camelcase": "Dilblocks",
+      "scope": "source.dilblocks",
+      "path": ".",
+      "file-types": ["req", "qry"],
+      "highlights": "../extension/languages/dilreq/highlights.scm",
+      "injections": "../extension/languages/dilqry/injections.scm"
+    }
+  ],
+  "metadata": {
+    "version": "1.0.0",
+    "license": "MIT",
+    "description": "DIL block languages: .req and .qry",
+    "authors": [{ "name": "DIL" }]
+  },
+  "bindings": {
+    "c": false,
+    "go": false,
+    "node": false,
+    "python": false,
+    "rust": false,
+    "swift": false
+  }
+}

@@ -1,0 +1,16 @@
+# name rate channels frames check -- made by make_refs.py with libsndfile 1.2.2
+s16.wav 44100 2 88200 exact
+s24.wav 44100 2 88200 exact
+s32.wav 44100 2 88200 exact
+f32.wav 44100 2 88200 exact
+f64.wav 44100 2 88200 exact
+u8.wav 48000 1 72000 exact
+ext16.wav 44100 2 88200 exact
+mono16.wav 48000 1 72000 exact
+s16.flac 44100 2 88200 exact
+s24.flac 48000 1 72000 exact
+st22.flac 22050 2 22050 exact
+st44.ogg 44100 2 88200 snr40
+mono48.ogg 48000 1 72000 snr40
+st44.mp3 44100 2 88200 snr30
+mono48.mp3 48000 1 72000 snr30

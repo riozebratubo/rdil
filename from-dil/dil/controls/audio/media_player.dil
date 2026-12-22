@@ -1,0 +1,57 @@
+// MediaPlayer { } -- audio only, with
+// the usual names. The same player as Audio { } under
+// The names and numbers: playbackState, mediaStatus, error, setPosition().
+// Needs dil_app(... AUDIO).
+//
+//     MediaPlayer {
+//         id: player
+//         source: "song.mp3"
+//         volume: 0.5                       // also: audioOutput: AudioOutput { volume: 0.5 }
+//         onPlaybackStateChanged: { label.text = player.playing ? "playing" : "stopped" }
+//         onErrorOccurred: { console.log(errorString) }
+//     }
+//
+// What a full player has and this does not: video (hasVideo is false),
+// playbackRate, metaData, and network sources (a file or an asset).
+
+native object MediaPlayer class "dil::MediaPlayerObject" header "dil/audio/dil_audio_objects.h"
+{
+    enum PlaybackState { StoppedState, PlayingState, PausedState }
+    enum MediaStatus { NoMedia, LoadingMedia, LoadedMedia, StalledMedia, BufferingMedia, BufferedMedia,
+                       EndOfMedia, InvalidMedia }
+    enum Error { NoError, ResourceError, FormatError, NetworkError, AccessDeniedError }
+    enum Loops { Infinite = -1, Once = 1 }
+
+    property string source read getSource write setSource
+    property bool autoPlay read getAutoPlay write setAutoPlay
+    property int loops read getLoops write setLoops
+    property real volume read getVolume write setVolume
+    property bool muted read getMuted write setMuted
+    property bool audioFocus read getAudioFocus write setAudioFocus
+    property int notifyInterval read getNotifyInterval write setNotifyInterval
+
+    readonly property int playbackState read getPlaybackState
+    readonly property bool playing read getPlaying
+    readonly property int position read getPosition
+    readonly property int duration read getDuration
+    readonly property int mediaStatus read getMediaStatus
+    readonly property int error read getError
+    readonly property string errorString read getErrorString
+    readonly property bool hasAudio read getHasAudio
+    readonly property bool hasVideo read getHasVideo
+    readonly property bool seekable read getSeekable
+
+    function play()
+    function pause()
+    function stop()
+    function setPosition(position: int)
+
+    signal playbackStateChanged()
+    signal playingChanged()
+    signal positionChanged(int position)
+    signal durationChanged(int duration)
+    signal mediaStatusChanged()
+    signal errorOccurred(int error, string errorString)
+    signal focusLost(bool transient, bool canDuck)
+    signal focusGained()
+}

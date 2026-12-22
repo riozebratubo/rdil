@@ -1,0 +1,7 @@
+// expect: 'card' is not one
+Card : Item {
+    id: card
+    slot art: card
+    width: 10; height: 10
+}
+Screen : VerticalLayout { Card { } }

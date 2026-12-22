@@ -1,0 +1,91 @@
+// TextArea clip probe (2026-10-09): the user saw a short TextArea's scrolled
+// text drawn above its box. Headless grabs draw no glyphs, so the text is
+// selected (persistentSelection) and the selection's rectangles -- which do
+// draw -- stand in for it. Plain (`tao`), in a column (`tac`), and in a
+// ScrollView page (`tas`), as the gallery and the notes sample hold theirs.
+//
+//   .\tests\regress\dtest-run.ps1 -Dir textarea-clip-1009 -Dil textarea-clip-1009.dil -Cpp textarea_clip_1009_dtest.cpp
+
+TextAreaClip1009 : Item {
+    id: root
+    width: 820
+    height: 900
+
+    Rectangle { anchors.fill: parent; color: "#ffffff" }
+
+    TextArea {
+        id: tao
+        x: 20; y: 120; width: 380; height: 90
+        persistentSelection: true
+        Material.accent: "#ff00ff"
+    }
+
+    Column {
+        x: 20; y: 300; width: 380
+        spacing: 0
+        Rectangle { width: 380; height: 80; color: "#ffffff" }
+        TextArea {
+            id: tac
+            width: 380; height: 90
+            persistentSelection: true
+            Material.accent: "#ff00ff"
+        }
+    }
+
+    ScrollView {
+        id: sv
+        x: 20; y: 560; width: 380; height: 300
+        Column {
+            width: 380
+            Rectangle { width: 380; height: 80; color: "#ffffff" }
+            TextArea {
+                id: tas
+                width: 380; height: 90
+                persistentSelection: true
+                Material.accent: "#ff00ff"
+            }
+            Rectangle { width: 380; height: 400; color: "#ffffff" }
+        }
+    }
+
+    // An app's editors: a TextArea that is the one child of a ScrollView
+    // 200 tall, in a page and in a Dialog.
+    ScrollView {
+        id: svb
+        x: 420; y: 650; width: 380; height: 200
+        TextArea { id: tab; placeholderText: "Notes"; persistentSelection: true; Material.accent: "#ff00ff" }
+    }
+    Dialog {
+        id: dlg
+        anchors.centerIn: parent
+        width: 380
+        standardButtons: Dialog.Ok
+        ScrollView {
+            id: svd
+            width: 340; height: 200
+            TextArea { id: tad; placeholderText: "Notes"; persistentSelection: true; Material.accent: "#ff00ff" }
+        }
+    }
+
+    readonly property real svbOffset: svb.offset
+    readonly property real svdOffset: svd.offset
+    readonly property real tabInset: tab.topInset
+    readonly property real tadInset: tad.topInset
+    function openDialog() { dlg.open() }
+    function fill() {
+        let s: string = ""
+        for i in 0..40 {
+            s += "line " + i + "\n"
+        }
+        tao.text = s
+        tac.text = s
+        tas.text = s
+        tab.text = s
+        tad.text = s
+        tab.selectAll()
+        tad.selectAll()
+        tao.selectAll()
+        tac.selectAll()
+        tas.selectAll()
+    }
+}

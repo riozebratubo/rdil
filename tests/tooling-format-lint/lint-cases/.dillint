@@ -1,0 +1,8 @@
+{
+    "rules": {
+        "unused-id": "warn",
+        "unused-field": "warn",
+        "unused-enum-value": "warn",
+        "i18n-untranslated": "warn"
+    }
+}

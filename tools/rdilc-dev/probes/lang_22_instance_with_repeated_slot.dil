@@ -1,0 +1,13 @@
+// aim: an instance with a slot of one element per copy
+Card : VerticalLayout {
+    default property alias body: inner.data
+    VerticalLayout { id: inner }
+}
+Screen : VerticalLayout {
+    id: root
+    Card {
+        for i in 0..2 {
+            Text { text: "{i}" }
+        }
+    }
+}

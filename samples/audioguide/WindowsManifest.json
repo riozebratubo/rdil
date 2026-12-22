@@ -1,0 +1,8 @@
+{
+  "name": "Tapes",
+  "id": "audioguide",
+  "publisher": "",
+  "description": "Tapes",
+  "min_size": [320, 400],
+  "default_size": [480, 760]
+}

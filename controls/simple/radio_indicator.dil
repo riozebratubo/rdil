@@ -1,0 +1,75 @@
+// RadioIndicator -- the ring a RadioButton shows, in the Simple style.
+//
+// A rounded square with a softer corner: an outline when it is off, filled
+// with the accent and ticked when it is on. Simple has no ripple, so the
+// state layer is a veil over the box itself rather than a circle around it.
+
+import "state_layer.dil"
+
+RadioIndicator : Item {
+    id: art
+
+    property bool checked: false
+    property bool pressed: false
+    property bool hovered: false
+    property bool focused: false
+    property bool active: true
+    property real pressX: 0
+    property real pressY: 0
+
+    readonly property real box: Theme.radioIndicatorSize
+    readonly property real halo: Theme.touchTarget
+    readonly property color line: !art.active ? Theme.disabledIndicatorColor
+                                : art.checked ? Theme.checkedIndicatorColor
+                                              : Theme.indicatorColor
+
+    width: art.box
+    height: art.box
+
+    // A veil over the box: Simple shows a press without a ripple.
+    StateLayer {
+        anchors.fill: parent
+        cornerRadius: art.box * 0.5
+        ink: art.line
+        pressed: art.pressed
+        hovered: art.hovered
+        focused: art.focused
+        active: art.active
+    }
+
+    // The ring, always drawn, and the dot inside it when it is on. A border
+    // is drawn inside its frame (dil.cpp), so the box is the ring's outer
+    // edge: inset "by half the stroke" here once shaved a stroke off the
+    // ring's diameter.
+    Rectangle {
+        anchors.fill: parent
+        radius: art.box * 0.5
+        color: "#00000000"
+        border.width: Theme.indicatorStroke
+        border.color: art.line
+    }
+    Rectangle {
+        visible: art.checked
+        x: art.box * 0.25
+        y: art.box * 0.25
+        width: art.box * 0.5
+        height: art.box * 0.5
+        radius: art.box * 0.25
+        color: art.line
+    }
+
+    // The keyboard's ring, as a Button's: 2 dp of Theme.onSurface, 1 dp clear
+    // of the shape (the veil alone was 5-23/255, under a checked box nothing;
+    // review 2026-11-24d #5). Hidden, not removed, so it is laid out already.
+    Rectangle {
+        visible: art.focused && art.active
+        x: -3
+        y: -3
+        width: art.box + 6
+        height: art.box + 6
+        radius: art.box * 0.5 + 3
+        color: "#00000000"
+        border.width: 2
+        border.color: Theme.onSurface
+    }
+}

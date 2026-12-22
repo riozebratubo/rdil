@@ -1,0 +1,14 @@
+{
+  "name": "Image formats",
+  "id": "org.dil.imageformats",
+  "description": "Image formats",
+  "categories": "Utility;",
+  "min_size": [
+    320,
+    400
+  ],
+  "default_size": [
+    800,
+    600
+  ]
+}

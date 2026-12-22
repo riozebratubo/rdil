@@ -1,0 +1,8 @@
+// aim: the element <kind> (native object)
+native object Model class "Model" header "model.h" {
+}
+Screen : VerticalLayout {
+    id: root
+    Model { id: m }
+    Text { text: "x" }
+}

@@ -1,0 +1,21 @@
+# R14c: what rdil-doc does with a chapter, dumped in DIL's doc_dump format
+# (an app's files) so tools/doc/diff_dumps.py lines the two up.
+[package]
+name = "rdil-doc-dump"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "rdil-doc-dump"
+path = "src/main.rs"
+
+[dependencies]
+rdil-doc = { path = "../../../crates/rdil-doc" }
+rdil-image = { path = "../../../crates/rdil-image" }
+rdil-render = { path = "../../../crates/rdil-render" }
+
+[lints]
+workspace = true

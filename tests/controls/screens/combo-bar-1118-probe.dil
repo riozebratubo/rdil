@@ -1,0 +1,26 @@
+// A ComboBox's open list says when it holds more rows than it shows
+// (2026-11-18, asked from Files' settings): the style's scroll bar, kept up
+// while the list is open; none on a list that shows every row.
+// combo_bar_1118_probe_dtest.cpp opens each and reads the bar.
+ComboBar1118 : Item {
+    id: root
+    width: 400; height: 500
+    Column {
+        ComboBox {
+            id: longOne
+            width: 220
+            model: ["One", "Two", "Three", "Four", "Five", "Six",
+                    "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve"]
+        }
+        ComboBox {
+            id: shortOne
+            width: 220
+            model: ["Light", "Dark", "As the system"]
+        }
+    }
+    readonly property bool longOpen: longOne.opened
+    readonly property bool shortOpen: shortOne.opened
+    function openLong()   { longOne.open() }
+    function closeLong()  { longOne.close() }
+    function openShort()  { shortOne.open() }
+}

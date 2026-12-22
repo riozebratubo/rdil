@@ -1,0 +1,6 @@
+// Habits' routes: the pages opened over the home screen. Any .dil of the app
+// calls them as Nav.habit(3) and Nav.settings(); dilc checks every call.
+routes Nav
+
+route habit(habitId: int) -> HabitPage    path "habit/{habitId}"
+route settings()          -> SettingsPage

@@ -1,0 +1,59 @@
+// Step 2 of docs/GRAPHICS.md: the same bars, moving -- a Scale transform
+// grows them in from the baseline and opacity dims the ones not picked. Neither
+// runs layout again: they change what is drawn, not where things are.
+
+MovingBars : Rectangle {
+    id: root
+    property list<real> values: [12, 18, 15, 24, 30, 27, 34]
+    property real maxValue: 40
+    property int selected: -1
+    // 0 to 1 once, when the card first shows.
+    property real grow: 0
+
+    NumberAnimation on grow { from: 0; to: 1; duration: 700; easing.type: Easing.OutCubic }
+
+    width: 328
+    height: 220
+    radius: 16
+    color: "#1f1d26"
+    border.width: 1
+    border.color: "#2e2a3a"
+
+    Text {
+        x: 16; y: 14
+        text: root.selected < 0 ? "Tap a bar" : "Day {root.selected + 1}: {root.values[root.selected]} min"
+        color: "#e8e4f0"
+        pixelSize: 16
+    }
+
+    Rectangle { x: 16; y: 197; width: 296; height: 1px; color: "#4a4458" }
+
+    Row {
+        x: 16; y: 46
+        height: 150
+        spacing: 8
+
+        for v[i] in root.values {
+            Rectangle {
+                id: bar
+                width: 34
+                height: v / root.maxValue * 150
+                alignment: "end"
+                topLeftRadius: 8
+                topRightRadius: 8
+                gradient: Gradient {
+                    GradientStop { position: 0; color: "#a58cff" }
+                    GradientStop { position: 1; color: "#4b3a99" }
+                }
+
+                // Scaled about its own bottom edge, so it rises from the baseline.
+                transform: Scale { origin.y: bar.height; yScale: root.grow }
+
+                opacity: root.selected < 0 || root.selected == i ? 1 : 0.35
+                animate opacity { duration: 200ms; easing: ease-out }
+
+                onClicked: root.selected = root.selected == i ? -1 : i
+            }
+        }
+    }
+}

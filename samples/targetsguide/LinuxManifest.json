@@ -1,0 +1,10 @@
+{
+  "name": "Notes Exporter",
+  "id": "org.dil.NotesExporter",
+  "description": "Notes Exporter",
+  "categories": "Utility;TextEditor;",
+  "mime_types": ["text/x-note"],
+  "single_instance": true,
+  "min_size": [360, 480],
+  "default_size": [480, 760]
+}

@@ -1,0 +1,21 @@
+// expect: ok
+// SH-24 + the overload rule: a user mod() with the built-in's signature (renamed apart
+// from the HLSL prelude's dil_mod), a user overload, and the built-in still reached.
+Case : Item {
+    Rectangle {
+        width: 40; height: 40
+        ShaderEffect {
+            u0: 0.5; u1: 0.5; u2: 0.5
+            fragment {
+                float mod(float a, float b) { return a - b * floor(a / b); }
+                ivec2 mod(ivec2 a, int b) { return a - b * (a / b); }
+                void main()
+                {
+                    ivec2 k = mod(ivec2(7, 9), 4);
+                    vec2 m = mod(dil_TexCoord0 * 3.0, 0.5);
+                    fColor = vec4(mod(u0, 0.3), float(k.x) * 0.1, m);
+                }
+            }
+        }
+    }
+}

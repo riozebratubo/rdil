@@ -1,0 +1,36 @@
+// A copy of a component given out as a handle -- by onItemAdded, itemAt, itemAtIndex and a
+// view's currentItem -- written and read through it; and pixels in a length written as a block.
+HandleCard : Rectangle {
+    id: card
+    property string title: "none"
+    property int hits: 0
+    function bump(n: int) -> int { hits += n; return hits }
+    width: 90
+    height: 18
+    color: "#404060"
+    Text { text: "{card.title} {card.hits}"; color: "#ffffff" }
+}
+
+Screen : VerticalLayout {
+    id: root
+    property int rows: 2
+    property string said: ""
+    spacing: 4
+
+    Rectangle { width: 60; height: 20; color: "#7a5af0"; onClicked: root.rows = root.rows % 4 + 1 }
+    Rectangle {
+        width: 60
+        height: 20
+        color: "#3a8a50"
+        onClicked: {
+            let c = cards.itemAt(1)
+            if (c) { c.title = "second"; root.said = "{c.bump(2)}" }
+            let v = list.itemAtIndex(2)
+            if (v) { v.title = "third"; v.bump(5); root.said += " {v.title}" }
+        }
+    }
+    Repeater { id: cards; model: root.rows; delegate: HandleCard { }; onItemAdded: item.title = "made {index}" }
+    ListView { id: list; width: 200; height: 80; model: 9; delegate: HandleCard { title: "row {index}" } }
+    Text { text: root.said }
+    Item { width: 100; height: 8; Rectangle { height: 8; color: "#c04040"; width: { if (root.rows > 3) { return 40px } let w = 10px; w = w + 6px; if (root.rows > 1) { w += 4px } return w + 5 } } }
+}

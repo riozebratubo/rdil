@@ -1,0 +1,11 @@
+// expect: ok
+// lacks: anim_set_fast\(
+// The animated number is also read by a width: layout depends on it, so
+// it is not a fast animation.
+NotfastOneHopOtherReader : Item {
+    id: art
+    width: 200; height: 200
+    property real spin: 0
+    NumberAnimation on spin { from: 0; to: 360; duration: 1100; loops: Animation.Infinite }
+    Rectangle { width: 40 + art.spin / 10; height: 40; color: "#336699"; rotation: art.spin }
+}

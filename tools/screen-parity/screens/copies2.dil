@@ -1,0 +1,34 @@
+// What a copy has of its own: a Binding on an element of it, a ListModel with the Repeater that
+// follows it; and Repeater.itemAt.
+Screen : VerticalLayout {
+    id: root
+    property int hot: 1
+    property int rows: 3
+    spacing: 4
+
+    Rectangle { width: 60; height: 20; color: "#7a5af0"; onClicked: root.hot = (root.hot + 1) % 4 }
+    Rectangle { width: 60; height: 20; color: "#3a8a50"; onClicked: root.rows = root.rows % 5 + 1 }
+
+    Repeater {
+        id: cells
+        model: root.rows
+        Item {
+            width: 80
+            height: 14
+            Rectangle { id: cell; width: 30 + index * 5; height: 12; color: "#00c000"; opacity: 1 }
+            Binding { on: cell.color; value: "#c00000"; when: index == root.hot }
+            Binding { on: cell.opacity; value: 0.5; when: index == root.hot - 1 }
+        }
+    }
+    Component {
+        id: card
+        Column {
+            ListModel { id: inner; ListElement { v: 1 } ListElement { v: 5 } }
+            Rectangle { width: 30; height: 10; color: "#404080"; onClicked: inner.append({ v: inner.count + root.hot }) }
+            Text { text: "{inner.count} of {inner.get(0).v}" }
+            Repeater { model: inner; delegate: Text { text: "{model.v}"; onClicked: inner.setProperty(index, "v", model.v + 1) } }
+        }
+    }
+    Repeater { model: 2; delegate: card }
+    Text { text: "{cells.itemAt(2) ? 1 : 0} {cells.itemAt(root.hot) ? 1 : 0} {cells.itemAt(-1) ? 1 : 0} {cells.count}" }
+}

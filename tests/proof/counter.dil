@@ -1,0 +1,41 @@
+// A component with a signal of its own, pieces inside it that are components too, and one
+// built on another, for the spies and selectors to find (DIL's dil/test/proof/g1/counter.dil,
+// with rdil's own Tile where DIL's has the Button control).
+
+Tile : Rectangle {
+    id: tile
+    property string text: ""
+    signal pressed()
+    width: 120
+    height: 40
+    color: "#3a7bd5"
+    Text { id: caption; text: tile.text; color: "#ffffff" }
+    onClicked: pressed()
+}
+
+TallTile : Tile {
+    height: 60
+}
+
+Counter : Item {
+    id: root
+    width: 300
+    height: 260
+    property int count: 0
+    signal bumped(by: int, label: string)
+
+    Column {
+        Tile {
+            id: inc
+            text: "Inc"
+            onPressed: {
+                root.count = root.count + 1
+                root.bumped(1, "inc")
+            }
+        }
+        TallTile { id: tall; text: "Tall" }
+        Text { text: "first" }
+        Text { text: "second" }
+        Text { text: "third" }
+    }
+}

@@ -1,0 +1,69 @@
+// Controls review 30 (2026-11-22) fixes, driven by controls_1122d_dtest.cpp:
+// the transitions' shared targetIndexes (#4), CodeView's widest row following
+// the font (#5), TimePicker's dial scaled to a small dialSize (#6) and a
+// PinchHandler going on after its points met (#7).
+
+Controls1122dProbe : Item {
+    id: root
+    width: 600
+    height: 600
+
+    // ---- 7. a pinch whose points meet ----------------------------------------
+    Rectangle {
+        id: zoomBox
+        x: 100
+        y: 100
+        width: 200
+        height: 200
+        color: "#446"
+        PinchHandler { id: pinch; minimumScale: 0.01; maximumScale: 8 }
+    }
+    readonly property real zoom: zoomBox.scale
+    readonly property bool pinching: pinch.active
+
+    // ---- 5. CodeView -----------------------------------------------------------
+    property real cvFont: 20
+    CodeView {
+        id: cv
+        x: 0
+        y: 320
+        width: 300
+        height: 120
+        fontSize: root.cvFont
+        lines: [CodeLine { text: "a line much longer than the view is wide, so it scrolls" },
+                CodeLine { text: "short" }]
+    }
+    readonly property real cvRowWidth: cv.rowWidth
+    readonly property real cvCharWidth: cv.charWidth
+    readonly property int cvLongest: cv.longest
+    function setFont(px: real) { root.cvFont = px }
+
+    // ---- 6. TimePicker --------------------------------------------------------
+    property real tpSize: 120
+    TimePicker {
+        id: tp
+        x: 320
+        y: 0
+        dialSize: root.tpSize
+        is24Hour: true
+        hour: 13
+    }
+    readonly property real tpOuter: tp.outerR
+    readonly property real tpInner: tp.innerR
+    function setDial(d: real) { root.tpSize = d }
+
+    // ---- 4. a populate whose duration is its targets' count ------------------
+    Column {
+        id: pop
+        x: 320
+        y: 320
+        populate: Transition {
+            // x, not opacity: a transition's opacity is in the item only
+            // while it is drawn, its place is in it all the time.
+            NumberAnimation { properties: "x"; from: ViewTransition.destination.x + 100; duration: ViewTransition.targetIndexes.length * 2 }
+        }
+        for i in 0..200 {
+            Rectangle { width: 4; height: 1; color: "#000000" }
+        }
+    }
+}

@@ -1,0 +1,12 @@
+// expect: ok
+// lacks: anim_set_fast\(
+// onSpinChanged runs on every change: only a full frame runs it.
+NotfastChangedHandler : Item {
+    id: art
+    width: 200; height: 200
+    property real spin: 0
+    property int turns: 0
+    onSpinChanged: if (spin > 359) turns = turns + 1
+    NumberAnimation on spin { from: 0; to: 360; duration: 1100; loops: Animation.Infinite }
+    Rectangle { width: 40; height: 40; color: "#336699"; rotation: art.spin }
+}

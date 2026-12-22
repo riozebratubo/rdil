@@ -1,0 +1,41 @@
+// on<Prop>Changed on a global, heard by the screen and by a held component.
+global Store {
+    property int count: 0
+    property bool dark: false
+}
+
+Meter : Rectangle {
+    id: meter
+    property int heard: 0
+    width: 40 + (heard % 10) * 8
+    height: 20
+    color: "#7a5af0"
+    Connections {
+        target: Store
+        function onCountChanged() { meter.heard += Store.count }
+    }
+}
+
+Screen : VerticalLayout {
+    id: root
+    property int seen: 0
+    property int flips: 0
+    spacing: 4
+
+    Connections {
+        target: Store
+        function onCountChanged() { root.seen += 1; if Store.count > 3 { Store.dark = true } }
+        function onDarkChanged() { root.flips += 1 }
+    }
+
+    Meter { id: m }
+
+    Rectangle {
+        width: 60
+        height: 20
+        color: "#30d0a0"
+        onClicked: { Store.count += 1 }
+    }
+
+    Text { text: "{Store.count} {root.seen} {root.flips} {m.heard} {Store.dark}" }
+}

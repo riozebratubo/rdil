@@ -1,0 +1,33 @@
+// Handler elements inside repeated blocks: a TapHandler's and a HoverHandler, with their
+// signals and what bindings read of them, each in its own copy.
+Screen : VerticalLayout {
+    id: root
+    property int rows: 3
+    property int last: -1
+    property int taps: 0
+    spacing: 2
+
+    for i in root.rows {
+        Rectangle {
+            width: 80 + i * 10
+            height: 20
+            color: "#30d0a0"
+            TapHandler {
+                longPressThreshold: 0.4
+                onLongPressed: { root.taps += 10 }
+                onTapped: {
+                    root.last = i
+                    root.taps += 1
+                    root.rows = root.rows % 4 + 1
+                }
+            }
+            Rectangle {
+                width: 12
+                height: 12
+                color: "#7a5af0"
+                HoverHandler { }
+            }
+        }
+    }
+    Text { text: "{root.last} {root.taps} {root.rows}" }
+}

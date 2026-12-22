@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  What the app's `result_activity` feature merges into its manifest (build.ps1, step 3):
+  dil.DilResultActivity, the invisible activity that hears what a picker, a document
+  creator or the camera answered. An app whose manifest already declares it keeps its own
+  entry.
+-->
+<dil-manifest-additions xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <activity
+            android:name="dil.DilResultActivity"
+            android:exported="false"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|uiMode|density|fontScale|locale|layoutDirection" />
+    </application>
+</dil-manifest-additions>

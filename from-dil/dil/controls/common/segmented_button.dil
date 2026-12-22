@@ -1,0 +1,116 @@
+// SegmentedButton -- a row of buttons glued into one control, one of them
+// chosen: a few choices side by side, each seen at once (Material 3's
+// segmented button, the iOS segmented control, a WinUI selector bar).
+//
+//     SegmentedButton {
+//         options: ["Show", "Overflow", "Don't show"]
+//         currentIndex: 0
+//         onActivated: (index) => { place = index }
+//     }
+//
+// `currentIndex` is the chosen segment; a click on another sets it and says
+// `activated(index)` (a click on the chosen one says nothing). As
+// controls do, a choice the user made replaces a binding on `currentIndex`:
+// write it again when the value changes elsewhere.
+//
+// Drawn from the style's own button colours (every style's Theme has them):
+// the row as a button (buttonColor, buttonTextColor), the chosen segment as a
+// checked one (checkedButtonColor, checkedButtonTextColor), the round of the
+// style's buttons on the row's outer corners only.
+
+SegmentedButton : Item {
+    id: control
+
+    property list<string> options: []
+    property int          currentIndex: 0
+    // Every segment this wide (dp); 0: each as wide as its own text needs.
+    property real         segmentWidth: 0
+    property real         segmentPadding: 14
+    property real         fontSize: Theme.fontSize
+
+    signal activated(int index)
+
+    implicitHeight: Theme.textFieldMinHeight
+    height: implicitHeight
+    width: row.width
+    opacity: control.enabled ? 1.0 : 0.5
+
+    // The whole row, as a button.
+    Rectangle {
+        anchors.fill: parent
+        radius: Theme.buttonRadius
+        color: Theme.buttonColor
+    }
+
+    Row {
+        id: row
+        height: parent.height
+
+        Repeater {
+            model: control.options.length
+            delegate: Item {
+                id: seg
+                readonly property bool chosen: index == control.currentIndex
+                readonly property bool first: index == 0
+                readonly property bool last: index == control.options.length - 1
+                width: control.segmentWidth > 0 ? control.segmentWidth
+                                                : label.implicitWidth + 2 * control.segmentPadding
+                height: row.height
+
+                // Hovered (not the chosen one).
+                Rectangle {
+                    visible: segArea.containsMouse && !seg.chosen && control.enabled
+                    anchors.fill: parent
+                    anchors.margins: 2
+                    radius: Theme.buttonRadius
+                    color: Theme.flatCheckedButtonColor
+                }
+
+                // The chosen one: rounded on the row's outer corners only, one
+                // shape. (A rounded rectangle with a square patch over its
+                // inner side came apart by a pixel on a row at a fractional y.)
+                Rectangle {
+                    visible: seg.chosen
+                    anchors.fill: parent
+                    topLeftRadius: seg.first ? Theme.buttonRadius : 0
+                    bottomLeftRadius: seg.first ? Theme.buttonRadius : 0
+                    topRightRadius: seg.last ? Theme.buttonRadius : 0
+                    bottomRightRadius: seg.last ? Theme.buttonRadius : 0
+                    color: Theme.checkedButtonColor
+                }
+
+                // Between two segments neither of which is chosen: a hairline.
+                Rectangle {
+                    visible: !seg.first && !seg.chosen && index - 1 != control.currentIndex
+                    x: 0
+                    y: parent.height * 0.25
+                    width: 1
+                    height: parent.height * 0.5
+                    color: Theme.buttonTextColor
+                    opacity: 0.25
+                }
+
+                Text {
+                    id: label
+                    anchors.centerIn: parent
+                    text: index < control.options.length ? control.options[index] : ""
+                    font.pixelSize: control.fontSize
+                    color: seg.chosen ? Theme.checkedButtonTextColor : Theme.buttonTextColor
+                }
+
+                MouseArea {
+                    id: segArea
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    enabled: control.enabled
+                    onClicked: {
+                        if (index != control.currentIndex) {
+                            control.currentIndex = index
+                            control.activated(index)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

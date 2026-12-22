@@ -1,0 +1,11 @@
+// expect: ok
+// has: anim_set_fast\(self\.\w+, &\[self\.\w+\], 4\);
+// A ScaleAnimator on scale, started by a binding.
+FastScaleAnimatorOn : Item {
+    width: 200; height: 200
+    property bool grow: false
+    Rectangle {
+        width: 40; height: 40; color: "#336699"
+        ScaleAnimator on scale { running: grow; from: 1; to: 2; duration: 300 }
+    }
+}

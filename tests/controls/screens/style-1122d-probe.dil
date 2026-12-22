@@ -1,0 +1,26 @@
+// Controls review 30 (2026-11-22) #2 and #3, driven by style_1122d_dtest.cpp
+// under -Style fluent and -Style cupertino: a row's start-side art -- Fluent's
+// selected pill, Cupertino's separator inset -- on the right-hand end when the
+// row is mirrored.
+
+Style1122dProbe : Item {
+    id: root
+    width: 400
+    height: 200
+
+    DelegateBackground {
+        x: 0
+        y: 0
+        width: 200
+        height: 40
+        highlighted: true
+    }
+    DelegateBackground {
+        LayoutMirroring.enabled: true
+        x: 0
+        y: 100
+        width: 200
+        height: 40
+        highlighted: true
+    }
+}

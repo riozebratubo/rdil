@@ -1,0 +1,27 @@
+// Inbound { } -- links that open the app, and what is shared to it.
+// What the app answers to is declared once, in its build:
+//
+//     dil_app(... LINKS myapp: https://example.com/app
+//                 SHARE_IN text/plain image/*)
+//
+//     Inbound {
+//         id: inbound
+//         onLinkOpened: { router.open(url) }          // also the link that started the app
+//         onShared: { notes.add(text, files) }       // files are readable copies
+//     }
+//
+// Not drawn. The class is dil::InboundObject (dil/platform/dil_inbound_object.h).
+
+native object Inbound class "dil::InboundObject" header "dil/platform/dil_inbound_object.h"
+{
+    readonly property string launchUrl read getLaunchUrl
+    readonly property string lastUrl read getLastUrl
+    readonly property int linkCount read getLinkCount
+    readonly property string lastText read getLastText
+    readonly property string lastSubject read getLastSubject
+    readonly property list<string> lastFiles read getLastFiles
+    readonly property int shareCount read getShareCount
+
+    signal linkOpened(string url)
+    signal shared(string text, list<string> files, list<string> mimeTypes)
+}

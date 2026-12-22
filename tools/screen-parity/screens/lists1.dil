@@ -1,0 +1,101 @@
+// Structs and lists: properties of them, literals, fields and indexes read in bindings,
+// functions over them, and handlers writing through a path and with a list's methods.
+enum Mode { Idle, Run = 5, Stop }
+
+struct Entry {
+    name: string
+    count: int
+    tags: list<string>
+    mode: Mode
+    weight: real
+}
+
+struct Node {
+    label: string
+    kids: list<Node>
+}
+
+Screen : VerticalLayout {
+    id: root
+    property int taps: 0
+    property Entry item: Entry { name: "a", count: 2, tags: ["x", "y"] }
+    property list<int> xs: [1, 2, 3]
+    property list<real> rs: [1, 2.5]
+    property list<Mode> modes: [Mode.Idle, Mode.Stop]
+    property list<list<int>> grid: [[1, 2], [3]]
+    property list<Entry> entries: [Entry { name: "first", count: 1 }, Entry { name: "second", weight: 0.5 }]
+    property Node tree: Node { label: "root", kids: [Node { label: "leaf" }] }
+    property string joined: xs.length > 0 ? "has {xs.length}" : "none"
+
+    function sum(values: list<int>) -> int {
+        let total = 0
+        for v in values {
+            total += v
+        }
+        return total
+    }
+
+    function firstTag(it: Entry) -> string {
+        if it.tags.length == 0 {
+            return ""
+        }
+        return it.tags[0]
+    }
+
+    function build(n: int) -> list<int> {
+        let out: list<int> = []
+        for i in 0..n {
+            out.append(i * 2)
+        }
+        return out
+    }
+
+    function heaviest() -> string {
+        let best = ""
+        let top = -1.0
+        for e in entries {
+            if e.weight > top {
+                top = e.weight
+                best = e.name
+            }
+        }
+        return best
+    }
+
+    Rectangle {
+        height: 20
+        width: 20 + root.sum(root.xs) * 4
+        color: root.item.count > 3 ? "#7a5af0" : "#30d0a0"
+        onClicked: {
+            root.taps += 1
+            root.xs.append(root.taps)
+            root.item.count += 1
+            root.item.tags[0] = "t{root.taps}"
+        }
+    }
+    Rectangle {
+        height: 16
+        width: 30 + root.rs[1] * 10 + root.grid[0][1] * 5
+        color: root.modes[1] == Mode.Stop ? "#c0392b" : "#2a2a34"
+        onClicked: {
+            root.rs[1] = root.rs[1] + 1.5
+            root.grid[0][1] = root.grid[0][1] + 1
+            root.grid[1].append(root.taps)
+            root.modes[1] = root.modes[1] == Mode.Stop ? Mode.Run : Mode.Stop
+            root.xs.removeAt(0)
+        }
+    }
+    Text {
+        text: "{root.item.name} {root.item.count} {root.firstTag(root.item)} {root.xs.length} {root.xs[0]} {root.xs[9]} {root.joined}"
+        onClicked: {
+            root.entries[1].weight = root.entries[1].weight + 1
+            root.entries.insert(0, Entry { name: "new{root.taps}", weight: 0.2 })
+            root.tree.kids[0].label = "leaf{root.taps}"
+            root.tree.kids.append(Node { label: "more" })
+        }
+    }
+    Text {
+        text: "{root.heaviest()} {root.entries.length} {root.entries[0].name} {root.tree.kids.length} {root.tree.kids[0].label} {root.sum(root.build(root.taps))}"
+        onClicked: { root.xs.clear(); root.entries.removeAt(5); root.item = Entry { name: "reset", tags: [] } }
+    }
+}

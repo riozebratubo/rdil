@@ -1,0 +1,22 @@
+[package]
+name = "rdil-test-text-markdown"
+description = "DIL's tests/text-markdown: rdil-text's markdown_to_markup and the markup parser's links and relative sizes"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+
+[dev-dependencies]
+rdil-text = { path = "../../crates/rdil-text" }
+rdil-test = { path = "../../crates/rdil-test" }
+
+[[test]]
+name = "md"
+path = "md.rs"
+harness = false
+
+[lints]
+workspace = true

@@ -1,0 +1,22 @@
+[package]
+name = "rdil-ocr"
+description = "Reading text out of pixels with Tesseract (DIL's dil/ocr, OCR)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+build = "build.rs"
+
+[target.'cfg(target_os = "android")'.dependencies]
+rdil-ui = { path = "../rdil-ui" }
+rdil-host-android = { path = "../rdil-host-android" }
+
+[target.'cfg(windows)'.dev-dependencies]
+rdil-sys = { path = "../rdil-sys" }
+
+[build-dependencies]
+cc = "=1.13.0"
+
+[lints]
+workspace = true

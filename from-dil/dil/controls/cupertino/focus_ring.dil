@@ -1,0 +1,34 @@
+// FocusRing -- the keyboard focus visual, in the Cupertino style.
+//
+// iOS has no focus ring on a touch screen; with a hardware keyboard (or a
+// desktop's Tab) UIKit draws a soft rounded outline. This is that: one 2 dp
+// rim in the tint at half strength, just outside the control and following its
+// corners. It is the size of the control it rings and paints past its edges, so
+// it is put as the last child of a part, over what the part draws:
+//
+//     FocusRing { anchors.fill: parent; shown: art.focused; cornerRadius: 12 }
+
+FocusRing : Item {
+    id: ring
+
+    property bool shown: false
+    property real cornerRadius: Theme.controlRadius
+
+    readonly property real m: Theme.focusRingMargin
+
+    clip: false
+    // The rim is hidden, not the ring: a hidden item is not laid out, so a
+    // ring shown as the focus arrives drew one frame at its old size first.
+
+    Rectangle {
+        visible: ring.shown
+        x: -ring.m
+        y: -ring.m
+        width: ring.width + ring.m * 2
+        height: ring.height + ring.m * 2
+        radius: ring.cornerRadius + ring.m
+        color: "#00000000"
+        border.width: 2
+        border.color: Theme.focusStroke
+    }
+}

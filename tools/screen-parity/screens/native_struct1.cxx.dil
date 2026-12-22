@@ -1,0 +1,24 @@
+// native_struct1.dil for dilc: the struct is native_meta.h's.
+native struct Meta class "app::Meta" header "tools/screen-parity/native_meta.h" {
+    id: int
+    weight: int
+}
+
+Screen : VerticalLayout {
+    id: root
+    property Meta m
+    spacing: 4
+
+    Rectangle {
+        width: 60
+        height: 20
+        color: "#7a5af0"
+        onClicked: native {
+            app::Meta m = self.m();
+            m.id += 1;
+            m.weight += 10;
+            self.set_m(m);
+        }
+    }
+    Text { text: "{root.m.id} {root.m.weight} {root.m.id + root.m.weight}" }
+}

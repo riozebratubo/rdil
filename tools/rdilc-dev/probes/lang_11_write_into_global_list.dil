@@ -1,0 +1,8 @@
+// aim: a write into a list or a struct of a global, an instance or a block
+global G { property list<int> xs: [0] }
+Chip : Rectangle { property list<int> ys: [0]; width: 10; height: 10 }
+Screen : VerticalLayout {
+    id: root
+    Chip { id: c }
+    Text { text: "x"; onClicked: { G.xs.append(1); G.xs[0] = 2; c.ys.append(3) } }
+}

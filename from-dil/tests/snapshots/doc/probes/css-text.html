@@ -1,0 +1,51 @@
+<html><head><style>
+.c1{color:#f00}.c2{color:#00ff0080}.c3{color:rgb(0,0,255)}.c4{color:rgba(255,0,0,0.3)}.c5{color:rgb(100%,50%,0%)}.c6{color:hsl(120,100%,25%)}.c7{color:rebeccapurple}.c8{color:transparent}.c9{color:bogus}
+.b1{background:#ff0}.b2{background-color:cyan}.b3{background:url(x.png) no-repeat #fcc}
+.f1{font-family:monospace}.f2{font-family:"No Such", 'monospace'}.f3{font-family:serif}
+.w1{font-weight:100}.w2{font-weight:500}.w3{font-weight:600}.w4{font-weight:900}.w5{font-weight:lighter}.w6{font-weight:bolder}
+.o{font-style:oblique}
+.d1{text-decoration:line-through}.d2{text-decoration:overline}.d3{text-decoration:underline line-through}.d4{text-decoration:none}
+.v1{vertical-align:sub}.v2{vertical-align:super}.v3{vertical-align:middle}.v4{vertical-align:top}.v5{vertical-align:bottom}.v6{vertical-align:4px}.v7{vertical-align:50%}
+.t1{text-transform:capitalize}.t2{text-transform:lowercase}.t3{text-transform:uppercase}
+.ws1{white-space:normal}.ws2{white-space:pre}.ws3{white-space:pre-line}.ws4{white-space:nowrap}
+.ls{letter-spacing:0.2em}.lsn{letter-spacing:-1px}.ws{word-spacing:1em}.lsp{letter-spacing:150%}
+.ti{text-indent:10%}.tin{text-indent:-20px;margin-left:30px}.tie{text-indent:2em}
+.l1{line-height:1.5}.l2{line-height:24pt}.l3{line-height:2em}.l4{line-height:normal}.l5{line-height:50%}.l6{line-height:10px}
+.al{text-align:left}.ar{text-align:right}.as{text-align:start}.ae{text-align:end}
+.sh{text-shadow:1px 1px red;opacity:0.5}
+.hy{hyphens:auto}
+</style></head><body>
+<p><span class="c1">hex3</span> <span class="c2">hex8</span> <span class="c3">rgb</span> <span class="c4">rgba</span> <span class="c5">percent</span> <span class="c6">hsl</span> <span class="c7">named</span> <span class="c8">transparent</span> <span class="c9">bogus</span></p>
+<p><span class="b1">yellow bg</span> <span class="b2">cyan bg</span> <span class="b3">url bg</span> end</p>
+<p class="b1">background on a paragraph</p>
+<p><span class="f1">monospace</span> <span class="f2">quoted fallback</span> <span class="f3">serif</span></p>
+<p><span class="w1">w100</span> <span class="w2">w500</span> <span class="w3">w600</span> <span class="w4">w900</span> <b><span class="w5">lighter</span></b> <span class="w6">bolder</span> <span class="o">oblique</span></p>
+<p><span class="d1">through</span> <span class="d2">overline</span> <span class="d3">both lines</span> <a href="x" class="d4">link without underline</a></p>
+<p>x<span class="v1">sub</span> x<span class="v2">super</span> x<span class="v3">middle</span> x<span class="v4">top</span> x<span class="v5">bottom</span> x<span class="v6">4px</span> x<span class="v7">50%</span></p>
+<p class="t1">capitalize these words, o'neil and e-mail</p><p class="t2">LOWER Case</p><p class="t3">upper case straße</p>
+<p class="ws1">normal   spaces
+and newline</p>
+<p class="ws2">pre   spaces
+and newline, and a long tail that runs past the right edge of the page without wrapping at all</p>
+<p class="ws3">pre-line   spaces
+and newline</p>
+<p class="ws4">nowrap   spaces
+and newline that runs past the right edge of the page without wrapping at all</p>
+<p>inline <span class="ws4">nowrap span that is quite long and should stay together as one</span> then more text</p>
+<p class="ls">letter spacing wide on this</p><p class="lsn">letter spacing narrow on this</p><p class="ws">word spacing on this line</p><p class="lsp">letter percent</p>
+<p class="ti">indent ten percent, with enough words to wrap onto a second line of the page here.</p>
+<p class="tin">hanging indent, with enough words to wrap onto a second line of the narrow page here.</p>
+<p class="tie">indent two em</p>
+<p class="l1">number line height with enough words to wrap onto a second line of the narrow page.</p>
+<p class="l2">point line height with enough words to wrap onto a second line of the narrow page.</p>
+<p class="l3">em line height with enough words to wrap onto a second line of the narrow page.</p>
+<p class="l4">normal line height with enough words to wrap onto a second line of the narrow page.</p>
+<p class="l5">half line height with enough words to wrap onto a second line of the narrow page.</p>
+<p class="l6">ten pixel line height with enough words to wrap onto a second line of the narrow page.</p>
+<p style="line-height:200%">line with a <span style="font-size:30px">tall</span> word and enough words to wrap onto a second line.</p>
+<p>a span <span style="line-height:300%">with its own line height</span> inside a plain paragraph of text.</p>
+<p class="al">left</p><p class="ar">right</p><p class="as">start</p><p class="ae">end</p>
+<p class="sh">shadow and opacity</p>
+<p class="hy">hyphens auto incomprehensibilities characteristically unconstitutionally extraordinarily</p>
+<p style="text-align:justify">justified<br>short line before a break and then a long run of words that fills more than one whole line of the page.</p>
+</body></html>

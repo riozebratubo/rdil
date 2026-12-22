@@ -1,0 +1,54 @@
+// connect and disconnect: signals of created instances to functions of the creator, with
+// and without the sender, run at once (the emitter reads what they did).
+Card : Rectangle {
+    id: card
+    signal picked(int n)
+    signal closed()
+    property int n: 0
+    width: 60
+    height: 16
+    color: "#30d0a0"
+    Text { text: "{card.n}" }
+    onClicked: {
+        n += 1
+        picked(n)
+        if n > 2 { closed() }
+    }
+}
+
+Screen : VerticalLayout {
+    id: root
+    property int total: 0
+    property int shut: 0
+    property Card last
+    spacing: 4
+
+    function onPicked(n: int) { total += n }
+    function onClosed(sender: Card) {
+        shut += 1
+        sender.destroy()
+    }
+
+    Rectangle {
+        width: 60
+        height: 20
+        color: "#7a5af0"
+        onClicked: {
+            let c = Card.create(board)
+            c.picked.connect(onPicked)
+            c.closed.connect(onClosed)
+            last = c
+        }
+    }
+    Rectangle {
+        width: 60
+        height: 20
+        color: "#d03060"
+        onClicked: {
+            if last.valid { last.picked.disconnect(onPicked) }
+        }
+    }
+
+    Column { id: board; spacing: 2 }
+    Text { text: "{root.total} {root.shut} {board.count}" }
+}

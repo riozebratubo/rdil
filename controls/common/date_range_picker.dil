@@ -1,0 +1,19 @@
+// DateRangePicker -- a DatePicker (date_picker.dil) that picks a first and a
+// last day: `startDate` and `endDate`, the days between banded.
+//
+//     DateRangePicker {
+//         id: stay
+//         minimumDate: Date.today()
+//         onEdited: { if stay.valid { quote(stay.startDate, stay.endDate) } }
+//     }
+//
+// A first click is the start, a second the end (a day before the start starts
+// again from it), a third a new range. `endDate` is invalid while only the
+// start is picked; `valid` says both are. Everything else is DatePicker's.
+
+import "date_picker.dil"
+
+DateRangePicker : DatePicker {
+    id: control
+    range: true
+}

@@ -1,0 +1,85 @@
+// Step 3 of docs/GRAPHICS.md: the data as a line -- a Shape whose paths are
+// bound to the values: a dashed grid, an area filled with a gradient, and the
+// stroke on top.
+
+LineChart : Rectangle {
+    id: root
+    property list<real> values: [12, 18, 15, 24, 30, 27, 34]
+    property real maxValue: 40
+    // The plot's own box, in dp, inside the card.
+    property real plotW: 296
+    property real plotH: 140
+
+    width: 328
+    height: 220
+    radius: 16
+    color: "#1f1d26"
+    border.width: 1
+    border.color: "#2e2a3a"
+
+    function px(i: int) -> real { return i * plotW / (values.length - 1) }
+    function py(v: real) -> real { return plotH - v / maxValue * plotH }
+
+    function line() -> list<point> {
+        let pts: list<point> = []
+        for i in 0..values.length {
+            pts.append(Dil.point(px(i), py(values[i])))
+        }
+        return pts
+    }
+
+    // The line, closed down to the baseline.
+    function area() -> list<point> {
+        let pts = line()
+        pts.append(Dil.point(plotW, plotH))
+        pts.append(Dil.point(0, plotH))
+        return pts
+    }
+
+    // Four horizontal grid lines, each a contour of its own.
+    function grid() -> list<list<point>> {
+        let rows: list<list<point>> = []
+        for k in 0..4 {
+            let y = plotH * k / 4
+            rows.append([Dil.point(0, y), Dil.point(plotW, y)])
+        }
+        return rows
+    }
+
+    Text { x: 16; y: 14; text: "Roast time, minutes"; color: "#e8e4f0"; pixelSize: 16 }
+
+    Shape {
+        x: 16; y: 56
+        width: root.plotW
+        height: root.plotH
+
+        ShapePath {
+            strokeColor: "#3a3548"
+            strokeWidth: 1
+            fillColor: "transparent"
+            strokeStyle: ShapePath.DashLine
+            dashPattern: [3, 3]
+            PathMultiline { paths: root.grid() }
+        }
+
+        ShapePath {
+            strokeColor: "transparent"
+            fillGradient: LinearGradient {
+                x1: 0; y1: 0
+                x2: 0; y2: root.plotH
+                GradientStop { position: 0; color: "#a58cffa0" }
+                GradientStop { position: 1; color: "#a58cff00" }
+            }
+            PathPolyline { path: root.area() }
+        }
+
+        ShapePath {
+            strokeColor: "#c9b8ff"
+            strokeWidth: 3
+            fillColor: "transparent"
+            joinStyle: ShapePath.RoundJoin
+            capStyle: ShapePath.RoundCap
+            PathPolyline { path: root.line() }
+        }
+    }
+}

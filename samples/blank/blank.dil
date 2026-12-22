@@ -1,0 +1,47 @@
+// Blank -- the DIL app template.
+//
+// Everything a new app needs and nothing it does not: a window, a title bar, a
+// label and a button that counts. Copy this directory, rename it, and start
+// writing.
+//
+// The component's name is the file's name with a capital, and main.cpp names it
+// once: `app.run<ui::Blank>()`.
+
+Blank : Item {
+    id: app
+
+    property int taps: 0
+
+    ApplicationWindow {
+        anchors.fill: parent
+
+        header: ToolBar {
+            Label {
+                stretch: 1
+                text: dTr("Blank")
+            }
+        }
+
+        Item {
+            width: fill
+            height: fill
+
+            Label {
+                id: greeting
+                anchors.centerIn: parent
+                text: dTr("Hello from DIL")
+                fontSize: Theme.titleFontSize
+            }
+
+            Button {
+                anchors.horizontalCenter: greeting.horizontalCenter
+                anchors.top: greeting.bottom
+                anchors.topMargin: 24
+                highlighted: true
+                text: app.taps == 0 ? dTr("Tap me")
+                                    : dTr("Tapped %n time(s)", "", app.taps)
+                onClicked: { app.taps += 1 }
+            }
+        }
+    }
+}

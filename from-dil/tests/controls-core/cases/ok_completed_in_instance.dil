@@ -1,0 +1,12 @@
+// expect: ok
+// Component.onCompleted runs for a component held by another, not only for a
+// screen's own root.
+Card : Rectangle {
+    property int ready: 0
+    height: 10
+    Component.onCompleted: { ready = 1 }
+}
+Screen : VerticalLayout {
+    Card { id: c }
+    Text { text: "{c.ready}" }
+}

@@ -1,0 +1,1038 @@
+// DatePicker -- a calendar to pick a day in (Material's date picker, Fluent's
+// CalendarView): the month's name with arrows to page through the months, the
+// weekdays, the month's grid, and -- one click on the month's name -- a page of
+// years to jump to. A keyboard mode types the date instead, in `inputFormat`.
+// With `showTime` a TimeSpinner under the grid sets the time of day; with
+// `range` (or as DateRangePicker) it picks a first and a last day.
+//
+//     DatePicker { id: when; selectedDate: task.due; onEdited: { task.due = when.selectedDate } }
+//     DatePicker { maximumDate: Date.today(); showTime: true }
+//     DateRangePicker { id: trip; onEdited: { if trip.valid { book(trip.startDate, trip.endDate) } } }
+//
+// `selectedDate` is a `date`: midnight of the day picked, or that day at the
+// time the spinner shows with `showTime`. `minimumDate` and `maximumDate`
+// (both whole days, both optional -- an invalid date is no limit) grey out the
+// days outside them; they cannot be picked, typed or reached by the keys, and
+// the arrows stop at their months. Days of the month before and after fill the
+// first and last weeks; picking one (unless `adjacentDaysSelectable` is off)
+// turns to its month. Today is ringed.
+//
+// In range mode a first click is the start, a second the end (a day before the
+// start starts again from it), a third starts a new range; the days between
+// are banded. `startDate` and `endDate` are the range, `endDate` invalid while
+// only the start is picked. `valid` says the picker holds a whole answer: a
+// day picked, the range's two ends, the typed text a date in range.
+//
+// Keys on the grid (it is a Tab stop): the arrows move a day or a week,
+// Page Up / Page Down a month (with Shift a year), Home / End the month's first
+// and last day. In single mode the moving picks; in range mode Space or Return
+// picks the day under the ring -- Return otherwise goes on to what holds the
+// picker (a DatePickerDialog's OK). The arrows' buttons, the month's name and
+// the mode button are Tab stops too.
+//
+// Typed text is taken when its field is left or Return is pressed (a dialog's
+// OK takes it too), not on each key: no error shows while typing, but `valid`
+// is false while the text would not be taken. A range's typed ends never
+// cross: an end before the start (or a start after the end) is refused.
+//
+// Given less width than 7 * cellSize (a phone's dialog), the days shrink to
+// fit (down to 32 dp). The time's spin boxes are compact (+ above, - below
+// each number) unless the picker is given room for full ones side by side
+// (some 460 dp with seconds). The page of years takes the keys too: the
+// arrows, Page Up / Page Down, Return or Space to take one, Escape back to
+// the days.
+//
+// `wheelEnabled` (off, as every control's; a DatePickerDialog turns it on)
+// lets the wheel turn the month, or the page of years; a swipe sideways over
+// the days turns the month. Under LayoutMirroring the arrows, the range's
+// band and Left / Right follow the mirrored grid.
+//
+// `edited` says a person changed the answer; writing the dates from outside
+// does not. `shownMonth` (0..11) and `shownYear` are the month on screen,
+// which `showDate(d)` turns to. Sizes are `cellSize` (a day's square),
+// `fontSize` and `headerFontSize` (the month's name, fontSize + 2 unless
+// set); colours are the style's (Theme.datePicker*). Words are dTr()'s:
+// "Start", "End", "Not a date", "Out of range", for the app's catalog; the
+// arrows' and the mode button's are properties too (previousMonthText,
+// nextMonthText, typeText, calendarText), for an app with its own words.
+
+import "time_spinner.dil"
+import "tool_button.dil"
+import "text_field.dil"
+import "date_picker_year.dil"
+
+DatePicker : Item {
+    id: control
+
+    property date   selectedDate: Date.today()
+    property date   startDate: Date.invalid()
+    property date   endDate: Date.invalid()
+    property bool   range: false
+    property date   minimumDate: Date.invalid()
+    property date   maximumDate: Date.invalid()
+    property int    shownMonth: Date.today().getMonth()
+    property int    shownYear: Date.today().getFullYear()
+    property string inputMode: "calendar"     // "calendar" | "keyboard"
+    property bool   showModeToggle: true
+    property bool   showTime: false
+    property bool   showSeconds: true
+    property bool   is24Hour: !Dil.locale().timeFormat(Locale.ShortFormat).includes("AP")
+    property bool   adjacentDaysSelectable: true
+    // With the time: 24-hour or with AM/PM, as the spinner shows it.
+    property string inputFormat: !control.showTime || control.range ? "yyyy-MM-dd"
+                                 : control.is24Hour ? (control.showSeconds ? "yyyy-MM-dd HH:mm:ss" : "yyyy-MM-dd HH:mm")
+                                 : (control.showSeconds ? "yyyy-MM-dd h:mm:ss AP" : "yyyy-MM-dd h:mm AP")
+    property real   cellSize: Theme.datePickerCellSize
+    property real   fontSize: Theme.datePickerFontSize
+    property real   headerFontSize: control.fontSize + 2
+    // The arrows' and the mode button's words (their tips and screen-reader names).
+    property string previousMonthText: dTr("Previous month")
+    property string nextMonthText: dTr("Next month")
+    property string typeText: dTr("Type the date")
+    property string calendarText: dTr("Pick from the calendar")
+    // Each of the time's spin boxes: as wide as lets the row fill the
+    // picker's width. Full boxes (- 05 +) when the picker is given room for
+    // them (dil_timeRowWidth, wider than the grid); otherwise -- its own
+    // width, a phone's dialog -- compact ones, + above and - below
+    // (dil_timeStacked), sharing out what there is. The picker does not
+    // grow for the time: full boxes side by side are some 460 dp.
+    property real   timeBoxWidth: Math.max(control.dil_timeStacked ? Theme.touchTarget : control.dil_fullBox,
+                                           Math.floor((control.dil_givenWidth - (control.showSeconds ? 2 : 1) * 16
+                                           - (control.is24Hour ? 0 : 64)) / (control.showSeconds ? 3 : 2)))
+
+    callback edited()
+
+    // A whole answer: a day (two in range mode), and what is typed a date.
+    readonly property bool valid: control.dil_textOk &&
+        (control.range ? control.startDate.isValid() && control.endDate.isValid() : control.selectedDate.isValid())
+    // Why the typed text is not taken ("" when it is, or nothing is typed).
+    readonly property string inputError: control.dil_error1 != "" ? control.dil_error1 : control.dil_error2
+
+    // Today may be picked (a Today button's enabled).
+    readonly property bool todayAllowed: (!control.minimumDate.isValid() || Date.today() >= control.minimumDate.startOfDay()) &&
+                                         (!control.maximumDate.isValid() || Date.today() <= control.maximumDate.startOfDay())
+
+    // The page shown in calendar mode: the month's days, or the years.
+    property bool dil_years: false
+    // The first year on the years' page (16 of them).
+    property int  dil_yearBase: control.shownYear - 7
+    // The day the keys are on.
+    property date dil_cursor: Date.today()
+    property string dil_error1: ""
+    property string dil_error2: ""
+    // What is in a field that has not been taken yet (it is taken when the
+    // field is left or Return is pressed) would not be: no error is shown
+    // while typing, but the picker holds no whole answer (a dialog's OK greys).
+    property bool dil_bad1: false
+    property bool dil_bad2: false
+    readonly property bool dil_textOk: control.inputMode != "keyboard" ||
+        (control.dil_error1 == "" && control.dil_error2 == "" && !control.dil_bad1 && !control.dil_bad2)
+
+    // A day's square: the width given shared out by seven, as small as
+    // dil_minCell when the picker is given less than 7 * cellSize (a phone's
+    // dialog), and no taller than it is wide.
+    readonly property real dil_minCell: 32
+    readonly property real dil_cellW: control.width > 0 ? Math.max(control.dil_minCell, Math.floor(control.width / 7)) : control.cellSize
+    readonly property real dil_cellH: Math.min(control.cellSize, control.dil_cellW)
+    readonly property real dil_mark: Math.max(8, Math.min(control.dil_cellW, control.dil_cellH) - 4)
+
+    width: content
+    height: content
+    // What a full SpinBox takes round two digits: 140..144 dp in the styles
+    // (simple's 90). Sized at 96 they overlapped, the + under the next box
+    // (review 2026-11-23b).
+    readonly property real dil_fullBox: 144
+    // The time's row with full boxes.
+    readonly property real dil_timeRowWidth: control.showTime && !control.range
+        ? (control.showSeconds ? 3 : 2) * control.dil_fullBox + (control.showSeconds ? 2 : 1) * 16 + (control.is24Hour ? 0 : 64) : 0
+    implicitWidth: 7 * control.cellSize
+    implicitHeight: body.height
+    // The full row does not fit in the width the picker has: its boxes go
+    // compact. The width itself, not 7 whole cells (which floor below it).
+    readonly property real dil_givenWidth: control.width > 0 ? control.width : 7 * control.cellSize
+    readonly property bool dil_timeStacked: control.showTime && !control.range &&
+        control.dil_timeRowWidth > control.dil_givenWidth + 0.5
+
+    // Right to left: the band's halves, the arrows' chevrons and the keys'
+    // Left / Right follow the mirrored grid (review 2026-11-23b).
+    readonly property bool dil_mirrored: control.LayoutMirroring.enabled
+
+    // wheelEnabled: the wheel over the days turns the month
+    // (over the years, the page). Off unless asked, as every control's is: a
+    // picker in a page that scrolls would take the page's wheel. A
+    // DatePickerDialog turns it on. A swipe sideways over the days turns the
+    // month whatever this says (a phone's pager).
+    property bool wheelEnabled: false
+
+
+    // ---- the days ---------------------------------------------------------------
+    function dil_allowed(d: date) -> bool {
+        if !d.isValid() { return false }
+        let day = d.startOfDay()
+        if control.minimumDate.isValid() && day < control.minimumDate.startOfDay() { return false }
+        if control.maximumDate.isValid() && day > control.maximumDate.startOfDay() { return false }
+        return true
+    }
+    // The day brought inside the limits.
+    function dil_clamp(d: date) -> date {
+        let day = d.startOfDay()
+        if control.minimumDate.isValid() && day < control.minimumDate.startOfDay() { return control.minimumDate.startOfDay() }
+        if control.maximumDate.isValid() && day > control.maximumDate.startOfDay() { return control.maximumDate.startOfDay() }
+        return day
+    }
+    function dil_inRange(d: date) -> bool {
+        if !control.range || !control.startDate.isValid() || !control.endDate.isValid() { return false }
+        let day = d.startOfDay()
+        return day >= control.startDate.startOfDay() && day <= control.endDate.startOfDay()
+    }
+    function dil_isPicked(d: date) -> bool {
+        if control.range {
+            return (control.startDate.isValid() && d.sameDay(control.startDate)) ||
+                   (control.endDate.isValid() && d.sameDay(control.endDate))
+        }
+        return control.selectedDate.isValid() && d.sameDay(control.selectedDate)
+    }
+    // The day `d` at the time the picker holds (midnight without showTime).
+    function dil_withTime(d: date) -> date {
+        if !control.showTime || control.range { return d.startOfDay() }
+        let t = control.selectedDate
+        if !t.isValid() { return d.startOfDay() }
+        return Date.ymd(d.getFullYear(), d.getMonth(), d.getDate(), t.getHours(), t.getMinutes(), t.getSeconds())
+    }
+
+    // The month that holds `d` on screen.
+    function showDate(d: date) {
+        if !d.isValid() { return }
+        control.shownMonth = d.getMonth()
+        control.shownYear = d.getFullYear()
+    }
+    // The keys' ring goes along to the same day of the new month (inside the
+    // limits), so the arrows on the grid go on from the month on screen.
+    function stepMonth(by: int) {
+        let moved = Date.ymd(control.shownYear, control.shownMonth + by, 1)
+        control.shownMonth = moved.getMonth()
+        control.shownYear = moved.getFullYear()
+        control.dil_cursorToShown()
+    }
+    function dil_cursorToShown() {
+        let c = control.dil_cursor.isValid() ? control.dil_cursor : Date.today()
+        let first = Date.ymd(control.shownYear, control.shownMonth, 1)
+        let day = Math.min(c.getDate(), first.endOfMonth().getDate())
+        control.dil_cursor = control.dil_clamp(Date.ymd(control.shownYear, control.shownMonth, day))
+    }
+    // The arrows stop at the limits' months.
+    readonly property bool canGoBack: !control.minimumDate.isValid() ||
+        Date.ymd(control.shownYear, control.shownMonth, 1) > control.minimumDate.startOfDay().startOfMonth()
+    readonly property bool canGoOn: !control.maximumDate.isValid() ||
+        Date.ymd(control.shownYear, control.shownMonth + 1, 1) <= control.maximumDate.startOfDay()
+
+    // A day picked by a person: the answer, the ring, the month.
+    function pick(d: date) {
+        if !control.dil_allowed(d) { return }
+        let day = d.startOfDay()
+        if control.range {
+            if !control.startDate.isValid() || control.endDate.isValid() || day < control.startDate.startOfDay() {
+                control.startDate = day
+                control.endDate = Date.invalid()
+            } else {
+                control.endDate = day
+            }
+        } else {
+            control.selectedDate = control.dil_withTime(day)
+        }
+        control.dil_cursor = day
+        control.showDate(day)
+        control.dil_refreshText()
+        control.edited()
+    }
+
+    // The keys' ring moved to `d` (inside the limits); in single mode, picked.
+    function dil_moveTo(d: date) {
+        let day = control.dil_clamp(d)
+        if !control.dil_allowed(day) { return }
+        control.dil_cursor = day
+        control.showDate(day)
+        if !control.range && !day.sameDay(control.selectedDate) {
+            control.pick(day)
+        }
+    }
+
+    // ---- the years ----------------------------------------------------------------
+    // The year the keys are on, on the years' page.
+    property int  dil_yearCursor: control.shownYear
+    // Opened from the keys (Space on the month's name), the keys go on to
+    // the years.
+    function dil_openYears() {
+        control.dil_yearBase = control.shownYear - 7
+        control.dil_yearCursor = control.shownYear
+        if monthTitle.activeFocus { pages.forceActiveFocus() }
+        control.dil_years = true
+    }
+    // The keys' year moved by `by`, the page turned to show it.
+    // Up to the limits' years, not short of them: Page Down 10 years before
+    // maximumDate goes to its year (review 2026-11-23b: it did nothing).
+    function dil_moveYear(by: int) {
+        let y: int = control.dil_clampYear(control.dil_yearCursor + by)
+        if y == control.dil_yearCursor { return }
+        control.dil_yearCursor = y
+        while control.dil_yearCursor < control.dil_yearBase { control.dil_yearBase = control.dil_yearBase - 16 }
+        while control.dil_yearCursor > control.dil_yearBase + 15 { control.dil_yearBase = control.dil_yearBase + 16 }
+    }
+    function dil_clampYear(y: int) -> int {
+        let r: int = y
+        if control.minimumDate.isValid() && r < control.minimumDate.getFullYear() { r = control.minimumDate.getFullYear() }
+        if control.maximumDate.isValid() && r > control.maximumDate.getFullYear() { r = control.maximumDate.getFullYear() }
+        return r
+    }
+    // The years' arrows: a page of 16 on, the keys' year along (as the
+    // months' arrows take the day), kept on the page and inside the limits
+    // (review 2026-11-23b: the next arrow key jumped back to the old page).
+    function dil_turnYears(by: int) {
+        control.dil_yearBase = control.dil_yearBase + 16 * by
+        let y: int = control.dil_yearCursor + 16 * by
+        if y < control.dil_yearBase { y = control.dil_yearBase }
+        if y > control.dil_yearBase + 15 { y = control.dil_yearBase + 15 }
+        control.dil_yearCursor = control.dil_clampYear(y)
+    }
+    // The wheel: whole notches (a touchpad's parts gathered, as SpinBox's).
+    property real dil_wheelAcc: 0
+    function dil_wheel(notches: real) {
+        if !control.enabled || notches == 0 { return }
+        if (control.dil_wheelAcc > 0) != (notches > 0) { control.dil_wheelAcc = 0 }
+        control.dil_wheelAcc += notches
+        let n: int = control.dil_wheelAcc > 0 ? Math.floor(control.dil_wheelAcc + 0.0001)
+                                              : Math.ceil(control.dil_wheelAcc - 0.0001)
+        control.dil_wheelAcc -= n
+        // Up is back, down is on.
+        control.dil_page(-n)
+    }
+    // `by` pages on (back when negative): months, or the years' pages, no
+    // further than the arrows may go.
+    function dil_page(by: int) {
+        let k: int = 0
+        while k < Math.abs(by) {
+            if control.dil_years {
+                if by < 0 && !control.dil_yearAllowed(control.dil_yearBase - 1) { return }
+                if by > 0 && !control.dil_yearAllowed(control.dil_yearBase + 16) { return }
+                control.dil_turnYears(by < 0 ? -1 : 1)
+            } else {
+                if by < 0 && !control.canGoBack { return }
+                if by > 0 && !control.canGoOn { return }
+                control.stepMonth(by < 0 ? -1 : 1)
+            }
+            k = k + 1
+        }
+    }
+    // A swipe across the days: its way, a month (mirrored, the other way).
+    property real dil_swipeFrom: 0
+    // Set when the release was a swipe: the click that follows it (a swipe
+    // that ends on the day it began, where cells are wider than 48 dp) picks
+    // nothing (review 2026-11-23c: it picked a day after turning the month).
+    property bool dil_swipeTook: false
+    function dil_swiped(dx: real) {
+        control.dil_swipeTook = Math.abs(dx) >= 48
+        if !control.dil_swipeTook { return }
+        let back: bool = dx > 0
+        if control.dil_mirrored { back = !back }
+        control.dil_page(back ? -1 : 1)
+    }
+
+    function dil_yearAllowed(y: int) -> bool {
+        if control.minimumDate.isValid() && y < control.minimumDate.getFullYear() { return false }
+        if control.maximumDate.isValid() && y > control.maximumDate.getFullYear() { return false }
+        return true
+    }
+    function dil_pickYear(y: int) {
+        if !control.dil_yearAllowed(y) { return }
+        // The month kept, unless the limits leave it out of that year.
+        let first = control.dil_clamp(Date.ymd(y, control.shownMonth, 1))
+        control.showDate(first)
+        control.dil_cursorToShown()
+        control.dil_years = false
+    }
+
+    // ---- the typed text -------------------------------------------------------------
+    function dil_textOf(d: date) -> string {
+        if !d.isValid() { return "" }
+        return Dil.formatDate(d, control.inputFormat)
+    }
+    // The spinner set from the date (its own writes would cut a binding).
+    function dil_refreshTime() {
+        let t = control.selectedDate
+        spin.hour = t.isValid() ? t.getHours() : 0
+        spin.minute = t.isValid() ? t.getMinutes() : 0
+        spin.second = t.isValid() ? t.getSeconds() : 0
+    }
+    // The fields written from the dates (not while one is being typed in).
+    function dil_refreshText() {
+        if control.inputMode != "keyboard" { return }
+        if control.range {
+            if !field1.activeFocus { field1.text = control.dil_textOf(control.startDate) }
+            if !field2.activeFocus { field2.text = control.dil_textOf(control.endDate) }
+        } else if !field1.activeFocus {
+            field1.text = control.dil_textOf(control.selectedDate)
+        }
+        control.dil_error1 = ""
+        control.dil_error2 = ""
+        control.dil_rejudge()
+    }
+    // Both fields written from the dates, focused or not, and no error: what
+    // a dialog does as it opens (a text left from last time is gone).
+    function dil_resetText() {
+        if control.range {
+            field1.text = control.dil_textOf(control.startDate)
+            field2.text = control.dil_textOf(control.endDate)
+        } else {
+            field1.text = control.dil_textOf(control.selectedDate)
+            field2.text = ""
+        }
+        control.dil_error1 = ""
+        control.dil_error2 = ""
+        control.dil_bad1 = false
+        control.dil_bad2 = false
+    }
+    // Whether what is in each field would be taken, without saying so.
+    function dil_rejudge() {
+        control.dil_bad1 = control.dil_judge(1, field1.text) != ""
+        control.dil_bad2 = control.range && control.dil_judge(2, field2.text) != ""
+    }
+
+    // What taking `text` in field `which` would say: "" when it is taken
+    // (empty included), else the reason. A range's ends must not cross.
+    function dil_judge(which: int, text: string) -> string {
+        let t = text.trim()
+        if t == "" { return "" }
+        let d = control.dil_parse(t, control.inputFormat, control.dil_amText, control.dil_pmText)
+        if !d.isValid() { return dTr("Not a date") }
+        if !control.dil_allowed(d) { return dTr("Out of range") }
+        if control.range {
+            let day = d.startOfDay()
+            if which == 1 && control.endDate.isValid() && day > control.endDate.startOfDay() { return dTr("Out of range") }
+            if which == 2 && control.startDate.isValid() && day < control.startDate.startOfDay() { return dTr("Out of range") }
+        }
+        return ""
+    }
+
+    // What was typed in a field, taken -- when the field is left or Return is
+    // pressed, not on every key (a half-typed "2026-12-2" is no pick):
+    // written when it is a date the picker may hold, else its error shown and
+    // the dates left as they were (a range's ends never cross).
+    function dil_typed(which: int, text: string) {
+        let err = control.dil_judge(which, text)
+        let t = text.trim()
+        if err == "" {
+            if t == "" {
+                if control.range {
+                    if which == 1 { control.startDate = Date.invalid() } else { control.endDate = Date.invalid() }
+                    control.edited()
+                }
+            } else {
+                let d = control.dil_parse(t, control.inputFormat, control.dil_amText, control.dil_pmText)
+                if control.range {
+                    if which == 1 { control.startDate = d.startOfDay() } else { control.endDate = d.startOfDay() }
+                    control.showDate(d)
+                    control.edited()
+                } else {
+                    control.selectedDate = control.showTime ? d : d.startOfDay()
+                    control.dil_cursor = d.startOfDay()
+                    control.showDate(d)
+                    control.edited()
+                }
+            }
+        }
+        // The dates' handlers above cleared both; this field's is said now,
+        // and the other's judged again against the new dates.
+        control.dil_rejudge()
+        if which == 1 { control.dil_error1 = err; control.dil_bad1 = err != "" }
+        else { control.dil_error2 = err; control.dil_bad2 = err != "" }
+    }
+    // A key in field `which`: its error put away until it is left, and
+    // whether it would be taken worked out (for `valid`).
+    function dil_typing(which: int, text: string) {
+        if which == 1 { control.dil_error1 = ""; control.dil_bad1 = control.dil_judge(1, text) != "" }
+        else { control.dil_error2 = ""; control.dil_bad2 = control.dil_judge(2, text) != "" }
+    }
+    // Whatever is typed and not yet taken, taken now (a dialog's OK).
+    function dil_commitTyped() {
+        if control.inputMode != "keyboard" { return }
+        if control.range {
+            if field1.text != control.dil_textOf(control.startDate) { control.dil_typed(1, field1.text) }
+            if field2.text != control.dil_textOf(control.endDate) { control.dil_typed(2, field2.text) }
+        } else if field1.text != control.dil_textOf(control.selectedDate) {
+            control.dil_typed(1, field1.text)
+        }
+    }
+
+    // The language's AM and PM, which a 12-hour inputFormat writes and reads.
+    readonly property string dil_amText: Dil.formatDate(Date.ymd(2000, 0, 1, 1, 0, 0), "AP")
+    readonly property string dil_pmText: Dil.formatDate(Date.ymd(2000, 0, 1, 13, 0, 0), "AP")
+
+    // The text as `pattern` writes it -- its number fields (y yy yyyy, M MM,
+    // d dd, H HH h hh, m mm, s ss), AP / ap / A / a (the `am` or `pm` word,
+    // any case, or just its first letter) and the characters between them --
+    // or an invalid date: a day that does not exist (February 30) is not one.
+    // Its own reader rather than Date.fromString(), which would link the whole
+    // of date parsing (month names, zones) into every app with a DatePicker.
+    function dil_parse(text: string, pattern: string, am: string, pm: string) -> date reads() native {
+        int f_[6] = { -1, 1, 1, 0, 0, 0 };   // year, month 1..12, day, hour, minute, second
+        int half_ = -1;                       // 0 am, 1 pm, -1 no AP in the pattern
+        size_t i_ = 0, p_ = 0;
+        const std::string& t_ = text;
+        const std::string& q_ = pattern;
+        auto low_ = [](char ch) { return (ch >= 'A' && ch <= 'Z') ? (char)(ch + 32) : ch; };
+        // How much of the text at i_ is `w` (any case): all of it, or 0.
+        auto word_ = [&](const std::string& w) -> size_t {
+            if (w.empty() || i_ + w.size() > t_.size()) return 0;
+            for (size_t k_ = 0; k_ < w.size(); ++k_)
+                if (low_(t_[i_ + k_]) != low_(w[k_])) return 0;
+            return w.size();
+        };
+        while (p_ < q_.size()) {
+            const char c_ = q_[p_];
+            size_t run_ = 1;
+            while (p_ + run_ < q_.size() && q_[p_ + run_] == c_) ++run_;
+            if (c_ == 'A' || c_ == 'a') {
+                // AP, ap, A or a: one marker (the P after it is part of it).
+                p_ += (p_ + 1 < q_.size() && (q_[p_ + 1] == 'P' || q_[p_ + 1] == 'p')) ? 2 : 1;
+                size_t n_ = 0;
+                if ((n_ = word_(am)) != 0) half_ = 0;
+                else if ((n_ = word_(pm)) != 0) half_ = 1;
+                else if ((n_ = word_("am")) != 0) half_ = 0;
+                else if ((n_ = word_("pm")) != 0) half_ = 1;
+                else if (i_ < t_.size() && low_(t_[i_]) == 'a') { half_ = 0; n_ = 1; }
+                else if (i_ < t_.size() && low_(t_[i_]) == 'p') { half_ = 1; n_ = 1; }
+                else return dil::Date{};
+                i_ += n_;
+                // "a.m." and its kin: the rest of the marker's letters and dots.
+                while (i_ < t_.size() && (t_[i_] == '.' || low_(t_[i_]) == 'm')) ++i_;
+                continue;
+            }
+            int slot_ = c_ == 'y' ? 0 : c_ == 'M' ? 1 : c_ == 'd' ? 2 : (c_ == 'H' || c_ == 'h') ? 3 : c_ == 'm' ? 4 : c_ == 's' ? 5 : -1;
+            if (slot_ < 0) {
+                // A literal: matched as it is, spaces as any run of spaces.
+                for (size_t k_ = 0; k_ < run_; ++k_) {
+                    if (c_ == ' ') { while (i_ < t_.size() && t_[i_] == ' ') ++i_; continue; }
+                    if (i_ >= t_.size() || t_[i_] != c_) return dil::Date{};
+                    ++i_;
+                }
+                p_ += run_;
+                continue;
+            }
+            // Up to 4 digits for a year, 2 for the rest (at least 1).
+            const size_t most_ = slot_ == 0 ? 4 : 2;
+            size_t n_ = 0;
+            int v_ = 0;
+            while (i_ < t_.size() && n_ < most_ && t_[i_] >= '0' && t_[i_] <= '9') { v_ = v_ * 10 + (t_[i_] - '0'); ++i_; ++n_; }
+            if (n_ == 0) return dil::Date{};
+            if (slot_ == 0 && run_ == 2 && n_ <= 2) v_ += 2000;
+            f_[slot_] = v_;
+            p_ += run_;
+        }
+        while (i_ < t_.size() && t_[i_] == ' ') ++i_;
+        if (i_ != t_.size() || f_[0] < 0) return dil::Date{};
+        if (half_ >= 0) {
+            // 12-hour: 1..12, 12 am is midnight and 12 pm noon.
+            if (f_[3] < 1 || f_[3] > 12) return dil::Date{};
+            f_[3] = (f_[3] % 12) + (half_ == 1 ? 12 : 0);
+        }
+        if (f_[1] < 1 || f_[1] > 12 || f_[2] < 1 || f_[2] > 31 || f_[3] > 23 || f_[4] > 59 || f_[5] > 59) return dil::Date{};
+        dil::Date d_ = dil::date_from_ymd(f_[0], f_[1] - 1, f_[2], f_[3], f_[4], f_[5]);
+        // Ran over (31 April is 1 May): not a day there is.
+        if (!d_.valid() || dil::date_day(d_) != f_[2] || dil::date_month(d_) != f_[1] - 1) return dil::Date{};
+        return d_;
+    }
+
+    function dil_setMode(m: string) {
+        control.inputMode = m
+    }
+    onInputModeChanged: {
+        control.dil_years = false
+        control.dil_error1 = ""
+        control.dil_error2 = ""
+        control.dil_refreshText()
+    }
+
+    // Dates written from outside: their month on screen, the fields' text.
+    onSelectedDateChanged: {
+        if !control.range && control.selectedDate.isValid() {
+            control.dil_cursor = control.selectedDate.startOfDay()
+            control.showDate(control.selectedDate)
+        }
+        control.dil_refreshTime()
+        control.dil_refreshText()
+    }
+    onStartDateChanged: {
+        if control.range && control.startDate.isValid() && !control.endDate.isValid() {
+            control.dil_cursor = control.startDate.startOfDay()
+            control.showDate(control.startDate)
+        }
+        control.dil_refreshText()
+    }
+    onEndDateChanged: { control.dil_refreshText() }
+    Component.onCompleted: {
+        let first = control.range ? control.startDate : control.selectedDate
+        if first.isValid() {
+            control.showDate(first)
+            control.dil_cursor = first.startOfDay()
+        }
+        control.dil_refreshTime()
+        control.dil_refreshText()
+    }
+
+    Column {
+        id: body
+        spacing: 4
+
+        // ---- the month's name, the arrows, the mode -----------------------------------
+        Row {
+            id: head
+            width: 7 * control.dil_cellW
+            height: Math.max(40, control.fontSize + 24)
+            spacing: 0
+
+            ToolButton {
+                id: monthTitle
+                visible: control.inputMode == "calendar"
+                anchors.verticalCenter: parent.verticalCenter
+                width: head.width - (control.showModeToggle ? head.height : 0) - 2 * head.height
+                height: head.height
+                flat: true
+                // Little room at the sides: more for a long month's name
+                // before it is cut (review 2026-11-23b).
+                leftPadding: 8
+                rightPadding: 8
+                Accessible.name: control.dil_years ? dTr("Pick a month") : dTr("Pick a year")
+                onClicked: { if control.dil_years { control.dil_years = false } else { control.dil_openYears() } }
+                contentItem: Row {
+                    spacing: 6
+                    // Cut with "…" where a long month's name or a large
+                    // fontSize would run into the arrows.
+                    Label {
+                        id: monthLabel
+                        width: Math.max(1, Math.min(implicitWidth, monthTitle.width - monthTitle.leftPadding - monthTitle.rightPadding - 16))
+                        elide: "ElideRight"
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: control.dil_years ? "{control.dil_yearBase} – {control.dil_yearBase + 15}"
+                                                : "{Date.monthName(control.shownMonth)} {control.shownYear}"
+                        fontSize: control.headerFontSize
+                        font.weight: 600
+                        color: Theme.datePickerHeaderColor
+                    }
+                    // A small chevron: down for the years, up back to the days.
+                    Shape {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 10
+                        height: 6
+                        ShapePath {
+                            strokeColor: Theme.datePickerHeaderColor
+                            strokeWidth: 1.5
+                            fillColor: "#00000000"
+                            startX: 1
+                            startY: control.dil_years ? 5 : 1
+                            PathLine { x: 5; y: control.dil_years ? 1 : 5 }
+                            PathLine { x: 9; y: control.dil_years ? 5 : 1 }
+                        }
+                    }
+                }
+            }
+            // In keyboard mode, what to type.
+            Label {
+                visible: control.inputMode == "keyboard"
+                anchors.verticalCenter: parent.verticalCenter
+                width: head.width - (control.showModeToggle ? head.height : 0)
+                leftPadding: 8
+                text: control.range ? dTr("Type the dates") : dTr("Type the date")
+                fontSize: control.headerFontSize
+                font.weight: 600
+                color: Theme.datePickerHeaderColor
+                elide: "ElideRight"
+            }
+            ToolButton {
+                id: prevButton
+                visible: control.inputMode == "calendar"
+                anchors.verticalCenter: parent.verticalCenter
+                width: head.height
+                height: head.height
+                flat: true
+                enabled: control.dil_years ? control.dil_yearAllowed(control.dil_yearBase - 1) : control.canGoBack
+                Accessible.name: control.dil_years ? dTr("Earlier years") : control.previousMonthText
+                ToolTip.visible: prevButton.hovered
+                ToolTip.text: control.dil_years ? dTr("Earlier years") : control.previousMonthText
+                onClicked: { if control.dil_years { control.dil_turnYears(-1) } else { control.stepMonth(-1) } }
+                contentItem: Item {
+                    implicitWidth: 16
+                    implicitHeight: 16
+                    Shape {
+                        anchors.centerIn: parent
+                        width: 8
+                        height: 14
+                        ShapePath {
+                            strokeColor: prevButton.enabled ? Theme.datePickerHeaderColor : Theme.datePickerDisabledColor
+                            strokeWidth: 2
+                            fillColor: "#00000000"
+                            startX: control.dil_mirrored ? 1 : 7
+                            startY: 1
+                            PathLine { x: control.dil_mirrored ? 7 : 1; y: 7 }
+                            PathLine { x: control.dil_mirrored ? 1 : 7; y: 13 }
+                        }
+                    }
+                }
+            }
+            ToolButton {
+                id: nextButton
+                visible: control.inputMode == "calendar"
+                anchors.verticalCenter: parent.verticalCenter
+                width: head.height
+                height: head.height
+                flat: true
+                enabled: control.dil_years ? control.dil_yearAllowed(control.dil_yearBase + 16) : control.canGoOn
+                Accessible.name: control.dil_years ? dTr("Later years") : control.nextMonthText
+                ToolTip.visible: nextButton.hovered
+                ToolTip.text: control.dil_years ? dTr("Later years") : control.nextMonthText
+                onClicked: { if control.dil_years { control.dil_turnYears(1) } else { control.stepMonth(1) } }
+                contentItem: Item {
+                    implicitWidth: 16
+                    implicitHeight: 16
+                    Shape {
+                        anchors.centerIn: parent
+                        width: 8
+                        height: 14
+                        ShapePath {
+                            strokeColor: nextButton.enabled ? Theme.datePickerHeaderColor : Theme.datePickerDisabledColor
+                            strokeWidth: 2
+                            fillColor: "#00000000"
+                            startX: control.dil_mirrored ? 7 : 1
+                            startY: 1
+                            PathLine { x: control.dil_mirrored ? 1 : 7; y: 7 }
+                            PathLine { x: control.dil_mirrored ? 7 : 1; y: 13 }
+                        }
+                    }
+                }
+            }
+            // Calendar <-> keyboard: a pencil to type, a little calendar to go back.
+            ToolButton {
+                id: modeButton
+                visible: control.showModeToggle
+                anchors.verticalCenter: parent.verticalCenter
+                width: head.height
+                height: head.height
+                flat: true
+                Accessible.name: control.inputMode == "calendar" ? control.typeText : control.calendarText
+                ToolTip.visible: modeButton.hovered
+                ToolTip.text: control.inputMode == "calendar" ? control.typeText : control.calendarText
+                onClicked: { control.dil_setMode(control.inputMode == "calendar" ? "keyboard" : "calendar") }
+                contentItem: Item {
+                    implicitWidth: 18
+                    implicitHeight: 18
+                    // The pencil.
+                    Shape {
+                        visible: control.inputMode == "calendar"
+                        anchors.centerIn: parent
+                        width: 16
+                        height: 16
+                        ShapePath {
+                            strokeColor: Theme.datePickerHeaderColor
+                            strokeWidth: 1.5
+                            fillColor: "#00000000"
+                            startX: 2
+                            startY: 14
+                            PathLine { x: 2; y: 11 }
+                            PathLine { x: 11; y: 2 }
+                            PathLine { x: 14; y: 5 }
+                            PathLine { x: 5; y: 14 }
+                            PathLine { x: 2; y: 14 }
+                        }
+                    }
+                    // The calendar.
+                    Shape {
+                        visible: control.inputMode == "keyboard"
+                        anchors.centerIn: parent
+                        width: 16
+                        height: 16
+                        ShapePath {
+                            strokeColor: Theme.datePickerHeaderColor
+                            strokeWidth: 1.5
+                            fillColor: "#00000000"
+                            startX: 1.5
+                            startY: 3
+                            PathLine { x: 14.5; y: 3 }
+                            PathLine { x: 14.5; y: 14.5 }
+                            PathLine { x: 1.5; y: 14.5 }
+                            PathLine { x: 1.5; y: 3 }
+                            PathMove { x: 1.5; y: 6.5 }
+                            PathLine { x: 14.5; y: 6.5 }
+                            PathMove { x: 5; y: 1 }
+                            PathLine { x: 5; y: 4.5 }
+                            PathMove { x: 11; y: 1 }
+                            PathLine { x: 11; y: 4.5 }
+                        }
+                    }
+                }
+            }
+        }
+
+        // ---- calendar mode: one Tab stop for both pages --------------------------------
+        // The days and the years are its pages: the keys and the ring are
+        // its, so they go on working as the page changes (review 2026-11-23:
+        // the years took no keys at all).
+        Column {
+            id: pages
+            visible: control.inputMode == "calendar"
+            activeFocusOnTab: control.inputMode == "calendar"
+            Accessible.name: control.dil_years ? "{control.dil_yearBase} – {control.dil_yearBase + 15}"
+                                               : "{Date.monthName(control.shownMonth)} {control.shownYear}"
+            Keys.onPressed: {
+                // Left and Right as they look: mirrored, the earlier side is the right.
+                let back: int = control.dil_mirrored ? 1 : -1
+                if control.dil_years {
+                    if key == Dil.Key_Left { control.dil_moveYear(back); accepted = true }
+                    else if key == Dil.Key_Right { control.dil_moveYear(-back); accepted = true }
+                    else if key == Dil.Key_Up { control.dil_moveYear(-4); accepted = true }
+                    else if key == Dil.Key_Down { control.dil_moveYear(4); accepted = true }
+                    else if key == Dil.Key_PageUp { control.dil_moveYear(-16); accepted = true }
+                    else if key == Dil.Key_PageDown { control.dil_moveYear(16); accepted = true }
+                    else if key == Dil.Key_Space || key == Dil.Key_Return || key == Dil.Key_Enter {
+                        control.dil_pickYear(control.dil_yearCursor); accepted = true
+                    }
+                    else if key == Dil.Key_Escape { control.dil_years = false; accepted = true }
+                } else {
+                    // The keys move the ring (and in single mode the answer).
+                    let shift = (modifiers & Dil.ShiftModifier) != 0
+                    let c = control.dil_cursor.isValid() ? control.dil_cursor : Date.today()
+                    if key == Dil.Key_Left { control.dil_moveTo(c.addDays(back)); accepted = true }
+                    else if key == Dil.Key_Right { control.dil_moveTo(c.addDays(-back)); accepted = true }
+                    else if key == Dil.Key_Up { control.dil_moveTo(c.addDays(-7)); accepted = true }
+                    else if key == Dil.Key_Down { control.dil_moveTo(c.addDays(7)); accepted = true }
+                    else if key == Dil.Key_PageUp { control.dil_moveTo(shift ? c.addYears(-1) : c.addMonths(-1)); accepted = true }
+                    else if key == Dil.Key_PageDown { control.dil_moveTo(shift ? c.addYears(1) : c.addMonths(1)); accepted = true }
+                    else if key == Dil.Key_Home { control.dil_moveTo(c.startOfMonth()); accepted = true }
+                    else if key == Dil.Key_End { control.dil_moveTo(c.endOfMonth()); accepted = true }
+                    else if key == Dil.Key_Space && control.range { control.pick(c); accepted = true }
+                    else if (key == Dil.Key_Return || key == Dil.Key_Enter) && control.range { control.pick(c); accepted = true }
+                }
+            }
+            WheelHandler {
+                enabled: control.wheelEnabled
+                onWheel: { control.dil_wheel(deltaY != 0 ? deltaY : deltaX) }
+            }
+
+        // ---- the weekdays and the month ------------------------------------------------
+        if !control.dil_years {
+        Column {
+            spacing: 2
+
+            DayOfWeekRow {
+                width: 7 * control.dil_cellW
+                delegate: Label {
+                    text: model.shortName
+                    horizontalAlignment: "center"
+                    fontSize: Math.max(8, control.fontSize - 2)
+                    color: Theme.datePickerWeekdayColor
+                }
+            }
+
+            Item {
+                id: days
+                width: 7 * control.dil_cellW
+                height: 6 * control.dil_cellH
+
+                MonthGrid {
+                    id: grid
+                    width: 7 * control.dil_cellW
+                    height: 6 * control.dil_cellH
+                    rowSpacing: 0
+                    columnSpacing: 0
+                    month: control.shownMonth
+                    year: control.shownYear
+                    delegate: Item {
+                        id: cell
+                        implicitWidth: control.dil_cellW
+                        implicitHeight: control.dil_cellH
+                        readonly property bool thisMonth: model.month == control.shownMonth
+                        readonly property bool allowed: control.dil_allowed(model.date) && (cell.thisMonth || control.adjacentDaysSelectable)
+                        readonly property bool picked: control.dil_isPicked(model.date) && (cell.thisMonth || control.adjacentDaysSelectable)
+                        readonly property bool banded: control.dil_inRange(model.date) && cell.thisMonth
+                        readonly property bool isStart: control.range && control.startDate.isValid() && model.date.sameDay(control.startDate)
+                        readonly property bool isEnd: control.range && control.endDate.isValid() && model.date.sameDay(control.endDate)
+                        readonly property bool ringed: pages.activeFocus && control.dil_cursor.isValid() && model.date.sameDay(control.dil_cursor)
+
+                        // The range's band: from the start's middle to the end's.
+                        Rectangle {
+                            visible: cell.banded && !(cell.isStart && cell.isEnd)
+                            x: cell.isStart ? (control.dil_mirrored ? 0 : control.dil_cellW / 2)
+                             : cell.isEnd && control.dil_mirrored ? control.dil_cellW / 2 : 0
+                            width: cell.isStart || cell.isEnd ? control.dil_cellW / 2 : control.dil_cellW
+                            anchors.verticalCenter: parent.verticalCenter
+                            height: control.dil_mark
+                            color: Theme.datePickerRangeColor
+                        }
+                        Rectangle {
+                            id: mark
+                            anchors.centerIn: parent
+                            width: Theme.datePickerCircle ? control.dil_mark : control.dil_cellW - 4
+                            height: control.dil_mark
+                            radius: Theme.datePickerCircle ? control.dil_mark / 2 : Theme.datePickerCellRadius
+                            color: cell.picked ? Theme.datePickerSelectedColor : "#00000000"
+                            border.width: model.today && !cell.picked ? 1 : 0
+                            border.color: Theme.datePickerTodayColor
+                            StateLayer {
+                                anchors.fill: parent
+                                cornerRadius: mark.radius
+                                ink: cell.picked ? Theme.datePickerOnSelectedColor : Theme.datePickerDayColor
+                                hovered: area.hovered && cell.allowed
+                                pressed: area.pressed && cell.allowed
+                                focused: cell.ringed
+                            }
+                        }
+                        // The keys' ring.
+                        Rectangle {
+                            visible: cell.ringed
+                            anchors.centerIn: parent
+                            width: mark.width + 2
+                            height: mark.height + 2
+                            radius: Theme.datePickerCircle ? (mark.height + 2) / 2 : Theme.datePickerCellRadius + 1
+                            color: "#00000000"
+                            border.width: 2
+                            border.color: Theme.datePickerTodayColor
+                        }
+                        Label {
+                            anchors.centerIn: parent
+                            text: "{model.day}"
+                            fontSize: control.fontSize
+                            font.weight: model.today ? 600 : 400
+                            color: cell.picked ? Theme.datePickerOnSelectedColor
+                                 : !cell.allowed ? Theme.datePickerDisabledColor
+                                 : !cell.thisMonth ? Theme.datePickerOtherMonthColor
+                                 : cell.banded ? Theme.datePickerOnRangeColor
+                                 : Theme.datePickerDayColor
+                        }
+                        Accessible.role: Accessible.Button
+                        Accessible.name: Dil.formatDate(model.date, Locale.LongFormat)
+                        Accessible.checkable: true
+                        Accessible.checked: cell.picked
+                        MouseArea {
+                            id: area
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            // A swipe sideways turns the month (Material's
+                            // pager): the day's own area hears it, as the
+                            // press is the day's. Let go off the day, it is
+                            // no click.
+                            onPressed: { control.dil_swipeFrom = x }
+                            onReleased: { control.dil_swiped(x - control.dil_swipeFrom) }
+                            onClicked: {
+                                if control.dil_swipeTook { return }
+                                // The keys follow the click (they move from that day).
+                                pages.forceActiveFocus()
+                                if cell.allowed {
+                                    control.pick(model.date)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        }
+
+        // ---- calendar mode: the years --------------------------------------------------
+        // ---- the years: the arrows walk them (a row of four, a page of sixteen
+        // with Page Up / Page Down), Return or Space takes the ringed one,
+        // Escape goes back to the days.
+        if control.dil_years {
+        Grid {
+            columns: 4
+            width: 7 * control.dil_cellW
+            for i in 0..16 {
+                DatePickerYear {
+                    year: control.dil_yearBase + i
+                    allowed: control.dil_yearAllowed(control.dil_yearBase + i)
+                    current: control.dil_yearBase + i == control.shownYear
+                    thisYear: control.dil_yearBase + i == Date.today().getFullYear()
+                    ringed: pages.activeFocus && control.dil_yearBase + i == control.dil_yearCursor
+                    mark: control.dil_mark
+                    fontSize: control.fontSize
+                    width: 7 * control.dil_cellW / 4
+                    height: control.dil_cellH + 8
+                    onClicked: {
+                        pages.forceActiveFocus()
+                        control.dil_pickYear(control.dil_yearBase + i)
+                    }
+                }
+            }
+        }
+        }
+        }
+
+        // ---- keyboard mode ---------------------------------------------------------------
+        Column {
+            visible: control.inputMode == "keyboard"
+            spacing: 6
+            width: 7 * control.dil_cellW
+            Label {
+                visible: control.range
+                text: dTr("Start")
+                fontSize: Math.max(8, control.fontSize - 2)
+                color: Theme.datePickerWeekdayColor
+            }
+            TextField {
+                id: field1
+                width: parent.width
+                placeholderText: control.inputFormat
+                Accessible.name: control.range ? dTr("Start") : dTr("Date")
+                onTextEdited: { control.dil_typing(1, field1.text) }
+                onEditingFinished: { control.dil_typed(1, field1.text); if control.dil_error1 == "" { control.dil_refreshText() } }
+            }
+            Label {
+                visible: control.dil_error1 != ""
+                text: control.dil_error1
+                fontSize: Math.max(8, control.fontSize - 2)
+                color: Theme.datePickerErrorColor
+            }
+            Label {
+                visible: control.range
+                text: dTr("End")
+                fontSize: Math.max(8, control.fontSize - 2)
+                color: Theme.datePickerWeekdayColor
+            }
+            TextField {
+                id: field2
+                visible: control.range
+                width: parent.width
+                placeholderText: control.inputFormat
+                Accessible.name: dTr("End")
+                onTextEdited: { control.dil_typing(2, field2.text) }
+                onEditingFinished: { control.dil_typed(2, field2.text); if control.dil_error2 == "" { control.dil_refreshText() } }
+            }
+            Label {
+                visible: control.range && control.dil_error2 != ""
+                text: control.dil_error2
+                fontSize: Math.max(8, control.fontSize - 2)
+                color: Theme.datePickerErrorColor
+            }
+        }
+
+        // ---- the time of day ---------------------------------------------------------------
+        Column {
+            visible: control.showTime && !control.range && control.inputMode == "calendar"
+            spacing: 2
+            Label {
+                text: dTr("Time")
+                fontSize: Math.max(8, control.fontSize - 2)
+                color: Theme.datePickerWeekdayColor
+            }
+            TimeSpinner {
+                id: spin
+                showSeconds: control.showSeconds
+                is24Hour: control.is24Hour
+                boxWidth: control.timeBoxWidth
+                stacked: control.dil_timeStacked
+                onEdited: {
+                    let d = control.selectedDate.isValid() ? control.selectedDate : Date.today()
+                    control.selectedDate = Date.ymd(d.getFullYear(), d.getMonth(), d.getDate(), spin.hour, spin.minute, spin.second)
+                    control.edited()
+                }
+            }
+        }
+    }
+}

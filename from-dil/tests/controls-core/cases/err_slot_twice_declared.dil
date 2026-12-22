@@ -1,0 +1,8 @@
+// expect: 'Card' already has a slot 'art'
+Card : Item {
+    slot art: a
+    slot art: a
+    width: 10; height: 10
+    StackLayout { id: a }
+}
+Screen : VerticalLayout { Card { } }

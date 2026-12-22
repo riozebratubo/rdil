@@ -1,0 +1,16 @@
+// aim: an element's method of this kind (M)
+struct Node { label: string; kids: list<Node> }
+Screen : VerticalLayout {
+    id: root
+    property tree<Node> t
+    property list<int> at: []
+    DelegateModel {
+        id: dm
+        model: root.t
+        rootIndex: root.at
+        delegate: Text { text: model.label }
+    }
+    ListView { height: 50; model: dm }
+    Text { text: "down"; onClicked: { root.at = dm.modelIndex(0) } }
+    Text { text: "up"; onClicked: { root.at = dm.parentModelIndex() } }
+}

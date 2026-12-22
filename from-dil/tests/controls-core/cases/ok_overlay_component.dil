@@ -1,0 +1,33 @@
+// expect: ok
+// style: both
+// A component whose root is in the overlay: every instance of it is drawn
+// above the screen by whatever opens it, and the layout it is written in
+// neither places nor paints it. This is what a Popup is.
+Sheet : Rectangle {
+    id: sheet
+    overlay: true
+    width: 200
+    height: 120
+    color: Theme.surfaceContainerHigh
+    radius: Theme.radius
+
+    Text {
+        anchors.centerIn: parent
+        text: sheet.title
+        color: Theme.onSurface
+    }
+
+    property string title: "over the screen"
+}
+
+Screen : VerticalLayout {
+    id: root
+    spacing: 8
+
+    Button { text: "Open"; onClicked: { root.shown = true } }
+    Label { text: "the sheet is written here, and drawn over everything" }
+
+    Sheet { id: sheet; title: "hello"; visible: root.shown }
+
+    property bool shown: false
+}

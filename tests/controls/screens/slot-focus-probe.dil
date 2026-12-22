@@ -1,0 +1,35 @@
+// D88: docs/dil_controls/12's slot delegate (Chips) -- Tab, then Space, picks the first chip
+// (doc parity found rdil not running the slot's `clicked pick`). Test: slot_focus_test.rs.
+
+Chips : Flow {
+    id: chips
+    property list<string> labels: []
+    property int count: labels.length
+    property int picked: -1
+    slot delegate: chipHolder clicked pick
+
+    function pick(i: int) { picked = i }
+
+    spacing: 8
+    for i in 0..count {
+        StackLayout {
+            id: chipHolder
+            width: content
+            height: content
+            Button { text: chips.labels[i]; flat: chips.picked != i; onClicked: { chips.pick(i) } }
+        }
+    }
+}
+
+SlotFocusProbe : VerticalLayout {
+    property list<string> moods: ["calm", "busy", "away"]
+
+    Chips {
+        id: moodChips
+        labels: moods
+        delegate: Button {
+            text: moods[index].toUpperCase()
+            highlighted: moodChips.picked == index
+        }
+    }
+}

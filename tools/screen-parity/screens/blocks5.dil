@@ -1,0 +1,53 @@
+// Blocks inside blocks: a count inside a count, a list inside a list of structs, an if
+// chain inside a copy; inner copies reading both indexes, their own row and the outer
+// copy's property, and their handlers writing all of them.
+struct Group {
+    title: string
+    items: list<string>
+}
+
+Screen : VerticalLayout {
+    id: root
+    property int rows: 2
+    property int cols: 3
+    property int taps: 0
+    property list<Group> groups: [Group { title: "a", items: ["x", "y"] }, Group { title: "b", items: ["z"] }]
+    spacing: 2
+
+    Text { text: "{root.rows}x{root.cols} {root.taps}"; onClicked: { root.rows = root.rows > 3 ? 1 : root.rows + 1 } }
+
+    for r in rows {
+        HorizontalLayout {
+            id: line
+            property int hits: 0
+            spacing: 1
+            for k in cols {
+                Rectangle {
+                    width: 14 + k * 4 + line.hits * 2
+                    height: 10 + r * 3
+                    color: (r + k) % 2 == 0 ? "#30d0a0" : "#7a5af0"
+                    onClicked: { line.hits += 1; root.taps += r * 10 + k; root.cols = root.cols > 4 ? 2 : root.cols }
+                }
+            }
+            if hits > 1 {
+                Text { text: "hot {r}"; onClicked: { line.hits = 0 } }
+            } else {
+                Text { text: "{line.hits}"; onClicked: { root.cols += 1 } }
+            }
+        }
+    }
+
+    for g in groups {
+        Column {
+            Text { text: "{g.title} ({g.items.length})"; onClicked: { root.groups.append(Group { title: "n{root.taps}", items: ["q"] }) } }
+            for it in g.items {
+                Text {
+                    text: "  {g.title}.{it}"
+                    onClicked: { root.groups[0].items.append("more{root.taps}"); root.taps += 1 }
+                }
+            }
+        }
+    }
+
+    Text { text: "trim"; onClicked: { root.groups.removeAt(0); root.rows = 1 } }
+}

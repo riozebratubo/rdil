@@ -1,0 +1,67 @@
+// A PathView against records, from the review of 2026-11-12c
+// (pathview_1112_probe_dtest.cpp). Rows 16 dp wide on a straight path 400 dp
+// long, so a row's place is read off with indexAt().
+
+// Five rows, three on the path, no range enforced.
+PathView1112Apply : Item {
+    id: root
+    width: 400; height: 100
+    PathView {
+        id: pv
+        width: 400; height: 100
+        model: 8
+        preferredHighlightBegin: 0.5
+        preferredHighlightEnd: 0.5
+        highlightRangeMode: PathView.ApplyRange
+        highlightMoveDuration: 60
+        path: Path { startX: 0; startY: 50; PathLine { x: 400; y: 50 } }
+        delegate: Rectangle { width: 16; height: 16; color: "red" }
+    }
+    property int current: pv.currentIndex
+    property real offset: pv.offset
+    function next() { pv.incrementCurrentIndex() }
+    function pick(i: int) { pv.currentIndex = i }
+    function at(x: int) -> int { return pv.indexAt(x, 50) }
+}
+
+PathView1112Few : Item {
+    id: root
+    width: 400; height: 100
+    PathView {
+        id: pv
+        width: 400; height: 100
+        model: 10
+        pathItemCount: 4
+        highlightRangeMode: PathView.NoHighlightRange
+        highlightMoveDuration: 0
+        path: Path { startX: 0; startY: 50; PathLine { x: 400; y: 50 } }
+        delegate: Rectangle { width: 16; height: 16; color: "red" }
+    }
+    property int current: pv.currentIndex
+    property real offset: pv.offset
+    function pick(i: int) { pv.currentIndex = i }
+    function at(x: int) -> int { return pv.indexAt(x, 50) }
+}
+
+PathView1112Position : Item {
+    id: root
+    width: 400; height: 100
+    property int shown: 6
+    PathView {
+        id: pv
+        width: 400; height: 100
+        model: 6
+        pathItemCount: root.shown
+        preferredHighlightBegin: 0.5
+        preferredHighlightEnd: 0.5
+        path: Path { startX: 0; startY: 50; PathLine { x: 400; y: 50 } }
+        delegate: Rectangle { width: 16; height: 16; color: "red" }
+    }
+    property int current: pv.currentIndex
+    property real offset: pv.offset
+    function snap(i: int) { pv.positionViewAtIndex(i, PathView.SnapPosition) }
+    function begin(i: int) { pv.positionViewAtIndex(i, PathView.Beginning) }
+    function contain(i: int) { pv.positionViewAtIndex(i, PathView.Contain) }
+    function put(o: real) { pv.offset = o }
+    function fewer() { shown = 3 }
+}

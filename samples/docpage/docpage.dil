@@ -1,0 +1,67 @@
+// DocPage -- D5's verification app.
+//
+// A real book chapter (samples/docpage/chapter_data.cpp, baked in; see
+// README.md for which one and why), laid out and paginated by dil::doc
+// through the DocumentPage element -- the same engine, the same element,
+// An app's reader uses; this app is where it is looked at, in the preview and on
+// the phone.
+
+DocPage : Item {
+    id: app
+
+    property string chapterHtml: ""
+    property int page: 0
+
+    Component.onCompleted: native {
+        self.set_chapter_html(crate::app::KCHAPTERHTML.to_string());
+    }
+
+    ApplicationWindow {
+        anchors.fill: parent
+
+        header: ToolBar {
+            Label {
+                stretch: 1
+                text: dTr("A Philosophy of Software Design -- page %1 / %2").arg(app.page + 1).arg(reader.pageCount)
+            }
+        }
+
+        Item {
+            width: fill
+            height: fill
+
+            DocumentPage {
+                id: reader
+                anchors.top: parent.top
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.bottom: nav.top
+                paged: true
+                text: app.chapterHtml
+                currentPage: app.page
+                margin: 20
+                font.pixelSize: 16
+                lineHeight: 1.15
+            }
+
+            Row {
+                id: nav
+                anchors.bottom: parent.bottom
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.bottomMargin: 12
+                spacing: 12
+
+                Button {
+                    text: dTr("< Prev")
+                    enabled: app.page > 0
+                    onClicked: { app.page -= 1 }
+                }
+                Button {
+                    text: dTr("Next >")
+                    enabled: app.page < reader.pageCount - 1
+                    onClicked: { app.page += 1 }
+                }
+            }
+        }
+    }
+}

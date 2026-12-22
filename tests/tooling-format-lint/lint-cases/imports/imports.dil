@@ -1,0 +1,8 @@
+// Lint cases: imports. A line that must give a finding ends with
+// `// expect <rule>`; every other line must give none.
+import "badge.dil"
+import "chip.dil"   // expect unused-import
+
+ImportsScreen : Item {
+    Badge { label: dTr("new") }
+}

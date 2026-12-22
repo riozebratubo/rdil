@@ -1,0 +1,294 @@
+// qry_entities.qry -- a worked example. Grows a section per
+// stage: E1 accessors (snake columns, camelCase classes).
+
+// (DIL's file includes qry_entities_types.h in a native block: the Rust types are
+// lib.rs's `ents`, fields named as the columns (D74).)
+
+Database {
+    id: ent
+    Migration {
+        version: 1
+        sql: "CREATE TABLE people(
+                  id      INTEGER PRIMARY KEY,
+                  title   TEXT NOT NULL,
+                  user_id INTEGER,
+                  is_done INTEGER NOT NULL DEFAULT 0,
+                  note    TEXT NOT NULL DEFAULT ''
+              )"
+    }
+    Migration {
+        version: 2
+        sql: "CREATE TABLE profiles(
+                  id        INTEGER PRIMARY KEY,
+                  time_stop INTEGER,
+                  energy    REAL,
+                  profile   TEXT
+              )"
+    }
+    Migration {
+        version: 3
+        sql: "CREATE TABLE settings(key TEXT PRIMARY KEY, value TEXT)"
+    }
+}
+
+// ---- E1: the accessor ladders ------------------------------------------------
+
+Accessors {
+    database: ent
+    table:    "people"
+
+    // setUserId(), setIsDone(): found from the snake names, with no `camel`.
+    ReadSetterOnly {
+        entity: native "ents::SetterOnly"
+        query: "SELECT id, title, user_id, is_done FROM people ORDER BY id"
+        returns: list
+    }
+    // The same by name (a `*`), through the assign table.
+    ReadSetterOnlyStar {
+        entity: native "ents::SetterOnly"
+        query: "SELECT * FROM people ORDER BY id"
+        returns: list
+    }
+    // An explicit line goes through the same lookup: `note` -> setTitle().
+    ReadNoteAsTitle {
+        entity: native "ents::SetterOnly"
+        query: "SELECT id, note FROM people ORDER BY id"
+        map natural
+        map note -> title
+        returns: list
+    }
+
+    // Writes from getters: getTitle(), userId() and isDone() (lowerCamel), the
+    // field `id` -- and the new key back into that field.
+    AddFromGetters {
+        kind: insert
+        entity: native "ents::GetterOnly"
+        instance: g
+    }
+
+    // A setter beside its own field: the setter wins.
+    ReadSetterAndField {
+        entity: native "ents::SetterAndField"
+        query: "SELECT id, title FROM people ORDER BY id"
+        returns: list
+    }
+}
+
+// camelCase classes, with the entity handed down by the group.
+Styled {
+    database: ent
+    table:    "people"
+    entity:   native "ents::CamelStyle"
+
+    // camelCase: every write kind, {row.m} and require.
+    ReadCamel {
+        query: "SELECT id, title, user_id, is_done, note FROM people ORDER BY id"
+        returns: list
+    }
+    ReadCamelOne {
+        property int id
+        query: "SELECT * FROM people WHERE id = {id}"
+        returns: one
+    }
+    AddCamel {
+        kind: insert
+        instance: p
+        require p.title != "" "a person needs a title"
+    }
+    AddCamelMany {
+        kind: insert
+        instances: p
+        require p.user_id != null "a person needs a user"
+    }
+    UpsertCamel {
+        kind: upsert
+        instance: p
+    }
+    UpdateCamel {
+        kind: update
+        instance: p
+    }
+    DeleteCamel {
+        kind: delete
+        instance: p
+    }
+    // {row.member} binds read through the same getters.
+    MarkSameUser {
+        kind: update
+        instance: p
+        set "is_done = {p.is_done}"
+        where "user_id = {p.user_id}"
+    }
+}
+
+// ---- E2: the set order ---------------------------------------------------------
+// What `map natural` pairs, by column, then the explicit lines as written --
+// wherever the `map natural` line stands.
+
+Order {
+    database: ent
+    entity:   native "ents::Recorder"
+
+    // Expected calls: id, user_id, note (natural, by column), then is_done and
+    // title (explicit, as written).
+    ByPosition {
+        query: "SELECT id, title, user_id, is_done, note FROM people ORDER BY id"
+        map is_done -> is_done
+        map natural
+        map title -> title
+        returns: list
+    }
+    ByName {
+        query: "SELECT * FROM people ORDER BY id"
+        map is_done -> is_done
+        map natural
+        map title -> title
+        returns: list
+    }
+    // Columns in an order that would reset the time: the explicit lines win.
+    ProfileFirst {
+        entity: native "ents::ProfileLike"
+        query: "SELECT id, time_stop, energy, profile FROM profiles ORDER BY id"
+        map natural camel
+        map time_stop -> time_stop
+        map energy -> energy
+        returns: list
+    }
+    ProfileFirstByName {
+        entity: native "ents::ProfileLike"
+        query: "SELECT * FROM profiles ORDER BY id"
+        map natural camel
+        map time_stop -> time_stop
+        map energy -> energy
+        returns: list
+    }
+}
+
+// ---- E3: boxed -------------------------------------------------------------------
+// Rows (and the rows of `instances:`) are std::unique_ptr<CamelStyle>.
+
+Boxed {
+    database: ent
+    table:    "people"
+    entity:   native "ents::CamelStyle" boxed
+
+    ListBoxed {
+        query: "SELECT id, title, user_id, is_done, note FROM people ORDER BY id"
+        returns: list
+    }
+    ListBoxedByName {
+        query: "SELECT * FROM people ORDER BY id"
+        returns: list
+    }
+    OneBoxed {
+        property int id
+        query: "SELECT * FROM people WHERE id = {id}"
+        returns: one
+    }
+    SelectBoxed {
+        kind: select
+        order: "id"
+    }
+    // `instance:` stays a T&.
+    AddOne {
+        kind: insert
+        instance: p
+    }
+    AddMany {
+        kind: insert
+        instances: p
+        require p.title != "" "a person needs a title"
+    }
+    UpsertMany {
+        kind: upsert
+        instances: p
+    }
+    UpdateMany {
+        kind: update
+        instances: p
+    }
+    DeleteMany {
+        kind: delete
+        instances: p
+    }
+    // A fragment statement over boxed rows.
+    MarkMany {
+        kind: update
+        instances: people as p
+        set "is_done = 1"
+        where "id = {p.id}"
+    }
+    // `returning` gives boxed rows.
+    AddReturning {
+        kind: insert
+        instance: p
+        returning "id, title"
+        returns: one
+    }
+}
+
+// ---- E4: list T and map K -> V ---------------------------------------------------
+
+Values {
+    database: ent
+    // A group's entity is a default these ignore, as a scalar does.
+    entity: native "ents::CamelStyle"
+
+    Ids {
+        query: "SELECT id FROM people ORDER BY id"
+        returns: list int
+    }
+    Users {
+        query: "SELECT user_id, title FROM people ORDER BY id"
+        returns: list int?
+    }
+    UsersZero {
+        query: "SELECT user_id FROM people ORDER BY id"
+        returns: list int
+    }
+    Titles {
+        query: "SELECT title FROM people ORDER BY id"
+        returns: list string
+    }
+    Dones {
+        query: "SELECT is_done FROM people ORDER BY id"
+        returns: list bool
+    }
+    Energies {
+        query: "SELECT energy FROM profiles ORDER BY id"
+        returns: list real
+    }
+    Blobs {
+        query: "SELECT x'0102' UNION ALL SELECT x'03'"
+        returns: list bytes
+    }
+    Settings {
+        query: "SELECT key, value FROM settings"
+        returns: map string -> string
+    }
+    SettingsOpt {
+        query: "SELECT key, value FROM settings"
+        returns: map string -> string?
+    }
+    // A key that comes back twice keeps the last row's value.
+    TitleToId {
+        query: "SELECT title, id FROM people ORDER BY id"
+        returns: map string -> int
+    }
+    IdToDone {
+        property int above: 0
+        query: "SELECT id, is_done FROM people WHERE id > {above} ORDER BY id"
+        returns: map int -> bool
+    }
+    // Unchecked: the columns are counted when it runs.
+    FreeIds {
+        unchecked
+        query: "SELECT id FROM people ORDER BY id"
+        returns: list int
+    }
+    FreeMapTooNarrow {
+        unchecked
+        query: "SELECT id FROM people"
+        returns: map int -> int
+    }
+}

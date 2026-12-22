@@ -1,0 +1,27 @@
+// expect: ok
+// Review 2026-11-12e: what stays allowed beside err_sh_call_in_own_out_arg --
+// the inner call before the `out` parameter, a function with an `inout`
+// parameter, and another function's call after an `out` one. fxc compiles
+// all three.
+Case : Item {
+    Rectangle {
+        width: 40; height: 40
+        ShaderEffect {
+            u0: 0.5
+            fragment {
+                float first(float a, out float o) { o = a + 1.0; return o * 2.0; }
+                float both(float a, inout float o, float c) { o += a; return o * c; }
+                float other(float a, out float o, float c) { o = a - 1.0; return o + c; }
+                void main()
+                {
+                    float v = 0.0;
+                    float w = 0.0;
+                    float r = first(first(u0, w), v);
+                    r += both(u0, v, both(u0, w, 2.0));
+                    r += other(u0, v, first(u0, w));
+                    fColor = vec4(v, w, r, 1.0);
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,52 @@
+// ListView, the first slice: one over a number, one over a ListModel changed by handlers;
+// only the rows in view have copies, and a tap in a row writes what the others read.
+Screen : VerticalLayout {
+    id: root
+    property int taps: 0
+    property int rows: 40
+    spacing: 4
+
+    ListModel {
+        id: fruits
+        ListElement { name: "apple"; cost: 3 }
+        ListElement { name: "pear"; cost: 1 }
+        ListElement { name: "fig"; cost: 7 }
+    }
+
+    Text {
+        text: "{root.taps} taps, {fruits.count} fruits"
+        onClicked: {
+            root.rows += 5
+            fruits.append({ name: "new", cost: root.taps })
+            fruits.setProperty(0, "cost", root.taps + 2)
+        }
+    }
+
+    ListView {
+        height: 120
+        spacing: 2
+        for i in root.rows {
+            Rectangle {
+                width: 100 + i
+                height: 20
+                color: i % 2 == 0 ? "#30d0a0" : "#7a5af0"
+                onClicked: { root.taps += 1 }
+                Text { text: "row {i} of {root.taps}"; color: "#101018" }
+            }
+        }
+    }
+
+    ListView {
+        height: 90
+        cacheBuffer: 0
+        for f in fruits {
+            Rectangle {
+                width: 160
+                height: 14 + f.cost
+                color: "#404050"
+                onClicked: { fruits.remove(0) }
+                Text { text: "{f.name} {f.cost}"; color: "#f0f0f0" }
+            }
+        }
+    }
+}

@@ -1,0 +1,47 @@
+// A Navigator in the main window and one in a Window, both
+// serving Nav; `Nav.in(win)` picks the window's.
+import "pages.dil"
+
+WinPane : Item {
+    id: pane
+    width: 300
+    height: 300
+    property int paneDepth: winStack.depth
+
+    StackView {
+        id: winStack
+        anchors.fill: parent
+        initialItem: winHome
+        Page { id: winHome; Text { text: "window home" } }
+        SettingsPage { id: winSettings }
+    }
+    Navigator { id: winNav; routes: Nav; stack: winStack }
+}
+
+WinShell : Item {
+    id: shell
+    width: 400
+    height: 600
+    property int mainDepth: stack.depth
+    property int paneDepth: pane.paneDepth
+
+    StackView {
+        id: stack
+        anchors.fill: parent
+        initialItem: home
+        Page { id: home; Text { text: "home" } }
+        SettingsPage { id: mainSettings }
+    }
+    Navigator { id: nav; routes: Nav; stack: stack }
+
+    Window {
+        id: win
+        visible: true
+        width: 300
+        height: 300
+        WinPane { id: pane }
+    }
+
+    function settingsHere() { Nav.settings() }
+    function settingsInWindow() { Nav.in(win).settings() }
+}

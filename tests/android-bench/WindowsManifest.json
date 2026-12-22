@@ -1,0 +1,5 @@
+{
+    "name": "rdil host probe",
+    "id": "rdil-androidbench",
+    "default_size": [420, 860]
+}

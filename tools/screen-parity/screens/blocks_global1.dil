@@ -1,0 +1,40 @@
+// A global's signal heard inside a repeated block, and by components its copies hold.
+global Hub {
+    signal ping(n: int)
+}
+
+Ear : Text {
+    id: ear
+    property int heard: 0
+    text: "ear {heard}"
+    Connections {
+        target: Hub
+        function onPing(n) { ear.heard += n }
+    }
+}
+
+Screen : VerticalLayout {
+    id: root
+    property int hits: 0
+    property int rows: 2
+    spacing: 2
+    for i in 0..root.rows {
+        VerticalLayout {
+            Text {
+                text: "x"
+                Connections {
+                    target: Hub
+                    function onPing(n) { root.hits = root.hits * 3 + i + n }
+                }
+            }
+            Ear { }
+        }
+    }
+    Text { text: "go {root.hits}"; onClicked: { Hub.ping(1) } }
+    Rectangle {
+        width: 30
+        height: 10
+        color: "#7a5af0"
+        onClicked: { root.rows = root.rows % 3 + 1 }
+    }
+}

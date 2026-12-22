@@ -1,0 +1,14 @@
+// expect: reserves
+// SH-26: a shader's own uniform named with a word GLSL reserves.
+Case : Item {
+    Rectangle {
+        width: 40; height: 40
+        ShaderEffect {
+            half: 0.5
+            fragment {
+                uniform float half;
+                void main() { fColor = vec4(half); }
+            }
+        }
+    }
+}

@@ -1,0 +1,37 @@
+// A group's create() when a PathView shows the DelegateModel: a row off the path made
+// now and kept, then turned to.
+Screen : VerticalLayout {
+    id: root
+    property list<int> rows: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+    property int made: 0
+    spacing: 3
+
+    DelegateModel {
+        id: dm
+        model: root.rows
+        delegate: Rectangle {
+            width: 30
+            height: 20
+            color: "#404050"
+            Text { text: "{index}"; color: "#f0f0f0" }
+        }
+    }
+
+    Text { text: "{root.made} {dm.persistedItems.count}" }
+    Text {
+        text: "make"
+        onClicked: {
+            let item = dm.items.create(6)
+            root.made += 1
+        }
+    }
+    Text { text: "turn"; onClicked: { path.incrementCurrentIndex() } }
+
+    PathView {
+        id: path
+        height: 50
+        pathItemCount: 4
+        model: dm
+        path: Path { startX: 0; startY: 20; PathLine { x: 200; y: 20 } }
+    }
+}

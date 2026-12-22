@@ -1,0 +1,31 @@
+// native_object1.dil for dilc: the class is native_counter.h's.
+native object Tally class "app::Counter" header "tools/screen-parity/native_counter.h" {
+    property int count read count write set_count
+    signal bumped(int now)
+    function bump(by: int)
+}
+
+Screen : VerticalLayout {
+    id: root
+    property int heard: 0
+    spacing: 4
+
+    Tally {
+        id: tally
+        count: 2
+        onBumped: (now) => { root.heard = now }
+    }
+    Rectangle {
+        width: 60
+        height: 20
+        color: "#7a5af0"
+        onClicked: { tally.bump(3) }
+    }
+    Rectangle {
+        width: 60
+        height: 20
+        color: "#30d0a0"
+        onClicked: { tally.count = tally.count + 10 }
+    }
+    Text { text: "{tally.count} {root.heard}" }
+}

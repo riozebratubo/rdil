@@ -1,0 +1,46 @@
+// The guide's fourth part: the stock controls, untouched. Built in each style
+// (-Variant <style>) this page is what that style looks like; built as the
+// `brand` variant it shows the app's own mini-style (ui/brand/), which
+// replaces the style's art for a few parts and keeps the rest.
+
+ControlsPage : Flickable {
+    id: page
+
+    property bool wifi: true
+    property real volume: 0.4
+    property string name: ""
+
+    contentHeight: col.height + 32
+
+    Column {
+        id: col
+        x: 16
+        y: 16
+        width: page.width - 32
+        spacing: 12
+
+        Row {
+            spacing: 8
+            Button { text: "Tonal" }
+            Button { text: "Filled"; highlighted: true }
+            Button { text: "Text"; flat: true }
+        }
+        Row {
+            spacing: 8
+            Button { text: "Checked"; checkable: true; checked: true }
+            Button { text: "Disabled"; enabled: false }
+            RoundButton { text: "+" }
+        }
+        Switch { text: "Wi-Fi"; checked <=> page.wifi }
+        Row {
+            spacing: 16
+            CheckBox { text: "Remember"; checked: true }
+            RadioButton { text: "One"; checked: true }
+            RadioButton { text: "Two" }
+        }
+        Slider { width: parent.width; value <=> page.volume }
+        TextField { width: parent.width; placeholderText: "Your name"; text <=> page.name }
+        ProgressBar { width: parent.width; value: page.volume }
+        ItemDelegate { width: parent.width; text: "A list row" }
+    }
+}

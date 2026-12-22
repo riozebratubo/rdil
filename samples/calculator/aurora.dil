@@ -1,0 +1,69 @@
+// samples/calculator: the background -- four coloured lights drifting slowly
+// over near-black, drawn by a ShaderEffect from one number, `time`, which a
+// NumberAnimation moves for ever. `flash` brightens it for a moment (a result,
+// a mode change); `hue` leans it towards the scientific mode's violet.
+// With motion reduced the time stands still and nothing redraws.
+
+Aurora : Rectangle {
+    id: sky
+
+    property bool moving: true
+    property real time: 0
+    property real flash: 0
+    property real hue: 0
+
+    color: "#07060f"
+    animate hue { duration: 700ms; easing: ease-in-out }
+
+    NumberAnimation on time {
+        from: 0
+        to: 600
+        duration: 600000
+        loops: Animation.Infinite
+        running: sky.moving
+    }
+
+    ShaderEffect {
+        u0: sky.time
+        u1: sky.width / Math.max(sky.height, 1)
+        u2: sky.flash
+        u3: sky.hue
+        fragment {
+            float light(vec2 p, vec2 c, float r)
+            {
+                float f = 1.0 - smoothstep(0.0, r, length(p - c));
+                return f * f;
+            }
+
+            void main()
+            {
+                vec2 uv = dil_TexCoord0;
+                float t = u0;
+                vec2 p = vec2(uv.x * u1, uv.y);
+
+                vec2 c1 = vec2((0.20 + 0.18 * sin(t * 0.23)) * u1, 0.18 + 0.10 * cos(t * 0.19));
+                vec2 c2 = vec2((0.80 + 0.15 * cos(t * 0.17)) * u1, 0.30 + 0.12 * sin(t * 0.21 + 1.3));
+                vec2 c3 = vec2((0.55 + 0.25 * sin(t * 0.13 + 2.1)) * u1, 0.78 + 0.10 * cos(t * 0.29));
+                vec2 c4 = vec2((0.15 + 0.12 * cos(t * 0.31 + 0.7)) * u1, 0.92 + 0.06 * sin(t * 0.17));
+
+                vec3 violet = mix(vec3(0.36, 0.16, 0.95), vec3(0.62, 0.20, 1.00), u3);
+                vec3 cyan = mix(vec3(0.05, 0.75, 0.95), vec3(0.20, 0.45, 1.00), u3);
+                vec3 magenta = vec3(0.95, 0.20, 0.85);
+                vec3 teal = vec3(0.10, 0.85, 0.65);
+
+                vec3 col = vec3(0.027, 0.024, 0.060);
+                col += violet * 0.55 * light(p, c1, 0.75);
+                col += cyan * 0.40 * light(p, c2, 0.65);
+                col += magenta * 0.35 * light(p, c3, 0.70);
+                col += teal * 0.22 * light(p, c4, 0.55);
+                col *= 0.85 + 0.6 * u2;
+
+                // A faint vignette keeps the corners dark under the keys.
+                float v = smoothstep(1.25, 0.35, length(uv - vec2(0.5, 0.45)));
+                col *= 0.55 + 0.45 * v;
+
+                fColor = vec4(col, 1.0);
+            }
+        }
+    }
+}

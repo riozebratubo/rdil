@@ -1,0 +1,5 @@
+// expect: 'verticalAlignment' says where the content sits in the box
+Screen : VerticalLayout {
+    id: root
+    Text { height: 60; text: "x"; verticalAlignment: "stretch" }
+}

@@ -1,0 +1,45 @@
+// A block inside a view's delegate, holding components: copies come and go with the rows.
+Pip : Rectangle {
+    id: pip
+    property int hits: 0
+    width: 8 + hits * 3
+    height: 8
+    color: "#30d0a0"
+    onClicked: { pip.hits += 1 }
+}
+
+Screen : Item {
+    id: root
+    property int rows: 6
+    property int per: 2
+    width: 200
+    height: 240
+
+    ListView {
+        width: 200
+        height: 100
+        model: root.rows
+        delegate: HorizontalLayout {
+            height: 24
+            spacing: 2
+            for k in root.per {
+                Pip { }
+            }
+        }
+    }
+    Rectangle {
+        y: 110
+        width: 30
+        height: 14
+        color: "#7a5af0"
+        onClicked: { root.per = root.per % 4 + 1 }
+    }
+    Rectangle {
+        x: 40
+        y: 110
+        width: 30
+        height: 14
+        color: "#d0a030"
+        onClicked: { root.rows = root.rows % 9 + 3 }
+    }
+}

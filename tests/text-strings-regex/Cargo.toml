@@ -1,0 +1,33 @@
+[package]
+name = "rdil-test-text-strings-regex"
+description = "DIL's tests/text-strings regex-screen and regex2-screen: RegExp() made while running (REGEX), exec/matchAll/lastIndex/named groups"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+build = "build.rs"
+
+[lib]
+path = "lib.rs"
+
+[dependencies]
+rdil-core = { path = "../../crates/rdil-core" }
+rdil-ui = { path = "../../crates/rdil-ui" }
+rdil-render = { path = "../../crates/rdil-render" }
+
+[build-dependencies]
+rdilc = { path = "../../rdilc" }
+
+[dev-dependencies]
+# what the build has of rdil-regex (PROPS): the run-time \p case depends on it
+rdil-regex = { path = "../../crates/rdil-regex" }
+rdil-test = { path = "../../crates/rdil-test", features = ["screen"] }
+
+[[test]]
+name = "regex_screens"
+path = "regex_screens.rs"
+harness = false
+
+[lints]
+workspace = true

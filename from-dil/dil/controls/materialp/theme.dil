@@ -1,0 +1,660 @@
+// Theme -- the materialp style's colours, sizes and type, read by every control.
+//
+// One global for the whole UI. Every style declares the same properties, so a
+// screen that reads Theme compiles under any style; only the values differ.
+// Those marked "set" are plain values an app may set, from C++
+// (ui::Theme::set_dark(true)) or from a handler (Theme.dark = true); the rest
+// are worked out from them, so switching `dark` or changing an accent recolours
+// everything that reads them in the same frame.
+//
+// materialp is Material 2's colours on later Material's shapes: an indigo
+// primary and a pink accent from the Material palette, on a faintly warm
+// surface; pill buttons in a neutral grey, 40 dp tall; the 52 x 32 switch;
+// dialogs rounded 28 dp; a flat 48 dp tool bar in the primary colour. It began
+// as a copy of material2 and was matched by eye to screenshots of DIL's
+// earlier Material look (tests/snapshots/images/material2-before). Sizes of
+// text are the em, as the spec's sp are.
+
+native {
+#include "dil/render/dil_font.h"
+}
+
+// A size is the em in this style (dil/render/dil_font.h): turned on before any
+// text is measured.
+native {
+namespace {
+const bool dil_materialp_em_sizes_ = (dil::font::set_em_sizes(true), true);
+}
+}
+
+// Toast.show()'s toasts (dil/runtime/dil_toast.h) in this style's toast*
+// knobs, as a ToastManager draws its own: asked at each toast frame, so a
+// dark/light flip shows at once.
+native {
+#include "dil/runtime/dil_toast.h"
+#ifndef DIL_PREVIEW_PANEL   // the preview's panel copy: no ui::Theme
+namespace {
+const bool dil_toast_look_ = dil::toast::set_look_source(+[](dil::toast::Look& l_) {
+    l_.fill    = ui::Theme::toastColor().u32();
+    l_.ink     = ui::Theme::toastTextColor().u32();
+    l_.text_dp = (float)ui::Theme::toastFontSize();
+    l_.radius  = (float)ui::Theme::toastRadius();
+    l_.min_h   = (float)ui::Theme::toastMinHeight();
+    l_.pad_h   = (float)ui::Theme::toastPaddingX();
+    l_.pad_v   = (float)ui::Theme::toastPaddingY();
+    l_.bottom  = (float)ui::Theme::toastMargin();
+});
+}
+#endif
+}
+
+// Pull to refresh's look (dil/runtime/dil_flick.h dil::pull): the pull* knobs,
+// asked at each use, so a dark/light flip shows at once.
+native {
+#include "dil/runtime/dil_flick.h"
+#ifndef DIL_PREVIEW_PANEL   // the preview's panel copy: no ui::Theme
+namespace {
+const bool dil_pull_look_ = dil::pull::set_look_source(+[](dil::pull::Look& l_) {
+    l_.mode      = (int)ui::Theme::pullMode();
+    l_.threshold = (float)ui::Theme::pullThreshold();
+    l_.max       = (float)ui::Theme::pullMax();
+    l_.size      = (float)ui::Theme::pullSize();
+    l_.stroke    = (float)ui::Theme::pullStroke();
+    l_.spinner   = (float)ui::Theme::pullSpinner();
+    l_.disc      = ui::Theme::pullDiscColor().u32();
+    l_.arc       = ui::Theme::pullArcColor().u32();
+});
+}
+#endif
+}
+
+// Menu.cascade's default and the menu delay (Theme.menuCascade,
+// Theme.menuShowDelay below).
+native {
+#include "dil/runtime/dil_popup.h"
+#include "dil/runtime/dil_screen.h"
+}
+
+global Theme {
+    // ---- set -----------------------------------------------------------------
+
+    property bool  dark: false
+    // Whether `dark` follows the system's dark mode while the app runs (the
+    // root ApplicationWindow keeps it in step).
+    property bool  followSystemDark: false
+
+    // How big a dp is on a Windows display, as a share of 1/96 in.
+    property real  desktopScale: 0.8
+
+    // The primary colour, one for each mode: indigo 500 and, on dark, indigo
+    // 200.
+    property color accentLight:   "#3f51b5"
+    property color accentDark:    "#9fa8da"
+    property color onAccentLight: "#ffffff"
+    property color onAccentDark:  "#000000"
+
+    // ---- palette roles -------------------------------------------------------
+
+    // Material.primary and Material.accent, as an app's ApplicationWindow writes
+    // them (application_window.dil), with `customPrimary` and `customAccent`
+    // set. The accent is the spec's secondary colour: selection controls,
+    // sliders and progress, highlighted buttons, the focus line, the tab
+    // indicator.
+    property color primaryColor:  "#00000000"
+    property color accentColor:   "#00000000"
+    property bool  customPrimary: false
+    property bool  customAccent:  false
+
+    property color primary:   customPrimary ? primaryColor : (dark ? accentDark : accentLight)
+    property color onPrimary: !customPrimary ? (dark ? onAccentDark : onAccentLight)
+                              : (0.299 * primaryColor.r + 0.587 * primaryColor.g + 0.114 * primaryColor.b > 0.55
+                                 ? "#000000" : "#ffffff")
+    // The primary as a tint of the surface, for a selected box.
+    property color primaryContainer:   Dil.tint(surface, Dil.alpha(primary, dark ? 0.24 : 0.12))
+    property color onPrimaryContainer: primary
+    // Pink 500, and pink 200 on dark.
+    property color secondary:          dark ? "#f48fb1" : "#e91e63"
+    property color onSecondary:        "#ffffff"
+    property color secondaryContainer: Dil.tint(surface, Dil.alpha(accent, dark ? 0.24 : 0.12))
+    property color onSecondaryContainer: onSurface
+    // The secondary variant.
+    property color tertiary:           dark ? "#f06292" : "#c2185b"
+    // Red 500, and red 200 on dark.
+    property color error:              dark ? "#ef9a9a" : "#f44336"
+    property color onError:            dark ? "#000000" : "#ffffff"
+    // A faintly warm surface, and a near-black with the same warmth for text.
+    property color surface:            dark ? "#1c1b1f" : "#fffbfe"
+    property color onSurface:          dark ? "#e6e1e5" : "#1c1b1f"
+    property color surfaceVariant:     dark ? "#333333" : "#e0e0e0"
+    property color onSurfaceVariant:   dark ? "#959296" : "#767476"
+    // Cards, tab and nav bars are the surface itself; menus, dialogs, drawers
+    // and lists are white. In the dark theme a raised surface is lighter:
+    // white over it by its elevation (1, 4, 8 and 24 dp).
+    property color surfaceContainerLow:     dark ? "#27262a" : surface
+    property color surfaceContainer:        dark ? "#302f33" : surface
+    property color surfaceContainerHigh:    dark ? "#353438" : "#ffffff"
+    property color surfaceContainerHighest: dark ? "#403f43" : "#ffffff"
+    property color inverseSurface:     dark ? "#e6e1e5" : "#464646"
+    property color inverseOnSurface:   dark ? "#1c1b1f" : "#ffffff"
+    // The text field's outline (38%) and the divider (12%).
+    property color outline:            dark ? "#6c6c6c" : "#9e9e9e"
+    property color outlineVariant:     dark ? "#2e2e2e" : "#e0e0e0"
+    property color scrim:              "#000000"
+    property color shadow:             "#000000"
+
+    // ---- palette roles, usual names ------------------------------------------
+
+    property color accent:          customAccent ? accentColor : secondary
+    property color onAccent:        !customAccent ? onSecondary
+                                    : (0.299 * accentColor.r + 0.587 * accentColor.g + 0.114 * accentColor.b > 0.55
+                                       ? "#000000" : "#ffffff")
+    property color window:          surface
+    property color windowText:      onSurface
+    property color base:            surface
+    property color alternateBase:   surfaceContainerHighest
+    property color text:            onSurface
+    property color button:          surfaceContainerLow
+    property color buttonText:      onSurface
+    property color brightText:      inverseOnSurface
+    property color highlight:       accent
+    property color highlightedText: onAccent
+    property color placeholderText: onSurfaceVariant
+    property color toolTipBase:     "#616161e6"
+    property color toolTipText:     "#ffffff"
+    property color link:            primary
+    property color mid:             outline
+    property color midlight:        outlineVariant
+
+    // Disabled: 38% and 12% of the content colour.
+    property color disabledText:      Dil.alpha(onSurface, 0.38)
+    property color disabledContainer: Dil.alpha(onSurface, 0.12)
+
+    // State layers on a surface.
+    property real hoveredOpacity: 0.04
+    property real focusedOpacity: 0.12
+    property real pressedOpacity: 0.12
+
+    // ---- the read-only palette ------------------------------------------------
+
+    // `Material.foreground`, `Material.hintTextColor` and the rest compile to
+    // Theme's property of the same name.
+    property color background:                  surface
+    property color foreground:                  onSurface
+    property color primaryTextColor:            onSurface
+    property color primaryHighlightedTextColor: onPrimary
+    property color secondaryTextColor:          onSurfaceVariant
+    property color hintTextColor:               placeholderText
+    property color textSelectionColor:          Dil.alpha(accent, 0.4)
+    property color dividerColor:                outlineVariant
+    property color frameColor:                  outline
+    property color iconColor:                   onSurfaceVariant
+    property color iconDisabledColor:           disabledText
+    property color dialogColor:                 surfaceContainerHighest
+    property color tooltipColor:                toolTipBase
+    property color toolTextColor:               toolBarTextColor
+    property color rippleColor:                 Dil.alpha(onSurface, pressedOpacity)
+    property color highlightedRippleColor:      Dil.alpha(accent, 0.24)
+    property color listHighlightColor:          Dil.alpha(onSurface, 0.12)
+    property color backgroundDimColor:          Dil.alpha(scrim, scrimOpacity)
+    property color dropShadowColor:             Dil.alpha(shadow, 0.2)
+    property color raisedButtonColor:           buttonColor
+    property color raisedButtonDisabledColor:   disabledContainer
+
+    // ---- sizes, in dp --------------------------------------------------------
+
+    property real spacing:       8
+    property real padding:       12
+    property real radius:        4       // the spec's medium and small components
+    property real smallRadius:   4
+    property real controlHeight: 36
+    property real touchTarget:   48
+
+    // A text size of the type scale. With sizes read as the em, as here, it is
+    // the size itself (dil::font::style_em_px).
+    function textSize(px: real) -> real reads() native {
+        return dil::font::style_em_px((float)px);
+    }
+
+    // ---- type, in sp ---------------------------------------------------------
+    // The spec's scale times 8/7, as every DIL style's ramp is one step up.
+
+    property real fontSize:         textSize(14sp * 8 / 7)   // body 2
+    property real smallFontSize:    textSize(12sp * 8 / 7)   // caption
+    property real largeFontSize:    textSize(16sp * 8 / 7)   // subtitle 1
+    property real inputFontSize:    largeFontSize
+    property real labelFontSize:    textSize(14sp * 8 / 7)   // button
+    property real titleFontSize:    textSize(20sp * 8 / 7)   // headline 6
+    property real headlineFontSize: textSize(24sp * 8 / 7)   // headline 5
+
+    // ---- Button --------------------------------------------------------------
+    //
+    // A Button is a raised grey pill, filled with the accent when highlighted,
+    // and text-only when flat. Checked, its label turns the accent. Labels are
+    // drawn as written.
+
+    property color buttonColor:                 dark ? "#3f3f40" : "#d6d7d7"
+    property color buttonTextColor:             onSurface
+    property color highlightedButtonColor:      accent
+    property color highlightedButtonTextColor:  onAccent
+    property color flatButtonColor:             "#00000000"
+    // A highlighted flat button (a dialog's default) is a pale accent pill.
+    property color flatHighlightedButtonColor:     Dil.alpha(accent, 0.2)
+    property color toolButtonHighlightedColor:     "#00000000"
+    property color flatHighlightedButtonTextColor: accent
+    // A checked flat Button or ToolButton (a toolbar toggle) is its label in
+    // the accent.
+    property color flatCheckedButtonColor:      "#00000000"
+    property color flatCheckedButtonTextColor:  accent
+    property color flatButtonTextColor:         onSurface
+    property color checkedButtonColor:          buttonColor
+    property color checkedButtonTextColor:      accent
+    property color disabledButtonColor:         disabledContainer
+    property color disabledButtonTextColor:     disabledText
+    property color highlightedCheckedButtonColor:  Dil.tint(accent, "#00000033")
+    property color checkedDisabledButtonColor:     Dil.alpha(accent, 0.3)
+    property color checkedDisabledButtonTextColor: disabledButtonTextColor
+    property color buttonOutline:               "#00000000"
+    property real  buttonOutlineWidth:          0
+    property real  buttonRadius:                20
+    property bool  buttonFullRound:             true
+    // A ToolButton is the spec's icon button: 48 to press, a 40 dp disc.
+    property real  toolButtonRadius:            4
+    property real  toolButtonMinHeight:         touchTarget
+    property real  toolButtonMinWidth:          touchTarget
+    property real  toolButtonPadding:           12
+    property real  toolButtonVerticalPadding:   12
+    property real  toolButtonRoundInset:        4 / 48
+    property real  toolButtonSpacing:           8
+    // DelayButton: a bar along the foot.
+    property real  delayButtonRadius:           2
+    property real  delayBarHeight:              4
+    property real  delayButtonHPadding:         -1
+    property color delayTrackColor:             dark ? "#c5c5c5" : "#636363"
+    property color delayBarColor:               trackActiveColor
+    // 40 dp drawn, in a 52 dp box; 16 dp at the ends, 8 on a text button and
+    // 12 on the side an icon is.
+    property real  buttonPadding:               14
+    property real  buttonHorizontalPadding:     24
+    property real  buttonFlatPadding:           8
+    property real  buttonIconPadding:           12
+    property real  buttonHeight:                40
+    property real  buttonInset:                 6
+    // The mini floating action button (40 dp) with the button's insets.
+    property real  roundButtonSize:             40 + buttonInset * 2
+    property real  roundButtonPadding:          12
+    property real  buttonMinWidth:              64
+    property real  buttonFontSize:              labelFontSize
+    property int   buttonFontWeight:            500
+    property real  delegateFontSize:            smallFontSize
+    property int   delegateFontWeight:          500
+    property real  listFontSize:                fontSize
+    property int   listFontWeight:              400
+    property real  delegateSpacing:             16
+    property real  delegatePadding:             16
+    // ---- CheckBox, RadioButton, Switch ---------------------------------------
+
+    property real  indicatorSize:        18
+    property real  radioIndicatorSize:   20
+    property real  indicatorStroke:      2
+    property real  indicatorRadius:      2
+    property real  indicatorSpacing:     8
+    property real  indicatorPadding:     8
+    property real  indicatorEndPadding:  8
+    property color indicatorColor:       onSurfaceVariant
+    property color checkedIndicatorColor: accent
+    property color indicatorTickColor:   onAccent
+    property color disabledIndicatorColor: disabledText
+
+    // A 52 x 32 pill. Off: a pale track in a 2 dp outline, a 16 dp thumb in
+    // the outline's colour. On: the track the accent with a white 24 dp thumb;
+    // on dark, a pink 100 track and a pink 800 thumb.
+    property real  switchWidth:          52
+    property real  switchHeight:         32
+    property real  switchPad:            8
+    property real  switchBareGap:        0
+    property real  switchMinHeight:      36
+    property real  switchThumbSize:      24
+    property real  switchThumbOffSize:   16
+    property color switchTrackColor:     dark ? surface : "#e7e0ec"
+    property color switchTrackOnColor:   dark ? "#f8bbd0" : accent
+    property color switchThumbColor:     dark ? "#bdbdbd" : "#757575"
+    property color switchThumbOnColor:   dark ? "#ad1457" : "#ffffff"
+    property color switchTrackOutline:   switchThumbColor
+
+    // ---- Slider, Dial, SpinBox, ProgressBar, BusyIndicator -------------------
+
+    property real  trackThickness:       4
+    property real  handleSize:           16
+    property real  sliderLength:         touchTarget * 4
+    property real  sliderPadding:        6
+    property color trackColor:           Dil.alpha(accent, 0.33)
+    property color trackActiveColor:     accent
+    property color handleColor:          accent
+    property real  dialSize:             96
+    property real  dialStroke:           4
+    property real  progressHeight:       4
+    property color progressTrackColor:   Dil.alpha(accent, 0.25)
+    property real  busySize:             48
+    property real  busyPad:              4
+    property real  busyStroke:           4
+    property bool  progressWavy:         false
+    property real  progressAmplitude:    3
+    property real  progressWavelength:   40
+    property bool  busyWavy:             false
+    property color loadingColor:          trackActiveColor
+    property color loadingContainedColor: trackActiveColor
+    property color loadingContainerColor: progressTrackColor
+
+    // Skeleton.
+    property color  skeletonColor:          Dil.alpha(onSurface, 0.12)
+    property color  skeletonHighlightColor: Dil.alpha(surface, 0.6)
+    property string skeletonAnimation:      "pulse"
+    property real   skeletonRadius:         4
+    property real   skeletonLineHeight:     12
+    property real   skeletonLineSpacing:    8
+    property real   skeletonPulsePeriod:    1600
+    property real   skeletonShimmerPeriod:  1500
+
+    // Bottom navigation (56 dp) and the navigation rail (72 dp): no pill, the
+    // selected item in the primary colour.
+    property real   navBarHeight:              56
+    property color  navBarColor:               surfaceContainer
+    property color  navBarDivider:             outlineVariant
+    property real   navRailWidth:              72
+    property color  navRailColor:              surface
+    property color  navRailDivider:            outlineVariant
+    property real   navItemIconSize:           24
+    property string navIndicatorStyle:         "none"
+    property real   navIndicatorWidth:         56
+    property real   navRailIndicatorWidth:     56
+    property real   navIndicatorHeight:        32
+    property real   navIndicatorRadius:        16
+    property color  navIndicatorColor:         secondaryContainer
+    property color  navIconColor:              onSurfaceVariant
+    property color  navIconSelectedColor:      primary
+    property color  navLabelColor:             onSurfaceVariant
+    property color  navLabelSelectedColor:     primary
+    property real   navLabelFontSize:          12
+    property real   navLabelSelectedFontSize:  14
+    property int    navLabelWeight:            400
+    property int    navLabelSelectedWeight:    400
+    property real   navLabelGap:               4
+    property string navBarLabelVisibility:     "always"
+    property string navRailLabelVisibility:    "always"
+    property real   navRailItemHeight:         72
+    property real   navRailSpacing:            0
+    property real   navRailTopPadding:         8
+    property color  navBadgeColor:             error
+    property color  navBadgeTextColor:         onError
+    property real   navBadgeSize:              16
+    property real   navBadgeDotSize:           8
+    property real   navBadgeFontSize:          11
+    property real   navSuiteBreakpoint:        600
+
+    // LargeTopAppBar: the prominent bar (128 dp) collapsing to the plain one.
+    property real   appBarCollapsedHeight:     56
+    property real   appBarMediumHeight:        112
+    property real   appBarLargeHeight:         128
+    property color  appBarColor:               toolBarColor
+    property color  appBarScrolledColor:       toolBarColor
+    property color  appBarDivider:             "#00000000"
+    property color  appBarScrolledDivider:     "#00000000"
+    property color  appBarTitleColor:          toolBarTextColor
+    property real   appBarSmallTitleSize:      titleFontSize
+    property int    appBarSmallTitleWeight:    500
+    property real   appBarMediumTitleSize:     headlineFontSize
+    property real   appBarLargeTitleSize:      headlineFontSize
+    property int    appBarLargeTitleWeight:    400
+    property bool   appBarTitleCentered:       false
+    property bool   appBarLargeTitleFades:     true
+    property real   appBarSideMargin:          16
+    property real   appBarLargeTitleBottom:    16
+
+    // Pull to refresh: the disc that comes down over the content.
+    property int    pullMode:                  0
+    property real   pullThreshold:             64
+    property real   pullMax:                   128
+    property real   pullSize:                  40
+    property real   pullStroke:                3
+    property real   pullSpinner:               24
+    property color  pullDiscColor:             surfaceContainerHigh
+    property color  pullArcColor:              accent
+
+    // BottomSheet.
+    property color  sheetColor:                surfaceContainerHighest
+    property real   sheetRadius:               4
+    property real   sheetElevation:            16
+    property real   sheetMaxWidth:             640
+    property real   sheetTopInset:             56
+    property real   sheetHandleWidth:          32
+    property real   sheetHandleHeight:         4
+    property color  sheetHandleColor:          outline
+    property real   sheetHandleArea:           24
+    property real   sheetPadding:              16
+
+    // ---- Frame, GroupBox, Pane, Label ---------------------------------------
+
+    property color paneColor:            surface
+    property color frameOutline:         outline
+    property real  frameOutlineWidth:    1
+    property real  framePadding:         12
+    property real  groupBoxSpacing:      8
+    property color labelColor:           onSurface
+    property color titleColor:           onSurface
+    // A Pane that is raised is a card.
+    property real  paneRaisedRadius:     4
+
+    // ---- icons ---------------------------------------------------------------
+
+    property real  iconSize:             24
+
+    // ---- Popup, Dialog, Drawer, Menu, ToolTip --------------------------------
+
+    property color popupColor:           surfaceContainerHigh
+    property real  popupRadius:          4
+    property real  popupPadding:         12
+    property real  popupMargin:          12
+    property real  scrimOpacity:         0.49
+    // 24 dp round the content, the title 20 above what follows, and a 56 dp
+    // row of text buttons 8 dp in. A Dialog is rounded 28 dp over a scrim at
+    // 49%; a plain Popup is a 12 dp-padded card.
+    property real  dialogPadding:        24
+    property real  dialogTopPadding:     20
+    property real  dialogHeaderPadding:  dialogPadding
+    property real  dialogHeaderGap:      0
+    property real  dialogFooterPadding:  8
+    property real  dialogFooterHeight:   56
+    property real  dialogRadius:         28
+    property real  dialogTitleFontSize:  titleFontSize
+    property bool  dialogModal:          true
+    property color dialogButtonColor:    flatHighlightedButtonTextColor
+    property real  menuWidth:            200
+    property bool  menuFixedWidth:       false
+    property bool  menuCascade:          platformMenuCascade()
+    property real  menuOverlap:          0
+    property int   menuShowDelay:        platformMenuShowDelay()
+    function platformMenuCascade() -> bool reads() native { return dil::platform::is_desktop(); }
+    function platformMenuShowDelay() -> int reads() native { return dil::menu_show_delay_ms(); }
+    property color menuColor:            surfaceContainerHigh
+    property real  menuRadius:           4
+    property real  menuPadding:          8
+    property real  menuMargin:           0
+    property real  menuItemRadius:       0
+    property real  menuSidePadding:      0
+    property real  menuFontSize:         largeFontSize - 2   // smaller than subtitle 1
+    property real  menuItemPadding:      16
+    property real  menuItemHeight:       48
+    property real  menuItemVerticalPadding: 12
+    property bool  menuCheckLeading:     false
+    property color drawerColor:          surfaceContainerHigh
+    property real  drawerWidth:          256
+    property real  drawerPadding:        0
+    property real  drawerSpacing:        0
+    property real  drawerRadius:         16
+    property real  drawerDragMargin:     20
+    property color toolTipColor:         toolTipBase
+    property color toolTipTextColor:     toolTipText
+    property real  toolTipRadius:        2
+    property real  toolTipPadding:       8
+    // Menus and dialogs grow from 0.8 as they fade in (150 ms), and fade out
+    // (75 ms).
+    property real  popupEnterDuration:   150
+    property real  popupExitDuration:    75
+    property real  popupEnterScale:      0.8
+    property real  toolTipFadeDuration:  150
+    property real  toolTipDelay:         500
+    property real  toolTipTimeout:       1500
+    property real  toolTipGap:           24
+    property real  toolTipHorizontalPadding: 16
+    property real  toolTipMinHeight:     32
+    property real  toolTipFontSize:      smallFontSize
+    property int   toolTipFontWeight:    500
+
+    // ---- ToastManager ---------------------------------------------------------
+    // The snackbar.
+    property color toastColor:           inverseSurface
+    property color toastTextColor:       inverseOnSurface
+    property real  toastFontSize:        textSize(14sp)
+    property real  toastRadius:          24
+    property real  toastMinHeight:       48
+    property real  toastPaddingX:        16
+    property real  toastPaddingY:        14
+    property real  toastMargin:          16
+
+    // ---- ApplicationWindow, Page, ToolBar, TabBar, SwipeView, SplitView -----
+
+    property color pageColor:            surface
+    // The top app bar: flat, in the primary colour.
+    property color toolBarColor:         primary
+    property color toolBarTextColor:     onPrimary
+    property real  toolBarHeight:        48
+    property real  toolBarPadding:       4
+    property color tabBarColor:          surfaceContainer
+    property real  tabHeight:            48
+    property color tabTextColor:         onSurface
+    property color tabSelectedTextColor: accent
+    property color tabIndicatorColor:    accent
+    property real  tabIndicatorHeight:   2
+    property real  tabSpacing:           0
+    property real  tabButtonPadding:     16
+    property real  pageIndicatorSize:    8
+    property real  pageIndicatorSpacing: 6
+    property color pageIndicatorColor:        Dil.alpha(onSurface, 0.38)
+    property color pageIndicatorCurrentColor: onSurface
+    property color pageIndicatorPressedColor: Dil.alpha(onSurface, 0.6)
+    property real  pageIndicatorPadding:      8
+    property real  splitHandleWidth:     6
+    property color splitHandleColor:     surfaceContainerHigh
+    property color splitHandleHoverColor:   outline
+    property color splitHandlePressedColor: accent
+    property color splitGripColor:            onSurfaceVariant
+    property real  splitGripLength:           8
+    property real  splitGripThickness:        1
+    property real  splitGripPressedLength:    8
+    property real  splitGripPressedThickness: 1
+    property real  transitionDuration:   300
+
+    // ---- scroll bars ---------------------------------------------------------
+    //
+    // Android's: they stay 300 ms after the content stops and fade over 250.
+
+    property color scrollBarColor:        Dil.alpha(onSurface, 0.38)
+    property color scrollBarPressedColor: Dil.alpha(onSurface, 0.6)
+    property color scrollBarTrackColor:   "#00000000"
+    property real  scrollBarLinger:       300
+    property real  scrollBarFade:         250
+    property real  scrollBarPartPadding:  0
+
+    // ---- defaults the style decides ------------------------------------------
+
+    // A TextField's label floats into its outline; 56 dp tall, 16 at the ends.
+    property bool  textFieldFloatingLabel: true
+    property real  textFieldPaddingX:      16
+    property real  textFieldPaddingY:      16
+    property real  textFieldMinHeight:     56
+    // The filled text field's container.
+    property color textFieldFilledColor:   dark ? "#49454f" : "#e7e0ec"
+    // A SpinBox is the number in a text field's outline with a - and + square
+    // at each end.
+    property bool  spinBoxOutlined:        true
+    property color spinBoxColor:           surface
+    property real  spinBoxIndicatorRadius: 4
+    property real  tumblerRowHeight:       40
+    property real  tumblerFontSize:        largeFontSize
+
+    // The dropdown: a raised card of full-width rows opened over the box, a
+    // solid triangle on the box.
+    property bool  comboBoxFillsWidth: false
+    property bool  comboTriangle:      true
+    property color delegateHighlight:     listHighlightColor
+    property color delegateHighlightText: onSurface
+    property bool  comboPopupOverBox:  true
+    property real  comboPopupElevation: 8
+    property color comboPopupColor:    surfaceContainerHigh
+    property real  comboPopupRadius:   4
+    property real  comboPopupPadding:  8
+    property real  comboRowInset:      0
+    property real  comboRowRadius:     0
+    property color comboRowHighlight:  delegateHighlight
+    property color comboRowHighlightText: accent
+    property bool  comboRowsAccent:      true
+    property bool  comboCurrentFill:   false   // the fill follows the pointer, as in a Menu
+    property bool  comboCurrentCheck:  false
+    property real  comboBoxMinWidth:   112
+    property real  comboPopupMaxRows:  0
+
+    // ---- elevation -----------------------------------------------------------
+    //
+    // Resting elevations, in dp (elevation_shadow.dil draws them): buttons and
+    // menus raised, the tool bar and the drawer flat, dialogs and popups low.
+
+    property real buttonElevation:     2
+    property real buttonDownElevation: 8
+    property real paneElevation:       0
+    property real toolBarElevation:    0
+    property real popupElevation:      3
+    property real dialogElevation:     6
+    property real menuElevation:       8
+    property real drawerElevation:     0
+
+    property real delegateVerticalPadding: 8
+
+    // ---- TimePicker ----------------------------------------------------------
+    //
+    // The clock: a 256 dp white dial, the hand and its mark in the accent,
+    // the chosen box tinted with it.
+
+    property real  timePickerDialSize:           256
+    property color timePickerDialColor:          dark ? "#2b2930" : "#ffffff"
+    property color timePickerHandColor:          accent
+    property color timePickerOnHandColor:        onAccent
+    property color timePickerNumberColor:        onSurface
+    property color timePickerInnerNumberColor:   onSurfaceVariant
+    property color timePickerBoxColor:           dark ? "#2b2930" : "#ffffff"
+    property color timePickerOnBoxColor:         onSurface
+    property color timePickerSelectedBoxColor:   Dil.tint(surface, Dil.alpha(accent, 0.24))
+    property color timePickerOnSelectedBoxColor: accent
+    property color timePickerPeriodColor:        timePickerSelectedBoxColor
+    property color timePickerOnPeriodColor:      accent
+    property real  timePickerBoxRadius:          4
+    property real  timePickerDisplayFontSize:    56
+    property real  timePickerNumberFontSize:     16
+
+    // DatePicker / DatePickerDialog.
+    property real  datePickerCellSize:          40
+    property real  datePickerFontSize:          14
+    property real  datePickerHeadlineFontSize:  32
+    property bool  datePickerCircle:            true
+    property real  datePickerCellRadius:        20
+    property color datePickerSelectedColor:     accent
+    property color datePickerOnSelectedColor:   onAccent
+    property color datePickerTodayColor:        accent
+    property color datePickerDayColor:          onSurface
+    property color datePickerOtherMonthColor:   Dil.alpha(onSurfaceVariant, 0.7)
+    property color datePickerDisabledColor:     Dil.alpha(onSurface, 0.38)
+    property color datePickerWeekdayColor:      onSurfaceVariant
+    property color datePickerHeaderColor:       onSurface
+    property color datePickerRangeColor:        Dil.alpha(accent, 0.2)
+    property color datePickerOnRangeColor:      onSurface
+    property color datePickerErrorColor:        error
+}

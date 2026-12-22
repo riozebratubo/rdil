@@ -1,0 +1,32 @@
+[package]
+name = "rdil-sqlite"
+description = "rdil's SQLite (DECISIONS.md D14): the amalgamations in third_party compiled with DIL's -D lists, and hand-written FFI for the calls rdil makes. rdilc's .qry check uses both engines; the sql runtime (R14b) the bundled one"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+build = "build.rs"
+links = "rdil_sqlite"
+
+[lib]
+path = "src/lib.rs"
+
+[features]
+default = ["bundled"]
+# SQLite 3.51 (third_party/sqlite), with sqlite_defines.txt: what an app links.
+bundled = []
+# SQLite 3.22.0 (third_party/sqlite-3.22.0), Android 9's, with sqlite322_defines.txt
+# and every exported name prefixed rdil322_ so it links beside the bundled one: what an
+# app built `SQLITE system` is checked against (dilc --sqlite android).
+android322 = []
+# What dilc's check asks of an engine: where a result column came from
+# (sqlite3_column_origin_name, table_column_metadata). SQLITE_ENABLE_COLUMN_METADATA,
+# and so no SQLITE_OMIT_DECLTYPE; neither touches the grammar.
+column-metadata = []
+
+[build-dependencies]
+cc = "=1.13.0"
+
+[lints]
+workspace = true

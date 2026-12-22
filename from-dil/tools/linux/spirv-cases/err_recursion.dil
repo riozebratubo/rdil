@@ -1,0 +1,13 @@
+// expect: `f` is not a function
+Case : Item {
+    Rectangle {
+        width: 40; height: 40
+        ShaderEffect {
+            u0: 0.5
+            fragment {
+float f(float x) { return f(x - 1.0); }
+void main() { fColor = vec4(f(1.0)); }
+            }
+        }
+    }
+}

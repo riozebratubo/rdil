@@ -1,0 +1,258 @@
+// IconLabel -- what a control shows: a picture, a label, or both.
+//
+// The default `contentItem` of every button-like control. `display` is the usual one,
+// written as `Display.TextBesideIcon` and so on; the enum is declared here, so
+// a screen that writes it has it wherever a control does.
+//
+// The picture is tinted with `iconColor`, which controls set to whatever their
+// text is drawn in; a fully transparent colour leaves the picture's own
+// colours alone.
+//
+// Its size is worked out from the label's content size and the icon's, rather
+// than read back from the row it puts them in: a control asks for this size to
+// decide its own, and a chain of content reads through two more containers
+// would cost a layout pass at each.
+
+enum Display { IconOnly, TextOnly, TextBesideIcon, TextUnderIcon }
+
+native {
+#include "dil/runtime/dil_mnemonic.h"
+}
+
+IconLabel : Item {
+    id: label
+
+    property string text: ""
+    property string iconSource: ""
+    // DIL's: a glyph of an icon font drawn in the picture's place, its box
+    // iconSize by iconHeight, in iconColor -- or in the label's colour while
+    // iconColor is fully transparent. A picture given as well wins.
+    property string iconGlyph: ""
+    property string iconFamily: ""
+    property color  iconColor: "#00000000"
+    property real   iconSize: Theme.iconSize
+    property real   iconHeight: label.iconSize
+    property Display display: Display.TextBesideIcon
+    property color  color: Theme.onSurface
+    property real   fontSize: Theme.fontSize
+    property string fontFamily: ""
+    property int    fontWeight: 0
+    property real   spacing: Theme.spacing
+    // The most room the text may take, from the control's own width (never
+    // from the text's, or a label that grows -- turning bold when selected --
+    // would stay at its old width). 0: as wide as it wants.
+    property real   maxTextWidth: 0
+    // The most room the text is drawn in, without changing the size the label
+    // asks for: a content-sized control (a Button) reports its whole label and
+    // still cuts it with an ellipsis once it is given less room -- a size
+    // worked out from a cap read off its own width would stay cut after the
+    // text grew. 0: no cap. The label sits in the middle of its box, or at
+    // its leading edge when `startAligned` (a check box's label beside its
+    // indicator; the right-hand edge when `mirrored`), so the cut text is
+    // where the whole of it would have started.
+    property real   elideWidth: 0
+    property bool   startAligned: false
+    property bool   mirrored: false
+    property bool   fontItalic: false
+    property bool   fontUnderline: false
+    property bool   fontStrikeout: false
+    property string fontCapitalization: "MixedCase"
+    property real   fontLetterSpacing: 0
+    // The mnemonic ("&Delete": D) underlined: what a Dialog's buttons set while
+    // Alt is held, as Windows shows access keys.
+    property bool   showMnemonic: false
+    function dil_mnBefore(t: string) -> string reads() native { return dil::mnemonic::before(t); }
+    function dil_mnLetter(t: string) -> string reads() native { return dil::mnemonic::letter(t); }
+    function dil_mnShown(t: string) -> string reads() native { return dil::mnemonic::shown(t); }
+
+    readonly property bool showIcon: (label.iconSource != "" || label.iconGlyph != "") &&
+                                     label.display != Display.TextOnly
+    readonly property bool dil_glyphShown: label.showIcon && label.iconSource == ""
+    readonly property bool showText: label.text != "" &&
+                                     label.display != Display.IconOnly
+    readonly property bool stacked:  label.display == Display.TextUnderIcon
+    readonly property real gap: label.showIcon && label.showText ? label.spacing : 0
+
+    readonly property real iconW: label.showIcon ? label.iconSize : 0
+    readonly property real iconH: label.showIcon ? label.iconHeight : 0
+    readonly property real textW: !label.showText ? 0
+                                  : (label.maxTextWidth > 0 ? Math.min(body.implicitWidth, label.maxTextWidth) : body.implicitWidth)
+    readonly property real textH: label.showText ? body.implicitHeight : 0
+    // The text as drawn: no wider than either cap. `elideWidth` only counts
+    // when it is clearly short of the text: a content-sized control's frame
+    // is snapped to device pixels, which can leave its room a fraction under
+    // the label it was sized from (at 125 % a Button cut its own "Save").
+    readonly property real dil_elideCap: label.elideWidth > 0 && label.elideWidth < body.implicitWidth - 2
+                                         ? label.elideWidth : 0
+    readonly property real dil_textCap: label.maxTextWidth > 0 && label.dil_elideCap > 0
+                                        ? Math.min(label.maxTextWidth, label.dil_elideCap)
+                                        : (label.maxTextWidth > 0 ? label.maxTextWidth : label.dil_elideCap)
+    readonly property real dil_drawnTextW: !label.showText ? 0
+                                           : (label.dil_textCap > 0 ? Math.min(body.implicitWidth, label.dil_textCap) : body.implicitWidth)
+    readonly property real dil_drawnW: label.stacked ? Math.max(label.iconW, label.dil_drawnTextW)
+                                                     : label.iconW + label.gap + label.dil_drawnTextW
+
+    // Where the Grid puts the picture and the text inside the label, worked
+    // out as lineRow.x is: the glyph and the mnemonic's underline go there.
+    // Read back from the Grid (lineRow.x + body.x), they cost every IconLabel
+    // -- every Button -- a third layout pass a frame (the lint's
+    // layout-passes, since the underline came on 2026-11-18). A cell's item
+    // is centred in it (horizontal/verticalItemAlignment), the columns run
+    // from the right when mirrored, and a hidden picture takes no cell.
+    readonly property bool dil_rtl: label.LayoutMirroring.enabled
+    readonly property real dil_gridH: label.stacked ? label.iconH + label.gap + label.textH
+                                                    : Math.max(label.iconH, label.textH)
+    readonly property real dil_gridY: (label.height - label.dil_gridH) * 0.5
+    readonly property real dil_picX: label.stacked ? (label.dil_drawnW - label.iconW) * 0.5
+                                   : label.dil_rtl ? label.dil_drawnW - label.iconW : 0
+    readonly property real dil_picY: label.stacked ? 0 : (label.dil_gridH - label.iconH) * 0.5
+    readonly property real dil_textX: label.stacked ? (label.dil_drawnW - label.dil_drawnTextW) * 0.5
+                                    : label.dil_rtl ? 0 : label.iconW + label.gap
+    readonly property real dil_textY: label.stacked ? label.iconH + label.gap
+                                                    : (label.dil_gridH - label.textH) * 0.5
+
+    // Hugs what it holds on both axes: inside a Row or a layout an Item would
+    // otherwise take the height it is offered, which is the box it is meant to
+    // be measuring.
+    width: content
+    height: content
+
+    implicitWidth:  label.stacked ? Math.max(label.iconW, label.textW)
+                                  : label.iconW + label.gap + label.textW
+    implicitHeight: label.stacked ? label.iconH + label.gap + label.textH
+                                  : Math.max(label.iconH, label.textH)
+
+    // The two sit in a Grid centred in the box: one column when the label is
+    // under the picture, two beside each other. The Grid measures itself; the
+    // sizes above are worked out rather than read back from it, so asking the
+    // label how big it wants to be costs no layout pass of its own.
+    Grid {
+        id: lineRow
+        // In the middle, or at the leading edge (see startAligned); worked out
+        // from the sizes above rather than read back from the Grid.
+        x: !label.startAligned ? (label.width - label.dil_drawnW) * 0.5
+         : label.mirrored ? label.width - label.dil_drawnW : 0
+        anchors.verticalCenter: parent.verticalCenter
+        columns: label.stacked ? 1 : 2
+        spacing: label.gap
+        horizontalItemAlignment: Grid.AlignHCenter
+        verticalItemAlignment: Grid.AlignVCenter
+
+        // A glyph takes this box's room too: it is drawn over it (below).
+        Image {
+            id: pic
+            visible: label.showIcon
+            source: label.iconSource
+            width: label.iconSize
+            height: label.iconHeight
+            fillMode: Image.PreserveAspectFit
+            tint: label.iconColor
+        }
+        Text {
+            id: body
+            visible: label.showText
+            // No wider than the room the control has for text: past it the
+            // text is cut with an ellipsis, as IconLabel elides it.
+            maxWidth: label.dil_textCap > 0 ? label.dil_textCap : 1000000
+            elide: Text.ElideRight
+            // A mnemonic label: `&` marks a mnemonic and is not
+            // shown ("&Open" is "Open"), every `&&` is a plain `&`, and only
+            // the first mark is taken ("A&B&C" is "AB&C"). dil_mnemonic.h,
+            // as the underline measures it: the first-match replace took the
+            // `&&` of "Save && &Quit" as the mark and drew "Save & &Quit".
+            text: label.dil_mnShown(label.text)
+            color: label.color
+            font.pixelSize: label.fontSize
+            font.family: label.fontFamily
+            font.weight: label.fontWeight
+            font.italic: label.fontItalic
+            font.underline: label.fontUnderline
+            font.strikeout: label.fontStrikeout
+            font.capitalization: label.fontCapitalization
+            font.letterSpacing: label.fontLetterSpacing
+        }
+    }
+
+    // The glyph, where the Grid puts the picture's box (dil_picX). Made only for a label
+    // that has one: every other label pays nothing for it.
+    if label.iconGlyph != "" {
+        Text {
+            visible: label.dil_glyphShown
+            x: lineRow.x + label.dil_picX
+            y: label.dil_gridY + label.dil_picY
+            width: label.iconSize
+            height: label.iconHeight
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+            text: label.iconGlyph
+            font.family: label.iconFamily
+            font.pixelSize: Math.min(label.iconSize, label.iconHeight)
+            color: label.iconColor.a > 0 ? label.iconColor : label.color
+        }
+    }
+
+    // The underline under the mnemonic: under the marked character of the
+    // text, where the Grid puts the text (dil_textX).
+    // Made for a label that has a mnemonic (so measured already when Alt goes
+    // down: made then, the measures were a frame late); shown while asked.
+    if label.dil_mnLetter(label.text) != "" {
+        Item {
+            x: lineRow.x + label.dil_textX
+            y: label.dil_gridY + label.dil_textY
+            width: 1
+            height: 1
+            // Measured in the label's whole font -- its case, spacing and
+            // slant too, which moved the underline off its letter (review
+            // 2026-11-22b) -- the text before the mark, and that with the
+            // letter: the letter's own width is the difference, so it is
+            // cased as it is inside its word and kerned against what is
+            // before it.
+            TextMetrics {
+                id: mnPre
+                text: label.dil_mnBefore(label.text)
+                font.pixelSize: label.fontSize
+                font.family: label.fontFamily
+                font.weight: label.fontWeight
+                font.italic: label.fontItalic
+                font.capitalization: label.fontCapitalization
+                font.letterSpacing: label.fontLetterSpacing
+            }
+            TextMetrics {
+                id: mnChar
+                text: label.dil_mnBefore(label.text) + label.dil_mnLetter(label.text)
+                font.pixelSize: label.fontSize
+                font.family: label.fontFamily
+                font.weight: label.fontWeight
+                font.italic: label.fontItalic
+                font.capitalization: label.fontCapitalization
+                font.letterSpacing: label.fontLetterSpacing
+            }
+            // The ellipsis a cut label ends in: a letter under or past it is
+            // not shown, and neither is its underline.
+            TextMetrics {
+                id: mnDots
+                text: "…"
+                font.pixelSize: label.fontSize
+                font.family: label.fontFamily
+                font.weight: label.fontWeight
+                font.italic: label.fontItalic
+            }
+            FontMetrics {
+                id: mnFont
+                font.pixelSize: label.fontSize
+                font.family: label.fontFamily
+            }
+            Rectangle {
+                visible: label.showMnemonic && label.showText
+                         && (label.dil_drawnTextW >= body.implicitWidth - 0.5
+                             || mnChar.advanceWidth <= label.dil_drawnTextW - mnDots.advanceWidth)
+                x: mnPre.advanceWidth
+                y: Math.round(mnFont.ascent) + 1
+                // Less the spacing after the letter, which is not the letter.
+                width: Math.max(1, mnChar.advanceWidth - mnPre.advanceWidth - label.fontLetterSpacing)
+                height: 1
+                color: label.color
+            }
+        }
+    }
+}

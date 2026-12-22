@@ -1,0 +1,63 @@
+# The suites that need a real activity -- JNI, the dex, EGL, the phone's fonts and folders
+# -- as an APK of their own: tests/rdil-test-device.ps1 -Apk tests/android-device.
+[package]
+name = "rdil-test-android-device"
+description = "rdil's on-device suites: the Android host's JNI, files, fonts, EGL; the proof suites on the phone"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+build = "build.rs"
+
+[lib]
+path = "lib.rs"
+
+[[example]]
+name = "main"
+path = "android.rs"
+crate-type = ["cdylib"]
+required-features = ["android"]
+
+[features]
+# the `main` example, built by build.ps1 only; R14g's work suite needs the APK's
+# DilWork/DilWorkService and the JNI_OnLoad they call (BACKGROUND_WORK)
+android = ["background_work"]
+background_work = ["rdil/background_work"]
+
+[dependencies]
+rdil = { path = "../../crates/rdil", optional = true }
+
+[target.'cfg(target_os = "android")'.dev-dependencies]
+rdil = { path = "../../crates/rdil", features = ["system_toast", "image_heic", "audio_opensl"] }
+rdil-image = { path = "../../crates/rdil-image", features = ["image-heic"] }
+rdil-ui = { path = "../../crates/rdil-ui" }
+rdil-core = { path = "../../crates/rdil-core" }
+rdil-render = { path = "../../crates/rdil-render" }
+rdil-sys = { path = "../../crates/rdil-sys" }
+rdil-text = { path = "../../crates/rdil-text" }
+rdil-test = { path = "../../crates/rdil-test", features = ["screen", "grab"] }
+rdil-test-proof = { path = "../proof" }
+rdil-net = { path = "../../crates/rdil-net" }
+# R14b: rdil-sql on the phone's own SQLite (SQLITE system), and the qry-sqlite-system suites
+rdil-sql = { path = "../../crates/rdil-sql", features = ["system"] }
+rdil-test-qry-sqlite-system = { path = "../qry-sqlite-system" }
+# R14c: PDFium, its libpdfium.so shipped beside libmain.so
+rdil-pdfium = { path = "../../crates/rdil-pdfium" }
+# R14d: crypto and secret
+rdil-crypto = { path = "../../crates/rdil-crypto" }
+rdil-secret = { path = "../../crates/rdil-secret" }
+# R14g: background work (JobScheduler, the JobService running a task by name)
+rdil-work = { path = "../../crates/rdil-work" }
+# R14i: audio (AAudio), silent streams only
+rdil-audio = { path = "../../crates/rdil-audio" }
+# R14i: the media library (MediaStore through DilMedia), no permission asked
+rdil-media = { path = "../../crates/rdil-media" }
+# Bluetooth (DilBluetooth), the BtPhone cases against the user's an app
+rdil-bt = { path = "../../crates/rdil-bt" }
+
+[build-dependencies]
+rdilc = { path = "../../rdilc" }
+
+[lints]
+workspace = true

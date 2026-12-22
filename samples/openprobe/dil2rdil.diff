@@ -1,0 +1,231 @@
+--- converted/AndroidManifest.xml
++++ /dev/null
+@@ -1,46 +0,0 @@
+-<?xml version="1.0" encoding="utf-8"?>
+-<!--
+-  The app's manifest, and the app's own business: build.ps1 takes the package,
+-  the label and the permissions from this file. DIL never reads it.
+-
+-  android.app.lib_name must stay "main": that is the library dil_android_app()
+-  builds, and NativeActivity loads it by that name.
+--->
+-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+-    package="com.example.dil.openprobe">
+-
+-    <!-- GLES 3.0 is what DIL's renderer (dil/render/dil_gl.cpp) draws with. -->
+-    <uses-feature android:glEsVersion="0x00030000" android:required="true" />
+-
+-    <!-- dil::net needs this; an app that makes no request can delete it. -->
+-    <uses-permission android:name="android.permission.INTERNET" />
+-
+-    <!-- And this one is dil::net::status(): without it the platform will not
+-         say what the network is, and status() answers "unknown" rather than
+-         something untrue. An app that never asks can delete it. -->
+-    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+-
+-    <!-- hasCode=false  => no classes.dex in the APK at all.
+-         NativeActivity lives in the framework, so we ship zero Java. -->
+-    <application
+-        android:label="OpenProbe"
+-        android:hasCode="false"
+-        android:extractNativeLibs="true"
+-        android:allowBackup="false">
+-
+-        <activity
+-            android:name="android.app.NativeActivity"
+-            android:exported="true"
+-            android:theme="@android:style/Theme.NoTitleBar.Fullscreen"
+-            android:configChanges="orientation|keyboardHidden|screenSize|screenLayout|density|uiMode|fontScale">
+-
+-            <!-- loads lib/<abi>/libmain.so, calls ANativeActivity_onCreate -->
+-            <meta-data android:name="android.app.lib_name" android:value="main" />
+-
+-            <intent-filter>
+-                <action android:name="android.intent.action.MAIN" />
+-                <category android:name="android.intent.category.LAUNCHER" />
+-            </intent-filter>
+-        </activity>
+-    </application>
+-</manifest>
+--- converted/Cargo.toml
++++ hand/Cargo.toml
+@@ -1,41 +1,30 @@
+-# openprobe: converted from DIL by dil2rdil (D77). See dil2rdil-report.md for
+-# what was not translated.
+-#
+-#     build.ps1 -Project <this folder>          # Windows
+-#     build.ps1 -Project <this folder> -Platform android
++# openprobe -- DIL's samples/openprobe, on rdil (made by tools/r9/new_sample.py).
+ [package]
+ name = "openprobe"
+-version = "1.0.0"
+-edition = "2024"
+-publish = false
+-
+-# its own workspace: rdil's crates are reached through rdil-install's patches (D76)
+-[workspace]
++version.workspace = true
++edition.workspace = true
++license.workspace = true
++publish.workspace = true
++rust-version.workspace = true
+ 
+ [[bin]]
+ name = "openprobe"
+ path = "main.rs"
+ 
+-# the same app on Android: libmain.so (build.ps1 builds it)
+-[[example]]
+-name = "main"
+-path = "android.rs"
+-crate-type = ["cdylib"]
+-required-features = ["android"]
+-
+ [features]
+-default = []
+-android = []
++hybrid_crt = ["rdil/hybrid_crt"]
++# ACCESSIBILITY: Accessible.* kept and the UI Automation bridge built in
++accessibility = ["rdil/accessibility"]
++opengl_fallback = ["rdil/opengl_fallback"]
+ 
+ [dependencies]
+-rdil = "1"
+-rdil-ui = "1"
+-rdil-core = "1"
+-rdil-render = "1"
++rdil = { path = "../../crates/rdil" }
++rdil-ui = { path = "../../crates/rdil-ui" }
++rdil-core = { path = "../../crates/rdil-core" }
++rdil-render = { path = "../../crates/rdil-render" }
+ 
+ [build-dependencies]
+-rdilc = "1"
++rdilc = { path = "../../rdilc" }
+ 
+-[package.metadata.rdil]
+-version_name = "1.0"
+-version_code = 1
++[lints]
++workspace = true
+--- converted/IosManifest.json
++++ /dev/null
+@@ -1,17 +0,0 @@
+-{
+-  "name": "OpenProbe",
+-  "id": "org.dil.openprobe",
+-  "bundle_id": "org.dil.openprobe",
+-  "description": "OpenProbe",
+-  "category": "public.app-category.utilities",
+-  "copyright": "© OpenProbe",
+-  "devices": "both",
+-  "file_associations": [
+-    {
+-      "extension": ".dilnote",
+-      "name": "DIL note",
+-      "mime": "application/x-dilnote",
+-      "role": "Viewer"
+-    }
+-  ]
+-}
+--- converted/android.rs
++++ /dev/null
+@@ -1,3 +0,0 @@
+-// The app as Android loads it: the same main.rs, whose main() runs on the activity's
+-// frame thread (dil_host_app.rs exports ANativeActivity_onCreate, which calls it).
+-include!("main.rs");
+--- converted/build.rs
++++ hand/build.rs
+@@ -1,14 +1,9 @@
+ // The app's .dil files compiled into OUT_DIR (with every control they reach), and its
+-// identity on each platform from its manifests (DIL's dil_app(); dil2rdil wrote this from
+-// CMakeLists.txt).
++// Windows identity from WindowsManifest.json (DIL's dil_app()).
+ fn main() {
+     println!("cargo:rerun-if-changed=build.rs");
+-    rdilc::build::app(
+-        &["openprobe.dil"],
+-        &rdilc::build::Options::default(),
+-    );
++    rdilc::build::app(&["openprobe.dil"], &rdilc::build::Options { ..Default::default() });
+     rdilc::build::windows_app();
+-    rdilc::build::android_app();
+     rdilc::build::linux_app();
+     rdilc::build::macos_app();
+ }
+--- converted/cxx.rs
++++ /dev/null
+@@ -1,10 +0,0 @@
+-//! The C++ namespace `cxx` of openprobe, converted by dil2rdil (D77): what it could not
+-//! translate is `rdil::todo_cxx!` with the C++ above it, and dil2rdil-report.md lists it.
+-
+-#![allow(dead_code, unused_imports, unused_parens, unused_assignments, non_snake_case, non_upper_case_globals, clippy::all)]
+-
+-/// C++: `on_open` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn on_open(mut path: &str) {
+-    rdil_core::log::info("openprobe", &format!("asked to open {}", path));
+-}
+--- converted/dil2rdil-report.md
++++ /dev/null
+@@ -1,32 +0,0 @@
+-# dil2rdil report: ../dil/samples/openprobe
+-
+-Converted to `build\dil2rdil\openprobe`.
+-
+-| | count |
+-|---|---|
+-| native bodies translated whole | 0 of 0 |
+-| C++ items translated whole | 1 |
+-| C++ items translated in part | 1 |
+-| C++ items left out | 0 |
+-| statements left as `rdil::todo_cxx!` | 1 |
+-
+-`rdil::todo_cxx!` compiles in a debug build (and panics if reached) and refuses a release
+-build: each one is a place to write the Rust by hand. The C++ it stands for is in a
+-comment above it.
+-
+-## C++ translated in part
+-
+-- `dil_main`
+-  - main.cpp:22: `::on_open` used as a value
+-
+-## C++ translated whole
+-
+-- `on_open`
+-
+-## Copied as they are
+-
+-- WindowsManifest.json
+-- AndroidManifest.xml
+-- LinuxManifest.json
+-- MacManifest.json
+-- IosManifest.json
+--- converted/main.rs
++++ hand/main.rs
+@@ -1,18 +1,17 @@
+-// openprobe: the app's entry (DIL's main.cpp, converted by dil2rdil).
+-//
+-// dil_start() brings the platform up and calls the closure, as DIL's host calls
+-// dil_main(); run() builds the screen and does not return until the app is closed.
++// DIL's samples/openprobe/main.cpp: a file handed to the app -- a double-click in
++// Explorer, "Open with", a second launch with a path -- reaches the hook on the frame
++// thread. Here it is only logged; an app's opens the book.
+ 
+ include!(concat!(env!("OUT_DIR"), "/dil_app.rs"));
+ include!(concat!(env!("OUT_DIR"), "/dil_host_app.rs"));
+ 
+-mod cxx;
++fn on_open(_cx: &mut rdil_ui::Cx, path: &str) {
++    rdil_core::log::info("openprobe", &format!("asked to open {path}"));
++}
+ 
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+ fn main() -> std::process::ExitCode {
+     dil_start(|app| {
+-        // C++:     dil::platform::set_open_file_hook(&on_open);
+-        rdil::todo_cxx!("main.cpp:22: `::on_open` used as a value");
++        app.with_cx(|cx| rdil_ui::screen::platform::set_open_file_hook(cx, Some(on_open)));
+         app.run::<openprobe::OpenProbe>()
+     })
+ }

@@ -1,0 +1,1552 @@
+--- converted/calc.rs
++++ hand/calc.rs
+@@ -49,11 +49,9 @@
+     return (crate::calc::is_digit_tok(t) || (t == ".")) || (t == "E");
+ }
+ 
+-/// C++: `calc::is_func_tok` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn is_func_tok(mut t: &str) -> bool {
+-    // C++: inline bool is_func_tok(const std::string& t) { return t.size() > 1 && t.back() == '('; }
+-    rdil::todo_cxx!("calc_engine.h:49: std::string::back");
++/// C++: `calc::is_func_tok` (finished by hand)
++pub fn is_func_tok(t: &str) -> bool {
++    t.len() > 1 && t.ends_with('(')
+ }
+ 
+ /// C++: `calc::is_postfix_tok` (dil2rdil)
+@@ -86,30 +84,343 @@
+     return ((crate::calc::is_num_tok(t) || (t == "(")) || crate::calc::is_func_tok(t)) || crate::calc::is_const_tok(t);
+ }
+ 
+-/// C++: `calc::evaluate` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn evaluate(toks: &Vec<String>, mut degrees: bool, mut ans: f64) -> crate::calc::Result {
++/// C++: `calc::Parser` (finished by hand: it holds the tokens by reference, which dil2rdil
++/// leaves to a person)
++struct Parser<'a> {
++    t: &'a [String],
++    i: usize,
++    deg: bool,
++    ans: f64,
++    err: Err,
++}
++
++unsafe extern "C" {
++    /// C's tgamma (libm): what the C++ calls, for the same digits
++    fn tgamma(x: f64) -> f64;
++}
++
++impl Parser<'_> {
++    fn at_end(&self) -> bool {
++        self.i >= self.t.len()
++    }
++
++    fn peek(&self) -> &str {
++        self.t.get(self.i).map_or("", String::as_str)
++    }
++
++    fn fail(&mut self, e: Err) {
++        if self.err == Err::None {
++            self.err = e;
++        }
++    }
++
++    // expr := term (('+'|'-') term)*
++    fn expr(&mut self) -> f64 {
++        let mut v = self.term();
++        while !self.at_end() && self.err == Err::None && (self.peek() == "+" || self.peek() == "-") {
++            let plus = self.peek() == "+";
++            self.i += 1;
++            let r = self.term();
++            v = if plus { v + r } else { v - r };
++        }
++        v
++    }
++
++    // term := unary (('*'|'/'|implicit) unary)*
++    fn term(&mut self) -> f64 {
++        let mut v = self.unary();
++        while !self.at_end() && self.err == Err::None {
++            let p = self.peek().to_string();
++            if p == "*" || p == "/" {
++                let mul = p == "*";
++                self.i += 1;
++                let r = self.unary();
++                if !mul && r == 0.0 {
++                    self.fail(Err::DivZero);
++                    return 0.0;
++                }
++                v = if mul { v * r } else { v / r };
++            } else if starts_value(&p) && self.i > 0 && ends_value(&self.t[self.i - 1]) {
++                v *= self.unary();
++            } else {
++                break;
++            }
++        }
++        v
++    }
++
++    // unary := ('-'|'+') unary | power
++    fn unary(&mut self) -> f64 {
++        if self.peek() == "-" {
++            self.i += 1;
++            return -self.unary();
++        }
++        if self.peek() == "+" {
++            self.i += 1;
++            return self.unary();
++        }
++        self.power()
++    }
++
++    // power := postfix ('^' unary)?  -- right associative, binds tighter than unary minus
++    // on its left: -2^2 = -4, as a scientific calculator does.
++    fn power(&mut self) -> f64 {
++        let b = self.postfix();
++        if self.peek() == "^" {
++            self.i += 1;
++            let x = self.unary();
++            let r = b.powf(x);
++            if r.is_nan() {
++                self.fail(Err::Domain);
++            }
++            return r;
++        }
++        b
++    }
++
++    fn factorial(x: f64, e: &mut Err) -> f64 {
++        if x < 0.0 && x == x.floor() {
++            *e = Err::Domain;
++            return 0.0;
++        }
++        if x > 170.5 {
++            *e = Err::Overflow;
++            return 0.0;
++        }
++        if x == x.floor() {
++            let mut f = 1.0;
++            for k in 2..=(x as i32) {
++                f *= k as f64;
++            }
++            return f;
++        }
++        // SAFETY: a plain libm call.
++        unsafe { tgamma(x + 1.0) }
++    }
++
++    fn postfix(&mut self) -> f64 {
++        let mut v = self.primary();
++        while !self.at_end() && self.err == Err::None {
++            match self.peek() {
++                "%" => v /= 100.0,
++                "sq" => v = v * v,
++                "cube" => v = v * v * v,
++                "inv" => {
++                    if v == 0.0 {
++                        self.fail(Err::DivZero);
++                        return 0.0;
++                    }
++                    v = 1.0 / v;
++                }
++                "!" => {
++                    let mut e = Err::None;
++                    v = Self::factorial(v, &mut e);
++                    if e != Err::None {
++                        self.fail(e);
++                    }
++                }
++                _ => break,
++            }
++            self.i += 1;
++        }
++        v
++    }
++
++    fn number(&mut self) -> f64 {
++        let mut s = String::new();
++        while !self.at_end() && is_num_tok(self.peek()) {
++            if self.peek() == "E" {
++                s.push('e');
++                self.i += 1;
++                // The exponent's own sign belongs to it: 1E-5.
++                if self.peek() == "-" || self.peek() == "+" {
++                    s.push_str(self.peek());
++                    self.i += 1;
++                }
++                continue;
++            }
++            s.push_str(self.peek());
++            self.i += 1;
++        }
++        if s == "." || s.is_empty() {
++            self.fail(Err::Syntax);
++            return 0.0;
++        }
++        if s.ends_with(['e', '-', '+']) {
++            s.push('0');
++        }
++        strtod(&s)
++    }
++
++    fn to_rad(&self, x: f64) -> f64 {
++        if self.deg { x * (KPI / 180.0) } else { x }
++    }
++
++    fn from_rad(&self, x: f64) -> f64 {
++        if self.deg { x * (180.0 / KPI) } else { x }
++    }
++
++    // Degrees land on the exact values where a person expects them: sin 180 is 0, cos 90
++    // is 0, tan 45 is 1, and tan 90 has none.
++    fn trig(&mut self, f: &str, x: f64) -> f64 {
++        if self.deg && (f == "sin(" || f == "cos(" || f == "tan(") {
++            let mut a = x % 360.0;
++            if a < 0.0 {
++                a += 360.0;
++            }
++            if f == "tan(" {
++                if a % 180.0 == 90.0 {
++                    self.fail(Err::Domain);
++                    return 0.0;
++                }
++                if a % 180.0 == 0.0 {
++                    return 0.0;
++                }
++                if a == 45.0 || a == 225.0 {
++                    return 1.0;
++                }
++                if a == 135.0 || a == 315.0 {
++                    return -1.0;
++                }
++            }
++            let s = if f == "sin(" { a } else { a + 90.0 }; // cos is sin a quarter on
++            let m = s % 360.0;
++            if m == 0.0 || m == 180.0 {
++                return 0.0;
++            }
++            if m == 90.0 {
++                return 1.0;
++            }
++            if m == 270.0 {
++                return -1.0;
++            }
++            if m == 30.0 || m == 150.0 {
++                return 0.5;
++            }
++            if m == 210.0 || m == 330.0 {
++                return -0.5;
++            }
++        }
++        // pi in radians is not quite pi: sin pi comes out 1.2e-16, which is 0.
++        if f == "sin(" || f == "cos(" {
++            let v = if f == "sin(" { self.to_rad(x).sin() } else { self.to_rad(x).cos() };
++            return if v.abs() < 1e-14 { 0.0 } else { v };
++        }
++        if f == "tan(" {
++            let c = self.to_rad(x).cos();
++            if c.abs() < 1e-15 {
++                self.fail(Err::Domain);
++                return 0.0;
++            }
++            return self.to_rad(x).tan();
++        }
++        if (x < -1.0 || x > 1.0) && f != "atan(" {
++            self.fail(Err::Domain);
++            return 0.0;
++        }
++        match f {
++            "asin(" => self.from_rad(x.asin()),
++            "acos(" => self.from_rad(x.acos()),
++            _ => self.from_rad(x.atan()),
++        }
++    }
++
++    fn apply(&mut self, f: &str, x: f64) -> f64 {
++        match f {
++            "sin(" | "cos(" | "tan(" | "asin(" | "acos(" | "atan(" => self.trig(f, x),
++            "ln(" | "log(" | "log2(" => {
++                if x <= 0.0 {
++                    self.fail(Err::Domain);
++                    return 0.0;
++                }
++                match f {
++                    "ln(" => x.ln(),
++                    "log(" => x.log10(),
++                    _ => x.log2(),
++                }
++            }
++            "sqrt(" => {
++                if x < 0.0 {
++                    self.fail(Err::Domain);
++                    return 0.0;
++                }
++                x.sqrt()
++            }
++            "cbrt(" => x.cbrt(),
++            "abs(" => x.abs(),
++            "exp(" => x.exp(),
++            "pow10(" => 10f64.powf(x),
++            "pow2(" => 2f64.powf(x),
++            // "(" alone: grouping.
++            _ => x,
++        }
++    }
++
++    fn primary(&mut self) -> f64 {
++        if self.at_end() {
++            self.fail(Err::Syntax);
++            return 0.0;
++        }
++        let p = self.peek().to_string();
++        if is_num_tok(&p) {
++            return self.number();
++        }
++        match p.as_str() {
++            "pi" => {
++                self.i += 1;
++                return KPI;
++            }
++            "e" => {
++                self.i += 1;
++                return KE;
++            }
++            "Ans" => {
++                self.i += 1;
++                return self.ans;
++            }
++            _ => {}
++        }
++        if p == "(" || is_func_tok(&p) {
++            self.i += 1;
++            let x = self.expr();
++            if self.peek() == ")" {
++                self.i += 1;
++            } else if !self.at_end() {
++                self.fail(Err::Syntax);
++            }
++            // An open parenthesis at the very end closes itself.
++            return self.apply(&p, x);
++        }
++        self.fail(Err::Syntax);
++        0.0
++    }
++}
++
++/// C's strtod over what a number token makes (the whole text is a number here).
++fn strtod(s: &str) -> f64 {
++    s.trim().parse::<f64>().unwrap_or(0.0)
++}
++
++/// C++: `calc::evaluate` (finished by hand)
++pub fn evaluate(toks: &Vec<String>, degrees: bool, ans: f64) -> crate::calc::Result {
+     let mut r = crate::calc::Result::default();
+     if toks.is_empty() {
+-        return r.clone();
+-    }
+-    // C++:     Parser p(toks, degrees, ans);
+-    rdil::todo_cxx!("calc_engine.h:408: a /* calc::Parser */ () made");
+-    // C++:     r.value = p.expr();
+-    rdil::todo_cxx!("calc_engine.h:409: the variable `calc::evaluate::p`");
+-    // C++:     if (p.err == Err::None && !p.at_end())
+-    // C++:         p.fail(Err::Syntax);
+-    rdil::todo_cxx!("calc_engine.h:410: the variable `calc::evaluate::p`");
+-    // C++:     r.err = p.err;
+-    rdil::todo_cxx!("calc_engine.h:412: the variable `calc::evaluate::p`");
+-    if r.err.clone() == crate::calc::Err::None {
++        return r;
++    }
++    let mut p = Parser { t: toks, i: 0, deg: degrees, ans, err: Err::None };
++    r.value = p.expr();
++    if p.err == Err::None && !p.at_end() {
++        p.fail(Err::Syntax);
++    }
++    r.err = p.err;
++    if r.err == Err::None {
+         if r.value.is_nan() {
+-            r.err = crate::calc::Err::Domain;
++            r.err = Err::Domain;
+         } else if r.value.is_infinite() {
+-            r.err = crate::calc::Err::Overflow;
+-        }
+-    }
+-    return r.clone();
++            r.err = Err::Overflow;
++        }
++    }
++    r
+ }
+ 
+ /// C++: `calc::preview` (dil2rdil)
+@@ -121,20 +432,16 @@
+     return crate::calc::evaluate(&toks, degrees, ans);
+ }
+ 
+-/// C++: `calc::has_operation` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
++/// C++: `calc::has_operation` (finished by hand): whether the expression is more than a
++/// number on its own, so a preview line would say something the main line does not.
+ pub fn has_operation(toks: &Vec<String>) -> bool {
+-    // C++:     for (size_t k = 0; k < toks.size(); ++k)
+-    // C++:     {
+-    // C++:         const std::string& t = toks[k];
+-    // C++:         if (is_num_tok(t))
+-    // C++:             continue;
+-    // C++:         if (t == "-" && k == 0)
+-    // C++:             continue;
+-    // C++:         return true;
+-    // C++:     }
+-    rdil::todo_cxx!("calc_engine.h:436: continue in a for (its step would be skipped)");
+-    return false;
++    for (k, t) in toks.iter().enumerate() {
++        if is_num_tok(t) || (t == "-" && k == 0) {
++            continue;
++        }
++        return true;
++    }
++    false
+ }
+ 
+ /// C++: `calc::Separators` (dil2rdil)
+@@ -154,99 +461,111 @@
+     }
+ }
+ 
+-/// C++: `calc::separators` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
++/// C++: `calc::separators` (finished by hand): the active language's separators, read off
++/// the locale's own writing of 1000.5 so they follow whatever rdil_text::i18n has active.
+ pub fn separators() -> crate::calc::Separators {
+     let mut s = crate::calc::Separators::default();
+-    let mut w: String = rdil_text::i18n::format_number(1000.5, 1);
+-    // C++:     const size_t d = w.rfind('5');
+-    rdil::todo_cxx!("calc_engine.h:462: std::string::rfind");
+-    // C++:     if (w.size() < 6 || w[0] != '1' || d == std::string::npos)
+-    // C++:         return s;                                                // native digits: keep the ASCII forms
+-    rdil::todo_cxx!("calc_engine.h:463: the variable `calc::separators::d`");
+-    // C++:     const size_t z = w.find("000");
+-    rdil::todo_cxx!("calc_engine.h:465: std::string::find");
+-    // C++:     if (z == std::string::npos || z + 3 > d)
+-    // C++:         return s;
+-    rdil::todo_cxx!("calc_engine.h:466: the variable `calc::separators::z`");
+-    // C++:     s.group   = w.substr(1, z - 1);
+-    rdil::todo_cxx!("calc_engine.h:468: the variable `calc::separators::z`");
+-    // C++:     s.decimal = w.substr(z + 3, d - (z + 3));
+-    rdil::todo_cxx!("calc_engine.h:469: the variable `calc::separators::z`");
+-    if ((s.group.clone().as_str() == "\u{a0}") || (s.group.clone().as_str() == "\u{202f}")) || (s.group.clone().as_str() == " ") {
++    let w = rdil_text::i18n::format_number(1000.5, 1); // "1,000.5", "1.000,5", "1 000,5"
++    let Some(d) = w.rfind('5') else { return s };
++    if w.len() < 6 || !w.starts_with('1') {
++        return s; // native digits: keep the ASCII forms
++    }
++    let Some(z) = w.find("000") else { return s };
++    if z + 3 > d {
++        return s;
++    }
++    s.group = w[1..z].to_string();
++    s.decimal = w[z + 3..d].to_string();
++    // A no-break or narrow no-break space draws as a plain one: the display face need not
++    // have either.
++    if s.group == "\u{a0}" || s.group == "\u{202f}" || s.group == "\u{2009}" {
+         s.group = " ".to_string();
+     }
+     if s.decimal.is_empty() {
+         s.decimal = ".".to_string();
+     }
+-    return s.clone();
+-}
+-
+-/// C++: `calc::tokens_of` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
++    s
++}
++
++/// C's `%.{prec}e`: the mantissa Rust rounds the same way, the exponent written as C does
++/// (a sign and at least two digits).
++pub fn c_fmt_e(v: f64, prec: usize) -> String {
++    let s = format!("{v:.prec$e}");
++    let (man, ex) = s.split_once('e').unwrap_or((&s, "0"));
++    let e: i32 = ex.parse().unwrap_or(0);
++    format!("{man}e{}{:02}", if e < 0 { '-' } else { '+' }, e.abs())
++}
++
++/// C's `%.{prec}g`: %e or %f by the exponent, trailing zeros taken off.
++pub fn c_fmt_g(v: f64, prec: usize) -> String {
++    if !v.is_finite() {
++        return if v.is_nan() { "nan".into() } else if v > 0.0 { "inf".into() } else { "-inf".into() };
++    }
++    let p = prec.max(1);
++    // the exponent %e would write at this precision (after its rounding)
++    let x: i32 = format!("{v:.*e}", p - 1).split_once('e').map_or(0, |(_, e)| e.parse().unwrap_or(0));
++    let trim = |s: String| -> String {
++        if !s.contains('.') {
++            return s;
++        }
++        let t = s.trim_end_matches('0');
++        t.trim_end_matches('.').to_string()
++    };
++    if x < -4 || x >= p as i32 {
++        let e = c_fmt_e(v, p - 1);
++        let (man, ex) = e.split_once('e').unwrap_or((&e, ""));
++        format!("{}e{ex}", trim(man.to_string()))
++    } else {
++        trim(format!("{v:.*}", (p as i32 - 1 - x) as usize))
++    }
++}
++
++/// C++: `calc::tokens_of` (finished by hand): a result as tokens: up to 12 significant
++/// digits, the float noise of 0.1 + 0.2 rounded away, and E notation for the very large and
++/// very small.
+ pub fn tokens_of(mut v: f64) -> Vec<String> {
+     let mut out: Vec<String> = Vec::new();
+-    if (v == 0.0) || (v.abs() < (1e-300)) {
++    if v == 0.0 || v.abs() < 1e-300 {
+         v = 0.0;
+     }
+-    let mut b: String = String::new();
+-    let mut a: f64 = v.abs();
+-    if (a != 0.0) && (((a >= 1e12) || (a < (1e-9)))) {
+-        // C++:         snprintf(b, sizeof b, "%.10e", v);
+-        rdil::todo_cxx!("calc_engine.h:490: the printf conversion %e (no Rust twin)");
+-        let mut s: String = b.clone();
+-        // C++:         const size_t ep = s.find('e');
+-        rdil::todo_cxx!("calc_engine.h:493: std::string::find");
+-        // C++:         std::string man = s.substr(0, ep);
+-        rdil::todo_cxx!("calc_engine.h:494: the variable `calc::tokens_of::ep`");
+-        // C++:         std::string ex  = s.substr(ep + 1);
+-        rdil::todo_cxx!("calc_engine.h:495: the variable `calc::tokens_of::ep`");
+-        // C++:         if (man.find('.') != std::string::npos)
+-        // C++:         {
+-        // C++:             while (!man.empty() && man.back() == '0')
+-        // C++:                 man.pop_back();
+-        // C++:             if (!man.empty() && man.back() == '.')
+-        // C++:                 man.pop_back();
+-        // C++:         }
+-        rdil::todo_cxx!("calc_engine.h:496: the variable `calc::tokens_of::man`");
+-        // C++:         int e = std::atoi(ex.c_str());
+-        rdil::todo_cxx!("calc_engine.h:503: the variable `calc::tokens_of::ex`");
+-        // C++:         for (char ch : man)
+-        // C++:             out.push_back(std::string(1, ch));
+-        rdil::todo_cxx!("calc_engine.h:504: the variable `calc::tokens_of::man`");
++    let a = v.abs();
++    if a != 0.0 && (a >= 1e12 || a < 1e-9) {
++        let s = c_fmt_e(v, 10);
++        // Trim the mantissa's trailing zeros: 1.5000000000e+15 -> 1.5e15.
++        let (man, ex) = s.split_once('e').unwrap_or((&s, "0"));
++        let mut man = man.to_string();
++        if man.contains('.') {
++            while man.ends_with('0') {
++                man.pop();
++            }
++            if man.ends_with('.') {
++                man.pop();
++            }
++        }
++        let e: i32 = ex.parse().unwrap_or(0);
++        out.extend(man.chars().map(|c| c.to_string()));
+         out.push("E".to_string());
+-        // C++:         const std::string es = std::to_string(e);
+-        rdil::todo_cxx!("calc_engine.h:507: the variable `calc::tokens_of::e`");
+-        // C++:         for (char ch : es)
+-        // C++:             out.push_back(std::string(1, ch));
+-        rdil::todo_cxx!("calc_engine.h:508: the variable `calc::tokens_of::es`");
+-        return out.clone();
+-    }
+-    // C++:     snprintf(b, sizeof b, "%.12g", v);
+-    rdil::todo_cxx!("calc_engine.h:512: the printf conversion %g (no Rust twin)");
+-    let mut s: String = b.clone();
+-    // C++:     if (s.find('e') != std::string::npos)        // %.12g chose E itself (1e-5 .. 1e-9)
+-    // C++:     {
+-    // C++:         // Twelve significant digits written out in full: 0.0000012345.
+-    // C++:         int places = 11 - (int)std::floor(std::log10(a));
+-    // C++:         if (places > 24)
+-    // C++:             places = 24;
+-    // C++:         snprintf(b, sizeof b, "%.*f", places, v);
+-    // C++:         s = b;
+-    // C++:         while (s.back() == '0')
+-    // C++:             s.pop_back();
+-    // C++:         if (s.back() == '.')
+-    // C++:             s.pop_back();
+-    // C++:     }
+-    rdil::todo_cxx!("calc_engine.h:514: std::string::find");
+-    if s.clone().as_str() == "-0" {
++        out.extend(e.to_string().chars().map(|c| c.to_string()));
++        return out;
++    }
++    let mut s = c_fmt_g(v, 12);
++    if s.contains('e') {
++        // %.12g chose E itself (1e-5 .. 1e-9): twelve significant digits written out in full,
++        // 0.0000012345.
++        let places = (11 - a.log10().floor() as i32).min(24);
++        s = format!("{v:.*}", places.max(0) as usize);
++        while s.ends_with('0') {
++            s.pop();
++        }
++        if s.ends_with('.') {
++            s.pop();
++        }
++    }
++    if s == "-0" {
+         s = "0".to_string();
+     }
+-    for ch in s.bytes() {
+-        // C++:         out.push_back(std::string(1, ch));
+-        rdil::todo_cxx!("calc_engine.h:530: std::string(...) with several arguments");
+-    }
+-    return out.clone();
++    out.extend(s.chars().map(|c| c.to_string()));
++    out
+ }
+ 
+ /// C++: `calc::glyph` (dil2rdil)
+@@ -327,51 +646,44 @@
+     return out.clone();
+ }
+ 
+-/// C++: `calc::suffixes` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
++/// C++: `calc::suffixes` (finished by hand): the digit-group separator that follows each
++/// token, or "": after an integer digit with a whole multiple of three integer digits still
++/// to come.
+ pub fn suffixes(toks: &Vec<String>) -> Vec<String> {
+-    let mut sep = crate::calc::separators();
+-    // C++:     std::vector<std::string> out(toks.size());
+-    rdil::todo_cxx!("calc_engine.h:575: a Vec<String> made");
+-    let mut k: usize = 0;
+-    while k < (((toks.len()) as u64) as usize) {
+-        if !crate::calc::is_digit_tok(&toks[k]) {
++    let sep = separators();
++    let mut out = vec![String::new(); toks.len()];
++    let mut k = 0;
++    while k < toks.len() {
++        if !is_digit_tok(&toks[k]) {
+             k += 1;
+             continue;
+         }
+-        if (k > 0) && ((((((toks[k.wrapping_sub(1)]).clone()).as_str()) == "E") || (((((((toks[k.wrapping_sub(1)]).clone()).as_str()) == "-") && (k > 1)) && ((((toks[k.wrapping_sub(2)]).clone()).as_str()) == "E"))))) {
+-            while (k < (((toks.len()) as u64) as usize)) && crate::calc::is_digit_tok(&toks[k]) {
++        // An exponent's digits are not grouped.
++        if k > 0 && (toks[k - 1] == "E" || (toks[k - 1] == "-" && k > 1 && toks[k - 2] == "E")) {
++            while k < toks.len() && is_digit_tok(&toks[k]) {
+                 k += 1;
+             }
+             continue;
+         }
+-        let mut end: usize = k;
+-        while (end < (((toks.len()) as u64) as usize)) && crate::calc::is_digit_tok(&toks[end]) {
++        let mut end = k;
++        while end < toks.len() && is_digit_tok(&toks[end]) {
+             end += 1;
+         }
+-        let mut n: usize = end.wrapping_sub(k);
+-        {
+-            let mut j: usize = k;
+-            while j.wrapping_add(1) < end {
+-                let mut left: usize = end.wrapping_sub(j).wrapping_sub(1);
+-                if (left % 3) == 0 {
+-                    // C++:                 out[j] = sep.group;
+-                    rdil::todo_cxx!("calc_engine.h:599: the variable `calc::suffixes::out`");
+-                }
+-                j += 1;
+-            }
+-        }
+-        { let _ = n; };
++        for j in k..end.saturating_sub(1) {
++            if (end - j - 1) % 3 == 0 {
++                out[j] = sep.group.clone();
++            }
++        }
+         k = end;
+-        if (k < (((toks.len()) as u64) as usize)) && ((((toks[k]).clone()).as_str()) == ".") {
++        // The fraction after a decimal point stays ungrouped.
++        if k < toks.len() && toks[k] == "." {
+             k += 1;
+-            while (k < (((toks.len()) as u64) as usize)) && crate::calc::is_digit_tok(&toks[k]) {
++            while k < toks.len() && is_digit_tok(&toks[k]) {
+                 k += 1;
+             }
+         }
+     }
+-    // C++:     return out;
+-    rdil::todo_cxx!("calc_engine.h:611: a Vec<String> made");
++    out
+ }
+ 
+ /// C++: `calc::pretty` (dil2rdil)
+@@ -435,38 +747,16 @@
+     return s.clone();
+ }
+ 
+-/// C++: `calc::split` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn split(mut s: &str) -> Vec<String> {
+-    let mut out: Vec<String> = Vec::new();
+-    let mut cur: String = String::new();
+-    for ch in s.bytes() {
+-        if ((ch) as i32) == ((' ') as i32) {
+-            if !cur.is_empty() {
+-                out.push(cur.clone());
+-            }
+-            cur.clear();
+-        } else {
+-            // C++:             cur += ch;
+-            rdil::todo_cxx!("calc_engine.h:668: i8 where &str is wanted");
+-        }
+-    }
+-    if !cur.is_empty() {
+-        out.push(cur.clone());
+-    }
+-    return out.clone();
+-}
+-
+-/// C++: `calc::is_fun` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn is_fun(mut v: f64) -> bool {
+-    // C++:     static const double fun[] = { 42.0, 1337.0, 8008.0, 31337.0, 7777777.0 };
+-    rdil::todo_cxx!("calc_engine.h:678: the static `fun` of the C++ type `const double[5]`");
+-    // C++:     for (double f : fun)
+-    // C++:         if (v == f)
+-    // C++:             return true;
+-    rdil::todo_cxx!("calc_engine.h:679: the variable `calc::is_fun::fun`");
+-    return (((v - crate::calc::KPI).abs()) < (1e-9)) || (((v - crate::calc::KE).abs()) < (1e-9));
++/// C++: `calc::split` (finished by hand): tokens from their text form (tokens never hold a
++/// space).
++pub fn split(s: &str) -> Vec<String> {
++    s.split(' ').filter(|t| !t.is_empty()).map(str::to_string).collect()
++}
++
++/// C++: `calc::is_fun` (finished by hand): the numbers that throw confetti.
++pub fn is_fun(v: f64) -> bool {
++    const FUN: [f64; 5] = [42.0, 1337.0, 8008.0, 31337.0, 7777777.0];
++    FUN.contains(&v) || (v - KPI).abs() < 1e-9 || (v - KE).abs() < 1e-9
+ }
+ 
+ /// C++: `calc::State` (dil2rdil)
+@@ -524,13 +814,9 @@
+     }
+ }
+ 
+-/// C++: `calc::raw_of` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn raw_of(mut v: f64) -> String {
+-    let mut b: String = String::new();
+-    // C++:     snprintf(b, sizeof b, "%.17g", v);
+-    rdil::todo_cxx!("calc_engine.h:711: the printf conversion %g (no Rust twin)");
+-    return b.clone();
++/// C++: `calc::raw_of` (finished by hand): %.17g, which reads back exactly.
++pub fn raw_of(v: f64) -> String {
++    c_fmt_g(v, 17)
+ }
+ 
+ /// C++: `calc::value_of` (dil2rdil)
+@@ -585,38 +871,59 @@
+     return n;
+ }
+ 
+-/// C++: `calc::append_all` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
++/// C++: `calc::append_all` (finished by hand)
+ pub fn append_all(t: &mut Vec<String>, more: &Vec<String>) {
+-    // C++: inline void append_all(Tokens& t, const Tokens& more) { t.insert(t.end(), more.begin(), more.end()); }
+-    rdil::todo_cxx!("calc_engine.h:755: std::vector::insert");
+-}
+-
+-/// C++: `calc::paste` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn paste(s: &mut crate::calc::State, mut text: &str) -> bool {
+-    let mut sep = crate::calc::separators();
++    t.extend(more.iter().cloned());
++}
++
++/// C++: `calc::paste` (finished by hand): text pasted in -- digits, either decimal mark,
++/// the operators in their ASCII and their display forms. Group separators and spaces are
++/// skipped; anything else ends the paste. Whether anything was taken.
++pub fn paste(s: &mut crate::calc::State, text: &str) -> bool {
++    let sep = separators();
+     let mut got: Vec<String> = Vec::new();
+-    let mut k: usize = 0;
+-    // C++:     auto at = [&](const char* u) { return text.compare(k, std::strlen(u), u) == 0; };
+-    rdil::todo_cxx!("calc_engine.h:765: a lambda where no callback is wanted");
+-    while k < (((text.len()) as u64) as usize) {
+-        let mut ch: i8 = (text.as_bytes()[k]) as i8;
+-        // C++:         if (ch >= '0' && ch <= '9')                 { got.push_back(std::string(1, ch)); ++k; }
+-        // C++:         else if (at(sep.decimal.c_str()))           { got.push_back("."); k += sep.decimal.size(); }
+-        // C++:         else if (ch == '.')                         { got.push_back("."); ++k; }
+-        // C++:         else if (sep.group != " " && at(sep.group.c_str())) k += sep.group.size();
+-        // C++:         else if (ch == ' ' || ch == '\t' || ch == '\n' || ch == '\r') ++k;
+-        // C++:         else if (ch == '+' || ch == '-' || ch == '*' || ch == '/' || ch == '^' || ch == '(' || ch == ')' || ch == '%' || ch == '!')
+-        // C++:                                                     { got.push_back(std::string(1, ch)); ++k; }
+-        // C++:         else if (ch == 'x' || ch == 'X')            { got.push_back("*"); ++k; }
+-        // C++:         else if (ch == 'e' || ch == 'E')            { got.push_back("E"); ++k; }
+-        // C++:         else if (at("\xC3\x97"))                    { got.push_back("*"); k += 2; }
+-        // C++:         else if (at("\xC3\xB7"))                    { got.push_back("/"); k += 2; }
+-        // C++:         else if (at("\xE2\x88\x92"))                { got.push_back("-"); k += 3; }
+-        // C++:         else if (at("\xCF\x80"))                    { got.push_back("pi"); k += 2; }
+-        // C++:         else break;
+-        rdil::todo_cxx!("calc_engine.h:769: operator() with 2 operands");
++    let mut k = 0;
++    let b = text.as_bytes();
++    let at = |k: usize, u: &str| text.get(k..).is_some_and(|r| r.starts_with(u)) && !u.is_empty();
++    while k < b.len() {
++        let ch = b[k];
++        if ch.is_ascii_digit() {
++            got.push((ch as char).to_string());
++            k += 1;
++        } else if at(k, &sep.decimal) {
++            got.push(".".into());
++            k += sep.decimal.len();
++        } else if ch == b'.' {
++            got.push(".".into());
++            k += 1;
++        } else if sep.group != " " && at(k, &sep.group) {
++            k += sep.group.len();
++        } else if matches!(ch, b' ' | b'\t' | b'\n' | b'\r') {
++            k += 1;
++        } else if b"+-*/^()%!".contains(&ch) {
++            got.push((ch as char).to_string());
++            k += 1;
++        } else if ch == b'x' || ch == b'X' {
++            got.push("*".into());
++            k += 1;
++        } else if ch == b'e' || ch == b'E' {
++            got.push("E".into());
++            k += 1;
++        } else if at(k, "\u{d7}") {
++            got.push("*".into());
++            k += 2;
++        } else if at(k, "\u{f7}") {
++            got.push("/".into());
++            k += 2;
++        } else if at(k, "\u{2212}") {
++            got.push("-".into());
++            k += 3;
++        } else if at(k, "\u{3c0}") {
++            got.push("pi".into());
++            k += 2;
++        } else {
++            break;
++        }
+     }
+     if got.is_empty() {
+         return false;
+@@ -625,261 +932,435 @@
+         s.tokens.clear();
+     }
+     s.just = false;
+-    crate::calc::append_all(&mut s.tokens, &got);
+-    return true;
+-}
+-
+-/// C++: `calc::press` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn press(s: &mut crate::calc::State, mut id: &str) -> crate::calc::Report {
++    append_all(&mut s.tokens, &got);
++    true
++}
++
++thread_local! {
++    /// the rand key's generator (C's rand(), seeded at start as main.cpp's srand)
++    static RAND: std::cell::Cell<u64> = std::cell::Cell::new(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(1, |d| d.as_nanos() as u64) | 1);
++}
++
++fn rand_below(n: u64) -> u64 {
++    RAND.with(|c| {
++        // xorshift64*
++        let mut x = c.get();
++        x ^= x >> 12;
++        x ^= x << 25;
++        x ^= x >> 27;
++        c.set(x);
++        x.wrapping_mul(0x2545_F491_4F6C_DD1D) % n
++    })
++}
++
++/// C++: `calc::press` (finished by hand): one key. `id` is the token the key writes, or a
++/// command: AC back neg = EE MC MR M+ M- rand root deg.
++pub fn press(s: &mut crate::calc::State, id: &str) -> crate::calc::Report {
+     let mut r = crate::calc::Report::default();
+-    let t = &mut s.tokens;
+-    let mut was_just: bool = s.just;
++    let was_just = s.just;
+     s.just = false;
+-    // C++:     auto value_now = [&]() -> Result { return preview(t, s.deg, value_of(s.ans)); };
+-    rdil::todo_cxx!("calc_engine.h:802: a lambda where no callback is wanted");
++    let ignored = |mut r: crate::calc::Report| {
++        r.outcome = Outcome::Ignored;
++        r
++    };
++
+     if id == "AC" {
+-        t.clear();
+-        return r.clone();
++        s.tokens.clear();
++        return r;
+     }
+     if id == "back" {
+         if was_just {
+-            t.clear();
+-        } else if !t.is_empty() {
+-            { t.pop(); };
+-        }
+-        return r.clone();
++            s.tokens.clear();
++        } else {
++            s.tokens.pop();
++        }
++        return r;
+     }
+     if id == "deg" {
+         s.deg = !s.deg;
+         s.just = was_just;
+-        return r.clone();
++        return r;
+     }
+     if id == "MC" {
+         s.mem.clear();
+         s.just = was_just;
+-        return r.clone();
+-    }
+-    if (id == "M+") || (id == "M-") {
+-        // C++:         const Result v = value_now();
+-        rdil::todo_cxx!("calc_engine.h:831: operator() with 1 operands");
+-        // C++:         if (v.err != Err::None || t.empty())
+-        // C++:         {
+-        // C++:             r.outcome = Outcome::Ignored;
+-        // C++:             s.just = was_just;
+-        // C++:             return r;
+-        // C++:         }
+-        rdil::todo_cxx!("calc_engine.h:832: the variable `calc::press::v`");
+-        // C++:         const double m = value_of(s.mem) + (id == "M+" ? v.value : -v.value);
+-        rdil::todo_cxx!("calc_engine.h:838: the variable `calc::press::v`");
+-        // C++:         s.mem = raw_of(m);
+-        rdil::todo_cxx!("calc_engine.h:839: the variable `calc::press::m`");
++        return r;
++    }
++    if id == "M+" || id == "M-" {
++        let v = preview(s.tokens.clone(), s.deg, value_of(&s.ans));
++        if v.err != Err::None || s.tokens.is_empty() {
++            s.just = was_just;
++            return ignored(r);
++        }
++        let m = value_of(&s.mem) + if id == "M+" { v.value } else { -v.value };
++        s.mem = raw_of(m);
+         s.just = was_just;
+-        return r.clone();
+-    }
+-    let mut starts_new: bool = ((((((crate::calc::is_digit_tok(id) || (id == ".")) || (id == "pi")) || (id == "e")) || (id == "Ans")) || (id == "MR")) || (id == "rand")) || (id == "(");
++        return r;
++    }
++
++    // A value key after a result starts a new expression; an operator after a result
++    // carries on from it.
++    let starts_new = is_digit_tok(id) || matches!(id, "." | "pi" | "e" | "Ans" | "MR" | "rand" | "(");
+     if was_just && starts_new {
+-        t.clear();
+-    }
+-    if crate::calc::is_func_tok(id) {
++        s.tokens.clear();
++    }
++    let t = &mut s.tokens;
++
++    if is_func_tok(id) {
+         if was_just && !t.is_empty() {
+-            let mut w: Vec<String> = Vec::new();
+-            w.push(id.to_string());
+-            crate::calc::append_all(&mut w, &*t);
+-            w.push(")".to_string());
+-            *t = w.clone();
+-            return r.clone();
+-        }
+-        t.push(id.to_string());
+-        return r.clone();
+-    }
+-    if crate::calc::is_digit_tok(id) {
+-        let mut j: usize = crate::calc::literal_start(&*t);
+-        if (((t.len()) as u64) == ((j.wrapping_add(1)) as u64)) && ((((t[j]).clone()).as_str()) == "0") {
+-            { t.pop(); };
+-        }
+-        t.push(id.to_string());
+-        return r.clone();
++            // sin after a result is sin of the result.
++            let mut w = vec![id.to_string()];
++            w.extend(t.iter().cloned());
++            w.push(")".into());
++            *t = w;
++            return r;
++        }
++        t.push(id.into());
++        return r;
++    }
++    if is_digit_tok(id) {
++        // A lone 0 does not take more zeros in front of a number: 007 is 7.
++        let j = literal_start(t);
++        if t.len() == j + 1 && t[j] == "0" {
++            t.pop();
++        }
++        t.push(id.into());
++        return r;
+     }
+     if id == "." {
+-        if (crate::calc::literal_has(&*t, ".")) || (crate::calc::literal_has(&*t, "E")) {
+-            // C++:             return r.outcome = Outcome::Ignored, r;
+-            rdil::todo_cxx!("calc_engine.h:878: binary operator 33");
+-        }
+-        if t.is_empty() || (!(crate::calc::is_digit_tok(&(*t.last_mut().expect("back() of an empty vector"))))) {
+-            t.push("0".to_string());
+-        }
+-        t.push(".".to_string());
+-        return r.clone();
++        if literal_has(t, ".") || literal_has(t, "E") {
++            return ignored(r);
++        }
++        if t.last().is_none_or(|l| !is_digit_tok(l)) {
++            t.push("0".into());
++        }
++        t.push(".".into());
++        return r;
+     }
+     if id == "EE" {
+-        if (t.is_empty() || (!(crate::calc::is_digit_tok(&(*t.last_mut().expect("back() of an empty vector")))))) || (crate::calc::literal_has(&*t, "E")) {
+-            // C++:             return r.outcome = Outcome::Ignored, r;
+-            rdil::todo_cxx!("calc_engine.h:887: binary operator 33");
+-        }
+-        t.push("E".to_string());
+-        return r.clone();
+-    }
+-    if ((id == "pi") || (id == "e")) || (id == "Ans") {
+-        t.push(id.to_string());
+-        return r.clone();
+-    }
+-    if (id == "MR") || (id == "rand") {
+-        let mut v: f64 = 0.0;
+-        if id == "MR" {
++        if t.last().is_none_or(|l| !is_digit_tok(l)) || literal_has(t, "E") {
++            return ignored(r);
++        }
++        t.push("E".into());
++        return r;
++    }
++    if matches!(id, "pi" | "e" | "Ans") {
++        t.push(id.into());
++        return r;
++    }
++    if id == "MR" || id == "rand" {
++        let v = if id == "MR" {
+             if s.mem.is_empty() {
+-                // C++:                 return r.outcome = Outcome::Ignored, r;
+-                rdil::todo_cxx!("calc_engine.h:902: binary operator 33");
+-            }
+-            v = crate::calc::value_of(&s.mem);
++                return ignored(r);
++            }
++            value_of(&s.mem)
+         } else {
+-            // C++:             v = (double)(std::rand() % 1000000) / 1000000.0;
+-            rdil::todo_cxx!("calc_engine.h:906: a call to `rand` (0 arguments)");
+-        }
+-        if !t.is_empty() && (crate::calc::ends_value(&(*t.last_mut().expect("back() of an empty vector")))) {
+-            t.push("*".to_string());
+-        }
+-        let mut n: Vec<String> = crate::calc::tokens_of(v);
+-        if !n.is_empty() && ((((n[0]).clone()).as_str()) == "-") {
+-            t.push("(".to_string());
+-            crate::calc::append_all(t, &n);
+-            t.push(")".to_string());
++            rand_below(1_000_000) as f64 / 1_000_000.0
++        };
++        let t = &mut s.tokens;
++        // A number after a value is a product: say so, rather than run the digits together.
++        if t.last().is_some_and(|l| ends_value(l)) {
++            t.push("*".into());
++        }
++        let n = tokens_of(v);
++        if n.first().is_some_and(|f| f == "-") {
++            t.push("(".into());
++            t.extend(n);
++            t.push(")".into());
+         } else {
+-            crate::calc::append_all(t, &n);
+-        }
+-        return r.clone();
+-    }
+-    if crate::calc::is_infix_tok(id) {
+-        if t.is_empty() {
++            t.extend(n);
++        }
++        return r;
++    }
++    if is_infix_tok(id) {
++        let Some(last) = t.last().cloned() else {
+             if id == "-" {
+-                t.push("-".to_string());
++                t.push("-".into());
++                return r;
++            }
++            return ignored(r);
++        };
++        if last == "E" && (id == "-" || id == "+") {
++            t.push(id.into());
++            return r;
++        }
++        if is_infix_tok(&last) {
++            // A minus after another operator is a sign; anything else replaces it.
++            if id == "-" && last != "-" && last != "+" {
++                t.push("-".into());
+             } else {
+-                r.outcome = crate::calc::Outcome::Ignored;
+-            }
+-            return r.clone();
+-        }
+-        let mut last: &str = &(*t.last_mut().expect("back() of an empty vector"));
+-        if (last == "E") && (((id == "-") || (id == "+"))) {
+-            t.push(id.to_string());
+-            return r.clone();
+-        }
+-        if crate::calc::is_infix_tok(last) {
+-            if ((id == "-") && (!(last == "-"))) && (!(last == "+")) {
+-                t.push("-".to_string());
++                t.pop();
++                match t.last() {
++                    Some(b) if !is_infix_tok(b) && b != "(" && !is_func_tok(b) => t.push(id.into()),
++                    None if id == "-" => t.push("-".into()),
++                    _ => {}
++                }
++            }
++            return r;
++        }
++        if last == "(" || is_func_tok(&last) {
++            if id == "-" {
++                t.push("-".into());
++                return r;
++            }
++            return ignored(r);
++        }
++        t.push(id.into());
++        return r;
++    }
++    if id == "root" {
++        // x ʸ√ y is x to the 1/y: the key writes ^(1/ and the person the rest.
++        if t.last().is_none_or(|l| !ends_value(l)) {
++            return ignored(r);
++        }
++        t.extend(["^", "(", "1", "/"].map(String::from));
++        return r;
++    }
++    if id == "(" {
++        t.push("(".into());
++        return r;
++    }
++    if id == ")" {
++        if open_parens(t) <= 0 || t.last().is_none_or(|l| !ends_value(l)) {
++            return ignored(r);
++        }
++        t.push(")".into());
++        return r;
++    }
++    if is_postfix_tok(id) {
++        if t.last().is_none_or(|l| !ends_value(l) || l == "E") {
++            return ignored(r);
++        }
++        t.push(id.into());
++        return r;
++    }
++    if id == "neg" {
++        // ± turns the sign of the number at the end: a binary + and - swap, a leading or
++        // unary minus comes and goes.
++        let j = literal_start(t);
++        if j == t.len() {
++            if t.last().is_none_or(|l| !ends_value(l)) {
++                t.push("-".into());
++                return r;
++            }
++            return ignored(r);
++        }
++        if j > 0 && t[j - 1] == "-" {
++            let unary = j == 1 || is_infix_tok(&t[j - 2]) || t[j - 2] == "(" || is_func_tok(&t[j - 2]);
++            if unary {
++                t.remove(j - 1);
+             } else {
+-                { t.pop(); };
+-                if ((!t.is_empty() && (!(crate::calc::is_infix_tok(&(*t.last_mut().expect("back() of an empty vector")))))) && (!(((((*t.last_mut().expect("back() of an empty vector"))).clone()).as_str()) == "("))) && (!(crate::calc::is_func_tok(&(*t.last_mut().expect("back() of an empty vector"))))) {
+-                    t.push(id.to_string());
+-                } else if t.is_empty() && (id == "-") {
+-                    t.push("-".to_string());
+-                }
+-            }
+-            return r.clone();
+-        }
+-        if (last == "(") || crate::calc::is_func_tok(last) {
+-            if id == "-" {
+-                t.push("-".to_string());
+-            } else {
+-                r.outcome = crate::calc::Outcome::Ignored;
+-            }
+-            return r.clone();
+-        }
+-        t.push(id.to_string());
+-        return r.clone();
+-    }
+-    if id == "root" {
+-        if t.is_empty() || (!(crate::calc::ends_value(&(*t.last_mut().expect("back() of an empty vector"))))) {
+-            // C++:             return r.outcome = Outcome::Ignored, r;
+-            rdil::todo_cxx!("calc_engine.h:967: binary operator 33");
+-        }
+-        t.push("^".to_string());
+-        t.push("(".to_string());
+-        t.push("1".to_string());
+-        t.push("/".to_string());
+-        return r.clone();
+-    }
+-    if id == "(" {
+-        t.push("(".to_string());
+-        return r.clone();
+-    }
+-    if id == ")" {
+-        if ((crate::calc::open_parens(&*t) <= 0) || t.is_empty()) || (!(crate::calc::ends_value(&(*t.last_mut().expect("back() of an empty vector"))))) {
+-            // C++:             return r.outcome = Outcome::Ignored, r;
+-            rdil::todo_cxx!("calc_engine.h:982: binary operator 33");
+-        }
+-        t.push(")".to_string());
+-        return r.clone();
+-    }
+-    if crate::calc::is_postfix_tok(id) {
+-        if (t.is_empty() || (!(crate::calc::ends_value(&(*t.last_mut().expect("back() of an empty vector")))))) || (((((*t.last_mut().expect("back() of an empty vector"))).clone()).as_str()) == "E") {
+-            // C++:             return r.outcome = Outcome::Ignored, r;
+-            rdil::todo_cxx!("calc_engine.h:989: binary operator 33");
+-        }
+-        t.push(id.to_string());
+-        return r.clone();
+-    }
+-    if id == "neg" {
+-        let mut j: usize = crate::calc::literal_start(&*t);
+-        if j == (((t.len()) as u64) as usize) {
+-            if t.is_empty() || (!(crate::calc::ends_value(&(*t.last_mut().expect("back() of an empty vector"))))) {
+-                t.push("-".to_string());
+-            } else {
+-                r.outcome = crate::calc::Outcome::Ignored;
+-            }
+-            return r.clone();
+-        }
+-        if (j > 0) && ((((t[j.wrapping_sub(1)]).clone()).as_str()) == "-") {
+-            let mut unary: bool = (((j == 1) || crate::calc::is_infix_tok(&t[j.wrapping_sub(2)])) || ((((t[j.wrapping_sub(2)]).clone()).as_str()) == "(")) || crate::calc::is_func_tok(&t[j.wrapping_sub(2)]);
+-            if unary {
+-                // C++:                 t.erase(t.begin() + (long)(j - 1));
+-                rdil::todo_cxx!("calc_engine.h:1010: std::vector::erase");
+-            } else {
+-                t[j.wrapping_sub(1)] = "+".to_string();
+-            }
+-            return r.clone();
+-        }
+-        if (j > 0) && ((((t[j.wrapping_sub(1)]).clone()).as_str()) == "+") {
+-            t[j.wrapping_sub(1)] = "-".to_string();
+-            return r.clone();
+-        }
+-        // C++:         t.insert(t.begin() + (long)j, "-");
+-        rdil::todo_cxx!("calc_engine.h:1020: std::vector::insert");
+-        return r.clone();
++                t[j - 1] = "+".into();
++            }
++            return r;
++        }
++        if j > 0 && t[j - 1] == "+" {
++            t[j - 1] = "-".into();
++            return r;
++        }
++        t.insert(j, "-".into());
++        return r;
+     }
+     if id == "=" {
+         if t.is_empty() {
+-            // C++:             return r.outcome = Outcome::Ignored, r;
+-            rdil::todo_cxx!("calc_engine.h:1026: binary operator 33");
++            return ignored(r);
+         }
+         if was_just {
+             s.just = true;
+-            // C++:             return r.outcome = Outcome::Ignored, r;
+-            rdil::todo_cxx!("calc_engine.h:1030: binary operator 33");
+-        }
+-        let mut full: Vec<String> = t.clone();
++            return ignored(r);
++        }
++        let mut full = t.clone();
++        for _ in 0..open_parens(t) {
++            full.push(")".into());
++        }
++        let v = evaluate(&full, s.deg, value_of(&s.ans));
++        if v.err != Err::None {
++            r.outcome = Outcome::Error;
++            r.error = error_text(v.err);
++            return r;
++        }
++        r.expr = join(&full);
++        r.raw = raw_of(v.value);
++        // What is shown is what is kept: the answer carries on as displayed, so 0.1 + 0.2 =
++        // and then - 0.3 = is 0.
++        let shown = tokens_of(v.value);
++        let kept = evaluate(&shown, s.deg, 0.0).value;
++        s.ans = raw_of(kept);
++        s.tokens = shown;
++        s.just = true;
++        r.outcome = if is_fun(kept) { Outcome::Fun } else { Outcome::Evaluated };
++        return r;
++    }
++    ignored(r)
++}
++
++
++// DIL's tests/apps-calculator/engine-test.cpp: parsing, precedence, degrees, formatting in
++// three languages' separators, and the key machine. One test, as DIL's one main(): the
++// language is rdil_text's, for the whole process.
++#[cfg(test)]
++mod engine_test {
++    use super::*;
++
++    fn eval_in(spaced: &str, deg: bool) -> String {
++        let r = evaluate(&split(spaced), deg, 0.0);
++        if r.err != Err::None {
++            return format!("ERR:{}", error_text(r.err));
++        }
++        format(r.value)
++    }
++
++    fn eval(spaced: &str) -> String {
++        eval_in(spaced, true)
++    }
++
++    fn keys(seq: &str, s: &mut State) -> (String, Report) {
++        let mut r = Report::default();
++        for id in split(seq) {
++            r = press(s, &id);
++        }
++        (pretty(&s.tokens), r)
++    }
++
++    fn k(seq: &str, s: &mut State) -> String {
++        keys(seq, s).0
++    }
++
++    #[test]
++    fn engine() {
++        // the locale tables, as the app's start registers them (DIL stubbed format_number)
++        for d in rdil_text::tables::loc::ALL {
++            rdil_text::locale::register(d);
++        }
++        rdil_text::i18n::set_language("en");
++        let cases: &[(&str, String, &str)] = &[
++            // precedence and the forms around it
++            ("2+3*4", eval("2 + 3 * 4"), "14"),
++            ("(2+3)*4", eval("( 2 + 3 ) * 4"), "20"),
++            ("-2^2", eval("- 2 ^ 2"), "\u{2212}4"),
++            ("2^3^2", eval("2 ^ 3 ^ 2"), "512"),
++            ("2^-1", eval("2 ^ - 1"), "0.5"),
++            ("implicit 2pi", eval("2 pi"), "6.28318530718"),
++            ("implicit 3(4)", eval("3 ( 4 )"), "12"),
++            ("open paren closes", eval("( 2 + 3"), "5"),
++            ("50%", eval("5 0 %"), "0.5"),
++            ("5!", eval("5 !"), "120"),
++            ("0.5!", eval("0 . 5 !"), "0.886226925453"),
++            ("3 sq", eval("3 sq"), "9"),
++            ("2 cube", eval("2 cube"), "8"),
++            ("4 inv", eval("4 inv"), "0.25"),
++            ("0.1+0.2", eval("0 . 1 + 0 . 2"), "0.3"),
++            ("1/3", eval("1 / 3"), "0.333333333333"),
++            ("div 0", eval("1 / 0"), "ERR:Can't divide by zero"),
++            ("sqrt -1", eval("sqrt( - 1 )"), "ERR:Not a number"),
++            ("ln 0", eval("ln( 0 )"), "ERR:Not a number"),
++            ("171!", eval("1 7 1 !"), "ERR:Too large"),
++            ("1E3", eval("1 E 3"), "1,000"),
++            ("1E-3", eval("1 E - 3"), "0.001"),
++            ("dangling", eval("2 +"), "ERR:Incomplete expression"),
++            // degrees land exactly; radians do not pretend to
++            ("sin 30", eval("sin( 3 0 )"), "0.5"),
++            ("sin 180", eval("sin( 1 8 0 )"), "0"),
++            ("cos 90", eval("cos( 9 0 )"), "0"),
++            ("tan 45", eval("tan( 4 5 )"), "1"),
++            ("tan 90", eval("tan( 9 0 )"), "ERR:Not a number"),
++            ("asin 1", eval("asin( 1 )"), "90"),
++            ("sin pi rad", eval_in("sin( pi )", false), "0"),
++            ("cos pi rad", eval_in("cos( pi )", false), "\u{2212}1"),
++            ("log 1000", eval("log( 1 0 0 0 )"), "3"),
++            ("ln e", eval("ln( e )"), "1"),
++            ("exp 0", eval("exp( 0 )"), "1"),
++            ("pow10 3", eval("pow10( 3 )"), "1,000"),
++            ("cbrt 27", eval("cbrt( 2 7 )"), "3"),
++            ("8 root 3", eval("8 ^ ( 1 / 3 )"), "2"),
++            // formatting
++            ("grouping", format(1234567.25), "1,234,567.25"),
++            ("negative", format(-1234.5), "\u{2212}1,234.5"),
++            ("big", format(1.5e15), "1.5E15"),
++            ("small", format(1.25e-12), "1.25E\u{2212}12"),
++            ("tiny fixed", format(0.0000012345), "0.0000012345"),
++            ("12 digits", format(123456789012.0), "123,456,789,012"),
++            ("neg zero", format(-0.0), "0"),
++        ];
++        let mut failed = Vec::new();
++        let mut check = |what: &str, got: String, want: &str| {
++            if got != want {
++                failed.push(format!("{what}: got [{got}] want [{want}]"));
++            }
++        };
++        for (what, got, want) in cases {
++            check(what, got.clone(), want);
++        }
++
++        // other languages' separators, as the locale writes 1000.5
++        rdil_text::i18n::set_language("de");
++        check("de", format(1234567.25), "1.234.567,25");
++        rdil_text::i18n::set_language("fr");
++        check("fr", format(1234.5), "1 234,5");
++        rdil_text::i18n::set_language("en");
++
++        // the key machine
++        check("typing", k("1 2 3 4 . 5", &mut State::default()), "1,234.5");
+         {
+-            let mut k: i32 = crate::calc::open_parens(&*t);
+-            while k > 0 {
+-                full.push(")".to_string());
+-                k -= 1;
+-            }
+-        }
+-        let mut v = crate::calc::evaluate(&full, s.deg, crate::calc::value_of(&s.ans));
+-        if v.err.clone() != crate::calc::Err::None {
+-            r.outcome = crate::calc::Outcome::Error;
+-            r.error = crate::calc::error_text(v.err.clone());
+-            return r.clone();
+-        }
+-        r.expr = crate::calc::join(&full);
+-        r.raw = crate::calc::raw_of(v.value);
+-        let mut shown: Vec<String> = crate::calc::tokens_of(v.value);
+-        let mut kept: f64 = crate::calc::evaluate(&shown, s.deg, 0.0).value;
+-        s.ans = crate::calc::raw_of(kept);
+-        *t = shown.clone();
+-        s.just = true;
+-        r.outcome = if crate::calc::is_fun(kept) { crate::calc::Outcome::Fun } else { crate::calc::Outcome::Evaluated };
+-        return r.clone();
+-    }
+-    r.outcome = crate::calc::Outcome::Ignored;
+-    return r.clone();
+-}
++            let mut s = State::default();
++            let (_, r) = keys("2 + 3 * 4 =", &mut s);
++            check("= result", pretty(&s.tokens), "14");
++            check("= expr", r.expr.clone(), "2 + 3 * 4");
++            check("then digit starts anew", k("5", &mut s), "5");
++        }
++        {
++            let mut s = State::default();
++            k("9 =", &mut s);
++            check("operator carries on", k("+ 1", &mut s), "9+1");
++        }
++        {
++            let mut s = State::default();
++            k("3 0 =", &mut s);
++            check("func wraps result", k("sin(", &mut s), "sin(30)");
++        }
++        {
++            let mut s = State::default();
++            check("op replaces op", k("5 + *", &mut s), "5\u{d7}");
++            check("minus after op is a sign", k("-", &mut s), "5\u{d7}\u{2212}");
++        }
++        check("one dot", k("1 . 2 .", &mut State::default()), "1.2");
++        check("leading dot", k(".", &mut State::default()), "0.");
++        check("leading zero", k("0 0 7", &mut State::default()), "7");
++        {
++            let mut s = State::default();
++            check("neg", k("5 neg", &mut s), "\u{2212}5");
++            check("neg back", k("neg", &mut s), "5");
++            check("neg binary", k("3 - 5 neg", &mut State::default()), "3+5");
++        }
++        {
++            let mut s = State::default();
++            check("close needs open", k("2 )", &mut s), "2");
++            check("back", k("+ 3 back", &mut s), "2+");
++        }
++        {
++            let mut s = State::default();
++            let (_, r) = keys("6 * 7 =", &mut s);
++            check("fun 42", if r.outcome == Outcome::Fun { "fun" } else { "plain" }.to_string(), "fun");
++            let (_, r) = keys("1 / 0 =", &mut s);
++            check("error", r.error.clone(), "Can't divide by zero");
++        }
++        {
++            let mut s = State::default();
++            k("0 . 1 + 0 . 2 = - 0 . 3 =", &mut s);
++            check("kept as shown", pretty(&s.tokens), "0");
++        }
++        {
++            let mut s = State::default();
++            k("5 M+ AC 2 * MR", &mut s);
++            check("memory", pretty(&s.tokens), "2\u{d7}5");
++        }
++        {
++            let mut s = State::default();
++            k("8 root 3 =", &mut s);
++            check("root key", pretty(&s.tokens), "2");
++        }
++        check("EE", k("2 EE - 3", &mut State::default()), "2E\u{2212}3");
++
++        assert!(failed.is_empty(), "{} of the checks failed:\n{}", failed.len(), failed.join("\n"));
++    }
++}
+--- converted/calculator.dil
++++ hand/calculator.dil
+@@ -35,12 +35,6 @@
+ import "history_row.dil"
+ import "neon_slider.dil"
+ import "fonts.dil"
+-
+-native {
+-// (dil2rdil: this block's C++ was)
+-// C++: #include "calc_engine.h"
+-
+-}
+ 
+ // A key: the token or command it sends, its 2nd-function twin, how it looks,
+ // and where it sits -- in the simple pad (4 x 5) or the scientific one (5 x 5).
+--- converted/dil2rdil-report.md
++++ hand/dil2rdil-report.md
+@@ -1,6 +1,6 @@
+ # dil2rdil report: ../dil/samples/calculator
+ 
+-Converted to `build\dil2rdil\calculator`.
++Converted to `build/dil2rdil/calculator`.
+ 
+ | | count |
+ |---|---|
+@@ -130,22 +130,3 @@
+ - MacManifest.json
+ - IosManifest.json
+ - README.md
+-- icon-256.png
+-- icon-ios.png
+-- icon.png
+-- res/mipmap-anydpi-v26/ic_launcher.xml
+-- res/mipmap-hdpi/ic_launcher.webp
+-- res/mipmap-hdpi/ic_launcher_adaptive_back.webp
+-- res/mipmap-hdpi/ic_launcher_adaptive_fore.webp
+-- res/mipmap-mdpi/ic_launcher.webp
+-- res/mipmap-mdpi/ic_launcher_adaptive_back.webp
+-- res/mipmap-mdpi/ic_launcher_adaptive_fore.webp
+-- res/mipmap-xhdpi/ic_launcher.webp
+-- res/mipmap-xhdpi/ic_launcher_adaptive_back.webp
+-- res/mipmap-xhdpi/ic_launcher_adaptive_fore.webp
+-- res/mipmap-xxhdpi/ic_launcher.webp
+-- res/mipmap-xxhdpi/ic_launcher_adaptive_back.webp
+-- res/mipmap-xxhdpi/ic_launcher_adaptive_fore.webp
+-- res/mipmap-xxxhdpi/ic_launcher.webp
+-- res/mipmap-xxxhdpi/ic_launcher_adaptive_back.webp
+-- res/mipmap-xxxhdpi/ic_launcher_adaptive_fore.webp
+--- converted/main.rs
++++ hand/main.rs
+@@ -11,8 +11,7 @@
+ #[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+ fn main() -> std::process::ExitCode {
+     dil_start(|app| {
+-        // C++:     std::srand((unsigned)std::time(nullptr));      // the rand key
+-        rdil::todo_cxx!("main.cpp:13: a call to `srand` (1 arguments)");
++        // (the rand key's generator seeds itself from the clock: calc.rs, as main.cpp's srand)
+         app.run::<calculator::Calculator>()
+     })
+ }

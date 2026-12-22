@@ -1,0 +1,61 @@
+// ListView: sections over a ListModel's role, and reuseItems.
+Screen : VerticalLayout {
+    id: root
+    property int taps: 0
+    spacing: 3
+
+    ListModel {
+        id: items
+        ListElement { name: "ant"; kind: "insect" }
+        ListElement { name: "bee"; kind: "insect" }
+        ListElement { name: "cat"; kind: "mammal" }
+        ListElement { name: "dog"; kind: "mammal" }
+        ListElement { name: "elk"; kind: "mammal" }
+        ListElement { name: "owl"; kind: "bird" }
+        ListElement { name: "tit"; kind: "bird" }
+    }
+
+    Text {
+        text: "append {items.count}"
+        onClicked: {
+            root.taps += 1
+            items.append({ name: "n{root.taps}", kind: root.taps % 2 == 0 ? "bird" : "fish" })
+        }
+    }
+    Text { text: "remove"; onClicked: { items.remove(2) } }
+    Text { text: "rename"; onClicked: { items.setProperty(0, "kind", "bug{root.taps}") } }
+
+    ListView {
+        height: 100
+        section.property: "kind"
+        section.delegate: Rectangle {
+            required property string section
+            width: 150
+            height: 16
+            color: "#705030"
+            Text { text: section; color: "#f0f0f0" }
+        }
+        for it in items {
+            Rectangle {
+                width: 150
+                height: 20
+                color: "#404050"
+                Text { text: it.name; color: "#f0f0f0" }
+            }
+        }
+    }
+
+    ListView {
+        height: 60
+        reuseItems: true
+        cacheBuffer: 0
+        for i in 60 {
+            Rectangle {
+                width: 120
+                height: 18
+                color: i % 2 == 0 ? "#30d0a0" : "#7a5af0"
+                Text { text: "row {i} / {root.taps}"; color: "#101018" }
+            }
+        }
+    }
+}

@@ -1,0 +1,73 @@
+// The soft keyboard and the fields above it, driven by
+// keyboard-test.cpp.
+//
+//   tests\controls-core\screen-test.ps1 -Name keyboard-test
+//
+// A page that scrolls, with a field near the top, one far below the fold, one
+// that will not take focus from a press, and a footer field pinned under the
+// page. The host's part -- laying the screen out in what the keyboard leaves,
+// telling Screen how tall it is -- is done by the test.
+KeyboardTest : VerticalLayout {
+    id: root
+    width: fill
+    height: fill
+    spacing: 0
+
+    // What a screen that wants to know reads.
+    property real kbHeight: Screen.keyboardHeight
+    property real room: Screen.visibleHeight
+
+    ScrollView {
+        id: page
+        width: fill
+        stretch: 1
+
+        VerticalLayout {
+            width: page.width
+            spacing: 16
+            padding: 16
+
+            TextField {
+                id: top
+                width: fill
+                placeholderText: "Top"
+            }
+
+            for i in 0..10 {
+                ItemDelegate { text: "filler {i}" }
+            }
+
+            TextField {
+                id: low
+                width: fill
+                placeholderText: "Far below"
+            }
+
+            TextField {
+                id: shy
+                width: fill
+                activeFocusOnPress: false
+                placeholderText: "Takes no focus from a press"
+            }
+
+            TextArea {
+                id: notes
+                width: fill
+                placeholderText: "Notes"
+            }
+        }
+    }
+
+    Rectangle {
+        id: bar
+        width: fill
+        height: 72
+        color: "#f3edf7"
+
+        TextField {
+            id: foot
+            anchors.fill: parent
+            placeholderText: "Footer"
+        }
+    }
+}

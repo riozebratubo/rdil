@@ -1,0 +1,49 @@
+# targetsguide: converted from DIL by dil2rdil (dil2rdil, D77). See dil2rdil-report.md for
+# what was not translated.
+#
+#     build.ps1 -Project <this folder>          # Windows
+#     build.ps1 -Project <this folder> -Platform android
+[package]
+name = "targetsguide"
+version = "1.0.0"
+edition = "2024"
+publish = false
+
+# its own workspace: rdil's crates are reached through rdil-install's patches (D76)
+[workspace]
+
+[[bin]]
+name = "targetsguide"
+path = "main.rs"
+
+# the same app on Android: libmain.so (build.ps1 builds it)
+[[example]]
+name = "main"
+path = "android.rs"
+crate-type = ["cdylib"]
+required-features = ["android"]
+
+[features]
+default = ["file_provider", "links", "notifications", "result_activity", "share", "share_in"]
+android = []
+file_provider = ["rdil/file_provider"]
+links = ["rdil/links"]
+notifications = ["rdil/notifications"]
+result_activity = ["rdil/result_activity"]
+share = ["rdil/share"]
+share_in = ["rdil/share_in"]
+
+[dependencies]
+rdil = "1"
+rdil-ui = "1"
+rdil-core = "1"
+rdil-render = "1"
+rdil-notify = "1"
+rdil-secret = "1"
+
+[build-dependencies]
+rdilc = "1"
+
+[package.metadata.rdil]
+version_name = "1.0"
+version_code = 1

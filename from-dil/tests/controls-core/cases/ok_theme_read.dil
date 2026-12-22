@@ -1,0 +1,19 @@
+// expect: ok
+// style: both
+// A screen reads the style's Theme without importing anything.
+Screen : VerticalLayout {
+    id: root
+    property bool night: Theme.dark
+    Rectangle {
+        height: Theme.controlHeight
+        color: Theme.dark ? Theme.surface : Theme.window
+        radius: Theme.radius
+        border.color: Theme.outline
+        border.width: 1
+    }
+    Text {
+        text: "accent {Theme.accent}"
+        color: Theme.onSurface
+        font.pixelSize: Theme.titleFontSize
+    }
+}

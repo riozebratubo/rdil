@@ -1,0 +1,44 @@
+// One pad of the soundboard: a big square that plays its sound when pressed.
+// The SoundEffect lives inside the pad, so each pad decodes its sound once,
+// when it is made, and every press after that is instant.
+
+Pad : Rectangle {
+    id: pad
+
+    property string label: ""
+    property string sound: ""          // an asset: "sounds/click.wav"
+    property real   volume: 1.0
+    property bool   muted: false
+
+    callback played()
+
+    width: 96
+    height: 96
+    radius: 16
+    color: tap.pressed ? Theme.primary : Theme.primaryContainer
+
+    SoundEffect {
+        id: fx
+        source: pad.sound
+        volume: pad.volume
+        muted: pad.muted
+    }
+
+    Text {
+        anchors.centerIn: parent
+        text: fx.loaded ? pad.label : "…"
+        color: tap.pressed ? Theme.onPrimary : Theme.onPrimaryContainer
+        pixelSize: 18
+    }
+
+    TapHandler {
+        id: tap
+        // On the press, not the release: a pad is an instrument.
+        onPressedChanged: {
+            if pressed {
+                fx.play()
+                pad.played()
+            }
+        }
+    }
+}

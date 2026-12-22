@@ -1,0 +1,86 @@
+// Controls review PASS 11 (2026-10-07): findings probed. Each check states
+// the expected behaviour; the dtest asserts it, so a failure is a finding, not a
+// regression.
+//
+//   sp    a Space release whose press this button never saw must not click:
+//         the keyReleaseEvent asks `pressed` -- which only its own
+//         keyPressEvent set -- so a button the focus reached while Space was
+//         already down does nothing on the release.
+//   krip  a key press ripples from the control's middle: the keyPressEvent
+//         sets pressPoint to centerPressPoint(), and the Material ripple
+//         grows from it -- not from wherever the mouse last was (never
+//         anywhere, keyboard-only, which read as the top-left corner).
+//   cup   a ComboBox open with nothing highlighted (-1): Up does nothing, as
+//         the decrementCurrentIndex asks index > 0; Down highlights row 0.
+//   dsig  ItemDelegate, CheckDelegate and SwipeDelegate say released() and
+//         doubleClicked() from the pointer, as every AbstractButton does.
+
+ControlsProbe1007f : Item {
+    id: root
+
+    // sp -- two buttons; the dtest moves the focus between them.
+    property int aClicks: 0
+    property int bClicks: 0
+    Button { id: ba; x: 10; y: 10; text: "A"; onClicked: { root.aClicks = root.aClicks + 1 } }
+    Button { id: bb; x: 130; y: 10; text: "B"; onClicked: { root.bClicks = root.bClicks + 1 } }
+    function focusA() { ba.forceActiveFocus() }
+    function focusB() { bb.forceActiveFocus() }
+
+    // krip -- a bare pill: while Space holds it pressed, the growing ripple
+    // is the only thing moving inside it beside the uniform veils.
+    Button { id: krip; x: 10; y: 100; text: "" }
+    function focusRip() { krip.forceActiveFocus() }
+
+    // cup -- rows but no current one: it keeps a written -1.
+    ComboBox {
+        id: cup
+        x: 10; y: 200
+        width: 200
+        model: ["one", "two", "three", "four"]
+        currentIndex: -1
+    }
+    function comboOpen() { cup.forceActiveFocus(); cup.open() }
+    readonly property int cupLit: cup.highlightedIndex
+    readonly property bool cupOpen: cup.opened
+
+    // swt -- a tap's toggle slides the thumb (the Behavior was found off at
+    // that instant: its `!area.pressed` gate was a recompute behind).
+    Switch { id: swt; x: 10; y: 500; text: "Glide" }
+    readonly property real swtPos: swt.position
+    readonly property bool swtOn: swt.checked
+
+    // dsig -- the three delegates, counting what the pointer says.
+    property int rowClicks: 0
+    property int rowReleases: 0
+    property int rowDoubles: 0
+    ItemDelegate {
+        id: row
+        x: 10; y: 560
+        width: 300
+        text: "Row"
+        onClicked: { root.rowClicks = root.rowClicks + 1 }
+        onReleased: { root.rowReleases = root.rowReleases + 1 }
+        onDoubleClicked: { root.rowDoubles = root.rowDoubles + 1 }
+    }
+
+    property int cdReleases: 0
+    CheckDelegate {
+        id: cdRow
+        x: 10; y: 620
+        width: 300
+        text: "Check row"
+        onReleased: { root.cdReleases = root.cdReleases + 1 }
+    }
+
+    property int sdClicks: 0
+    property int sdReleases: 0
+    SwipeDelegate {
+        id: sdRow
+        x: 10; y: 680
+        width: 300
+        text: "Swipe row"
+        swipe.right: Rectangle { color: "#333333" }
+        onClicked: { root.sdClicks = root.sdClicks + 1 }
+        onReleased: { root.sdReleases = root.sdReleases + 1 }
+    }
+}

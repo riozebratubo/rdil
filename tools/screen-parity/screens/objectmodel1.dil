@@ -1,0 +1,25 @@
+// A ListView over an ObjectModel: its items are the rows, kept as they leave and come back.
+Screen : VerticalLayout {
+    id: root
+    property int n: 0
+    spacing: 4
+
+    ObjectModel {
+        id: parts
+        Rectangle { width: 100; height: 30; color: "#30d0a0" }
+        Rectangle { width: 80 + root.n * 3; height: 40; color: "#d0a030" }
+        Text { text: "third {root.n}" }
+        Rectangle { width: 90; height: 50; color: "#d03070" }
+    }
+
+    ListView {
+        id: list
+        width: 120
+        height: 60
+        model: parts
+        cacheBuffer: 0
+    }
+
+    Rectangle { width: 60; height: 20; color: "#7a5af0"; onClicked: { root.n += 1; list.currentIndex = root.n % 4 } }
+    Text { text: "{list.count} {list.currentIndex}" }
+}

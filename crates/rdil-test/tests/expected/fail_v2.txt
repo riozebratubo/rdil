@@ -1,0 +1,12 @@
+********* Start testing of selftest_fail *********
+Config: Using rdil Test 1.0
+INFO   : Fail::xpass() entering
+XPASS  : Fail::xpass() COMPARE(1, 1) returned TRUE unexpectedly. (expected to fail, but it passes)
+   Loc: [selftest_fail.rs(82)]
+INFO   : Pass::one_that_passes() entering
+INFO   : Pass::one_that_passes() 'true'
+   Loc: [selftest_fail.rs(194)]
+QINFO  : Pass::one_that_passes() app: an info line, printed
+PASS   : Pass::one_that_passes()
+Totals: 1 passed, 1 failed, 0 skipped, Nms
+********* Finished testing of selftest_fail *********

@@ -1,0 +1,29 @@
+// expect: ok
+Case : Item {
+    Rectangle {
+        width: 40; height: 40
+        ShaderEffect {
+            u0: 0.5
+            fragment {
+precision mediump float;
+precision highp int;
+float a = 1e-3, b = .5, c = 2.;
+int hexv = 0x1F, oct = 017;
+uint u = 7u;
+float lit = 1.5f;
+void main()
+{
+    lowp float x = a + b + c + float(hexv) + float(oct) + float(u) + lit;
+    highp vec2 uv = dil_TexCoord0;
+    float y = (x, u0);
+    int i = 0;
+    i += 2, i -= 1;
+    float z = u1 / 2 + 1;
+    ;
+    { float scoped = 1.0; z += scoped; }
+    fColor = vec4(uv, y + z + float(i), 1.0);
+}
+            }
+        }
+    }
+}

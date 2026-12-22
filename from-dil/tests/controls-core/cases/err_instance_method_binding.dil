@@ -1,0 +1,10 @@
+// expect: a binding cannot call 'c.bump'
+Counter : Rectangle {
+    property int count: 0
+    height: 10
+    function bump(by: int) -> int { count += by; return count }
+}
+Screen : VerticalLayout {
+    Counter { id: c }
+    Text { text: "{c.bump(1)}" }
+}

@@ -1,0 +1,50 @@
+// requestAnimationFrame: a chain of frames a handler starts, each painting again, and one
+// that is cancelled.
+Screen : VerticalLayout {
+    id: root
+    property int steps: 0
+    property int left: 0
+    property int pending: 0
+    spacing: 4
+
+    Canvas {
+        id: board
+        width: 160
+        height: 60
+        onPaint: {
+            let ctx = getContext("2d")
+            ctx.reset()
+            ctx.fillStyle = "#30d0a0"
+            ctx.fillRect(root.steps * 4, 8, 20, 40)
+            ctx.beginPath()
+            ctx.rect(4, 4, 80, 30)
+            ctx.clip()
+            ctx.globalAlpha = 0.5
+            ctx.fillStyle = "#d03060"
+            ctx.fillRect(0, 0, 60, 60)
+        }
+    }
+
+    function step() {
+        steps += 1
+        board.requestPaint()
+        if (left > 0) {
+            left -= 1
+            pending = board.requestAnimationFrame(step)
+        }
+    }
+
+    Rectangle {
+        width: 60
+        height: 24
+        color: "#7a5af0"
+        onClicked: { root.left = 3; root.pending = board.requestAnimationFrame(step) }
+    }
+    Rectangle {
+        width: 60
+        height: 24
+        color: "#2040ff"
+        onClicked: { board.cancelRequestAnimationFrame(root.pending); root.left = 0 }
+    }
+    Text { text: "{root.steps} {root.left}" }
+}

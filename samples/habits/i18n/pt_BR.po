@@ -1,0 +1,160 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: pt_BR\n"
+"Plural-Forms: nplurals=2; plural=(n > 1);\n"
+
+#: ui/habits.dil:43
+msgid "Added"
+msgstr "Adicionado"
+
+#: ui/habits.dil:74
+msgid "Could not write the export"
+msgstr "Não foi possível gravar a exportação"
+
+#: ui/habits.dil:76
+msgid "Saved to %1"
+msgstr "Salvo em %1"
+
+#: ui/habits.dil:96
+msgid "Habits"
+msgstr "Hábitos"
+
+#: ui/habits.dil:100
+msgid "Show all"
+msgstr "Mostrar todos"
+
+#: ui/habits.dil:100
+msgid "Hide done"
+msgstr "Ocultar feitos"
+
+#: ui/habits.dil:105
+msgid "More"
+msgstr "Mais"
+
+#: ui/habits.dil:111
+msgid "Share progress"
+msgstr "Compartilhar progresso"
+
+#: ui/habits.dil:114
+msgid "Nothing to share with here"
+msgstr "Nada com que compartilhar aqui"
+
+#: ui/habits.dil:119
+msgid "Exporting..."
+msgstr "Exportando..."
+
+#: ui/habits.dil:119
+msgid "Export as CSV"
+msgstr "Exportar como CSV"
+
+#: ui/habits.dil:125 ui/settings_page.dil:26
+msgid "Settings"
+msgstr "Configurações"
+
+#: ui/habits.dil:136
+msgid "%1 of %2 done today"
+msgstr "%1 de %2 feitos hoje"
+
+#: ui/habits.dil:139 ui/habits.dil:222
+msgid "New habit"
+msgstr "Novo hábito"
+
+#: ui/habits.dil:199
+msgid "Could not open the habits: %1"
+msgstr "Não foi possível abrir os hábitos: %1"
+
+#: ui/habits.dil:200
+msgid "No habits yet"
+msgstr "Nenhum hábito ainda"
+
+#: ui/habits.dil:201
+msgid "All done for today"
+msgstr "Tudo feito por hoje"
+
+#: ui/habits.dil:223
+msgid "Add"
+msgstr "Adicionar"
+
+#: ui/habits.dil:224
+msgid "Cancel"
+msgstr "Cancelar"
+
+#: ui/habits.dil:230
+msgid "What do you want to do every day?"
+msgstr "O que você quer fazer todo dia?"
+
+#: ui/habit_row.dil:35 ui/habit_page.dil:71
+msgid "Delete"
+msgstr "Excluir"
+
+#: ui/habit_row.dil:47
+msgid "Done today"
+msgstr "Feito hoje"
+
+#: ui/habit_row.dil:59
+msgid "No streak yet"
+msgstr "Nenhuma sequência ainda"
+
+#: ui/habit_row.dil:60
+msgid "%n day(s) in a row"
+msgid_plural "%n day(s) in a row"
+msgstr[0] "%n dia seguido"
+msgstr[1] "%n dias seguidos"
+
+#: ui/habit_page.dil:49
+msgid "Deleted"
+msgstr "Excluído"
+
+#: ui/habit_page.dil:61 ui/settings_page.dil:21
+msgid "Back"
+msgstr "Voltar"
+
+#: ui/habit_page.dil:92
+msgid "Streak"
+msgstr "Sequência"
+
+#: ui/habit_page.dil:93
+msgid "Best"
+msgstr "Melhor"
+
+#: ui/habit_page.dil:94
+msgid "Days done"
+msgstr "Dias feitos"
+
+#: ui/habit_page.dil:98
+msgid "The last five weeks. Tap a day to tick it off or undo it."
+msgstr "As últimas cinco semanas. Toque num dia para marcá-lo ou desmarcá-lo."
+
+#: ui/habit_page.dil:136
+msgid "Name"
+msgstr "Nome"
+
+#: ui/habit_page.dil:144
+msgid "Delete this habit?"
+msgstr "Excluir este hábito?"
+
+#: ui/habit_page.dil:145
+msgid "Its whole history goes with it."
+msgstr "Todo o histórico vai junto."
+
+#: ui/settings_page.dil:37
+msgid "Theme"
+msgstr "Tema"
+
+#: ui/settings_page.dil:41 ui/settings_page.dil:62
+msgid "Follow the system"
+msgstr "Seguir o sistema"
+
+#: ui/settings_page.dil:46
+msgid "Light"
+msgstr "Claro"
+
+#: ui/settings_page.dil:51
+msgid "Dark"
+msgstr "Escuro"
+
+#: ui/settings_page.dil:58
+msgid "Language"
+msgstr "Idioma"
+

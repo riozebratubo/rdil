@@ -1,0 +1,26 @@
+// expect: ok
+// dilc review pass 2 (2026-10-18): `dil_Matrix * v` under ANY number of
+// parentheses. The pass-1 fix rewrote one pair, `((dil_Matrix)) * v` still
+// slipped past the HLSL mul() rewrite and fxc refused the element-wise
+// float4x4 * float4.
+Case : Item {
+    Rectangle {
+        width: 40; height: 40
+        ShaderEffect {
+            vertex {
+                uniform highp mat4 dil_Matrix;
+                attribute highp vec4 dil_Vertex;
+                attribute highp vec2 dil_MultiTexCoord0;
+                varying highp vec2 dil_TexCoord0;
+                void main()
+                {
+                    dil_TexCoord0 = dil_MultiTexCoord0;
+                    gl_Position = ((dil_Matrix)) * dil_Vertex + (((dil_Matrix)) * vec4(0.0)) * 0.0;
+                }
+            }
+            fragment {
+                void main() { fColor = vec4(dil_TexCoord0, 0.0, 1.0); }
+            }
+        }
+    }
+}

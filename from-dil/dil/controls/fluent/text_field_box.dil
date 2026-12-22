@@ -1,0 +1,56 @@
+// TextFieldBox -- what a TextField or a TextArea sits in, in the Fluent style.
+//
+// WinUI's TextBox: the control fill in a 4 dp rounded rim whose bottom edge is
+// the strong stroke; a shade lighter under the pointer. With focus it turns
+// the input-active colour and the bottom edge becomes a 2 dp line of the
+// accent. A ComboBox and an outlined SpinBox sit in the same box.
+
+TextFieldBox : Item {
+    id: art
+
+    property bool focused: false
+    property bool hovered: false
+    // Held down (a ComboBox's box; a text box leaves it false: a press there
+    // is the field's), and where the press landed, for a ripple.
+    property bool pressed: false
+    property real pressX: 0
+    property real pressY: 0
+    // A ComboBox's box: lit under the pointer as well, where the style draws it
+    // (material2's hover veil); a text box leaves it false.
+    property bool hoverTint: false
+    property bool active: true
+    property bool filled: false
+    // `Material.containerStyle: Material.Filled`; this style's box is
+    // filled already, so there is nothing to change.
+    property bool filledContainer: false
+    // The colour of the line while the field has focus.
+    property color accent: Theme.accent
+    // Where a floating label breaks the outline; this style has none.
+    property real gapStart: 0
+    property real gapWidth: 0
+
+    readonly property real r: Theme.controlRadius
+
+    Rectangle {
+        anchors.fill: parent
+        radius: art.r
+        color: !art.active ? Theme.controlFillDisabled
+             : art.pressed ? Theme.controlFillTertiary
+             : art.focused ? Theme.controlFillInputActive
+             : art.hovered ? Theme.controlFillSecondary
+             : Theme.controlFill
+        border.width: 1
+        border.color: Theme.controlStroke
+    }
+
+    // The bottom edge, along the straight part of the rim: the strong stroke at
+    // rest, the accent 2 dp while it has focus.
+    Rectangle {
+        visible: art.active
+        x: art.focused ? art.r * 0.5 : art.r
+        y: art.height - (art.focused ? 2 : 1)
+        width: Math.max(0, art.width - (art.focused ? art.r : art.r * 2))
+        height: art.focused ? 2 : 1
+        color: art.focused ? art.accent : Theme.controlStrongStroke
+    }
+}

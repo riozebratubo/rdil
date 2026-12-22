@@ -1,0 +1,5 @@
+routes Nav
+route home -> HomePage
+route book(bookId: int) -> BookPage path "book/{bookId}"
+route editor(profileId: int, profileIndex: int, useCase: string)
+                                                  -> EditorPage

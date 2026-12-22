@@ -1,0 +1,138 @@
+// TimeSpinner -- a time of day in spin boxes: hour, minute and (unless
+// showSeconds is off) second, each its own SpinBox, with AM/PM beside them
+// where the language writes times in 12 hours. The plain, keyboard-first
+// sibling of TimePicker's clock dial, for desktops and dense forms.
+//
+//     TimeSpinner { id: t; hour: 14; minute: 2; second: 5; onEdited: { save(t.hour, t.minute, t.second) } }
+//
+// `hour` is 0..23 whatever is shown; `is24Hour` follows the system's setting
+// unless written (Dil.locale().timeFormat(Locale.ShortFormat) has no AM/PM
+// marker). Each box goes round on its own: 59 up is 00 and 00 down is 59 --
+// a minute going round does not move the hour -- and in 12-hour mode 12 up
+// is 1. Minutes and seconds are written with two digits, the hour with two in
+// 24-hour mode. The boxes are editable and Tab stops; Up and Down step them.
+// AM/PM is one button that switches the half of the day; its words are
+// dTr("AM") / dTr("PM"), for the app's catalog to translate. `edited` says a
+// person changed the time; writing hour, minute or second does not (out of
+// range, they are clamped).
+
+TimeSpinner : Row {
+    id: control
+
+    property int  hour: 0
+    property int  minute: 0
+    property int  second: 0
+    property bool showSeconds: true
+    property bool is24Hour: !Dil.locale().timeFormat(Locale.ShortFormat).includes("AP")
+    // Each box's width; the separators and AM/PM take what they need.
+    property real boxWidth: 116
+    // The boxes' compact look: + above each number, - below it (SpinBox's
+    // `stacked`), for a row that has to fit a phone (a DatePicker's time).
+    property bool stacked: false
+
+    callback edited()
+
+    readonly property int  dil_h: Math.max(0, Math.min(23, control.hour))
+    readonly property int  dil_m: Math.max(0, Math.min(59, control.minute))
+    readonly property int  dil_s: Math.max(0, Math.min(59, control.second))
+    readonly property bool pm: control.dil_h >= 12
+    readonly property int  hour12: control.dil_h % 12 == 0 ? 12 : control.dil_h % 12
+
+    spacing: 4
+
+    function dil_set(h: int, m: int, s: int) {
+        if h != control.hour || m != control.minute || s != control.second {
+            control.hour = h
+            control.minute = m
+            control.second = s
+            control.edited()
+        }
+    }
+
+    SpinBox {
+        id: hourBox
+        anchors.verticalCenter: parent.verticalCenter
+        width: control.boxWidth
+        stacked: control.stacked
+        from: control.is24Hour ? 0 : 1
+        to: control.is24Hour ? 23 : 12
+        value: control.is24Hour ? control.dil_h : control.hour12
+        editable: true
+        wrap: true
+        textFromValue: function(value, locale) { return control.is24Hour && value < 10 ? "0{value}" : "{value}" }
+        Accessible.name: dTr("Hour")
+        onValueModified: {
+            if control.is24Hour {
+                control.dil_set(value, control.dil_m, control.dil_s)
+            } else {
+                control.dil_set((value % 12) + (control.pm ? 12 : 0), control.dil_m, control.dil_s)
+            }
+        }
+    }
+    Label {
+        anchors.verticalCenter: parent.verticalCenter
+        text: ":"
+    }
+    SpinBox {
+        id: minuteBox
+        anchors.verticalCenter: parent.verticalCenter
+        width: control.boxWidth
+        stacked: control.stacked
+        from: 0
+        to: 59
+        value: control.dil_m
+        editable: true
+        wrap: true
+        textFromValue: function(value, locale) { return value < 10 ? "0{value}" : "{value}" }
+        Accessible.name: dTr("Minute")
+        onValueModified: { control.dil_set(control.dil_h, value, control.dil_s) }
+    }
+    Label {
+        visible: control.showSeconds
+        anchors.verticalCenter: parent.verticalCenter
+        text: ":"
+    }
+    SpinBox {
+        id: secondBox
+        visible: control.showSeconds
+        anchors.verticalCenter: parent.verticalCenter
+        width: control.boxWidth
+        stacked: control.stacked
+        from: 0
+        to: 59
+        value: control.dil_s
+        editable: true
+        wrap: true
+        textFromValue: function(value, locale) { return value < 10 ? "0{value}" : "{value}" }
+        Accessible.name: dTr("Second")
+        onValueModified: { control.dil_set(control.dil_h, control.dil_m, value) }
+    }
+    // The half of the day, where the language has one: as wide as the wider
+    // of its two words, so the row does not move when it is pressed (review
+    // 2026-11-21).
+    Button {
+        id: halfDay
+        visible: !control.is24Hour
+        anchors.verticalCenter: parent.verticalCenter
+        flat: true
+        text: control.pm ? dTr("PM") : dTr("AM")
+        width: halfDay.implicitWidth + Math.max(amWord.advanceWidth, pmWord.advanceWidth)
+               - (control.pm ? pmWord.advanceWidth : amWord.advanceWidth)
+        TextMetrics {
+            id: amWord
+            text: dTr("AM")
+            font.pixelSize: halfDay.font_pixelSize
+            font.family: halfDay.font_family
+            font.weight: halfDay.dil_shownWeight
+        }
+        TextMetrics {
+            id: pmWord
+            text: dTr("PM")
+            font.pixelSize: halfDay.font_pixelSize
+            font.family: halfDay.font_family
+            font.weight: halfDay.dil_shownWeight
+        }
+        Accessible.name: dTr("AM or PM")
+        onClicked: { control.dil_set((control.dil_h + 12) % 24, control.dil_m, control.dil_s) }
+    }
+}

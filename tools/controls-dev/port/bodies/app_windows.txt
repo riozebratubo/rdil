@@ -1,0 +1,64 @@
+@@ common/application_window.dil :: function dil_title() native {
+        let (me, t) = (self.dil_root_item(), self.title().to_string());
+        rdil_ui::window::set_title(self.cx(), Some(me), &t);
+@@ common/application_window.dil :: function dil_toScreen() native {
+        let (me, name) = (self.dil_root_item(), self.screen().name.clone());
+        rdil_ui::screen::move_to_screen(self.cx(), Some(me), &name);
+@@ common/application_window.dil :: function dil_limits() native {
+        // the app's own window (None)
+        let max = |v: f64| if v <= 0.0 || v >= 16777215.0 { 0.0 } else { v };
+        let (mw, mh, xw, xh) = (self.minimum_width(), self.minimum_height(), self.maximum_width(), self.maximum_height());
+        rdil_ui::window::set(self.cx(), None, 'm', if mw > 0.0 { mw } else { 0.0 });
+        rdil_ui::window::set(self.cx(), None, 'n', if mh > 0.0 { mh } else { 0.0 });
+        rdil_ui::window::set(self.cx(), None, 'M', max(xw));
+        rdil_ui::window::set(self.cx(), None, 'N', max(xh));
+@@ common/app_bar_window.dil :: function dil_dock() native {
+        let me = self.dil_root_item();
+        let id = rdil_ui::window::state_for(self.cx(), me);
+        let mut e = self.edge();
+        if !(0..=4).contains(&e) {
+            e = rdil_ui::window::edge::BOTTOM;
+        }
+        // The host's word, from its window's messages: read into the properties.
+        let changed = self.fire_dil_docked_();
+        let (thickness, reserve, hide_for_full, takes_focus, auto_hide) = (self.thickness() as f32, self.reserve(), self.hide_for_full_screen(), self.takes_focus(), self.auto_hide());
+        let (hold_shown, hide_delay_ms, slide_ms, hidden_strip) = (self.auto_hide_hold(), self.auto_hide_delay(), self.auto_hide_duration(), self.auto_hide_strip() as f32);
+        let (see_through, backdrop, screen) = (self.see_through(), self.backdrop(), self.screen().name.clone());
+        let Some(w) = rdil_ui::window::state_mut(self.cx(), id) else { return };
+        let b = &mut w.appbar;
+        b.edge = e;
+        b.thickness = thickness;
+        b.reserve = reserve;
+        b.hide_for_full = hide_for_full;
+        b.takes_focus = takes_focus;
+        b.auto_hide = auto_hide;
+        b.hold_shown = hold_shown;
+        b.hide_delay_ms = hide_delay_ms;
+        b.slide_ms = slide_ms;
+        b.hidden_strip = hidden_strip;
+        b.see_through = see_through;
+        b.backdrop = backdrop;
+        b.screen = screen; // its own monitor, whatever the window is on
+        b.on_changed = Some(changed);
+        w.revision = w.revision.wrapping_add(1);
+        if let Some(root) = w.root {
+            rdil_ui::window::request(self.cx(), Some(root), 'B');
+        }
+@@ common/app_bar_window.dil :: function dil_hold() native {
+        let me = self.dil_root_item();
+        let id = rdil_ui::window::state_for(self.cx(), me);
+        let v = self.hide_for_full_screen();
+        let Some(w) = rdil_ui::window::state_mut(self.cx(), id) else { return };
+        w.appbar.hide_for_full = v;
+        if let Some(root) = w.root {
+            rdil_ui::window::request(self.cx(), Some(root), 'F');
+        }
+@@ common/app_bar_window.dil :: function dil_keep() native {
+        let me = self.dil_root_item();
+        let id = rdil_ui::window::state_for(self.cx(), me);
+        let v = self.auto_hide_hold();
+        let Some(w) = rdil_ui::window::state_mut(self.cx(), id) else { return };
+        w.appbar.hold_shown = v;
+        if let Some(root) = w.root {
+            rdil_ui::window::request(self.cx(), Some(root), 'H');
+        }

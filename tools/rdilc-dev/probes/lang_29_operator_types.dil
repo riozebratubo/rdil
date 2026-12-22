@@ -1,0 +1,8 @@
+// aim: the operator <op> on these types
+Screen : VerticalLayout {
+    id: root
+    property point a
+    property color c: "#ff0000"
+    property element e
+    Text { text: "{root.a == Dil.point(1, 2)} {root.c == \"#ff0000\"}" }
+}

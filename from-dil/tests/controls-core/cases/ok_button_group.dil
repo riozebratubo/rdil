@@ -1,0 +1,22 @@
+// expect: ok
+// One of a set, both ways the reference writes it.
+Screen : VerticalLayout {
+    id: root
+    property string last: ""
+
+    ButtonGroup {
+        id: sizes
+        onClicked: { root.last = "one of them" }
+    }
+    CheckBox { text: "S"; ButtonGroup.group: sizes }
+    CheckBox { text: "M"; group: sizes }
+    RadioButton { text: "L"; ButtonGroup.group: sizes }
+    Text { text: "{sizes.checkState} {root.last}" }
+    Rectangle {
+        height: 20
+        onClicked: {
+            sizes.checkAll()
+            sizes.uncheckAll()
+        }
+    }
+}

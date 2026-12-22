@@ -1,0 +1,18 @@
+// expect: ok
+// SH-1: prototypes AFTER the definitions, named and unnamed (MSL crash, invalid
+// SPIR-V, GL text naming a parameter the body does not use).
+Case : Item {
+    Rectangle {
+        width: 40; height: 40
+        ShaderEffect {
+            u0: 0.5; u1: 0.5; u2: 0.5
+            fragment {
+                float f(float x) { return x * 2.0; }
+                float f(float y);
+                float g(float x) { return x + 0.25; }
+                float g(float);
+                void main() { fColor = vec4(f(u0), g(u1), 0.0, 1.0); }
+            }
+        }
+    }
+}

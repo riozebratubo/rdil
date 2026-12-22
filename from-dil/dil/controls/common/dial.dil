@@ -1,0 +1,316 @@
+// Dial: a value turned rather than slid.
+//
+//     Dial { from: 0; to: 100; value: 40; onMoved: { gain = value } }
+//     Dial { wrap: true }                           // round the ends
+//     Dial { inputMode: Dial.Horizontal }           // dragged, not pointed at
+//
+// In the default input mode (Circular) a finger that moves on it sets the
+// angle: the position follows where you point, once the finger has gone
+// past the drag threshold -- a tap turns nothing, as a Dial on a touch
+// screen turns nothing (qquickdial.cpp touchEvent). Dial.Horizontal and
+// Dial.Vertical are the other two: the position follows how far the finger
+// has DRAGGED from where it pressed -- across for Horizontal, up for
+// Vertical -- so a press alone moves nothing. The ring and the needle are
+// the style's DialFace.
+
+native {
+#include "dil/runtime/dil_i18n.h"
+#include "dil/runtime/dil_input.h"
+}
+
+Dial : Item {
+    id: control
+
+    // Control.hoverEnabled: whether a mouse pointer over it shows.
+    property bool hoverEnabled: true
+
+    property real from: 0
+    property real to: 1
+    property real value: 0
+    property real stepSize: 0
+    // NoSnap (the default: the needle and the value run free),
+    // SnapAlways (both snap to a step while it is dragged) or SnapOnRelease
+    // (free under the finger, settling on a step as it lets go).
+    enum SnapMode { NoSnap = 0, SnapAlways = 1, SnapOnRelease = 2 }
+    property int  snapMode: Dial.NoSnap
+    // `value` follows the finger; off, it is only set as the finger
+    // lets go, though `position` -- and so the needle -- follows either way.
+    property bool live: true
+    // Circular points, Horizontal and Vertical drag (see the
+    // top), and `wrap` lets a circular drag go round the ends -- through the
+    // gap at the bottom, max to min and back -- saying `wrapped` which way.
+    enum InputMode { Circular = 0, Horizontal = 1, Vertical = 2 }
+    enum WrapDirection { Clockwise = 0, CounterClockwise = 1 }
+    property int  inputMode: Dial.Circular
+    property bool wrap: false
+    // The dial went past its maximum to its minimum
+    // (Dial.Clockwise) or the other way (Dial.CounterClockwise); only with
+    // `wrap` on.
+    callback wrapped(int direction)
+
+    // where the dial's travel starts and ends, in degrees clockwise
+    // from the top (by default, -140 and 140: the gap at the bottom). The
+    // two may be at most 360 apart, and `angle` is where the needle points.
+    property real startAngle: -140
+    property real endAngle: 140
+    readonly property real angle: control.startAngle + control.position * (control.endAngle - control.startAngle)
+
+    readonly property real span: control.to - control.from
+    // Where the needle points, 0 to 1: under a finger it follows the finger,
+    // as position does, and otherwise it is worked out from `value`.
+    readonly property real dil_valuePos: control.span == 0 ? 0
+                                   : Math.min(1, Math.max(0, (control.value - control.from) / control.span))
+    property real dil_dragPos: 0
+    readonly property real position: area.pressed ? control.dil_dragPos : control.dil_valuePos
+    // A finger on it -- or a key held, which holds a dial pressed
+    // (keyPressEvent's setPressed(true)). Only the pointer moves `position`.
+    readonly property bool pressed: area.pressed || control.dil_keyHeld
+    readonly property bool hovered: area.hovered
+    readonly property bool visualFocus: control.activeFocus
+
+    callback moved()
+
+    property real size: Theme.dialSize
+
+    // Asks for `size` both ways rather than being it outright, the shape every
+    // control here has: in a layout that hands its children a width (a
+    // VerticalLayout's fill), `width: control.size` was overridden and the
+    // dial turned about the centre of a stretched box, not of what it draws.
+    width: content
+    height: content
+    implicitWidth: control.size
+    implicitHeight: control.size
+    activeFocusOnTab: true
+
+    // A dial a screen reader can name and read, as a Slider is.
+    Accessible.role: Accessible.Slider
+    Accessible.description: "{control.value}"
+
+    slot handle: faceHolder
+
+    StackLayout {
+        id: faceHolder
+        anchors.fill: parent
+        clip: false
+        DialFace {
+            position: control.position
+            pressed: control.pressed
+            hovered: control.hovered
+            focused: control.visualFocus
+            active: control.enabled
+            startAngle: control.startAngle
+            endAngle: control.endAngle
+        }
+    }
+
+    // Where the press landed and where the dial stood then: what the linear
+    // input modes measure their drag from.
+    property real dil_grabX: 0
+    property real dil_grabY: 0
+    property real dil_grabPos: 0
+
+    // The finger: the press only records where it landed -- the needle
+    // must not jump to a stale drag either, `position` reads dil_dragPos
+    // while pressed -- and the gesture is the dial's once the finger has
+    // gone past the drag threshold either way (a dial turns in every
+    // direction); letting go sets the value where the finger is (only with
+    // the grab kept), so a tap turns nothing.
+    property bool dil_taken: false
+    MouseArea {
+        id: area
+        anchors.fill: parent
+        hoverEnabled: control.hoverEnabled
+        // Either way past the slop, the dial keeps the finger: kept from a list
+        // around it on the move that gets there, which the list hears first.
+        keepAxis: Drag.XAndYAxis
+        onPressed: {
+            control.dil_taken = false
+            area.preventStealing = false
+            control.dil_grabX = x
+            control.dil_grabY = y
+            control.dil_grabPos = control.dil_valuePos
+            control.dil_dragPos = control.dil_valuePos
+        }
+        onPositionChanged: {
+            if !area.pressed { return }
+            if !control.dil_taken {
+                let slop: real = control.dil_slop()
+                if Math.abs(x - control.dil_grabX) <= slop && Math.abs(y - control.dil_grabY) <= slop { return }
+                control.dil_taken = true
+                area.preventStealing = true
+            }
+            control.turnTo(x, y, true)
+        }
+        onReleased: {
+            area.preventStealing = false
+            if control.dil_taken {
+                control.turnTo(x, y, true)
+                control.settle()
+            }
+        }
+        // A grab taken away: an untaken press the list stole changes
+        // nothing; a taken drag settles like a release, so SnapOnRelease
+        // does not leave the value off its steps.
+        onCanceled: {
+            area.preventStealing = false
+            if control.dil_taken { control.settle() }
+        }
+    }
+    // The runtime's own touch slop, in dp.
+    function dil_slop() -> real native {
+        return dil::drag_threshold(c) / (c.scale > 0.0f ? c.scale : 1.0f);
+    }
+
+    // Left and Down turn it anticlockwise, Right and Up clockwise, by `stepSize` or 0.1 (see nudge(): toward `to`);
+    // Home and End go to the ends. All six swap right to left. The dial shows
+    // pressed while a key is down.
+    property bool dil_keyHeld: false
+    readonly property bool mirrored: control.LayoutMirroring.enabled
+    Keys.onLeftPressed:  { control.dil_keyHeld = true; control.nudge(control.mirrored ? 1 : -1); accepted = true }
+    Keys.onRightPressed: { control.dil_keyHeld = true; control.nudge(control.mirrored ? -1 : 1); accepted = true }
+    Keys.onDownPressed:  { control.dil_keyHeld = true; control.nudge(control.mirrored ? 1 : -1); accepted = true }
+    Keys.onUpPressed:    { control.dil_keyHeld = true; control.nudge(control.mirrored ? -1 : 1); accepted = true }
+    Keys.onPressed: {
+        if key == Dil.Key_Home { control.dil_keyHeld = true; control.set(control.mirrored ? control.to : control.from); accepted = true }
+        if key == Dil.Key_End  { control.dil_keyHeld = true; control.set(control.mirrored ? control.from : control.to); accepted = true }
+    }
+    Keys.onReleased: {
+        if control.dil_keyHeld &&
+           (key == Dil.Key_Left || key == Dil.Key_Right || key == Dil.Key_Up || key == Dil.Key_Down ||
+            key == Dil.Key_Home || key == Dil.Key_End) {
+            control.dil_keyHeld = false
+            accepted = true
+        }
+    }
+
+    // Where the finger has put the dial, 0 to 1. Circular: the angle of the
+    // point about the middle, clockwise from the top, limited to
+    // startAngle..endAngle. In the gap between them: with `wrap`, the nearer
+    // end; without, the end on the side the needle is. A drag that would cross
+    // the gap is ignored, unless `wrap`, which takes it and says `wrapped`.
+    // The other two input modes follow the drag from the press: two widths (or
+    // heights) cover the range, right and up increasing.
+    function dil_circularPos(x: real, y: real) -> real {
+        let travel: real = control.endAngle - control.startAngle
+        if travel == 0 { return 0 }
+        let low: real = Math.min(control.startAngle, control.endAngle)
+        let high: real = Math.max(control.startAngle, control.endAngle)
+        let turned: real = Math.atan2(x - control.width / 2, control.height / 2 - y) * 180 / Math.PI
+        let a: real = low + ((turned - low) % 360 + 360) % 360
+        if a > high {
+            if control.wrap {
+                a = a - high < low + 360 - a ? high : low
+            } else {
+                a = control.startAngle + control.position * travel >= (low + high) / 2 ? high : low
+            }
+        }
+        return (a - control.startAngle) / travel
+    }
+
+    function turnTo(x: real, y: real, dragging: bool) {
+        let p: real = control.dil_grabPos
+        if control.inputMode == Dial.Circular {
+            p = control.dil_circularPos(x, y)
+            // On a travel of 180 degrees or more, a move over more than half
+            // the range is the finger crossing the gap.
+            let jump: real = p - control.position
+            if dragging && Math.abs(control.endAngle - control.startAngle) >= 180 && Math.abs(jump) > 0.5 {
+                if !control.wrap { return }
+                control.wrapped(jump < 0 ? Dial.Clockwise : Dial.CounterClockwise)
+            }
+        } else {
+            let across: bool = control.inputMode == Dial.Horizontal
+            let room: real = (across ? control.width : control.height) * 2
+            let went: real = across ? x - control.dil_grabX : control.dil_grabY - y
+            if room > 0 { p = Math.min(1, Math.max(0, control.dil_grabPos + went / room)) }
+        }
+        control.dil_dragPos = control.snapMode == Dial.SnapAlways ? control.dil_snapPos(p) : p
+        if control.live { control.set(control.from + control.dil_dragPos * control.span) }
+    }
+
+    // Letting go: where the finger left it, snapped to a step for
+    // SnapOnRelease (and SnapAlways, which was snapping all along) and left
+    // alone for NoSnap. A dial that is not live sets `value`
+    // here and nowhere else.
+    function settle() {
+        let want: real = control.from + control.dil_dragPos * control.span
+        if control.snapMode != Dial.NoSnap { want = control.snapped(want) }
+        control.set(want)
+    }
+
+    function snapped(v: real) -> real {
+        if control.stepSize <= 0 { return v }
+        return control.from + Math.round((v - control.from) / control.stepSize) * control.stepSize
+    }
+
+    // A position, snapped in the value's terms and brought back to 0..1.
+    function dil_snapPos(p: real) -> real {
+        if control.stepSize <= 0 || control.span == 0 { return p }
+        let q: real = (control.snapped(control.from + p * control.span) - control.from) / control.span
+        return Math.min(1, Math.max(0, q))
+    }
+
+    function set(v: real) {
+        let lo: real = Math.min(control.from, control.to)
+        let hi: real = Math.max(control.from, control.to)
+        let n: real = Math.min(hi, Math.max(lo, v))
+        if n != control.value {
+            control.value = n
+            control.moved()
+        }
+    }
+
+    // A key's step, toward `to` for +1: the handle moves the way the key
+    // points even on a range that runs backwards (from > to), as RangeSlider's
+    // does -- value + step would move it against the arrow there.
+    // increase() and decrease() below stay as they are.
+    function nudge(by: int) {
+        let step: real = control.stepSize > 0 ? control.stepSize : 0.1
+        control.set(control.value + (control.to >= control.from ? by : -by) * step)
+    }
+
+    // increase() and decrease(): a step, bounded, and no `moved`.
+    function increase() { control.dil_shift(1) }
+    function decrease() { control.dil_shift(-1) }
+    function dil_shift(by: int) {
+        let step: real = control.stepSize > 0 ? control.stepSize : 0.1
+        let lo: real = Math.min(control.from, control.to)
+        let hi: real = Math.max(control.from, control.to)
+        control.value = Math.min(hi, Math.max(lo, control.value + by * step))
+    }
+
+    // `value` written out of the range -- by the screen, or by the range
+    // moving under it -- is brought back into it, as writing the value bounds it
+    // (whichever way the range runs). A binding of the screen's on `value`
+    // stays; it is only overruled until what it reads changes.
+    onValueChanged: { control.dil_bound() }
+    onFromChanged:  { control.dil_bound() }
+    onToChanged:    { control.dil_bound() }
+    Component.onCompleted: { control.dil_bound() }
+    function dil_bound() {
+        let lo: real = Math.min(control.from, control.to)
+        let hi: real = Math.max(control.from, control.to)
+        if control.value < lo { control.value = lo } else if control.value > hi { control.value = hi }
+    }
+
+    // wheelEnabled: whether the mouse wheel over it moves it, a step a notch.
+    // Off unless a screen asks: a control in a page that scrolls
+    // would otherwise take the wheel from the page as the pointer passed
+    // over it. The handler is only there while it is on.
+    property bool wheelEnabled: false
+    if control.wheelEnabled {
+        Item {
+            anchors.fill: parent
+            WheelHandler {
+                onWheel: { control.dil_wheel(deltaY != 0 ? deltaY : deltaX) }
+            }
+        }
+    }
+    // A notch away from the person is a step toward `to`, as an Up key is;
+    // said `moved`, as a key's step is.
+    function dil_wheel(notches: real) {
+        if !control.enabled || notches == 0 { return }
+        let step: real = control.stepSize > 0 ? control.stepSize : 0.1
+        control.set(control.value + (control.to >= control.from ? notches : -notches) * step)
+    }
+}

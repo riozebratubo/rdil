@@ -1,0 +1,9 @@
+// aim: a native struct
+native struct Meta class "app::Meta" header "meta.h" {
+    id: int
+}
+Screen : VerticalLayout {
+    id: root
+    property Meta m
+    Text { text: "{root.m.id}" }
+}

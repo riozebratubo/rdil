@@ -1,0 +1,14 @@
+// Lint cases: a LOCAL base. What the base writes is said once, where it is
+// written -- not once more for every component derived from it (dilc review
+// pass 2, 2026-10-18).
+
+CardBase : Item {
+    MouseArea { onReleased: {} }   // expect empty-handler
+}
+CardTall : CardBase {
+    Text { text: dTr("t") }
+}
+CardScreen : Item {
+    CardBase {}
+    CardTall {}
+}

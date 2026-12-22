@@ -1,0 +1,58 @@
+// What a state leaves behind (restoreEntryValues: false), what it works out once as it
+// is entered (explicit), and what a transition holds back until its PropertyAction.
+Screen : VerticalLayout {
+    id: root
+    property real wide: 120
+    property int  taps: 0
+
+    states: [
+        State {
+            name: "open"
+            PropertyChanges { target: band; width: root.wide; restoreEntryValues: false }
+            PropertyChanges { target: band; height: 30 + root.taps; explicit: true }
+            PropertyChanges { target: tag; visible: false }
+            PropertyChanges { target: band; color: "#7a5af0" }
+        },
+        State {
+            name: "shut"
+            PropertyChanges { target: band; opacity: 0.5; restoreEntryValues: false }
+            PropertyChanges { target: tag; visible: false }
+        }
+    ]
+
+    transitions: [
+        Transition {
+            to: "open"
+            SequentialAnimation {
+                ColorAnimation { duration: 200 }
+                PropertyAction { target: tag; property: "visible" }
+            }
+        },
+        Transition {
+            to: "shut"
+            SequentialAnimation {
+                PauseAnimation { duration: 120 }
+                PropertyAction { target: tag; property: "visible" }
+            }
+        }
+    ]
+
+    Rectangle {
+        id: band
+        width: 60
+        height: 24
+        color: "#2a2a34"
+        onClicked: {
+            root.taps += 1
+            root.wide = root.wide + 15
+            if root.state == "open" { root.state = "shut" } else if root.state == "shut" { root.state = "" } else { root.state = "open" }
+        }
+    }
+
+    Text { id: tag; text: "tag {root.taps}" }
+
+    Text {
+        text: "{root.state} {Math.round(band.width)} {Math.round(band.height)} {root.wide}"
+        onClicked: { root.state = "" }
+    }
+}

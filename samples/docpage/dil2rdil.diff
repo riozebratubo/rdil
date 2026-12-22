@@ -1,0 +1,15 @@
+--- converted/docpage.dil
++++ hand/docpage.dil
+@@ -7,12 +7,6 @@
+ // Text document output, dumped by an app's files's oracle/doc_dump/
+ // compare.py harness; this app is the visual half of that check, in the
+ // preview and on the phone.
+-
+-native {
+-// (dil2rdil: this block's C++ was)
+-// C++: #include "app_state.h"
+-
+-}
+ 
+ DocPage : Item {
+     id: app

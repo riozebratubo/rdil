@@ -1,0 +1,18 @@
+// expect: reserves
+// dilc review 2026-10-18: `half` is a word GLSL reserves. SPIR-V, HLSL and
+// MSL rename or do not care, but the GL backend compiles this text as
+// written, so the shader would fail on Android at app start.
+Case : Item {
+    Rectangle {
+        width: 40; height: 40
+        ShaderEffect {
+            fragment {
+                void main()
+                {
+                    float half = 0.5;
+                    fColor = vec4(half);
+                }
+            }
+        }
+    }
+}

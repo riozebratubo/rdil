@@ -1,0 +1,33 @@
+// expect: ok
+Case : Item {
+    Rectangle {
+        width: 40; height: 40
+        ShaderEffect {
+            u0: 0.5
+            fragment {
+void main()
+{
+    int a = 7, b = 3;
+    uint ua = 9u, ub = 4u;
+    int r = a / b + a % b - (a << 2) + (a >> 1) + (a & b) + (a | b) + (a ^ b) + ~a;
+    uint ur = ua / ub + ua % ub + (ua << 2u) + (ua >> 1u) + (ua & ub) + (ua | ub) + (ua ^ ub);
+    r += int(ur);
+    r <<= 1;
+    r >>= 1;
+    r %= 5;
+    ur += 1u;
+    ivec2 iv = ivec2(r, a) * 2 + ivec2(1);
+    uvec3 uv = uvec3(ur);
+    bvec3 bv = bvec3(r > 0, a < b, true);
+    bool eq = iv == ivec2(2, 3);
+    bool ne = uv != uvec3(1u);
+    float f = float(r) + float(ur) + float(iv.x) + float(bv.x) + float(eq) + float(ne);
+    int cl = clamp(r, -5, 5) + min(a, b) + max(a, b) + abs(-a) + int(sign(float(b)));
+    uint cu = min(ua, ub) + max(ua, ub) + clamp(ua, 1u, 5u);
+    bool t = bool(f) && bool(cl);
+    fColor = vec4(f, float(cl), float(cu), t ? 1.0 : 0.0);
+}
+            }
+        }
+    }
+}

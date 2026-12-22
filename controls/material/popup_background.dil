@@ -1,0 +1,23 @@
+// PopupBackground -- what a Popup, a Dialog, a Menu or a Drawer draws behind
+// what is in it.
+//
+// Style art: it only draws. Material is a tonal container with a large radius
+// and no shadow -- the colour is what says it is above the page, as Material 3
+// has it for a surface at this elevation.
+
+PopupBackground : Rectangle {
+    id: art
+
+    property color fill: Theme.popupColor
+    property real  cornerRadius: Theme.popupRadius
+    property color outline: "#00000000"
+    property real  outlineWidth: 0
+    // How far the surface is raised. This style throws no shadow for it
+    // (material2, fluent, cupertino and materialyou do).
+    property real  elevation: 0
+
+    color: art.fill
+    radius: art.cornerRadius
+    border.width: art.outlineWidth
+    border.color: art.outline
+}

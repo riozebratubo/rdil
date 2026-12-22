@@ -1,0 +1,52 @@
+// A positioner's add, move and populate transitions, with ViewTransition.* in their
+// values and a PropertyAction.
+Screen : Column {
+    id: root
+    property int count: 2
+    property bool tall: false
+    spacing: 4
+
+    Row {
+        spacing: 8
+        add: Transition {
+            SequentialAnimation {
+                PauseAnimation { duration: ViewTransition.index * 20 }
+                NumberAnimation {
+                    properties: "x"
+                    from: ViewTransition.destination.x + 40
+                    duration: 200 + ViewTransition.targetIndexes.length * 10
+                }
+            }
+            NumberAnimation { property: "opacity"; from: 0; duration: 300 }
+        }
+        move: Transition {
+            NumberAnimation { properties: "x,y"; duration: 400; easing.type: Easing.OutBounce }
+        }
+        populate: Transition {
+            PropertyAction { property: "scale"; value: 0.5 }
+            PropertyAnimation { property: "scale"; to: 1; duration: 200 }
+        }
+        for i in 0..root.count {
+            Rectangle { width: 20; height: 20; color: "#5a9ae0" }
+        }
+        Rectangle { id: last; width: 20; height: 20; color: "#30d0a0" }
+    }
+
+    Column {
+        move: Transition { NumberAnimation { duration: 200 } }
+        Rectangle { width: 10; height: 10; color: "#7a5af0"; visible: root.tall }
+        Rectangle { width: 10; height: 10; color: "#f05a7a" }
+    }
+
+    Text { text: "last at {last.x}" }
+
+    Rectangle {
+        width: 40
+        height: 20
+        color: "#808080"
+        onClicked: {
+            root.count += 1
+            root.tall = !root.tall
+        }
+    }
+}

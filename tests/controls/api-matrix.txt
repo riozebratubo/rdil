@@ -1,0 +1,96 @@
+# member: the controls that take it (tests/controls-core/api_matrix.py; material style).
+# 47 controls: AbstractButton Button ToolButton RoundButton DelayButton CheckBox RadioButton Switch CheckDelegate ItemDelegate SwipeDelegate MenuItem MenuBarItem TabButton ComboBox SpinBox Slider RangeSlider Dial Tumbler TextField TextArea Label ProgressBar BusyIndicator PageIndicator Pane Frame GroupBox Page ToolBar TabBar MenuBar Popup Dialog Menu Drawer ToolTip SwipeView StackView SplitView MenuSeparator TimePicker ColorDialog MessageDialog FileDialog FolderDialog
+padding: AbstractButton Button ToolButton RoundButton DelayButton CheckBox RadioButton Switch CheckDelegate ItemDelegate SwipeDelegate MenuItem MenuBarItem TabButton ComboBox SpinBox Slider RangeSlider TextField TextArea Label PageIndicator Pane Frame GroupBox Page ToolBar MenuBar Popup Dialog Menu Drawer ToolTip MenuSeparator
+horizontalPadding: AbstractButton Button ToolButton RoundButton DelayButton CheckBox RadioButton Switch CheckDelegate ItemDelegate SwipeDelegate MenuItem MenuBarItem TabButton ComboBox SpinBox TextField TextArea Label Pane Frame GroupBox Page ToolBar MenuBar Popup Dialog Menu Drawer ToolTip
+verticalPadding: AbstractButton Button ToolButton RoundButton DelayButton CheckBox RadioButton Switch CheckDelegate ItemDelegate SwipeDelegate MenuItem MenuBarItem TabButton ComboBox SpinBox TextField TextArea Label Pane Frame GroupBox Page ToolBar MenuBar Popup Dialog Menu Drawer ToolTip
+leftPadding: AbstractButton Button ToolButton RoundButton DelayButton CheckBox RadioButton Switch CheckDelegate ItemDelegate SwipeDelegate MenuItem MenuBarItem TabButton ComboBox SpinBox TextField TextArea Label Pane Frame GroupBox Page ToolBar MenuBar Popup Dialog Menu Drawer ToolTip
+rightPadding: AbstractButton Button ToolButton RoundButton DelayButton CheckBox RadioButton Switch CheckDelegate ItemDelegate SwipeDelegate MenuItem MenuBarItem TabButton ComboBox SpinBox TextField TextArea Label Pane Frame GroupBox Page ToolBar MenuBar Popup Dialog Menu Drawer ToolTip
+topPadding: AbstractButton Button ToolButton RoundButton DelayButton CheckBox RadioButton Switch CheckDelegate ItemDelegate SwipeDelegate MenuItem MenuBarItem TabButton ComboBox SpinBox TextField TextArea Label Pane Frame GroupBox Page ToolBar MenuBar Popup Dialog Menu Drawer ToolTip
+bottomPadding: AbstractButton Button ToolButton RoundButton DelayButton CheckBox RadioButton Switch CheckDelegate ItemDelegate SwipeDelegate MenuItem MenuBarItem TabButton ComboBox SpinBox TextField TextArea Label Pane Frame GroupBox Page ToolBar MenuBar Popup Dialog Menu Drawer ToolTip
+spacing: AbstractButton Button ToolButton RoundButton DelayButton CheckBox RadioButton Switch CheckDelegate ItemDelegate SwipeDelegate MenuItem MenuBarItem TabButton ComboBox SpinBox TextField TextArea Label PageIndicator Pane Frame GroupBox Page ToolBar TabBar MenuBar Popup Dialog Menu Drawer ToolTip
+topInset: Button ToolButton RoundButton DelayButton MenuBarItem TextField TextArea
+bottomInset: Button ToolButton RoundButton DelayButton MenuBarItem
+leftInset: Button ToolButton RoundButton DelayButton MenuBarItem
+rightInset: Button ToolButton RoundButton DelayButton MenuBarItem
+font.pixelSize: AbstractButton Button ToolButton RoundButton DelayButton CheckBox RadioButton Switch CheckDelegate ItemDelegate SwipeDelegate MenuItem MenuBarItem TabButton ComboBox SpinBox TextField TextArea Label
+font.family: AbstractButton Button ToolButton RoundButton DelayButton CheckBox RadioButton Switch CheckDelegate ItemDelegate SwipeDelegate MenuItem MenuBarItem TabButton ComboBox SpinBox TextField TextArea Label
+font.weight: AbstractButton Button ToolButton RoundButton DelayButton CheckBox RadioButton Switch CheckDelegate ItemDelegate SwipeDelegate MenuItem MenuBarItem TabButton ComboBox SpinBox TextField TextArea Label
+font.bold: AbstractButton Button ToolButton RoundButton DelayButton CheckBox RadioButton Switch CheckDelegate ItemDelegate SwipeDelegate MenuItem MenuBarItem TabButton ComboBox SpinBox TextField TextArea Label
+font.italic: AbstractButton Button ToolButton RoundButton DelayButton CheckBox RadioButton Switch CheckDelegate ItemDelegate SwipeDelegate MenuItem MenuBarItem TabButton ComboBox SpinBox TextField TextArea Label
+font.underline: AbstractButton Button ToolButton RoundButton DelayButton CheckBox RadioButton Switch CheckDelegate ItemDelegate SwipeDelegate MenuItem MenuBarItem TabButton ComboBox SpinBox TextField TextArea Label
+font.strikeout: AbstractButton Button ToolButton RoundButton DelayButton CheckBox RadioButton Switch CheckDelegate ItemDelegate SwipeDelegate MenuItem MenuBarItem TabButton ComboBox SpinBox TextField TextArea Label
+font.capitalization: AbstractButton Button ToolButton RoundButton DelayButton CheckBox RadioButton Switch CheckDelegate ItemDelegate SwipeDelegate MenuItem MenuBarItem TabButton ComboBox SpinBox TextField TextArea Label
+fontSize: AbstractButton Button ToolButton RoundButton DelayButton CheckBox RadioButton Switch CheckDelegate ItemDelegate SwipeDelegate MenuItem MenuBarItem TabButton ComboBox SpinBox Tumbler TextField TextArea Label ToolTip
+textColor: AbstractButton Button ToolButton RoundButton DelayButton CheckBox RadioButton Switch CheckDelegate ItemDelegate SwipeDelegate MenuItem MenuBarItem TabButton ComboBox SpinBox Tumbler TextField TextArea ToolTip
+color: TextField TextArea Label BusyIndicator PageIndicator ToolBar TabBar MenuBar Popup Dialog Menu Drawer ToolTip MenuSeparator
+hoverEnabled: AbstractButton Button ToolButton RoundButton DelayButton CheckBox RadioButton Switch CheckDelegate ItemDelegate SwipeDelegate MenuItem MenuBarItem TabButton ComboBox SpinBox Slider RangeSlider Dial TextField TextArea PageIndicator
+text: AbstractButton Button ToolButton RoundButton DelayButton CheckBox RadioButton Switch CheckDelegate ItemDelegate SwipeDelegate MenuItem MenuBarItem TabButton TextField TextArea Label ToolTip MessageDialog
+icon.source: AbstractButton Button ToolButton RoundButton DelayButton CheckBox RadioButton Switch CheckDelegate ItemDelegate SwipeDelegate MenuItem MenuBarItem TabButton
+icon.color: AbstractButton Button ToolButton RoundButton DelayButton CheckBox RadioButton Switch CheckDelegate ItemDelegate SwipeDelegate MenuItem MenuBarItem TabButton
+icon.width: AbstractButton Button ToolButton RoundButton DelayButton CheckBox RadioButton Switch CheckDelegate ItemDelegate SwipeDelegate MenuItem MenuBarItem TabButton
+icon.height: AbstractButton Button ToolButton RoundButton DelayButton CheckBox RadioButton Switch CheckDelegate ItemDelegate SwipeDelegate MenuItem MenuBarItem TabButton
+display: AbstractButton Button ToolButton RoundButton DelayButton CheckBox RadioButton Switch CheckDelegate ItemDelegate SwipeDelegate MenuItem MenuBarItem TabButton
+cornerRadius: Button ToolButton RoundButton DelayButton CheckDelegate ItemDelegate MenuBarItem SpinBox Pane Frame GroupBox Popup Dialog Menu ToolTip
+background: Button ToolButton RoundButton DelayButton CheckDelegate ItemDelegate SwipeDelegate MenuBarItem SpinBox Pane Frame GroupBox Page
+background{}: AbstractButton Button ToolButton RoundButton DelayButton CheckDelegate ItemDelegate MenuBarItem TabButton ComboBox TextField TextArea Pane Frame GroupBox Page ToolBar TabBar MenuBar Popup Dialog Menu Drawer ToolTip
+contentItem{}: AbstractButton Button ToolButton RoundButton DelayButton CheckBox RadioButton Switch ItemDelegate SwipeDelegate MenuBarItem TabButton SpinBox Tumbler TextField TextArea ProgressBar BusyIndicator Popup Dialog Menu Drawer ToolTip
+indicator{}: CheckBox RadioButton Switch CheckDelegate MenuItem
+handle{}: Slider RangeSlider Dial
+checkable: AbstractButton Button ToolButton RoundButton DelayButton CheckBox RadioButton Switch CheckDelegate ItemDelegate MenuItem MenuBarItem TabButton
+checked: AbstractButton Button ToolButton RoundButton DelayButton CheckBox RadioButton Switch CheckDelegate ItemDelegate MenuItem MenuBarItem TabButton
+autoRepeat: AbstractButton Button ToolButton RoundButton DelayButton CheckBox RadioButton Switch CheckDelegate ItemDelegate MenuBarItem TabButton
+autoRepeatDelay: AbstractButton Button ToolButton RoundButton DelayButton CheckBox RadioButton Switch CheckDelegate ItemDelegate MenuBarItem TabButton
+autoExclusive: AbstractButton Button ToolButton RoundButton DelayButton CheckBox RadioButton Switch CheckDelegate ItemDelegate MenuItem MenuBarItem TabButton
+down: AbstractButton Button ToolButton RoundButton DelayButton CheckBox RadioButton Switch CheckDelegate ItemDelegate SwipeDelegate MenuItem MenuBarItem TabButton
+highlighted: Button ToolButton RoundButton DelayButton CheckDelegate ItemDelegate SwipeDelegate MenuItem MenuBarItem
+flat: Button ToolButton RoundButton DelayButton MenuBarItem
+wheelEnabled: ComboBox SpinBox Slider Dial Tumbler TabBar
+modal: Popup Dialog Menu Drawer ColorDialog MessageDialog
+dim: Popup Dialog Menu Drawer
+closePolicy: Popup Dialog Menu
+margin: Popup Dialog Menu ToolTip
+title: GroupBox Page Dialog Menu ColorDialog MessageDialog FileDialog FolderDialog
+live: Slider RangeSlider Dial
+stepSize: SpinBox Slider RangeSlider Dial
+from: SpinBox Slider RangeSlider Dial ProgressBar
+to: SpinBox Slider RangeSlider Dial ProgressBar
+value: SpinBox Slider Dial ProgressBar
+wrap: SpinBox Dial Tumbler
+orientation: Slider RangeSlider SwipeView SplitView
+currentIndex: ComboBox Tumbler PageIndicator TabBar Menu SwipeView
+interactive: PageIndicator Drawer SwipeView SplitView
+editable: ComboBox SpinBox
+read pressed: AbstractButton Button ToolButton RoundButton DelayButton CheckBox RadioButton Switch CheckDelegate ItemDelegate SwipeDelegate MenuItem MenuBarItem TabButton ComboBox Slider RangeSlider Dial
+read down: AbstractButton Button ToolButton RoundButton DelayButton CheckBox RadioButton Switch CheckDelegate ItemDelegate SwipeDelegate MenuItem MenuBarItem TabButton
+read hovered: AbstractButton Button ToolButton RoundButton DelayButton CheckBox RadioButton Switch CheckDelegate ItemDelegate SwipeDelegate MenuItem MenuBarItem TabButton ComboBox Slider RangeSlider Dial TextField TextArea
+read visualFocus: AbstractButton Button ToolButton RoundButton DelayButton CheckBox RadioButton Switch CheckDelegate ItemDelegate SwipeDelegate MenuItem MenuBarItem TabButton ComboBox SpinBox Slider RangeSlider Dial Tumbler TextField TextArea
+read mirrored: DelayButton CheckBox RadioButton Switch MenuItem ComboBox SpinBox Slider RangeSlider Dial TextField TextArea ProgressBar PageIndicator TabBar SwipeView
+read pressX: AbstractButton Button ToolButton RoundButton DelayButton CheckBox RadioButton Switch CheckDelegate ItemDelegate MenuBarItem TabButton
+read pressY: AbstractButton Button ToolButton RoundButton DelayButton CheckBox RadioButton Switch CheckDelegate ItemDelegate MenuBarItem TabButton
+read position: Switch Slider Dial ProgressBar ToolBar TabBar Drawer SwipeView
+read visualPosition: Switch Slider ProgressBar
+read opened: ComboBox Popup Dialog Menu Drawer ToolTip ColorDialog MessageDialog
+read count: ComboBox Tumbler PageIndicator TabBar SwipeView SplitView
+onToggled: AbstractButton Button ToolButton RoundButton DelayButton CheckBox RadioButton Switch CheckDelegate ItemDelegate MenuItem MenuBarItem TabButton
+onPressAndHold: AbstractButton Button ToolButton RoundButton DelayButton CheckBox RadioButton Switch CheckDelegate ItemDelegate SwipeDelegate MenuItem MenuBarItem TabButton
+onReleased: AbstractButton Button ToolButton RoundButton DelayButton CheckBox RadioButton Switch CheckDelegate ItemDelegate SwipeDelegate MenuItem MenuBarItem TabButton
+onCanceled: AbstractButton Button ToolButton RoundButton DelayButton CheckBox RadioButton Switch CheckDelegate ItemDelegate SwipeDelegate MenuItem MenuBarItem TabButton
+onDoubleClicked: AbstractButton Button ToolButton RoundButton DelayButton CheckBox RadioButton Switch CheckDelegate ItemDelegate SwipeDelegate MenuItem MenuBarItem TabButton
+onMoved: Slider RangeSlider Dial
+onAccepted: ComboBox TextField Dialog ColorDialog MessageDialog FileDialog FolderDialog
+onRejected: Dialog ColorDialog MessageDialog FileDialog FolderDialog
+onOpened: SwipeDelegate Popup Dialog Menu Drawer MessageDialog
+onClosed: SwipeDelegate Popup Dialog Menu Drawer MessageDialog
+onAboutToShow: Popup Dialog Menu Drawer
+onAboutToHide: Popup Dialog Menu Drawer
+onActivated: DelayButton ComboBox
+onTriggered: MenuItem
+click(): AbstractButton Button ToolButton RoundButton DelayButton CheckBox RadioButton Switch CheckDelegate ItemDelegate SwipeDelegate MenuItem MenuBarItem TabButton
+toggle(): AbstractButton Button ToolButton RoundButton DelayButton CheckBox RadioButton Switch CheckDelegate ItemDelegate MenuItem MenuBarItem TabButton
+open(): ComboBox Popup Dialog Menu Drawer ToolTip ColorDialog MessageDialog FileDialog FolderDialog
+close(): ComboBox Popup Dialog Menu Drawer ToolTip ColorDialog MessageDialog FileDialog FolderDialog
+increase(): SpinBox Slider Dial
+decrease(): SpinBox Slider Dial
+incrementCurrentIndex(): SwipeView
+decrementCurrentIndex(): SwipeView
+setCurrentIndex(0): SwipeView

@@ -1,0 +1,120 @@
+// GroupBox: a Frame with a title over it.
+//
+//     GroupBox {
+//         title: "Network"
+//         ColumnLayout {
+//             Switch { text: "Wi-Fi" }
+//             Switch { text: "Bluetooth" }
+//         }
+//     }
+//
+// What is written inside is placed as in a Pane: contentItem.
+
+import "label.dil"
+
+GroupBox : ControlBase {
+    id: control
+
+    default property alias content: column.children
+
+    property string title: ""
+    property color  titleColor: control.enabled ? Theme.titleColor : Theme.disabledText
+    property real   titleFontSize: Theme.labelFontSize
+    property color  background: "#00000000"
+    property color  outline: Theme.frameOutline
+    property real   outlineWidth: Theme.frameOutlineWidth
+    property real   cornerRadius: Theme.radius
+    // Paddings round the content, each side following its pair:
+    // ControlBase's.
+    padding: Theme.framePadding
+    // Between the title and the frame (material2's GroupBox: 6).
+    spacing: Theme.groupBoxSpacing
+
+    width: fill
+    height: content
+
+    slot label: titleHolder
+    // `background:`, an element of the screen's own drawn behind the
+    // content under the title (`background` the colour stays the default's
+    // fill, as Pane's and Frame's do).
+    slot background: backgroundHolder
+
+    // Filling the box: a GroupBox given a height (or a layout's fillHeight)
+    // has its frame and content stretched to it, as content gets
+    // availableHeight -- before, both stayed as tall as the content.
+    VerticalLayout {
+        width: fill
+        height: fill
+        spacing: 0
+
+        // The title, or whatever `label:` gives instead -- shown whatever
+        // `title` says, as GroupBox shows its label item (its checkable
+        // idiom: `label: CheckBox { text: "Sync" }` with no title). The gap
+        // under it is there only when it takes room, as topPadding
+        // counts the label only when it has a size.
+        StackLayout {
+            id: titleHolder
+            width: fill
+            height: content
+            Label {
+                id: caption
+                text: control.title
+                color: control.titleColor
+                fontSize: control.titleFontSize
+                visible: control.title != ""
+                // The box's width, cut with an ellipsis past it: a Text with
+                // neither elide nor wrap is painted at its natural width, so
+                // a title longer than the box ran over its edge.
+                width: fill
+                elide: "ElideRight"
+                // In from the frame's edge as far as the content inside it,
+                // and at least past the corner's curve: GroupBox puts
+                // its label at max(leftPadding, roundedScale).
+                leftPadding: Math.max(control.leftPadding, control.cornerRadius)
+            }
+        }
+        Item {
+            width: 1
+            height: titleHolder.height > 0 ? control.spacing : 0
+        }
+
+        Item {
+            width: fill
+            stretch: 1
+            Layout.fillHeight: true
+
+            // Disabled, the frame keeps its look: what is inside
+            // shows that it is off.
+            StackLayout {
+                id: backgroundHolder
+                anchors.fill: parent
+                clip: false
+                Rectangle {
+                    color: control.background
+                    radius: control.cornerRadius
+                    border.width: control.outlineWidth
+                    border.color: control.outline
+                }
+            }
+            VerticalLayout {
+                width: fill
+                height: fill
+                leftPadding: control.leftPadding
+                rightPadding: control.rightPadding
+                topPadding: control.topPadding
+                bottomPadding: control.bottomPadding
+                clip: false
+                spacing: 0
+
+                // contentItem: a plain Item filling the padding. Its children
+                // say where they go -- x, y, anchors -- and one child alone sizes it.
+                Item {
+                    id: column
+                    width: fill
+                    height: fill
+                    Layout.fillHeight: true
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,5 @@
+// expect: ok
+SyncA : GroupBox {
+    property bool sync: true
+    label: CheckBox { text: "Sync"; checked: sync; onClicked: { sync = !sync } }
+}

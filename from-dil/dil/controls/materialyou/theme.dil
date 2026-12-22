@@ -1,0 +1,853 @@
+// Theme -- the Material You style: Material 3 Expressive, coloured by dynamic
+// colour, read by every control.
+//
+// Every style declares the same properties (see dil/controls/material/theme.dil
+// for what each one means to a control), so a screen that reads Theme compiles
+// under any style. What this style adds on top is Material 3's whole colour
+// vocabulary -- primary, primaryContainer, surfaceContainerHigh and the other
+// roles -- worked out while running rather than written down:
+//
+// - On an Android 12+ phone the colours are the phone's own, made from its
+//   wallpaper and the "Wallpaper & style" choices (Screen.dynamicColors): from
+//   Android 14 the roles themselves, before that a scheme laid on its palettes.
+// - Everywhere else, or when the app gives a colour of its own, a scheme is made
+//   from a seed: `seedColor`, else Material.primary or Material.accent on the
+//   ApplicationWindow, else Windows' accent (Screen.accent), else Material's
+//   baseline purple, #6750A4. `variant`, `contrastLevel` and `specVersion`
+//   shape it, exactly as Google's Material Color Utilities do (dil::color,
+//   dil/color/dil_dynamic_color.h, which is a translation of them).
+// - `dark` follows the system's dark mode while `followSystemDark` is on.
+//
+// The shapes and sizes are Material 3 Expressive's (2025): pill buttons that
+// square up a little under the finger, a slider with a bar handle and gaps in
+// its track, a switch whose thumb carries a tick, rounder menus and cards. The
+// motion is Expressive's springs, drawn with the easing curves that come
+// closest (see the motion section below).
+//
+// The face is the platform's -- Roboto on a phone -- unless the app packs
+// Roboto Flex (FONTS ${DIL_ROOT}/fonts/roboto-flex), which this style then
+// draws in everywhere; see dil/fonts/roboto-flex/README.md.
+
+native {
+#include "dil/color/dil_dynamic_color.h"
+#include "dil/render/dil_font.h"
+#include "dil/runtime/dil_screen.h"
+namespace {
+// Before the host starts: ask it for the phone's dynamic colours, and prefer
+// Roboto Flex whenever the app registered it.
+const bool dil_materialyou_init_ = (dil::screen::want_dynamic_colors(),
+                                    dil::font::set_style_family("Roboto Flex"), true);
+}
+}
+
+// Toast.show()'s toasts (dil/runtime/dil_toast.h) in this style's toast*
+// knobs, as a ToastManager draws its own: asked at each toast frame, so a
+// dark/light flip shows at once.
+native {
+#include "dil/runtime/dil_toast.h"
+#ifndef DIL_PREVIEW_PANEL   // the preview's panel copy: no ui::Theme
+namespace {
+const bool dil_toast_look_ = dil::toast::set_look_source(+[](dil::toast::Look& l_) {
+    l_.fill    = ui::Theme::toastColor().u32();
+    l_.ink     = ui::Theme::toastTextColor().u32();
+    l_.text_dp = (float)ui::Theme::toastFontSize();
+    l_.radius  = (float)ui::Theme::toastRadius();
+    l_.min_h   = (float)ui::Theme::toastMinHeight();
+    l_.pad_h   = (float)ui::Theme::toastPaddingX();
+    l_.pad_v   = (float)ui::Theme::toastPaddingY();
+    l_.bottom  = (float)ui::Theme::toastMargin();
+});
+}
+#endif
+}
+
+// Pull to refresh's look (dil/runtime/dil_flick.h dil::pull): the pull* knobs,
+// asked at each use, so a dark/light flip shows at once.
+native {
+#include "dil/runtime/dil_flick.h"
+#ifndef DIL_PREVIEW_PANEL   // the preview's panel copy: no ui::Theme
+namespace {
+const bool dil_pull_look_ = dil::pull::set_look_source(+[](dil::pull::Look& l_) {
+    l_.mode      = (int)ui::Theme::pullMode();
+    l_.threshold = (float)ui::Theme::pullThreshold();
+    l_.max       = (float)ui::Theme::pullMax();
+    l_.size      = (float)ui::Theme::pullSize();
+    l_.stroke    = (float)ui::Theme::pullStroke();
+    l_.spinner   = (float)ui::Theme::pullSpinner();
+    l_.disc      = ui::Theme::pullDiscColor().u32();
+    l_.arc       = ui::Theme::pullArcColor().u32();
+});
+}
+#endif
+}
+
+// Menu.cascade's default and the menu delay (Theme.menuCascade,
+// Theme.menuShowDelay below).
+native {
+#include "dil/runtime/dil_popup.h"
+#include "dil/runtime/dil_screen.h"
+}
+
+global Theme {
+    // ---- set -----------------------------------------------------------------
+
+    property bool  dark: false
+    // Whether `dark` follows the system's dark mode while the app runs: the
+    // root ApplicationWindow writes Screen.darkMode into it at start and on
+    // every change. A screen that wants its own says followSystemDark = false.
+    property bool  followSystemDark: true
+
+    // How big a dp is on a Windows display, as a share of 1/96 in. Below 1
+    // because these are a phone's touch sizes. No effect on Android or in the
+    // preview.
+    property real  desktopScale: 0.8
+
+    // The seed a scheme is made from when the phone has no colours of its own
+    // or the app wants its own: transparent is "none". Setting one opts out of
+    // the wallpaper's colours, as Material.primary and Material.accent do.
+    property color seedColor: "#00000000"
+    // Whether an Android 12+ phone's own colours are used when the app gives no
+    // colour of its own. False makes a scheme from the seed chain everywhere.
+    property bool  useSystemColors: true
+    // How far from the seed the scheme wanders: "tonalSpot" (Android's
+    // default), "neutral", "vibrant", "expressive", "fidelity", "content",
+    // "monochrome", "rainbow" or "fruitSalad".
+    property string variant: "tonalSpot"
+    // -1 (reduced) .. 0 (standard) .. 0.5 (medium) .. 1 (high).
+    property real  contrastLevel: 0
+    // Which rules turn palettes into roles: 2025 is Material 3 Expressive's,
+    // 2021 Material You's first. The 2025 rules cover tonalSpot, neutral,
+    // vibrant and expressive; the other variants use 2021's whichever is set.
+    property int   specVersion: 2025
+
+    // Material.primary and Material.accent, as an app's ApplicationWindow
+    // writes them (application_window.dil), with `customPrimary` and
+    // `customAccent` set. Here either one is a seed: the whole scheme follows.
+    property color primaryColor:  "#00000000"
+    property color accentColor:   "#00000000"
+    property bool  customPrimary: false
+    property bool  customAccent:  false
+
+    // ---- where the scheme comes from -----------------------------------------
+
+    property int   systemColors: Screen.dynamicColors
+    property color seed: seedColor.a > 0 ? seedColor
+                       : customPrimary ? primaryColor
+                       : customAccent ? accentColor
+                       : Screen.accent.a > 0 ? Screen.accent
+                       : "#6750a4"
+    property bool  systemScheme: useSystemColors && systemColors != 0 && seedColor.a == 0 &&
+                                 !customPrimary && !customAccent
+    property int   variantId: variantIndex(variant)
+
+    function variantIndex(name: string) -> int reads() native {
+        return dil::color::variant_index(name.c_str());
+    }
+
+    // One role of the scheme, by its Material name: m3("primary_container").
+    function m3(role: string) -> color
+        reads(seed, variantId, contrastLevel, dark, specVersion, systemScheme, systemColors) native {
+        return dil::Color(dil::color::theme_role(dil::color::role_index(role.c_str()), Theme::seed().v,
+                                                 Theme::variantId(), Theme::contrastLevel(), Theme::dark(),
+                                                 Theme::specVersion(), Theme::systemScheme()));
+    }
+
+    // ---- Material 3's colour roles -------------------------------------------
+
+    property color primary:                 m3("primary")
+    property color onPrimary:               m3("on_primary")
+    property color primaryContainer:        m3("primary_container")
+    property color onPrimaryContainer:      m3("on_primary_container")
+    property color inversePrimary:          m3("inverse_primary")
+    property color primaryFixed:            m3("primary_fixed")
+    property color primaryFixedDim:         m3("primary_fixed_dim")
+    property color onPrimaryFixed:          m3("on_primary_fixed")
+    property color onPrimaryFixedVariant:   m3("on_primary_fixed_variant")
+    property color secondary:               m3("secondary")
+    property color onSecondary:             m3("on_secondary")
+    property color secondaryContainer:      m3("secondary_container")
+    property color onSecondaryContainer:    m3("on_secondary_container")
+    property color secondaryFixed:          m3("secondary_fixed")
+    property color secondaryFixedDim:       m3("secondary_fixed_dim")
+    property color onSecondaryFixed:        m3("on_secondary_fixed")
+    property color onSecondaryFixedVariant: m3("on_secondary_fixed_variant")
+    property color tertiary:                m3("tertiary")
+    property color onTertiary:              m3("on_tertiary")
+    property color tertiaryContainer:       m3("tertiary_container")
+    property color onTertiaryContainer:     m3("on_tertiary_container")
+    property color tertiaryFixed:           m3("tertiary_fixed")
+    property color tertiaryFixedDim:        m3("tertiary_fixed_dim")
+    property color onTertiaryFixed:         m3("on_tertiary_fixed")
+    property color onTertiaryFixedVariant:  m3("on_tertiary_fixed_variant")
+    property color error:                   m3("error")
+    property color onError:                 m3("on_error")
+    property color errorContainer:          m3("error_container")
+    property color onErrorContainer:        m3("on_error_container")
+    property color background:              m3("background")
+    property color onBackground:            m3("on_background")
+    property color surface:                 m3("surface")
+    property color onSurface:               m3("on_surface")
+    property color surfaceVariant:          m3("surface_variant")
+    property color onSurfaceVariant:        m3("on_surface_variant")
+    property color surfaceDim:              m3("surface_dim")
+    property color surfaceBright:           m3("surface_bright")
+    property color surfaceContainerLowest:  m3("surface_container_lowest")
+    property color surfaceContainerLow:     m3("surface_container_low")
+    property color surfaceContainer:        m3("surface_container")
+    property color surfaceContainerHigh:    m3("surface_container_high")
+    property color surfaceContainerHighest: m3("surface_container_highest")
+    property color surfaceTint:             m3("surface_tint")
+    property color inverseSurface:          m3("inverse_surface")
+    property color inverseOnSurface:        m3("inverse_on_surface")
+    property color outline:                 m3("outline")
+    property color outlineVariant:          m3("outline_variant")
+    property color scrim:                   "#000000"
+    property color shadow:                  "#000000"
+
+    // The accent in each mode, for what reads these names (material's own).
+    property color accentLight: primary
+    property color accentDark:  primary
+    property color onAccentLight: onPrimary
+    property color onAccentDark:  onPrimary
+
+    // ---- palette roles, usual names ------------------------------------------
+
+    property color accent:          primary
+    property color onAccent:        onPrimary   // what is written on the accent
+    property color window:          surface
+    property color windowText:      onSurface
+    property color base:            surfaceContainerLow
+    property color alternateBase:   surfaceContainer
+    property color text:            onSurface
+    property color button:          secondaryContainer
+    property color buttonText:      onSecondaryContainer
+    property color brightText:      inverseOnSurface
+    property color highlight:       primary
+    property color highlightedText: onPrimary
+    // Material 3 writes onSurfaceVariant at full strength, as the material
+    // style does. 60% here was 2.35:1 on a filled field in light (review
+    // 2026-11-24b).
+    property color placeholderText: onSurfaceVariant
+    property color toolTipBase:    inverseSurface
+    property color toolTipText:     inverseOnSurface
+    property color link:            primary
+    property color mid:             outline
+    property color midlight:        outlineVariant
+
+    // What a disabled control draws with: Material's 38% and 12% of onSurface.
+    property color disabledText:      Dil.alpha(onSurface, 0.38)
+    property color disabledContainer: Dil.alpha(onSurface, 0.12)
+
+    // State layers: a veil of the content colour over a control.
+    property real hoveredOpacity: 0.08
+    property real focusedOpacity: 0.1
+    property real pressedOpacity: 0.1
+
+    // The keyboard focus indicator: Material 3's 3 dp ring in `secondary`,
+    // 2 dp outside the control.
+    property color focusStroke:     secondary
+    property real  focusRingWidth:  3
+    property real  focusRingMargin: 2
+
+    // ---- palette roles, material names ----------------------------------
+
+    // The read-only Material palette -- `Material.foreground`,
+    // `Material.hintTextColor` and the rest compile to Theme's property of the
+    // same name -- laid on this style's roles, so a screen written for
+    // material2 compiles and matches under this style too. `background` is
+    // Material 3's, above.
+    property color foreground:                  onSurface
+    property color primaryTextColor:            onSurface
+    property color primaryHighlightedTextColor: onPrimary
+    property color secondaryTextColor:          onSurfaceVariant
+    property color hintTextColor:               placeholderText
+    property color textSelectionColor:          Dil.alpha(accent, 0.4)
+    property color dividerColor:                outlineVariant
+    property color frameColor:                  outline
+    property color iconColor:                   onSurfaceVariant
+    property color iconDisabledColor:           disabledText
+    property color dialogColor:                 surfaceContainerHigh
+    property color tooltipColor:                toolTipBase
+    property color toolTextColor:               toolBarTextColor
+    property color rippleColor:                 Dil.alpha(onSurface, pressedOpacity)
+    property color highlightedRippleColor:      Dil.alpha(accent, pressedOpacity)
+    property color listHighlightColor:          Dil.alpha(onSurface, 0.12)
+    property color backgroundDimColor:          Dil.alpha(scrim, 0.32)
+    property color dropShadowColor:             Dil.alpha(shadow, 0.25)
+    property color raisedButtonColor:           buttonColor
+    property color raisedButtonDisabledColor:   disabledContainer
+
+    // ---- shape, in dp: Material 3 Expressive's corner scale -------------------
+
+    property real shapeExtraSmall:           4
+    property real shapeSmall:                8
+    property real shapeMedium:               12
+    property real shapeLarge:                16
+    property real shapeLargeIncreased:       20
+    property real shapeExtraLarge:           28
+    property real shapeExtraLargeIncreased:  32
+    property real shapeExtraExtraLarge:      48
+
+    // ---- motion: Expressive's springs, as easing curves ------------------------
+    //
+    // Material 3 Expressive moves things on springs: "spatial" ones, which
+    // overshoot a little, for what changes place or shape, and critically damped
+    // "effects" ones for colour and opacity. DIL animates on curves, so each is
+    // the OutBack (spatial) or OutCubic (effects) whose timing and overshoot come
+    // closest to the spring's: fast spatial, damping 0.6 and stiffness 800, peaks
+    // about 10% over at 140 ms, which OutBack's default overshoot of 1.7 over
+    // 250 ms matches; default spatial (0.8, 380) overshoots 1.5%, OutBack 0.65
+    // over 370 ms; slow spatial (0.8, 200) the same curve over 500 ms. The effects
+    // springs (1.0; 3800, 1600, 800) settle in about 150, 200 and 300 ms.
+    // The overshoots are written where each curve is used; these are the times.
+
+    property real motionFastSpatial:    250
+    property real motionDefaultSpatial: 370
+    property real motionSlowSpatial:    500
+    property real motionFastEffects:    150
+    property real motionDefaultEffects: 200
+    property real motionSlowEffects:    300
+
+    // ---- sizes, in dp --------------------------------------------------------
+
+    property real spacing:       8
+    property real padding:       16
+    property real radius:        shapeLarge        // cards, panes
+    property real smallRadius:   shapeExtraSmall   // text fields' top corners
+    property real controlHeight: 40
+    property real touchTarget:   48
+
+    // A text size as Material 3's type scale gives it: the em (body medium is
+    // 14sp on a 20sp line), as on Android. DIL measures a size as the height
+    // of the line, so this gives the line that draws the style's face at that
+    // em; with an app built with FONT_SIZES em, where every size is the em,
+    // it is the size itself (dil::font::style_em_px).
+    function textSize(px: real) -> real reads() native {
+        return dil::font::style_em_px((float)px);
+    }
+
+    // ---- type, in sp: Material 3's type scale ---------------------------------
+
+    // Every size here is the style's own ramp times 16/14 (one step up, as
+    // Fluent's), so the proportions between them are the style's.
+    property real fontSize:         textSize(16sp)   // body medium
+    property real smallFontSize:    textSize(12sp * 8 / 7)   // body small
+    property real largeFontSize:    textSize(16sp * 8 / 7)   // body large
+    // ComboBox, TextField, TextArea and an outlined SpinBox: the large size here.
+    property real inputFontSize:    largeFontSize
+    property real labelFontSize:    textSize(16sp)   // label large: buttons, tabs
+    property real titleFontSize:    textSize(22sp * 8 / 7)   // title large: toolbars
+    property real headlineFontSize: textSize(24sp * 8 / 7)   // headline small: dialogs
+
+    // ---- Button --------------------------------------------------------------
+    //
+    // A Button is Material 3's filled tonal button by default, a filled button
+    // when highlighted, a text button when flat, and a selected toggle (filled
+    // in primary, its corners squared) when checked. The small size, 40 dp.
+
+    property color buttonColor:                 secondaryContainer
+    property color buttonTextColor:             onSecondaryContainer
+    property color highlightedButtonColor:      primary
+    property color highlightedButtonTextColor:  onPrimary
+    property color flatButtonColor:             "#00000000"
+    property color flatHighlightedButtonColor:     flatButtonColor
+    property color toolButtonHighlightedColor:     flatHighlightedButtonColor
+    property color flatHighlightedButtonTextColor: flatButtonTextColor
+    // A checked flat Button or ToolButton -- a toolbar toggle (bold, mute) --
+    // shows it: M3's selected toggle button: filled with the secondary container, its
+    // label in on-secondary-container.
+    property color flatCheckedButtonColor:      secondaryContainer
+    property color flatCheckedButtonTextColor:  onSecondaryContainer
+    property color flatButtonTextColor:         primary
+    property color checkedButtonColor:          primary
+    property color checkedButtonTextColor:      onPrimary
+    property color disabledButtonColor:         disabledContainer
+    property color disabledButtonTextColor:     disabledText
+    // A checked button that is also highlighted (a highlighted toggle): its
+    // own fill, where the checked one is the highlighted one already, or the
+    // two looked the same on and off (review 2026-11-24d #11).
+    property color highlightedCheckedButtonColor: Dil.darker(highlightedButtonColor, 1.25)
+    // A checked button that is disabled: a faded trace of the checked fill
+    // (and, where that fill is the unchecked one, a faded checked label), so
+    // a toggle that is on but may not change now reads as on beside an off
+    // one (review 2026-11-24d #11).
+    property color checkedDisabledButtonColor:  Dil.alpha(checkedButtonColor, checkedButtonColor.a * 0.38)
+    property color checkedDisabledButtonTextColor: disabledButtonTextColor
+    property color buttonOutline:               "#00000000"
+    property real  buttonOutlineWidth:          0
+    property real  buttonRadius:                20      // round: half of 40
+    // Whether a Button rounds to a pill whatever its height (material2's
+    // FullScale, M3's filled button): the radius is half the background's
+    // height. Off, buttonRadius as it is.
+    property bool  buttonFullRound:             true
+    // A ToolButton's corners: Material 3's icon and text-only tool buttons are
+    // round, so a pill (ButtonBackground caps it at half the button's height).
+    property real  toolButtonRadius:            20
+    // How short a ToolButton may get: Material 3's 48 dp touch target, so an
+    // icon-only one does not shrink to its glyph.
+    property real  toolButtonMinHeight:         touchTarget
+    property real  toolButtonMinWidth:          0
+    // A ToolButton's room round its label, across and down (material2: 6).
+    property real  toolButtonPadding:           14      // a 20 dp icon makes 48: M3's target
+    property real  toolButtonVerticalPadding:   buttonPadding
+    // A square (icon-only) ToolButton's state as a disc in its middle, inset
+    // this share of its height: 4 of 48, the 40 dp circle of M3's standard
+    // icon button in its 48 dp target (material2: 0.1464). A wider one is
+    // the whole box, which toolButtonRadius rounds to a pill.
+    property real  toolButtonRoundInset:        0.0833
+    // Icon-to-label spacing of a ToolButton, RoundButton and TabButton
+    // (material2: 6; a Button keeps `spacing`).
+    property real  toolButtonSpacing:           spacing
+    // Expressive's shape morph, kept mild: while pressed a button's corners
+    // shrink to this share of their radius -- a 40 dp pill from 20 to 14 dp,
+    // an FAB from 28 to about 20 -- rather than Material's 8 dp.
+    property real  buttonPressedShape:          0.7
+    // DelayButton: no bar of its own here -- the progress runs across the button.
+    property real  delayButtonRadius:           buttonRadius
+    property real  delayBarHeight:              0
+    property real  delayButtonHPadding:         -1      // -1: a Button's own
+    property color delayTrackColor:             trackColor
+    property color delayBarColor:               trackActiveColor
+    property real  buttonPadding:               10
+    property real  buttonHorizontalPadding:     16
+    property real  buttonFlatPadding:           12
+    property real  buttonIconPadding:           16
+    property real  buttonHeight:                40
+    property real  buttonInset:                 0
+    property real  roundButtonSize:             56      // an FAB's
+    // A RoundButton's room round its label (material2's 12): one whose
+    // label or icon is wider than the circle grows into a pill.
+    property real  roundButtonPadding:          12
+    property real  buttonMinWidth:              48
+    property real  buttonFontSize:              labelFontSize
+    property int   buttonFontWeight:            500
+    property real  delegateFontSize:            largeFontSize
+    property int   delegateFontWeight:          0
+    // A CheckDelegate's and a SwipeDelegate's type: both read the ListView
+    // font (Material: 16 regular) where ItemDelegate reads ItemView's (14 medium).
+    property real  listFontSize:                delegateFontSize
+    property int   listFontWeight:              delegateFontWeight
+    property real  delegateSpacing:             16
+    // A list row's room at its ends (ItemDelegate, CheckDelegate,
+    // SwipeDelegate; material2 16).
+    property real  delegatePadding:             padding
+
+    // ---- CheckBox, RadioButton, Switch ---------------------------------------
+
+    property real  indicatorSize:        18      // the box; the radio's ring is 20
+    // The radio ring's box (material2 and M3: 20; the check box's 18).
+    property real  radioIndicatorSize:   20
+    property real  indicatorStroke:      2
+    property real  indicatorRadius:      2       // the check box's corners
+    property real  indicatorSpacing:     12      // between the indicator and the label
+    // A CheckBox's or RadioButton's indicator this far in from the leading
+    // edge (centred in a touch target; material2 pads 8), and the room at
+    // the far end.
+    property real  indicatorPadding:     (touchTarget - indicatorSize) * 0.5
+    property real  indicatorEndPadding:  0
+    property color indicatorColor:       onSurfaceVariant
+    property color checkedIndicatorColor: primary
+    property color indicatorTickColor:   onPrimary
+    property color disabledIndicatorColor: disabledText
+
+    property real  switchWidth:          52
+    property real  switchHeight:         32
+    property real  switchPad:            0       // beside the indicator
+    property real  switchBareGap:        0       // a switch with no text keeps this much beside it
+    property real  switchMinHeight:      touchTarget
+    property real  switchThumbSize:      24      // on; 16 off, 28 pressed
+    // The thumb while off (M3: 16, on it is switchThumbSize's 24).
+    property real  switchThumbOffSize:   16
+    property color switchTrackColor:     surfaceContainerHighest
+    property color switchTrackOnColor:   primary
+    property color switchThumbColor:     outline
+    property color switchThumbOnColor:   onPrimary
+    property color switchTrackOutline:   outline
+    // The tick on an on thumb.
+    property color switchIconOnColor:    onPrimaryContainer
+
+    // ---- Slider, Dial, SpinBox, ProgressBar, BusyIndicator -------------------
+    //
+    // Expressive's slider: a 16 dp track, filled in primary up to a 4 dp bar
+    // handle with a 6 dp gap on each side of it, a secondary-container rest of
+    // track with a dot at its end.
+
+    property real  trackThickness:       16
+    // handleSize is how far from either end the handle stops, the length the
+    // Slider maps a touch by; the bar itself is handleWidth by handleHeight.
+    property real  handleSize:           16
+    property real  handleWidth:          4
+    property real  handleHeight:         44
+    property real  handleGap:            6
+    property real  sliderLength:         touchTarget * 4
+    // How far in from either end a slider's handle travel begins (as
+    // Material's padding, 6).
+    property real  sliderPadding:        0
+    property color trackColor:           secondaryContainer
+    property color trackActiveColor:     primary
+    property color handleColor:          primary
+    property color trackStopColor:       primary
+    property real  dialSize:             80
+    property real  dialStroke:           6
+    property real  progressHeight:       4
+    // A ProgressBar's track behind its fill (material2: the accent at 0.25).
+    property color progressTrackColor:   trackColor
+    property real  progressGap:          4
+    property real  busySize:             40
+    property real  busyPad:              0       // around the ring
+    property real  busyStroke:           4
+    // Material 3 Expressive: wavy progress and the loading indicator.
+    property bool  progressWavy:         false   // ProgressBar.wavy unless it says
+    property real  progressAmplitude:    3
+    property real  progressWavelength:   40
+    property bool  busyWavy:             false
+    property color loadingColor:          primary
+    property color loadingContainedColor: onPrimaryContainer
+    property color loadingContainerColor: primaryContainer
+
+    // Skeleton: loading stand-ins. `skeletonAnimation`
+    // is "pulse", "shimmer" or "none"; the periods are one breath and one sweep.
+    property color  skeletonColor:          surfaceContainerHighest
+    property color  skeletonHighlightColor: Dil.alpha(surface, 0.6)
+    property string skeletonAnimation:      "pulse"
+    property real   skeletonRadius:         8
+    property real   skeletonLineHeight:     12
+    property real   skeletonLineSpacing:    8
+    property real   skeletonPulsePeriod:    1600
+    property real   skeletonShimmerPeriod:  1500
+
+    // NavigationBar / NavigationRail / NavigationSuite.
+    // navIndicatorStyle: "pill" behind the icon (Material 3), "line" (Fluent:
+    // under the item in a bar, at its start in a rail) or "none". Label
+    // visibility: "always", "selected" or "never".
+    property real   navBarHeight:              80
+    property color  navBarColor:               surfaceContainer
+    property color  navBarDivider:             "#00000000"
+    property real   navRailWidth:              96
+    property color  navRailColor:              surfaceContainer
+    property color  navRailDivider:            "#00000000"
+    property real   navItemIconSize:           24
+    property string navIndicatorStyle:         "pill"
+    property real   navIndicatorWidth:         64
+    property real   navRailIndicatorWidth:     56
+    property real   navIndicatorHeight:        32
+    property real   navIndicatorRadius:        16
+    property color  navIndicatorColor:         secondaryContainer
+    property color  navIconColor:              onSurfaceVariant
+    property color  navIconSelectedColor:      onSecondaryContainer
+    property color  navLabelColor:             onSurfaceVariant
+    property color  navLabelSelectedColor:     secondary
+    property real   navLabelFontSize:          12
+    property real   navLabelSelectedFontSize:  12
+    property int    navLabelWeight:            500
+    property int    navLabelSelectedWeight:    700
+    property real   navLabelGap:               4
+    property string navBarLabelVisibility:     "always"
+    property string navRailLabelVisibility:    "always"
+    property real   navRailItemHeight:         56
+    property real   navRailSpacing:            12
+    property real   navRailTopPadding:         44
+    property color  navBadgeColor:             error
+    property color  navBadgeTextColor:         onError
+    property real   navBadgeSize:              16
+    property real   navBadgeDotSize:           6
+    property real   navBadgeFontSize:          11
+    property real   navSuiteBreakpoint:        600
+
+    // LargeTopAppBar: the bar collapses from appBarLargeHeight
+    // (or appBarMediumHeight) to appBarCollapsedHeight as its list scrolls. The
+    // colour and divider move to their scrolled values once content is under it;
+    // appBarTitleCentered puts the small title in the middle (iOS), and
+    // appBarLargeTitleFades fades the big title as it goes (Material) rather than
+    // letting it slide under the bar (iOS).
+    property real   appBarCollapsedHeight:     64
+    property real   appBarMediumHeight:        112
+    property real   appBarLargeHeight:         152
+    property color  appBarColor:               surface
+    property color  appBarScrolledColor:       surfaceContainer
+    property color  appBarDivider:             "#00000000"
+    property color  appBarScrolledDivider:     "#00000000"
+    property color  appBarTitleColor:          onSurface
+    property real   appBarSmallTitleSize:      22
+    property int    appBarSmallTitleWeight:    400
+    property real   appBarMediumTitleSize:     26
+    property real   appBarLargeTitleSize:      32
+    property int    appBarLargeTitleWeight:    400
+    property bool   appBarTitleCentered:       false
+    property bool   appBarLargeTitleFades:     true
+    property real   appBarSideMargin:          16
+    property real   appBarLargeTitleBottom:    24
+
+    // Pull to refresh: pullMode 0 is Material's (a disc
+    // comes down over the content, which stays), 1 iOS's (the content is pulled
+    // down and a spinner shows in the gap). Sizes in dp; the threshold is how far
+    // a pull must go to refresh. The runtime reads these through the look
+    // registered at the top of this file.
+    property int    pullMode:                  0
+    property real   pullThreshold:             80
+    property real   pullMax:                   120
+    property real   pullSize:                  40
+    property real   pullStroke:                3
+    property real   pullSpinner:               24
+    property color  pullDiscColor:             surfaceContainerHigh
+    property color  pullArcColor:              primary
+
+    // BottomSheet: its card, how wide it may get and how
+    // far below the top it stops when fully up; the drag handle and the strip it
+    // sits in at the top of the sheet.
+    property color  sheetColor:                surfaceContainerLow
+    property real   sheetRadius:               28
+    property real   sheetElevation:            1
+    property real   sheetMaxWidth:             640
+    property real   sheetTopInset:             72
+    property real   sheetHandleWidth:          32
+    property real   sheetHandleHeight:         4
+    property color  sheetHandleColor:          onSurfaceVariant
+    property real   sheetHandleArea:           36
+    property real   sheetPadding:              16
+
+    // ---- Frame, GroupBox, Pane, Label ---------------------------------------
+
+    property color paneColor:            surfaceContainerLow
+    property color frameOutline:         outlineVariant
+    property real  frameOutlineWidth:    1
+    property real  framePadding:         16
+    // Between a GroupBox's title and its frame (material2: 6).
+    property real  groupBoxSpacing:      spacing * 0.5
+    property color labelColor:           onSurface
+    property color titleColor:           onSurfaceVariant
+
+    // ---- icons ---------------------------------------------------------------
+
+    property real  iconSize:             20
+
+    // ---- Popup, Dialog, Drawer, Menu, ToolTip --------------------------------
+
+    property color popupColor:           surfaceContainerHigh
+    // A Popup is shaped as a Menu (menuRadius), so a Popup of switches under a
+    // button sits beside a Menu as its like; Material Popup pads 12.
+    property real  popupRadius:          shapeLarge
+    property real  popupPadding:         12
+    property real  popupMargin:          12
+    property real  scrimOpacity:         0.32
+    property real  dialogPadding:        24
+    property real  dialogTopPadding:     dialogPadding
+    property real  dialogHeaderPadding:  dialogPadding  // the title's, on three sides
+    property real  dialogHeaderGap:      0              // between the title and what is under it
+    property real  dialogFooterPadding:  dialogPadding  // the buttons', at either end
+    property real  dialogFooterHeight:   0              // at least, when there are buttons
+    property real  dialogRadius:         shapeExtraLarge
+    property real  dialogTitleFontSize:  headlineFontSize
+    property bool  dialogModal:          false
+    property color dialogButtonColor:    flatButtonTextColor
+    // Expressive's menus: a rounder card, rows with their own rounded
+    // highlight inset from its sides.
+    property real  menuWidth:            200
+    property bool  menuFixedWidth:       false   // at least menuWidth, growing to the items
+    // Menu.cascade for every Menu that does not say: submenus open beside
+    // their row on a desktop, the menu staying up, and in place of their menu
+    // on a phone, as the default is. An app may set it once for every menu.
+    property bool  menuCascade:          platformMenuCascade()
+    property real  menuOverlap:          0       // Menu.overlap: dp over the menu it cascades from
+    // How long the pointer rests on a row before its submenu opens, or another
+    // row's closes, in ms: the system's (Windows' MenuShowDelay), else 400.
+    property int   menuShowDelay:        platformMenuShowDelay()
+    function platformMenuCascade() -> bool reads() native { return dil::platform::is_desktop(); }
+    function platformMenuShowDelay() -> int reads() native { return dil::menu_show_delay_ms(); }
+    property color menuColor:            surfaceContainerLow
+    property real  menuRadius:           shapeLarge
+    property real  menuPadding:          4
+    // How close to the screen's edges a Menu may come (material2: 0).
+    property real  menuMargin:           popupMargin
+    property real  menuItemRadius:       shapeMedium   // the corners of a row's highlight
+    property real  menuSidePadding:      4             // at the row ends, apart from the top and bottom
+    property real  menuFontSize:         fontSize
+    property real  menuItemPadding:      12
+    property real  menuItemHeight:       48
+    // A menu row's room above and below its label (material2's
+    // menuItemVerticalPadding, 12); here the row is left to menuItemHeight.
+    property real  menuItemVerticalPadding: delegateVerticalPadding
+    property bool  menuCheckLeading:     false
+    property color drawerColor:          surfaceContainerLow
+    property real  drawerWidth:          304
+    property real  drawerPadding:        12
+    property real  drawerSpacing:        spacing
+    property real  drawerRadius:         shapeLarge
+    // The strip along a Drawer's edge (and its open panel's inner edge) that
+    // takes a drag, in dp.
+    property real  drawerDragMargin:     20
+    property color toolTipColor:         inverseSurface
+    property color toolTipTextColor:     inverseOnSurface
+    property real  toolTipRadius:        shapeExtraSmall
+    property real  toolTipPadding:       8
+    // How a Popup, Dialog, Menu and ComboBox list come and go (the enter
+    // and exit transitions), in ms, and the scale they open from: Material 3: scale 0.9 to 1 and fade in, fade out; tooltips fade 150 ms.
+    // 0 is at once. A ToolTip fades by toolTipFadeDuration.
+    property real  popupEnterDuration:   220
+    property real  popupExitDuration:    150
+    property real  popupEnterScale:      0.9
+    property real  toolTipFadeDuration:  150
+    property real  toolTipDelay:         500     // ms of hover before it shows
+    property real  toolTipTimeout:       3000    // ms it stays
+    // Between the tip and the item it is about (it opens above it), the room
+    // at its ends, and the least it is tall (material2: 24, 16, 32).
+    property real  toolTipGap:           4
+    property real  toolTipHorizontalPadding: toolTipPadding
+    property real  toolTipMinHeight:     0
+    // The tip's type (material2: 14 medium; M3: body small).
+    property real  toolTipFontSize:      smallFontSize
+    property int   toolTipFontWeight:    0
+
+    // ---- ToastManager ---------------------------------------------------------
+    // M3's snackbar: inverse surface, body medium, extra-small corners.
+    property color toastColor:           inverseSurface
+    property color toastTextColor:       inverseOnSurface
+    property real  toastFontSize:        fontSize
+    property real  toastRadius:          shapeExtraSmall
+    property real  toastMinHeight:       48
+    property real  toastPaddingX:        16
+    property real  toastPaddingY:        12
+    // How far above the bottom inset (navigation bar, keyboard) it floats.
+    property real  toastMargin:          24
+
+    // ---- ApplicationWindow, Page, ToolBar, TabBar, SwipeView, SplitView -----
+
+    property color pageColor:            surface
+    property color toolBarColor:         surface
+    property color toolBarTextColor:     onSurface
+    property real  toolBarHeight:        64
+    property real  toolBarPadding:       4
+    property color tabBarColor:          surface
+    property real  tabHeight:            48
+    property color tabTextColor:         onSurfaceVariant
+    property color tabSelectedTextColor: primary
+    property color tabIndicatorColor:    primary
+    property real  tabIndicatorHeight:   3
+    // Between a TabBar's tabs (material2: 1).
+    property real  tabSpacing:           0
+    // A TabButton's room at its ends (material2: 12).
+    property real  tabButtonPadding:     12
+    property real  pageIndicatorSize:    8
+    property real  pageIndicatorSpacing: 8
+    property color pageIndicatorColor:        Dil.alpha(onSurfaceVariant, 0.4)
+    property color pageIndicatorCurrentColor: primary
+    // The dot under a finger, and the row's padding (material2: 6).
+    property color pageIndicatorPressedColor: Dil.alpha(pageIndicatorCurrentColor, 0.5)
+    property real  pageIndicatorPadding: pageIndicatorSpacing * 0.5
+    property real  splitHandleWidth:     8
+    property color splitHandleColor:     outlineVariant
+    property color splitHandleHoverColor:   outline
+    property color splitHandlePressedColor: primary
+    // No grip on the handle (gripLength 0).
+    property color splitGripColor:            "#00000000"
+    property real  splitGripLength:           0
+    property real  splitGripThickness:        0
+    property real  splitGripPressedLength:    0
+    property real  splitGripPressedThickness: 0
+    property real  transitionDuration:   motionDefaultSpatial
+
+    // ---- scroll bars ---------------------------------------------------------
+
+    property color scrollBarColor:        Dil.alpha(onSurfaceVariant, 0.6)
+    property color scrollBarPressedColor: onSurfaceVariant
+    property color scrollBarTrackColor:   "#00000000"
+
+    // ---- defaults the style decides ("the style decides") --
+    //
+    // material's, which are DIL's: a ComboBox fills its width, a TextField's
+    // label stays a placeholder, a SpinBox is a row of buttons.
+
+    property bool  textFieldFloatingLabel: false
+    property real  textFieldPaddingX:      16
+    property real  textFieldPaddingY:      padding * 0.5
+    property real  textFieldMinHeight:     56
+    property bool  spinBoxOutlined:        false
+    // The box a SpinBox's number and its -/+ are written on.
+    property color spinBoxColor:           buttonColor
+    // The corners of an outlined SpinBox's -/+ squares' state layer (2).
+    property real  spinBoxIndicatorRadius: shapeExtraSmall
+    // A Tumbler's row (material2: 40, five rows in 200) and its type.
+    property real  tumblerRowHeight:       touchTarget
+    property real  tumblerFontSize:        largeFontSize
+
+    property bool  comboBoxFillsWidth: true
+    property bool  comboTriangle:      false
+    property color delegateHighlight:     secondaryContainer
+    property color delegateHighlightText: onSecondaryContainer
+    property bool  comboPopupOverBox:  false
+    property real  comboPopupElevation: 0
+    property color comboPopupColor:    surfaceContainerLow
+    property real  comboPopupRadius:   shapeLarge
+    property real  comboPopupPadding:  4
+    property real  comboRowInset:      4
+    property real  comboRowRadius:     shapeMedium
+    property color comboRowHighlight:  tertiaryContainer
+    // What is written on that fill: the current row's text.
+    property color comboRowHighlightText: onTertiaryContainer
+    property bool  comboRowsAccent:      false
+    // How the open list marks the current row: its fill stays on it (the
+    // pointer and the keys get the hover look), and / or a check at its start.
+    property bool  comboCurrentFill:   true
+    property bool  comboCurrentCheck:  false
+    property real  comboBoxMinWidth:   0
+    // How many rows the open list shows before it scrolls; 0 shows every row
+    // the screen has room for.
+    property real  comboPopupMaxRows:  5
+
+    // ---- elevation -------------------------------------------------------------
+    //
+    // Material 3 says height with tone rather than shadow; only a menu, a
+    // popup and a dialog cast a soft one (PopupBackground's).
+
+    property real buttonElevation:     0
+    property real buttonDownElevation: 0
+    property real paneElevation:       0
+    property real toolBarElevation:    0
+    property real popupElevation:      2
+    property real dialogElevation:     3
+    property real menuElevation:       2
+    property real drawerElevation:     0
+
+    property real delegateVerticalPadding: 0
+    // ---- TimePicker ----------------------------------------------
+    //
+    // The dial, the hand and the mark at its end, the two boxes above it and
+    // the AM/PM toggles; the numbers' sizes.
+
+    property real  timePickerDialSize:           256
+    property color timePickerDialColor:          surfaceContainerHighest
+    property color timePickerHandColor:          primary
+    property color timePickerOnHandColor:        onPrimary
+    property color timePickerNumberColor:        onSurface
+    property color timePickerInnerNumberColor:   onSurfaceVariant
+    property color timePickerBoxColor:           surfaceContainerHighest
+    property color timePickerOnBoxColor:         onSurface
+    property color timePickerSelectedBoxColor:   primaryContainer
+    property color timePickerOnSelectedBoxColor: onPrimaryContainer
+    property color timePickerPeriodColor:        tertiaryContainer
+    property color timePickerOnPeriodColor:      onTertiaryContainer
+    property real  timePickerBoxRadius:          12
+    property real  timePickerDisplayFontSize:    52
+    property real  timePickerNumberFontSize:     18
+
+    // DatePicker / DatePickerDialog (date_picker.dil): a day's square, the
+    // day's text, the large date over the dialog; `datePickerCircle` marks a
+    // day with a disc (else a rounded box `datePickerCellRadius` round).
+    property real  datePickerCellSize:          40
+    property real  datePickerFontSize:          14
+    property real  datePickerHeadlineFontSize:  32
+    property bool  datePickerCircle:            true
+    property real  datePickerCellRadius:        20
+    property color datePickerSelectedColor:     accent
+    property color datePickerOnSelectedColor:   onAccent
+    property color datePickerTodayColor:        accent
+    property color datePickerDayColor:          onSurface
+    property color datePickerOtherMonthColor:   Dil.alpha(onSurfaceVariant, 0.7)
+    property color datePickerDisabledColor:     Dil.alpha(onSurface, 0.38)
+    property color datePickerWeekdayColor:      onSurfaceVariant
+    property color datePickerHeaderColor:       onSurface
+    property color datePickerRangeColor:        secondaryContainer
+    property color datePickerOnRangeColor:      onSurface
+    property color datePickerErrorColor:        error
+
+}

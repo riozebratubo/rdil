@@ -1,0 +1,51 @@
+// Globals: settable properties, ones a binding gives (from the same global, from another,
+// through builtins), read by a screen and by a component it holds, written by handlers.
+global Brand {
+    property bool   night: false
+    property color  seed:  "#00658f"
+    property color  ink:   night ? Dil.lighter(seed, 1.6) : Dil.darker(seed, 1.2)
+    property color  wash:  Dil.alpha(ink, 0.25)
+    property real   unit:  4
+    property real   gap:   unit * 2
+    property int    count: 0
+    property string name:  "day"
+    property string label: "{name.toUpperCase()} {count}"
+}
+
+global Derived {
+    property color  edge:   Dil.tint(Brand.ink, Dil.rgba(1, 0, 0, 0.3))
+    property real   gutter: Brand.gap + 8
+    property string tag:    Brand.label.padStart(10, ".").slice(-8) + "|" + (Brand.gap / 3).toFixed(2)
+}
+
+Chip : Rectangle {
+    height: 14
+    width: 40 + Derived.gutter
+    color: Brand.wash
+    border.color: Derived.edge
+    border.width: 1
+}
+
+Screen : VerticalLayout {
+    id: root
+    property int taps: 0
+    property string needle: "A"
+    spacing: Derived.gutter
+
+    Rectangle {
+        height: 20
+        color: Brand.ink
+        onClicked: { Brand.night = !Brand.night; Brand.name = Brand.night ? "night" : "day"; root.taps += 1 }
+    }
+    Chip { }
+    Text {
+        text: "{Derived.tag} {Brand.label.length} {Brand.label.indexOf(root.needle)} {root.taps}"
+        color: Brand.ink
+        onClicked: { Brand.count += 3; Brand.unit = Brand.unit > 10 ? 4 : Brand.unit + 2.5 }
+    }
+    Rectangle {
+        height: 16
+        color: Dil.hsla(Brand.count / 12, 0.6, 0.5, 1)
+        onClicked: { Brand.seed = Brand.count % 2 == 0 ? "#8f0065" : "#00658f"; Brand.count += 1 }
+    }
+}

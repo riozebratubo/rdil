@@ -1,0 +1,81 @@
+// Probe: a second Window as the camera
+// window writes it, the app's window read through `property Window`, and
+// Settings with a category from a property.
+
+WinProbe : ApplicationWindow {
+    id: mainWindow
+    property bool readyToClose: false
+    property bool busy: false
+    property int  closes: 0
+    property Window held: mainWindow
+    property string windowName: "probe"
+
+    Settings {
+        id: s
+        category: windowName
+        property int opened: 0
+    }
+
+    Window {
+        id: camera
+        property string captureFilePath: ""
+        property bool m_done: false
+
+        width: 320
+        height: 260
+        title: "Take picture"
+        modality: Dil.ApplicationModal
+        flags: Dil.Window
+
+        function finish(success: bool) {
+            if (m_done) return
+            m_done = true
+            close()
+        }
+
+        onClosing: (close) => {
+            if (mainWindow.busy) {
+                close.accepted = false
+                return
+            }
+            mainWindow.closes += 1
+        }
+
+        Label {
+            anchors.centerIn: parent
+            text: "camera {camera.width}x{camera.height}"
+        }
+
+        Row {
+            anchors.bottom: parent.bottom
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.bottomMargin: 10
+            spacing: 20
+            Button { text: "Cancel"; onClicked: camera.finish(false) }
+            Button { text: "Busy {mainWindow.busy}"; onClicked: mainWindow.busy = !mainWindow.busy }
+        }
+    }
+
+    Column {
+        anchors.centerIn: parent
+        spacing: 12
+        Label { text: "window {held.width}x{held.height} vis {held.visibility}" }
+        Label { text: "closes {mainWindow.closes}, opened {s.opened} (saved)" }
+        Button {
+            text: "Take picture"
+            onClicked: {
+                camera.m_done = false
+                s.opened += 1
+                camera.show()
+            }
+        }
+    }
+
+    onClosing: (close) => {
+        if (!readyToClose) {
+            close.accepted = false
+            readyToClose = true
+        }
+        return;
+    }
+}

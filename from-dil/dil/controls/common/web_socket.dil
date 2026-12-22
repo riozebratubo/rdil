@@ -1,0 +1,52 @@
+// WebSocket { } -- a WebSocket connection as an element, over dil::net::ws.
+//
+// Not drawn: like a Timer it is in the tree and not in the picture, owned by
+// the component that writes it and closed (1001, going away) when that
+// component goes. The class is dil::WebSocketClient (dil/net/dil_ws_object.h);
+// every handler runs on the frame thread.
+//
+//     WebSocket {
+//         id: live
+//         url: "wss://echo.example.org"
+//         active: true
+//         onTextMessageReceived: { log.text += message + "\n" }
+//         onStatusChanged: { state.text = live.statusText }
+//     }
+//
+// status reads as numbers: 0 connecting, 1 open, 2 closing,
+// 3 closed, 4 error (and statusText as the word). A binary message is base64.
+// Plain ws:// is refused unless `cleartext: true`, as a request's plain http is.
+
+native object WebSocket class "dil::WebSocketClient" header "dil/net/dil_ws_object.h"
+{
+    property string url read getUrl write setUrl
+    property bool active read getActive write setActive
+    property string requestedProtocols read getRequestedProtocols write setRequestedProtocols
+    property string origin read getOrigin write setOrigin
+    property bool cleartext read getCleartext write setCleartext
+    property int pingInterval read getPingInterval write setPingInterval
+    property string proxy read getProxy write setProxy
+
+    readonly property int status read getStatus
+    readonly property string statusText read getStatusText
+    readonly property string errorString read getErrorString
+    readonly property string protocol read getProtocol
+    readonly property int closeCode read getCloseCode
+    readonly property string closeReason read getCloseReason
+    readonly property int bufferedAmount read getBufferedAmount
+    readonly property int handshakeStatus read getHandshakeStatus
+
+    function open()
+    function close()
+    function closeWith(code: int, reason: string)
+    function sendTextMessage(text: string) -> bool
+    function sendBinaryMessage(base64: string) -> bool
+    function setHeader(name: string, value: string)
+
+    signal opened(string protocol)
+    signal textMessageReceived(string message)
+    signal binaryMessageReceived(string message)
+    signal closed(int code, string reason)
+    signal errorOccurred(string message)
+    signal statusChanged(int status)
+}

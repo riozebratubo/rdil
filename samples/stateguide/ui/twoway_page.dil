@@ -1,0 +1,84 @@
+// Recipe 4: two-way bindings. `<=>` links two properties that each hold a
+// value, so each follows the other: a TabBar and a SwipeView, a field and the
+// property it edits, a slider and a number, a row's field and a CheckBox.
+
+import "globals.dil"
+import "common.dil"
+
+struct Chore
+{
+    title: string
+    done: bool
+}
+
+// A component that offers a two-way property of its own: `level` is the
+// slider's value under another name. Whoever holds a Volume may link to it.
+Volume : Column {
+    id: vol
+    property real level <=> slider.value     // starts as the slider is: 0.4
+    spacing: 4
+    Label { text: "Volume {Math.round(vol.level * 100)} %" }
+    Slider { id: slider; width: 240; value: 0.4 }
+}
+
+TwoWayPage : Page {
+    id: page
+
+    property int    tab: 0
+    property string heading: "Groceries"
+    property real   loudness: 0.4
+    property list<Chore> chores: [{ title: "Sweep", done: false }, { title: "Dishes", done: true }]
+
+    // Derived from the linked values, as any other property would be.
+    readonly property int doneCount: {
+        let n = 0
+        for c in page.chores {
+            if c.done { n += 1 }
+        }
+        return n
+    }
+
+    header: PageBar { title: dTr("Two-way bindings") }
+
+    Column {
+        anchors.fill: parent
+        padding: 16
+        spacing: 12
+
+        // A tab bar and a swipe view on one page number: either moves both.
+        TabBar {
+            id: tabs
+            width: page.width - 32
+            currentIndex <=> page.tab
+            TabButton { text: dTr("One") }
+            TabButton { text: dTr("Two") }
+        }
+        SwipeView {
+            width: page.width - 32
+            height: 60
+            currentIndex <=> tabs.currentIndex
+            Label { text: dTr("Page one") }
+            Label { text: dTr("Page two") }
+        }
+        Button { text: dTr("Go to the other tab"); onClicked: { page.tab = 1 - page.tab } }
+
+        // A field and the property it edits. A handler that assigns `title`
+        // shows in the field; typing in the field writes `title`.
+        TextField { width: page.width - 32; text <=> page.heading }
+        Label { text: "Title: \"{page.heading}\" ({page.heading.length} characters)" }
+        Button { text: dTr("Reset the title"); onClicked: { page.heading = "Groceries" } }
+
+        // A component's own two-way property, linked to the page.
+        Volume { level <=> page.loudness }
+        Label { text: "The page sees {Math.round(page.loudness * 100)} %" }
+
+        // A row of a list: `row.done` is written back as chores[index].done.
+        Label { text: "{page.doneCount} of {page.chores.length} chores done" }
+        for row[i] in page.chores {
+            CheckBox {
+                text: row.title
+                checked <=> row.done
+            }
+        }
+    }
+}

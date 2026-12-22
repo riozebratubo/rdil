@@ -1,0 +1,74 @@
+// SwitchIndicator -- the track and thumb of a Switch in the materialp style:
+// a 52 x 32 pill. Off, a pale track inside a 2 dp outline and a 16 dp thumb in
+// the outline's colour; on, a track in the accent and a 24 dp thumb in its
+// on-colour. The thumb grows as it travels, so a drag passes through the sizes
+// in between, and a 40 dp state layer sits round it.
+
+import "state_layer.dil"
+
+SwitchIndicator : Item {
+    id: art
+
+    property real position: 0      // 0 off, 1 on
+    property bool checked: false
+    property bool pressed: false
+    property bool hovered: false
+    property bool focused: false
+    property bool active: true
+    // Laid out right to left (the Switch turns this art over); nothing here
+    // reads differently for it.
+    property bool mirrored: false
+
+    readonly property real trackW: Theme.switchWidth
+    readonly property real trackH: Theme.switchHeight
+    readonly property real halo: 40
+    // The thumb's size follows `position`, from the off size to the on one.
+    readonly property real thumb: Theme.switchThumbOffSize
+                                  + (Theme.switchThumbSize - Theme.switchThumbOffSize) * art.position
+    // The thumb's centre runs between the two ends' centres, half the track's
+    // height in from each end.
+    readonly property real cx: art.trackH * 0.5 + art.position * (art.trackW - art.trackH)
+    readonly property real cy: art.trackH * 0.5
+
+    width: art.trackW
+    height: art.trackH
+
+    Rectangle {
+        anchors.fill: parent
+        radius: art.trackH * 0.5
+        color: !art.active ? (art.checked ? Dil.alpha(Theme.onSurface, 0.12) : Dil.alpha(Theme.switchTrackColor, 0.12))
+             : art.checked ? Theme.switchTrackOnColor
+                           : Theme.switchTrackColor
+        border.width: art.checked ? 0 : 2
+        border.color: art.active ? Theme.switchTrackOutline : Dil.alpha(Theme.onSurface, 0.12)
+        animate color { duration: 150ms }
+    }
+
+    StateLayer {
+        x: art.cx - art.halo * 0.5
+        y: art.cy - art.halo * 0.5
+        width: art.halo
+        height: art.halo
+        cornerRadius: art.halo * 0.5
+        highlighted: art.checked
+        pressed: art.pressed
+        hovered: art.hovered
+        focused: art.focused
+        active: art.active
+        pressX: art.halo * 0.5
+        pressY: art.halo * 0.5
+    }
+
+    Rectangle {
+        x: art.cx - art.thumb * 0.5
+        y: art.cy - art.thumb * 0.5
+        width: art.thumb
+        height: art.thumb
+        radius: art.thumb * 0.5
+        // A disabled thumb is faint: 38% of the content colour, 10% on dark.
+        color: !art.active ? (art.checked ? Theme.surface : Dil.alpha(Theme.onSurface, Theme.dark ? 0.1 : 0.38))
+             : art.checked ? Theme.switchThumbOnColor
+                           : Theme.switchThumbColor
+        animate color { duration: 150ms }
+    }
+}

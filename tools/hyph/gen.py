@@ -1,0 +1,181 @@
+#!/usr/bin/env python3
+"""Generates rdil-text's hyphenation tables from the TeX hyph-utf8 patterns: one
+crates/rdil-text/src/tables/hyph/<lang>.bin a language (the pattern blob, its index, the
+exception blob, its index -- indexes as little-endian u32) and tables/hyph.rs, which lists
+them, each behind its cargo feature (`hyph-en`, `hyph-en-gb`, ...; DECISIONS.md D18).
+
+    python tools/hyph/gen.py            # write
+    python tools/hyph/gen.py --check    # ...and compare every table with DIL's
+                                        # dil/render/hyph/dil_hy_<lang>.cpp, number for number
+
+The pattern files are the ones DIL's tests/text-layout/gen_hyph.py cached in
+tests/text-layout/hyph/ (fetched from github.com/hyphenation/tex-hyphen); the tables are
+built the same way, so they are DIL's byte for byte. Also prints the [features] lines
+rdil-text's Cargo.toml carries.
+"""
+import os
+import re
+import struct
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+RDIL = os.path.normpath(os.path.join(HERE, "..", ".."))
+# DIL's checkout: DIL_ROOT, else the one beside rdil
+REPO = os.path.normpath(os.environ.get("DIL_ROOT") or os.path.join(RDIL, "..", "dil"))
+CACHE = os.path.join(REPO, "tests", "text-layout", "hyph")
+DIL = os.path.join(REPO, "dil", "render", "hyph")
+OUT = os.path.join(RDIL, "crates", "rdil-text", "src", "tables")
+
+# DIL tag -> (hyph-utf8 file, lefthyphenmin, righthyphenmin): gen_hyph.py's LANGS
+# Not here: cs (upstream's Czech patterns are GPL only) and ro (its Romanian ones state no
+# licence). The licences of the rest: crates/rdil-text/src/tables/hyph/LICENSES.txt.
+LANGS = {
+    "en": ("en-us", 2, 3), "en-GB": ("en-gb", 2, 3), "de": ("de-1996", 2, 2), "fr": ("fr", 2, 3),
+    "es": ("es", 2, 2), "it": ("it", 2, 2), "pt": ("pt", 2, 3), "nl": ("nl", 2, 2), "sv": ("sv", 2, 2),
+    "da": ("da", 2, 2), "nb": ("nb", 2, 2), "fi": ("fi", 2, 2), "pl": ("pl", 2, 2),
+    "sk": ("sk", 2, 3), "sl": ("sl", 2, 2), "hr": ("hr", 2, 2), "hu": ("hu", 2, 2),
+    "tr": ("tr", 2, 2), "ru": ("ru", 2, 2), "uk": ("uk", 2, 2), "bg": ("bg", 2, 2),
+    "el": ("el-monoton", 1, 1), "ca": ("ca", 2, 2), "lt": ("lt", 2, 2), "lv": ("lv", 2, 2), "et": ("et", 2, 3),
+}
+
+
+def read(name):
+    with open(os.path.join(CACHE, name), encoding="utf-8") as f:
+        return f.read()
+
+
+def nibbles(values):
+    out = bytearray()
+    for i in range(0, len(values), 2):
+        out.append((values[i] << 4) | (values[i + 1] if i + 1 < len(values) else 0))
+    return bytes(out)
+
+
+def parse_patterns(text):
+    entries = {}
+    for line in text.splitlines():
+        line = line.strip()
+        if not line or line.startswith("%") or line.startswith("#"):
+            continue
+        chars, digits = [], [0]
+        for ch in line:
+            if ch.isdigit():
+                digits[-1] = int(ch)
+            else:
+                chars.append(ch)
+                digits.append(0)
+        entries["".join(chars).encode("utf-8")] = digits
+    return entries
+
+
+def parse_exceptions(text):
+    entries = {}
+    for line in text.splitlines():
+        line = line.strip()
+        if not line or line.startswith("%") or line.startswith("#"):
+            continue
+        chars, gaps, pending = [], [], 0
+        for ch in line.lower():
+            if ch == "-":
+                pending = 1
+            else:
+                if chars:
+                    gaps.append(pending)
+                chars.append(ch)
+                pending = 0
+        entries["".join(chars).encode("utf-8")] = gaps
+    return entries
+
+
+def build(tag):
+    fname, lmin, rmin = LANGS[tag]
+    pats = parse_patterns(read("hyph-%s.pat.txt" % fname))
+    excs = parse_exceptions(read("hyph-%s.hyp.txt" % fname))
+    blob, index, max_chars = bytearray(), [], 0
+    for key in sorted(pats):
+        index.append(len(blob))
+        assert len(key) < 256
+        blob.append(len(key))
+        blob += key
+        blob += nibbles(pats[key])
+        max_chars = max(max_chars, len(key.decode("utf-8")))
+    eblob, eindex = bytearray(), []
+    for key in sorted(excs):
+        eindex.append(len(eblob))
+        eblob.append(len(key))
+        eblob += key
+        eblob += nibbles(excs[key]) if excs[key] else b""
+    return bytes(blob), index, bytes(eblob), eindex, max_chars, lmin, rmin
+
+
+def dil_arrays(tag):
+    """kBlob, kIndex, kExc, kExcIndex and the Patterns numbers of DIL's generated file."""
+    with open(os.path.join(DIL, "dil_hy_%s.cpp" % tag.replace("-", "_")), encoding="utf-8") as f:
+        text = f.read()
+    out = {}
+    for m in re.finditer(r"const unsigned (?:char|int) (k\w+)\[\] = \{(.*?)\};", text, re.S):
+        out[m.group(1)] = [int(x) for x in m.group(2).replace("\n", " ").split(",") if x.strip()]
+    m = re.search(r'kPatterns = \{\s*"([^"]+)",\s*kBlob, kIndex, (\d+),\s*kExc, kExcIndex, (\d+),\s*(\d+), (\d+), (\d+),', text)
+    return out, m.groups()
+
+
+def main():
+    check = "--check" in sys.argv
+    os.makedirs(os.path.join(OUT, "hyph"), exist_ok=True)
+    rs = ["//! Generated by tools/hyph/gen.py from the TeX hyph-utf8 patterns. Do not edit.",
+          "//!",
+          "//! The hyphenation tables compiled in: one a `hyph-<lang>` feature (DECISIONS.md D18).",
+          "",
+          "use crate::hyphen::Patterns;",
+          "",
+          "#[allow(dead_code)]",
+          "const fn part(b: &'static [u8], from: usize, to: usize) -> &'static [u8] {",
+          "    b.split_at(to).0.split_at(from).1",
+          "}",
+          "",
+          "/// Every language a feature asked for, in tag order.",
+          "pub static PATTERNS: &[Patterns] = &["]
+    feats, bad, total = [], 0, 0
+    for tag in sorted(LANGS):
+        blob, index, eblob, eindex, max_chars, lmin, rmin = build(tag)
+        ident = tag.replace("-", "_")
+        feat = "hyph-" + tag.lower()
+        data = blob + struct.pack("<%dI" % len(index), *index) + eblob + struct.pack("<%dI" % len(eindex), *eindex)
+        with open(os.path.join(OUT, "hyph", ident + ".bin"), "wb") as f:
+            f.write(data)
+        total += len(data)
+        a = len(blob)
+        b = a + 4 * len(index)
+        c = b + len(eblob)
+        d = c + 4 * len(eindex)
+        rs.append('    #[cfg(feature = "%s")]' % feat)
+        rs.append("    {")
+        rs.append('        const B: &[u8] = include_bytes!("hyph/%s.bin");' % ident)
+        rs.append('        Patterns { lang: "%s", blob: part(B, 0, %d), index: part(B, %d, %d), exc_blob: part(B, %d, %d), exc_index: part(B, %d, %d), max_len: %d, left_min: %d, right_min: %d }'
+                  % (tag, a, a, b, b, c, c, d, max_chars, lmin, rmin))
+        rs.append("    },")
+        feats.append(feat)
+        if check:
+            arr, (dtag, count, ecount, dmax, dl, dr) = dil_arrays(tag)
+            # an empty array is written as one 0 in the C++
+            same = (arr["kBlob"] == list(blob) and arr["kIndex"] == (index or [0]) and arr["kExc"] == (list(eblob) or [0])
+                    and arr["kExcIndex"] == (eindex or [0]) and dtag == tag and int(count) == len(index)
+                    and int(ecount) == len(eindex) and (int(dmax), int(dl), int(dr)) == (max_chars, lmin, rmin))
+            if not same:
+                bad += 1
+                print("DIFFERS from DIL:", tag)
+    rs.append("];")
+    with open(os.path.join(OUT, "hyph.rs"), "w", encoding="utf-8", newline="\n") as f:
+        f.write("\n".join(rs) + "\n")
+    print("%d languages, %d bytes" % (len(LANGS), total))
+    print("# hyphenation tables (tools/hyph/gen.py)")
+    for ft in feats:
+        print("%s = []" % ft)
+    print("hyph-all = [%s]" % ", ".join('"%s"' % ft for ft in feats))
+    if check:
+        print("check: %d of %d differ from DIL's" % (bad, len(LANGS)))
+        sys.exit(1 if bad else 0)
+
+
+if __name__ == "__main__":
+    main()

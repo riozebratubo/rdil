@@ -1,0 +1,277 @@
+--- converted/build.rs
++++ hand/build.rs
+@@ -7,6 +7,7 @@
+         &["targetsguide.dil"],
+         &rdilc::build::Options {
+             links: vec!["notesx:".to_string()],
++            share_in: vec!["text/plain".to_string()],
+             modules: vec!["inbound".to_string()],
+             ..Default::default()
+         },
+--- converted/dil2rdil-report.md
++++ hand/dil2rdil-report.md
+@@ -1,6 +1,6 @@
+ # dil2rdil report: ../dil/samples/targetsguide
+ 
+-Converted to `build\dil2rdil\targetsguide`.
++Converted to `build/dil2rdil/targetsguide`.
+ 
+ | | count |
+ |---|---|
+--- converted/exporter.rs
++++ hand/exporter.rs
+@@ -1,130 +1,87 @@
+-//! The C++ namespace `exporter` of targetsguide, converted by dil2rdil (D77): what it could not
+-//! translate is `rdil::todo_cxx!` with the C++ above it, and dil2rdil-report.md lists it.
++//! The notes exporter's back end (DIL's exporter.h and exporter.cpp): writing an export,
++//! reading a file the system hands over, sharing, and a token kept sealed with the platform's
++//! secret store. The screen reaches it through native functions (targetsguide.dil).
+ 
+-#![allow(dead_code, unused_imports, unused_parens, unused_assignments, non_snake_case, non_upper_case_globals, clippy::all)]
++use rdil_ui::Cx;
++use rdil_ui::screen::platform;
+ 
+-/// C++: `exporter::::kTokenKey` (dil2rdil)
+-pub const KTOKENKEY: &str = "notesexporter.token";
++const TOKEN_KEY: &str = "notesexporter.token";
+ 
+-/// C++: `exporter::::write_all` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn write_all(mut path: &str, mut bytes: &str) -> bool {
+-    // C++:     FILE* f = std::fopen(path.c_str(), "wb");
+-    rdil::todo_cxx!("exporter.cpp:19: a call to `fopen` (2 arguments)");
+-    // C++:     if (!f)
+-    // C++:         return false;
+-    rdil::todo_cxx!("exporter.cpp:20: the variable `exporter::::write_all::f`");
+-    // C++:     const bool ok = std::fwrite(bytes.data(), 1, bytes.size(), f) == bytes.size();
+-    rdil::todo_cxx!("exporter.cpp:22: a call to `fwrite` (4 arguments)");
+-    // C++:     return std::fclose(f) == 0 && ok;
+-    rdil::todo_cxx!("exporter.cpp:23: a call to `fclose` (1 arguments)");
++fn write_all(path: &str, bytes: &[u8]) -> bool {
++    std::fs::write(path, bytes).is_ok()
+ }
+ 
+-/// C++: `exporter::::token_path` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn token_path(cx: &mut rdil_ui::Cx) -> String {
+-    return format!("{}/token.sealed", rdil_ui::screen::platform::files_dir(cx));
+-}
+-// std::function<void(const std::string&)> g_open;
+-
+-// C++: the global `exporter::::g_open` (dil2rdil). Borrowed for one expression at a time:
+-// `crate::exporter::G_OPEN.with_borrow_mut(|g_open| ..)`.
+-thread_local! {
+-    pub static G_OPEN: std::cell::RefCell<Box<dyn FnMut(&str)>> = std::cell::RefCell::new(rdil::todo_cxx!("exporter.cpp:28: a Box<dyn FnMut(&str)> made"));
++fn token_path(cx: &mut Cx) -> String {
++    format!("{}/token.sealed", platform::files_dir(cx))
+ }
+ 
+-/// C++: `exporter::::open_hook` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn open_hook(mut path: &str) {
+-    // C++:     if (g_open)
+-    // C++:         g_open(path);
+-    rdil::todo_cxx!("exporter.cpp:32: Box<dyn FnMut(&str)>.operator bool()");
++// What a file the system asks the app to open goes to: the screen's closure, which reaches
++// the screen through the context it is given.
++thread_local! {
++    static OPEN: std::cell::RefCell<Option<Box<dyn FnMut(&mut Cx, &str)>>> = std::cell::RefCell::new(None);
+ }
+ 
+-/// C++: `exporter::write_export` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn write_export(cx: &mut rdil_ui::Cx, mut name: &str, mut text: &str) -> String {
+-    let mut dir: String = format!("{}/exports", rdil_ui::screen::platform::files_dir(cx));
+-    // C++:     std::error_code ec;
+-    rdil::todo_cxx!("exporter.cpp:41: a /* std::error_code */ () made");
+-    // C++:     std::filesystem::create_directories(dir, ec);
+-    rdil::todo_cxx!("exporter.cpp:42: std::filesystem::create_directories with 2 arguments");
+-    let mut path: String = format!("{}/{}", &dir, name);
+-    return if crate::exporter::write_all(&path, text) { path.clone() } else { String::new() };
++fn open_hook(cx: &mut Cx, path: &str) {
++    // (taken out while it runs: it may set another)
++    let Some(mut f) = OPEN.with_borrow_mut(Option::take) else { return };
++    f(cx, path);
++    OPEN.with_borrow_mut(|g| {
++        if g.is_none() {
++            *g = Some(f);
++        }
++    });
+ }
+ 
+-/// C++: `exporter::read_text` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn read_text(mut path: &str) -> String {
+-    let mut out: String = String::new();
+-    // C++:     FILE* f = std::fopen(path.c_str(), "rb");
+-    rdil::todo_cxx!("exporter.cpp:50: a call to `fopen` (2 arguments)");
+-    // C++:     if (!f)
+-    // C++:         return out;
+-    rdil::todo_cxx!("exporter.cpp:51: the variable `exporter::read_text::f`");
+-    let mut buf: String = String::new();
+-    let mut n: usize = 0;
+-    // C++:     while ((n = std::fread(buf, 1, sizeof buf, f)) > 0)
+-    // C++:         out.append(buf, n);
+-    rdil::todo_cxx!("exporter.cpp:55: a call to `fread` (4 arguments)");
+-    // C++:     std::fclose(f);
+-    rdil::todo_cxx!("exporter.cpp:57: a call to `fclose` (1 arguments)");
+-    return out.clone();
++pub fn write_export(cx: &mut Cx, name: &str, text: &str) -> String {
++    let dir = format!("{}/exports", platform::files_dir(cx));
++    let _ = std::fs::create_dir_all(&dir);
++    let path = format!("{dir}/{name}");
++    if write_all(&path, text.as_bytes()) { path } else { String::new() }
+ }
+ 
+-/// C++: `exporter::share_export` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn share_export(cx: &mut rdil_ui::Cx, mut name: &str, mut text: &str) -> bool {
+-    if (crate::exporter::write_export(cx, name, text)).is_empty() {
++pub fn read_text(path: &str) -> String {
++    // (the bytes as they are: a sealed token is not text)
++    std::fs::read(path).map(|b| String::from_utf8(b).unwrap_or_else(|e| String::from_utf8_lossy(e.as_bytes()).into_owned())).unwrap_or_default()
++}
++
++pub fn share_export(cx: &mut Cx, name: &str, text: &str) -> bool {
++    if write_export(cx, name, text).is_empty() {
+         return false;
+     }
+-    return rdil_ui::screen::platform::share_file(cx, (format!("exports/{}", name)).as_str(), "text/plain".to_string().as_str(), ("Share the note".to_string()).as_str());
++    // relative to files_dir(): the FileProvider hands it out as content://
++    platform::share_file(cx, &format!("exports/{name}"), "text/plain", "Share the note")
+ }
+ 
+-/// C++: `exporter::share_text` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn share_text(cx: &mut rdil_ui::Cx, mut text: &str) -> bool {
+-    // C++: bool share_text(const std::string& text) { return dil::platform::share_text(text); }
+-    rdil::todo_cxx!("exporter.cpp:70: an expression libclang does not show");
++pub fn share_text(cx: &mut Cx, text: &str) -> bool {
++    platform::share_text(cx, text, "")
+ }
+ 
+-/// C++: `exporter::secrets_available` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+ pub fn secrets_available() -> bool {
+-    return rdil_secret::available();
++    rdil_secret::available()
+ }
+ 
+-/// C++: `exporter::save_token` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn save_token(cx: &mut rdil_ui::Cx, mut token: &str) -> bool {
+-    // C++:     std::error_code ec;
+-    rdil::todo_cxx!("exporter.cpp:76: a /* std::error_code */ () made");
++pub fn save_token(cx: &mut Cx, token: &str) -> bool {
++    let path = token_path(cx);
+     if token.is_empty() {
+-        // C++:         return std::filesystem::remove(token_path(), ec) || !ec;
+-        rdil::todo_cxx!("exporter.cpp:78: std::filesystem::remove with 2 arguments");
++        // gone, or never there
++        return std::fs::remove_file(&path).is_ok() || !std::path::Path::new(&path).exists();
+     }
+-    let mut sealed: String = String::new();
+-    // C++:     if (!dil::secret::seal(kTokenKey, token, sealed))
+-    // C++:         return false;
+-    rdil::todo_cxx!("exporter.cpp:80: &str where &Vec<u8> is wanted");
+-    return crate::exporter::write_all(&crate::exporter::token_path(cx), &sealed);
++    let Some(sealed) = rdil_secret::seal(TOKEN_KEY, token.as_bytes()) else { return false };
++    write_all(&path, &sealed)
+ }
+ 
+-/// C++: `exporter::load_token` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn load_token(cx: &mut rdil_ui::Cx) -> String {
+-    let mut sealed: String = crate::exporter::read_text(&crate::exporter::token_path(cx));
+-    let mut plain: String = String::new();
+-    // C++:     if (sealed.empty() || !dil::secret::open(kTokenKey, sealed, plain))
+-    // C++:         return std::string();
+-    rdil::todo_cxx!("exporter.cpp:91: String where &Vec<u8> is wanted");
+-    return plain.clone();
++pub fn load_token(cx: &mut Cx) -> String {
++    let sealed = std::fs::read(token_path(cx)).unwrap_or_default();
++    // A blob that no longer opens (Android: the app's data was cleared, or the keystore
++    // reset) is "ask again", never corruption.
++    if sealed.is_empty() {
++        return String::new();
++    }
++    rdil_secret::open(TOKEN_KEY, &sealed).and_then(|p| String::from_utf8(p).ok()).unwrap_or_default()
+ }
+ 
+-/// C++: `exporter::on_open_file` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn on_open_file(cx: &mut rdil_ui::Cx, mut r#fn: Box<dyn FnMut(&str)>) {
+-    crate::exporter::G_OPEN.with_borrow_mut(|g_open| *g_open = r#fn);
+-    // C++:     dil::platform::set_open_file_hook(&open_hook);
+-    rdil::todo_cxx!("exporter.cpp:99: `exporter::::open_hook` used as a value");
++// The platform's hook takes a plain function, so the closure waits here behind it.
++pub fn on_open_file(cx: &mut Cx, f: Box<dyn FnMut(&mut Cx, &str)>) {
++    OPEN.with_borrow_mut(|g| *g = Some(f));
++    platform::set_open_file_hook(cx, Some(open_hook));
+ }
+--- converted/targetsguide.dil
++++ hand/targetsguide.dil
+@@ -7,11 +7,6 @@
+ // keystore (dil::secret); and the window-level switches: full screen, keep
+ // awake, edge to edge. Each section of the guide is one block of this file.
+ 
+-native {
+-// (dil2rdil: this block's C++ was)
+-// C++: #include "exporter.h"
+-
+-}
+ 
+ NotesExporter : Item {
+     id: app
+@@ -31,16 +26,16 @@
+     property string token: ""
+     property bool   tokenLoaded: false
+ 
+-    // ---- the C++ (exporter.h) ------------------------------------------------
++    // ---- the Rust (exporter.rs) ---------------------------------------------
+ 
+     function writeExport(name: string, text: string) -> string native {
+-        return { let dil_a1 = &name; let dil_a2 = &text; crate::exporter::write_export(self.cx(), dil_a1, dil_a2) };
++        return crate::exporter::write_export(self.cx(), &name, &text);
+     }
+     function shareExport(name: string, text: string) -> bool native {
+-        return { let dil_a1 = &name; let dil_a2 = &text; crate::exporter::share_export(self.cx(), dil_a1, dil_a2) };
++        return crate::exporter::share_export(self.cx(), &name, &text);
+     }
+     function shareText(text: string) -> bool native {
+-        return { let dil_a1 = &text; crate::exporter::share_text(self.cx(), dil_a1) };
++        return crate::exporter::share_text(self.cx(), &text);
+     }
+     function readText(path: string) -> string native {
+         return crate::exporter::read_text(&path);
+@@ -49,7 +44,7 @@
+         return crate::exporter::secrets_available();
+     }
+     function saveToken(t: string) -> bool native {
+-        return { let dil_a1 = &t; crate::exporter::save_token(self.cx(), dil_a1) };
++        return crate::exporter::save_token(self.cx(), &t);
+     }
+     function loadToken() -> string native {
+         return crate::exporter::load_token(self.cx());
+@@ -57,12 +52,15 @@
+     // Files the system asks the app to open: the hook goes in once the screen
+     // exists, so a file that started the app is handed over now.
+     function listenForFiles() native {
+-        { let dil_a1 = Box::new(move |path_: &str| {
+-            // C++:             s_->set_body(exporter::read_text(path_));
+-            rdil::todo_cxx!("targetsguide.dil:59: the variable `ui::NotesExporter::fn_listenForFiles::(lambda at ..\\dil\\samples\\targetsguide\\targetsguide.dil:58:32)::operator(...");
+-            // C++:             s_->set_status("Opened " + path_);
+-            rdil::todo_cxx!("targetsguide.dil:60: the variable `ui::NotesExporter::fn_listenForFiles::(lambda at ..\\dil\\samples\\targetsguide\\targetsguide.dil:58:32)::operator(...");
+-        }); crate::exporter::on_open_file(self.cx(), dil_a1) };
++        // (the screen, reached again when a file comes: me())
++        let me = self.me();
++        crate::exporter::on_open_file(self.cx(), Box::new(move |cx: &mut rdil_ui::Cx, path: &str| {
++            let path = path.to_string();
++            me.with(cx, move |s| {
++                s.set_body(crate::exporter::read_text(&path));
++                s.set_status(format!("Opened {path}"));
++            });
++        }));
+     }
+ 
+     Component.onCompleted: {

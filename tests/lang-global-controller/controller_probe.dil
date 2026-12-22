@@ -1,0 +1,26 @@
+// `global X controller` (2026-11-30): a global whose functions written with no
+// body go to an object the app registers -- rdilc writes the trait,
+// PinsController, and the app's type implements it.
+
+struct Ref { screen: string, at: int }
+
+global Pins controller
+{
+    readonly property int revision: 0
+    signal asked(n: int)
+    function unpin(pin: Ref)
+    function isPinned(key: string) -> bool reads()
+    function label(at: int) -> string reads(revision)
+    // A native body keeps working beside the controller's functions.
+    function twice(x: int) -> int native { 2 * x }
+}
+
+ControllerProbe : Item {
+    width: 100
+    height: 100
+    property string key: "a"
+    readonly property bool pinned: Pins.isPinned(key)
+    readonly property string label: Pins.label(3)
+    function unpinIt() { Pins.unpin(Ref { screen: "DISPLAY1", at: 2 }) }
+    function twiceOf(x: int) -> int { return Pins.twice(x) }
+}

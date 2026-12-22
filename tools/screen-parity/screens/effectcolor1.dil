@@ -1,0 +1,53 @@
+// An effect's colour read, aliased and written by a handler; a picture's source and a drag
+// through an alias; a path's dashPattern read.
+Boxed : Rectangle {
+    property alias tint: self2.layer.color
+    property alias pic: img.source
+    property alias fill: img.fillMode
+    property alias dragged: self2.Drag.active
+    width: 80
+    height: 40
+    color: "#ddddee"
+    Rectangle { id: self2; width: 40; height: 20; color: "#6080a0"; layer.enabled: true; layer.effect: Layer.Shadow; layer.color: "#80ff0000" }
+    Image { id: img; x: 44; width: 30; height: 30; source: "pixel.png"; fillMode: Image.Tile }
+}
+
+Screen : VerticalLayout {
+    id: root
+    property int n: 0
+    spacing: 4
+
+    Rectangle {
+        width: 60
+        height: 20
+        color: "#7a5af0"
+        onClicked: {
+            root.n += 1
+            one.tint = root.n % 2 == 0 ? "#8000ff00" : "#800000ff"
+            one.fill = root.n % 2 == 0 ? "Pad" : "PreserveAspectFit"
+            one.dragged = root.n % 2 == 1
+            fx.shadowColor = root.n % 2 == 0 ? "#ff00ff" : "#00ffff"
+        }
+    }
+    Boxed { id: one }
+    Rectangle { id: src; width: 50; height: 24; color: "#a06080" }
+    MultiEffect { id: fx; width: 50; height: 24; source: src; shadowEnabled: true; shadowColor: "#ff0000" }
+    Rectangle { width: 30; height: 10; color: fx.shadowColor }
+    Rectangle { width: 30; height: 10; color: one.tint }
+    Text { text: "{one.fill} {one.dragged} {one.pic}" }
+    Shape {
+        width: 80
+        height: 20
+        ShapePath {
+            id: line
+            strokeColor: "#204060"
+            strokeWidth: 2
+            strokeStyle: ShapePath.DashLine
+            dashPattern: [4, 2, 1, 2]
+            startX: 0
+            startY: 10
+            PathLine { x: 80; y: 10 }
+        }
+    }
+    Text { text: "{line.dashPattern.length} {line.dashPattern[1]}" }
+}

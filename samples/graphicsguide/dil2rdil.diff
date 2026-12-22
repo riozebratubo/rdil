@@ -1,0 +1,192 @@
+--- converted/cxx.rs
++++ /dev/null
+@@ -1,92 +0,0 @@
+-//! The C++ namespace `cxx` of graphicsguide, converted by dil2rdil (D77): what it could not
+-//! translate is `rdil::todo_cxx!` with the C++ above it, and dil2rdil-report.md lists it.
+-
+-#![allow(dead_code, unused_imports, unused_parens, unused_assignments, non_snake_case, non_upper_case_globals, clippy::all)]
+-
+-/// C++: `ChartView` (dil2rdil)
+-#[derive(Clone)]
+-pub struct ChartView {
+-    pub values_: Vec<f64>,
+-}
+-
+-#[allow(unreachable_code)]
+-impl Default for ChartView {
+-    fn default() -> Self {
+-        ChartView {
+-            values_: Default::default(),
+-        }
+-    }
+-}
+-
+-/// C++: `ChartView::setValues`, defined outside its class (dil2rdil)
+-impl crate::cxx::ChartView {
+-    #[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-    pub fn set_values(&mut self, values: &Vec<f64>) {
+-        self.values_ = values.clone();
+-        // C++:     update();   // a change made from C++: ask for a frame
+-        rdil::todo_cxx!("chartview.cpp:10: crate::cxx::ChartView::update (not translated)");
+-    }
+-}
+-
+-// dil2rdil: `ChartView::paint` is defined outside its class; not translated.
+-// void ChartView::paint(dil::Painter& p)
+-// {
+-//     const float left = 30, top = 8;
+-//     const float w = p.width() - left - 10;
+-//     const float h = p.height() - top - 22;
+-//     const std::vector<double>& v = values_;
+-//     const size_t n = v.size();
+-//     if (n < 2)
+-//         return;
+-// 
+-//     auto X = [&](size_t i) { return left + w * (float)i / (float)(n - 1); };
+-//     auto Y = [&](double value) { return top + h - (float)(value / maxValue()) * h; };
+-// 
+-//     // Grid: cosmetic lines (width 0 is one device pixel), and labels.
+-//     dil::Pen grid;
+-//     grid.color = dil::Color::rgba(58, 53, 72, 255);
+-//     grid.width = 0;
+-//     p.setFont("", 11);
+-//     for (int k = 0; k <= 4; ++k)
+-//     {
+-//         const float gy = top + h * k / 4.0f;
+-//         p.setPen(grid);
+-//         p.drawLine(left, gy, left + w, gy);
+-//         p.setPen(dil::Color::rgba(143, 136, 163, 255));
+-//         p.drawText(0, gy - 8, left - 6, 16, dil::AlignRight | dil::AlignVCenter,
+-//                    std::to_string((int)(maxValue() * (4 - k) / 4)));
+-//     }
+-// 
+-//     // The area under the line: filled, not stroked.
+-//     dil::PainterPath area;
+-//     area.moveTo(X(0), top + h);
+-//     for (size_t i = 0; i < n; ++i)
+-//         area.lineTo(X(i), Y(v[i]));
+-//     area.lineTo(X(n - 1), top + h);
+-//     area.closeSubpath();
+-//     p.fillPath(area, dil::Color::rgba(165, 140, 255, 70));
+-// 
+-//     // The line, as cubics through the points: smoother than step 3's polyline.
+-//     dil::PainterPath curve;
+-//     curve.moveTo(X(0), Y(v[0]));
+-//     for (size_t i = 1; i < n; ++i)
+-//     {
+-//         const float mx = (X(i - 1) + X(i)) / 2.0f;
+-//         curve.cubicTo(mx, Y(v[i - 1]), mx, Y(v[i]), X(i), Y(v[i]));
+-//     }
+-//     dil::Pen pen;
+-//     pen.color = lineColor();
+-//     pen.width = 3;
+-//     pen.cap   = dil::Cap::Round;
+-//     pen.join  = dil::Join::Round;
+-//     p.strokePath(curve, pen);
+-// 
+-//     // The dots: brush and pen, the picked one larger.
+-//     for (size_t i = 0; i < n; ++i)
+-//     {
+-//         const bool on = (int)i == picked();
+-//         p.setPen(dil::Pen::noPen());
+-//         p.setBrush(on ? dil::Color::rgba(240, 192, 90, 255) : lineColor());
+-//         p.drawEllipse(X(i), Y(v[i]), on ? 7.0f : 4.0f, on ? 7.0f : 4.0f);
+-//     }
+-// }
+--- converted/main.rs
++++ hand/main.rs
+@@ -6,7 +6,6 @@
+ include!(concat!(env!("OUT_DIR"), "/dil_app.rs"));
+ include!(concat!(env!("OUT_DIR"), "/dil_host_app.rs"));
+ 
+-mod cxx;
+ 
+ #[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+ fn main() -> std::process::ExitCode {
+--- /dev/null
++++ hand/ui/chartview.rs
+@@ -0,0 +1,84 @@
++//! Step 6 of docs/GRAPHICS.md: the type behind `native element ChartView` (DIL's
++//! chartview.h and chartview.cpp, D80). rdilc writes ChartViewBase and the trait
++//! ChartViewItem from the declaration in chartview.dil; this file is the `header
++//! "chartview.h"` it names, a module of that .dil's, and draws the chart once more through
++//! rdil_ui::painted::Painter -- a painter, in the item's own dp.
++
++use super::*;
++use rdil_ui::painted::{ALIGN_RIGHT, ALIGN_VCENTER, Painter, PainterPath, Pen};
++use rdil_render::path::{Cap, Join};
++
++#[derive(Default)]
++pub struct ChartView {
++    base: ChartViewBase,
++    values: Vec<f64>,
++}
++
++impl ChartViewItem for ChartView {
++    fn base(&self) -> &ChartViewBase {
++        &self.base
++    }
++
++    fn base_mut(&mut self) -> &mut ChartViewBase {
++        &mut self.base
++    }
++
++    fn set_values(&mut self, values: Vec<f64>) {
++        self.values = values;
++        self.update(); // a change made from the app's code: ask for a frame
++    }
++
++    fn paint(&mut self, p: &mut Painter<'_>) {
++        let (left, top) = (30.0f32, 8.0f32);
++        let w = p.width() - left - 10.0;
++        let h = p.height() - top - 22.0;
++        let v = &self.values;
++        let n = v.len();
++        if n < 2 {
++            return;
++        }
++        let max = self.max_value();
++        let x = |i: usize| left + w * i as f32 / (n - 1) as f32;
++        let y = |value: f64| top + h - (value / max) as f32 * h;
++
++        // Grid: cosmetic lines (width 0 is one device pixel), and labels.
++        let grid = Pen { color: Color::rgba(58, 53, 72, 255), width: 0.0, ..Pen::default() };
++        p.set_font("", 11.0);
++        for k in 0..=4 {
++            let gy = top + h * k as f32 / 4.0;
++            p.set_pen(grid);
++            p.draw_line(left, gy, left + w, gy);
++            p.set_pen(Color::rgba(143, 136, 163, 255));
++            p.draw_text_in(0.0, gy - 8.0, left - 6.0, 16.0, ALIGN_RIGHT | ALIGN_VCENTER, &((max * (4 - k) as f64 / 4.0) as i32).to_string());
++        }
++
++        // The area under the line: filled, not stroked.
++        let mut area = PainterPath::new();
++        area.move_to(x(0), top + h);
++        for (i, &value) in v.iter().enumerate() {
++            area.line_to(x(i), y(value));
++        }
++        area.line_to(x(n - 1), top + h);
++        area.close_subpath();
++        p.fill_path(&area, Color::rgba(165, 140, 255, 70));
++
++        // The line, as cubics through the points: smoother than step 3's polyline.
++        let mut curve = PainterPath::new();
++        curve.move_to(x(0), y(v[0]));
++        for i in 1..n {
++            let mx = (x(i - 1) + x(i)) / 2.0;
++            curve.cubic_to(mx, y(v[i - 1]), mx, y(v[i]), x(i), y(v[i]));
++        }
++        let pen = Pen { color: self.line_color(), width: 3.0, cap: Cap::Round, join: Join::Round, ..Pen::default() };
++        p.stroke_path(&curve, &pen);
++
++        // The dots: brush and pen, the picked one larger.
++        for (i, &value) in v.iter().enumerate() {
++            let on = i as i32 == self.picked();
++            p.set_pen(Pen::no_pen());
++            p.set_brush(if on { Color::rgba(240, 192, 90, 255) } else { self.line_color() });
++            let r = if on { 7.0 } else { 4.0 };
++            p.draw_ellipse(x(i), y(value), r, r);
++        }
++    }
++}

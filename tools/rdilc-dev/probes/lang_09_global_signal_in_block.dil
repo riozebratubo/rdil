@@ -1,0 +1,13 @@
+// aim: a global's signal heard inside a repeated block
+global Hub { signal ping() }
+Screen : VerticalLayout {
+    id: root
+    property int hits: 0
+    for i in 0..2 {
+        Text {
+            text: "x"
+            Connections { target: Hub; function onPing() { root.hits += 1 } }
+        }
+    }
+    Text { text: "go"; onClicked: { Hub.ping() } }
+}

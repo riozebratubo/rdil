@@ -1,0 +1,8 @@
+// Format case (dilc review 2026-10-18): a regex directly after a comment. The
+// keep-comments lexer used to read the '/' as division, and the formatter then
+// re-spaced the pattern -- /a+b/ became / a + b /, a silent value change.
+Case : Item {
+    property bool b: /* why */ /a+b/.test("aab")
+    property bool c: // leading comment
+        /x[0-9]+/gi.test("x42")
+}

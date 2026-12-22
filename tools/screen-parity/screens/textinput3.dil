@@ -1,0 +1,37 @@
+// Editors under the pointer and the keys: a press places the cursor, a drag selects, typing
+// goes to the focused one; focus given from a handler; rich text written literally.
+Screen : VerticalLayout {
+    id: root
+    property int taps: 0
+    spacing: 4
+
+    TextInput {
+        id: field
+        width: 240
+        height: 24
+        text: "select me with the mouse"
+        selectionColor: "#30d0a0"
+        selectByMouse: true
+    }
+
+    TextEdit {
+        id: note
+        width: 240
+        textFormat: TextEdit.RichText
+        text: "plain <b>bold</b> and <a href=\"x\">a link</a>"
+        readOnly: true
+    }
+
+    Text { text: "{field.activeFocus} {field.selectionStart} {field.selectionEnd} {field.selectedText} {field.text}" }
+
+    Rectangle {
+        width: 60
+        height: 20
+        color: "#7a5af0"
+        onClicked: {
+            root.taps += 1
+            field.forceActiveFocus()
+            if root.taps == 1 { field.selectAll() } else { field.deselect() }
+        }
+    }
+}

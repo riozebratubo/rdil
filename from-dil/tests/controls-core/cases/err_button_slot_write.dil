@@ -1,0 +1,5 @@
+// expect: 'Button' has no slot 'decoration' to put a Rectangle in
+Screen : VerticalLayout {
+    id: root
+    Button { text: "x"; decoration: Rectangle { Text { text: "y" } } }
+}

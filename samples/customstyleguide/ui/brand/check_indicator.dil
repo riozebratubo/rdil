@@ -1,0 +1,74 @@
+// CheckIndicator -- the brand mini-style's CheckBox box: a circle, filled
+// with the brand colour and ticked when on. The same properties as the
+// style's own (dil/controls/simple/check_indicator.dil), and the same size
+// (Theme.indicatorSize), which the CheckBox lays its label out against.
+
+import "state_layer.dil"
+import "../brand.dil"
+
+CheckIndicator : Item {
+    id: art
+
+    property bool checked: false
+    // A tristate box's middle state, as the style's own: drawn as on, with a
+    // dash for the tick. The CheckBox sets `checked` too while it is partial.
+    property bool partial: false
+    property bool pressed: false
+    property bool hovered: false
+    property bool focused: false
+    property bool active: true
+    property real pressX: 0
+    property real pressY: 0
+
+    readonly property real box: Theme.indicatorSize
+    readonly property color line: !art.active ? Theme.disabledIndicatorColor
+                                : art.checked ? Brand.seed : Theme.outline
+
+    width: art.box
+    height: art.box
+
+    StateLayer {
+        anchors.fill: parent
+        anchors.margins: -6
+        cornerRadius: art.box * 0.5 + 6
+        ink: art.line
+        pressed: art.pressed
+        hovered: art.hovered
+        focused: art.focused
+        active: art.active
+    }
+
+    Rectangle {
+        anchors.fill: parent
+        radius: art.box * 0.5
+        color: art.checked ? art.line : "#00000000"
+        border.width: art.checked ? 0 : 2
+        border.color: art.line
+    }
+
+    Shape {
+        anchors.fill: parent
+        visible: art.checked && !art.partial
+        ShapePath {
+            strokeColor: Brand.onSeed
+            strokeWidth: 2
+            fillColor: "#00000000"
+            capStyle: ShapePath.RoundCap
+            joinStyle: ShapePath.RoundJoin
+            startX: art.box * 0.28
+            startY: art.box * 0.52
+            PathLine { x: art.box * 0.44; y: art.box * 0.68 }
+            PathLine { x: art.box * 0.74; y: art.box * 0.34 }
+        }
+    }
+
+    // Partly on: a dash across the middle, in the tick's ink.
+    Rectangle {
+        visible: art.checked && art.partial
+        anchors.centerIn: parent
+        width: Math.round(art.box * 0.5)
+        height: 2
+        radius: 1
+        color: Brand.onSeed
+    }
+}

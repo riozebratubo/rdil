@@ -1,0 +1,30 @@
+// `property element`, a bare id as its value, and JavaScript's truthiness of it, of a
+// number, a string and a regexp's match.
+Screen : VerticalLayout {
+    id: root
+    property element target
+    property int w: 2
+    property string t: ""
+    property bool any: w && t
+    property bool none: !t
+    property string label: t ? t : "empty"
+    property int hits: 0
+    spacing: 4
+
+    Rectangle {
+        id: box
+        width: 60
+        height: 20
+        color: "#7a5af0"
+        onClicked: {
+            if target { root.hits += 10 }
+            root.target = box
+            if root.target { root.hits += 1 }
+            if root.w { root.w -= 1 } else { root.w = 2; root.t = "t{root.hits}" }
+            let found = /\d+/.exec(root.t)
+            if found { root.hits += 100 }
+        }
+    }
+
+    Text { text: "{root.any} {root.none} {root.label} {root.hits} {root.w}" }
+}

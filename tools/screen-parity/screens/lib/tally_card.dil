@@ -1,0 +1,10 @@
+// Imported by screens/imports1.dil (not a screen of its own: it is in lib/).
+Tally : Rectangle {
+    property list<int> xs: [1]
+    property int n: 0
+    function bump() { n += 1 }
+    width: 20 + n * 6
+    height: 10
+    color: "#30d0a0"
+    onClicked: Dil.callLater(bump)
+}

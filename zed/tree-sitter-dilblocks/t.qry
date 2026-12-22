@@ -1,0 +1,5 @@
+native {
+#include <x>
+int a() { return "}"; }
+}
+Database { id: d }

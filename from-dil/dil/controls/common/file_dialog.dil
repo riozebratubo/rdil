@@ -1,0 +1,130 @@
+// FileDialog -- on the platform's own dialog: the
+// system document picker on Android, the Open and Save dialogs on Windows, the
+// desktop portal's on Linux (dil::platform, dil_pick.h).
+//
+//     FileDialog {
+//         id: restoreDialog
+//         nameFilters: ["Zip files (*.zip)", "All files (*)"]
+//         onAccepted: { App.restoreFrom(restoreDialog.selectedFile) }
+//     }
+//     Button { text: "Restore"; onClicked: { restoreDialog.open() } }
+//
+// OpenFile: `selectedFile` is a local path once `accepted` says so -- on
+// Android a copy of the chosen document in the app's cache (a content URI is
+// no use to the C++ that reads it); on the desktop the file itself.
+// OpenFiles picks several: `selectedFiles` holds them all (Android: copies in
+// the cache, each under its own name), `selectedFile` the first.
+//
+// SaveFile, two ways:
+//   - with `sourceFile` set, that file is copied to where the person chose,
+//     and `selectedFile` is then that place (a path, or on Android the
+//     document's URI) -- the one way that works on Android, which has no path
+//     to hand out;
+//   - without it: on the desktop nothing is copied and `selectedFile`
+//     is the place, for the app to write. Android says rejected, errorString
+//     saying why.
+// What `selectedFile` holds when open() is called is the suggestion: a name,
+// or on the desktop a whole path, whose folder the dialog opens in.
+// `defaultSuffix` is : a name typed with no extension gets the
+// chosen filter's ("*.zip": .zip), or defaultSuffix itself under a filter with
+// none to give ("All files (*)"); unset, nothing is added. A leading '.' is
+// dropped. `currentFolder` is accepted and ignored.
+//
+// `errorString` is why the last answer was rejected when it was not a plain
+// cancel (a copy that failed, no dialog on this platform); empty otherwise.
+// Not the usual ones: the common file dialog has none.
+//
+// It is a 0 by 0 element: written where it belongs, it takes no room.
+
+native {
+#include "dil/runtime/dil_file_dialog.h"
+}
+
+FileDialog : Item {
+    id: control
+    width: 0
+    height: 0
+
+    // FileDialog.FileMode.
+    enum FileMode {
+        OpenFile  = 0
+        OpenFiles = 1
+        SaveFile  = 2
+    }
+
+    property int fileMode: FileDialog.OpenFile
+
+    // FileDialog.Option's bits.
+    // DontConfirmOverwrite drops the desktop save dialog's prompt; the rest are
+    // taken and change nothing, DIL having only the platform's own dialogs.
+    enum Option {
+        ShowDirsOnly          = 1
+        DontResolveSymlinks   = 2
+        DontConfirmOverwrite  = 4
+        DontUseNativeDialog   = 16
+        ReadOnly              = 32
+        HideNameFilterDetails = 64
+    }
+    property int options: 0
+    property string title: ""
+    property list<string> nameFilters: []
+    property string currentFolder: ""
+    property string defaultSuffix: ""
+    property string selectedFile: ""
+    // selectedFiles: every file an OpenFiles picked, else the one
+    // `selectedFile` (which an app may write; the list follows it then).
+    readonly property list<string> selectedFiles:
+        control.dil_files.length > 1 && control.dil_files[0] == control.selectedFile ? control.dil_files
+        : control.selectedFile != "" ? [control.selectedFile] : []
+    property string sourceFile: ""
+    readonly property string errorString: control.dil_error
+
+    callback accepted()
+    callback rejected()
+
+    // Bumped by the answer; the watcher below says accepted or rejected.
+    property int  dil_answers: 0
+    property bool dil_ok: false
+    property string dil_error: ""
+    property list<string> dil_files: []
+
+    onDil_answersChanged: {
+        if control.dil_ok {
+            control.accepted()
+        } else {
+            control.rejected()
+        }
+    }
+
+    function open() {
+        if !control.dil_open(control.fileMode == FileDialog.SaveFile, control.selectedFile,
+                             control.fileMode == FileDialog.OpenFiles) {
+            control.dil_error = "this platform has no file dialog"
+            control.dil_ok = false
+            control.dil_answers = control.dil_answers + 1
+        }
+    }
+
+    // Nothing to close: the platform's dialog is its own.
+    function close() {
+    }
+
+    function dil_open(save: bool, name: string, many: bool) -> bool native {
+        return dil::file_dialog::open(&self, save, self.title(), self.nameFilters(), name, self.sourceFile(),
+                                      +[](void* p_, const dil::file_dialog::Outcome& o_)
+                                      {
+                                          auto* s_ = static_cast<decltype(&self)>(p_);
+                                          if (o_.ok)
+                                          {
+                                              s_->set_dil_files(o_.paths);
+                                              s_->set_selectedFile(o_.path);
+                                          }
+                                          s_->set_dil_error(o_.error);
+                                          s_->set_dil_ok(o_.ok);
+                                          s_->set_dil_answers(s_->dil_answers() + 1);
+                                      },
+                                      (int)self.options(), self.defaultSuffix(), many);
+    }
+
+    Component.onDestruction: native { dil::file_dialog::leave(&self); }
+}

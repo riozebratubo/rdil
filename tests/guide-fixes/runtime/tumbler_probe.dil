@@ -1,0 +1,13 @@
+// Probe (fixes 2026-10-19, runtime item 4): a Tumbler that does not wrap,
+// opened on its third row, must show that row in the middle.
+
+TumblerProbe : Item {
+    width: 400; height: 600
+    readonly property int ia: a.currentIndex
+    readonly property int ib: b.currentIndex
+    Row {
+        Tumbler { id: a; model: ["00", "15", "30", "45"]; currentIndex: 2; visibleItemCount: 3; wrap: false }
+        Tumbler { id: b; model: ["a0", "a1", "a2", "a3", "a4"]; currentIndex: 3; visibleItemCount: 5; wrap: false }
+        Tumbler { id: c; model: ["w0", "w1", "w2", "w3", "w4"]; currentIndex: 3; visibleItemCount: 3 }
+    }
+}

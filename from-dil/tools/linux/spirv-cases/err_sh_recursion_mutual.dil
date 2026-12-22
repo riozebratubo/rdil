@@ -1,0 +1,16 @@
+// expect: recursion (
+// SH-4: mutual recursion f -> g -> f through a prototype.
+Case : Item {
+    Rectangle {
+        width: 40; height: 40
+        ShaderEffect {
+            u0: 0.5
+            fragment {
+                float g(float x);
+                float f(float x) { return g(x) * 0.5; }
+                float g(float x) { return x > 0.5 ? f(x - 0.5) : x; }
+                void main() { fColor = vec4(f(u0)); }
+            }
+        }
+    }
+}

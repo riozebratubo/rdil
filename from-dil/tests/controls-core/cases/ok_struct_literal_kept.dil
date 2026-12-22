@@ -1,0 +1,12 @@
+// expect: ok
+// A struct literal given to an instance's property is still one.
+struct Tag { text: string, tone: int }
+Card : Item {
+    property Tag tag
+    width: 10; height: 10
+    Text { text: tag.text }
+}
+Screen : VerticalLayout {
+    id: root
+    Card { tag: Tag { text: "hot", tone: 2 } }
+}

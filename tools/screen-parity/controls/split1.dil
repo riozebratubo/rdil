@@ -1,0 +1,39 @@
+// A SplitView of three panes: a handle dragged, a pane hidden and shown, what a pane asks
+// for written from outside, and the axis turned.
+Screen : VerticalLayout {
+    id: root
+    property bool mid: true
+    property bool down: false
+    property real rail: 120
+    spacing: 4
+
+    SplitView {
+        id: split
+        width: fill
+        height: 300
+        orientation: root.down ? Dil.Vertical : Dil.Horizontal
+        Rectangle {
+            id: left
+            color: "#335577"
+            SplitView.preferredWidth: root.rail
+            SplitView.preferredHeight: 60
+            SplitView.minimumWidth: 40
+            Label { text: "left" }
+        }
+        Rectangle {
+            color: "#557733"
+            visible: root.mid
+            SplitView.fillWidth: true
+            SplitView.fillHeight: true
+            Label { text: "middle" }
+        }
+        Rectangle {
+            id: right
+            color: "#773355"
+            SplitView.preferredWidth: 160
+            SplitView.maximumWidth: 300
+            Label { text: "right" }
+        }
+    }
+    Label { text: "{split.count} {left.width} {right.width}" }
+}

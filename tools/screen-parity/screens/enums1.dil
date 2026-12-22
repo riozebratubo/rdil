@@ -1,0 +1,27 @@
+// Enum properties worked out while running: words, their numbers, and numbers as text; and
+// lineHeightMode, renderType and textFormat.
+Screen : VerticalLayout {
+    id: root
+    property int n: 0
+    property bool tall: false
+    spacing: 4
+
+    Rectangle { width: 60; height: 20; color: "#7a5af0"; onClicked: { root.n += 1; root.tall = !root.tall } }
+
+    Text {
+        width: 90
+        text: "a long line of words that will not fit in ninety"
+        elide: root.n % 4
+        horizontalAlignment: root.tall ? Text.AlignRight : Text.AlignHCenter
+        font.capitalization: root.n % 5
+    }
+    Text {
+        width: 90
+        text: "wrapped words that need more than one line"
+        wrapMode: root.tall ? Text.WordWrap : Text.NoWrap
+        lineHeight: root.tall ? 24 : 18
+        lineHeightMode: Text.FixedHeight
+    }
+    Text { text: "<b>styled</b> text"; textFormat: Text.StyledText; renderType: Text.NativeRendering }
+    Text { text: "{root.n} {root.tall}" }
+}

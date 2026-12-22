@@ -1,0 +1,74 @@
+@@ common/tab_bar.dil :: function dil_slots() native {
+        let c = *self.c();
+        let row = self.row_item();
+        let current = self.current_index();
+        let shown = rdil_ui::nav::tab_bar_shown(&self.cx().tree, row);
+        let slot = rdil_ui::nav::tab_bar_slot(&self.cx().tree, row, current);
+        self.set_dil_shown_(shown);
+        self.set_dil_slot_(slot);
+        let s = if c.scale > 0.0 { c.scale } else { 1.0 };
+        let (bar_w, spacing, slot) = (self.bar_width() as f32 * s, self.spacing() as f32 * s, self.dil_slot_());
+        if let Some((x, w)) = rdil_ui::nav::tab_bar_slot_geom(&self.cx().tree, row, slot, bar_w, spacing) {
+            self.set_dil_ind_x_(f64::from(x / s));
+            self.set_dil_ind_w_(f64::from(w / s));
+        }
+@@ common/tab_bar.dil :: function dil_join() native {
+        // (D59: DIL's hands the registry a lambda that sets currentIndex)
+        let (me, row, set_current) = (self.dil_root_item(), self.row_item(), self.fire_dil_set_current_());
+        rdil_ui::nav::tab_bar_join(self.cx(), me, row, set_current);
+        let count = rdil_ui::nav::tab_bar_count(self.cx(), me);
+        self.set_count(count);
+        let current = self.current_index();
+        self.with_dispatch(|cx, d| rdil_ui::nav::tab_bar_current(cx, d, me, current));
+@@ common/tab_bar.dil :: function dil_spread() native {
+        let row = self.row_item();
+        let count = rdil_ui::nav::tab_bar_spread(&mut self.cx().tree, row);
+        self.set_count(count);
+        // Each tab's width was just written directly; nothing declared here
+        // depends on that, so nothing else would tell the layout to look at
+        // the tabs again.
+        self.mark_layout();
+@@ common/tab_bar.dil :: function dil_current() native {
+        let (me, current) = (self.dil_root_item(), self.current_index());
+        self.with_dispatch(|cx, d| rdil_ui::nav::tab_bar_current(cx, d, me, current));
+        self.dil_slots_();
+@@ common/tab_bar.dil :: function dil_watch() native {
+        // (D59: DIL's hands the registry a lambda that bumps dil_tabRev)
+        let (me, row, recount) = (self.dil_root_item(), self.row_item(), self.fire_dil_recounted_());
+        rdil_ui::nav::tab_bar_watch(self.cx(), me, row, recount);
+@@ common/tab_bar.dil :: function dil_focusIn() native {
+        let (me, row) = (self.dil_root_item(), self.row_item());
+        let current = self.current_index();
+        let t = &mut self.cx().tree;
+        t.n(me).focus_within = true;
+        if !t.wants_focus(me) {
+            return;
+        }
+        // Asked of the bar itself: it is the current tab's, or the first's.
+        let tab = rdil_ui::nav::tab_bar_item(t, row, if current < 0 { 0 } else { current });
+        t.set_focus(me, false);
+        if let Some(tab) = tab.filter(|&k| t.get(k).is_some_and(|n| n.visible)) {
+            t.force_active_focus(tab);
+        }
+@@ common/tab_bar.dil :: Component.onDestruction:  native {
+        let me = self.dil_root_item();
+        rdil_ui::nav::tab_bar_unwatch(self.cx(), me);
+        rdil_ui::nav::tab_bar_leave(self.cx(), me);
+@@ common/tab_button.dil :: override function dil_clicked() native {
+        let me = self.dil_root_item();
+        self.with_dispatch(|cx, d| {
+            rdil_ui::nav::tab_button_clicked(cx, d, me);
+            rdil_ui::checkgroup::check_clicked(cx, d, me);
+        });
+@@ common/tab_button.dil :: function dil_picked() native {
+        let me = self.dil_root_item();
+        self.with_dispatch(|cx, d| rdil_ui::nav::tab_button_clicked(cx, d, me));
+@@ common/tab_button.dil :: function dil_join() native {
+        // (D59: DIL's hands the registry a lambda that sets `checked`; ButtonBase's
+        // dil_setChecked is that function)
+        let (me, set_checked) = (self.dil_root_item(), self.fire_dil_set_checked_());
+        self.with_dispatch(|cx, d| rdil_ui::nav::tab_button_join(cx, d, me, me, set_checked));
+@@ common/tab_button.dil :: override function dil_leave() native {
+        let me = self.dil_root_item();
+        rdil_ui::nav::tab_button_leave(self.cx(), me);
+        self.with_dispatch(|cx, d| rdil_ui::checkgroup::check_leave(cx, d, me));

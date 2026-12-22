@@ -1,0 +1,12 @@
+// The whole of an rdil app's Rust (DIL's main.cpp of five lines).
+//
+// dil_start() brings the platform up -- the window, the graphics, the settings store, the
+// modules' start-up code -- and calls the closure, as DIL's host calls dil_main(); run()
+// builds the screen and does not return until the app is closed.
+
+include!(concat!(env!("OUT_DIR"), "/dil_app.rs"));
+include!(concat!(env!("OUT_DIR"), "/dil_host_app.rs"));
+
+fn main() -> std::process::ExitCode {
+    dil_start(|app| app.run::<bench::Bench>())
+}

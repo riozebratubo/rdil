@@ -1,0 +1,22 @@
+// Imported by screens/imports2.dil (not a screen of its own: it is in lib/).
+global Chime {
+    signal rang(times: int)
+}
+
+Bell : Rectangle {
+    property int rung: 0
+    property int heard: 0
+    signal closed(why: string)
+    width: 30 + heard * 5
+    height: 14
+    color: "#30d0a0"
+    Connections {
+        target: Chime
+        function onRang(times) { heard += times }
+    }
+    onClicked: {
+        rung += 1
+        Chime.rang(1)
+        closed("tap {rung}")
+    }
+}

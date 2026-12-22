@@ -1,0 +1,9 @@
+{
+  "name": "Splitter",
+  "id": "org.dil.testingguide",
+  "bundle_id": "org.dil.testingguide",
+  "description": "Splitter",
+  "category": "public.app-category.utilities",
+  "copyright": "© Splitter",
+  "devices": "both"
+}

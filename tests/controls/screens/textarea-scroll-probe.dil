@@ -1,0 +1,81 @@
+// An app's ProfileTextEditorScreen, cut down to what scrolls: a Column,
+// an Item 200 tall, a ScrollView 200 tall in it, and a TextArea whose text is
+// set after the screen is built (open() sets it before the push). It scrolls
+// the text once it overflows; the report of 2026-10-05 is that DIL does not.
+//
+// Driven by textarea_scroll_probe_dtest.cpp.
+
+TextAreaScrollProbe : Pane {
+    id: root
+
+    readonly property real svOffset: contentScroll.offset
+    readonly property real svContentH: contentScroll.contentHeight
+    readonly property real taH: textAreaProfile.height
+    readonly property real taImplicitH: textAreaProfile.implicitHeight
+    readonly property real taContentH: textAreaProfile.contentHeight
+
+    function setManyLines()
+    {
+        let s = ""
+        for (let i = 0; i < 40; i += 1) {
+            s += "line " + i + "\n"
+        }
+        textAreaProfile.text = s
+    }
+
+    function setOneLongLine()
+    {
+        let s = ""
+        for (let i = 0; i < 400; i += 1) {
+            s += "w" + i + " "
+        }
+        textAreaProfile.text = s
+    }
+
+    function scrollDown() { contentScroll.offset = 300 }
+    function scrollTop() { contentScroll.offset = 0 }
+
+    function focusIt()
+    {
+        textAreaProfile.forceActiveFocus()
+    }
+
+    // The editor is filled by open() before the StackView shows it: the text
+    // lands while the page is not laid out.
+    property bool shown: true
+    function hide() { root.shown = false }
+    function show() { root.shown = true }
+
+    Column {
+        anchors.fill: parent
+        visible: root.shown
+        spacing: 10
+
+        TextField {
+            id: textFieldTitle
+            anchors.left: parent.left
+            anchors.right: parent.right
+            placeholderText: "NAME"
+        }
+
+        Item {
+            id: holder
+            anchors.left: parent.left
+            anchors.right: parent.right
+            height: 200
+
+            ScrollView {
+                id: contentScroll
+                anchors.left: parent.left
+                anchors.right: parent.right
+                height: 200
+
+                TextArea {
+                    id: textAreaProfile
+                    placeholderText: "CONTENT"
+                    text: ""
+                }
+            }
+        }
+    }
+}

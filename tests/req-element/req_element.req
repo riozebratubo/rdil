@@ -1,0 +1,116 @@
+// req_element.req -- what the Request element test declares.
+//
+// Small on purpose: the .req language itself is exercised by req_test.req.
+// What is being tested here is the element in the .dil that names these
+// blocks, so each one is the shortest thing that gives the screen something
+// different to read back -- text, a mapped object, a file, a failure, and one
+// slow enough to be cancelled while it is in flight.
+//
+// Everything points at tests/net-core/net_fake_backend.h, the server made of
+// if-statements, so there is no network in the room.
+
+// (DIL's native block included req_element_types.h; app::Person is in lib.rs here)
+
+Common {
+    id: common
+
+    base    "http://fake.invalid/"
+    timeout connect 1500 read 2500
+    retry   0
+    cookies off
+    tls     cleartext on
+}
+
+// GET /ok -- body "hello", as text.
+GetOk {
+    id: ok
+    use request Common
+    url  "ok"
+
+    param get string "who": "world"    // set from the .dil, as a property
+    result string
+}
+
+// GET /json/person, mapped into a class the app already has. What a screen
+// reads with `result.<member>`.
+GetPerson {
+    id: person
+    use request Common
+    url  "json/person"
+
+    result json object {
+        type native "app::Person"
+        member int    "age"   path "/person/age"
+        member string "name"  path "/person/name"
+        member real   "score" path "/person/score"
+        member bool   "active" path "/person/active"
+        member string "city"  path "/person/home/city": "nowhere"
+    }
+}
+
+// GET /status/404 -- an answer, but not a 2xx: onFailed, with HttpStatus.
+GetMissing {
+    id: missing
+    use request Common
+    url  "status/404"
+    result string
+}
+
+// Nowhere at all: Offline from the fake backend, which is what a screen
+// compares against ReqFailure.
+GetNowhere {
+    id: nowhere
+    use request Common
+    url  "nope"
+    result string
+}
+
+// Slow enough to still be in flight a frame later, for cancel() and for a
+// second send() superseding the first.
+GetSlow {
+    id: slow
+    use request Common
+    url  "slow/{Wait}"
+
+    param string "Wait": "300"
+    result string
+}
+
+// A required field: no default and no `: null`, so the .dil has to give it one
+// and dilc says so where it is written if it does not.
+GetSeen {
+    id: seen
+    use request Common
+    url  "seen"
+
+    header string "X-Who"              // required
+    param  get int "n": 1
+    result string
+}
+
+// ...and one that cannot be sent at all: no url. Kept here so the error test
+// has something real to point at.
+Fragment {
+    id: fragment
+    use request Common
+    result string
+}
+
+// GET /json/people, mapped into a vector: what `result.count` reads.
+ListPeople {
+    id: people
+    use request Common
+    url  "json/people"
+    result json array path "/people" {
+        type "Row"
+        member string "name"
+    }
+}
+
+// GET /ok as bytes: what `result.length` reads.
+GetBytes {
+    id: bytes
+    use request Common
+    url  "ok"
+    result bytearray
+}

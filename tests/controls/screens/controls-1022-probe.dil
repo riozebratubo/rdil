@@ -1,0 +1,248 @@
+// Controls review PASS 22 (2026-10-22): the controls passes 1-21 read least
+// (StackView, SwipeView, PageIndicator, ToolTip, ToastManager, the colour
+// picker family, FileDialog, ButtonGroup, ProgressBar, the busy indicators,
+// PianoKeyboard). Each check states the control's own documented contract or
+// the expected behaviour; the dtest asserts it. A failure is a finding.
+//
+//   sbz   StackView busy: a press on a page while a push slides is not
+//         delivered (the childMouseEventFilter eats presses while busy).
+//   (sbp, a pop while a push slides, was dropped: it completes the push
+//   first too, and the "100 ms head start" it seemed to show was the
+//   harness's call(), which runs five frames of its own.)
+//   sin   StackView.insertItem(0, top): the page that stops being the top is
+//         told (deactivated) and the new top is told (activated).
+//   snb   Nested StackViews: Back pops the inner stack (on the shown page)
+//         before the outer one.
+//   sct   StackView with pushEnter/pushExit (its own transitions): the pushed
+//         page fills the box, ends at opacity 1, and the page under is hidden.
+//   swr   SwipeView `currentIndex` written past the last page: the view stays
+//         on a page (ListView ignores an index past its count), not on
+//         blank content past the end.
+//   tsw   ToastManager in a box narrower than its 48 dp margins: the bubble is
+//         never a negative width.
+
+ControlsProbe1022 : Item {
+    id: root
+
+    Rectangle { anchors.fill: parent; color: Theme.surface }
+
+    // ---- sbz / sbp / sin -----------------------------------------------------------
+    property int homeClicks: 0
+    property int aAct: 0
+    property int aDeact: 0
+    property int bAct: 0
+    property int bDeact: 0
+    StackView {
+        id: st
+        x: 0; y: 0; width: 300; height: 200
+        transitionDuration: 400
+        Item {
+            id: pageA
+            StackView.onActivated:   { root.aAct += 1 }
+            StackView.onDeactivated: { root.aDeact += 1 }
+            Rectangle { anchors.fill: parent; color: "#d0e0ff" }
+            Button { id: homeBtn; x: 10; y: 10; text: "Home"; onClicked: { root.homeClicks += 1 } }
+        }
+        Item {
+            id: pageB
+            StackView.onActivated:   { root.bAct += 1 }
+            StackView.onDeactivated: { root.bDeact += 1 }
+            Rectangle { anchors.fill: parent; color: "#ffe0d0" }
+        }
+    }
+    function pushB() { st.push(pageB) }
+    function popB() { st.pop() }
+    function insertTopAtZero() { st.insertItem(0, pageB) }
+    function zeroCounts() { root.aAct = 0; root.aDeact = 0; root.bAct = 0; root.bDeact = 0 }
+    readonly property bool topIsA: st.currentItem == pageA
+    readonly property int stDepth: st.depth
+
+    // ---- snb -----------------------------------------------------------------------
+    StackView {
+        id: outer
+        x: 320; y: 0; width: 300; height: 200
+        transitionDuration: 0
+        Item { id: oHome }
+        Item {
+            id: oDetail
+            StackView {
+                id: inner
+                anchors.fill: parent
+                transitionDuration: 0
+                Item { id: iOne }
+                Item { id: iTwo }
+            }
+        }
+    }
+    function nestOpen() { outer.push(oDetail); inner.push(iTwo) }
+    readonly property int outerDepth: outer.depth
+    readonly property int innerDepth: inner.depth
+
+    // ---- sct -----------------------------------------------------------------------
+    StackView {
+        id: ct
+        x: 320; y: 300; width: 300; height: 150
+        pushEnter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 200 } }
+        pushExit: Transition { NumberAnimation { property: "opacity"; from: 1; to: 0; duration: 200 } }
+        Item { id: ctA; Rectangle { anchors.fill: parent; color: "#80c080" } }
+        Item { id: ctB; Rectangle { id: ctBFill; anchors.fill: parent; color: "#c08080" } }
+    }
+    function ctPush() { ct.push(ctB) }
+    readonly property real ctBOpacity: ctB.opacity
+    readonly property bool ctAShown: ctA.visible
+    readonly property int ctDepth: ct.depth
+    readonly property real ctMs: ct.customMs
+    readonly property string ctProp: ct.pushEnter.property
+
+    // ---- swr -----------------------------------------------------------------------
+    SwipeView {
+        id: sw
+        x: 0; y: 220; width: 300; height: 60
+        Rectangle { id: sw0; color: "#c04040" }
+        Rectangle { id: sw1; color: "#40c040" }
+        Rectangle { id: sw2; color: "#4040c0" }
+    }
+    function swipeTo1() { sw.currentIndex = 1 }
+    function swipeTo5() { sw.currentIndex = 5 }
+
+    // ---- tsw -----------------------------------------------------------------------
+    Item {
+        x: 0; y: 300; width: 30; height: 100
+        ToastManager { id: toasts }
+    }
+    function toast() { toasts.show("Saved", 0) }
+}
+
+// The custom-transition StackView alone, and the same stack sliding, to compare.
+ControlsProbe1022Ct : Item {
+    id: root
+    property bool custom: true
+    StackView {
+        id: ct
+        x: 0; y: 0; width: 300; height: 150
+        pushEnter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 200 } }
+        Item { id: ctA; Rectangle { anchors.fill: parent; color: "#80c080" } }
+        Item { id: ctB; Rectangle { anchors.fill: parent; color: "#c08080" } }
+    }
+    StackView {
+        id: sl
+        x: 0; y: 200; width: 300; height: 150
+        Item { id: slA; Rectangle { anchors.fill: parent; color: "#80c080" } }
+        Item { id: slB; Rectangle { anchors.fill: parent; color: "#c08080" } }
+    }
+    function pushBoth() { ct.push(ctB); sl.push(slB) }
+    function popCt() { ct.pop() }
+    readonly property real ctSlide: ct.slide
+    readonly property real ctMs: ct.customMs
+    readonly property bool ctBVis: ctB.visible
+    function pushCt() { ct.push(ctB) }
+}
+
+// A bound `to` and `duration`, written in the same handler that restarts the
+// animation: the bindings are already new when restart() runs.
+ControlsProbe1022Anim : Item {
+    id: root
+    property real goal: 0
+    property real ms: 0
+    property real v: 0
+    property real w: 0
+    NumberAnimation { id: toAnim; target: root; property: "v"; to: root.goal; duration: 100 }
+    NumberAnimation { id: msAnim; target: root; property: "w"; from: 0; to: 1; duration: root.ms }
+    function goTo() { root.goal = 50; toAnim.restart() }
+    function goMs() { root.ms = 300; msAnim.restart() }
+
+    // A binding a handler replaced stays replaced; one inside a group is fresh too.
+    function goBroken() { toAnim.to = 7; root.goal = 90; toAnim.restart() }
+    property real far: 0
+    property real u: 0
+    SequentialAnimation {
+        id: seq
+        NumberAnimation { target: root; property: "u"; to: root.far; duration: 50 }
+    }
+    function goSeq() { root.far = 33; seq.restart() }
+    function goRun() { root.goal = 21; toAnim.running = true }
+}
+
+// A running BusyIndicator whose PARENT is hidden (a page under another, a
+// closed panel): the stops on effective visibility; the screen should go idle.
+ControlsProbe1022Busy : Item {
+    id: root
+    Item {
+        visible: false
+        BusyIndicator { running: true }
+    }
+}
+
+// ColorInputs on black in HSV: a typed saturation stays (fix check).
+ControlsProbe1022Ci : Item {
+    id: root
+    property real h: 0
+    property real s: 0
+    property real l: 0
+    property int mods: 0
+    ColorInputs {
+        id: ci
+        width: 400
+        hue: root.h; saturation: root.s; lightness: root.l
+        onColorModified: { root.h = h; root.s = s; root.l = l; root.mods += 1 }
+    }
+    // a field left with `t` in it, through the screen (which hears colorModified)
+    function ciApply(i: int, t: string) { ci.apply(i, t) }
+}
+
+// A vertical SwipeView (fix check), and one flipped at run time.
+ControlsProbe1022Sv : Item {
+    id: root
+    property int ori: Dil.Vertical
+    SwipeView {
+        id: vs
+        x: 0; y: 0; width: 200; height: 100
+        orientation: root.ori
+        Rectangle { id: v0; color: "#c04040" }
+        Rectangle { id: v1; color: "#40c040" }
+        Rectangle { id: v2; color: "#4040c0" }
+    }
+    function goTo2() { vs.currentIndex = 2 }
+    function flip() { root.ori = Dil.Horizontal }
+    readonly property int idx: vs.currentIndex
+}
+
+// PageIndicator with a delegate of its own (fix check), and the default one.
+ControlsProbe1022Pi : Item {
+    id: root
+    property int tapped: -1
+    PageIndicator {
+        id: pi
+        x: 10; y: 10
+        count: 4
+        interactive: true
+        onTapped: { root.tapped = index }
+        delegate: Rectangle {
+            width: 20; height: 20; radius: 10
+            color: index == pi.currentIndex ? "#ff0000" : index == pi.pressedIndex ? "#00ff00" : "#808080"
+        }
+    }
+    PageIndicator {
+        id: pd
+        x: 10; y: 60
+        count: 3
+        interactive: true
+    }
+    readonly property int piCur: pi.currentIndex
+    readonly property int pdCur: pd.currentIndex
+}
+
+// FolderDialog (new control): accepted with the picker's folder, rejected on cancel.
+ControlsProbe1022Fd : Item {
+    id: root
+    property int acc: 0
+    property int rej: 0
+    FolderDialog {
+        id: fd
+        title: "Pick"
+        onAccepted: { root.acc += 1 }
+        onRejected: { root.rej += 1 }
+    }
+    function go() { fd.open() }
+    readonly property string folder: fd.selectedFolder
+}

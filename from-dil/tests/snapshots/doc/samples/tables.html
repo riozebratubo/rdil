@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html><head><title>Tables</title>
+<style>td.shade { background-color: #dddddd; } th { text-align: left; }</style></head><body>
+<p>Before the tables.</p>
+<table><tr><td>One</td><td>Two</td></tr><tr><td>Three</td><td>A longer cell that wraps because there is not room for it beside the others in one line</td></tr></table>
+<table border="1" cellspacing="0" cellpadding="6" width="100%">
+<caption>A caption</caption>
+<thead><tr><th>Head A</th><th>Head B</th><th>Head C</th></tr></thead>
+<tbody>
+<tr><td colspan="2" class="shade">Spans two columns</td><td rowspan="2">Spans two rows</td></tr>
+<tr><td align="center">Centre</td><td align="right">Right</td></tr>
+<tr><td valign="top">Top</td><td valign="middle">Middle<br/>of<br/>three</td><td valign="bottom">Bottom</td></tr>
+</tbody>
+<tfoot><tr><td>Foot</td><td></td><td>End</td></tr></tfoot>
+</table>
+<table border="2" width="300"><tr><td width="50%">Half</td><td width="25%">Quarter</td><td>Rest</td></tr></table>
+<table border="1" width="80%"><tr><td width="40">Fixed</td><td>Free text which takes what remains of the width of this table</td></tr></table>
+<table align="center" border="1"><tr><td>Centred table</td></tr></table>
+<table border="1"><tr><td><table border="1"><tr><td>Nested</td><td>Table</td></tr></table></td><td><ul><li>A list in a cell</li></ul></td></tr></table>
+<table style="border-collapse: collapse; border: 1px solid black; margin-top: 20px"><tr><td style="padding: 8px; border: 1px solid red">Collapsed</td><td bgcolor="#ffee88">Colour</td></tr></table>
+<table border="1">
+<tr><td>Row 01</td><td>A table long enough to cross a page boundary</td></tr><tr><td>Row 02</td><td>filler</td></tr><tr><td>Row 03</td><td>filler</td></tr><tr><td>Row 04</td><td>filler</td></tr><tr><td>Row 05</td><td>filler</td></tr><tr><td>Row 06</td><td>filler</td></tr><tr><td>Row 07</td><td>filler</td></tr><tr><td>Row 08</td><td>filler</td></tr><tr><td>Row 09</td><td>filler</td></tr><tr><td>Row 10</td><td>filler</td></tr><tr><td>Row 11</td><td>filler</td></tr><tr><td>Row 12</td><td>filler</td></tr><tr><td>Row 13</td><td>filler</td></tr><tr><td>Row 14</td><td>filler</td></tr><tr><td>Row 15</td><td>filler</td></tr><tr><td>Row 16</td><td>filler</td></tr><tr><td>Row 17</td><td>filler</td></tr><tr><td>Row 18</td><td>filler</td></tr><tr><td>Row 19</td><td>filler</td></tr><tr><td>Row 20</td><td>filler</td></tr><tr><td>Row 21</td><td>filler</td></tr><tr><td>Row 22</td><td>filler</td></tr><tr><td>Row 23</td><td>filler</td></tr><tr><td>Row 24</td><td>filler</td></tr><tr><td>Row 25</td><td>filler</td></tr><tr><td>Row 26</td><td>filler</td></tr><tr><td>Row 27</td><td>filler</td></tr><tr><td>Row 28</td><td>filler</td></tr><tr><td>Row 29</td><td>filler</td></tr><tr><td>Row 30</td><td>filler</td></tr>
+</table>
+<table><tr><td>Unclosed cells<td>and rows<tr><td>here</table>
+<p>After the tables.</p>
+</body></html>

@@ -1,0 +1,56 @@
+// Models: a ListModel written here, changed by handlers through its own methods, and a
+// model property nothing gives; blocks following each, their rows read by role.
+struct Entry {
+    name: string
+    count: int
+}
+
+Screen : VerticalLayout {
+    id: root
+    property model<Entry> contacts
+    property int taps: 0
+    spacing: 2
+
+    ListModel {
+        id: fruits
+        ListElement { name: "apple"; cost: 3; ripe: true }
+        ListElement { name: "pear"; cost: 1; ripe: false }
+        ListElement { name: "fig"; cost: 7; ripe: true }
+    }
+
+    Text {
+        text: "{contacts.count} contacts, {fruits.count} fruits, {root.taps}"
+        onClicked: { fruits.clear() }
+    }
+
+    for c in contacts {
+        Text { text: "{c.name} {c.count}" }
+    }
+
+    for f in fruits {
+        Rectangle {
+            height: 12 + f.cost
+            width: 80 + f.cost * 8
+            color: f.ripe ? "#30d0a0" : "#7a5af0"
+            onClicked: {
+                root.taps += 1
+                fruits.append({ name: "new{root.taps}", cost: root.taps, ripe: root.taps % 2 == 0 })
+                fruits.setProperty(0, "cost", root.taps + 2)
+            }
+            Text { text: "{f.name} {f.cost}"; color: "#101018" }
+        }
+    }
+
+    Text {
+        text: "edit"
+        onClicked: {
+            fruits.set(1, { name: "set", ripe: true })
+            fruits.insert(0, { name: "first", cost: 2, ripe: false })
+            fruits.move(0, 2, 1)
+        }
+    }
+    Text {
+        text: "remove"
+        onClicked: { fruits.remove(1); fruits.remove(0, 2); root.taps += 1 }
+    }
+}

@@ -1,0 +1,57 @@
+// Buttons in a Row or a Rectangle that start hidden and are shown by a global (an app's
+// server: its Edit layout panel, R19) take a tap once shown.
+global ShownMode
+{
+    property bool on: false
+}
+
+ShownLaterTest : Item
+{
+    id: lroot
+    width: 600
+    height: 400
+    property int taps: 0
+    property int sideTaps: 0
+
+    Button
+    {
+        id: toggle
+        x: 10
+        y: 350
+        text: "Edit"
+        onClicked: { ShownMode.on = !ShownMode.on }
+    }
+
+    Row
+    {
+        x: 300
+        y: 10
+        spacing: 4
+        visible: ShownMode.on
+        Label { text: "rows" }
+        Button { id: plus; text: "+"; flat: true; onClicked: { lroot.taps += 1 } }
+    }
+
+    // closed, as the server's many dialogs are
+    Dialog { id: shut; title: "Closed"; Label { text: "never opened" } }
+    Dialog { id: shut2; title: "Closed too"; modal: true; Label { text: "never opened" } }
+
+    Rectangle
+    {
+        id: side
+        visible: ShownMode.on
+        x: 360
+        y: 80
+        width: 200
+        height: 200
+        Column
+        {
+            x: 10
+            y: 10
+            width: parent.width - 20
+            spacing: 8
+            Label { text: "SELECTED" }
+            Button { id: act; width: parent.width; text: "Actions..."; onClicked: { lroot.sideTaps += 1 } }
+        }
+    }
+}

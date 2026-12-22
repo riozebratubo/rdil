@@ -1,0 +1,25 @@
+// expect: ok
+// An instance written in the tree, handed to another as a handle.
+Card : Rectangle {
+    property string title: ""
+    height: 20
+    Text { text: title }
+}
+Holder : Rectangle {
+    property Card watching
+    height: 10
+    function look() -> string {
+        if watching.valid { return watching.title }
+        return "none"
+    }
+}
+Screen : VerticalLayout {
+    id: root
+    Card { id: first; title: "one" }
+    Holder { id: holder; watching: first }
+    Rectangle { height: 10; onClicked: { root.report() } }
+    property string said: ""
+    function report() {
+        said = holder.look()
+    }
+}

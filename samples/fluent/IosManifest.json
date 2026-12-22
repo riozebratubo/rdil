@@ -1,0 +1,9 @@
+{
+  "name": "Fluent",
+  "id": "org.dil.fluent",
+  "bundle_id": "org.dil.fluent",
+  "description": "Fluent",
+  "category": "public.app-category.utilities",
+  "copyright": "© Fluent",
+  "devices": "both"
+}

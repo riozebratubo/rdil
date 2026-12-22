@@ -1,0 +1,21 @@
+# The screens the controls parity check runs (controls.ps1), by path from the repo root:
+# each compiled against the controls library in the style asked for, by dilc with
+# DIL's dil/controls and by rdilc with rdil's controls. A path starting rdil/ is in this
+# repository; any other is in DIL's checkout. "<styles>: <path>" keeps a screen to the
+# styles named (comma separated).
+rdil/tools/screen-parity/controls/label1.dil
+rdil/tools/screen-parity/controls/buttons1.dil
+rdil/tools/screen-parity/controls/checks1.dil
+rdil/tools/screen-parity/controls/popup1.dil
+rdil/tools/screen-parity/controls/fields1.dil
+rdil/tools/screen-parity/controls/misc1.dil
+rdil/tools/screen-parity/controls/tabs1.dil
+rdil/tools/screen-parity/controls/menu1.dil
+rdil/tools/screen-parity/controls/pages1.dil
+rdil/tools/screen-parity/controls/split1.dil
+rdil/tools/screen-parity/controls/stack1.dil
+rdil/tools/screen-parity/controls/dialog1.dil
+rdil/tools/screen-parity/controls/sheets1.dil
+rdil/tools/screen-parity/controls/pickers1.dil
+rdil/tools/screen-parity/controls/time1.dil
+rdil/tools/screen-parity/controls/toolbar1.dil

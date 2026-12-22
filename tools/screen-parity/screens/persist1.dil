@@ -1,0 +1,23 @@
+// `persist property`: written as it moves, read as the screen is made. With no store opened
+// it is held in memory.
+Screen : VerticalLayout {
+    id: root
+    persist property int page: 1
+    persist property bool dim: false
+    persist property real zoom: 1.5
+    persist property color tint: "#30d0a0"
+    persist property string name: "ada"
+    spacing: 2
+
+    Rectangle {
+        height: 12
+        width: 20 + root.page * 10 * root.zoom
+        color: root.tint
+        onClicked: {
+            root.page += 1
+            root.dim = !root.dim
+            root.name = "{root.name}."
+        }
+    }
+    Text { text: "{root.page} {root.dim} {root.zoom} {root.name}" }
+}

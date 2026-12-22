@@ -1,0 +1,6 @@
+// aim: a native, replaceable, dispatched or keyed function
+Screen : VerticalLayout {
+    id: root
+    property function label() -> string { return "x" }
+    Text { text: root.label() }
+}

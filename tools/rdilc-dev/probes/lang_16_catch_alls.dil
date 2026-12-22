@@ -1,0 +1,12 @@
+// aim: a read / element method / built-in / call of this kind
+Screen : VerticalLayout {
+    id: root
+    Rectangle { id: box; width: 10; height: 10 }
+    Text {
+        text: "x"
+        onClicked: {
+            box.forceActiveFocus()
+            let q = box.contains(Dil.point(1, 1))
+        }
+    }
+}

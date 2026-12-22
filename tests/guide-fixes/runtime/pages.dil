@@ -1,0 +1,23 @@
+// Probe (fixes 2026-10-19, runtime item 5): a page a StackLayout is not
+// showing, and a SwipeView's other pages, must not be in the accessibility
+// tree; the page on screen must.
+
+A11yPages : Item {
+    width: 400; height: 600
+    property int page: 0
+
+    Column {
+        width: 400
+        StackLayout {
+            width: 400; height: 100
+            currentIndex: page
+            Button { text: "Stack one" }
+            Button { text: "Stack two" }
+        }
+        SwipeView {
+            width: 400; height: 100
+            Item { Button { text: "Swipe one" } }
+            Item { Button { text: "Swipe two" } }
+        }
+    }
+}

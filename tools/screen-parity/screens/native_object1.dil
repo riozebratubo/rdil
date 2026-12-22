@@ -1,0 +1,59 @@
+// `native object` (D54): properties through the type's getter and setter, a function, a
+// signal it raises. native_object1.cxx.dil is dilc's twin.
+native {
+#[derive(Default)]
+pub struct Counter {
+    n: std::cell::Cell<i32>,
+    bumped: std::cell::RefCell<Option<std::boxed::Box<dyn Fn(i32)>>>,
+}
+
+// (a native object's setters and functions take the context first: the rdil rule of R14a)
+impl Counter {
+    pub fn count(&self) -> i32 {
+        self.n.get()
+    }
+    pub fn set_count(&self, _cx: &mut rdil_ui::Cx, v: i32) {
+        self.n.set(v);
+    }
+    pub fn bump(&self, _cx: &mut rdil_ui::Cx, by: i32) {
+        self.n.set(self.n.get() + by);
+        if let Some(f) = self.bumped.borrow().as_ref() {
+            f(self.n.get());
+        }
+    }
+    pub fn on_bumped(&self, f: std::boxed::Box<dyn Fn(i32)>) {
+        *self.bumped.borrow_mut() = Some(f);
+    }
+}
+}
+
+native object Tally class "Counter" header "unused" {
+    property int count read count write set_count
+    signal bumped(int now)
+    function bump(by: int)
+}
+
+Screen : VerticalLayout {
+    id: root
+    property int heard: 0
+    spacing: 4
+
+    Tally {
+        id: tally
+        count: 2
+        onBumped: (now) => { root.heard = now }
+    }
+    Rectangle {
+        width: 60
+        height: 20
+        color: "#7a5af0"
+        onClicked: { tally.bump(3) }
+    }
+    Rectangle {
+        width: 60
+        height: 20
+        color: "#30d0a0"
+        onClicked: { tally.count = tally.count + 10 }
+    }
+    Text { text: "{tally.count} {root.heard}" }
+}

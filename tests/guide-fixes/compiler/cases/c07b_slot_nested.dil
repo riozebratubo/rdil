@@ -1,0 +1,7 @@
+// expect: ok
+SyncE : GroupBox {
+    property bool sync: true
+    label: HorizontalLayout {
+        CheckBox { text: "Sync"; checked: sync; onToggled: { sync = checked } }
+    }
+}

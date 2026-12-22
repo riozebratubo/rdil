@@ -1,0 +1,38 @@
+// A MenuBar, which the Mac shows in the screen's menu bar (dil_menubar.h).
+Menuprobe : Item {
+    id: app
+
+    property string picked: "nothing"
+    property bool   wrap: false
+
+    ApplicationWindow {
+        anchors.fill: parent
+
+        header: MenuBar {
+            MenuBarItem {
+                text: "File"
+                onClicked: { fileMenu.open() }
+                Menu {
+                    id: fileMenu
+                    MenuItem { text: "New"; onTriggered: { app.picked = "New" } }
+                    MenuItem { text: "Open"; onTriggered: { app.picked = "Open" } }
+                    MenuSeparator { }
+                    MenuItem { text: "Disabled"; enabled: false }
+                }
+            }
+            MenuBarItem {
+                text: "View"
+                onClicked: { viewMenu.open() }
+                Menu {
+                    id: viewMenu
+                    MenuItem { text: "Wrap lines"; checkable: true; checked: app.wrap; onToggled: { app.wrap = !app.wrap } }
+                }
+            }
+        }
+
+        Label {
+            anchors.centerIn: parent
+            text: "picked " + app.picked + ", wrap " + (app.wrap ? "on" : "off")
+        }
+    }
+}

@@ -1,0 +1,67 @@
+// TableView over a ListModel with `columns`, headers following it, cell reads, selection
+// and methods driven from buttons.
+struct Row {
+    name: string
+    count: int
+    note: string
+}
+
+Screen : VerticalLayout {
+    id: root
+    property int taps: 0
+    spacing: 3
+
+    function widths(column: int) -> real { return 60 + column * 20 }
+
+    ListModel {
+        id: items
+        ListElement { name: "ant"; count: 3; note: "small" }
+        ListElement { name: "bee"; count: 7; note: "loud" }
+        ListElement { name: "cat"; count: 1; note: "soft" }
+        ListElement { name: "dog"; count: 4; note: "big" }
+        ListElement { name: "elk"; count: 2; note: "tall" }
+    }
+
+    Text {
+        text: "{table.rows}x{table.columns} cur {table.currentRow},{table.currentColumn} sel {table.selectionCount}"
+        onClicked: {
+            root.taps += 1
+            items.append({ name: "n{root.taps}", count: root.taps, note: "new" })
+        }
+    }
+    Text { text: "remove"; onClicked: { items.remove(1) } }
+    Text { text: "pick"; onClicked: { table.select(2, 1) } }
+    Text { text: "all"; onClicked: { table.selectAll() } }
+    Text { text: "none"; onClicked: { table.clearSelection() } }
+    Text { text: "wide"; onClicked: { table.setColumnWidth(0, 120) } }
+    Text { text: "end"; onClicked: { table.positionViewAtRow(items.count - 1, TableView.AlignBottom) } }
+
+    HorizontalHeaderView {
+        height: 22
+        syncView: table
+        model: ["name", "count", "note"]
+        delegate: Rectangle {
+            implicitWidth: 60
+            implicitHeight: 22
+            color: "#705030"
+            Text { text: display; color: "#f0f0f0" }
+        }
+    }
+
+    TableView {
+        id: table
+        height: 90
+        columnSpacing: 2
+        rowSpacing: 1
+        columnWidthProvider: widths
+        columns: ["name", "count", "note"]
+        for r in items {
+            Rectangle {
+                implicitWidth: 50
+                implicitHeight: 20
+                color: selected ? "#30d0a0" : current ? "#7a5af0" : "#404050"
+                Text { text: "{row},{column} {display}"; color: "#f0f0f0" }
+            }
+        }
+    }
+}

@@ -1,0 +1,22 @@
+@@ common/text_field.dil :: Component.onCompleted: native {
+        let (me, field) = (self.dil_root_item(), self.field_item());
+        self.cx().tree.set_focus_proxy(me, Some(field));
+        self.cx().tree.validator_take(me, field);
+@@ common/text_field.dil :: Component.onDestruction: native {
+        let me = self.dil_root_item();
+        self.cx().tree.validator_forget(me);
+@@ common/combo_box.dil :: function dil_focusSetup() native {
+        let (me, editor) = (self.dil_root_item(), self.editor_item());
+        let proxy = if self.editable() { Some(editor) } else { None };
+        self.cx().tree.set_focus_proxy(me, proxy);
+@@ common/spin_box.dil :: function dil_focusSetup() native {
+        let (me, field) = (self.dil_root_item(), self.field_item());
+        let proxy = if self.editable() { Some(field) } else { None };
+        self.cx().tree.n(me).focus_within = true;
+        self.cx().tree.set_focus_proxy(me, proxy);
+@@ common/text_area.dil :: function dil_setBounce(on: bool) native {
+        self.flick().bounds_behavior = if on { Bounds::DragAndOvershootBounds } else { Bounds::StopAtBounds };
+@@ common/text_area.dil :: function dil_setLineMode(mode: string) native {
+        let edit = self.edit_item();
+        self.edit().line_height_fixed = mode == "FixedHeight";
+        self.cx().tree.relayout(edit);

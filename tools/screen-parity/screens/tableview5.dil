@@ -1,0 +1,13 @@
+// A TableView over a range that moves.
+Screen : VerticalLayout {
+    id: root
+    property int first: 2
+    spacing: 3
+    Text { text: "move {root.first}"; onClicked: { root.first += 1 } }
+    TableView {
+        height: 80
+        for i in root.first..root.first + 3 {
+            Text { text: "{i} {row}"; implicitWidth: 60; implicitHeight: 18 }
+        }
+    }
+}

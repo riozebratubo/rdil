@@ -1,0 +1,75 @@
+// SwitchIndicator -- the track and thumb of a Switch, in the Simple style.
+//
+// A pill track with a thumb of one size sliding across it, and a veil over the
+// track while it is pressed. No ripple: that is Material's.
+
+import "state_layer.dil"
+
+SwitchIndicator : Item {
+    id: art
+
+    property real position: 0      // 0 off, 1 on
+    property bool checked: false
+    property bool pressed: false
+    property bool hovered: false
+    property bool focused: false
+    property bool active: true
+    // Laid out right to left (the Switch turns this art over): what must
+    // read the same either way turns itself back. Nothing here does.
+    property bool mirrored: false
+
+    readonly property real trackW: Theme.switchWidth
+    readonly property real trackH: Theme.switchHeight
+    readonly property real thumb: Theme.switchThumbSize
+    readonly property real inset: (art.trackH - art.thumb) * 0.5
+    readonly property real thumbX: art.inset + art.position * (art.trackW - art.thumb - art.inset * 2)
+
+    width: art.trackW
+    height: art.trackH
+
+    Rectangle {
+        anchors.fill: parent
+        radius: art.trackH * 0.5
+        color: !art.active ? Theme.disabledContainer
+             : art.position > 0.5 ? Theme.switchTrackOnColor
+                                  : Theme.switchTrackColor
+        border.width: 0
+        border.color: Theme.switchTrackOutline
+    }
+
+    StateLayer {
+        anchors.fill: parent
+        cornerRadius: art.trackH * 0.5
+        ink: Theme.onSurface
+        pressed: art.pressed
+        hovered: art.hovered
+        focused: art.focused
+        active: art.active
+    }
+
+    Rectangle {
+        x: art.thumbX
+        y: art.inset
+        width: art.thumb
+        height: art.thumb
+        radius: art.thumb * 0.5
+        color: !art.active ? Theme.disabledIndicatorColor
+             : art.position > 0.5 ? Theme.switchThumbOnColor
+                                  : Theme.switchThumbColor
+    }
+
+    // The keyboard's ring, as a Button's: 2 dp of Theme.onSurface, 1 dp clear
+    // of the shape (the veil alone was 5-23/255, under a checked box nothing;
+    // review 2026-11-24d #5). Hidden, not removed, so it is laid out already.
+    Rectangle {
+        visible: art.focused && art.active
+        x: -3
+        y: -3
+        width: art.trackW + 6
+        height: art.trackH + 6
+        radius: art.trackH * 0.5 + 3
+        color: "#00000000"
+        border.width: 2
+        border.color: Theme.onSurface
+    }
+}

@@ -1,0 +1,17 @@
+// expect: ok
+Case : Item {
+    Rectangle {
+        width: 40; height: 40
+        ShaderEffect {
+            u0: 0.5
+            fragment {
+                void main()
+                {
+                    float a = 0.0;
+                    for (int i = 0; i < 4; ++i) a += mod(float(i) + dil_TexCoord0.x, 2.0) * atan(dil_TexCoord0.y, 1.0);
+                    fColor = vec4(vec3(fract(a)), 1.0);
+                }
+            }
+        }
+    }
+}

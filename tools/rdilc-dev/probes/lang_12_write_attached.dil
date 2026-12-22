@@ -1,0 +1,13 @@
+// aim: a handler's write to an attached element, a handler or a copy
+Screen : VerticalLayout {
+    id: root
+    Rectangle {
+        id: box
+        width: 10
+        height: 10
+        TapHandler { id: th; onTapped: { th.enabled = false } }
+    }
+    for i in 0..2 {
+        Text { id: row; text: "x"; onClicked: { row.color = "#ff0000" } }
+    }
+}

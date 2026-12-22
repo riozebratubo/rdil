@@ -1,0 +1,563 @@
+[package]
+name = "rdil-test-controls"
+description = "The controls library (controls/) compiled in each style, and DIL's controls suites ported onto it (tests/controls-core, -nav, -pick, -links, -a11y)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+build = "build.rs"
+
+[lib]
+path = "lib.rs"
+
+[dependencies]
+rdil-ui = { path = "../../crates/rdil-ui" }
+# the tray module's controls hold its class (R14h)
+rdil-tray = { path = "../../crates/rdil-tray" }
+rdil-audio = { path = "../../crates/rdil-audio" }
+rdil-render = { path = "../../crates/rdil-render" }
+
+# build.rs runs rdilc over the whole library, once a style (DECISIONS D15, D28), with --hooks
+[build-dependencies]
+rdilc = { path = "../../rdilc" }
+
+[dev-dependencies]
+rdil-test = { path = "../../crates/rdil-test", features = ["screen"] }
+# the app's language, which a suite switches (calendar_test)
+rdil-text = { path = "../../crates/rdil-text" }
+# pictures written and read back (links_test's clipboard)
+rdil-image = { path = "../../crates/rdil-image" }
+
+[features]
+default = ["material"]
+# The styles built: each is the whole library compiled again, so a run asks for the ones
+# it needs. `cargo check -p rdil-test-controls --features all-styles` type-checks every
+# control of every style.
+simple = []
+material = []
+cupertino = []
+fluent = []
+materialyou = []
+material2 = []
+materialp = []
+all-styles = ["simple", "material", "cupertino", "fluent", "materialyou", "material2", "materialp"]
+# While the emitter grows: a file rdilc cannot emit yet is a warning and an empty module,
+# not a failed build.
+tolerant = []
+# The picture checks (a frame drawn through OpenGL): DIL's grab()s.
+grab = ["rdil-test/grab"]
+# DIL's tests/controls-core/cases that rdilc emits, compiled with the screens (cases.ps1's
+# syntax check; tools/controls-dev/cases.py checks what rdilc says of every case):
+# `cargo check -p rdil-test-controls --features tolerant,cases`.
+cases = []
+# The controls compiled with accessibility (DIL's DIL_ACCESSIBILITY=1): what a11y_test reads.
+a11y = []
+
+[lints]
+workspace = true
+
+[[test]]
+name = "basic_test"
+path = "basic_test.rs"
+harness = false
+
+[[test]]
+name = "flow_test"
+path = "flow_test.rs"
+harness = false
+
+[[test]]
+name = "stack_test"
+path = "stack_test.rs"
+harness = false
+
+[[test]]
+name = "signals_test"
+path = "signals_test.rs"
+harness = false
+
+[[test]]
+name = "calendar_test"
+path = "calendar_test.rs"
+harness = false
+
+[[test]]
+name = "checkables_test"
+path = "checkables_test.rs"
+harness = false
+
+[[test]]
+name = "combo_bar_test"
+path = "combo_bar_test.rs"
+harness = false
+
+[[test]]
+name = "layout_order_test"
+path = "layout_order_test.rs"
+harness = false
+
+[[test]]
+name = "menu_hidden_row_test"
+path = "menu_hidden_row_test.rs"
+harness = false
+
+[[test]]
+name = "delay_link_test"
+path = "delay_link_test.rs"
+harness = false
+
+[[test]]
+name = "glyph_test"
+path = "glyph_test.rs"
+harness = false
+
+[[test]]
+name = "common_test"
+path = "common_test.rs"
+harness = false
+
+[[test]]
+name = "navctl_test"
+path = "navctl_test.rs"
+harness = false
+
+[[test]]
+name = "mirror_test"
+path = "mirror_test.rs"
+harness = false
+
+[[test]]
+name = "buttons_test"
+path = "buttons_test.rs"
+harness = false
+
+[[test]]
+name = "touch_test"
+path = "touch_test.rs"
+harness = false
+
+[[test]]
+name = "wheel_test"
+path = "wheel_test.rs"
+harness = false
+
+[[test]]
+name = "text_test"
+path = "text_test.rs"
+harness = false
+
+[[test]]
+name = "keyboard_test"
+path = "keyboard_test.rs"
+harness = false
+
+[[test]]
+name = "overlay_test"
+path = "overlay_test.rs"
+harness = false
+
+[[test]]
+name = "nav_test"
+path = "nav_test.rs"
+harness = false
+
+[[test]]
+name = "controls_test"
+path = "controls_test.rs"
+harness = false
+
+[[test]]
+name = "review_1123c_test"
+path = "review_1123c_test.rs"
+harness = false
+
+[[test]]
+name = "review_1124b_test"
+path = "review_1124b_test.rs"
+harness = false
+
+[[test]]
+name = "review_1123f_test"
+path = "review_1123f_test.rs"
+harness = false
+
+[[test]]
+name = "review_1124c_test"
+path = "review_1124c_test.rs"
+harness = false
+
+[[test]]
+name = "menu_cascade_test"
+path = "menu_cascade_test.rs"
+harness = false
+
+[[test]]
+name = "review_1123b_test"
+path = "review_1123b_test.rs"
+harness = false
+
+[[test]]
+name = "review_1125_test"
+path = "review_1125_test.rs"
+harness = false
+
+[[test]]
+name = "review_1124d_test"
+path = "review_1124d_test.rs"
+harness = false
+
+[[test]]
+name = "icon_test"
+path = "icon_test.rs"
+harness = false
+
+[[test]]
+name = "editable_toolbar_test"
+path = "editable_toolbar_test.rs"
+harness = false
+
+[[test]]
+name = "review_1123d_test"
+path = "review_1123d_test.rs"
+harness = false
+
+[[test]]
+name = "ctl_1112_test"
+path = "ctl_1112_test.rs"
+harness = false
+
+[[test]]
+name = "review_1123e_test"
+path = "review_1123e_test.rs"
+harness = false
+
+[[test]]
+name = "review_1124_test"
+path = "review_1124_test.rs"
+harness = false
+
+[[test]]
+name = "probes_test"
+path = "probes_test.rs"
+harness = false
+
+[[test]]
+name = "color_picker_test"
+path = "color_picker_test.rs"
+harness = false
+
+[[test]]
+name = "dial_angles_test"
+path = "dial_angles_test.rs"
+harness = false
+
+[[test]]
+name = "links_test"
+path = "links_test.rs"
+harness = false
+
+[[test]]
+name = "a11y_test"
+path = "a11y_test.rs"
+harness = false
+required-features = ["a11y"]
+
+[[test]]
+name = "review_33_dp_test"
+path = "review_33_dp_test.rs"
+harness = false
+
+[[test]]
+name = "review_33_mob_test"
+path = "review_33_mob_test.rs"
+harness = false
+
+[[test]]
+name = "review_33_win_test"
+path = "review_33_win_test.rs"
+harness = false
+
+[[test]]
+name = "mobile_1123_test"
+path = "mobile_1123_test.rs"
+harness = false
+
+[[test]]
+name = "datepicker_1123_test"
+path = "datepicker_1123_test.rs"
+harness = false
+
+[[test]]
+name = "review_1002_test"
+path = "review_1002_test.rs"
+harness = false
+
+[[test]]
+name = "review_1006_test"
+path = "review_1006_test.rs"
+harness = false
+
+[[test]]
+name = "review_1006b_test"
+path = "review_1006b_test.rs"
+harness = false
+
+[[test]]
+name = "review_1007_test"
+path = "review_1007_test.rs"
+harness = false
+
+[[test]]
+name = "review_1007b_test"
+path = "review_1007b_test.rs"
+harness = false
+
+[[test]]
+name = "review_1007c_test"
+path = "review_1007c_test.rs"
+harness = false
+
+[[test]]
+name = "review_1007d_test"
+path = "review_1007d_test.rs"
+harness = false
+
+[[test]]
+name = "review_1007e_test"
+path = "review_1007e_test.rs"
+harness = false
+
+[[test]]
+name = "review_1007f_test"
+path = "review_1007f_test.rs"
+harness = false
+
+[[test]]
+name = "review_1007g_test"
+path = "review_1007g_test.rs"
+harness = false
+
+[[test]]
+name = "review_1008_test"
+path = "review_1008_test.rs"
+harness = false
+
+[[test]]
+name = "review_1008b_test"
+path = "review_1008b_test.rs"
+harness = false
+
+[[test]]
+name = "review_1008c_test"
+path = "review_1008c_test.rs"
+harness = false
+
+[[test]]
+name = "review_1008d_test"
+path = "review_1008d_test.rs"
+harness = false
+
+[[test]]
+name = "review_1011_test"
+path = "review_1011_test.rs"
+harness = false
+
+[[test]]
+name = "review_1021_test"
+path = "review_1021_test.rs"
+harness = false
+
+[[test]]
+name = "review_1021b_test"
+path = "review_1021b_test.rs"
+harness = false
+
+[[test]]
+name = "review_1021c_test"
+path = "review_1021c_test.rs"
+harness = false
+
+[[test]]
+name = "review_1021e_test"
+path = "review_1021e_test.rs"
+harness = false
+
+[[test]]
+name = "review_1022_test"
+path = "review_1022_test.rs"
+harness = false
+
+[[test]]
+name = "review_1121_test"
+path = "review_1121_test.rs"
+harness = false
+
+[[test]]
+name = "review_1121b_test"
+path = "review_1121b_test.rs"
+harness = false
+required-features = ["materialyou"]
+
+[[test]]
+name = "review_1121d_test"
+path = "review_1121d_test.rs"
+harness = false
+
+[[test]]
+name = "review_1122_test"
+path = "review_1122_test.rs"
+harness = false
+
+[[test]]
+name = "review_1122b_test"
+path = "review_1122b_test.rs"
+harness = false
+
+[[test]]
+name = "ripple_1122b_test"
+path = "ripple_1122b_test.rs"
+harness = false
+
+[[test]]
+name = "review_1122c_test"
+path = "review_1122c_test.rs"
+harness = false
+
+[[test]]
+name = "review_1122d_test"
+path = "review_1122d_test.rs"
+harness = false
+
+[[test]]
+name = "spinner_1122d_test"
+path = "spinner_1122d_test.rs"
+harness = false
+required-features = ["materialyou"]
+
+[[test]]
+name = "style_1122d_test"
+path = "style_1122d_test.rs"
+harness = false
+
+[[test]]
+name = "review_1122e_test"
+path = "review_1122e_test.rs"
+harness = false
+
+[[test]]
+name = "review_1122f_test"
+path = "review_1122f_test.rs"
+harness = false
+
+[[test]]
+name = "tap_passive_test"
+path = "tap_passive_test.rs"
+harness = false
+
+[[test]]
+name = "repbutton_test"
+path = "repbutton_test.rs"
+harness = false
+
+[[test]]
+name = "combo_current_test"
+path = "combo_current_test.rs"
+harness = false
+
+[[test]]
+name = "dialog_size_test"
+path = "dialog_size_test.rs"
+harness = false
+
+[[test]]
+name = "paint_watch_test"
+path = "paint_watch_test.rs"
+harness = false
+
+[[test]]
+name = "btn_align_test"
+path = "btn_align_test.rs"
+harness = false
+
+[[test]]
+name = "outline_gap_test"
+path = "outline_gap_test.rs"
+harness = false
+
+[[test]]
+name = "textarea_scroll_test"
+path = "textarea_scroll_test.rs"
+harness = false
+
+[[test]]
+name = "textarea_top_test"
+path = "textarea_top_test.rs"
+harness = false
+
+[[test]]
+name = "textarea_clip_test"
+path = "textarea_clip_test.rs"
+harness = false
+
+[[test]]
+name = "textsel_swipe_test"
+path = "textsel_swipe_test.rs"
+harness = false
+
+[[test]]
+name = "timepicker_toggle_test"
+path = "timepicker_toggle_test.rs"
+harness = false
+
+[[test]]
+name = "table_1004_test"
+path = "table_1004_test.rs"
+harness = false
+required-features = ["a11y"]
+
+[[test]]
+name = "tree_1004_test"
+path = "tree_1004_test.rs"
+harness = false
+
+[[test]]
+name = "elastic_1009_test"
+path = "elastic_1009_test.rs"
+harness = false
+
+[[test]]
+name = "settings_elastic_test"
+path = "settings_elastic_test.rs"
+harness = false
+required-features = ["material2"]
+
+[[test]]
+name = "compat_1010_test"
+path = "compat_1010_test.rs"
+harness = false
+
+[[test]]
+name = "keys_1004_test"
+path = "keys_1004_test.rs"
+harness = false
+
+[[test]]
+name = "bg_input_1117_test"
+path = "bg_input_1117_test.rs"
+harness = false
+
+[[test]]
+name = "segmented_test"
+path = "segmented_test.rs"
+harness = false
+
+[[test]]
+name = "inspect_pick_test"
+path = "inspect_pick_test.rs"
+harness = false
+
+[[test]]
+name = "slot_focus_test"
+path = "slot_focus_test.rs"
+harness = false

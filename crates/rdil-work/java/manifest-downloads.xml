@@ -1,0 +1,16 @@
+<!--
+  What dil_app(... DOWNLOADS) merges into the app's manifest, on top of
+  BACKGROUND_WORK's (dil/work/android/manifest.xml).
+-->
+<dil-manifest-additions xmlns:android="http://schemas.android.com/apk/res/android">
+    <manifest>
+        <uses-permission android:name="android.permission.INTERNET" />
+    </manifest>
+    <application>
+        <receiver android:name="dil.DilDownloadReceiver" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.DOWNLOAD_COMPLETE" />
+            </intent-filter>
+        </receiver>
+    </application>
+</dil-manifest-additions>

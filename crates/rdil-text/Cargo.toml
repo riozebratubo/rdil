@@ -1,0 +1,94 @@
+[package]
+name = "rdil-text"
+description = "rdil's text without fonts: Unicode case mapping, folding, grapheme clusters, normalization, and the tables for line breaking, bidi, collation and locales"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+rdil-core = { path = "../rdil-core" }
+rdil-sys = { path = "../rdil-sys" }
+
+[features]
+# hyphenation tables (tools/hyph/gen.py)
+hyph-bg = []
+hyph-ca = []
+hyph-da = []
+hyph-de = []
+hyph-el = []
+hyph-en = []
+hyph-en-gb = []
+hyph-es = []
+hyph-et = []
+hyph-fi = []
+hyph-fr = []
+hyph-hr = []
+hyph-hu = []
+hyph-it = []
+hyph-lt = []
+hyph-lv = []
+hyph-nb = []
+hyph-nl = []
+hyph-pl = []
+hyph-pt = []
+hyph-ru = []
+hyph-sk = []
+hyph-sl = []
+hyph-sv = []
+hyph-tr = []
+hyph-uk = []
+hyph-all = ["hyph-bg", "hyph-ca", "hyph-da", "hyph-de", "hyph-el", "hyph-en", "hyph-en-gb", "hyph-es", "hyph-et", "hyph-fi", "hyph-fr", "hyph-hr", "hyph-hu", "hyph-it", "hyph-lt", "hyph-lv", "hyph-nb", "hyph-nl", "hyph-pl", "hyph-pt", "hyph-ru", "hyph-sk", "hyph-sl", "hyph-sv", "hyph-tr", "hyph-uk"]
+
+[dev-dependencies]
+rdil-test = { path = "../rdil-test" }
+
+[lints]
+workspace = true
+
+# Unicode's own conformance files and DIL's case data, run through rdil Test
+# (DIL's tests/text-strings strings_test and normalize_dtest).
+[[test]]
+name = "text_strings"
+path = "tests/text_strings.rs"
+harness = false
+
+# DIL's tests/text-layout locale_dtest, i18n_system_dtest and locale_cases.
+[[test]]
+name = "i18n"
+path = "tests/i18n.rs"
+harness = false
+
+# DIL's tests/text-layout i18n_system_dtest: a program of its own (no locale tables).
+[[test]]
+name = "i18n_system"
+path = "tests/i18n_system.rs"
+harness = false
+
+# DIL's tests/text-layout linebreak_dtest and bidi_dtest.
+[[test]]
+name = "text_layout"
+path = "tests/text_layout.rs"
+harness = false
+
+# DIL's an app's suite date-test: names, formats and grids against recorded answers.
+[[test]]
+name = "date_basic"
+path = "tests/date_basic.rs"
+harness = false
+
+# DIL's tests/runtime-date date-modern-test, on the bundled tzdata-mini...
+[[test]]
+name = "date_modern"
+path = "tests/date_modern.rs"
+harness = false
+
+# ...and on the system's own zones (DIL runs its one program twice).
+[[test]]
+name = "date_modern_system"
+path = "tests/date_modern_system.rs"
+harness = false

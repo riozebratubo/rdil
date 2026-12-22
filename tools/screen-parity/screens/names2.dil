@@ -1,0 +1,71 @@
+// D53: types of the user's named like what the generated Rust names itself: components, a
+// struct, enums and globals.
+enum Option { First, Second }
+enum Vec { Left, Right }
+struct Some { n: int, label: string }
+
+global Tree {
+    property int n: 1
+    signal grew(by: int)
+}
+global Cx {
+    property string word: "w"
+}
+
+Box : Rectangle {
+    property int taps: 0
+    property Option pick: Option.First
+    signal tapped(n: int)
+    width: 20 + taps * 4
+    height: 10
+    color: "#30d0a0"
+    onClicked: {
+        taps += 1
+        pick = Option.Second
+        tapped(taps)
+        Tree.grew(1)
+    }
+}
+
+String : Rectangle {
+    property list<Some> items: [Some { n: 1, label: "a" }]
+    width: 10 + items.length * 6
+    height: 10
+    color: "#d0a030"
+}
+
+Kind : Column {
+    property Vec side: Vec.Left
+    spacing: 2
+    Box { }
+    String { }
+}
+
+Screen : VerticalLayout {
+    id: root
+    property int heard: 0
+    property Box made
+    property Some one: Some { n: 2, label: "b" }
+    property Option o: Option.First
+    spacing: 4
+
+    Connections {
+        target: Tree
+        function onGrew(by) { heard += by }
+    }
+
+    Kind { id: kind }
+    Box { id: first; onTapped: (n) => { root.o = Option.Second } }
+    Rectangle {
+        width: 60
+        height: 20
+        color: "#7a5af0"
+        onClicked: {
+            made = Box.create(board)
+            Tree.n += 1
+            Cx.word = Cx.word + "x"
+        }
+    }
+    Column { id: board }
+    Text { text: "{root.heard} {Tree.n} {Cx.word} {root.one.label} {root.o == Option.Second} {kind.side == Vec.Left} {first.taps}" }
+}

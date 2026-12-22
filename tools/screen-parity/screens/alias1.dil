@@ -1,0 +1,46 @@
+// property alias: of an inner element's text and color, and of an inner instance's
+// property, read and written by the holder and from inside.
+Inner : Rectangle {
+    property int count: 3
+    width: 40
+    height: 10
+    color: "#30d0a0"
+}
+
+Card : VerticalLayout {
+    property alias title: label.text
+    property alias tint: bar.color
+    property alias count: inner.count
+    spacing: 2
+    Text { id: label; text: "start" }
+    Rectangle {
+        id: bar
+        width: 50
+        height: 12
+        color: "#7a5af0"
+        onClicked: { title = "{title}!"; count += 1 }
+    }
+    Inner { id: inner }
+}
+
+Screen : VerticalLayout {
+    id: root
+    property int n: 0
+    spacing: 4
+
+    Card { id: card }
+
+    Rectangle {
+        width: 60
+        height: 20
+        color: "#f05a7a"
+        onClicked: {
+            root.n += 1
+            card.title = "set {root.n} {card.count}"
+            card.count = card.count + 10
+            card.tint = "#2040c0"
+        }
+    }
+
+    Text { text: "{card.title} / {card.count} / {root.n}" }
+}

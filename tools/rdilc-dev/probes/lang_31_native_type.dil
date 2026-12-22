@@ -1,0 +1,7 @@
+// aim: a property of this type (native type)
+native type VM class "VM" header "vm.h"
+Screen : VerticalLayout {
+    id: root
+    property VM vm
+    Text { text: "x" }
+}

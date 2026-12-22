@@ -1,0 +1,86 @@
+// What links_dtest.cpp drives (rdil: links_test.rs) -- Inbound, a DropArea that
+// takes other apps' drags (no keys) and one that does not (keys).
+
+LinksElement : Item {
+    id: root
+    width: 400
+    height: 600
+
+    property string links: ""
+    property int    linkHits: 0
+    property string shareText: ""
+    property string shareFiles: ""
+    property string shareTypes: ""
+    property int    shareHits: 0
+    property string dropFiles: ""
+    property string dropText: ""
+    property int    dropHits: 0
+    property int    keyedHits: 0
+    property bool   anyOver: drop.containsDrag
+    property bool   keyedOver: keyed.containsDrag
+
+    // The clipboard beyond text (C5).
+    property bool   hasPic: Clipboard.hasImage
+    property string pic: Clipboard.image
+    property int    fileCount: Clipboard.files.length
+    property string firstFile: Clipboard.files.length > 0 ? Clipboard.files[0] : ""
+
+    function copyImage(p: string) -> bool { return Clipboard.setImage(p) }
+    function savePic(p: string) -> bool { return Clipboard.saveImage(p) }
+    function copyFiles(a: string, b: string) -> bool { return Clipboard.setFiles([a, b]) }
+
+    Image { id: shown; y: 560; width: 40; height: 40; source: root.pic }
+
+    Inbound {
+        id: inbound
+        onLinkOpened: { root.links = root.links + url + ";"; root.linkHits = root.linkHits + 1 }
+        onShared: {
+            root.shareText = text
+            root.shareFiles = files.join("|")
+            root.shareTypes = mimeTypes.join("|")
+            root.shareHits = root.shareHits + 1
+        }
+    }
+
+    Text { id: launch; text: inbound.launchUrl }
+    Text { id: last; y: 20; text: inbound.lastUrl + " " + inbound.linkCount + " " + inbound.lastFiles.length }
+
+    // Dragged inside the app (Drag.Internal), over the keyed area below.
+    property bool chipDragging: false
+    Rectangle {
+        id: chip
+        x: 10; y: 360; width: 10; height: 10
+        Drag.keys: ["chip"]
+        Drag.active: root.chipDragging
+    }
+    function dropChip() { chip.Drag.drop() }
+
+    // Over the keyed area below and written after it, so found first -- once
+    // hidden, it keeps its own `visible` and the frame it was last given.
+    property bool hiddenShown: false
+    property int  hiddenHits: 0
+    Item {
+        visible: root.hiddenShown
+        width: 400; height: 600
+        DropArea {
+            x: 0; y: 350; width: 400; height: 200
+            keys: ["chip"]
+            onDropped: { root.hiddenHits = root.hiddenHits + 1 }
+        }
+    }
+
+    DropArea {
+        id: drop
+        x: 0; y: 100; width: 400; height: 200
+        onDropped: { root.dropHits = root.dropHits + 1 }
+        onDroppedFiles: { root.dropFiles = paths.join("|") }
+        onDroppedText: { root.dropText = text }
+    }
+
+    DropArea {
+        id: keyed
+        x: 0; y: 350; width: 400; height: 200
+        keys: ["chip"]
+        onDropped: { root.keyedHits = root.keyedHits + 1 }
+    }
+}

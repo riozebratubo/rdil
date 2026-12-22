@@ -1,0 +1,8 @@
+// aim: a transition's value read of ViewTransition
+Screen : VerticalLayout {
+    id: root
+    Row {
+        add: Transition { NumberAnimation { property: "x"; running: ViewTransition.index > 0; alwaysRunToEnd: ViewTransition.index > 1 } }
+        Rectangle { width: 10; height: 10 }
+    }
+}

@@ -1,0 +1,72 @@
+// Icons -- SVG pictures. Ten of them, drawn at whatever size the slider says,
+// plain or in the theme's colour.
+//
+// An SVG is compiled by dilc into paths, so the picture is as sharp at 16 dp
+// as at 128 and costs the app a few hundred bytes, not a texture. The names
+// here are worked out while the app runs, so CMakeLists.txt asks for them with
+// ICONS; an Image whose `source` is written out in full needs no such thing.
+
+Icons : Item {
+    id: app
+
+    property real size: 48
+    property bool tinted: false
+
+    ApplicationWindow {
+        anchors.fill: parent
+
+        header: ToolBar {
+            Label {
+                stretch: 1
+                text: dTr("Icons")
+            }
+            ToolButton {
+                icon.source: "icons/refresh.svg"
+                onClicked: { app.size = 48 }
+            }
+        }
+
+        Column {
+            width: fill
+            height: fill
+            spacing: 16
+            padding: 16
+
+            Flow {
+                width: fill
+                spacing: 12
+
+                Repeater {
+                    model: ["add", "close", "check", "star", "settings", "search", "share", "info", "arrow_back", "refresh"]
+                    delegate: Image {
+                        source: "icons/{modelData}.svg"
+                        width: app.size
+                        height: app.size
+                        tint: app.tinted ? Theme.primary : "#00000000"
+                    }
+                }
+            }
+
+            Label {
+                text: dTr("Size: %1 dp").arg(Math.round(app.size))
+            }
+            Slider {
+                width: fill
+                from: 12
+                to: 120
+                value: app.size
+                onMoved: { app.size = value }
+            }
+            Switch {
+                text: dTr("In the theme's colour")
+                checked: app.tinted
+                onToggled: { app.tinted = checked }
+            }
+            Button {
+                icon.source: "icons/add.svg"
+                text: dTr("A button with an icon")
+                highlighted: true
+            }
+        }
+    }
+}

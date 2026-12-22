@@ -1,0 +1,48 @@
+// Repeated blocks: a count, a range and a condition, each with what it holds, between
+// things written once; copies reading their index and the screen's properties, and their
+// handlers writing them.
+Screen : VerticalLayout {
+    id: root
+    property int  n:     3
+    property int  from:  2
+    property bool extra: false
+    property int  taps:  0
+    spacing: 2
+
+    Text { text: "top {root.n} {root.taps}"; onClicked: { root.extra = !root.extra } }
+
+    for i in n {
+        Rectangle {
+            height: 10 + i * 2
+            width: 40 + root.taps * 3 + i * 10
+            color: i % 2 == 0 ? "#30d0a0" : "#7a5af0"
+            onClicked: { root.n = root.n > 5 ? 1 : root.n + 1; root.taps += i }
+            Text { text: "row {i} of {root.n}"; color: "#101018" }
+        }
+    }
+
+    Rectangle { height: 4; color: "#2a2a34" }
+
+    for j in from..5 {
+        Text {
+            text: "range {j}"
+            color: j == 3 ? "#c0392b" : "#f0f0f0"
+            onClicked: { root.from = root.from >= 4 ? 0 : root.from + 1 }
+        }
+    }
+
+    if extra {
+        Rectangle {
+            height: 14
+            color: "#f0c040"
+            onClicked: { root.taps += 10; root.extra = false }
+            Item {
+                width: 20
+                height: 6
+                Rectangle { width: 10 + root.n; height: 6; color: "#101018" }
+            }
+        }
+    }
+
+    Text { text: "bottom"; onClicked: { root.n = 0 } }
+}

@@ -1,0 +1,19 @@
+[package]
+name = "rdil-nowplaying"
+description = "What the system says is playing (DIL's dil/nowplaying, NOW_PLAYING)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+rdil-core = { path = "../rdil-core" }
+rdil-ui = { path = "../rdil-ui" }
+rdil-sys = { path = "../rdil-sys" }
+
+[target.'cfg(all(target_os = "linux", not(target_os = "android")))'.dependencies]
+rdil-dbus = { path = "../rdil-dbus" }
+
+[lints]
+workspace = true

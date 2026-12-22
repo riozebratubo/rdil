@@ -1,0 +1,175 @@
+// The screen the Request element test drives.
+//
+// Nothing here is drawn on purpose: what is being checked is what a Request
+// reports, what its handlers see, and what a binding that watches one comes to
+// -- so every answer lands in a property, and the Text elements are only there
+// to prove a binding follows a request without a handler.
+//
+//   .\tests\rdil-test.ps1 -Suites rdil-test-req-element/req_element
+
+ReqElement : Item {
+    id: app
+
+    property string line:    "idle"
+    property string who:     ""
+    property int    age:     0
+    property real   score:   0
+    property bool   active:  false
+    property string city:    ""
+    property int    code:    0
+    property string failed:  ""
+    property int    finishes: 0
+    property int    failures: 0
+
+    property string target: "world"
+    property string wait:   "300"
+
+    // Plain text back, with a query parameter bound to a property: the setter
+    // is called again whenever the property moves, and what goes on the wire is
+    // whatever it held when send() ran.
+    Request {
+        id: ok
+        request: "ok"
+        who: app.target
+
+        onFinished: {
+            app.line = result.text
+            app.code = status
+            app.finishes = app.finishes + 1
+        }
+        onFailed: { app.failed = "{failure}"; app.failures = app.failures + 1 }
+    }
+
+    // A mapped answer, read a member at a time.
+    Request {
+        id: person
+        request: "person"
+
+        onFinished: {
+            app.who    = result.name
+            app.age    = result.age
+            app.score  = result.score
+            app.active = result.active
+            app.city   = result.city
+        }
+    }
+
+    // An answer that is not a 2xx.
+    Request {
+        id: missing
+        request: "missing"
+        onFinished: { app.line = "unexpected" }
+        onFailed:   { app.failed = "{failure}"; app.code = status; app.failures = app.failures + 1 }
+    }
+
+    // Nowhere at all.
+    Request {
+        id: nowhere
+        request: "nowhere"
+        onFailed: { app.failed = "{failure}"; app.failures = app.failures + 1 }
+    }
+
+    // Slow, for cancel() and for a second send() superseding the first.
+    Request {
+        id: slow
+        request: "slow"
+        Wait: app.wait
+        onFinished: { app.line = "slow done"; app.finishes = app.finishes + 1 }
+        onFailed:   { app.failed = "{failure}"; app.failures = app.failures + 1 }
+    }
+
+    // A required field, given here because it has no default.
+    Request {
+        id: seen
+        request: "seen"
+        X_Who: "dil"
+        n: 7
+        onFinished: { app.line = "seen" }
+    }
+
+    // Bindings that watch a request with no handler at all, which is what
+    // Handle was built to allow.
+    Text { id: busyLine;  text: ok.busy ? "asking" : "resting" }
+    Text { id: barLine;   text: "{Math.round(person.progress * 100)}" }
+    Text { id: whyLine;   text: nowhere.failure == ReqFailure.Offline ? "offline" : "other" }
+    Text { id: urlLine;   text: ok.url }
+
+    // One per copy of a repeated block: its own node, its own request object,
+    // and a completion that finds the wrong token if its copy has gone. The
+    // Timer inside is only how a copy sends without anything outside it
+    // reaching in -- there is one of `rep` per row, so nothing outside can.
+    property list<string> tags: ["one"]
+    property bool         fireRepeats: false
+    property string       repLine: ""
+
+    Column {
+        for t in app.tags {
+            Item {
+                width: 10
+                height: 10
+
+                Request {
+                    id: rep
+                    request: "ok"
+                    who: t
+                    onFinished: { app.repLine = "rep {result.text}" }
+                    onFailed:   { app.repLine = "rep {failure}" }
+                }
+
+                Timer {
+                    interval: 20
+                    repeat: false
+                    running: app.fireRepeats
+                    onTriggered: { rep.send() }
+                }
+            }
+        }
+    }
+
+    function fire()       { ok.send() }
+    function firePerson() { person.send() }
+    function fireMissing() { missing.send() }
+    function fireNowhere() { nowhere.send() }
+    function fireSlow()   { slow.send() }
+    function stopSlow()   { slow.cancel() }
+    function fireSeen()   { seen.send() }
+
+    // Written after everything above, so the elements the test reaches by
+    // position stay where they were.
+    property int count:  0
+    property int length: 0
+
+    // An array's `result.count` and a byte answer's `result.length`.
+    Request {
+        id: people
+        request: "people"
+        onFinished: { app.count = result.count }
+    }
+    Request {
+        id: bytes
+        request: "bytes"
+        onFinished: { app.length = result.length }
+    }
+
+    function fireCount()  { people.send() }
+    function fireBytes()  { bytes.send() }
+
+    // A property written and the request sent in the same handler: send()
+    // evaluates the bound field again, so the new value goes, not the one the
+    // last flush() wrote.
+    function fireFresh()  { app.target = "fresh"; ok.send() }
+
+    // A Request in a hidden item still says onFinished: the
+    // tree does not tick what is hidden, so the sweep after it delivers it
+    // (review 2026-11-02f).
+    property int hiddenDone: 0
+    Item {
+        visible: false
+        Request {
+            id: hiddenReq
+            request: "ok"
+            onFinished: { app.hiddenDone = app.hiddenDone + 1 }
+        }
+    }
+    function fireHidden() { hiddenReq.send() }
+}

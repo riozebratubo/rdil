@@ -1,0 +1,11 @@
+// Derives from an imported base. The base's empty handler is the base file's
+// finding, not this file's: nothing here may give one (dilc review pass 2,
+// 2026-10-18).
+import "basew.dil"
+
+UsesBase : BaseW {
+    Text { text: dTr("u") }
+}
+UsesScreen : Item {
+    UsesBase {}
+}

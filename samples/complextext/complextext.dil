@@ -1,0 +1,112 @@
+// complextext -- the complex-text probe (2026-10-04).
+//
+// Each row is one thing the text engine has to get right. Compare with what a
+// browser draws for the same strings.
+
+ComplexText : Item {
+    id: app
+
+    property int lang: 0
+
+    ApplicationWindow {
+        anchors.fill: parent
+
+        header: ToolBar {
+            Label {
+                stretch: 1
+                text: "Complex text"
+            }
+        }
+
+        ScrollView {
+            width: fill
+            height: fill
+
+            VerticalLayout {
+                width: fill
+                spacing: 10
+
+                Text { color: "#1c1b1f"; text: "Latin, as it always was: fi ffl AV To"; pixelSize: 18 }
+                Text { color: "#1c1b1f"; text: "Hebrew: שלום עולם"; pixelSize: 18 }
+                Text { color: "#1c1b1f"; text: "Mixed: abc אבג def 123"; pixelSize: 18 }
+                Text { color: "#1c1b1f"; text: "Arabic: مرحبا بالعالم"; pixelSize: 18 }
+                Text { color: "#1c1b1f"; text: "Ligature lam-alef: لا — and a word: الكتاب"; pixelSize: 18 }
+                Text { color: "#1c1b1f"; text: "Arabic with a number: سنة 2026 والعدد 1,234"; pixelSize: 18 }
+                Text { color: "#1c1b1f"; text: "Hindi: हिन्दी भाषा क्षत्रिय किताब"; pixelSize: 18 }
+                Text { color: "#1c1b1f"; text: "Thai: สวัสดีชาวโลก"; pixelSize: 18 }
+                Text { color: "#1c1b1f"; text: "Brackets: (אבג) [abc] <דהו>"; pixelSize: 18 }
+                Text { color: "#1c1b1f"; text: "Emoji: 😀 🎉 🌍 ❤️ 👍🏽 👨‍👩‍👧‍👦 🇧🇷 🏳️‍🌈 🚀"; pixelSize: 24 }
+                Text { color: "#1c1b1f"; text: "Emoji and Arabic: مرحبا 😀 عالم 🎉"; pixelSize: 20 }
+                TextField {
+                    width: fill
+                    text: "مرحبا abc שלום 123"
+                }
+                TextField {
+                    width: fill
+                    text: "Hello مرحبا"
+                }
+                TextArea {
+                    width: fill
+                    height: 90
+                    text: "هذا نص طويل في حقل متعدد الأسطر يلتف عند حافة الحقل ويحتوي على English words ثم عودة إلى العربية"
+                }
+                Text {
+                    color: "#1c1b1f"
+                    width: fill
+                    wrapMode: Text.WordWrap
+                    hyphenation: true
+                    hyphenationLanguage: "en"
+                    pixelSize: 18
+                    text: "Hyphenation: internationalization characteristically misunderstanding communication"
+                }
+                Text { color: "#1c1b1f"; text: "Combining: é ä ô"; pixelSize: 18 }
+                Text { color: "#1c1b1f";
+                    width: fill
+                    wrapMode: Text.WordWrap
+                    pixelSize: 18
+                    text: "Wrapped Arabic: لقد أصبحت اللغة العربية واحدة من أكثر اللغات انتشارا في العالم وهي لغة القرآن الكريم ولغة الحضارة الإسلامية"
+                }
+                Text { color: "#1c1b1f";
+                    width: fill
+                    wrapMode: Text.WordWrap
+                    pixelSize: 18
+                    text: "Wrapped Hebrew then English: עברית היא שפה שמית ששייכת למשפחת השפות האפרו-אסיאתיות and some English words at the end"
+                }
+                Item {
+                    width: fill
+                    height: 28
+                    Text { color: "#1c1b1f";
+                        x: 0
+                        width: 200
+                        elide: Text.ElideRight
+                        pixelSize: 18
+                        text: "مرحبا بالعالم هذا نص طويل جدا يجب أن يقطع"
+                    }
+                }
+                Item {
+                    width: fill
+                    height: 28
+                    Text { color: "#1c1b1f";
+                        x: 0
+                        width: 200
+                        elide: Text.ElideMiddle
+                        pixelSize: 18
+                        text: "Middle elide: שלום עולם וברוכים הבאים"
+                    }
+                }
+                Text { color: "#1c1b1f";
+                    width: fill
+                    horizontalAlignment: Text.AlignRight
+                    pixelSize: 18
+                    text: "Explicit right: abc אבג"
+                }
+                Text { color: "#1c1b1f";
+                    width: fill
+                    horizontalAlignment: Text.AlignHCenter
+                    pixelSize: 18
+                    text: "Centred: مرحبا"
+                }
+            }
+        }
+    }
+}

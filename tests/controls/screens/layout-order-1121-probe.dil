@@ -1,0 +1,39 @@
+// BoxLayout::order_fn (2026-11-21): a layout's children
+// laid out in the order the app wants, again after a Repeater in it rebuilds
+// the children in the written order. Driven by layout_order_test.rs (DIL's
+// layout_order_1121_probe_dtest.cpp); rdil's copy, its native bodies in Rust
+// (Tree::set_order_fn / reorder) and `cx()` spelled `ccx()`, as the native view
+// has a `cx()` of its own.
+
+LayoutOrder1121 : Item {
+    id: root
+    width: 400
+    height: 100
+    property int n: 2
+
+    HorizontalLayout {
+        id: row
+        spacing: 0
+        Rectangle { id: a; width: 10; height: 10 }
+        Rectangle { id: b; width: 20; height: 10 }
+        Repeater { model: root.n; delegate: Rectangle { width: 5; height: 10 } }
+        Rectangle { id: cc; width: 30; height: 10 }
+    }
+
+    function reverse() native {
+        let row = self.row_item();
+        self.cx().tree.set_order_fn(row, Some(std::rc::Rc::new(|k: &mut Vec<ItemId>| k.reverse())));
+        self.cx().tree.reorder(row);
+    }
+    function plain() native {
+        let row = self.row_item();
+        self.cx().tree.set_order_fn(row, None);
+    }
+    function ax() -> real native { let it = self.a_item(); return f64::from(self.cx().tree.frame(it).x); }
+    function bx() -> real native { let it = self.b_item(); return f64::from(self.cx().tree.frame(it).x); }
+    function ccx() -> real native { let it = self.cc_item(); return f64::from(self.cx().tree.frame(it).x); }
+    function kids() -> int native {
+        let row = self.row_item();
+        return (0..).take_while(|&i| self.cx().tree.child_at(row, i).is_some()).count() as i32;
+    }
+}

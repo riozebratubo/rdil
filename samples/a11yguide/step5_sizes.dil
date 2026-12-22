@@ -1,0 +1,198 @@
+// Step 5 of docs/ACCESSIBILITY.md -- text size and touch targets.
+//
+//  - Every font size is in sp, so the phone's text-size setting (and
+//    Screen.fontScale in the preview: --font-scale 1.6) makes the text bigger;
+//    the dp sizes around it stay put.
+//  - Nothing that holds text has a fixed height: a row is as tall as its text
+//    needs, never less than 48 dp, and long text wraps instead of running off.
+//  - The page scrolls, for when large text no longer fits.
+//  - The buttons still draw a 28 dp circle, but take a tap anywhere in 48 dp
+//    (PlayerButton's targetSize); the bar's own height is 48 dp of finger room
+//    around a 6 dp line.
+
+import "player_button.dil"
+import "volume_bar.dil"
+
+Step5Sizes : FocusScope {
+    id: root
+
+    property bool  playing:   false
+    property bool  favourite: false
+    property real  volume:    0.6
+    property int   track:     0
+
+    property list<string> titles:  ["Blue in Green", "So What", "Flamenco Sketches (alternate take, live at the Plugged Nickel)"]
+    property list<string> artists: ["Miles Davis", "Miles Davis", "Miles Davis Quintet"]
+
+    // One place for the type scale, all in sp.
+    readonly property real titleSize: 18sp
+    readonly property real bodySize:  14sp
+    readonly property real smallSize: 13sp
+
+    // A finger's worth: 48 dp, Material's and Android's minimum.
+    readonly property real target: 48
+
+    function previous() { track = (track + 2) % 3 }
+    function next()     { track = (track + 1) % 3 }
+
+    width: fill
+    height: fill
+
+    Shortcut { sequence: "Ctrl+P";     onActivated: { root.playing = !root.playing } }
+    Shortcut { sequence: "Ctrl+Left";  onActivated: { root.previous() } }
+    Shortcut { sequence: "Ctrl+Right"; onActivated: { root.next() } }
+    Shortcut { sequence: "Ctrl+D";     onActivated: { root.favourite = !root.favourite } }
+
+    Rectangle {
+        anchors.fill: parent
+        color: "#ffffff"
+    }
+
+    ScrollView {
+        width: fill
+        height: fill
+
+        VerticalLayout {
+            width: fill
+            padding: 16
+            spacing: 12
+
+            Rectangle {
+                width: 120
+                height: 120
+                alignment: "start"          // a VerticalLayout stretches a child across unless told
+                radius: 8
+                color: "#5b6ee1"
+                Accessible.ignored: true
+            }
+
+            VerticalLayout {
+                width: fill
+                spacing: 2
+                Accessible.role: Accessible.StaticText
+                Accessible.name: dTr("%1, by %2").arg(root.titles[root.track]).arg(root.artists[root.track])
+                Text {
+                    width: fill
+                    text: root.titles[root.track]
+                    font.pixelSize: root.titleSize
+                    wrapMode: Text.Wrap
+                    color: "#222222"
+                }
+                Text {
+                    width: fill
+                    text: root.artists[root.track]
+                    font.pixelSize: root.bodySize
+                    wrapMode: Text.Wrap
+                    color: "#b0b0b0"
+                }
+            }
+
+            FocusScope {
+                id: transport
+                width: row.width
+                height: row.height
+                activeFocusOnTab: true
+
+                Row {
+                    id: row
+                    spacing: 0      // the 48 dp targets already leave a gap between 28 dp circles
+
+                    PlayerButton {
+                        id: prevButton
+                        targetSize: root.target
+                        iconSource: "icons/skip_prev.svg"
+                        label: dTr("Previous track")
+                        activeFocusOnTab: false
+                        KeyNavigation.right: playButton
+                        onActivated: { root.previous() }
+                    }
+                    PlayerButton {
+                        id: playButton
+                        focus: true
+                        targetSize: root.target
+                        iconSource: root.playing ? "icons/pause.svg" : "icons/play.svg"
+                        label: root.playing ? dTr("Pause") : dTr("Play")
+                        fill: "#5b6ee1"
+                        ink: "#ffffff"
+                        activeFocusOnTab: false
+                        KeyNavigation.left: prevButton
+                        KeyNavigation.right: nextButton
+                        onActivated: { root.playing = !root.playing }
+                    }
+                    PlayerButton {
+                        id: nextButton
+                        targetSize: root.target
+                        iconSource: "icons/skip_next.svg"
+                        label: dTr("Next track")
+                        activeFocusOnTab: false
+                        KeyNavigation.left: playButton
+                        KeyNavigation.right: favButton
+                        onActivated: { root.next() }
+                    }
+                    PlayerButton {
+                        id: favButton
+                        targetSize: root.target
+                        iconSource: root.favourite ? "icons/star_filled.svg" : "icons/star.svg"
+                        label: dTr("Favourite")
+                        checkable: true
+                        checked: root.favourite
+                        ink: root.favourite ? "#a06e00" : "#555555"
+                        activeFocusOnTab: false
+                        KeyNavigation.left: nextButton
+                        onActivated: { root.favourite = !root.favourite }
+                    }
+                }
+            }
+
+            VolumeBar {
+                width: 200
+                alignment: "start"
+                height: root.target
+                value: root.volume
+                onMoved: { root.volume = level }
+            }
+
+            Text {
+                text: dTr("Up next")
+                font.pixelSize: root.bodySize
+                font.bold: true
+                color: "#222222"
+                Accessible.role: Accessible.Header
+                Accessible.name: text
+            }
+
+            for t[i] in root.titles {
+                Rectangle {
+                    width: fill
+                    // As tall as the text needs, and never under a finger's worth.
+                    height: Math.max(root.target, rowText.implicitHeight + 16)
+                    color: i == root.track ? "#f0f2ff" : "#ffffff"
+                    border.width: activeFocus ? 2 : 0
+                    border.color: "#1a56db"
+
+                    activeFocusOnTab: true
+                    Accessible.role: Accessible.Button
+                    Accessible.name: dTr("%1, by %2").arg(t).arg(root.artists[i])
+                    Accessible.description: i == root.track ? dTr("Track %1 of %2, now playing").arg(i + 1).arg(root.titles.length)
+                                                            : dTr("Track %1 of %2").arg(i + 1).arg(root.titles.length)
+                    Keys.onReturnPressed: { root.track = i; root.playing = true }
+                    Keys.onSpacePressed:  { root.track = i; root.playing = true }
+
+                    Text {
+                        id: rowText
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.leftMargin: 12
+                        anchors.rightMargin: 12
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: t
+                        font.pixelSize: root.bodySize
+                        wrapMode: Text.Wrap
+                        color: "#444444"
+                    }
+                    MouseArea { anchors.fill: parent; onClicked: { root.track = i; root.playing = true } }
+                }
+            }
+        }
+    }
+}

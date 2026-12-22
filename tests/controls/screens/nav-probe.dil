@@ -1,0 +1,69 @@
+// NavigationBar, NavigationRail, NavigationSuite,
+// driven by nav_dtest.cpp.
+
+NavProbe : Item {
+    id: root
+    width: 800
+    height: 600
+
+    Rectangle { anchors.fill: parent; color: Theme.window }
+
+    // A bar, 400 wide, at the top left.
+    Item {
+        x: 0
+        y: 0
+        width: 400
+        height: 200
+        Rectangle { anchors.fill: parent; color: Theme.surface }
+        NavigationBar {
+            id: bar
+            y: 200 - height
+            NavigationItem { id: b0; icon.glyph: "★"; text: "Home" }
+            NavigationItem { id: b1; icon.glyph: "✉"; text: "Mail"; badge: "3" }
+            NavigationItem { id: b2; icon.glyph: "♫"; text: "Music"; badgeDot: true }
+            NavigationItem { id: b3; icon.glyph: "☺"; text: "Profile" }
+        }
+    }
+
+    // A rail, 400 tall, at the right.
+    NavigationRail {
+        id: rail
+        x: 420
+        y: 0
+        height: 400
+        header: Rectangle { width: 40; height: 40; radius: 12; color: Theme.primary }
+        NavigationItem { icon.glyph: "★"; text: "Home" }
+        NavigationItem { icon.glyph: "✉"; text: "Mail"; badge: "12" }
+        NavigationItem { icon.glyph: "♫"; text: "Music" }
+    }
+
+    // A suite whose width the test changes.
+    property real suiteWidth: 360
+    Item {
+        x: 520
+        y: 0
+        width: root.suiteWidth
+        height: 300
+        NavigationSuite {
+            id: suite
+            NavigationItem { icon.glyph: "★"; text: "Home" }
+            NavigationItem { icon.glyph: "✉"; text: "Mail" }
+            content: Rectangle { color: "#40808080" }
+        }
+    }
+
+    readonly property int  barIndex: bar.currentIndex
+    readonly property int  barCount: bar.count
+    readonly property bool b0On: b0.checked
+    readonly property bool b2On: b2.checked
+    readonly property bool b0Rail: b0.rail
+    readonly property real barHeight: bar.height
+    readonly property real b1Width: b1.width
+    readonly property real railWidth: rail.width
+    readonly property int  railCount: rail.count
+    readonly property bool suiteRail: suite.isRail
+    readonly property int  suiteIndex: suite.currentIndex
+
+    function setBarIndex(i: int) { bar.currentIndex = i }
+    function setSuiteWidth(w: real) { root.suiteWidth = w }
+}

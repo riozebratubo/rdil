@@ -1,0 +1,59 @@
+// A transition moving a property of a component held here: the state names the value,
+// the transition's animation takes the instance's property there.
+Gauge : Rectangle {
+    property real  level: 0.1
+    property color tone:  "#30d0a0"
+    height: 16
+    color: "#101018"
+    Rectangle { width: parent.width * level; height: 16; color: tone }
+}
+
+Screen : VerticalLayout {
+    id: root
+    property int taps: 0
+
+    states: [
+        State {
+            name: "full"
+            PropertyChanges { target: a; level: 1; tone: "#7a5af0" }
+            PropertyChanges { target: b; level: 0.6 }
+        },
+        State {
+            name: "half"
+            PropertyChanges { target: a; level: 0.5 }
+        }
+    ]
+
+    transitions: [
+        Transition {
+            to: "full"
+            NumberAnimation { target: a; property: "level"; duration: 300; easing.type: Easing.OutCubic }
+            ColorAnimation { target: a; property: "tone"; duration: 200 }
+            NumberAnimation { target: b; property: "level"; duration: 150 }
+        },
+        Transition {
+            from: "full"
+            reversible: true
+            NumberAnimation { properties: "level"; duration: 180 }
+        }
+    ]
+
+    Gauge {
+        id: a
+        onClicked: {
+            root.taps += 1
+            if root.state == "" { root.state = "full" } else if root.state == "full" { root.state = "half" } else { root.state = "" }
+        }
+    }
+
+    Gauge {
+        id: b
+        level: 0.2 + root.taps * 0.05
+        onClicked: { root.state = "full" }
+    }
+
+    Text {
+        text: "{root.state} {root.taps} {Math.round(a.level * 100)} {Math.round(b.level * 100)}"
+        onClicked: { root.state = "" }
+    }
+}

@@ -1,0 +1,36 @@
+// Lint cases: the a11y group. A line that must give a finding ends with
+// `// expect <rule>`; every other line must give none. i18n-untranslated is
+// on for these cases (.dillint).
+
+A11yScreen : VerticalLayout {
+    id: root
+    property int taps: 0
+
+    Button { onClicked: { root.taps = 1 } }   // expect a11y-no-name
+    Button { text: dTr("Save"); onClicked: { root.taps = 2 } }
+    ToolButton { Accessible.name: dTr("Back"); onClicked: { root.taps = 3 } }
+
+    Rectangle {
+        width: 40
+        height: 40
+        MouseArea {   // expect a11y-no-name
+            anchors.fill: parent
+            onClicked: { root.taps = 4 }
+        }
+    }
+    Rectangle {
+        width: 40
+        height: 40
+        Accessible.role: "Button"
+        Accessible.name: dTr("Play")
+        MouseArea {
+            anchors.fill: parent
+            onClicked: { root.taps = 5 }
+        }
+    }
+
+    Text { font.pixelSize: 14; text: dTr("small") }   // expect font-size-dp
+    Text { font.pixelSize: 14sp; text: dTr("follows") }
+    Text { text: "Hello" }   // expect i18n-untranslated
+    Text { text: "{root.taps}" }
+}

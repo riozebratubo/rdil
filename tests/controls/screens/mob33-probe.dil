@@ -1,0 +1,178 @@
+// Controls review 33 (2026-11-23): BottomSheet, LargeTopAppBar,
+// AutocompleteField and PullToRefresh fixes, driven by mob33_dtest.cpp.
+
+Mob33Probe : Item {
+    id: root
+    width: 1200
+    height: 800
+
+    Rectangle { anchors.fill: parent; color: Theme.window }
+
+    // ---- three bars over three lists ------------------------------------
+    Row {
+        x: 0
+        y: 0
+        spacing: 0
+
+        Column {
+            width: 300
+            height: 800
+            LargeTopAppBar { id: bar1; title: "One"; scrollTarget: list1 }
+            ListView {
+                id: list1
+                objectName: "list1"
+                width: 300
+                height: 800 - bar1.height
+                clip: true
+                model: 100
+                delegate: Rectangle { width: 300; height: 48; color: index % 2 == 0 ? "#e0e0f0" : "#c8c8e0" }
+            }
+        }
+        Column {
+            width: 300
+            height: 800
+            LargeTopAppBar { id: bar2; title: "Two"; scrollTarget: list2 }
+            ListView {
+                id: list2
+                objectName: "list2"
+                width: 300
+                height: 800 - bar2.height
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+                model: 100
+                delegate: Rectangle { width: 300; height: 48; color: index % 2 == 0 ? "#e0f0e0" : "#c8e0c8" }
+            }
+        }
+        Column {
+            width: 300
+            height: 800
+            LargeTopAppBar { id: bar3; title: "Three"; scrollTarget: list3; scrollBehavior: "enterAlways" }
+            ListView {
+                id: list3
+                objectName: "list3"
+                width: 300
+                height: 800 - bar3.height
+                clip: true
+                model: 30
+                delegate: Rectangle { width: 300; height: 48; color: index % 2 == 0 ? "#f0e0e0" : "#e0c8c8" }
+            }
+        }
+        // ---- autocomplete and pull --------------------------------------
+        Column {
+            width: 300
+            height: 800
+            spacing: 8
+            Item {
+                id: keyHolder
+                width: 300
+                height: 60
+                Keys.onUpPressed: { root.ups = root.ups + 1 }
+                AutocompleteField {
+                    id: ac
+                    objectName: "ac"
+                    width: 280
+                    model: root.cities
+                }
+            }
+            PullToRefresh {
+                id: pull
+                width: 300
+                height: 400
+                onRefresh: { root.refreshes = root.refreshes + 1 }
+                if root.showPullList {
+                    ListView {
+                        id: pullList
+                        anchors.fill: parent
+                        model: 40
+                        delegate: Rectangle { width: 300; height: 48; color: index % 2 == 0 ? "#f0f0e0" : "#e0e0c8" }
+                    }
+                }
+            }
+        }
+    }
+
+    property int ups: 0
+    property int refreshes: 0
+    property bool showPullList: false
+    property bool showSheetList: false
+    property list<string> cities: []
+    Component.onCompleted: {
+        let m: list<string> = []
+        for i in 0..5000 { m.append("City {i}") }
+        root.cities = m
+    }
+
+    // ---- sheets -----------------------------------------------------------
+    // Must be answered: not dismissible, yet close() from code shuts it.
+    BottomSheet {
+        id: sheetA
+        dismissible: false
+        detents: [0.5, 1.0]
+        ListView {
+            id: listA
+            anchors.fill: parent
+            model: 60
+            delegate: Rectangle { width: 360; height: 48; color: index % 2 == 0 ? "#e0e0f0" : "#c8c8e0" }
+        }
+    }
+    // A list that stops at its bounds.
+    BottomSheet {
+        id: sheetB
+        detents: [0.5, 1.0]
+        ListView {
+            id: listB
+            anchors.fill: parent
+            boundsBehavior: Flickable.StopAtBounds
+            model: 60
+            delegate: Rectangle { width: 360; height: 48; color: index % 2 == 0 ? "#e0f0e0" : "#c8e0c8" }
+        }
+    }
+    // A list that comes and goes while the sheet is up.
+    BottomSheet {
+        id: sheetC
+        detents: [0.5, 1.0]
+        Item {
+            anchors.fill: parent
+            if root.showSheetList {
+                ListView {
+                    anchors.fill: parent
+                    model: 60
+                    delegate: Rectangle { width: 360; height: 48; color: index % 2 == 0 ? "#f0e0e0" : "#e0c8c8" }
+                }
+            }
+        }
+    }
+
+    readonly property real bar1Off: bar1.offset
+    readonly property real bar2Off: bar2.offset
+    readonly property real bar2Range: bar2.dil_range
+    readonly property real bar3Off: bar3.offset
+    readonly property real bar3Range: bar3.dil_range
+    readonly property real list1Y: list1.contentY
+    readonly property real list2Y: list2.contentY
+    readonly property real list3Y: list3.contentY
+    readonly property int  acCount: ac.count
+    readonly property bool acOpen: ac.opened
+    readonly property string acText: ac.text
+    readonly property int  acLit: ac.highlightedIndex
+    readonly property real acRowH: ac.rowHeight
+    readonly property real acPad: Theme.comboPopupPadding
+    readonly property real aH: sheetA.sheetHeight
+    readonly property int  aDetent: sheetA.currentDetent
+    readonly property real aListY: listA.contentY
+    readonly property real bH: sheetB.sheetHeight
+    readonly property real bListY: listB.contentY
+    readonly property real cH: sheetC.sheetHeight
+    readonly property bool cHasList: sheetC.dil_hasList
+
+    function list1To(i: int) { list1.positionViewAtIndex(i, ListView.Beginning) }
+    function focusAc() { ac.forceActiveFocus() }
+    function openA() { sheetA.open() }
+    function closeA() { sheetA.close() }
+    function listATo(i: int) { listA.positionViewAtIndex(i, ListView.Beginning) }
+    function openBFull() { sheetB.snapTo(1) }
+    function openC() { sheetC.open() }
+    function closeC() { sheetC.close() }
+    function sheetList(on: bool) { root.showSheetList = on }
+    function pullList(on: bool) { root.showPullList = on }
+}

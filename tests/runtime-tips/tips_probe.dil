@@ -1,0 +1,19 @@
+// Two Window elements whose items write the attached ToolTip: the app keeps
+// the windows' shared tips (rdilc::build finds ToolTip.* and leaves the tips in),
+// so window.dil is compiled with its ToolTip { shared: true }.
+
+TipsProbe : Item {
+    width: 100
+    height: 100
+
+    Window {
+        id: one
+        title: "One"
+        Rectangle { id: inOne; width: 10; height: 10; ToolTip.text: "in one"; ToolTip.visible: false }
+    }
+    Window {
+        id: two
+        title: "Two"
+        Rectangle { id: inTwo; width: 10; height: 10; ToolTip.text: "in two"; ToolTip.visible: false }
+    }
+}

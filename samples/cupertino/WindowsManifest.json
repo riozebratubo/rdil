@@ -1,0 +1,14 @@
+{
+  "name": "Cupertino",
+  "id": "cupertino",
+  "publisher": "",
+  "description": "Cupertino",
+  "min_size": [
+    320,
+    400
+  ],
+  "default_size": [
+    480,
+    860
+  ]
+}

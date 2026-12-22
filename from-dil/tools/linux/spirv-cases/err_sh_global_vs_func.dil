@@ -1,0 +1,15 @@
+// expect: is already a global variable
+// SH-15: a function named like a global variable.
+Case : Item {
+    Rectangle {
+        width: 40; height: 40
+        ShaderEffect {
+            u0: 0.5
+            fragment {
+                float k = 1.0;
+                float k(float x) { return x; }
+                void main() { fColor = vec4(k(u0)); }
+            }
+        }
+    }
+}

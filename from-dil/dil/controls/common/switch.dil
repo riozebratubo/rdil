@@ -1,0 +1,260 @@
+// Switch: on or off, with a thumb that slides between them.
+//
+//     Switch { text: "Wi-Fi"; checked: true; onToggled: { radio = checked } }
+//
+// The track and the thumb are the style's SwitchIndicator. `position` runs
+// from 0 to 1 and is what the thumb follows, so a style animates it rather
+// than the checked state itself. A tap toggles it, and the thumb follows a
+// drag along the track: let go past halfway it checks, short
+// of it it unchecks, and a drag that only wiggles springs back.
+//
+// Laid out : the content item spans the whole box less the padding,
+// and the indicator sits over it at the leading edge; the default label pads
+// itself clear of the indicator (`indicator.width + spacing`), so a
+// replacement does the same, as SettingsSwitch-style labels do:
+//
+//     Switch {
+//         id: control
+//         width: 300
+//         contentItem: Text {
+//             text: control.text
+//             font: control.font
+//             leftPadding: !control.mirrored ? control.indicator.width + control.spacing : 0
+//             wrapMode: Text.WordWrap
+//         }
+//     }
+//
+// Given a width, the content item wraps in it and the switch is as tall as its
+// lines; left to itself it is as wide as its content.
+
+import "button_base.dil"
+import "icon_label.dil"
+import "button_group.dil"
+
+native {
+#include "dil/runtime/dil_i18n.h"
+}
+
+// What a press, a hold, Space and a tap do, the states, and being one of a
+// set are ButtonBase's (button_base.dil), with text, checked, autoExclusive,
+// group and hoverEnabled. A plain press lets the pressed look go when the
+// finger drags off the control and takes it back on return; a press that
+// became a DRAG of the thumb (`dil_dragging`, set below) keeps it wherever
+// the finger goes, as keepTouchGrab holds a dragged switch pressed.
+Switch : ButtonBase {
+    id: control
+
+    checkable: true
+    // The knob's drag is sideways: kept from a SwipeView around (finding 1,
+    // review 2026-11-25).
+    dil_keepAxis: Drag.XAxis
+
+    // Where the thumb is: 0 off, 1 on, and on its way in between; and where
+    // that is drawn, which right to left runs the other way. Under a
+    // finger that has dragged it, it follows the finger (dil_dragT, a pixel
+    // for a pixel: the Behavior is off while the finger is down), and
+    // otherwise it is `checked`'s end, slid to by the Behavior.
+    property real position: area.pressed && control.dil_dragging ? control.dil_dragT
+                                                                : (control.checked ? 1 : 0)
+    readonly property real visualPosition: control.mirrored ? 1 - control.position : control.position
+    // The gate asks "is this press a drag?", not "is there a press?": a
+    // binding's value is a recompute late (see Drawer), so gated on
+    // `!area.pressed` the tap's own toggle -- written inside the release --
+    // found the Behavior still off and the thumb jumped to its end instead
+    // of sliding. Through a whole tap this gate never has to flip, so its
+    // (late) value is already true when the toggle lands; a drag turns it
+    // off from its second move -- the first, the slop's few dp, is smoothed,
+    // which no eye catches.
+    Behavior on position {
+        enabled: !control.dil_dragging || !area.pressed
+        NumberAnimation { duration: 140; easing.type: Easing.OutCubic }
+    }
+
+    textColor: control.enabled ? Theme.labelColor : Theme.disabledText
+    spacing: Theme.indicatorSpacing
+
+    // The font, as the parts DIL keeps it in: what the label draws with, and
+    // what a replacement reads (`font: control.font`).
+    // The style's face by name rather than "" (which, copied into an app's
+    // own Text, would mean the app font): `font: control.font` keeps it.
+    font.family: "sans-serif"
+    // bold, as a Button reads it: bold past Medium unless written.
+
+    // `indicator`, read for its size: how far a content item keeps clear
+    // of it. The artwork itself is the `indicator` slot.
+    readonly property real indicator.width: Theme.switchWidth
+    readonly property real indicator.height: Theme.switchHeight
+
+    // `mirrored`: laid out right to left, as a right-to-left language
+    // lays every screen out. The indicator moves to the right by itself (it is
+    // anchored); a content item reads this to pad the other side.
+    readonly property bool mirrored: control.LayoutMirroring.enabled
+
+    // Padding, round the content item. A bare switch keeps the gap it
+    // would have had to a label, split to both sides so the
+    // indicator stays where it was.
+    readonly property bool dil_bare: control.text == "" && (control.icon_source == "" && control.icon_glyph == "")
+    // (ControlBase's family: left alone, `padding` is -1 and the room is
+    // the style's; written, or a pair written, every side follows it.)
+    padding: -1
+    leftPadding:  control.horizontalPadding >= 0 ? control.horizontalPadding
+                : Theme.switchPad + (control.dil_bare ? Theme.switchBareGap * 0.5 : 0)
+    rightPadding: control.horizontalPadding >= 0 ? control.horizontalPadding
+                : Theme.switchPad + (control.dil_bare ? Theme.switchBareGap * 0.5 : 0)
+    topPadding:    control.verticalPadding >= 0 ? control.verticalPadding
+                 : (Theme.switchMinHeight - Theme.switchHeight) * 0.5
+    bottomPadding: control.verticalPadding >= 0 ? control.verticalPadding
+                 : (Theme.switchMinHeight - Theme.switchHeight) * 0.5
+
+    width: content
+    height: content
+    implicitWidth: control.leftPadding + labelHolder.implicitWidth + control.rightPadding
+    implicitHeight: Math.max(labelHolder.implicitHeight, Theme.switchHeight) +
+                    control.topPadding + control.bottomPadding
+    minHeight: Theme.switchMinHeight
+
+    Accessible.role: Accessible.Switch
+    Accessible.name: control.text
+    Accessible.checkable: true
+    Accessible.checked: control.checked
+
+    slot indicator: indicatorHolder
+    slot contentItem: labelHolder
+
+    // The fill behind the whole box, none unless a screen gives one: a row
+    // lit under the pointer in a popup, say.
+    property color background: "#00000000"
+    Rectangle {
+        anchors.fill: parent
+        color: control.background
+    }
+
+    // The content item: the whole box less the padding.
+    StackLayout {
+        id: labelHolder
+        anchors.fill: parent
+        anchors.leftMargin: control.leftPadding
+        anchors.rightMargin: control.rightPadding
+        anchors.topMargin: control.topPadding
+        anchors.bottomMargin: control.bottomPadding
+        clip: false
+        Row {
+            leftPadding: control.mirrored ? 0 : control.indicator_width + (control.dil_bare ? 0 : control.spacing)
+            rightPadding: control.mirrored ? control.indicator_width + (control.dil_bare ? 0 : control.spacing) : 0
+            IconLabel {
+                anchors.verticalCenter: parent.verticalCenter
+                text: control.text
+                color: control.textColor
+                fontSize: control.font_pixelSize
+                fontFamily: control.font_family
+                fontWeight: control.dil_shownWeight
+                fontItalic: control.font_italic
+                fontUnderline: control.font_underline
+                fontStrikeout: control.font_strikeout
+                fontCapitalization: control.font_capitalization
+                fontLetterSpacing: control.font_letterSpacing
+                iconSource: control.icon_source
+                iconGlyph: control.icon_glyph
+                iconFamily: control.icon_family
+                iconColor: control.icon_color
+                iconSize: control.icon_width
+                iconHeight: control.icon_height
+                display: control.display
+                spacing: control.spacing
+                // Given less room than the label wants, it is cut with an
+                // ellipsis short of the box's end, which elides it; the
+                // size asked for is still the whole label's.
+                elideWidth: control.width <= 0 ? 0
+                          : Math.max(1, control.width - control.leftPadding - control.rightPadding
+                                        - control.indicator_width - (control.dil_bare ? 0 : control.spacing)
+                                        - ((control.icon_source != "" || control.icon_glyph != "") && control.display == Display.TextBesideIcon
+                                           ? control.icon_width + control.spacing : 0))
+                startAligned: true
+                mirrored: control.mirrored
+            }
+        }
+    }
+
+    // Over the content item, at its leading edge.
+    StackLayout {
+        id: indicatorHolder
+        anchors.left: parent.left
+        anchors.leftMargin: control.leftPadding
+        anchors.verticalCenter: parent.verticalCenter
+        clip: false      // a ring's stroke reaches its edge; nothing is shaved
+        width: Theme.switchWidth
+        height: Theme.switchHeight
+        Item {
+            id: indicatorArtTurn
+            // Right to left, on is the left-hand end (visualPosition;
+            // Android's own switch turns over the same way).
+            transform: Scale { xScale: control.mirrored ? -1 : 1; origin.x: indicatorArtTurn.width * 0.5 }
+            SwitchIndicator {
+                id: indicatorArt
+                anchors.centerIn: parent
+                position: control.position
+                checked: control.checked
+                pressed: control.down
+                hovered: control.hovered
+                focused: control.visualFocus
+                active: control.enabled
+                mirrored: control.mirrored
+            }
+        }
+    }
+
+    // The finger: a tap toggles; a drag past the slop, further along than
+    // down, takes the thumb with it (a Switch). The axis is asked again
+    // on every move, so a finger that starts off downwards and comes round
+    // still drags -- and one that goes down first scrolls the list around.
+    override function dil_pressMoved(x: real, y: real) {
+        if !control.dil_dragging {
+            let adx: real = Math.abs(x - control.dil_pressX)
+            let ady: real = Math.abs(y - control.dil_pressY)
+            let slop: real = control.dil_slop()
+            if adx < slop && ady < slop { return }
+            if ady >= adx { return }
+            control.dil_dragging = true
+            // The drag is this control's now: the list around it may not
+            // take it over for a scroll, as the thumb keeps its grab.
+            area.preventStealing = true
+        }
+        control.dil_dragTo(x)
+    }
+    // Let go after a drag, the thumb settles; a grab that went elsewhere
+    // changes nothing, and the thumb goes back by itself (`position` stops
+    // reading the finger with the press).
+    override function dil_pressEnded(canceled: bool) {
+        area.preventStealing = false
+        if !canceled && control.dil_dragging { control.dil_settle() }
+    }
+
+    // Where the finger has dragged the thumb to (the press point is
+    // ButtonBase's dil_pressX, and whether this press became a drag its
+    // dil_dragging -- which is what keeps a drag from also counting as a tap).
+    property real dil_dragT: 0
+
+    // Where along the track `x` is, 0 to 1 (positionAt): against the
+    // indicator's box, read from its other end when mirrored.
+    function dil_dragTo(x: real) {
+        let ix: real = control.mirrored
+                     ? control.width - control.leftPadding - control.indicator_width
+                     : control.leftPadding
+        let t: real = control.indicator_width > 0 ? (x - ix) / control.indicator_width : 0
+        if control.mirrored { t = 1 - t }
+        control.dil_dragT = Math.min(1, Math.max(0, t))
+    }
+
+    // Letting go: past halfway is on, short of it off (nextCheckState
+    // for a dragged switch) -- unless an exclusive set keeps it -- and the
+    // thumb slides the rest of the way, back too when nothing changed.
+    function dil_settle() {
+        let on: bool = control.dil_dragT > 0.5
+        if on != control.checked && !control.dil_locked() {
+            control.checked = on
+            control.toggled()
+        }
+        control.clicked()
+        control.dil_clicked()
+    }
+}

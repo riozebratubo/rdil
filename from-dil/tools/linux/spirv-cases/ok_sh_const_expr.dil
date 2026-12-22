@@ -1,0 +1,16 @@
+// expect: ok
+// SH-21's other side: const over literals, consts and built-ins.
+Case : Item {
+    Rectangle {
+        width: 40; height: 40
+        ShaderEffect {
+            u0: 0.5; u1: 0.5; u2: 0.5
+            fragment {
+                const float PI = 3.14159265;
+                const float K = sin(PI * 0.25) * 2.0;
+                const vec2 C = vec2(K, PI).yx;
+                void main() { const float m = K + 1.0; fColor = vec4(C, m, 1.0); }
+            }
+        }
+    }
+}

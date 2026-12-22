@@ -1,0 +1,10 @@
+{
+  "name": "Calculator Theme",
+  "id": "org.dil.calculatortheme",
+  "bundle_id": "org.dil.calculatortheme",
+  "description": "Calculator Theme",
+  "icon": "icon-ios.png",
+  "category": "public.app-category.utilities",
+  "copyright": "© Calculator Theme",
+  "devices": "both"
+}

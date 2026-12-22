@@ -1,0 +1,31 @@
+// R20: the two common controls no test reached (tools/inventory/controls_used.py):
+// SegmentedButton and DateRangePickerDialog. Driven by segmented_test.rs.
+
+SegmentedProbe : Item {
+    id: root
+    width: 600
+    height: 700
+
+    property int activations: 0
+    property int lastActivated: -1
+    readonly property int chosen: seg.currentIndex
+    readonly property bool rangeOpened: stay.opened
+    readonly property bool rangeIsRange: stay.range
+
+    SegmentedButton {
+        id: seg
+        x: 20
+        y: 20
+        segmentWidth: 80
+        options: ["One", "Two", "Three"]
+        currentIndex: 0
+        onActivated: (index) => {
+            root.activations = root.activations + 1
+            root.lastActivated = index
+        }
+    }
+
+    Button { id: dates; x: 20; y: 100; text: "Dates"; onClicked: { stay.open() } }
+
+    DateRangePickerDialog { id: stay }
+}

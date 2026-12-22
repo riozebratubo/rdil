@@ -1,0 +1,9 @@
+// expect: writes to the log
+// A binding still may not reach console.log through a function.
+LogFromBinding : Item {
+    function shout(s: string) -> string {
+        console.log(s)
+        return s
+    }
+    Text { text: shout("x") }
+}

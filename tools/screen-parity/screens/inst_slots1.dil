@@ -1,0 +1,50 @@
+// Named slots of the app's own components: an element or a component takes the place of
+// what the holder has; also inside a repeated block.
+Badge : Rectangle {
+    property string label: ""
+    width: 30
+    height: 14
+    color: "#d0a030"
+    Text { text: label }
+}
+
+Card : Item {
+    slot header: top
+    slot footer: bottom
+    width: 160
+    height: 50
+    StackLayout {
+        id: top
+        width: parent.width
+        height: 20
+        Text { text: "default header" }
+    }
+    VerticalLayout {
+        id: bottom
+        y: 24
+        width: parent.width
+        Text { text: "default footer" }
+    }
+}
+
+Screen : VerticalLayout {
+    id: root
+    property int n: 1
+    spacing: 3
+    Card {
+        header: Badge { label: "{n}" }
+        footer: Text { text: "mine {root.n}" }
+    }
+    Card { }
+    for i in root.n {
+        Card {
+            footer: Text { text: "copy {i}" }
+        }
+    }
+    Rectangle {
+        width: 30
+        height: 10
+        color: "#7a5af0"
+        onClicked: { root.n = root.n % 3 + 1 }
+    }
+}

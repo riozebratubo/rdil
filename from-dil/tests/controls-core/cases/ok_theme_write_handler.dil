@@ -1,0 +1,15 @@
+// expect: ok
+// style: both
+// A handler switches the whole UI between light and dark, and sets an accent.
+Screen : VerticalLayout {
+    id: root
+    Rectangle {
+        height: 40
+        color: Theme.primary
+        onClicked: {
+            Theme.dark = !Theme.dark
+            Theme.accentLight = "#006a6a"
+            Theme.accentDark = Dil.lighter("#006a6a", 1.8)
+        }
+    }
+}

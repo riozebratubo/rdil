@@ -1,0 +1,13 @@
+// aim: a table's signal handlers in a repeated block
+Screen : VerticalLayout {
+    id: root
+    property int hits: 0
+    for i in 0..2 {
+        TableView {
+            height: 40
+            model: 2
+            onActivated: root.hits += row + i
+            delegate: Text { text: "{row}"; implicitWidth: 60; implicitHeight: 18 }
+        }
+    }
+}

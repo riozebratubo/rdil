@@ -1,0 +1,42 @@
+// `global X controller` (D51): with none registered a call does nothing and answers the
+// default; a native handler registers one, and bumps what the reading function follows.
+// controller1.cxx.dil is dilc's twin: the same but for the bodies.
+global Pins controller {
+    property int revision: 0
+    property int pinged: 0
+    function ping(by: int)
+    function label(at: int) -> string reads(revision)
+}
+
+Screen : VerticalLayout {
+    id: root
+    spacing: 4
+
+    Rectangle {
+        width: 60
+        height: 20
+        color: "#7a5af0"
+        onClicked: { Pins.ping(2) }
+    }
+    Rectangle {
+        width: 60
+        height: 20
+        color: "#30d0a0"
+        onClicked: native {
+            struct Impl;
+            impl PinsController for Impl {
+                fn ping(&self, cx: &mut Cx, by: i32) {
+                    let v = dil_types::Pins::pinged(cx);
+                    dil_types::Pins::set_pinged(cx, v + by);
+                }
+                fn label(&self, cx: &mut Cx, at: i32) -> String {
+                    format!("pin {} {}", at, dil_types::Pins::revision(cx))
+                }
+            }
+            dil_types::Pins::set_controller(self.cx(), Box::new(Impl));
+            let v = dil_types::Pins::revision(self.cx());
+            dil_types::Pins::set_revision(self.cx(), v + 1);
+        }
+    }
+    Text { text: "[{Pins.label(3)}] {Pins.pinged}" }
+}

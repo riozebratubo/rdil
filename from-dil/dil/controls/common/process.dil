@@ -1,0 +1,46 @@
+// Process { } -- a program started and talked to, over dil::process.
+// Desktop only, and opt-in: dil_app(... PROCESS).
+//
+// Not drawn: like a Timer it is in the tree and not in the picture, owned by
+// the component that writes it; the program is killed when that component goes.
+// The class is dil::ProcessClient (dil/process/dil_process_object.h); every
+// handler runs on the frame thread.
+//
+//     Process {
+//         id: adb
+//         program: "adb"
+//         onStandardOutputReceived: { listing += data }
+//         onFinished: { status = exitCode == 0 ? "ok" : "adb failed" }
+//     }
+//     Button { onClicked: adb.startWith("adb", ["devices", "-l"]) }
+//
+// The output comes as text, in chunks as the pipe hands them over (a line may
+// be split); exitCode is what the program returned, after the last chunk.
+
+native object Process class "dil::ProcessClient" header "dil/process/dil_process_object.h"
+{
+    property string program read getProgram write setProgram
+    // A native object's list is the class's to set: setArguments(), or startWith().
+    readonly property list<string> arguments read getArguments
+    property string workingDirectory read getWorkingDirectory write setWorkingDirectory
+    property bool mergeStandardError read getMergeStandardError write setMergeStandardError
+
+    readonly property bool running read getRunning
+    readonly property int processId read getProcessId
+    readonly property int exitCode read getExitCode
+    readonly property string errorString read getErrorString
+
+    function start() -> bool
+    function startWith(program: string, arguments: list<string>) -> bool
+    function setArguments(arguments: list<string>)
+    function setEnv(name: string, value: string)
+    function write(text: string) -> bool
+    function closeWriteChannel()
+    function kill()
+
+    signal started()
+    signal standardOutputReceived(string data)
+    signal standardErrorReceived(string data)
+    signal finished(int exitCode)
+    signal errorOccurred(string message)
+}

@@ -1,0 +1,87 @@
+// SliderGroove -- the groove and handle of a Slider, in the Simple style.
+//
+// A track with the part behind the handle filled in the accent, and a round
+// handle that darkens while it is held. No ripple: that is Material's.
+
+import "state_layer.dil"
+
+SliderGroove : Item {
+    id: art
+
+    property real position: 0
+    property bool vertical: false
+    // Step marks, one per step when the Slider is discrete (Slider.ticks): this
+    // style draws none.
+    property int  ticks: 0
+    property bool pressed: false
+    property bool hovered: false
+    property bool focused: false
+    property bool active: true
+    property real handleSize: Theme.handleSize
+    property real groove: Theme.trackThickness
+
+    readonly property real room: (art.vertical ? art.height : art.width) - art.handleSize
+    readonly property real along: art.room * art.position
+    // A slider on a coloured bar (a toolbar's accent) gives its own ink: when
+    // `tinted`, the track, fill and handle are `tint` (the track at a third of
+    // it) instead of the theme's accent, which would vanish against the bar.
+    property bool  tinted: false
+    property color tint: "#FFFFFFFF"
+    readonly property color track: art.active ? (art.tinted ? Dil.alpha(art.tint, 0.33) : Theme.trackColor) : Theme.disabledContainer
+    readonly property color unusedTrack: art.active ? Theme.trackColor : Theme.disabledContainer
+    readonly property color fill: art.active ? (art.tinted ? art.tint : Theme.trackActiveColor) : Theme.disabledIndicatorColor
+
+    // The groove, across the middle.
+    Rectangle {
+        x: art.vertical ? (art.width - art.groove) * 0.5 : art.handleSize * 0.5
+        y: art.vertical ? art.handleSize * 0.5 : (art.height - art.groove) * 0.5
+        width: art.vertical ? art.groove : art.width - art.handleSize
+        height: art.vertical ? art.height - art.handleSize : art.groove
+        radius: art.groove * 0.5
+        color: art.track
+    }
+
+    // ...and the part of it behind the handle.
+    Rectangle {
+        x: art.vertical ? (art.width - art.groove) * 0.5 : art.handleSize * 0.5
+        y: art.vertical ? art.handleSize * 0.5 + (art.room - art.along) : (art.height - art.groove) * 0.5
+        width: art.vertical ? art.groove : art.along
+        height: art.vertical ? art.along : art.groove
+        radius: art.groove * 0.5
+        color: art.fill
+    }
+
+    Rectangle {
+        x: art.vertical ? (art.width - art.handleSize) * 0.5 : art.along
+        y: art.vertical ? (art.room - art.along) : (art.height - art.handleSize) * 0.5
+        width: art.handleSize
+        height: art.handleSize
+        radius: art.handleSize * 0.5
+        color: art.active ? (art.tinted ? art.tint : Theme.handleColor) : Theme.disabledIndicatorColor
+
+        StateLayer {
+            anchors.fill: parent
+            cornerRadius: art.handleSize * 0.5
+            ink: Theme.onSurface
+            pressed: art.pressed
+            hovered: art.hovered
+            focused: art.focused
+            active: art.active
+        }
+
+        // The keyboard's ring, as a Button's: 2 dp of Theme.onSurface, 1 dp clear
+        // of the shape (the veil alone was 5-23/255, under a checked box nothing;
+        // review 2026-11-24d #5). Hidden, not removed, so it is laid out already.
+        Rectangle {
+            visible: art.focused && art.active
+            x: -3
+            y: -3
+            width: art.handleSize + 6
+            height: art.handleSize + 6
+            radius: art.handleSize * 0.5 + 3
+            color: "#00000000"
+            border.width: 2
+            border.color: Theme.onSurface
+        }
+    }
+}

@@ -1,0 +1,7 @@
+// aim: a view's <method>
+Screen : VerticalLayout {
+    id: root
+    property list<string> words: ["a", "b"]
+    GridView { id: g; height: 60; model: root.words; delegate: Text { text: modelData } }
+    Text { text: "x"; onClicked: { g.positionViewAtIndex(1, GridView.Center); g.incrementCurrentIndex(); } }
+}

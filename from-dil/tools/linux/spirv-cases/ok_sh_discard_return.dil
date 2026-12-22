@@ -1,0 +1,15 @@
+// expect: ok
+// A function whose end only a `discard` guards: valid GLSL, fxc X3507 -- the HLSL
+// rewrite adds the return Direct3D needs.
+Case : Item {
+    Rectangle {
+        width: 40; height: 40
+        ShaderEffect {
+            u0: 0.5; u1: 0.5; u2: 0.5
+            fragment {
+                float g(float x) { if (x > 0.5) return 1.0; else discard; }
+                void main() { fColor = vec4(g(u0)); }
+            }
+        }
+    }
+}

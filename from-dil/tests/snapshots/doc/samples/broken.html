@@ -1,0 +1,22 @@
+<html>
+<head><title>Broken markup</title><meta charset="utf-8"><script>var x = "<p>not text</p>";</script></head>
+<body>
+<!-- a comment with <p>markup</p> -->
+<p>Unclosed paragraph one
+<p>Unclosed paragraph two with <b>unclosed bold
+<p>Still bold? <i>Crossed <b>over</i> tags</b> here.
+</div></span></nothing>
+<unknown attr=unquoted other='single' bare>Unknown element.</unknown>
+<p class=x id=y>Unquoted attributes.</p>
+<p>A lone < less than, a lone > greater than, & a bare ampersand, <3.</p>
+<![CDATA[in a cdata section]]>
+<?php echo "processing instruction"; ?>
+<h1>Heading with no end
+<p>Paragraph after it.</p>
+<table><p>Text straight in a table</p><tr><td>cell</table>
+<ul><p>Text straight in a list</p><li>item</ul>
+<a href="x">unclosed link
+<p>the link goes on?</p>
+<P>UPPER CASE <BR> TAGS</P>
+<p>Nested <p>paragraphs</p> end</p> twice.
+<p>Truncated <span style="color:red">tag <b

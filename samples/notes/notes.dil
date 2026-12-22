@@ -1,0 +1,271 @@
+// Notes -- a small app written entirely in DIL.
+//
+// There is no C++ here. The notes are a list this component owns; adding,
+// editing, starring and deleting one are handlers that change that list; the
+// search box and the two tabs are a SortFilterModel over it; what is worth
+// keeping across a restart -- the tab, the sort order, the notes themselves --
+// is `persist`. The host is DIL's (dil::Application), and the app's own C++ is
+// the five lines of main.cpp that name this component.
+//
+// The notes are kept as one string, a field to a line; flatten(), save() and
+// load() below are the whole of it. (`persist` takes a list<Note> directly
+// too, as JSON text -- this sample predates that and shows the by-hand way.)
+
+import "note_row.dil"
+
+struct Note { title: string, body: string, starred: bool }
+
+Notes : Item {
+    id: app
+
+    // ---- what survives a restart ---------------------------------------------
+
+    persist property int    tab: 0              // 0 all, 1 starred
+    persist property bool   newestFirst: true
+    persist property string saved: ""           // the notes, written by save()
+
+    // ---- the notes -------------------------------------------------------------
+
+    property list<Note> notes
+    property string     query: search.text
+    property int        editing: -1             // the note in the editor; -1 for a new one
+
+    // What the list shows: the search and the tab, over the notes in the order
+    // they were written. Newest first is the list read backwards, which is a
+    // property of the view rather than of the model.
+    function shown(n: Note) -> bool {
+        if app.tab == 1 && !n.starred {
+            return false
+        }
+        if app.query == "" {
+            return true
+        }
+        let q = app.query.toLowerCase()
+        return n.title.toLowerCase().includes(q) || n.body.toLowerCase().includes(q)
+    }
+
+    SortFilterModel {
+        id: visibleNotes
+        model: app.notes
+        filter: shown
+    }
+
+    readonly property int shownCount: visibleNotes.count
+
+    // ---- keeping them ----------------------------------------------------------
+
+    // One note is three lines: a star mark, the title and the body. A line
+    // break inside a title or a body is kept as a tab, which nothing typed on a
+    // phone holds, so every line of the file is exactly one field.
+    function flatten(text: string) -> string {
+        let out = ""
+        for i in 0..text.length {
+            let c = text.slice(i, i + 1)
+            let d = c == "\n" ? "\t" : c
+            out = "{out}{d}"
+        }
+        return out
+    }
+
+    function save() {
+        let out = ""
+        for n in app.notes {
+            let mark = n.starred ? "*" : "-"
+            out = "{out}{mark}\n{app.flatten(n.title)}\n{app.flatten(n.body)}\n"
+        }
+        app.saved = out
+    }
+
+    function load() {
+        app.notes.clear()
+        let field = 0
+        let mark = ""
+        let title = ""
+        let cur = ""
+        for i in 0..app.saved.length {
+            let c = app.saved.slice(i, i + 1)
+            if c != "\n" {
+                let d = c == "\t" ? "\n" : c
+                cur = "{cur}{d}"
+                continue
+            }
+            if field == 0 {
+                mark = cur
+            } else if field == 1 {
+                title = cur
+            } else {
+                app.notes.append({ starred: mark == "*", title: title, body: cur })
+            }
+            field = (field + 1) % 3
+            cur = ""
+        }
+    }
+
+    function welcome() {
+        app.notes.append({ title: dTr("Welcome to Notes"),
+                           body: dTr("Tap a note to edit it. Slide one left to delete it."),
+                           starred: true })
+        app.notes.append({ title: dTr("Written in DIL"),
+                           body: dTr("This whole app is two .dil files and no C++ of its own."),
+                           starred: false })
+        app.save()
+    }
+
+    Component.onCompleted: {
+        Theme.dark = Screen.darkMode
+        if app.saved == "" {
+            app.welcome()
+        } else {
+            app.load()
+        }
+    }
+
+    // ---- changing them ---------------------------------------------------------
+
+    // Every row the list shows is a row of the filtered model; this is where it
+    // is in the notes themselves.
+    function sourceRow(shownRow: int) -> int {
+        let r = app.newestFirst ? app.shownCount - 1 - shownRow : shownRow
+        return visibleNotes.mapToSource(r)
+    }
+
+    function openEditor(source: int) {
+        app.editing = source
+        if source < 0 {
+            titleField.text = ""
+            bodyArea.text = ""
+        } else {
+            titleField.text = app.notes[source].title
+            bodyArea.text = app.notes[source].body
+        }
+        editor.open()
+    }
+
+    function commit() {
+        if titleField.text == "" && bodyArea.text == "" {
+            return
+        }
+        if app.editing < 0 {
+            app.notes.append({ title: titleField.text, body: bodyArea.text, starred: app.tab == 1 })
+        } else {
+            app.notes[app.editing].title = titleField.text
+            app.notes[app.editing].body = bodyArea.text
+        }
+        app.save()
+    }
+
+    function toggleStar(source: int) {
+        app.notes[source].starred = !app.notes[source].starred
+        app.save()
+    }
+
+    function remove(source: int) {
+        app.notes.removeAt(source)
+        app.save()
+    }
+
+    // Back closes the editor on its own (a popup is first in the chain), then
+    // clears a search, then leaves.
+    onBackPressed: {
+        if app.query != "" {
+            search.text = ""
+            return true
+        }
+        return false
+    }
+
+    // Following the phone: switching dark mode in Settings recolours the app.
+    onActivated: { Theme.dark = Screen.darkMode }
+
+    // ---- the screen ------------------------------------------------------------
+
+    ApplicationWindow {
+        anchors.fill: parent
+
+        header: ToolBar {
+            TextField {
+                id: search
+                stretch: 1
+                placeholderText: dTr("Search notes")
+            }
+            ToolButton {
+                text: app.newestFirst ? dTr("Newest") : dTr("Oldest")
+                onClicked: { app.newestFirst = !app.newestFirst }
+            }
+        }
+
+        footer: TabBar {
+            id: tabs
+            currentIndex: app.tab
+            onCurrentIndexChanged: { app.tab = currentIndex }
+            TabButton { id: allTab; text: dTr("All (%1)").arg(app.notes.length) }
+            TabButton { id: starredTab; text: dTr("Starred") }
+        }
+
+        Item {
+            width: fill
+            height: fill
+
+            ListView {
+                id: list
+                width: fill
+                height: fill
+                model: app.shownCount
+                delegate: NoteRow {
+                    width: ListView.view.width
+                    title: app.notes[app.sourceRow(index)].title
+                    body: app.notes[app.sourceRow(index)].body
+                    starred: app.notes[app.sourceRow(index)].starred
+                    onEdit: { app.openEditor(app.sourceRow(index)) }
+                    onStar: { app.toggleStar(app.sourceRow(index)) }
+                    onRemove: { app.remove(app.sourceRow(index)) }
+                }
+            }
+
+            Label {
+                anchors.centerIn: parent
+                visible: app.shownCount == 0
+                color: Theme.onSurfaceVariant
+                text: app.query != "" ? dTr("Nothing matches \"%1\"").arg(app.query)
+                    : app.tab == 1   ? dTr("No starred notes yet")
+                                     : dTr("No notes yet")
+            }
+
+            Button {
+                id: addButton
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                anchors.margins: 16
+                text: dTr("New note")
+                highlighted: true
+                onClicked: { app.openEditor(-1) }
+            }
+        }
+    }
+
+    Dialog {
+        id: editor
+        modal: true
+        title: app.editing < 0 ? dTr("New note") : dTr("Edit note")
+        acceptText: dTr("Save")
+        rejectText: dTr("Cancel")
+        onAccepted: { app.commit() }
+
+        VerticalLayout {
+            width: fill
+            height: fill
+            spacing: Theme.spacing
+            clip: false
+
+            TextField {
+                id: titleField
+                placeholderText: dTr("Title")
+            }
+            TextArea {
+                id: bodyArea
+                height: 160
+                placeholderText: dTr("Write something")
+            }
+        }
+    }
+}

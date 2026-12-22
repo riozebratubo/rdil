@@ -1,0 +1,16 @@
+{
+  "name": "Notes",
+  "id": "org.dil.notes",
+  "bundle_id": "org.dil.notes",
+  "description": "Notes",
+  "category": "public.app-category.productivity",
+  "copyright": "© Notes",
+  "min_size": [
+    320,
+    400
+  ],
+  "default_size": [
+    800,
+    600
+  ]
+}

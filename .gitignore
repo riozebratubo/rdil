@@ -1,0 +1,43 @@
+# cargo's output, and rdil's build/out folders (as the repo root's /build/ and /out/)
+/target/
+/build/
+/out/
+# what probes and suites build beside their sources
+tools/**/target/
+tools/**/build/
+tests/**/target/
+tests/**/build/
+# an app or sample built from its own folder (cargo run there, or --manifest-path) puts its
+# target/ beside it
+apps/**/target/
+samples/**/target/
+
+# fetched at build time, as DIL fetches them into dil/third_party (NOTICE)
+third_party/pdfium/
+third_party/tesseract/
+third_party/ffmpeg/
+third_party/fcm/
+third_party/lldb/
+third_party/lldb-download/
+third_party/lldb-*/
+third_party/libclang/
+
+# the html-parser fixtures from-dil/tests/html-parser/fetch.py downloads (as DIL's)
+from-dil/tests/html-parser/wpt-resources/
+
+# what a failing golden comparison writes beside the golden
+*.actual.png
+*.diff.png
+
+# UCD files the Unicode table generators download
+tools/unicode/ucd/
+tools/unicode/__pycache__/
+tools/unicode/cldr/json/
+
+# a converted sample is a workspace of its own: its lock file is made by each build
+samples/*/Cargo.lock
+
+# the signing keys: private, each machine has its own (the first Android build makes keys/debug.keystore)
+/keys/
+*.keystore
+*.jks

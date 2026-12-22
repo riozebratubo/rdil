@@ -1,0 +1,38 @@
+// controller1.dil with its bodies in C++: dilc's side of the screen parity check (gen.py).
+global Pins controller {
+    property int revision: 0
+    property int pinged: 0
+    function ping(by: int)
+    function label(at: int) -> string reads(revision)
+}
+
+Screen : VerticalLayout {
+    id: root
+    spacing: 4
+
+    Rectangle {
+        width: 60
+        height: 20
+        color: "#7a5af0"
+        onClicked: { Pins.ping(2) }
+    }
+    Rectangle {
+        width: 60
+        height: 20
+        color: "#30d0a0"
+        onClicked: native {
+            struct Impl : PinsController
+            {
+                void ping(int by) override { Pins::set_pinged(Pins::pinged() + by); }
+                std::string label(int at) const override
+                {
+                    return "pin " + std::to_string(at) + " " + std::to_string(Pins::revision());
+                }
+            };
+            static Impl impl;
+            Pins::set_controller(&impl);
+            Pins::set_revision(Pins::revision() + 1);
+        }
+    }
+    Text { text: "[{Pins.label(3)}] {Pins.pinged}" }
+}

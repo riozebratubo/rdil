@@ -1,0 +1,158 @@
+// Recipe 3: a form. The page edits a copy (draft) of what it loaded
+// (original); whether it is dirty and whether it is valid are derived from
+// the two, so nothing has to remember to update a flag. Save hands the draft
+// back in one call; Back with unsaved changes asks first.
+
+import "globals.dil"
+import "common.dil"
+
+struct Draft
+{
+    name: string
+    qty: int
+}
+
+ItemFormPage : Page {
+    id: page
+
+    // Given by the route (Nav.edit(id)); 0 is a new item.
+    property int itemId: 0
+
+    property Draft original
+    property Draft draft
+
+    // ---- derived -----------------------------------------------------------------
+    readonly property bool   isNew: page.itemId == 0
+    readonly property bool   unsaved: page.draft != page.original
+    readonly property string nameError: page.draft.name.trim() == "" ? dTr("A name is needed")
+                                      : page.draft.name.length > 40  ? dTr("40 characters at most")
+                                                                     : ""
+    readonly property string qtyError: page.draft.qty < 1 ? dTr("At least one") : ""
+    readonly property bool   valid: page.nameError == "" && page.qtyError == ""
+    // Errors show once the field has been touched, not on an empty new form.
+    property bool touched: false
+
+    // ---- loading: every time the route is served ------------------------------------
+    function routed() {
+        // The route's parameter, not isNew: on a page the route has just
+        // created, routed() runs before the first recompute, so a derived
+        // property still holds its default here.
+        if page.itemId == 0 {
+            page.original = Draft { name: "", qty: 1 }
+        } else {
+            page.original = Draft { name: Pantry.loadName(page.itemId), qty: Pantry.loadQty(page.itemId) }
+        }
+        page.draft = page.original
+        page.touched = false
+        // A field typed into keeps its own text: give it the loaded value.
+        nameField.text = page.draft.name
+    }
+
+    function save() {
+        page.touched = true
+        if !page.valid {
+            return
+        }
+        if page.isNew {
+            Pantry.add(page.draft.name.trim(), page.draft.qty)
+        } else {
+            Pantry.save(page.itemId, page.draft.name.trim(), page.draft.qty)
+        }
+        page.original = page.draft      // not dirty any more: Back leaves at once
+        Nav.back()
+    }
+
+    // ---- leaving with unsaved changes -----------------------------------------------
+    onBackPressed: {
+        if page.unsaved {
+            discard.open()
+            return true                 // keep the key: the dialog decides
+        }
+        return false
+    }
+
+    // ---- a page's answer: the presets page emits Picks.qtyPicked ----------------
+    Connections {
+        target: Picks
+        function onQtyPicked(qty) {
+            page.draft.qty = qty
+            page.touched = true
+        }
+    }
+
+    header: ToolBar {
+        ToolButton {
+            text: dTr("Cancel")
+            onClicked: {
+                if page.unsaved { discard.open() } else { Nav.back() }
+            }
+        }
+        Label {
+            stretch: 1
+            text: page.isNew ? dTr("New item") : dTr("Edit item")
+            fontSize: Theme.titleFontSize
+        }
+        ToolButton {
+            text: dTr("Save")
+            enabled: page.unsaved && page.valid
+            onClicked: { page.save() }
+        }
+    }
+
+    Column {
+        anchors.fill: parent
+        padding: 16
+        spacing: 12
+
+        TextField {
+            id: nameField
+            width: page.width - 32
+            placeholderText: dTr("Name")
+            onTextEdited: {
+                page.draft.name = text
+                page.touched = true
+            }
+        }
+        Label {
+            visible: page.touched && page.nameError != ""
+            text: page.nameError
+            color: Theme.error
+        }
+
+        Row {
+            spacing: 12
+            SpinBox {
+                from: 0
+                to: 99
+                value: page.draft.qty      // follows a preset pick and a discard
+                onValueModified: {
+                    page.draft.qty = value
+                    page.touched = true
+                }
+            }
+            Button {
+                text: dTr("Presets")
+                onClicked: { Nav.presets(page.draft.qty) }
+            }
+        }
+        Label {
+            visible: page.touched && page.qtyError != ""
+            text: page.qtyError
+            color: Theme.error
+        }
+
+        Label {
+            text: page.unsaved ? dTr("Unsaved changes") : dTr("No changes")
+        }
+    }
+
+    Dialog {
+        id: discard
+        title: dTr("Discard changes?")
+        standardButtons: Dialog.Discard | Dialog.Cancel
+        onDiscarded: {
+            page.draft = page.original
+            Nav.back()
+        }
+    }
+}

@@ -1,0 +1,31 @@
+// expect: ok
+// style: both
+// Button API.
+Screen : VerticalLayout {
+    id: root
+    property int taps: 0
+    property bool on: false
+    Button {
+        id: plain
+        text: "Plain {root.taps}"
+        onClicked: { root.taps += 1 }
+        onPressAndHold: { root.taps = 0 }
+        onDoubleClicked: { root.taps += 10 }
+        onReleased: { root.taps += 0 }
+        onCanceled: { root.taps += 0 }
+    }
+    Button { text: "Flat"; flat: true }
+    Button { text: "Highlighted"; highlighted: true }
+    Button {
+        id: toggle
+        text: toggle.checked ? "On" : "Off"
+        checkable: true
+        onToggled: { root.on = toggle.checked }
+    }
+    Button { text: "Repeat"; autoRepeat: true; autoRepeatDelay: 400; autoRepeatInterval: 50
+             onClicked: { root.taps += 1 } }
+    Button { text: "Disabled"; enabled: false }
+    Button { text: "Wide"; width: 200; height: 60 }
+    Text { text: "{plain.pressed} {plain.down} {plain.hovered} {plain.visualFocus} {toggle.checked}" }
+    Rectangle { height: 20; onClicked: { plain.click(); toggle.toggle(); plain.forceActiveFocus() } }
+}

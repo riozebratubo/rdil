@@ -1,0 +1,14 @@
+// ToolBarBackground -- what a ToolBar draws behind its row.
+//
+// Style art, with a default here so a style need not have one: a filled bar. A
+// style that raises its surfaces (material2) ships its own, which throws a
+// shadow for `elevation`; the rest ignore it.
+
+ToolBarBackground : Rectangle {
+    id: art
+
+    property color fill: Theme.toolBarColor
+    property real  elevation: 0
+
+    color: art.fill
+}

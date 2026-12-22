@@ -1,0 +1,53 @@
+// Timer: running bound and written, repeat, triggeredOnStart, an interval that changes,
+// start / stop / restart from a handler, and one in a hidden item.
+Screen : VerticalLayout {
+    id: root
+    property int  ticks: 0
+    property int  once: 0
+    property int  hidden: 0
+    property bool go: false
+    property real every: 40
+    spacing: 4
+
+    Timer {
+        id: beat
+        interval: root.every
+        repeat: true
+        running: root.go
+        onTriggered: { root.ticks += 1 }
+    }
+
+    Timer {
+        id: single
+        interval: 100
+        triggeredOnStart: true
+        onTriggered: { root.once += 1 }
+    }
+
+    Item {
+        visible: false
+        Timer {
+            interval: 64
+            repeat: true
+            running: true
+            onTriggered: { root.hidden += 1 }
+        }
+    }
+
+    Rectangle {
+        height: 12
+        width: 10 + (root.ticks % 20) * 8
+        color: "#7a5af0"
+    }
+    Text { text: "{root.ticks} {root.once} {root.hidden} {single.running} {beat.running}" }
+
+    Rectangle {
+        width: 60
+        height: 20
+        color: "#30d0a0"
+        onClicked: {
+            if root.once % 4 == 0 { single.start() } else if root.once % 4 == 1 { single.restart() } else { single.stop(); root.once += 1 }
+            root.go = !root.go
+        }
+    }
+}

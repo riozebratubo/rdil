@@ -1,0 +1,14 @@
+{
+  "name": "Reorderprobe",
+  "id": "org.dil.reorderprobe",
+  "description": "Reorderprobe",
+  "categories": "Utility;",
+  "min_size": [
+    320,
+    400
+  ],
+  "default_size": [
+    800,
+    600
+  ]
+}

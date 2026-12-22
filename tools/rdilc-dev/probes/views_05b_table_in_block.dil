@@ -1,0 +1,8 @@
+// aim: a view in a repeated block (table)
+Screen : VerticalLayout {
+    id: root
+    property list<string> words: ["a", "b"]
+    for i in 0..2 {
+        TableView { height: 40; model: root.words; delegate: Text { text: display } }
+    }
+}

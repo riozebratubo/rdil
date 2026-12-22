@@ -1,0 +1,68 @@
+// ButtonBackground -- how the Material style draws a Button behind its label.
+//
+// Style art: it only draws. Button (dil/controls/common/button.dil) decides the
+// colours and the state and hands them in. Material draws a container in
+// `fill`, a thin rim where an outlined button has one, and over it the state
+// layer, which is where the press ripple comes from.
+
+import "state_layer.dil"
+
+ButtonBackground : Rectangle {
+    id: art
+
+    property color fill: "#00000000"
+    property color ink: "#000000"
+    property real  cornerRadius: 20
+    property color outline: "#00000000"
+    property real  outlineWidth: 0
+    property bool  flat: false
+    property bool  highlighted: false
+    property bool  pressed: false
+    property bool  hovered: false
+    property bool  focused: false
+    property bool  active: true
+    property real  pressX: 0
+    property real  pressY: 0
+    property real  progress: 0
+    // A DelayButton's: whether the style draws its progress as a track along
+    // the foot (material2 does) rather than the sweep across, and whether
+    // the button is checked, which colours that track. Not drawn here.
+    property bool  delayBar: false
+    property bool  checked: false
+    // How far the button is raised. Only material2 throws a shadow for it.
+    property real  elevation: 0
+
+    color: art.fill
+    radius: art.cornerRadius
+    border.width: art.outlineWidth
+    border.color: art.outline
+
+    // A DelayButton's progress, drawn across the button under the state layer:
+    // the button's rounded shape revealed as far as `progress`, clipping
+    // its fill -- the leading edge a straight cut, the corners kept, and
+    // nothing drawn past the silhouette.
+    Item {
+        visible: art.progress > 0
+        width: art.width * art.progress
+        height: art.height
+        clip: true
+        Rectangle {
+            width: art.width
+            height: art.height
+            radius: art.cornerRadius
+            color: Dil.alpha(art.ink, 0.24)
+        }
+    }
+
+    StateLayer {
+        anchors.fill: parent
+        ink: art.ink
+        cornerRadius: art.cornerRadius
+        pressed: art.pressed
+        hovered: art.hovered
+        focused: art.focused
+        active: art.active
+        pressX: art.pressX
+        pressY: art.pressY
+    }
+}

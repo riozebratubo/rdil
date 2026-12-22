@@ -1,0 +1,36 @@
+// Step 6 of docs/GRAPHICS.md: the C++ chart (chartview.dil, chartview.cpp)
+// used like any element -- its properties bound, a tap writing one of them.
+
+import "chartview.dil"
+
+PaintedChart : Rectangle {
+    id: root
+    property list<real> values: [12, 18, 15, 24, 30, 27, 34]
+    property int picked: 6
+
+    width: 328
+    height: 220
+    radius: 16
+    color: "#1f1d26"
+    border.width: 1
+    border.color: "#2e2a3a"
+
+    Text { x: 16; y: 14; text: "Drawn by C++"; color: "#e8e4f0"; pixelSize: 16 }
+
+    ChartView {
+        id: chart
+        x: 8; y: 44
+        width: 312; height: 168
+        picked: root.picked
+        lineColor: "#7fe0c8"
+
+        // The data goes in through the class's function: now, and on every change.
+        Component.onCompleted: chart.setValues(root.values)
+
+        TapHandler {
+            onTapped: root.picked = (root.picked + 1) % root.values.length
+        }
+    }
+
+    onValuesChanged: chart.setValues(root.values)
+}

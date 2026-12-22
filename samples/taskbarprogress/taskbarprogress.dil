@@ -1,0 +1,111 @@
+// TaskbarProgress -- the probe for Dil.taskbarProgress (dil_app TASKBAR_PROGRESS).
+//
+// Look at the app's taskbar button (Windows), Dock icon (macOS) or launcher
+// icon (Linux) while pressing:
+//
+//   - Start: indeterminate (Windows' marquee; macOS's sliding segment; Linux
+//     an empty bar)
+//   - the slider / +10: the value, normal colour; it also ends a pause or an error
+//   - Pause: the bar as it is, paused (Windows yellow; macOS yellow; Linux unchanged)
+//   - Error: the bar as it is, error (Windows red; macOS red; Linux urgent)
+//   - Pause / Error right after Start: a full bar in that colour
+//   - End: no bar
+//   - Run: 0 to 100 over five seconds, by a Timer
+//   - the Inspector row: the same calls on an independent Window, which has a
+//     taskbar button of its own on Windows (macOS and Linux show them on the
+//     one icon)
+
+TaskbarProgress : ApplicationWindow {
+    id: main
+    title: "Taskbar progress"
+
+    property real value: 0
+    property string state: "none"
+
+    Window {
+        id: inspector
+        title: "Inspector (own taskbar button)"
+        independent: true
+        width: 360
+        height: 160
+        VerticalLayout {
+            anchors.fill: parent
+            anchors.margins: 12
+            spacing: 8
+            Label { text: "independent: a button of its own on Windows" }
+            HorizontalLayout {
+                spacing: 8
+                Button { text: "Start"; onClicked: { Dil.taskbarProgress.start(inspector) } }
+                Button { text: "60%"; onClicked: { Dil.taskbarProgress.set(60, inspector) } }
+                Button { text: "Error"; onClicked: { Dil.taskbarProgress.error(inspector) } }
+                Button { text: "End"; onClicked: { Dil.taskbarProgress.end(inspector) } }
+            }
+        }
+    }
+
+    Timer {
+        id: run
+        interval: 50
+        repeat: true
+        onTriggered: {
+            main.value = main.value + 1
+            if (main.value >= 100) {
+                main.value = 100
+                run.stop()
+            }
+            Dil.taskbarProgress.set(main.value)
+            main.state = "normal"
+        }
+    }
+
+    VerticalLayout {
+        anchors.fill: parent
+        anchors.margins: 16
+        spacing: 12
+
+        Label {
+            text: Dil.taskbarProgress.available() ? "This platform shows it." : "Nothing here (a phone)."
+        }
+        Label { text: "state: {main.state}, value: {Math.round(main.value)}" }
+
+        Slider {
+            width: fill
+            from: 0
+            to: 100
+            value: main.value
+            onMoved: {
+                main.value = value
+                Dil.taskbarProgress.set(value)
+                main.state = "normal"
+            }
+        }
+
+        HorizontalLayout {
+            spacing: 8
+            Button {
+                text: "Start"
+                onClicked: { Dil.taskbarProgress.start(); main.state = "indeterminate"; main.value = 0 }
+            }
+            Button {
+                text: "+10"
+                onClicked: {
+                    main.value = Math.min(100, main.value + 10)
+                    Dil.taskbarProgress.set(main.value)
+                    main.state = "normal"
+                }
+            }
+            Button { text: "Pause"; onClicked: { Dil.taskbarProgress.pause(); main.state = "paused" } }
+            Button { text: "Error"; onClicked: { Dil.taskbarProgress.error(); main.state = "error" } }
+            Button {
+                text: "End"
+                onClicked: { run.stop(); Dil.taskbarProgress.end(); main.state = "none"; main.value = 0 }
+            }
+        }
+
+        HorizontalLayout {
+            spacing: 8
+            Button { text: "Run"; onClicked: { main.value = 0; run.start() } }
+            Button { text: "Inspector"; onClicked: { inspector.show() } }
+        }
+    }
+}

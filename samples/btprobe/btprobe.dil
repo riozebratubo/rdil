@@ -1,0 +1,531 @@
+// BT probe -- dil::bt, from a screen, and the device check for it.
+//
+//   BLE      the adapter, the permissions (asked two ways), a scan
+//   GATT     the connected device's characteristics: pick one, then read,
+//            write, subscribe; notifications land in the value line
+//   Classic  paired devices and discovery, an RFCOMM serial link, send and
+//            receive
+//   Log      everything that happened, newest first
+//
+// The Bluetooth code is the templates in btprobe_app.h, reached through
+// `native` functions. The permission lines below are the .dil builtin
+// Platform.hasPermission(), which follows a request's answer (and Settings)
+// with no code of its own.
+
+// One row of any of the three lists. C++ fills them (btprobe_rows.cpp).
+struct Row {
+    title:  string
+    detail: string
+}
+
+BtProbe : Item {
+    id: app
+
+    property int tab: 0
+
+    // ---- the adapter and the permissions ------------------------------------------
+
+    property string power:       ""
+    property bool   access:      false
+    property bool   locationOff: false
+
+    // The .dil builtin: each a binding that follows the permission's grant.
+    property bool hasScan:     Platform.hasPermission("android.permission.BLUETOOTH_SCAN")
+    property bool hasConnect:  Platform.hasPermission("android.permission.BLUETOOTH_CONNECT")
+    property bool hasLocation: Platform.hasPermission("android.permission.ACCESS_FINE_LOCATION")
+
+    // ---- BLE -----------------------------------------------------------------------
+
+    property bool   scanning:   false
+    property int    foundCount: 0
+    property bool   namedOnly:  true
+    property model<Row> foundRows bind "({ let dil_a1 = (crate::app::Which::kFound) as i32; crate::app::rows(cx, dil_a1) })"
+
+    property string device:      ""
+    property string gattState:   "not connected"
+    property int    mtu:         0
+    property model<Row> charRows bind "({ let dil_a1 = (crate::app::Which::kChars) as i32; crate::app::rows(cx, dil_a1) })"
+    property string selName:     ""
+    property bool   selRead:     false
+    property bool   selWrite:    false
+    property bool   selNotify:   false
+    property string lastValue:   ""
+    property int    notifyCount: 0
+
+    // ---- Classic -------------------------------------------------------------------
+
+    property int    classicCount: 0
+    property bool   discovering:  false
+    property model<Row> classicRows bind "({ let dil_a1 = (crate::app::Which::kClassic) as i32; crate::app::rows(cx, dil_a1) })"
+    property string linkState:    "not connected"
+    property string linkDevice:   ""
+    property bool   secureLink:   true
+    property bool   crlf:         true
+    property string rxText:       ""
+
+    // ---- the log -------------------------------------------------------------------
+
+    property string logText:  ""
+    property string lastLine: ""
+
+    // ---- the Bluetooth code ----------------------------------------------------------
+
+    function init() native {
+        // (BtProbe is written later through self.me(), D77)
+        crate::app::init(self);
+    }
+    function requestAccess() native {
+        crate::app::request_access(self);
+    }
+    function powerOn() native {
+        crate::app::power_on(self);
+    }
+    function startScan() native {
+        { let dil_a1 = self.named_only(); crate::app::start_scan(self, dil_a1) };
+    }
+    function stopScan() native {
+        crate::app::stop_scan(self);
+    }
+    function connectBle(i: int) native {
+        crate::app::connect_ble(self, i);
+    }
+    function disconnectBle() native {
+        crate::app::disconnect_ble(self);
+    }
+    function selectChr(i: int) native {
+        crate::app::select_chr(self, i);
+    }
+    function readChr() native {
+        crate::app::read_chr(self);
+    }
+    function writeChr(text: string) native {
+        { let dil_a1 = &text; crate::app::write_chr(self, dil_a1) };
+    }
+    function subscribeChr(on: bool) native {
+        crate::app::subscribe_chr(self, on);
+    }
+    function readRssi() native {
+        crate::app::read_rssi(self);
+    }
+    function listPaired() native {
+        crate::app::list_paired(self);
+    }
+    function discover() native {
+        crate::app::discover(self);
+    }
+    function connectClassic(i: int) native {
+        { let dil_a1 = self.secure_link(); crate::app::connect_classic(self, i, dil_a1) };
+    }
+    function closeClassic() native {
+        crate::app::close_classic(self);
+    }
+    function sendClassic(text: string) native {
+        { let dil_a1 = &text; let dil_a2 = self.crlf(); crate::app::send_classic(self, dil_a1, dil_a2) };
+    }
+
+    Component.onCompleted: { Theme.dark = Screen.darkMode; app.init() }
+    onActivated: { Theme.dark = Screen.darkMode }
+
+    // ---- the screen ------------------------------------------------------------------
+
+    ApplicationWindow {
+        anchors.fill: parent
+
+        header: ToolBar {
+            Label {
+                stretch: 1
+                text: dTr("BT probe")
+                fontSize: Theme.titleFontSize
+            }
+            Label {
+                text: dTr("bluetooth %1").arg(app.power)
+                color: app.power == "on" ? Theme.onSurfaceVariant : Theme.error
+                fontSize: Theme.smallFontSize
+            }
+        }
+
+        VerticalLayout {
+            width: fill
+            height: fill
+
+            TabBar {
+                width: fill
+                currentIndex: app.tab
+                onCurrentIndexChanged: { app.tab = currentIndex }
+                TabButton { text: dTr("BLE") }
+                TabButton { text: dTr("GATT") }
+                TabButton { text: dTr("Classic") }
+                TabButton { text: dTr("Log") }
+            }
+
+            // The newest log line, on every page.
+            Text {
+                width: fill
+                leftPadding: 16
+                rightPadding: 16
+                topPadding: 4
+                pixelSize: Theme.smallFontSize
+                color: Theme.onSurfaceVariant
+                elide: Text.ElideRight
+                text: app.lastLine
+            }
+
+            StackLayout {
+                width: fill
+                stretch: 1
+                currentIndex: app.tab
+
+                // ---- BLE ---------------------------------------------------------------
+
+                VerticalLayout {
+                    width: fill
+                    height: fill
+                    padding: 16
+                    spacing: 8
+
+                    // Platform.hasPermission(): a binding, recomputed when a
+                    // request comes back or the app returns from Settings.
+                    Text {
+                        width: fill
+                        pixelSize: Theme.smallFontSize
+                        color: Theme.onSurfaceVariant
+                        wrapMode: Text.WordWrap
+                        text: dTr("SCAN %1, CONNECT %2, FINE_LOCATION %3").arg(app.hasScan).arg(app.hasConnect).arg(app.hasLocation)
+                    }
+                    Text {
+                        width: fill
+                        visible: app.locationOff
+                        pixelSize: Theme.smallFontSize
+                        color: Theme.error
+                        wrapMode: Text.WordWrap
+                        text: dTr("Location is off: before Android 12 a scan finds nothing without it.")
+                    }
+
+                    HorizontalLayout {
+                        width: fill
+                        height: content
+                        spacing: 8
+
+                        Button {
+                            text: dTr("Allow")
+                            // What this Android version asks for: the two
+                            // Bluetooth ones from 12 on, location before it.
+                            highlighted: !app.hasConnect && !app.hasLocation
+                            onClicked: { app.requestAccess() }
+                        }
+                        // The .dil's own way to ask: no answer to wait for,
+                        // the line above just changes.
+                        Button {
+                            text: dTr("Allow (DIL)")
+                            onClicked: { Platform.requestPermission("android.permission.BLUETOOTH_SCAN", "android.permission.BLUETOOTH_CONNECT") }
+                        }
+                        Button {
+                            text: dTr("Turn on")
+                            enabled: app.power == "off"
+                            onClicked: { app.powerOn() }
+                        }
+                    }
+
+                    HorizontalLayout {
+                        width: fill
+                        height: content
+                        spacing: 8
+
+                        Button {
+                            text: app.scanning ? dTr("Stop") : dTr("Scan")
+                            highlighted: app.access && !app.scanning
+                            onClicked: { if (app.scanning) { app.stopScan() } else { app.startScan() } }
+                        }
+                        CheckBox {
+                            text: dTr("named only")
+                            checked: app.namedOnly
+                            onToggled: { app.namedOnly = checked }
+                        }
+                        Label {
+                            stretch: 1
+                            text: dTr("%n found", "", app.foundCount)
+                            color: Theme.onSurfaceVariant
+                            fontSize: Theme.smallFontSize
+                        }
+                    }
+
+                    ScrollView {
+                        width: fill
+                        stretch: 1
+
+                        VerticalLayout {
+                            width: fill
+
+                            for r[i] in app.foundRows {
+                                VerticalLayout {
+                                    width: fill
+                                    height: content
+
+                                    ItemDelegate {
+                                        width: fill
+                                        text: r.title
+                                        onClicked: { app.connectBle(i) }
+                                    }
+                                    Text {
+                                        width: fill
+                                        leftPadding: 16
+                                        bottomPadding: 6
+                                        pixelSize: Theme.smallFontSize
+                                        color: Theme.onSurfaceVariant
+                                        wrapMode: Text.WrapAnywhere
+                                        text: r.detail
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // ---- GATT --------------------------------------------------------------
+
+                VerticalLayout {
+                    width: fill
+                    height: fill
+                    padding: 16
+                    spacing: 8
+
+                    Text {
+                        width: fill
+                        pixelSize: Theme.largeFontSize
+                        color: Theme.labelColor
+                        wrapMode: Text.WrapAnywhere
+                        text: app.device == "" ? dTr("Tap a device on the BLE page") : dTr("%1: %2, MTU %3").arg(app.device).arg(app.gattState).arg(app.mtu)
+                    }
+
+                    HorizontalLayout {
+                        width: fill
+                        height: content
+                        spacing: 8
+
+                        Button {
+                            text: dTr("Disconnect")
+                            enabled: app.device != ""
+                            onClicked: { app.disconnectBle() }
+                        }
+                        Button {
+                            text: dTr("RSSI")
+                            enabled: app.gattState == "connected"
+                            onClicked: { app.readRssi() }
+                        }
+                    }
+
+                    Text {
+                        width: fill
+                        pixelSize: Theme.smallFontSize
+                        color: Theme.onSurface
+                        wrapMode: Text.WrapAnywhere
+                        text: app.selName == "" ? dTr("No characteristic picked") : dTr("picked %1").arg(app.selName)
+                    }
+
+                    HorizontalLayout {
+                        width: fill
+                        height: content
+                        spacing: 8
+
+                        Button {
+                            text: dTr("Read")
+                            enabled: app.selRead
+                            onClicked: { app.readChr() }
+                        }
+                        Button {
+                            text: dTr("Notify on")
+                            enabled: app.selNotify
+                            onClicked: { app.subscribeChr(true) }
+                        }
+                        Button {
+                            text: dTr("off")
+                            enabled: app.selNotify
+                            onClicked: { app.subscribeChr(false) }
+                        }
+                    }
+
+                    HorizontalLayout {
+                        width: fill
+                        height: content
+                        spacing: 8
+
+                        TextField {
+                            id: writeField
+                            stretch: 1
+                            placeholderText: dTr("text, or 0x01ff")
+                        }
+                        Button {
+                            text: dTr("Write")
+                            enabled: app.selWrite
+                            onClicked: { app.writeChr(writeField.text) }
+                        }
+                    }
+
+                    Text {
+                        width: fill
+                        pixelSize: Theme.smallFontSize
+                        color: Theme.onSurface
+                        wrapMode: Text.WrapAnywhere
+                        text: dTr("value %1  (%n notification(s))", "", app.notifyCount).arg(app.lastValue)
+                    }
+
+                    ScrollView {
+                        width: fill
+                        stretch: 1
+
+                        VerticalLayout {
+                            width: fill
+
+                            for c[i] in app.charRows {
+                                VerticalLayout {
+                                    width: fill
+                                    height: content
+
+                                    ItemDelegate {
+                                        width: fill
+                                        text: c.title
+                                        onClicked: { app.selectChr(i) }
+                                    }
+                                    Text {
+                                        width: fill
+                                        leftPadding: 16
+                                        bottomPadding: 6
+                                        pixelSize: Theme.smallFontSize
+                                        color: Theme.onSurfaceVariant
+                                        wrapMode: Text.WrapAnywhere
+                                        text: c.detail
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // ---- Classic -------------------------------------------------------------
+
+                VerticalLayout {
+                    width: fill
+                    height: fill
+                    padding: 16
+                    spacing: 8
+
+                    HorizontalLayout {
+                        width: fill
+                        height: content
+                        spacing: 8
+
+                        Button {
+                            text: dTr("Paired")
+                            onClicked: { app.listPaired() }
+                        }
+                        Button {
+                            text: app.discovering ? dTr("Discovering...") : dTr("Discover")
+                            enabled: !app.discovering
+                            onClicked: { app.discover() }
+                        }
+                        CheckBox {
+                            text: dTr("secure")
+                            checked: app.secureLink
+                            onToggled: { app.secureLink = checked }
+                        }
+                    }
+
+                    Text {
+                        width: fill
+                        pixelSize: Theme.smallFontSize
+                        color: Theme.onSurface
+                        wrapMode: Text.WrapAnywhere
+                        text: app.linkDevice == "" ? dTr("%n device(s); tap one to open a serial link", "", app.classicCount) : dTr("%1: %2").arg(app.linkDevice).arg(app.linkState)
+                    }
+
+                    HorizontalLayout {
+                        width: fill
+                        height: content
+                        spacing: 8
+
+                        TextField {
+                            id: sendField
+                            stretch: 1
+                            placeholderText: dTr("text, or 0x01ff")
+                        }
+                        Button {
+                            text: dTr("Send")
+                            enabled: app.linkState == "connected"
+                            onClicked: { app.sendClassic(sendField.text) }
+                        }
+                        Button {
+                            text: dTr("Close")
+                            enabled: app.linkDevice != ""
+                            onClicked: { app.closeClassic() }
+                        }
+                    }
+                    CheckBox {
+                        text: dTr("end each send with CR LF")
+                        checked: app.crlf
+                        onToggled: { app.crlf = checked }
+                    }
+
+                    Text {
+                        width: fill
+                        height: 80
+                        pixelSize: Theme.smallFontSize
+                        color: Theme.onSurface
+                        wrapMode: Text.WrapAnywhere
+                        text: app.rxText == "" ? dTr("(nothing received)") : app.rxText
+                    }
+
+                    ScrollView {
+                        width: fill
+                        stretch: 1
+
+                        VerticalLayout {
+                            width: fill
+
+                            for d[i] in app.classicRows {
+                                VerticalLayout {
+                                    width: fill
+                                    height: content
+
+                                    ItemDelegate {
+                                        width: fill
+                                        text: d.title
+                                        onClicked: { app.connectClassic(i) }
+                                    }
+                                    Text {
+                                        width: fill
+                                        leftPadding: 16
+                                        bottomPadding: 6
+                                        pixelSize: Theme.smallFontSize
+                                        color: Theme.onSurfaceVariant
+                                        wrapMode: Text.WrapAnywhere
+                                        text: d.detail
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // ---- Log -----------------------------------------------------------------
+
+                ScrollView {
+                    width: fill
+                    height: fill
+
+                    VerticalLayout {
+                        width: fill
+                        padding: 16
+
+                        Text {
+                            width: fill
+                            pixelSize: Theme.smallFontSize
+                            color: Theme.onSurface
+                            wrapMode: Text.WrapAnywhere
+                            text: app.logText
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

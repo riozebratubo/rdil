@@ -1,0 +1,9 @@
+{
+  "name": "Links sample",
+  "id": "org.dil.linkssample",
+  "bundle_id": "org.dil.linkssample",
+  "description": "Links sample",
+  "category": "public.app-category.utilities",
+  "copyright": "© Links sample",
+  "devices": "both"
+}

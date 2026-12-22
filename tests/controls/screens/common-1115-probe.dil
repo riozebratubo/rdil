@@ -1,0 +1,154 @@
+// Controls review 2026-11-15, item 2: the members the controls share are
+// declared once (ControlBase, ButtonBase) and mean the same on every control
+// (common_1115_probe_dtest.cpp). Each control is here twice: as the style
+// leaves it, and with `padding: 3` written -- which is 3 on every side of
+// every one of them.
+Ctl1115Common : Item {
+    id: root
+    width: 400; height: 1400
+    property string log: ""
+    Flow {
+        width: 400
+        spacing: 4
+        Button { id: bt0; text: "b" }
+        Button { id: bt3; text: "b"; padding: 3 }
+        RoundButton { id: rb0; text: "r" }
+        RoundButton { id: rb3; text: "r"; padding: 3 }
+        ToolButton { id: tb0; text: "t" }
+        ToolButton { id: tb3; text: "t"; padding: 3 }
+        DelayButton { id: db0; text: "d" }
+        DelayButton { id: db3; text: "d"; padding: 3 }
+        CheckBox { id: cb0; text: "c" }
+        CheckBox { id: cb3; text: "c"; padding: 3 }
+        RadioButton { id: rd0; text: "r" }
+        RadioButton { id: rd3; text: "r"; padding: 3 }
+        Switch { id: sw0; text: "s" }
+        Switch { id: sw3; text: "s"; padding: 3 }
+        ItemDelegate { id: idl0; text: "i"; width: 150 }
+        ItemDelegate { id: idl3; text: "i"; width: 150; padding: 3 }
+        CheckDelegate { id: cd0; text: "c"; width: 150 }
+        CheckDelegate { id: cd3; text: "c"; width: 150; padding: 3 }
+        SwipeDelegate { id: sd0; text: "s"; width: 150 }
+        SwipeDelegate { id: sd3; text: "s"; width: 150; padding: 3 }
+        TabButton { id: tn0; text: "t" }
+        TabButton { id: tn3; text: "t"; padding: 3 }
+        AbstractButton { id: ab0; width: 40; height: 20 }
+        AbstractButton { id: ab3; width: 40; height: 20; padding: 3 }
+        Pane { id: pn0; width: 60; height: 30 }
+        Pane { id: pn3; width: 60; height: 30; padding: 3 }
+        Frame { id: fr0; width: 60; height: 30 }
+        Frame { id: fr3; width: 60; height: 30; padding: 3 }
+        GroupBox { id: gb0; title: "g"; width: 60; height: 50 }
+        GroupBox { id: gb3; title: "g"; width: 60; height: 50; padding: 3 }
+        Page { id: pg0; width: 60; height: 30 }
+        Page { id: pg3; width: 60; height: 30; padding: 3 }
+        ToolBar { id: tbar0; width: 100 }
+        ToolBar { id: tbar3; width: 100; padding: 3 }
+        MenuBar { id: mb0; width: 100 }
+        MenuBar { id: mb3; width: 100; padding: 3 }
+        Label { id: lb0; text: "l" }
+        Label { id: lb3; text: "l"; padding: 3 }
+        TextField { id: tf0; width: 100 }
+        TextField { id: tf3; width: 100; padding: 3 }
+        TextArea { id: ta0; width: 100; height: 60 }
+        TextArea { id: ta3; width: 100; height: 60; padding: 3 }
+        ComboBox { id: co0; width: 120; model: ["a", "b", "c", "d"] }
+        ComboBox { id: co3; width: 120; model: ["a", "b", "c", "d"]; padding: 3 }
+        SpinBox { id: sp0;  }
+        SpinBox { id: sp3; ; padding: 3 }
+    }
+    Popup { id: pp0 }
+    Popup { id: pp3; padding: 3 }
+    Dialog { id: dg0 }
+    Dialog { id: dg3; padding: 3 }
+    Menu { id: mn0 }
+    Menu { id: mn3; padding: 3 }
+    Drawer { id: dr0 }
+    Drawer { id: dr3; padding: 3 }
+    ToolTip { id: tt0 }
+    ToolTip { id: tt3; padding: 3 }
+
+    // The font group, on a label a button draws.
+    Button { id: fancy; x: 0; y: 1200; text: "fancy"
+             font.underline: true; font.strikeout: true; font.capitalization: "AllUppercase"; font.letterSpacing: 2 }
+    CheckBox { id: fancyBox; x: 120; y: 1200; text: "fancy"; font.underline: true; font.capitalization: "AllUppercase" }
+    ItemDelegate { id: fancyRow; x: 240; y: 1200; width: 150; text: "fancy"; font.strikeout: true; font.letterSpacing: 2 }
+
+    // The wheel: off unless asked.
+    Slider { id: wsOff; x: 0; y: 1260; width: 120; from: 0; to: 10; stepSize: 1; value: 5; onMoved: { root.log = root.log + "x" } }
+    Slider { id: ws; x: 130; y: 1260; width: 120; from: 0; to: 10; stepSize: 1; value: 5; wheelEnabled: true; onMoved: { root.log = root.log + "s" } }
+    Dial { id: wd; x: 260; y: 1090; from: 0; to: 10; stepSize: 1; value: 5; wheelEnabled: true; onMoved: { root.log = root.log + "d" } }
+    SpinBox { id: wp; x: 0; y: 1320; from: 0; to: 10; value: 5; wheelEnabled: true; onValueModified: { root.log = root.log + "p" } }
+    ComboBox { id: wc; x: 130; y: 1320; width: 120; model: ["a", "b", "c", "d"]; currentIndex: 2; wheelEnabled: true
+               onActivated: { root.log = root.log + "c" } }
+    Tumbler { id: wt; x: 260; y: 1300; height: 90; model: 6; currentIndex: 2; wheelEnabled: true }
+    TabBar { id: wb; x: 0; y: 1370; width: 250; currentIndex: 1; wheelEnabled: true
+             TabButton { text: "a" } TabButton { text: "b" } TabButton { text: "c" } }
+
+    function wheels() -> string {
+        return "{wsOff.value} {ws.value} {wd.value} {wp.value} {wc.currentIndex} {wt.currentIndex} {wb.currentIndex} {root.log}"
+    }
+
+    function pads(k: int, given: bool) -> string {
+        if k == 0 { return given ? "{bt3.leftPadding} {bt3.rightPadding} {bt3.topPadding} {bt3.bottomPadding}" : "{bt0.leftPadding} {bt0.rightPadding} {bt0.topPadding} {bt0.bottomPadding}" }
+        if k == 1 { return given ? "{rb3.leftPadding} {rb3.rightPadding} {rb3.topPadding} {rb3.bottomPadding}" : "{rb0.leftPadding} {rb0.rightPadding} {rb0.topPadding} {rb0.bottomPadding}" }
+        if k == 2 { return given ? "{tb3.leftPadding} {tb3.rightPadding} {tb3.topPadding} {tb3.bottomPadding}" : "{tb0.leftPadding} {tb0.rightPadding} {tb0.topPadding} {tb0.bottomPadding}" }
+        if k == 3 { return given ? "{db3.leftPadding} {db3.rightPadding} {db3.topPadding} {db3.bottomPadding}" : "{db0.leftPadding} {db0.rightPadding} {db0.topPadding} {db0.bottomPadding}" }
+        if k == 4 { return given ? "{cb3.leftPadding} {cb3.rightPadding} {cb3.topPadding} {cb3.bottomPadding}" : "{cb0.leftPadding} {cb0.rightPadding} {cb0.topPadding} {cb0.bottomPadding}" }
+        if k == 5 { return given ? "{rd3.leftPadding} {rd3.rightPadding} {rd3.topPadding} {rd3.bottomPadding}" : "{rd0.leftPadding} {rd0.rightPadding} {rd0.topPadding} {rd0.bottomPadding}" }
+        if k == 6 { return given ? "{sw3.leftPadding} {sw3.rightPadding} {sw3.topPadding} {sw3.bottomPadding}" : "{sw0.leftPadding} {sw0.rightPadding} {sw0.topPadding} {sw0.bottomPadding}" }
+        if k == 7 { return given ? "{idl3.leftPadding} {idl3.rightPadding} {idl3.topPadding} {idl3.bottomPadding}" : "{idl0.leftPadding} {idl0.rightPadding} {idl0.topPadding} {idl0.bottomPadding}" }
+        if k == 8 { return given ? "{cd3.leftPadding} {cd3.rightPadding} {cd3.topPadding} {cd3.bottomPadding}" : "{cd0.leftPadding} {cd0.rightPadding} {cd0.topPadding} {cd0.bottomPadding}" }
+        if k == 9 { return given ? "{sd3.leftPadding} {sd3.rightPadding} {sd3.topPadding} {sd3.bottomPadding}" : "{sd0.leftPadding} {sd0.rightPadding} {sd0.topPadding} {sd0.bottomPadding}" }
+        if k == 10 { return given ? "{tn3.leftPadding} {tn3.rightPadding} {tn3.topPadding} {tn3.bottomPadding}" : "{tn0.leftPadding} {tn0.rightPadding} {tn0.topPadding} {tn0.bottomPadding}" }
+        if k == 11 { return given ? "{ab3.leftPadding} {ab3.rightPadding} {ab3.topPadding} {ab3.bottomPadding}" : "{ab0.leftPadding} {ab0.rightPadding} {ab0.topPadding} {ab0.bottomPadding}" }
+        if k == 12 { return given ? "{pn3.leftPadding} {pn3.rightPadding} {pn3.topPadding} {pn3.bottomPadding}" : "{pn0.leftPadding} {pn0.rightPadding} {pn0.topPadding} {pn0.bottomPadding}" }
+        if k == 13 { return given ? "{fr3.leftPadding} {fr3.rightPadding} {fr3.topPadding} {fr3.bottomPadding}" : "{fr0.leftPadding} {fr0.rightPadding} {fr0.topPadding} {fr0.bottomPadding}" }
+        if k == 14 { return given ? "{gb3.leftPadding} {gb3.rightPadding} {gb3.topPadding} {gb3.bottomPadding}" : "{gb0.leftPadding} {gb0.rightPadding} {gb0.topPadding} {gb0.bottomPadding}" }
+        if k == 15 { return given ? "{pg3.leftPadding} {pg3.rightPadding} {pg3.topPadding} {pg3.bottomPadding}" : "{pg0.leftPadding} {pg0.rightPadding} {pg0.topPadding} {pg0.bottomPadding}" }
+        if k == 16 { return given ? "{tbar3.leftPadding} {tbar3.rightPadding} {tbar3.topPadding} {tbar3.bottomPadding}" : "{tbar0.leftPadding} {tbar0.rightPadding} {tbar0.topPadding} {tbar0.bottomPadding}" }
+        if k == 17 { return given ? "{mb3.leftPadding} {mb3.rightPadding} {mb3.topPadding} {mb3.bottomPadding}" : "{mb0.leftPadding} {mb0.rightPadding} {mb0.topPadding} {mb0.bottomPadding}" }
+        if k == 18 { return given ? "{lb3.leftPadding} {lb3.rightPadding} {lb3.topPadding} {lb3.bottomPadding}" : "{lb0.leftPadding} {lb0.rightPadding} {lb0.topPadding} {lb0.bottomPadding}" }
+        if k == 19 { return given ? "{tf3.leftPadding} {tf3.rightPadding} {tf3.topPadding} {tf3.bottomPadding}" : "{tf0.leftPadding} {tf0.rightPadding} {tf0.topPadding} {tf0.bottomPadding}" }
+        if k == 20 { return given ? "{ta3.leftPadding} {ta3.rightPadding} {ta3.topPadding} {ta3.bottomPadding}" : "{ta0.leftPadding} {ta0.rightPadding} {ta0.topPadding} {ta0.bottomPadding}" }
+        if k == 21 { return given ? "{co3.leftPadding} {co3.rightPadding} {co3.topPadding} {co3.bottomPadding}" : "{co0.leftPadding} {co0.rightPadding} {co0.topPadding} {co0.bottomPadding}" }
+        if k == 22 { return given ? "{sp3.leftPadding} {sp3.rightPadding} {sp3.topPadding} {sp3.bottomPadding}" : "{sp0.leftPadding} {sp0.rightPadding} {sp0.topPadding} {sp0.bottomPadding}" }
+        if k == 23 { return given ? "{pp3.leftPadding} {pp3.rightPadding} {pp3.topPadding} {pp3.bottomPadding}" : "{pp0.leftPadding} {pp0.rightPadding} {pp0.topPadding} {pp0.bottomPadding}" }
+        if k == 24 { return given ? "{dg3.leftPadding} {dg3.rightPadding} {dg3.topPadding} {dg3.bottomPadding}" : "{dg0.leftPadding} {dg0.rightPadding} {dg0.topPadding} {dg0.bottomPadding}" }
+        if k == 25 { return given ? "{mn3.leftPadding} {mn3.rightPadding} {mn3.topPadding} {mn3.bottomPadding}" : "{mn0.leftPadding} {mn0.rightPadding} {mn0.topPadding} {mn0.bottomPadding}" }
+        if k == 26 { return given ? "{dr3.leftPadding} {dr3.rightPadding} {dr3.topPadding} {dr3.bottomPadding}" : "{dr0.leftPadding} {dr0.rightPadding} {dr0.topPadding} {dr0.bottomPadding}" }
+        if k == 27 { return given ? "{tt3.leftPadding} {tt3.rightPadding} {tt3.topPadding} {tt3.bottomPadding}" : "{tt0.leftPadding} {tt0.rightPadding} {tt0.topPadding} {tt0.bottomPadding}" }
+        return ""
+    }
+    function name(k: int) -> string {
+        if k == 0 { return "Button" }
+        if k == 1 { return "RoundButton" }
+        if k == 2 { return "ToolButton" }
+        if k == 3 { return "DelayButton" }
+        if k == 4 { return "CheckBox" }
+        if k == 5 { return "RadioButton" }
+        if k == 6 { return "Switch" }
+        if k == 7 { return "ItemDelegate" }
+        if k == 8 { return "CheckDelegate" }
+        if k == 9 { return "SwipeDelegate" }
+        if k == 10 { return "TabButton" }
+        if k == 11 { return "AbstractButton" }
+        if k == 12 { return "Pane" }
+        if k == 13 { return "Frame" }
+        if k == 14 { return "GroupBox" }
+        if k == 15 { return "Page" }
+        if k == 16 { return "ToolBar" }
+        if k == 17 { return "MenuBar" }
+        if k == 18 { return "Label" }
+        if k == 19 { return "TextField" }
+        if k == 20 { return "TextArea" }
+        if k == 21 { return "ComboBox" }
+        if k == 22 { return "SpinBox" }
+        if k == 23 { return "Popup" }
+        if k == 24 { return "Dialog" }
+        if k == 25 { return "Menu" }
+        if k == 26 { return "Drawer" }
+        if k == 27 { return "ToolTip" }
+        return ""
+    }
+}

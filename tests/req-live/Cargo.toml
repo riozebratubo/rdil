@@ -1,0 +1,31 @@
+[package]
+name = "rdil-test-req-live"
+description = "DIL's tests/net-req req_live: req_live.req against httpbin.org over the platform's backend (needs the internet)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+build = "build.rs"
+
+[lib]
+path = "lib.rs"
+
+[dependencies]
+rdil-net = { path = "../../crates/rdil-net" }
+rdil-ui = { path = "../../crates/rdil-ui" }
+
+[build-dependencies]
+rdilc = { path = "../../rdilc" }
+
+[dev-dependencies]
+rdil-test = { path = "../../crates/rdil-test" }
+rdil-core = { path = "../../crates/rdil-core" }
+
+[[test]]
+name = "req_live"
+path = "req_live.rs"
+harness = false
+
+[lints]
+workspace = true

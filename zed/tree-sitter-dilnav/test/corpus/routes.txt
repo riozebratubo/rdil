@@ -1,0 +1,222 @@
+================================================================================
+routes line, import and comments
+================================================================================
+
+// the app's pages
+routes Nav;
+import "types.dil"
+/* a block
+   comment */
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (comment)
+  (routes_line
+    (identifier))
+  (import
+    (string
+      (string_content)))
+  (comment))
+
+================================================================================
+a route with no parameters
+================================================================================
+
+routes Nav
+route home() -> HomePage
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (routes_line
+    (identifier))
+  (route
+    (identifier)
+    (parameters)
+    (identifier)))
+
+================================================================================
+parameter types and defaults
+================================================================================
+
+routes Nav
+route book(id: int, sort: Sort = Sort.Title, f: Filter = {}, ids: list<int>, t: string = "a\"b", n: real = -1.5e3, h: int = 0x7f, on: bool = true, last: int = 3,) -> BookPage
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (routes_line
+    (identifier))
+  (route
+    (identifier)
+    (parameters
+      (parameter
+        (identifier)
+        (type
+          (identifier)))
+      (parameter
+        (identifier)
+        (type
+          (identifier))
+        (enum_value
+          (identifier)
+          (identifier)))
+      (parameter
+        (identifier)
+        (type
+          (identifier))
+        (struct_value))
+      (parameter
+        (identifier)
+        (list_type
+          (type
+            (identifier))))
+      (parameter
+        (identifier)
+        (type
+          (identifier))
+        (string
+          (string_content)
+          (escape_sequence)
+          (string_content)))
+      (parameter
+        (identifier)
+        (type
+          (identifier))
+        (number))
+      (parameter
+        (identifier)
+        (type
+          (identifier))
+        (number))
+      (parameter
+        (identifier)
+        (type
+          (identifier))
+        (boolean))
+      (parameter
+        (identifier)
+        (type
+          (identifier))
+        (number)))
+    (identifier)))
+
+================================================================================
+path with holes and a query
+================================================================================
+
+routes Nav
+route book(id: int, sort: string = "title") -> BookPage path "book/{id}?sort={sort}"
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (routes_line
+    (identifier))
+  (route
+    (identifier)
+    (parameters
+      (parameter
+        (identifier)
+        (type
+          (identifier)))
+      (parameter
+        (identifier)
+        (type
+          (identifier))
+        (string
+          (string_content))))
+    (identifier)
+    (path
+      (string
+        (string_content)
+        (hole)
+        (string_content)
+        (hole)))))
+
+================================================================================
+popup, reload and keep in any order
+================================================================================
+
+routes Nav
+route pick() -> Picker popup over home
+route edit(id: int) -> Editor reload path "edit/{id}"
+route s() -> S path "s" keep
+route dlg() -> Dlg popup
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (routes_line
+    (identifier))
+  (route
+    (identifier)
+    (parameters)
+    (identifier)
+    (popup
+      (identifier)))
+  (route
+    (identifier)
+    (parameters
+      (parameter
+        (identifier)
+        (type
+          (identifier))))
+    (identifier)
+    (reload)
+    (path
+      (string
+        (string_content)
+        (hole))))
+  (route
+    (identifier)
+    (parameters)
+    (identifier)
+    (path
+      (string
+        (string_content)))
+    (reload))
+  (route
+    (identifier)
+    (parameters)
+    (identifier)
+    (popup)))
+
+================================================================================
+the keywords as names
+================================================================================
+
+routes Nav
+route reload() -> P
+route keep(path: int, popup: bool, over: string, list: int) -> Q
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (routes_line
+    (identifier))
+  (route
+    (identifier)
+    (parameters)
+    (identifier))
+  (route
+    (identifier)
+    (parameters
+      (parameter
+        (identifier)
+        (type
+          (identifier)))
+      (parameter
+        (identifier)
+        (type
+          (identifier)))
+      (parameter
+        (identifier)
+        (type
+          (identifier)))
+      (parameter
+        (identifier)
+        (type
+          (identifier))))
+    (identifier)))

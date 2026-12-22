@@ -1,0 +1,609 @@
+// DIL Graphics -- the graphics gallery. One section per stage, top to bottom,
+// on a still screen (nothing moves unless tapped), so the same picture can be
+// taken with OpenGL and with Direct3D 11 and compared.
+
+Gfx : Item {
+    id: root
+    property int taps: 0
+    // Where the page is scrolled to, in dp: `dil-preview --set scroll=900`
+    // shoots a section further down.
+    property real scroll: 0
+    onScrollChanged: flick.contentY = root.scroll
+    Component.onCompleted: flick.contentY = root.scroll
+
+    Rectangle {
+        anchors.fill: parent
+        color: "#1d1b22"
+    }
+
+    Flickable {
+        id: flick
+        anchors.fill: parent
+        contentHeight: page.height + 32
+
+        Column {
+            id: page
+            x: 16
+            y: 16
+            spacing: 12
+
+            // ---- G1: paths -------------------------------------------------
+            Text { text: "Paths: dashes, crossing fills, new elements (taps: " + root.taps + ")"; color: "#e8e4f0"; pixelSize: 16 }
+
+            Shape {
+                width: 360
+                height: 200
+                // Taps count only on a fill, not the Shape's box.
+                containsMode: Shape.FillContains
+                TapHandler { onTapped: root.taps = root.taps + 1 }
+
+                ShapePath {
+                    strokeColor: "#a58cff"
+                    strokeWidth: 4
+                    fillColor: "transparent"
+                    strokeStyle: ShapePath.DashLine
+                    dashPattern: [3, 1.5, 0, 1.5]
+                    capStyle: ShapePath.RoundCap
+                    PathAngleArc { centerX: 60; centerY: 55; radiusX: 48; radiusY: 40; startAngle: 0; sweepAngle: 300 }
+                }
+
+                // A pentagram, winding (solid) and odd-even (hollow centre).
+                ShapePath {
+                    fillColor: "#f0c05a"
+                    strokeColor: "transparent"
+                    fillRule: ShapePath.WindingFill
+                    startX: 170; startY: 10
+                    PathLine { x: 199; y: 100 }
+                    PathLine { x: 122; y: 44 }
+                    PathLine { x: 218; y: 44 }
+                    PathLine { x: 141; y: 100 }
+                    PathLine { x: 170; y: 10 }
+                }
+                ShapePath {
+                    fillColor: "#f05a7a"
+                    strokeColor: "transparent"
+                    fillRule: ShapePath.OddEvenFill
+                    startX: 280; startY: 10
+                    PathLine { x: 309; y: 100 }
+                    PathLine { x: 232; y: 44 }
+                    PathLine { x: 328; y: 44 }
+                    PathLine { x: 251; y: 100 }
+                    PathLine { x: 280; y: 10 }
+                }
+
+                ShapePath {
+                    strokeColor: "#5af0c0"
+                    strokeWidth: 3
+                    fillColor: "#335af0c0"
+                    joinStyle: ShapePath.BevelJoin
+                    PathRectangle { x: 10; y: 120; width: 70; height: 60; radius: 14; topLeftRadius: 0 }
+                    PathRectangle { x: 90; y: 120; width: 70; height: 60; radius: 14; bevel: true }
+                }
+
+                // A sharp miter honoured exactly.
+                ShapePath {
+                    strokeColor: "#ffffff"
+                    strokeWidth: 3
+                    fillColor: "transparent"
+                    joinStyle: ShapePath.MiterJoin
+                    miterLimit: 30
+                    PathPolyline { path: [Dil.point(170, 180), Dil.point(200, 125), Dil.point(210, 180)] }
+                }
+
+                ShapePath {
+                    strokeColor: "#ffd28a"
+                    strokeWidth: 2
+                    fillColor: "transparent"
+                    startX: 220; startY: 170
+                    PathCurve { x: 245; y: 125 }
+                    PathCurve { x: 270; y: 175 }
+                    PathCurve { x: 295; y: 130 }
+                    PathCurve { x: 350; y: 165 }
+                }
+            }
+
+            Shape {
+                width: 360
+                height: 70
+                ShapePath {
+                    fillColor: "#7ab8ff"
+                    strokeColor: "#ffffff"
+                    strokeWidth: 1
+                    PathText { x: 10; y: 8; text: "PathText ✓"; font.pixelSize: 48; font.bold: true }
+                }
+                ShapePath {
+                    strokeColor: "#f05a7a"
+                    strokeWidth: 2
+                    fillColor: "transparent"
+                    PathMultiline { paths: [[Dil.point(290, 10), Dil.point(350, 60)], [Dil.point(290, 60), Dil.point(350, 10)]] }
+                }
+            }
+
+            // ---- G2: gradients ---------------------------------------------
+            Text { text: "Gradients: linear, radial (focal), conical, spreads, items"; color: "#e8e4f0"; pixelSize: 16 }
+
+            Shape {
+                width: 360
+                height: 100
+                ShapePath {
+                    strokeColor: "transparent"
+                    fillGradient: LinearGradient {
+                        x1: 10; y1: 0; x2: 60; y2: 0
+                        spread: ShapeGradient.ReflectSpread
+                        GradientStop { position: 0; color: "#7a5af0" }
+                        GradientStop { position: 0.5; color: "#f0c05a" }
+                        GradientStop { position: 1; color: "#f05a7a" }
+                    }
+                    PathRectangle { x: 10; y: 10; width: 130; height: 80; radius: 12 }
+                }
+                ShapePath {
+                    strokeColor: "transparent"
+                    fillGradient: RadialGradient {
+                        centerX: 200; centerY: 50; centerRadius: 40
+                        focalX: 185; focalY: 35; focalRadius: 4
+                        GradientStop { position: 0; color: "white" }
+                        GradientStop { position: 1; color: "#2f7fd6" }
+                    }
+                    PathAngleArc { centerX: 200; centerY: 50; radiusX: 40; radiusY: 40; startAngle: 0; sweepAngle: 360 }
+                }
+                ShapePath {
+                    strokeColor: "transparent"
+                    fillGradient: ConicalGradient {
+                        centerX: 300; centerY: 50; angle: 90
+                        GradientStop { position: 0; color: "#ff4040" }
+                        GradientStop { position: 0.33; color: "#40ff40" }
+                        GradientStop { position: 0.66; color: "#4040ff" }
+                        GradientStop { position: 1; color: "#ff4040" }
+                    }
+                    PathAngleArc { centerX: 300; centerY: 50; radiusX: 40; radiusY: 40; startAngle: 0; sweepAngle: 360 }
+                }
+            }
+
+            Row {
+                spacing: 10
+                LinearGradient {
+                    width: 110; height: 70
+                    start: Dil.point(0, 0)
+                    end: Dil.point(110, 70)
+                    gradient: Gradient {
+                        GradientStop { position: 0; color: "#1d1b22" }
+                        GradientStop { position: 0.5; color: "#5af0c0" }
+                        GradientStop { position: 0.5; color: "#f0c05a" }
+                        GradientStop { position: 1; color: "#1d1b22" }
+                    }
+                }
+                RadialGradient {
+                    width: 110; height: 70
+                    horizontalRadius: 55; verticalRadius: 25; angle: 20
+                    gradient: Gradient {
+                        GradientStop { position: 0; color: "#ffffff" }
+                        GradientStop { position: 1; color: "transparent" }
+                    }
+                }
+                ConicalGradient {
+                    width: 110; height: 70
+                    angle: 45
+                    gradient: Gradient {
+                        GradientStop { position: 0; color: "#7a5af0" }
+                        GradientStop { position: 1; color: "#5af0c0" }
+                    }
+                }
+            }
+
+            // ---- G3: image sampling and layer properties ---------------------
+            Text { text: "Sampling: smooth / smooth:false, mipmap off / on, layer.textureSize"; color: "#e8e4f0"; pixelSize: 16 }
+
+            Row {
+                spacing: 10
+                Image { width: 64; height: 64; source: "pixel.png" }
+                Image { width: 64; height: 64; source: "pixel.png"; smooth: false }
+                Image { width: 64; height: 64; source: "stripes.png" }
+                Image { width: 64; height: 64; source: "stripes.png"; mipmap: true }
+            }
+
+            Row {
+                spacing: 60
+                height: 90
+                // A layer drawn at its own size and scaled up: magnified.
+                Rectangle {
+                    width: 40; height: 24; radius: 6
+                    color: "#7a5af0"
+                    scale: 3
+                    transformOrigin: Item.TopLeft
+                    layer.enabled: true
+                    Text { x: 4; y: 4; text: "x3"; color: "white"; pixelSize: 12 }
+                }
+                // The same with a texture three times the size: sharp.
+                Rectangle {
+                    width: 40; height: 24; radius: 6
+                    color: "#7a5af0"
+                    scale: 3
+                    transformOrigin: Item.TopLeft
+                    layer.enabled: true
+                    layer.textureSize: Dil.size(120 * 2, 72 * 2)
+                    Text { x: 4; y: 4; text: "x3"; color: "white"; pixelSize: 12 }
+                }
+            }
+
+            // ---- G4: rounded clips and blend modes ----------------------------
+            Text { text: "clipRadius, per corner; layer.blendMode over a gradient"; color: "#e8e4f0"; pixelSize: 16 }
+
+            Row {
+                spacing: 12
+                Rectangle {
+                    width: 110; height: 80
+                    color: "#2f2a3a"
+                    clipRadius: 16
+                    Image { x: -20; y: -20; width: 160; height: 160; source: "pixel.png"; smooth: false }
+                }
+                Item {
+                    width: 110; height: 80
+                    clipRadius: 6
+                    topLeftClipRadius: 40
+                    bottomRightClipRadius: 0
+                    Rectangle { anchors.fill: parent; color: "#7a5af0" }
+                    Text { x: 30; y: 30; text: "corners"; color: "white"; pixelSize: 14 }
+                }
+            }
+
+            Item {
+                width: 360
+                height: 90
+                LinearGradient {
+                    anchors.fill: parent
+                    start: Dil.point(0, 0)
+                    end: Dil.point(360, 0)
+                    gradient: Gradient {
+                        GradientStop { position: 0; color: "#203060" }
+                        GradientStop { position: 0.5; color: "#c0c0c0" }
+                        GradientStop { position: 1; color: "#f0c05a" }
+                    }
+                }
+                Row {
+                    x: 6; y: 10
+                    spacing: 6
+                    Rectangle { width: 48; height: 70; radius: 8; color: "#e05a7a"; layer.blendMode: Layer.Normal
+                        Text { x: 4; y: 52; text: "norm"; color: "white"; pixelSize: 10 } }
+                    Rectangle { width: 48; height: 70; radius: 8; color: "#e05a7a"; layer.blendMode: Layer.Add
+                        Text { x: 4; y: 52; text: "add"; color: "white"; pixelSize: 10 } }
+                    Rectangle { width: 48; height: 70; radius: 8; color: "#e05a7a"; layer.blendMode: Layer.Multiply
+                        Text { x: 4; y: 52; text: "mult"; color: "white"; pixelSize: 10 } }
+                    Rectangle { width: 48; height: 70; radius: 8; color: "#e05a7a"; layer.blendMode: Layer.Screen
+                        Text { x: 4; y: 52; text: "screen"; color: "white"; pixelSize: 10 } }
+                    Rectangle { width: 48; height: 70; radius: 8; color: "#e05a7a"; layer.blendMode: Layer.Lighten
+                        Text { x: 4; y: 52; text: "light"; color: "white"; pixelSize: 10 } }
+                    Rectangle { width: 48; height: 70; radius: 8; color: "#e05a7a"; layer.blendMode: Layer.Darken
+                        Text { x: 4; y: 52; text: "dark"; color: "white"; pixelSize: 10 } }
+                }
+            }
+
+            Item {
+                width: 360
+                height: 90
+                LinearGradient {
+                    anchors.fill: parent
+                    start: Dil.point(0, 0)
+                    end: Dil.point(360, 0)
+                    gradient: Gradient {
+                        GradientStop { position: 0; color: "#203060" }
+                        GradientStop { position: 0.5; color: "#c0c0c0" }
+                        GradientStop { position: 1; color: "#f0c05a" }
+                    }
+                }
+                Row {
+                    x: 6; y: 10
+                    spacing: 6
+                    Rectangle { width: 48; height: 70; radius: 8; color: "#e05a7a"; layer.blendMode: Layer.Overlay
+                        Text { x: 4; y: 52; text: "over"; color: "white"; pixelSize: 10 } }
+                    Rectangle { width: 48; height: 70; radius: 8; color: "#e05a7a"; layer.blendMode: Layer.SoftLight
+                        Text { x: 4; y: 52; text: "soft"; color: "white"; pixelSize: 10 } }
+                    Rectangle { width: 48; height: 70; radius: 8; color: "#e05a7a"; layer.blendMode: Layer.ColorDodge
+                        Text { x: 4; y: 52; text: "dodge"; color: "white"; pixelSize: 10 } }
+                    Rectangle { width: 48; height: 70; radius: 8; color: "#e05a7a"; layer.blendMode: Layer.Difference
+                        Text { x: 4; y: 52; text: "diff"; color: "white"; pixelSize: 10 } }
+                    Rectangle { width: 48; height: 70; radius: 8; color: "#e05a7a"; layer.blendMode: Layer.Hue
+                        Text { x: 4; y: 52; text: "hue"; color: "white"; pixelSize: 10 } }
+                    Rectangle { width: 48; height: 70; radius: 8; color: "#e05a7a"; layer.blendMode: Layer.Luminosity
+                        Text { x: 4; y: 52; text: "lum"; color: "white"; pixelSize: 10 } }
+                }
+            }
+
+            // ---- G5: ShaderEffect inputs -------------------------------------
+            Text { text: "ShaderEffect: own uniforms, an Image and a hidden item as textures"; color: "#e8e4f0"; pixelSize: 16 }
+
+            Row {
+                spacing: 12
+                // The texture a ShaderEffect samples: drawn here as itself too.
+                Image { id: g5pic; width: 70; height: 70; source: "pixel.png"; smooth: false }
+
+                // An item only the effect sees.
+                Item {
+                    id: g5mask
+                    width: 120; height: 70
+                    Rectangle { x: 10; y: 5; width: 100; height: 60; radius: 30; color: "white" }
+                    Text { x: 30; y: 24; text: "MASK"; color: "black"; pixelSize: 16 }
+                }
+                ShaderEffectSource { id: g5maskSrc; sourceItem: g5mask; hideSource: true }
+
+                Rectangle {
+                    width: 120; height: 70
+                    color: "#2f2a3a"
+                    ShaderEffect {
+                        tint: "#5af0c0"
+                        center: Dil.point(0.5, 0.5)
+                        strength: 0.8
+                        pic: g5pic
+                        mask: g5maskSrc
+                        fragment {
+                            uniform lowp vec4 tint;
+                            uniform vec2 center;
+                            uniform float strength;
+                            uniform sampler2D pic;
+                            uniform sampler2D mask;
+                            void main()
+                            {
+                                highp vec4 base = texture(source, dil_TexCoord0);
+                                highp vec4 p    = texture(pic, (dil_TexCoord0 - center) * 2.0 + center);
+                                highp float m   = texture(mask, dil_TexCoord0).r;
+                                highp vec4 lit  = vec4(p.rgb * tint.rgb, 1.0);
+                                fColor = mix(base, lit, m * strength);
+                            }
+                        }
+                    }
+                }
+            }
+
+            // A vertex stage over a GridMesh: the rows wave by `phase`.
+            Rectangle {
+                width: 300; height: 70
+                color: "#7a5af0"
+                Text { x: 20; y: 20; text: "vertex shader + GridMesh"; color: "white"; pixelSize: 18 }
+                ShaderEffect {
+                    phase: 1.2
+                    amp: 6
+                    mesh: GridMesh { resolution: Dil.size(30, 4) }
+                    vertex {
+                        uniform highp mat4 dil_Matrix;
+                        attribute highp vec4 dil_Vertex;
+                        attribute highp vec2 dil_MultiTexCoord0;
+                        varying highp vec2 dil_TexCoord0;
+                        uniform float phase;
+                        uniform float amp;
+                        void main()
+                        {
+                            dil_TexCoord0 = dil_MultiTexCoord0;
+                            highp vec4 p = dil_Vertex;
+                            p.y += sin(p.x * 0.05 + phase) * amp * (0.5 - abs(dil_MultiTexCoord0.y - 0.5));
+                            gl_Position = dil_Matrix * p;
+                        }
+                    }
+                    fragment {
+                        void main()
+                        {
+                            fColor = texture(source, dil_TexCoord0);
+                        }
+                    }
+                }
+            }
+
+            // ---- G6: effects -------------------------------------------------
+            Text { text: "Effects: colour matrix kinds, mask, inner shadow, wide blur"; color: "#e8e4f0"; pixelSize: 16 }
+            Rectangle {
+                id: g6dot
+                width: 60; height: 60; radius: 30
+                visible: false
+                gradient: Gradient {
+                    GradientStop { position: 0; color: "white" }
+                    GradientStop { position: 1; color: "#ffffff00" }
+                }
+            }
+            Row {
+                spacing: 6
+                Image { width: 56; height: 56; source: "pixel.png"; smooth: false; layer.enabled: true; layer.effect: Layer.Saturation; layer.amount: -1 }
+                Image { width: 56; height: 56; source: "pixel.png"; smooth: false; layer.enabled: true; layer.effect: Layer.Saturation; layer.amount: 1 }
+                Image { width: 56; height: 56; source: "pixel.png"; smooth: false; layer.enabled: true; layer.effect: Layer.Desaturate; layer.amount: 0.7 }
+                Image { width: 56; height: 56; source: "pixel.png"; smooth: false; layer.enabled: true; layer.effect: Layer.ColorOverlay; layer.color: "#20a0f0a0" }
+                Image { width: 56; height: 56; source: "pixel.png"; smooth: false; layer.enabled: true; layer.effect: Layer.Gamma; layer.amount: 2.2 }
+                Image { width: 56; height: 56; source: "pixel.png"; smooth: false; layer.enabled: true; layer.effect: Layer.Colorize; layer.color: "#f0a020"; layer.amount: 0.8 }
+            }
+            Row {
+                spacing: 10
+                Image {
+                    width: 60; height: 60; source: "stripes.png"
+                    layer.enabled: true; layer.effect: Layer.OpacityMask; layer.maskSource: g6dot
+                }
+                Rectangle {
+                    width: 90; height: 60; radius: 12; color: "#e8e4f0"
+                    layer.enabled: true; layer.effect: Layer.InnerShadow
+                    layer.radius: 8; layer.offsetX: 4; layer.offsetY: 4; layer.color: "#000000a0"
+                    Text { anchors.centerIn: parent; text: "inset"; color: "#404040"; pixelSize: 16 }
+                }
+                Rectangle {
+                    width: 90; height: 60; color: "#7a5af0"
+                    layer.enabled: true; layer.effect: Layer.Blur; layer.radius: 60
+                    Text { anchors.centerIn: parent; text: "r 60"; color: "white"; pixelSize: 20 }
+                }
+                Rectangle {
+                    width: 90; height: 60; color: "#7a5af0"
+                    layer.enabled: true; layer.effect: Layer.Blur; layer.radius: 200
+                    Text { anchors.centerIn: parent; text: "r 200"; color: "white"; pixelSize: 20 }
+                }
+            }
+
+            Text { text: "MultiEffect: in layer.effect, and as an item over a source"; color: "#e8e4f0"; pixelSize: 16 }
+            Row {
+                spacing: 12
+                Image {
+                    id: g6pic
+                    width: 80; height: 80; source: "stripes.png"
+                    layer.enabled: true
+                    layer.effect: MultiEffect {
+                        blurEnabled: true
+                        blur: 0.25
+                        blurMax: 32
+                        saturation: -0.6
+                        colorization: 0.4
+                        colorizationColor: "#00a0ff"
+                        shadowEnabled: true
+                        shadowColor: "#000000c0"
+                        shadowHorizontalOffset: 6
+                        shadowVerticalOffset: 6
+                    }
+                }
+                Image {
+                    width: 80; height: 80; source: "stripes.png"
+                    layer.enabled: true
+                    layer.effect: MultiEffect {
+                        maskEnabled: true
+                        maskSource: g6dot
+                        maskThresholdMin: 0.4
+                        maskSpreadAtMin: 0.2
+                        brightness: 0.3
+                    }
+                }
+                MultiEffect {
+                    source: g6pic
+                    width: 120; height: 80
+                    contrast: 0.6
+                    saturation: 1
+                }
+                Rectangle {
+                    width: 80; height: 80; color: "teal"
+                    layer.enabled: true
+                    layer.effect: ShaderEffect {
+                        fragment {
+                            void main() { fColor = texture(source, dil_TexCoord0).bgra; }
+                        }
+                    }
+                    Text { anchors.centerIn: parent; text: "bgra"; color: "white"; pixelSize: 16 }
+                }
+            }
+
+            // ---- G7: Canvas --------------------------------------------------
+            Text { text: "Canvas: paths, gradients, dashes, clip, text, images, shadow, composite"; color: "#e8e4f0"; pixelSize: 16 }
+            Image { id: g7pic; width: 8; height: 8; source: "pixel.png"; visible: false }
+            Canvas {
+                id: g7canvas
+                width: 400; height: 220
+                onPaint: {
+                    let ctx = getContext("2d")
+                    ctx.reset()
+                    ctx.fillStyle = "#2a2440"
+                    ctx.fillRect(0, 0, width, height)
+
+                    // A gradient-filled path with a dashed outline.
+                    let g = ctx.createLinearGradient(10, 0, 130, 0)
+                    g.addColorStop(0, "#f0c05a")
+                    g.addColorStop(1, "#e05a7a")
+                    ctx.fillStyle = g
+                    ctx.beginPath()
+                    ctx.moveTo(20, 20)
+                    ctx.lineTo(120, 20)
+                    ctx.quadraticCurveTo(140, 60, 110, 90)
+                    ctx.arcTo(70, 110, 30, 90, 20)
+                    ctx.closePath()
+                    ctx.fill()
+                    ctx.strokeStyle = "white"
+                    ctx.lineWidth = 2
+                    ctx.setLineDash([6, 4])
+                    ctx.stroke()
+                    ctx.setLineDash([])
+
+                    // A radial gradient circle, a rounded rect, an ellipse.
+                    let r = ctx.createRadialGradient(190, 50, 4, 190, 55, 40)
+                    r.addColorStop(0, "white")
+                    r.addColorStop(1, "#7a5af0")
+                    ctx.fillStyle = r
+                    ctx.beginPath()
+                    ctx.arc(190, 55, 40, 0, Math.PI * 2)
+                    ctx.fill()
+                    ctx.strokeStyle = "rgba(90, 200, 240, 0.9)"
+                    ctx.lineWidth = 4
+                    ctx.lineJoin = "round"
+                    ctx.beginPath()
+                    ctx.roundedRect(250, 15, 60, 40, 10, 10)
+                    ctx.ellipse(320, 15, 70, 40)
+                    ctx.stroke()
+
+                    // Turned, scaled, and a shadow.
+                    ctx.save()
+                    ctx.translate(290, 110)
+                    ctx.rotate(0.3)
+                    ctx.shadowColor = "#000000c0"
+                    ctx.shadowBlur = 8
+                    ctx.shadowOffsetX = 4
+                    ctx.shadowOffsetY = 4
+                    ctx.fillStyle = "#4fd1a0"
+                    ctx.fillRect(-30, -20, 60, 40)
+                    ctx.restore()
+
+                    // Clipped to a circle: stripes of colour.
+                    ctx.save()
+                    ctx.beginPath()
+                    ctx.arc(60, 165, 40, 0, Math.PI * 2)
+                    ctx.clip()
+                    for i in 0..8 {
+                        ctx.fillStyle = i % 2 == 0 ? "#f0c05a" : "#5a8af0"
+                        ctx.fillRect(20 + i * 10, 120, 10, 90)
+                    }
+                    ctx.restore()
+
+                    // A pattern, a picture, and clearRect punching through.
+                    ctx.fillStyle = ctx.createPattern(g7pic, "repeat")
+                    ctx.fillRect(120, 130, 60, 60)
+                    ctx.drawImage(g7pic, 190, 130, 40, 40)
+                    ctx.clearRect(140, 150, 20, 20)
+
+                    // Text, filled and stroked, aligned.
+                    ctx.font = "bold 22px sans-serif"
+                    ctx.textAlign = "center"
+                    ctx.textBaseline = "middle"
+                    ctx.fillStyle = "#e8e4f0"
+                    ctx.fillText("Context2D", 320, 180)
+                    ctx.strokeStyle = "#f0c05a"
+                    ctx.lineWidth = 1
+                    ctx.strokeText("outline", 320, 205)
+
+                    // Composite: destination-out cuts a hole in the shape above.
+                    ctx.globalCompositeOperation = "destination-out"
+                    ctx.beginPath()
+                    ctx.arc(70, 55, 12, 0, Math.PI * 2)
+                    ctx.fill()
+                    ctx.globalCompositeOperation = "source-over"
+                }
+            }
+
+            // ---- G8: perspective ---------------------------------------------
+            Text { text: "Perspective: Rotation about y and x, Matrix4x4"; color: "#e8e4f0"; pixelSize: 16 }
+            Row {
+                spacing: 24
+                Rectangle {
+                    width: 110; height: 80; radius: 8; color: "#7a5af0"
+                    transform: Rotation { origin.x: 55; origin.y: 40; axis { x: 0; y: 1; z: 0 } angle: 50 }
+                    Text { anchors.centerIn: parent; text: "y 50"; color: "white"; pixelSize: 20 }
+                }
+                Rectangle {
+                    width: 110; height: 80; radius: 8; color: "#e05a7a"
+                    transform: Rotation { origin.x: 55; origin.y: 40; axis { x: 1; y: 0; z: 0 } angle: 55 }
+                    Text { anchors.centerIn: parent; text: "x 55"; color: "white"; pixelSize: 20 }
+                }
+                Image {
+                    width: 110; height: 80; source: "stripes.png"
+                    transform: Matrix4x4 {
+                        matrix: Dil.matrix4x4(1, 0, 0, 0,
+                                             0, 1, 0, 0,
+                                             0, 0, 1, 0,
+                                             0.004, 0.002, 0, 1)
+                    }
+                }
+                Rectangle {
+                    width: 110; height: 80; color: "#4fd1a0"
+                    transform: Rotation { origin.x: 0; origin.y: 40; axis { x: 0; y: 1; z: 0 } angle: -70 }
+                    Text { anchors.centerIn: parent; text: "door"; color: "#202020"; pixelSize: 20 }
+                }
+            }
+
+            // ---- (more sections go here) ----
+        }
+    }
+}

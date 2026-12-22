@@ -1,0 +1,29 @@
+# R15: the kinds probe as a program, so its line table can be checked (check_lines.py with
+# the binary) and the debugger has something with every kind of DIL code to stop in.
+#
+#     cargo build -p debugger-lines --profile rdbg
+[package]
+name = "debugger-lines"
+description = "rdil's debug-lines probe: one of every kind of DIL code a debugger steps through"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+build = "build.rs"
+
+[[bin]]
+name = "debugger-lines"
+path = "main.rs"
+
+[dependencies]
+rdil = { path = "../../crates/rdil" }
+rdil-ui = { path = "../../crates/rdil-ui" }
+rdil-core = { path = "../../crates/rdil-core" }
+rdil-render = { path = "../../crates/rdil-render" }
+
+[build-dependencies]
+rdilc = { path = "../../rdilc" }
+
+[lints]
+workspace = true

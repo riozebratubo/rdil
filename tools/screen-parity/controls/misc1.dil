@@ -1,0 +1,30 @@
+// What else is ported so far: a ToolTip of its own, a Drawer, a SwipeDelegate, the
+// LoadingIndicator's shapes and a PageIndicator.
+Screen : VerticalLayout {
+    id: root
+    property bool tip: false
+    property int page: 1
+    property int said: 0
+    spacing: 6
+
+    Button {
+        id: copy
+        text: "Copy"
+        onClicked: { root.said += 1; drawer.open() }
+        ToolTip { text: "Copies it"; visible: root.tip }
+    }
+    SwipeDelegate {
+        width: 240
+        text: "Swipe me"
+        onClicked: { root.said += 10 }
+    }
+    LoadingIndicator { width: 48; height: 48 }
+    PageIndicator { count: 5; currentIndex: root.page; interactive: true }
+    Label { text: "{root.said} {drawer.opened}" }
+
+    Drawer {
+        id: drawer
+        Label { text: "in the drawer" }
+        Button { text: "Shut"; onClicked: { drawer.close() } }
+    }
+}

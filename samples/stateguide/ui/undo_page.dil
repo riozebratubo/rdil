@@ -1,0 +1,159 @@
+// Recipe 6: undo and redo, in DIL alone. Everything the page edits is one
+// struct value; a step is the value before it, pushed on a list. Undo swaps
+// the present for the newest past, redo the other way round. Typing is one
+// step however many keys it takes: the first key opens a step, and the step
+// closes when the typing stops (or anything else happens).
+
+import "globals.dil"
+import "common.dil"
+
+struct Board
+{
+    title: string
+    tags: list<string>
+}
+
+UndoPage : Page {
+    id: page
+
+    property Board       board: Board { title: "Shopping", tags: ["fruit", "bread"] }
+    property list<Board> past
+    property list<Board> future
+    readonly property int maxSteps: 50
+
+    // An open step: typing in the title.
+    property bool  typing: false
+    property Board beforeTyping
+
+    readonly property bool canUndo: page.past.length > 0 || page.typing
+    readonly property bool canRedo: page.future.length > 0 && !page.typing
+
+    // ---- the history ------------------------------------------------------------
+    function record(before: Board) {
+        if before == page.board {
+            return                       // nothing changed: no step
+        }
+        page.past.append(before)
+        if page.past.length > page.maxSteps {
+            page.past.removeAt(0)
+        }
+        page.future.clear()
+    }
+
+    // Every edit but typing: make the new value, then record the old one.
+    function apply(next: Board) {
+        page.closeTyping()
+        let before = page.board
+        page.board = next
+        page.record(before)
+    }
+
+    function closeTyping() {
+        if !page.typing {
+            return
+        }
+        page.typing = false
+        typingDone.stop()
+        page.record(page.beforeTyping)
+    }
+
+    function undo() {
+        page.closeTyping()
+        if page.past.length == 0 {
+            return
+        }
+        page.future.append(page.board)
+        page.board = page.past[page.past.length - 1]
+        page.past.removeAt(page.past.length - 1)
+        titleField.text = page.board.title
+    }
+
+    function redo() {
+        if page.future.length == 0 {
+            return
+        }
+        page.past.append(page.board)
+        page.board = page.future[page.future.length - 1]
+        page.future.removeAt(page.future.length - 1)
+        titleField.text = page.board.title
+    }
+
+    // ---- the edits ------------------------------------------------------------------
+    function addTag(tag: string) {
+        if tag == "" || page.board.tags.includes(tag) {
+            return
+        }
+        var next: Board = page.board
+        next.tags.append(tag)
+        page.apply(next)
+    }
+
+    function removeTag(at: int) {
+        var next: Board = page.board
+        next.tags.removeAt(at)
+        page.apply(next)
+    }
+
+    Component.onCompleted: { titleField.text = page.board.title }
+
+    Timer {
+        id: typingDone
+        interval: 800
+        onTriggered: { page.closeTyping() }
+    }
+
+    Shortcut { sequence: "Ctrl+Z"; onActivated: { page.undo() } }
+    Shortcut { sequences: ["Ctrl+Shift+Z", "Ctrl+Y"]; onActivated: { page.redo() } }
+
+    header: PageBar {
+        title: dTr("Undo and redo")
+        ToolButton { text: dTr("Undo"); enabled: page.canUndo; onClicked: { page.undo() } }
+        ToolButton { text: dTr("Redo"); enabled: page.canRedo; onClicked: { page.redo() } }
+    }
+
+    Column {
+        anchors.fill: parent
+        padding: 16
+        spacing: 12
+
+        TextField {
+            id: titleField
+            width: page.width - 32
+            placeholderText: dTr("Title")
+            onTextEdited: {
+                if !page.typing {
+                    page.beforeTyping = page.board
+                    page.typing = true
+                }
+                page.board.title = text
+                typingDone.restart()
+            }
+        }
+        Row {
+            spacing: 8
+            TextField { id: tagField; width: 180; placeholderText: dTr("New tag") }
+            Button {
+                text: dTr("Add")
+                onClicked: {
+                    page.addTag(tagField.text.trim())
+                    tagField.text = ""
+                }
+            }
+        }
+        Label { text: dTr("Tap a tag to remove it") }
+        Flow {
+            width: page.width - 32
+            spacing: 8
+            for tag[i] in page.board.tags {
+                Button {
+                    text: tag
+                    onClicked: { page.removeTag(i) }
+                }
+            }
+        }
+        Label {
+            text: "{page.past.length} steps back, {page.future.length} forward{page.typing ? \", typing\" : \"\"}"
+            color: Theme.onSurfaceVariant
+        }
+    }
+}

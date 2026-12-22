@@ -1,0 +1,26 @@
+// A Process element, as an app writes it: started from a handler, heard in handlers.
+ProcessScreen : Item {
+    property string heard: ""
+    property int    code: -1
+    property int    starts: 0
+    property string failed: ""
+    readonly property bool busy: proc.running
+
+    Process {
+        id: proc
+        mergeStandardError: true
+        onStarted: { starts = starts + 1 }
+        onStandardOutputReceived: { heard = heard + data }
+        onFinished: { code = exitCode }
+        onErrorOccurred: { failed = message }
+    }
+
+    function go(program: string, args: list<string>) {
+        proc.setEnv("RDIL_X", "seven")
+        proc.startWith(program, args)
+    }
+
+    function bad() {
+        proc.startWith("rdil-no-such-program-here", [])
+    }
+}

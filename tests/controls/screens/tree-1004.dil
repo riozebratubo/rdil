@@ -1,0 +1,110 @@
+// TreeView's current row, selection, expanded/collapsed signals, expandToPath,
+// rootPath and expandKey, and a tree<T> whose nodes move (2026-10-04): one screen
+// driven by tree_1004_dtest.cpp.
+
+struct Node { name: string, children: list<Node> }
+struct File { name: string }
+
+Tree1004 : Item {
+    id: root
+    width: 300
+    height: 600
+
+    property list<Node> nodes: [
+        Node { name: "a", children: [
+            Node { name: "a1", children: [ Node { name: "a1x", children: [] } ] },
+            Node { name: "a2", children: [] } ] },
+        Node { name: "b", children: [ Node { name: "b1", children: [] } ] },
+        Node { name: "c", children: [] }
+    ]
+    property tree<File> files
+    property list<int> rp: []
+    property int expN: 0
+    property int expRow: -9
+    property int expDepth: -9
+    property int colN: 0
+    property int colRow: -9
+    property bool colRec: false
+
+    function all() { tree.expandRecursively() }
+    function none() { tree.collapseRecursively() }
+    function open(r: int) { tree.expand(r) }
+    function close(r: int) { tree.collapse(r) }
+    function toPath(a: int, b: int) { tree.expandToPath([a, b]) }
+    function setRoot(a: int) { root.rp = [a] }
+    function wholeTree() { root.rp = [] }
+    function reorder() {
+        root.nodes = [
+            Node { name: "c", children: [] },
+            Node { name: "b", children: [ Node { name: "b1", children: [] } ] },
+            Node { name: "a", children: [
+                Node { name: "a1", children: [ Node { name: "a1x", children: [] } ] },
+                Node { name: "a2", children: [] } ] }
+        ]
+    }
+    function pick(r: int) { tree.select(r, 0) }
+
+    TreeView {
+        id: tree
+        focus: true
+        width: 300
+        height: 200
+        model: root.nodes
+        columns: ["name"]
+        rootPath: root.rp
+        selectionBehavior: TableView.SelectRows
+        delegate: Rectangle {
+            property string sign: hasChildren ? (expanded ? "-" : "+") : "."
+            property string st: selected ? "S" : (current ? "C" : "")
+            implicitWidth: 120
+            implicitHeight: 20
+            Text { text: "{st}{sign}{depth}{display}" }
+        }
+        onExpanded: {
+            root.expN += 1
+            root.expRow = row
+            root.expDepth = depth
+        }
+        onCollapsed: {
+            root.colN += 1
+            root.colRow = row
+            root.colRec = recursively
+        }
+    }
+
+    // The same nodes with expandKey: what is expanded follows `name` when the list
+    // is replaced.
+    TreeView {
+        id: keyed
+        y: 210
+        width: 300
+        height: 200
+        model: root.nodes
+        columns: ["name"]
+        expandKey: "name"
+        delegate: Rectangle {
+            property string sign: hasChildren ? (expanded ? "-" : "+") : "."
+            implicitWidth: 120
+            implicitHeight: 20
+            Text { text: "{sign}{depth}{display}" }
+        }
+    }
+    function openKeyed(r: int) { keyed.expand(r) }
+
+    // A C++ tree whose nodes the test moves.
+    TreeView {
+        id: moving
+        y: 420
+        width: 300
+        height: 160
+        model: root.files
+        columns: ["name"]
+        delegate: Rectangle {
+            property string sign: hasChildren ? (expanded ? "-" : "+") : "."
+            implicitWidth: 120
+            implicitHeight: 20
+            Text { text: "{sign}{depth}{display}" }
+        }
+    }
+    function openMoving(r: int) { moving.expand(r) }
+}

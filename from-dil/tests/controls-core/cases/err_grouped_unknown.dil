@@ -1,0 +1,8 @@
+// expect: 'Gauge' has no property 'needle.speed'
+Gauge : Rectangle {
+    property real needle.value: 0
+    height: 10
+}
+Screen : VerticalLayout {
+    Gauge { needle.speed: 2 }
+}

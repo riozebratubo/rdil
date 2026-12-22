@@ -1,0 +1,85 @@
+// A11yguide -- the worked example of docs/ACCESSIBILITY.md.
+//
+// One small music player, written seven times: step 1 is drawn by hand and
+// is invisible to a screen reader, and each later step fixes a little more of
+// it. The toolbar walks between them; the preview can jump straight to one:
+//
+//     .\tools\preview.ps1 -App samples\a11yguide --set step=3
+//     .\tools\preview.ps1 -App samples\a11yguide -NoBuild --set step=3 --shot s3.bmp --dump-a11y s3.txt
+
+import "step1_bare.dil"
+import "step2_named.dil"
+import "step3_grouped.dil"
+import "step4_keyboard.dil"
+import "step5_sizes.dil"
+import "step6_colour.dil"
+import "step7_controls.dil"
+
+A11yguide : Item {
+    id: app
+
+    property int step: 1
+    readonly property int steps: 7
+
+    property list<string> stepTitles: [
+        "1. Drawn by hand",
+        "2. Roles and names",
+        "3. Grouping and order",
+        "4. Keyboard",
+        "5. Text size and targets",
+        "6. Colour and motion",
+        "7. With the controls"
+    ]
+
+    // Dark follows the system's dark mode (the preview's --dark), until the
+    // switch in step 6 says otherwise.
+    Component.onCompleted: { Theme.followSystemDark = true }
+
+    ApplicationWindow {
+        anchors.fill: parent
+
+        header: ToolBar {
+            ToolButton {
+                icon.source: "icons/skip_prev.svg"
+                enabled: app.step > 1
+                Accessible.name: dTr("Previous step")
+                onClicked: { app.step -= 1 }
+            }
+            Label {
+                stretch: 1
+                text: app.stepTitles[app.step - 1]
+                Accessible.role: Accessible.Header
+            }
+            ToolButton {
+                icon.source: "icons/skip_next.svg"
+                enabled: app.step < app.steps
+                Accessible.name: dTr("Next step")
+                onClicked: { app.step += 1 }
+            }
+        }
+
+        // Only the step on screen exists. (Not a StackLayout: the Shortcuts
+        // of the pages a StackLayout is not showing still fire --
+        // see "Keyboard" in the guide. A screen reader no longer reads them.)
+        Item {
+            width: fill
+            height: fill
+
+            if app.step == 1 {
+                Step1Bare {}
+            } else if app.step == 2 {
+                Step2Named {}
+            } else if app.step == 3 {
+                Step3Grouped {}
+            } else if app.step == 4 {
+                Step4Keyboard {}
+            } else if app.step == 5 {
+                Step5Sizes {}
+            } else if app.step == 6 {
+                Step6Colour {}
+            } else {
+                Step7Controls {}
+            }
+        }
+    }
+}

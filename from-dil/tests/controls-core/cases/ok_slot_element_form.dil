@@ -1,0 +1,27 @@
+// expect: ok
+// style: both
+// Slot values that only an element can be: children, dotted names, handlers.
+Screen : VerticalLayout {
+    id: root
+    property int taps: 0
+    Button {
+        id: b
+        text: "x"
+        background: Rectangle {
+            id: art
+            color: b.pressed ? "#222222" : "#444444"
+            border.color: "#ffffff"
+            border.width: b.visualFocus ? 2 : 0
+            Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 2; color: "#ff0000" }
+        }
+        contentItem: Text {
+            text: "{b.text} {root.taps} {art.width}"
+            font.pixelSize: 20
+            color: "#ffffff"
+            horizontalAlignment: "center"
+            verticalAlignment: "center"
+        }
+        onClicked: { root.taps += 1 }
+    }
+    Button { text: "colour"; background: "#ff0000" }
+}

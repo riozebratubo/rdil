@@ -1,0 +1,18 @@
+// Controls review PASS 6: an edge-to-edge ApplicationWindow with a ToolBar
+// header and footer, as usually written -- no `position:` on either. The
+// ApplicationWindow::setFooter (and Page's) sets a footer ToolBar's position
+// to Footer, so it pads itself clear of the navigation bar, not the status bar.
+
+ControlsProbe1007E2e : ApplicationWindow {
+    id: root
+    edgeToEdge: true
+
+    header: ToolBar { id: hbar; Label { id: hlab; text: "Inbox" } }
+    footer: ToolBar { id: fbar; Label { id: flab; text: "Footer" } }
+
+    Item { id: content1; anchors.fill: parent }
+
+    readonly property int   fbarPos: fbar.position
+    readonly property real  fbarSafeTop: fbar.safeTop
+    readonly property real  fbarSafeBottom: fbar.safeBottom
+}

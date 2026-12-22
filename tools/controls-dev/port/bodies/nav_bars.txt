@@ -1,0 +1,67 @@
+@@ common/swipe_view.dil :: function dil_size() native {
+        // The width now, from dp and the scale: the frame may still hold the
+        // width of the last scale (see dil_nav.h).
+        // Down or across first: the row's axis follows `orientation`.
+        let c = *self.c();
+        let v = self.vertical();
+        let (me, row, flick) = (self.dil_root_item(), self.row_item(), self.flick_item());
+        let length = (if v { self.box_height() } else { self.box_width() }) as f32 * c.scale;
+        let t = &mut self.cx().tree;
+        rdil_ui::nav::pager_axis(t, row, v);
+        if let Some(f) = t.flickable_mut(flick) {
+            f.flickable_direction = if v { rdil_ui::flick::Direction::Vertical } else { rdil_ui::flick::Direction::Horizontal };
+        }
+        let count = rdil_ui::nav::pager_size_pages(t, me, row, length, v);
+        self.set_count(count);
+        // Each page's size was just written directly; nothing declared here
+        // depends on that, so nothing else would tell the layout to look at
+        // the pages again.
+        self.mark_layout();
+@@ common/swipe_view.dil :: function dil_watch() native {
+        let (me, row, recount) = (self.dil_root_item(), self.row_item(), self.fire_dil_recounted_());
+        rdil_ui::nav::pager_watch(self.cx(), me, row, recount);
+@@ common/swipe_view.dil :: Component.onDestruction: native {
+        let me = self.dil_root_item();
+        rdil_ui::nav::pager_forget(self.cx(), me);
+@@ common/navigation_bar_base.dil :: function dil_sayFlag() native {
+        let (me, flag) = (self.dil_root_item(), self.dil_flag_());
+        self.with_dispatch(|cx, d| rdil_ui::nav::tab_bar_set_flag(cx, d, me, flag));
+@@ common/navigation_bar_base.dil :: function dil_count() -> int native {
+        let me = self.dil_root_item();
+        return rdil_ui::nav::tab_bar_count(self.cx(), me);
+@@ common/navigation_bar_base.dil :: function dil_join() native {
+        let (me, grid, set_current) = (self.dil_root_item(), self.grid_item(), self.fire_dil_set_current_());
+        rdil_ui::nav::tab_bar_join(self.cx(), me, grid, set_current);
+        let count = rdil_ui::nav::tab_bar_count(self.cx(), me);
+        self.set_count(count);
+        let current = self.current_index();
+        self.with_dispatch(|cx, d| rdil_ui::nav::tab_bar_current(cx, d, me, current));
+@@ common/navigation_bar_base.dil :: function dil_current() native {
+        let (me, current) = (self.dil_root_item(), self.current_index());
+        self.with_dispatch(|cx, d| rdil_ui::nav::tab_bar_current(cx, d, me, current));
+@@ common/navigation_bar_base.dil :: function dil_watch() native {
+        let (me, grid, recount) = (self.dil_root_item(), self.grid_item(), self.fire_dil_recounted_());
+        rdil_ui::nav::tab_bar_watch(self.cx(), me, grid, recount);
+@@ common/navigation_bar_base.dil :: Component.onDestruction: native {
+        let me = self.dil_root_item();
+        rdil_ui::nav::tab_bar_unwatch(self.cx(), me);
+        rdil_ui::nav::tab_bar_leave(self.cx(), me);
+@@ common/navigation_item.dil :: override function dil_clicked() native {
+        let me = self.dil_root_item();
+        self.with_dispatch(|cx, d| {
+            rdil_ui::nav::tab_button_clicked(cx, d, me);
+            rdil_ui::checkgroup::check_clicked(cx, d, me);
+        });
+@@ common/navigation_item.dil :: function dil_picked() native {
+        let me = self.dil_root_item();
+        self.with_dispatch(|cx, d| rdil_ui::nav::tab_button_clicked(cx, d, me));
+@@ common/navigation_item.dil :: function dil_join() native {
+        let (me, set_checked, set_flag) = (self.dil_root_item(), self.fire_dil_set_checked_(), self.fire_dil_set_flag_());
+        self.with_dispatch(|cx, d| {
+            rdil_ui::nav::tab_button_join(cx, &mut *d, me, me, set_checked);
+            rdil_ui::nav::tab_button_flag_hook(cx, d, me, set_flag);
+        });
+@@ common/navigation_item.dil :: override function dil_leave() native {
+        let me = self.dil_root_item();
+        rdil_ui::nav::tab_button_leave(self.cx(), me);
+        self.with_dispatch(|cx, d| rdil_ui::checkgroup::check_leave(cx, d, me));

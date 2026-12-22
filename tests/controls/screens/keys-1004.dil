@@ -1,0 +1,95 @@
+// Keys.forwardTo, Keys.priority, Keys.onShortcutOverride, Shortcut chords and
+// Shortcut.context (2026-10-04): one screen driven by keys_1004_dtest.cpp.
+
+Keys1004 : Item {
+    id: root
+    width: 400
+    height: 300
+
+    property int holderN: 0     // every key that reached `holder`
+    property int outerN: 0      // every key that reached the item holding it
+    property int aN: 0
+    property int bN: 0
+    property int kN: 0          // K presses `holder` heard as keys
+    property int escN: 0
+    property int beforeN: 0     // Keys.onPressed on a field, before it types
+    property int afterN: 0      // ...and on one that lets it type first
+    property int singleN: 0
+    property int chordN: 0
+    property int chord2N: 0
+    property int chord3N: 0
+    property int appN: 0
+    property int overN: 0       // Ctrl+K, which `holder` claims from the Shortcut
+    property int shortK: 0
+
+    function focusHolder() { holder.forceActiveFocus() }
+    function focusBefore() { before.forceActiveFocus() }
+    function focusAfter() { after.forceActiveFocus() }
+
+    Item {
+        id: outer
+        anchors.fill: parent
+        Keys.onPressed: { root.outerN += 1 }
+
+        Item {
+            id: holder
+            focus: true
+            width: 10
+            height: 10
+            Keys.forwardTo: [fa, fb]
+            Keys.onPressed: {
+                root.holderN += 1
+                if (key == Dil.Key_K) { root.kN += 1 }
+            }
+            Keys.onEscapePressed: { root.escN += 1 }
+            Keys.onShortcutOverride: { accepted = key == Dil.Key_K && modifiers == Dil.ControlModifier }
+        }
+
+        Item {
+            id: fa
+            width: 10
+            height: 10
+            Keys.onPressed: {
+                root.aN += 1
+                accepted = key == Dil.Key_A
+            }
+        }
+
+        Item {
+            id: fb
+            width: 10
+            height: 10
+            Keys.onPressed: {
+                root.bN += 1
+                accepted = key == Dil.Key_B
+            }
+        }
+
+        TextInput {
+            id: before
+            y: 30
+            width: 100
+            height: 24
+            Keys.onPressed: { root.beforeN += 1 }
+        }
+
+        TextInput {
+            id: after
+            y: 60
+            width: 100
+            height: 24
+            Keys.priority: Keys.AfterItem
+            Keys.onPressed: { root.afterN += 1 }
+        }
+    }
+
+    readonly property string beforeText: before.text
+    readonly property string afterText: after.text
+
+    Shortcut { sequence: "Ctrl+J"; onActivated: { root.singleN += 1 } }
+    Shortcut { sequence: "Ctrl+K"; onActivated: { root.shortK += 1 } }
+    Shortcut { sequence: "Ctrl+M, Ctrl+C"; onActivated: { root.chordN += 1 } }
+    Shortcut { sequence: "Ctrl+M, Ctrl+U"; onActivated: { root.chord2N += 1 } }
+    Shortcut { sequences: ["Ctrl+Q, A, B, C", "F7"]; onActivated: { root.chord3N += 1 } }
+    Shortcut { sequence: "Ctrl+L"; context: Dil.ApplicationShortcut; onActivated: { root.appN += 1 } }
+}

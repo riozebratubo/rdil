@@ -1,0 +1,59 @@
+# The preview's reload DLL (DECISIONS D68): the runtime, the previewed app's screens and
+# the preview's own panel, built again whenever a .dil is saved. tools/preview.ps1 says
+# which app through the environment (RDIL_PREVIEW_FILES and the rest, read by build.rs);
+# without it, samples/blank.
+[package]
+name = "rdil-preview-world"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[lib]
+path = "src/lib.rs"
+crate-type = ["cdylib"]
+
+[features]
+# --renderer gl, as an app built with OPENGL_FALLBACK
+gl = ["rdil-host-windows/gl"]
+
+[dependencies]
+rdil-preview-abi = { path = "../abi" }
+rdil-core = { path = "../../crates/rdil-core" }
+rdil-text = { path = "../../crates/rdil-text" }
+rdil-ui = { path = "../../crates/rdil-ui" }
+rdil-sys = { path = "../../crates/rdil-sys" }
+# the panel's network line and requests (R14a), and an app's .req/Request/WebSocket
+rdil-net = { path = "../../crates/rdil-net" }
+# an app's .qry files and Query elements (R14b)
+rdil-sql = { path = "../../crates/rdil-sql" }
+# an app's DocumentPage (R14c)
+rdil-doc = { path = "../../crates/rdil-doc" }
+rdil-dyn = { path = "../../crates/rdil-dyn" }
+rdil-json = { path = "../../crates/rdil-json" }
+# what an app's Rust and native bodies call: Bluetooth, audio, background work,
+# notifications, secrets (DIL's preview links the app's C++ and its modules the same way)
+rdil-bt = { path = "../../crates/rdil-bt" }
+rdil-audio = { path = "../../crates/rdil-audio" }
+rdil-work = { path = "../../crates/rdil-work" }
+rdil-notify = { path = "../../crates/rdil-notify" }
+rdil-secret = { path = "../../crates/rdil-secret" }
+
+[target.'cfg(windows)'.dependencies]
+rdil-render = { path = "../../crates/rdil-render", features = ["d3d11"] }
+rdil-host-windows = { path = "../../crates/rdil-host-windows", features = ["accessibility"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+rdil-render = { path = "../../crates/rdil-render", features = ["gl", "vulkan"] }
+rdil-host-linux = { path = "../../crates/rdil-host-linux" }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+rdil-render = { path = "../../crates/rdil-render", features = ["gl"] }
+rdil-host-macos = { path = "../../crates/rdil-host-macos" }
+
+[build-dependencies]
+rdilc = { path = "../../rdilc" }
+
+[lints]
+workspace = true

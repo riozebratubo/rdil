@@ -1,0 +1,190 @@
+// DelayButton: held down for a while before it counts.
+//
+//     DelayButton { text: "Erase"; delay: 1500; onActivated: { erase() } }
+//
+// `progress` runs from 0 to 1 while it is held and springs back when it is let
+// go early; reaching 1 says `activated`, and the release that follows checks
+// it (nextCheckState). A click on a checked one unchecks it, and the
+// progress springs back so it can be armed again; a checked one held down
+// starts nothing. Right to left the progress runs from the right. The style
+// draws the progress, through the `progress` its ButtonBackground is given:
+// material2 as a thin track along the bottom (Theme.delayBarHeight, the
+// art told `delayBar`) on a button with small corners, the others as a bar
+// across the button.
+//
+// Or somewhere else: given a `progressBar`, the button draws no progress of
+// its own and writes it into that bar's `value` instead (scaled to the bar's
+// `from`..`to`), so the hold can show across a whole tool bar, a card, or
+// wherever the screen puts the bar -- with a `contentItem:` of its own, the
+// bar can be any shape:
+//
+//     DelayButton { text: "Start"; delay: 1500; progressBar: holdBar }
+//     ProgressBar { id: holdBar; anchors.fill: parent; opacity: 0.35 }
+//
+// DelayToolButton is the same button, dressed as a ToolButton.
+
+import "button.dil"   // which brings ButtonBase, IconLabel and ButtonGroup with it
+import "progress_bar.dil"
+
+// A Button, with a Button's every property, callback and function (`progress`
+// and `checked` among them): this file says what holding it does. (Until
+// 2026-11-15 it held a Button and handed each of those on by hand.)
+DelayButton : Button {
+    id: control
+
+    // How long it has to be held, in ms.
+    property int  delay: 1000
+
+    // Where the progress is shown instead of on the button (see the top).
+    property ProgressBar progressBar
+    // Whether it names one: kept by the handler below, as a binding cannot
+    // read through a handle.
+    property bool dil_external: false
+
+    // Set by DelayToolButton: it takes a ToolButton's look -- flat, its
+    // padding, no insets, and the state disc of a "square" one (see
+    // tool_button.dil, which these follow).
+    property bool dil_tool: false
+    readonly property bool dil_square: control.dil_tool
+                                       && control.width - control.leftPadding - control.rightPadding
+                                          <= control.height - control.topPadding - control.bottomPadding
+    readonly property real dil_discInset: control.dil_square ? control.height * Theme.toolButtonRoundInset : 0
+    readonly property real dil_discSideInset: control.dil_discInset > 0
+                                              ? (control.width - (control.height - control.dil_discInset * 2)) * 0.5 : 0
+
+    // `mirrored`: right to left, where the progress starts at the right.
+    readonly property bool mirrored: control.LayoutMirroring.enabled
+
+    callback activated()
+
+    // Material.foreground and Material.background, which a screen sets
+    // on a DelayButton as it does on any control: the label's colour and the
+    // fill while it is neither checked nor highlighted.
+    Material.foreground: Theme.buttonTextColor
+    Material.background: Theme.buttonColor
+    textColor: control.checked ? Theme.checkedButtonTextColor
+             : control.highlighted ? Theme.highlightedButtonTextColor
+             : control.Material_foreground
+    background: control.checked ? (control.highlighted ? Theme.highlightedCheckedButtonColor
+                                                       : Theme.checkedButtonColor)
+              : control.highlighted ? Theme.highlightedButtonColor
+              : control.Material_background
+
+    // A style with a bar of its own (material2's, along the bottom)
+    // draws the progress there, not across the button: its art is told.
+    // A tool button has no such track (it would sit under the icon at
+    // rest), and with a `progressBar` the button draws none at all.
+    // Checked, the sweep is not drawn: the checked fill already says "done",
+    // and the full sweep -- the label's own ink at a fifth over the button --
+    // washed the label out (cupertino 2.85:1; review 2026-11-24b). A foot
+    // track (material2's) stays: it is coloured for checked and lies off
+    // the label.
+    dil_shownProgress: control.dil_external || (control.checked && !control.dil_delayBar) ? 0 : control.progress
+    dil_delayBar: Theme.delayBarHeight > 0 && !control.dil_tool && !control.dil_external
+    dil_mirrorArt: control.mirrored
+    flat: control.dil_tool
+    // A style with a radius of its own for the track look (material2's
+    // 2) keeps it; otherwise a pill style's Button rule -- half the
+    // background's height -- holds here too, so a DelayButton beside a
+    // Button of the same height rounds the same way (at 64 both are 32,
+    // where a fixed 20 was a different shape in the same row).
+    cornerRadius: control.dil_tool
+                  ? (control.dil_discInset > 0 ? (control.height - control.dil_discInset * 2) * 0.5
+                                               : Theme.toolButtonRadius)
+                  : Theme.delayBarHeight > 0 || !Theme.buttonFullRound
+                  ? Theme.delayButtonRadius
+                  : Math.max(0, control.height - control.topInset - control.bottomInset) * 0.5
+    // material2's DelayButton is narrower than its Button: 8 a side.
+    // (The style's own room, until `padding` is written: a Button's -1.)
+    horizontalPadding: control.padding >= 0 ? control.padding
+                     : control.dil_tool ? Theme.toolButtonPadding : Theme.delayButtonHPadding
+    verticalPadding: control.padding >= 0 ? control.padding
+                   : control.dil_tool ? Theme.toolButtonVerticalPadding : control.contentPadding
+    spacing: control.dil_tool ? Theme.toolButtonSpacing : Theme.spacing
+    minWidth: control.dil_tool ? Theme.toolButtonMinWidth : Theme.buttonMinWidth
+    minHeight: control.dil_tool ? Theme.toolButtonMinHeight : Theme.buttonHeight + control.topInset + control.bottomInset
+    topInset: control.dil_tool ? control.dil_discInset : Theme.buttonInset
+    bottomInset: control.dil_tool ? control.dil_discInset : Theme.buttonInset
+    leftInset: control.dil_discSideInset
+    rightInset: control.dil_discSideInset
+
+    // nextCheckState: a click that ends a full hold checks it, and any
+    // click on a checked one unchecks it.
+    override function dil_nextCheckState() {
+        let was: bool = control.checked
+        control.checked = !control.checked && control.progress >= 1
+        if control.checked != was { control.toggled() }
+    }
+
+    // A press let go before the fill had moved the progress leaves phase 0,
+    // which does not stop a run (see dil_phase below): stopped here, or
+    // `delay: 0` filled and said `activated` with no finger down.
+    readonly property bool dil_down: control.pressed
+    onDil_downChanged: {
+        if !control.dil_down && control.progress <= 0 {
+            fillAnim.stop()
+        }
+    }
+
+    // While it is held the progress runs up to 1 in `delay` milliseconds of
+    // time -- an animation, not a step per tick: a Timer fires at
+    // most once a frame, so a fixed step ran slower at 90 Hz or on a late
+    // frame. Let go early, it springs back (the transition back: 0.3 of the
+    // delay for the whole way); checked, it holds at 1 until a click (or the
+    // app) unchecks it, and then springs back too. A checked button held down
+    // starts nothing. Each run starts where the progress is.
+    // A hold that is said (pressAndHold, heard) can be shorter than `delay`,
+    // so the progress keeps running underneath, as a transition does.
+    readonly property int dil_phase: control.checked ? 0
+                                   : control.pressed ? (control.progress < 1 ? 1 : 0)
+                                   : (control.progress > 0 ? -1 : 0)
+    property real dil_runMs: 0
+    onDil_phaseChanged: {
+        // Phase 0 because a run reached its end leaves that run alone (its
+        // `finished` is the activation); 0 because it was checked stops it.
+        if control.dil_phase != 0 || control.checked {
+            fillAnim.stop()
+            drainAnim.stop()
+        }
+        if control.dil_phase > 0 {
+            control.dil_runMs = Math.max(0, control.delay) * (1 - control.progress)
+            fillAnim.restart()
+        } else if control.dil_phase < 0 {
+            control.dil_runMs = Math.max(0, control.delay) * 0.3 * control.progress
+            drainAnim.restart()
+        }
+    }
+    // Checked from outside -- a screen restoring it, or the app -- it is drawn
+    // full at once, as checking it sets the progress to 1 (the phase
+    // above has stopped whatever ran). Unchecked, it drains as after a click.
+    onCheckedChanged: { if control.checked { control.progress = 1 } }
+    // The progress, shown in the screen's bar when it gave one; a bar given
+    // (or swapped) partway through is brought up to where the hold is.
+    onProgressChanged: { control.dil_showExternal() }
+    onProgressBarChanged: { control.dil_showExternal() }
+    Component.onCompleted: { control.dil_showExternal() }
+    function dil_showExternal() {
+        control.dil_external = control.progressBar.valid
+        if control.dil_external {
+            let bar: ProgressBar = control.progressBar
+            bar.value = bar.from + (bar.to - bar.from) * control.progress
+        }
+    }
+    NumberAnimation {
+        id: fillAnim
+        target: control
+        property: "progress"
+        to: 1
+        duration: control.dil_runMs
+        easing.type: Easing.Linear
+        onFinished: { control.activated() }
+    }
+    NumberAnimation {
+        id: drainAnim
+        target: control
+        property: "progress"
+        to: 0
+        duration: control.dil_runMs
+        easing.type: Easing.Linear
+    }
+}

@@ -1,0 +1,27 @@
+// expect: ok
+// SH-6 in a vertex stage: the built-in rewrite (SPIR-V/MSL) left `.r` alone.
+Case : Item {
+    Rectangle {
+        width: 40; height: 40
+        ShaderEffect {
+            r: 0.5
+            vertex {
+                uniform highp mat4 dil_Matrix;
+                uniform highp float r;
+                attribute highp vec4 dil_Vertex;
+                attribute highp vec2 dil_MultiTexCoord0;
+                varying highp vec2 dil_TexCoord0;
+                void main()
+                {
+                    vec4 c = vec4(dil_MultiTexCoord0, r, 1.0);
+                    dil_TexCoord0 = c.rg;
+                    gl_Position = dil_Matrix * dil_Vertex;
+                }
+            }
+            fragment {
+                uniform highp float r;
+                void main() { fColor = texture(source, dil_TexCoord0) * r; }
+            }
+        }
+    }
+}

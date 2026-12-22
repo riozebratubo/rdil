@@ -1,0 +1,30 @@
+// A TabBar and its TabButtons over a StackLayout: a click picks a tab, the bar's
+// currentIndex written from outside checks one, and a tab hidden or with a width of its
+// own moves the line under the rest.
+Screen : VerticalLayout {
+    id: root
+    property int at: 1
+    property bool third: true
+    property real wide: 0
+    spacing: 4
+
+    TabBar {
+        id: bar
+        width: fill
+        currentIndex: root.at
+        TabButton { text: "One" }
+        TabButton { text: "Two" }
+        TabButton { text: "Three"; visible: root.third }
+        TabButton { text: "Four"; width: 90 + root.wide }
+    }
+    StackLayout {
+        width: fill
+        height: 60
+        currentIndex: bar.currentIndex
+        Label { text: "first" }
+        Label { text: "second" }
+        Label { text: "third" }
+        Label { text: "fourth" }
+    }
+    Label { text: "{bar.currentIndex} {bar.count}" }
+}

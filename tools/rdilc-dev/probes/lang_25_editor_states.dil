@@ -1,0 +1,12 @@
+// aim: a state's change / a Binding on this property of an editor
+Screen : VerticalLayout {
+    id: root
+    property int n: 0
+    TextInput {
+        id: f
+        height: 20
+        Binding on text { value: "b{root.n}"; when: root.n > 0 }
+    }
+    states: [ State { name: "s"; PropertyChanges { target: f; echoMode: TextInput.Password; color: "#ff0000" } } ]
+    Text { text: "x"; onClicked: { root.state = "s"; f.echoMode = root.n > 0 ? TextInput.Password : TextInput.Normal; } }
+}

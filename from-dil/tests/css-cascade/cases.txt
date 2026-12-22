@@ -1,0 +1,355 @@
+# CSS cascade cases, run by cascade_test.cpp (dil::doc::css) and by
+# rdil's crates/rdil-doc/tests/style.rs.
+#
+#   == name
+#   markup
+#   --
+#   id: property=value; property=value
+#
+# Medium is 12, the page 390 x 700, text black, links blue. Colours are rrggbbaa.
+
+== defaults
+<!DOCTYPE html><body id=b><p id=p>x <b id=s>b</b> <i id=i>i</i> <a href=u id=a>a</a> <a name=n id=n>n</a></p>
+<h1 id=h1>1</h1><h3 id=h3>3</h3><h5 id=h5>5</h5><h6 id=h6>6</h6><blockquote id=q>q</blockquote>
+<section id=sec>s</section><pre id=pre>p</pre><ul id=ul><li id=li>a<ul id=ul2><li id=li2>b</li></ul></li></ul>
+<x-y id=xy>?</x-y><dl><dd id=dd>d</dd></dl>
+--
+b: display=block; size=12; weight=400; color=000000ff; mt=0
+p: display=block; mt=12; mb=12; ml=0
+s: weight=700; display=inline
+i: italic=1
+a: color=0000ffff; lines=u
+n: color=000000ff; lines=
+h1: size=24; weight=700; mt=18; mb=12
+h3: size=14; mt=14
+h5: size=10; mt=12; mb=4
+h6: size=12; weight=400; mt=0; mb=0
+q: ml=40; mr=40; mt=12
+sec: display=block
+pre: ws=pre; family=monospace
+ul: pl=40; mt=12; list=disc
+li: display=list-item
+ul2: mt=0; list=circle
+li2: list=circle
+xy: display=inline
+dd: ml=30
+
+== selectors
+<!DOCTYPE html><style>
+p{margin-left:1px} .c{margin-left:2px} #d{margin-left:3px} div p{margin-left:4px} div > p.g{margin-left:5px}
+h4 + p{margin-left:6px} h4 ~ p.s{margin-left:7px}
+[data-a]{margin-left:8px} [data-b="x"]{margin-left:9px} [data-c~="y"]{margin-left:10px}
+[data-d|="en"]{margin-left:11px} [data-e^="st"]{margin-left:12px} [data-f$="nd"]{margin-left:13px}
+[data-g*="id"]{margin-left:14px} [data-h="V" i]{margin-left:15px} [epub\:type~="z3"]{margin-left:16px}
+ul.q li:first-child{margin-left:21px} ul.q li:last-child{margin-left:22px} ul.q li:nth-child(2){margin-left:23px}
+ol li:nth-child(2n+3){margin-left:24px} ol li:nth-last-child(1){margin-left:25px}
+p.n:not(.yes){margin-left:26px} p.n:not(.yes, .no){margin-left:27px}
+section p:first-of-type{margin-left:28px} section p:last-of-type{margin-left:29px}
+p:hover, p.hov{margin-left:30px} p.junk, p:!!{margin-left:31px} p::before{margin-left:32px}
+p.esc\.dot{margin-left:33px} P.Case{margin-left:34px} em:only-child{margin-left:35px}
+p.emp:empty{margin-left:36px} :is(.is1, .is2){margin-left:37px}
+</style>
+<p id=t>t</p><p id=c class="a c b">c</p><p id=d class=c>d</p><div><p id=dp>dp</p><p id=g class=g>g</p></div>
+<h4>h</h4><p id=adj>a</p><p id=nadj>n</p><p id=sib class=s>s</p>
+<p id=a1 data-a="">a</p><p id=a2 data-b=x>a</p><p id=a3 data-c="x y z">a</p><p id=a4 data-d=en-GB>a</p>
+<p id=a5 data-e=start>a</p><p id=a6 data-f=end>a</p><p id=a7 data-g=middle>a</p><p id=a8 data-h=v>a</p>
+<p id=a9 epub:type="z3 other">a</p>
+<ul class=q><li id=f>1</li><li id=m>2</li><li id=x>3</li><li id=l>4</li></ul>
+<ol><li id=o1>1</li><li id=o2>2</li><li id=o3>3</li><li id=o4>4</li><li id=o5>5</li><li id=o6>6</li></ol>
+<p class=n id=not1>n</p><p class="n no" id=not2>n</p><p class="n yes" id=not3>n</p>
+<section><div></div><p id=ft>1</p><p id=mid>2</p><p id=lt>3</p><div></div></section>
+<p id=hov class=hov>h</p><p id=junk class=junk>j</p><p id=esc class="esc.dot">e</p>
+<p id=case class=Case>c</p><p id=nocase class=case>c</p><p><em id=only>o</em></p>
+<p class=emp id=emp></p><p class=emp id=nemp>x</p><p class=is2 id=is>i</p>
+--
+t: ml=1
+c: ml=2
+d: ml=3
+dp: ml=4
+g: ml=5
+adj: ml=6
+nadj: ml=1
+sib: ml=7
+a1: ml=8
+a2: ml=9
+a3: ml=10
+a4: ml=11
+a5: ml=12
+a6: ml=13
+a7: ml=14
+a8: ml=15
+a9: ml=16
+f: ml=21
+m: ml=23
+x: ml=0
+l: ml=22
+o1: ml=0
+o3: ml=24
+o4: ml=0
+o5: ml=24
+o6: ml=25
+not1: ml=27
+not2: ml=26
+not3: ml=1
+ft: ml=28
+mid: ml=1
+lt: ml=29
+hov: ml=30
+junk: ml=1
+esc: ml=33
+case: ml=34
+nocase: ml=1
+only: ml=35
+emp: ml=36
+nemp: ml=1
+is: ml=37
+
+== cascade
+<!DOCTYPE html><style>
+.a{margin-left:1px !important} .a.b{margin-left:2px}
+.c{margin-left:3px !important}
+.d{margin-left:4px ! important} .d{margin-left:5px}
+.e{color:red !important} .e{color:blue}
+.o{margin-left:6px} .o{margin-left:7px}
+#i{margin-left:8px} p.s1.s2.s3{margin-left:9px}
+.k{margin-left:10px; margin-left:2foo; color:red; color:bogus}
+.w{MARGIN-Left:11PX}
+div{color:green} .inh p{margin-left:inherit} .inh{margin-left:12px}
+.ini{color:initial} .uns{margin-left:40px; margin-left:unset}
+.st{margin-left:1px !important}
+h1{margin:0} p{margin-top:1px}
+</style>
+<p class="a b" id=a>a</p><p class=c id=c style="margin-left:50px">c</p><p class=d id=d>d</p><p class=e id=e>e</p>
+<p class=o id=o>o</p><p class="s1 s2 s3" id=i>i</p><p class=k id=k>k</p><p class=w id=w>w</p>
+<div class=inh id=outer><p id=inner>p</p></div><div><span class=ini id=ini>x</span></div><p class=uns id=uns>u</p>
+<p class=st id=st style="margin-left:13px !important">s</p><h1 id=h>h</h1><p id=p style="margin:5px 6px 7px">p</p>
+<p id=junk style="margin-left:14px;;; junk; color:blue">j</p>
+--
+a: ml=1
+c: ml=3
+d: ml=4
+e: color=ff0000ff
+o: ml=7
+i: ml=8
+k: ml=10; color=ff0000ff
+w: ml=11
+outer: color=008000ff
+inner: ml=12; color=008000ff
+ini: color=000000ff
+uns: ml=0
+st: ml=13
+h: mt=0; mb=0; size=24
+p: mt=5; mr=6; mb=7; ml=6
+junk: ml=14; color=0000ffff
+
+== at-rules
+<!DOCTYPE html><style>p{margin:0}</style><style>
+@charset "utf-8"; @namespace epub "http://www.idpf.org/2007/ops"; @import url(x.css);
+@media screen { .s1{margin-left:1px} } @media all { .s2{margin-left:2px} }
+@media print { .m1{margin-left:3px} } .m2{margin-left:4px}
+@media amzn-kf8 { .m3{margin-left:5px} }
+@media screen and (min-width: 300px) { .m4{margin-left:6px} }
+@media screen and (min-width: 500px) { .m5{margin-left:7px} }
+@media not print { .m6{margin-left:8px} }
+@media print, screen { .m7{margin-left:9px} }
+@font-face { font-family: z; src: url(z.ttf) } @page { margin: 50px }
+.after{margin-left:10px}
+<!-- .cdo{margin-left:11px} -->
+/* .gone{margin-left:12px} */
+.last{margin-left:13px
+</style><style media=print>.pm{margin-left:14px}</style>
+<p class=s1 id=s1>1</p><p class=s2 id=s2>2</p><p class=m1 id=m1>1</p><p class=m2 id=m2>2</p><p class=m3 id=m3>3</p>
+<p class=m4 id=m4>4</p><p class=m5 id=m5>5</p><p class=m6 id=m6>6</p><p class=m7 id=m7>7</p>
+<p class=after id=after>a</p><p class=cdo id=cdo>c</p><p class=gone id=gone>g</p><p class=last id=last>l</p>
+<p class=pm id=pm>p</p>
+--
+s1: ml=1
+s2: ml=2
+m1: ml=0
+m2: ml=4
+m3: ml=0
+m4: ml=6
+m5: ml=0
+m6: ml=8
+m7: ml=9
+after: ml=10
+cdo: ml=11
+gone: ml=0
+last: ml=13
+pm: ml=0
+
+== units
+<!DOCTYPE html><style>
+html{font-size:10px} body{font-size:12px}
+.px{margin-left:30px}.pt{margin-left:30pt}.in{margin-left:1in}.cm{margin-left:2.54cm}.mm{margin-left:25.4mm}
+.pc{margin-left:3pc}.rem{margin-left:3rem}.em{margin-left:3em}.ex{margin-left:3ex}.pct{margin-left:30%}
+.bare{margin-left:5px; margin-left:30}.zero{margin-left:5px; margin-left:0}.neg{margin-left:-6px}
+.v1{margin-left:2em; font-size:24px}
+.z1{font-size:2em}.z2{font-size:200%}.z3{font-size:smaller}.z4{font-size:larger}.z5{font-size:x-large}
+.z6{font-size:18pt}.z7{font-size:2rem}.z8{font-size:-3px}
+.pad{padding-left:4px; padding-left:-5px}
+</style><body>
+<p class=px id=px>.</p><p class=pt id=pt>.</p><p class=in id=in>.</p><p class=cm id=cm>.</p><p class=mm id=mm>.</p>
+<p class=pc id=pc>.</p><p class=rem id=rem>.</p><p class=em id=em>.</p><p class=ex id=ex>.</p><p class=pct id=pct>.</p>
+<p class=bare id=bare>.</p><p class=zero id=zero>.</p><p class=neg id=neg>.</p><p class=v1 id=v1>.</p>
+<p class=z1 id=z1>.<span class=z1 id=z1b>.</span></p><p class=z2 id=z2>.</p><p class=z3 id=z3>.</p>
+<p class=z4 id=z4>.</p><p class=z5 id=z5>.</p><p class=z6 id=z6>.</p><p class=z7 id=z7>.</p><p class=z8 id=z8>.</p>
+<p class=pad id=pad>.</p>
+--
+px: ml=30
+pt: ml=30
+in: ml=72
+cm: ml=72
+mm: ml=72
+pc: ml=36
+rem: ml=30
+em: ml=36
+ex: ml=18
+pct: ml=30%
+bare: ml=5
+zero: ml=0
+neg: ml=-6
+v1: ml=48
+z1: size=24
+z1b: size=48
+z2: size=24
+z3: size=10
+z4: size=14.4
+z5: size=18
+z6: size=18
+z7: size=20
+z8: size=12
+pad: pl=4
+
+== quirks
+<style>.bare{margin-left:30}.hex{margin-left:2em}</style><p class=bare id=bare>.</p>
+--
+bare: ml=30
+
+== values
+<!DOCTYPE html><style>
+.c1{color:#f00}.c2{color:#00ff0080}.c3{color:rgb(0,0,255)}.c4{color:rgba(255,0,0,0.5)}.c5{color:rgb(100% 50% 0% / 50%)}
+.c6{color:hsl(120,100%,25%)}.c7{color:RebeccaPurple}.c8{color:transparent}
+.b1{background:#ff0}.b2{background-color:cyan}.b3{background:url(x.png) no-repeat #fcc}.b4{background:red; background:none}
+.b5{color:red; background:currentColor}
+.f1{font-family:"No Such", 'mono', Times New Roman, serif}.f2{font:italic small-caps bold 20px/1.5 serif}
+.f3{font:20px}.w1{font-weight:600}.w2{font-weight:bolder}
+.d1{text-decoration:underline line-through}.d2{text-decoration:none}.d3{text-decoration:overline wavy red}
+.v1{vertical-align:sub}.v2{vertical-align:middle}
+.t1{text-transform:capitalize}.ws{white-space:pre-line}
+.ls{letter-spacing:0.5em;word-spacing:-2px}.ti{text-indent:10%}.al{text-align:justify}
+.sc{font-variant:small-caps}.br{page-break-before:always;break-after:avoid;page-break-inside:avoid}
+.bd{border:4px solid red}.bd2{border-bottom:thick dashed; color:blue}.bd3{border:2px red}
+.ls1{list-style:square inside}.ls2{list-style:none}.ls3{list-style-type:upper-roman}
+.wh{width:50%;height:80px}
+</style>
+<p class=c1 id=c1>.</p><p class=c2 id=c2>.</p><p class=c3 id=c3>.</p><p class=c4 id=c4>.</p><p class=c5 id=c5>.</p>
+<p class=c6 id=c6>.</p><p class=c7 id=c7>.</p><p class=c8 id=c8>.</p>
+<p class=b1 id=b1>.</p><p class=b2 id=b2>.</p><p class=b3 id=b3>.</p><p class=b4 id=b4>.</p><p class=b5 id=b5>.</p>
+<p class=f1 id=f1>.</p><p class=f2 id=f2>.</p><p class=f3 id=f3>.</p><p class=w1 id=w1>.<span class=w2 id=w2>.</span></p>
+<p class=d1 id=d1><span class=d2 id=d2>.</span><span class=d3 id=d3>.</span></p><p><a href=x class=d2 id=a>.</a></p>
+<p class=v1 id=v1>.</p><p class=v2 id=v2>.</p><p class=t1 id=t1>.</p><p class=ws id=ws>.</p>
+<p class=ls id=ls>.</p><p class=ti id=ti>.</p><p class=al id=al><span id=al2>.</span></p><p class=sc id=sc>.</p><p class=br id=br>.</p>
+<p class=bd id=bd>.</p><p class=bd2 id=bd2>.</p><p class=bd3 id=bd3>.</p>
+<ul class=ls1 id=ls1></ul><ul class=ls2 id=ls2></ul><ol class=ls3 id=ls3></ol><p class=wh id=wh>.</p>
+--
+c1: color=ff0000ff
+c2: color=00ff0080
+c3: color=0000ffff
+c4: color=ff000080
+c5: color=ff800080
+c6: color=008000ff
+c7: color=663399ff
+c8: color=00000000
+b1: bg=ffff00ff
+b2: bg=00ffffff
+b3: bg=ffccccff
+b4: bg=none
+b5: bg=ff0000ff
+f1: family=No Such, mono, Times New Roman, serif
+f2: italic=1; smallcaps=1; weight=700; size=20; family=serif
+f3: size=12; family=
+w1: weight=600
+w2: weight=900
+d1: lines=ul
+d2: lines=ul
+d3: lines=ulo
+a: lines=
+v1: valign=sub
+v2: valign=middle
+t1: transform=capitalize
+ws: ws=pre-line
+ls: ls=6; wordspacing=-2
+ti: indent=10%
+al: align=justify
+al2: align=justify
+sc: smallcaps=1
+br: before=always; after=avoid; inside=avoid
+bd: btop=4 solid ff0000ff; bleft=4 solid ff0000ff
+bd2: bbottom=5 dashed 0000ffff; btop=0
+bd3: btop=0
+ls1: list=square
+ls2: list=none
+ls3: list=upper-roman
+wh: width=50%; height=80
+
+== hidden
+<!DOCTYPE html><style>.n{display:none}.v{visibility:hidden}.s{visibility:visible}.b{display:block}.sh{display:block}
+.i{display:inline}</style>
+<head><title id=ti>t</title></head><body>
+<p class=n id=n>.</p><p hidden id=h>.</p><p hidden class=sh id=hs>.</p><p class=v id=v><span id=vc>.</span><span class=s id=vs>.</span></p>
+<span class=b id=b>.</span><div class=i id=i>.</div><noscript id=ns>.</noscript><template id=tp>.</template>
+<table><tr><td class=b id=td>.</td></tr><tr class=n id=tr><td>.</td></tr></table>
+--
+n: display=none
+h: display=none
+hs: display=block
+v: visible=0
+vc: visible=0
+vs: visible=1
+b: display=block
+i: display=inline
+ns: display=inline
+tp: display=none
+td: display=cell
+tr: display=none
+
+== attributes
+<!DOCTYPE html><body bgcolor=#eeffdd text=navy id=bo>
+<p align=CENTER id=pc>.</p><div align=right><p id=pr>.</p></div><p bgcolor=red id=pbg>.</p>
+<font color="#c00000" face="monospace" size=5 id=fo>.</font><font size="+1" id=f1>.</font><font size="-9" id=f2>.</font>
+<font color=chucknorris id=f3>.</font>
+<table border=1 cellpadding=4 cellspacing=0 width="50%" id=t><tr valign=top id=r><td id=d nowrap width=40 bgcolor=#123>.</td></tr></table>
+<table border=0><tr><td id=d0>.</td></tr></table><table id=t2><tr><td id=d2>.</td></tr></table>
+<ol type=a id=ol><li type=I id=li>.</li></ol><ul type=SQUARE id=ul></ul>
+<hr width=100 color=red size=6 id=hr>
+--
+bo: bg=eeffddff; color=000080ff
+pc: align=center
+pr: align=right
+pbg: bg=none
+fo: color=c00000ff; family=monospace; size=18
+f1: size=14.4
+f2: size=9
+f3: color=c00000ff
+t: btop=1 solid 808080ff; spacing=0; width=50%
+r: valign=top
+d: btop=1 solid 808080ff; pl=4; ws=nowrap; width=40; bg=112233ff; valign=top
+d0: btop=0; pl=1
+t2: spacing=2
+d2: valign=middle; btop=0; align=start
+ol: list=lower-alpha
+li: list=upper-roman
+ul: list=square
+hr: width=100; color=ff0000ff; height=6
+
+== tree
+<!DOCTYPE html><style>a b c{margin-left:1px} a > b ~ c{margin-left:2px} x y > z{margin-left:3px}
+x > y ~ w z{margin-left:4px}</style>
+<a><b></b><q></q><c id=c1></c></a><a><b><i><c id=c2></c></i></b></a>
+<x><y><y><z id=z1></z></y></y></x><x><y></y><w><k><z id=z2></z></k></w></x>
+--
+c1: ml=2
+c2: ml=1
+z1: ml=3
+z2: ml=4

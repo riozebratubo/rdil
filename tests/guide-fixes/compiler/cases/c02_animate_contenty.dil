@@ -1,0 +1,18 @@
+// expect: ok
+// Probe: a NumberAnimation whose target is a Flickable's contentY. dilc
+// accepts it, but the generated reader is
+//     v_[0] = self.n_flick_.content_y_to / c.scale;
+// and content_y_to is the write-only ContentTo proxy (dil_flick.h), so the
+// C++ does not compile: "invalid operands to binary expression ('ContentTo'
+// and 'const float')".
+
+AnimateContentY : Item {
+    NumberAnimation { id: toTop; target: flick; property: "contentY"; to: 0; duration: 300 }
+    Flickable {
+        id: flick
+        width: 200; height: 200
+        contentHeight: 1000
+        onClicked: { toTop.restart() }
+        Rectangle { width: 200; height: 1000; color: "#334" }
+    }
+}

@@ -1,0 +1,15 @@
+// aim: signals of an object in a held component
+native object Tally class "Counter" header "c.h" {
+    property int count read count write set_count
+    signal bumped(int now)
+    function bump(by: int)
+}
+Chip : VerticalLayout {
+    property int heard: 0
+    Tally { id: t; onBumped: (now) => { heard = now } }
+    Text { text: "{heard}"; onClicked: { t.bump(1) } }
+}
+Screen : VerticalLayout {
+    id: root
+    Chip { }
+}

@@ -1,0 +1,83 @@
+// Step 8 of docs/GRAPHICS.md: a glow of the app's own -- a ShaderEffect over
+// the plot that samples its layer around each pixel, tints what it finds, and
+// brightens a band that sweeps across.
+
+GlowChart : Rectangle {
+    id: root
+    property list<real> values: [12, 18, 15, 24, 30, 27, 34]
+    property real maxValue: 40
+    property real plotW: 296
+    property real plotH: 120
+    // Where the bright band is, 0 to 1 across the plot (and a little past).
+    property real sweep: 0.5
+
+    NumberAnimation on sweep { from: -0.2; to: 1.2; duration: 2400; loops: Animation.Infinite }
+
+    width: 328
+    height: 220
+    radius: 16
+    color: "#121018"
+
+    function px(i: int) -> real { return i * plotW / (values.length - 1) }
+    function py(v: real) -> real { return plotH - v / maxValue * plotH }
+    function line() -> list<point> {
+        let pts: list<point> = []
+        for i in 0..values.length {
+            pts.append(Dil.point(px(i), py(values[i])))
+        }
+        return pts
+    }
+
+    Text { x: 16; y: 14; text: "Live"; color: "#e8e4f0"; pixelSize: 16 }
+
+    // The element the shader runs over: the plot, with room round it for the glow.
+    Item {
+        x: 4; y: 60
+        width: root.plotW + 24
+        height: root.plotH + 24
+
+        Shape {
+            x: 12; y: 12
+            width: root.plotW
+            height: root.plotH
+            ShapePath {
+                strokeColor: "#ffffff"
+                strokeWidth: 2.5
+                fillColor: "transparent"
+                joinStyle: ShapePath.RoundJoin
+                capStyle: ShapePath.RoundCap
+                PathPolyline { path: root.line() }
+            }
+        }
+
+        ShaderEffect {
+            glowColor: "#a58cff"
+            spread: Dil.vector2d(7 / (root.plotW + 24), 7 / (root.plotH + 24))
+            phase: root.sweep
+            fragment {
+                uniform lowp vec4 glowColor;
+                uniform vec2 spread;
+                uniform float phase;
+                void main()
+                {
+                    highp vec4 base = texture(source, dil_TexCoord0);
+                    // How much line there is around this pixel: 16 taps, two rings.
+                    highp float a = 0.0;
+                    for (int k = 0; k < 8; k++) {
+                        highp float t = float(k) * 0.7853982;
+                        highp vec2 d = vec2(cos(t), sin(t)) * spread;
+                        a += texture(source, dil_TexCoord0 + d).a;
+                        a += texture(source, dil_TexCoord0 + d * 0.5).a;
+                    }
+                    a = a / 16.0;
+                    // The band: 1 at `phase`, fading out over a tenth of the width.
+                    highp float band = 1.0 - smoothstep(0.0, 0.1, abs(dil_TexCoord0.x - phase));
+                    highp float glow = clamp(a * (2.2 + 4.0 * band), 0.0, 1.0);
+                    // Premultiplied in, premultiplied out: tint the line by the band too.
+                    highp vec4 line = vec4(mix(base.rgb, glowColor.rgb * base.a, 0.35 * (1.0 - band)), base.a);
+                    fColor = line + vec4(glowColor.rgb, 1.0) * glow * (1.0 - base.a);
+                }
+            }
+        }
+    }
+}

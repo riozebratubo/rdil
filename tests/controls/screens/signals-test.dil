@@ -1,0 +1,72 @@
+// What the D2 element signals do at run time: a list that says when its content
+// moves and when a finger takes it, lets go and throws it, with room before and
+// after its rows; a pinch that reports through on<Prop>Changed; a dialog that
+// says it is about to show and to hide.
+SignalsTest : Item {
+    id: root
+    property int contentMoves: 0
+    property int dragStarts: 0
+    property int dragEnds: 0
+    property int flickStarts: 0
+    property int flickEnds: 0
+    property int moveStarts: 0
+    property int moveEnds: 0
+    property real pinched: 0
+    property int pinchStates: 0
+    property int shows: 0
+    property int hides: 0
+    property bool want: false
+
+    onWantChanged: {
+        if root.want {
+            dlg.open()
+        } else {
+            dlg.close()
+        }
+    }
+
+    ListView {
+        id: list
+        x: 0
+        y: 0
+        width: 200
+        height: 200
+        model: 40
+        topMargin: 10
+        bottomMargin: 30
+        delegate: Rectangle {
+            width: 200
+            height: 40
+            color: "gray"
+        }
+        onContentYChanged: { root.contentMoves = root.contentMoves + 1 }
+        onDragStarted: { root.dragStarts = root.dragStarts + 1 }
+        onDragEnded: { root.dragEnds = root.dragEnds + 1 }
+        onFlickStarted: { root.flickStarts = root.flickStarts + 1 }
+        onFlickEnded: { root.flickEnds = root.flickEnds + 1 }
+        onMovementStarted: { root.moveStarts = root.moveStarts + 1 }
+        onMovementEnded: { root.moveEnds = root.moveEnds + 1 }
+    }
+
+    Item {
+        id: pad
+        x: 200
+        y: 0
+        width: 200
+        height: 200
+        PinchHandler {
+            id: pinch
+            target: null
+            onActiveScaleChanged: { root.pinched = pinch.activeScale }
+            onActiveChanged: { root.pinchStates = root.pinchStates + 1 }
+        }
+    }
+
+    Dialog {
+        id: dlg
+        title: "Sure?"
+        standardButtons: Dialog.Ok
+        onAboutToShow: { root.shows = root.shows + 1 }
+        onAboutToHide: { root.hides = root.hides + 1 }
+    }
+}

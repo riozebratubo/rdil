@@ -1,0 +1,16 @@
+// aim: a table's editor and TableView.onCommit in a repeated block
+Screen : VerticalLayout {
+    id: root
+    property string said
+    for i in 0..2 {
+        TableView {
+            height: 40
+            model: 2
+            delegate: Rectangle {
+                implicitWidth: 60
+                implicitHeight: 18
+                TableView.editDelegate: TextInput { TableView.onCommit: root.said = text }
+            }
+        }
+    }
+}

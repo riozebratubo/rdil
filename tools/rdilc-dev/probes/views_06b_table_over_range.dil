@@ -1,0 +1,8 @@
+// aim: a view over this kind of model (table over a range)
+Screen : VerticalLayout {
+    id: root
+    TableView {
+        height: 50
+        for i in 0..3 { Text { text: "{i}" } }
+    }
+}

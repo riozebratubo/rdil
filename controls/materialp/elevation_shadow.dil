@@ -1,0 +1,96 @@
+// ElevationShadow -- the shadow of a surface raised `elevation` dp, as
+// Material 2 draws it in CSS: three box shadows of the surface's own shape,
+// the umbra (black at 20%), the penumbra (14%) and the ambient one (12%).
+// Their offsets, blurs and spreads are the spec's table (Material.shadow*),
+// and they move to a new elevation over 280 ms.
+//
+// Fill the surface with it and draw the surface after it. `fullWidth` and
+// `fullHeight` keep it even right up to the surface's ends, so a bar along an
+// edge of the screen has one even shadow from end to end.
+
+ElevationShadow : Item {
+    id: art
+
+    property real elevation: 0
+    property real radius: 0
+    property bool fullWidth: false
+    property bool fullHeight: false
+
+    // Past the ends by more than the widest blur.
+    readonly property real overX: art.fullWidth ? 48 : 0
+    readonly property real overY: art.fullHeight ? 48 : 0
+
+    property real umbraY:        Material.shadowOffset(art.elevation, 0)
+    property real umbraBlur:     Material.shadowBlur(art.elevation, 0)
+    property real umbraSpread:   Material.shadowSpread(art.elevation, 0)
+    property real penumbraY:     Material.shadowOffset(art.elevation, 1)
+    property real penumbraBlur:  Material.shadowBlur(art.elevation, 1)
+    property real penumbraSpread: Material.shadowSpread(art.elevation, 1)
+    property real ambientY:      Material.shadowOffset(art.elevation, 2)
+    property real ambientBlur:   Material.shadowBlur(art.elevation, 2)
+    property real ambientSpread: Material.shadowSpread(art.elevation, 2)
+
+    Behavior on umbraY { NumberAnimation { duration: 280; easing.type: Easing.InOutCubic } }
+    Behavior on umbraBlur { NumberAnimation { duration: 280; easing.type: Easing.InOutCubic } }
+    Behavior on umbraSpread { NumberAnimation { duration: 280; easing.type: Easing.InOutCubic } }
+    Behavior on penumbraY { NumberAnimation { duration: 280; easing.type: Easing.InOutCubic } }
+    Behavior on penumbraBlur { NumberAnimation { duration: 280; easing.type: Easing.InOutCubic } }
+    Behavior on penumbraSpread { NumberAnimation { duration: 280; easing.type: Easing.InOutCubic } }
+    Behavior on ambientY { NumberAnimation { duration: 280; easing.type: Easing.InOutCubic } }
+    Behavior on ambientBlur { NumberAnimation { duration: 280; easing.type: Easing.InOutCubic } }
+    Behavior on ambientSpread { NumberAnimation { duration: 280; easing.type: Easing.InOutCubic } }
+
+    // Flat surfaces draw nothing, once the way down is over.
+    readonly property bool raised: art.umbraBlur + art.penumbraBlur + art.ambientBlur > 0
+
+    // The shadows are drawn past the ends and cut there, so none of it shows
+    // beside the surface: a bar that stops short of the screen's edge would
+    // lay the solid middle of its shadow over its neighbour. Along an axis
+    // that is not full, `room` leaves the shadow all the way out.
+    Item {
+        id: cut
+        readonly property real room: 96
+        x: art.fullWidth ? 0 : -cut.room
+        y: art.fullHeight ? 0 : -cut.room
+        width: art.fullWidth ? art.width : art.width + cut.room * 2
+        height: art.fullHeight ? art.height :art.height + cut.room * 2
+        clip: art.fullWidth || art.fullHeight
+
+        RectangularShadow {
+            visible: art.raised
+            x: -art.overX - cut.x
+            y: -art.overY - cut.y
+            width: art.width + art.overX * 2
+            height: art.height + art.overY * 2
+            radius: art.radius
+            offset.y: art.umbraY
+            blur: art.umbraBlur
+            spread: art.umbraSpread
+            color: "#00000033"
+        }
+        RectangularShadow {
+            visible: art.raised
+            x: -art.overX - cut.x
+            y: -art.overY - cut.y
+            width: art.width + art.overX * 2
+            height: art.height + art.overY * 2
+            radius: art.radius
+            offset.y: art.penumbraY
+            blur: art.penumbraBlur
+            spread: art.penumbraSpread
+            color: "#00000024"
+        }
+        RectangularShadow {
+            visible: art.raised
+            x: -art.overX - cut.x
+            y: -art.overY - cut.y
+            width: art.width + art.overX * 2
+            height: art.height + art.overY * 2
+            radius: art.radius
+            offset.y: art.ambientY
+            blur: art.ambientBlur
+            spread: art.ambientSpread
+            color: "#0000001f"
+        }
+    }
+}

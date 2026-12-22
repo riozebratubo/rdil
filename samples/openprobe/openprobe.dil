@@ -1,0 +1,29 @@
+// OpenProbe -- a probe for "open with" and the single instance:
+// register the file type from WindowsManifest.json, double-click one in Explorer
+// (or start the exe with a path) and the running window shows what it was given.
+
+OpenProbe : Item {
+    id: app
+
+    ApplicationWindow {
+        anchors.fill: parent
+
+        header: ToolBar {
+            Label {
+                stretch: 1
+                text: dTr("Open with")
+            }
+        }
+
+        Item {
+            width: fill
+            height: fill
+
+            Label {
+                anchors.centerIn: parent
+                text: dTr("Open a .dilnote file with this app")
+            }
+        }
+    }
+
+}

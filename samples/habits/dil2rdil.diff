@@ -1,0 +1,1469 @@
+--- /dev/null
++++ hand/app.rs
+@@ -0,0 +1,10 @@
++//! The app's own code (DIL's src/): each file is the Rust of its C++ twin, under the same
++//! name in src/. The screens reach it as crate::app::bridge and crate::app::habit_store.
++
++#[path = "src/days.rs"]
++pub mod days;
++#[allow(dead_code)]
++#[path = "src/habit_store.rs"]
++pub mod habit_store;
++#[path = "src/bridge.rs"]
++pub mod bridge;
+--- converted/dil2rdil-report.md
++++ hand/dil2rdil-report.md
+@@ -1,6 +1,6 @@
+ # dil2rdil report: ../dil/samples/habits
+ 
+-Converted to `build\dil2rdil\habits`.
++Converted to `build/dil2rdil/habits`.
+ 
+ | | count |
+ |---|---|
+@@ -157,4 +157,3 @@
+ - src/habits.qry
+ - ui/routes.nav
+ - i18n/pt_BR.po
+-- i18n/habits.pot
+--- converted/habits_cxx.rs
++++ /dev/null
+@@ -1,638 +0,0 @@
+-//! The C++ namespace `habits_cxx` of habits, converted by dil2rdil (D77): what it could not
+-//! translate is `rdil::todo_cxx!` with the C++ above it, and dil2rdil-report.md lists it.
+-
+-#![allow(dead_code, unused_imports, unused_parens, unused_assignments, non_snake_case, non_upper_case_globals, clippy::all)]
+-
+-/// C++: `habits::Civil` (dil2rdil)
+-#[derive(Clone)]
+-pub struct Civil {
+-    pub y: i32,
+-    pub m: i32,
+-    pub d: i32,
+-}
+-
+-#[allow(unreachable_code)]
+-impl Default for Civil {
+-    fn default() -> Self {
+-        Civil {
+-            y: 0,
+-            m: 0,
+-            d: 0,
+-        }
+-    }
+-}
+-
+-/// C++: `habits::Habit` (dil2rdil)
+-#[derive(Clone)]
+-pub struct Habit {
+-    pub id: i64,
+-    pub name: String,
+-    pub done: Vec<i32>,
+-}
+-
+-#[allow(unreachable_code)]
+-impl Default for Habit {
+-    fn default() -> Self {
+-        Habit {
+-            id: 0,
+-            name: String::new(),
+-            done: Default::default(),
+-        }
+-    }
+-}
+-
+-/// C++: `habits::Store` (dil2rdil)
+-pub struct Store {
+-    pub habits_: Vec<crate::habits_cxx::Habit>,
+-    pub changed_: Box<dyn FnMut()>,
+-}
+-
+-#[allow(unreachable_code)]
+-impl Default for Store {
+-    fn default() -> Self {
+-        Store {
+-            habits_: Default::default(),
+-            changed_: Box::new(|| {}),
+-        }
+-    }
+-}
+-
+-impl Store {
+-    #[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-    pub fn empty(&self) -> bool {
+-        return self.habits_.is_empty();
+-    }
+-
+-// dil2rdil: `habits::Store::all` not translated (its signature).
+-
+-    #[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-    pub fn on_changed(&mut self, r#fn: Box<dyn FnMut()>) {
+-        self.changed_ = r#fn;
+-    }
+-}
+-
+-/// C++: `habits::days_from_civil` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn days_from_civil(mut y: i32, mut m: i32, mut d: i32) -> i32 {
+-    // C++:     y -= m <= 2;
+-    rdil::todo_cxx!("days.cpp:13: bool where i32 is wanted");
+-    let mut era: i32 = ((if y >= 0 { y } else { y - 399 })) / 400;
+-    let mut yoe: i32 = y - (era * 400);
+-    let mut doy: i32 = (((((153 * ((m + ((if m > 2 { -3 } else { 9 }))))) + 2)) / 5) + d) - 1;
+-    let mut doe: i32 = (((yoe * 365) + (yoe / 4)) - (yoe / 100)) + doy;
+-    return ((era * 146097) + doe) - 719468;
+-}
+-
+-/// C++: `habits::civil` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn civil(mut z: i32) -> crate::habits_cxx::Civil {
+-    z += 719468;
+-    let mut era: i32 = ((if z >= 0 { z } else { z - 146096 })) / 146097;
+-    let mut doe: i32 = z - (era * 146097);
+-    let mut yoe: i32 = ((((doe - (doe / 1460)) + (doe / 36524)) - (doe / 146096))) / 365;
+-    let mut doy: i32 = doe - ((((365 * yoe) + (yoe / 4)) - (yoe / 100)));
+-    let mut mp: i32 = (((5 * doy) + 2)) / 153;
+-    let mut d: i32 = (doy - ((((153 * mp) + 2)) / 5)) + 1;
+-    let mut m: i32 = if mp < 10 { mp + 3 } else { mp - 9 };
+-    // C++:     return { yoe + era * 400 + (m <= 2), m, d };
+-    rdil::todo_cxx!("days.cpp:31: a braced list");
+-}
+-
+-/// C++: `habits::iso_date` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn iso_date(mut day: i32) -> String {
+-    let mut c = crate::habits_cxx::civil(day);
+-    let mut buf: String = String::new();
+-    buf = format!("{:04}-{:02}-{:02}", c.y, c.m, c.d);
+-    return buf.clone();
+-}
+-
+-/// C++: `habits::weekday` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn weekday(mut day: i32) -> i32 {
+-    return (((((day % 7)) + 7) + 4)) % 7;
+-}
+-
+-/// C++: `habits::today` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn today() -> i32 {
+-    let mut now = rdil_text::date::now();
+-    return crate::habits_cxx::days_from_civil(now.clone().year(), now.clone().month() + 1, now.clone().day());
+-}
+-
+-/// C++: `habits::streak` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn streak(done: &Vec<i32>, mut today: i32) -> i32 {
+-    if done.is_empty() {
+-        return 0;
+-    }
+-    let mut expect: i32 = if ((*done.last().expect("back() of an empty vector"))) == today { today } else { today - 1 };
+-    let mut n: i32 = 0;
+-    // C++:     for (auto it = done.rbegin(); it != done.rend() && *it == expect; ++it, --expect)
+-    // C++:         ++n;
+-    rdil::todo_cxx!("days.cpp:59: std::vector::rbegin");
+-    return n;
+-}
+-
+-/// C++: `habits::best_streak` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn best_streak(done: &Vec<i32>) -> i32 {
+-    let mut best: i32 = 0;
+-    let mut run: i32 = 0;
+-    {
+-        let mut i: usize = 0;
+-        while i < (((done.len()) as u64) as usize) {
+-            run = if ((i > 0) && ((done[i]) == ((done[i.wrapping_sub(1)]) + 1))) { run + 1 } else { 1 };
+-            best = best.max(run);
+-            i += 1;
+-        }
+-    }
+-    return best;
+-}
+-
+-/// C++: `habits::::trimmed` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn trimmed(mut s: &str) -> String {
+-    let mut a: usize = 0;
+-    let mut b: usize = s.len();
+-    while (a < b) && ((((((s.as_bytes()[a]) as i32) == ((' ') as i32)) || (((s.as_bytes()[a]) as i32) == (('\t') as i32))) || (((s.as_bytes()[a]) as i32) == (('\n') as i32)))) {
+-        a += 1;
+-    }
+-    while (b > a) && ((((((s.as_bytes()[b.wrapping_sub(1)]) as i32) == ((' ') as i32)) || (((s.as_bytes()[b.wrapping_sub(1)]) as i32) == (('\t') as i32))) || (((s.as_bytes()[b.wrapping_sub(1)]) as i32) == (('\n') as i32)))) {
+-        b -= 1;
+-    }
+-    return { let dil_s: &str = s; let dil_a = (a).min(dil_s.len()); dil_s.get(dil_a..dil_a.saturating_add(b.wrapping_sub(a)).min(dil_s.len())).unwrap_or("").to_string() };
+-}
+-
+-/// C++: `habits::::ok` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn ok(o: &rdil_sql::qry::Outcome, mut what: &str) -> bool {
+-    if !o.success {
+-        rdil_core::log::warning("habits", &format!("{} failed: {}", what, o.summary().as_str()));
+-    }
+-    return o.success;
+-}
+-
+-/// C++: `habits::done_on` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn done_on(h: &crate::habits_cxx::Habit, mut day: i32) -> bool {
+-    // C++:     return std::binary_search(h.done.begin(), h.done.end(), day);
+-    rdil::todo_cxx!("habit_store.cpp:36: std::binary_search with 3 arguments");
+-}
+-
+-// C++: `habits::Store::get`, which hands out a static of its own (dil2rdil): a thread-local, borrowed
+-// for one expression at a time: `crate::habits_cxx::STORE_GET.with_borrow_mut(|store_get| ..)`.
+-thread_local! {
+-    pub static STORE_GET: std::cell::RefCell<crate::habits_cxx::Store> = std::cell::RefCell::new(crate::habits_cxx::Store::default());
+-}
+-
+-/// C++: `habits::Store::open`, defined outside its class (dil2rdil)
+-impl crate::habits_cxx::Store {
+-    #[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-    pub fn open(&mut self, path: &str) -> String {
+-        // C++:     const auto opened = qry::habitsdb::open(path.c_str());
+-        rdil::todo_cxx!("habit_store.cpp:47: a call to `qry::habitsdb::open`");
+-        // C++:     if (!opened.success)
+-        // C++:         return opened.summary();
+-        rdil::todo_cxx!("habit_store.cpp:48: the variable `habits::Store::open::opened`");
+-        // C++:     const auto migrated = qry::habitsdb::migrate();
+-        rdil::todo_cxx!("habit_store.cpp:50: a call to `qry::habitsdb::migrate`");
+-        // C++:     if (!migrated.success)
+-        // C++:         return migrated.summary();
+-        rdil::todo_cxx!("habit_store.cpp:51: the variable `habits::Store::open::migrated`");
+-        self.habits_.clear();
+-        // C++:     const auto all = qry::Habits::AllHabits().run();
+-        rdil::todo_cxx!("habit_store.cpp:55: a /* qry::Habits::AllHabits */ () made");
+-        // C++:     if (!all.success)
+-        // C++:         return all.summary();
+-        rdil::todo_cxx!("habit_store.cpp:56: the variable `habits::Store::open::all`");
+-        // C++:     for (const auto& r : all.rows)
+-        // C++:     {
+-        // C++:         Habit h;
+-        // C++:         h.id   = r.id;
+-        // C++:         h.name = r.name;
+-        // C++:         habits_.push_back(h);
+-        // C++:     }
+-        rdil::todo_cxx!("habit_store.cpp:58: the variable `habits::Store::open::all`");
+-        // C++:     const auto days = qry::Checkins::AllCheckins().run();
+-        rdil::todo_cxx!("habit_store.cpp:66: a /* qry::Checkins::AllCheckins */ () made");
+-        // C++:     if (!days.success)
+-        // C++:         return days.summary();
+-        rdil::todo_cxx!("habit_store.cpp:67: the variable `habits::Store::open::days`");
+-        // C++:     for (const auto& r : days.rows)
+-        // C++:         for (Habit& h : habits_)
+-        // C++:             if (h.id == r.habit_id)
+-        // C++:                 h.done.push_back((Day)r.day);     // ordered by day already
+-        rdil::todo_cxx!("habit_store.cpp:69: the variable `habits::Store::open::days`");
+-        self.notify();
+-        return String::new();
+-    }
+-}
+-
+-// dil2rdil: `habits::Store::find` is defined outside its class; not translated.
+-// const Habit* Store::find(int64_t id) const
+-// {
+-//     for (const Habit& h : habits_)
+-//         if (h.id == id)
+-//             return &h;
+-//     return nullptr;
+-// }
+-
+-/// C++: `habits::Store::add`, defined outside its class (dil2rdil)
+-impl crate::habits_cxx::Store {
+-    #[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-    pub fn add(&mut self, name: &str) -> i64 {
+-        let mut n: String = crate::habits_cxx::trimmed(name);
+-        if n.is_empty() {
+-            return 0;
+-        }
+-        // C++:     const auto r = qry::Habits::AddHabit().set_name(n).run();
+-        rdil::todo_cxx!("habit_store.cpp:90: a /* qry::Habits::AddHabit */ () made");
+-        // C++:     if (!ok(r, "add"))
+-        // C++:         return 0;
+-        rdil::todo_cxx!("habit_store.cpp:91: the variable `habits::Store::add::r`");
+-        let mut h = crate::habits_cxx::Habit::default();
+-        // C++:     h.id   = r.last_rowid;
+-        rdil::todo_cxx!("habit_store.cpp:94: the variable `habits::Store::add::r`");
+-        h.name = n.clone();
+-        self.habits_.push(h.clone());
+-        self.notify();
+-        return h.id;
+-    }
+-}
+-
+-/// C++: `habits::Store::rename`, defined outside its class (dil2rdil)
+-impl crate::habits_cxx::Store {
+-    #[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-    pub fn rename(&mut self, id: i64, name: &str) {
+-        let mut n: String = crate::habits_cxx::trimmed(name);
+-        for h in self.habits_.iter_mut() {
+-            if ((h.id == id) && !n.is_empty()) && (!(h.name.clone().as_str() == n.clone().as_str())) {
+-                // C++:             if (!ok(qry::Habits::RenameHabit().set_id(id).set_name(n).run(), "rename"))
+-                // C++:                 return;
+-                rdil::todo_cxx!("habit_store.cpp:107: a /* qry::Habits::RenameHabit */ () made");
+-                h.name = n.clone();
+-                self.notify();
+-            }
+-        }
+-    }
+-}
+-
+-/// C++: `habits::Store::remove`, defined outside its class (dil2rdil)
+-impl crate::habits_cxx::Store {
+-    #[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-    pub fn remove(&mut self, id: i64) {
+-        // C++:     const auto it = std::find_if(habits_.begin(), habits_.end(), [&](const Habit& h) { return h.id == id; });
+-        rdil::todo_cxx!("habit_store.cpp:116: std::find_if with 3 arguments");
+-        // C++:     if (it == habits_.end())
+-        // C++:         return;
+-        rdil::todo_cxx!("habit_store.cpp:117: the variable `habits::Store::remove::it`");
+-        // C++:     dil::sql::Database* db = qry::habitsdb::connection();
+-        rdil::todo_cxx!("habit_store.cpp:121: a call to `qry::habitsdb::connection`");
+-        // C++:     if (!db)
+-        // C++:         return;
+-        rdil::todo_cxx!("habit_store.cpp:122: the variable `habits::Store::remove::db`");
+-        // C++:     dil::sql::Transaction tx(*db);
+-        rdil::todo_cxx!("habit_store.cpp:124: the variable `habits::Store::remove::db`");
+-        // C++:     if (!tx.ok() || !ok(qry::Checkins::ForgetHabit().set_habitId(id).run(), "forget")
+-        // C++:         || !ok(qry::Habits::DeleteHabit().set_id(id).run(), "delete"))
+-        // C++:         return;
+-        rdil::todo_cxx!("habit_store.cpp:125: the variable `habits::Store::remove::tx`");
+-        // C++:     tx.commit();
+-        rdil::todo_cxx!("habit_store.cpp:128: the variable `habits::Store::remove::tx`");
+-        // C++:     habits_.erase(it);
+-        rdil::todo_cxx!("habit_store.cpp:129: std::vector::erase");
+-        self.notify();
+-    }
+-}
+-
+-/// C++: `habits::Store::set_done`, defined outside its class (dil2rdil)
+-impl crate::habits_cxx::Store {
+-    #[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-    pub fn set_done(&mut self, id: i64, day: i32, done: bool) {
+-        for h in self.habits_.iter_mut() {
+-            if h.id != id {
+-                continue;
+-            }
+-            // C++:         const auto at = std::lower_bound(h.done.begin(), h.done.end(), day);
+-            rdil::todo_cxx!("habit_store.cpp:139: std::lower_bound with 3 arguments");
+-            // C++:         const bool is = at != h.done.end() && *at == day;
+-            rdil::todo_cxx!("habit_store.cpp:140: the variable `habits::Store::set_done::at`");
+-            // C++:         if (done == is)
+-            // C++:             return;
+-            rdil::todo_cxx!("habit_store.cpp:141: bool where i32 is wanted");
+-            // C++:         const auto r = done ? qry::Checkins::MarkDone().set_habitId(id).set_day(day).run()
+-            // C++:                             : qry::Checkins::Unmark().set_habitId(id).set_day(day).run();
+-            rdil::todo_cxx!("habit_store.cpp:143: a /* qry::Checkins::MarkDone */ () made");
+-            // C++:         if (!ok(r, "check-in"))
+-            // C++:             return;
+-            rdil::todo_cxx!("habit_store.cpp:145: the variable `habits::Store::set_done::r`");
+-            if done {
+-                // C++:             h.done.insert(at, day);
+-                rdil::todo_cxx!("habit_store.cpp:148: std::vector::insert");
+-            } else {
+-                // C++:             h.done.erase(at);
+-                rdil::todo_cxx!("habit_store.cpp:150: std::vector::erase");
+-            }
+-            self.notify();
+-            return;
+-        }
+-    }
+-}
+-
+-/// C++: `habits::Store::toggle_today`, defined outside its class (dil2rdil)
+-impl crate::habits_cxx::Store {
+-    #[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-    pub fn toggle_today(&mut self, id: i64) {
+-        // C++:     if (const Habit* h = find(id))
+-        // C++:         set_done(id, today(), !done_on(*h, today()));
+-        rdil::todo_cxx!("habit_store.cpp:158: if with a declaration");
+-    }
+-}
+-
+-/// C++: `habits::Store::notify`, defined outside its class (dil2rdil)
+-impl crate::habits_cxx::Store {
+-    #[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-    pub fn notify(&mut self) {
+-        // C++:     if (changed_)
+-        // C++:         changed_();
+-        rdil::todo_cxx!("habit_store.cpp:164: Box<dyn FnMut()>.operator bool()");
+-    }
+-}
+-
+-pub mod bridge {
+-
+-    // C++: the model `habits::bridge::::g_rows` (dil2rdil, D78)
+-    thread_local! {
+-        pub static G_ROWS: rdil_ui::model::AppModelSlot<crate::globals::HabitInfo> = const { std::cell::Cell::new(None) };
+-    }
+-
+-    // C++: the model `habits::bridge::::g_days` (dil2rdil, D78)
+-    thread_local! {
+-        pub static G_DAYS: rdil_ui::model::AppModelSlot<crate::globals::DayCell> = const { std::cell::Cell::new(None) };
+-    }
+-
+-    // C++: the global `habits::bridge::::g_selected` (dil2rdil). Borrowed for one expression at a time:
+-    // `crate::habits_cxx::bridge::G_SELECTED.with_borrow_mut(|g_selected| ..)`.
+-    thread_local! {
+-        pub static G_SELECTED: std::cell::RefCell<i64> = std::cell::RefCell::new(0);
+-    }
+-
+-    // C++: the global `habits::bridge::::g_ensured` (dil2rdil). Borrowed for one expression at a time:
+-    // `crate::habits_cxx::bridge::G_ENSURED.with_borrow_mut(|g_ensured| ..)`.
+-    thread_local! {
+-        pub static G_ENSURED: std::cell::RefCell<bool> = std::cell::RefCell::new(false);
+-    }
+-
+-    // C++: the global `habits::bridge::::g_today` (dil2rdil). Borrowed for one expression at a time:
+-    // `crate::habits_cxx::bridge::G_TODAY.with_borrow_mut(|g_today| ..)`.
+-    thread_local! {
+-        pub static G_TODAY: std::cell::RefCell<i32> = std::cell::RefCell::new(0);
+-    }
+-
+-    // C++: the global `habits::bridge::::g_midnight` (dil2rdil). Borrowed for one expression at a time:
+-    // `crate::habits_cxx::bridge::G_MIDNIGHT.with_borrow_mut(|g_midnight| ..)`.
+-    thread_local! {
+-        pub static G_MIDNIGHT: std::cell::RefCell<rdil_core::TimerHandle> = std::cell::RefCell::new(rdil_core::TimerHandle::default());
+-    }
+-
+-    // dil2rdil: `habits::bridge::::io` not translated: its signature has a type with no Rust here.
+-    // dil::SerialWorker& io()
+-    // {
+-    //     static dil::SerialWorker w;
+-    //     return w;
+-    // }
+-
+-    /// C++: `habits::bridge::::kWeeks` (dil2rdil)
+-    pub const KWEEKS: i32 = 5;
+-
+-    /// C++: `habits::bridge::::row_of` (dil2rdil)
+-    #[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-    pub fn row_of(h: &crate::habits_cxx::Habit, mut day: i32) -> crate::globals::HabitInfo {
+-        let mut r = crate::globals::HabitInfo::default();
+-        r.id = (h.id) as i32;
+-        r.name = h.name.clone();
+-        r.done_today = crate::habits_cxx::done_on(h, day);
+-        r.streak = crate::habits_cxx::streak(&h.done, day);
+-        r.best = crate::habits_cxx::best_streak(&h.done);
+-        return r.clone();
+-    }
+-
+-    // dil2rdil: `habits::bridge::::sync_rows` is a template no screen calls; not translated.
+-    // void sync_rows(dil::VecModel<Row>& m, const std::vector<Row>& next, Key key)
+-    // {
+-    //     for (size_t i = 0; i < next.size(); ++i)
+-    //     {
+-    //         const std::vector<Row>& cur = m.rows();
+-    //         if (i < cur.size() && key(cur[i]) == key(next[i]))
+-    //         {
+-    //             if (!(cur[i] == next[i]))
+-    //                 m.set((int)i, next[i]);
+-    //             continue;
+-    //         }
+-    //         int found = -1;
+-    //         for (size_t j = i + 1; j < cur.size(); ++j)
+-    //             if (key(cur[j]) == key(next[i]))
+-    //             {
+-    //                 found = (int)j;
+-    //                 break;
+-    //             }
+-    //         if (found >= 0)
+-    //         {
+-    //             m.remove((int)i, found - (int)i);
+-    //             if (!(m.rows()[i] == next[i]))
+-    //                 m.set((int)i, next[i]);
+-    //         }
+-    //         else
+-    //             m.insert((int)i, next[i]);
+-    //     }
+-    //     if (m.rows().size() > next.size())
+-    //         m.remove((int)next.size(), (int)(m.rows().size() - next.size()));
+-    // }
+-
+-    /// C++: `habits::bridge::::day_of_month` (dil2rdil)
+-    #[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-    pub fn day_of_month(mut day: i32) -> i32 {
+-        return crate::habits_cxx::civil(day).d;
+-    }
+-
+-    /// C++: `habits::bridge::::refresh_selected` (dil2rdil)
+-    #[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-    pub fn refresh_selected(cx: &mut rdil_ui::Cx, mut day: i32) {
+-        // C++:     const Habit* h = Store::get().find(g_selected);
+-        rdil::todo_cxx!("bridge.cpp:87: crate::habits_cxx::Store::find (not translated)");
+-        // C++:     if (!h)
+-        // C++:     {
+-        // C++:         ui::Tracker::set_selId(0);
+-        // C++:         g_days.clear();
+-        // C++:         return;
+-        // C++:     }
+-        rdil::todo_cxx!("bridge.cpp:88: the variable `habits::bridge::::refresh_selected::h`");
+-        // C++:     ui::Tracker::set_selId((int)h->id);
+-        rdil::todo_cxx!("bridge.cpp:94: the variable `habits::bridge::::refresh_selected::h`");
+-        // C++:     ui::Tracker::set_selName(h->name);
+-        rdil::todo_cxx!("bridge.cpp:95: the variable `habits::bridge::::refresh_selected::h`");
+-        // C++:     ui::Tracker::set_selStreak(streak(h->done, day));
+-        rdil::todo_cxx!("bridge.cpp:96: the variable `habits::bridge::::refresh_selected::h`");
+-        // C++:     ui::Tracker::set_selBest(best_streak(h->done));
+-        rdil::todo_cxx!("bridge.cpp:97: the variable `habits::bridge::::refresh_selected::h`");
+-        // C++:     ui::Tracker::set_selTotal((int)h->done.size());
+-        rdil::todo_cxx!("bridge.cpp:98: the variable `habits::bridge::::refresh_selected::h`");
+-        let mut lead: i32 = (((crate::habits_cxx::weekday(day) - rdil_text::date::first_day_of_week()) + 7)) % 7;
+-        let mut first: i32 = (day - lead) - (7 * ((crate::habits_cxx::bridge::KWEEKS - 1)));
+-        let mut cells: Vec<crate::globals::DayCell> = Vec::new();
+-        {
+-            let mut d: i32 = first;
+-            while d < (first + (7 * crate::habits_cxx::bridge::KWEEKS)) {
+-                let mut c = crate::globals::DayCell::default();
+-                c.day = d;
+-                c.label = crate::habits_cxx::bridge::day_of_month(d).to_string();
+-                // C++:         c.done    = done_on(*h, d);
+-                rdil::todo_cxx!("bridge.cpp:110: the variable `habits::bridge::::refresh_selected::h`");
+-                c.is_today = d == day;
+-                c.future = d > day;
+-                cells.push(c.clone());
+-                d += 1;
+-            }
+-        }
+-        // C++:     sync_rows(g_days, cells, [](const ui::DayCell& c) { return c.day; });
+-        rdil::todo_cxx!("bridge.cpp:115: a call to `habits::bridge::::sync_rows`");
+-    }
+-
+-    /// C++: `habits::bridge::::refresh` (dil2rdil)
+-    #[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-    pub fn refresh(cx: &mut rdil_ui::Cx) {
+-        let mut day: i32 = crate::habits_cxx::today();
+-        crate::habits_cxx::bridge::G_TODAY.with_borrow_mut(|g_today| *g_today = day);
+-        let mut rows: Vec<crate::globals::HabitInfo> = Vec::new();
+-        let mut done: i32 = 0;
+-        // C++:     for (const Habit& h : Store::get().all())
+-        // C++:     {
+-        // C++:         rows.push_back(row_of(h, day));
+-        // C++:         done += rows.back().doneToday ? 1 : 0;
+-        // C++:     }
+-        rdil::todo_cxx!("bridge.cpp:124: crate::habits_cxx::Store::all (not translated)");
+-        // C++:     sync_rows(g_rows, rows, [](const ui::HabitInfo& r) { return r.id; });
+-        rdil::todo_cxx!("bridge.cpp:129: a call to `habits::bridge::::sync_rows`");
+-        { let dil_v = (rows.len()) as i32; crate::globals::Tracker::set_total(cx, dil_v) };
+-        { let dil_v = done; crate::globals::Tracker::set_done_today(cx, dil_v) };
+-        crate::habits_cxx::bridge::refresh_selected(cx, day);
+-    }
+-
+-    /// C++: `habits::bridge::::seed` (dil2rdil)
+-    #[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-    pub fn seed() {
+-        let mut d: i32 = crate::habits_cxx::today();
+-        let mut water: i64 = crate::habits_cxx::STORE_GET.with_borrow_mut(|store_get| store_get.add(&("Drink water".to_string())));
+-        {
+-            let mut i: i32 = 1;
+-            while i <= 4 {
+-                crate::habits_cxx::STORE_GET.with_borrow_mut(|store_get| store_get.set_done(water, d - i, true));
+-                i += 1;
+-            }
+-        }
+-        let _ = crate::habits_cxx::STORE_GET.with_borrow_mut(|store_get| store_get.add(&("Read 20 pages".to_string())));
+-        let mut walk: i64 = crate::habits_cxx::STORE_GET.with_borrow_mut(|store_get| store_get.add(&"Walk".to_string()));
+-        {
+-            let mut i: i32 = 0;
+-            while i < 12 {
+-                crate::habits_cxx::STORE_GET.with_borrow_mut(|store_get| store_get.set_done(walk, d - i, true));
+-                i += 1;
+-            }
+-        }
+-    }
+-
+-    /// C++: `habits::bridge::ensure` (dil2rdil)
+-    #[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-    pub fn ensure(cx: &mut rdil_ui::Cx) {
+-        if crate::habits_cxx::bridge::G_ENSURED.with_borrow_mut(|g_ensured| *g_ensured) {
+-            return;
+-        }
+-        crate::habits_cxx::bridge::G_ENSURED.with_borrow_mut(|g_ensured| *g_ensured = true);
+-        // C++:     s.on_changed(&refresh);
+-        rdil::todo_cxx!("bridge.cpp:158: `habits::bridge::::refresh` used as a value");
+-        let mut problem: String = crate::habits_cxx::STORE_GET.with_borrow_mut(|store_get| store_get.open(&(format!("{}/habits.db", rdil_ui::screen::platform::files_dir(cx)))));
+-        { let dil_v = problem.clone(); crate::globals::Tracker::set_problem(cx, dil_v) };
+-        if crate::habits_cxx::STORE_GET.with_borrow_mut(|store_get| problem.is_empty() && store_get.empty()) {
+-            crate::habits_cxx::bridge::seed();
+-        }
+-        crate::habits_cxx::bridge::refresh(cx);
+-        // C++:     g_midnight = dil::every(60 * 1000, &activated);
+-        rdil::todo_cxx!("bridge.cpp:168: i32 where &mut /* C */ () is wanted");
+-    }
+-
+-    /// C++: `habits::bridge::activated` (dil2rdil)
+-    #[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-    pub fn activated(cx: &mut rdil_ui::Cx) {
+-        if crate::habits_cxx::bridge::G_ENSURED.with_borrow_mut(|g_ensured| crate::habits_cxx::bridge::G_TODAY.with_borrow_mut(|g_today| (*g_ensured) && (crate::habits_cxx::today() != (*g_today)))) {
+-            crate::habits_cxx::bridge::refresh(cx);
+-        }
+-    }
+-
+-    /// C++: `habits::bridge::export_csv` (dil2rdil)
+-    #[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-    pub fn export_csv(cx: &mut rdil_ui::Cx) {
+-        // C++:     const std::vector<Habit> snapshot = Store::get().all();
+-        rdil::todo_cxx!("bridge.cpp:181: a Vec<crate::habits_cxx::Habit> made");
+-        let mut path: String = format!("{}/habits.csv", rdil_ui::screen::platform::files_dir(cx));
+-        { let dil_v = true; crate::globals::Tracker::set_exporting(cx, dil_v) };
+-        // C++:     io().post([snapshot, path] {
+-        // C++:         // On the worker's thread: nothing here may touch a screen or a global.
+-        // C++:         bool  ok = false;
+-        // C++:         FILE* f  = std::fopen(path.c_str(), "wb");
+-        // C++:         if (f)
+-        // C++:         {
+-        // C++:             ok = std::fputs("habit,day\n", f) >= 0;
+-        // C++:             for (const Habit& h : snapshot)
+-        // C++:                 for (Day d : h.done)
+-        // C++:                     ok = ok && std::fprintf(f, "\"%s\",%s\n", h.name.c_str(), iso_date(d).c_str()) > 0;
+-        // C++:             ok = std::fclose(f) == 0 && ok;
+-        // C++:         }
+-        // C++:         // Back to the frame thread, at the top of the next frame.
+-        // C++:         dil::post([ok, path] {
+-        // C++:             ui::Tracker::set_exporting(false);
+-        // C++:             ui::Tracker::exported(ok ? path : std::string());
+-        // C++:         });
+-        // C++:     });
+-        rdil::todo_cxx!("bridge.cpp:185: a call to `habits::bridge::::io`");
+-    }
+-
+-    /// C++: `habits::bridge::share_progress` (dil2rdil)
+-    #[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-    pub fn share_progress(cx: &mut rdil_ui::Cx) -> bool {
+-        let mut day: i32 = crate::habits_cxx::today();
+-        let mut text: String = String::new();
+-        // C++:     for (const Habit& h : Store::get().all())
+-        // C++:     {
+-        // C++:         const int n = streak(h.done, day);
+-        // C++:         if (n > 0)
+-        // C++:             text += h.name + ": " + std::to_string(n) + (n == 1 ? " day\n" : " days in a row\n");
+-        // C++:     }
+-        rdil::todo_cxx!("bridge.cpp:209: crate::habits_cxx::Store::all (not translated)");
+-        if text.is_empty() {
+-            text = "Starting my habits today.\n".to_string();
+-        }
+-        return rdil_ui::screen::platform::share_text(cx, &text, ("My habits".to_string()).as_str());
+-    }
+-
+-    /// C++: `habits::bridge::rows` (dil2rdil)
+-    #[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-    pub fn rows(cx: &mut rdil_ui::Cx) -> Option<rdil_ui::model::ModelId<crate::globals::HabitInfo>> {
+-        crate::habits_cxx::bridge::ensure(cx);
+-        return rdil_ui::model::app_model(cx, &crate::habits_cxx::bridge::G_ROWS).id();
+-    }
+-
+-    /// C++: `habits::bridge::days` (dil2rdil)
+-    #[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-    pub fn days(cx: &mut rdil_ui::Cx) -> Option<rdil_ui::model::ModelId<crate::globals::DayCell>> {
+-        crate::habits_cxx::bridge::ensure(cx);
+-        return rdil_ui::model::app_model(cx, &crate::habits_cxx::bridge::G_DAYS).id();
+-    }
+-
+-    /// C++: `habits::bridge::select` (dil2rdil)
+-    #[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-    pub fn select(cx: &mut rdil_ui::Cx, mut id: i64) {
+-        crate::habits_cxx::bridge::G_SELECTED.with_borrow_mut(|g_selected| *g_selected = id);
+-        { let dil_a1 = crate::habits_cxx::today(); crate::habits_cxx::bridge::refresh_selected(cx, dil_a1) };
+-    }
+-}
+--- converted/main.rs
++++ hand/main.rs
+@@ -6,13 +6,13 @@
+ include!(concat!(env!("OUT_DIR"), "/dil_app.rs"));
+ include!(concat!(env!("OUT_DIR"), "/dil_host_app.rs"));
+ 
+-mod habits_cxx;
++mod app;
+ 
+ #[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+ fn main() -> std::process::ExitCode {
+     dil_start(|app| {
+         app.with_cx(|cx| {
+-            crate::habits_cxx::bridge::ensure(cx);
++            crate::app::bridge::ensure(cx);
+         });
+         app.run::<habits::HabitsApp>()
+     })
+--- /dev/null
++++ hand/src/bridge.rs
+@@ -0,0 +1,197 @@
++//! Between the store and the screens (DIL's src/bridge.h/.cpp). The store knows nothing of
++//! the screens; this file is the one place that turns what it holds into what the screens
++//! show -- the Tracker global's properties and the models the pages bind -- and it runs
++//! again every time the store says something changed.
++
++use super::days::{Day, best_streak, civil, iso_date, streak, today, weekday};
++use super::habit_store::{Habit, Store, done_on};
++use crate::globals::{DayCell, HabitInfo, Tracker};
++use rdil_ui::Cx;
++use rdil_ui::model::{AppModelSlot, AppRows, ModelId, app_model};
++use std::cell::{Cell, RefCell};
++
++thread_local! {
++    static ROWS: AppModelSlot<HabitInfo> = const { Cell::new(None) };
++    static DAYS: AppModelSlot<DayCell> = const { Cell::new(None) };
++    static SELECTED: Cell<i64> = const { Cell::new(0) };
++    static ENSURED: Cell<bool> = const { Cell::new(false) };
++    /// the day the screens were last worked out for
++    static TODAY: Cell<Day> = const { Cell::new(0) };
++    /// The thread files are written on: one, so two exports never interleave. Started on
++    /// the first post(), stopped (dropping what is queued) at exit.
++    static IO: RefCell<rdil_core::worker::SerialWorker> = RefCell::new(rdil_core::worker::SerialWorker::new());
++}
++
++const WEEKS: i32 = 5;
++
++fn row_of(h: &Habit, day: Day) -> HabitInfo {
++    HabitInfo { id: h.id as i32, name: h.name.clone(), done_today: done_on(h, day), streak: streak(&h.done, day), best: best_streak(&h.done) }
++}
++
++/// Brings a model in step with `next` row by row, matched by a key, so a row that is still
++/// there keeps its delegate -- a half-open swipe, a check box's animation -- and only what
++/// changed is redrawn.
++fn sync_rows<Row: Clone + PartialEq + 'static, K: PartialEq>(m: &mut AppRows<'_, Row>, next: &[Row], key: impl Fn(&Row) -> K) {
++    for (i, n) in next.iter().enumerate() {
++        let i32_ = i as i32;
++        let cur = m.rows();
++        if i < cur.len() && key(&cur[i]) == key(n) {
++            if cur[i] != *n {
++                m.set(i32_, n.clone());
++            }
++            continue;
++        }
++        let found = (i + 1..cur.len()).find(|&j| key(&cur[j]) == key(n));
++        match found {
++            Some(j) => {
++                m.remove(i32_, (j - i) as i32);
++                if m.row(i32_).is_some_and(|r| r != n) {
++                    m.set(i32_, n.clone());
++                }
++            }
++            None => m.insert(i32_, n.clone()),
++        }
++    }
++    let count = m.count();
++    if count as usize > next.len() {
++        m.remove(next.len() as i32, count - next.len() as i32);
++    }
++}
++
++fn day_of_month(day: Day) -> i32 {
++    civil(day).d
++}
++
++fn refresh_selected(cx: &mut Cx, day: Day) {
++    let Some(h) = Store::find(SELECTED.with(Cell::get)) else {
++        Tracker::set_sel_id(cx, 0);
++        app_model(cx, &DAYS).clear();
++        return;
++    };
++    Tracker::set_sel_id(cx, h.id as i32);
++    Tracker::set_sel_name(cx, h.name.clone());
++    Tracker::set_sel_streak(cx, streak(&h.done, day));
++    Tracker::set_sel_best(cx, best_streak(&h.done));
++    Tracker::set_sel_total(cx, h.done.len() as i32);
++    // Five whole weeks, the last one this week, starting on the day the language starts
++    // its weeks on.
++    let lead = (weekday(day) - rdil_text::date::first_day_of_week() + 7) % 7;
++    let first = day - lead - 7 * (WEEKS - 1);
++    let cells: Vec<DayCell> = (first..first + 7 * WEEKS)
++        .map(|d| DayCell { day: d, label: day_of_month(d).to_string(), done: done_on(&h, d), is_today: d == day, future: d > day })
++        .collect();
++    sync_rows(&mut app_model(cx, &DAYS), &cells, |c| c.day);
++}
++
++fn refresh(cx: &mut Cx) {
++    let day = today();
++    TODAY.with(|t| t.set(day));
++    let rows: Vec<HabitInfo> = Store::all().iter().map(|h| row_of(h, day)).collect();
++    let done = rows.iter().filter(|r| r.done_today).count() as i32;
++    sync_rows(&mut app_model(cx, &ROWS), &rows, |r| r.id);
++    Tracker::set_total(cx, rows.len() as i32);
++    Tracker::set_done_today(cx, done);
++    refresh_selected(cx, day);
++}
++
++/// Something to look at on the very first run, when the database is new.
++fn seed(cx: &mut Cx) {
++    let d = today();
++    let water = Store::add(cx, "Drink water");
++    for i in 1..=4 {
++        Store::set_done(cx, water, d - i, true);
++    }
++    Store::add(cx, "Read 20 pages");
++    let walk = Store::add(cx, "Walk");
++    for i in 0..12 {
++        Store::set_done(cx, walk, d - i, true);
++    }
++}
++
++/// Opens the store and fills the screen's state, once. main.rs calls it before the first
++/// frame; the preview reaches it through rows().
++pub fn ensure(cx: &mut Cx) {
++    if ENSURED.with(|e| e.replace(true)) {
++        return;
++    }
++    Store::on_changed(refresh);
++    let path = format!("{}/habits.db", rdil_ui::screen::platform::files_dir(cx));
++    let problem = Store::open(cx, &path);
++    Tracker::set_problem(cx, problem.clone());
++    if problem.is_empty() && Store::empty() {
++        seed(cx);
++    }
++    refresh(cx);
++    // "Done today" and the streaks are about today: when the date moves on under a
++    // running app, work them out again. A minute is soon enough, and an idle app still
++    // sleeps between the checks.
++    rdil_core::timer::every(cx, 60.0 * 1000.0, activated);
++}
++
++/// The app came back to the front: a new day may have started meanwhile.
++pub fn activated(cx: &mut Cx) {
++    if ENSURED.with(Cell::get) && today() != TODAY.with(Cell::get) {
++        refresh(cx);
++    }
++}
++
++/// Writes every check-in to files_dir()/habits.csv on a worker thread; says
++/// Tracker.exported(path) when it is done ("" when it failed).
++pub fn export_csv(cx: &mut Cx) {
++    // The worker gets a copy: it never touches the store, which belongs to the frame
++    // thread.
++    let snapshot = Store::all();
++    let path = format!("{}/habits.csv", rdil_ui::screen::platform::files_dir(cx));
++    Tracker::set_exporting(cx, true);
++    let poster = rdil_core::PostHost::posted(cx).poster();
++    IO.with_borrow_mut(|w| {
++        w.post(move || {
++            // On the worker's thread: nothing here may touch a screen or a global.
++            let mut text = String::from("habit,day\n");
++            for h in &snapshot {
++                for &d in &h.done {
++                    text += &format!("\"{}\",{}\n", h.name, iso_date(d));
++                }
++            }
++            let ok = std::fs::write(&path, text).is_ok();
++            // Back to the frame thread, at the top of the next frame.
++            poster.post(move |cx: &mut Cx| {
++                Tracker::set_exporting(cx, false);
++                Tracker::exported(cx, if ok { path } else { String::new() });
++            });
++        })
++    });
++}
++
++/// The system's share sheet with the current streaks as text.
++pub fn share_progress(cx: &mut Cx) -> bool {
++    let day = today();
++    let mut text = String::new();
++    for h in Store::all() {
++        let n = streak(&h.done, day);
++        if n > 0 {
++            text += &format!("{}: {n}{}", h.name, if n == 1 { " day\n" } else { " days in a row\n" });
++        }
++    }
++    if text.is_empty() {
++        text = "Starting my habits today.\n".to_string();
++    }
++    rdil_ui::screen::platform::share_text(cx, &text, "My habits")
++}
++
++/// The list the home screen shows, a row per habit.
++pub fn rows(cx: &mut Cx) -> Option<ModelId<HabitInfo>> {
++    ensure(cx);
++    app_model(cx, &ROWS).id()
++}
++
++/// The habit page's calendar: five weeks, ending with this one, of the habit select() chose.
++pub fn days(cx: &mut Cx) -> Option<ModelId<DayCell>> {
++    ensure(cx);
++    app_model(cx, &DAYS).id()
++}
++
++pub fn select(cx: &mut Cx, id: i64) {
++    SELECTED.with(|s| s.set(id));
++    refresh_selected(cx, today());
++}
+--- /dev/null
++++ hand/src/days.rs
+@@ -0,0 +1,82 @@
++//! Days and streaks: the arithmetic the app is about, with no database, no clock it cannot
++//! be handed and no UI (DIL's src/days.h/.cpp). Everything here but today() is a pure
++//! function, so tests/days_test.rs checks it without opening anything.
++
++/// A calendar day in the phone's own time zone, as a count of days since 1970-01-01. Only
++/// differences and order matter: today() - 1 is yesterday.
++pub type Day = i32;
++
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++pub struct Civil {
++    pub y: i32,
++    /// 1..12
++    pub m: i32,
++    /// 1..31
++    pub d: i32,
++}
++
++// Howard Hinnant's days_from_civil and civil_from_days.
++
++pub fn days_from_civil(y: i32, m: i32, d: i32) -> Day {
++    let y = y - (m <= 2) as i32;
++    let era = (if y >= 0 { y } else { y - 399 }) / 400;
++    let yoe = y - era * 400;
++    let doy = (153 * (m + if m > 2 { -3 } else { 9 }) + 2) / 5 + d - 1;
++    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
++    era * 146097 + doe - 719468
++}
++
++pub fn civil(z: Day) -> Civil {
++    let z = z + 719468;
++    let era = (if z >= 0 { z } else { z - 146096 }) / 146097;
++    let doe = z - era * 146097;
++    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
++    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
++    let mp = (5 * doy + 2) / 153;
++    let d = doy - (153 * mp + 2) / 5 + 1;
++    let m = if mp < 10 { mp + 3 } else { mp - 9 };
++    Civil { y: yoe + era * 400 + (m <= 2) as i32, m, d }
++}
++
++/// "2026-10-19"
++pub fn iso_date(day: Day) -> String {
++    let c = civil(day);
++    format!("{:04}-{:02}-{:02}", c.y, c.m, c.d)
++}
++
++/// 0 Sunday .. 6 Saturday
++pub fn weekday(day: Day) -> i32 {
++    ((day % 7) + 7 + 4) % 7 // day 0, 1970-01-01, was a Thursday
++}
++
++/// Today, by the phone's clock and time zone.
++pub fn today() -> Day {
++    let now = rdil_text::date::now();
++    days_from_civil(now.year(), now.month() + 1, now.day())
++}
++
++/// How many days in a row it has been done, up to `today`. A streak that reached yesterday
++/// is still alive until today is over. `done` is ascending, with no repeats.
++pub fn streak(done: &[Day], today: Day) -> i32 {
++    let Some(&last) = done.last() else { return 0 };
++    let mut expect = if last == today { today } else { today - 1 };
++    let mut n = 0;
++    for &d in done.iter().rev() {
++        if d != expect {
++            break;
++        }
++        n += 1;
++        expect -= 1;
++    }
++    n
++}
++
++/// The longest run there has ever been.
++pub fn best_streak(done: &[Day]) -> i32 {
++    let (mut best, mut run) = (0, 0);
++    for i in 0..done.len() {
++        run = if i > 0 && done[i] == done[i - 1] + 1 { run + 1 } else { 1 };
++        best = best.max(run);
++    }
++    best
++}
+--- /dev/null
++++ hand/src/habit_store.rs
+@@ -0,0 +1,208 @@
++//! The habits themselves: what the app knows, and the only code that changes it (DIL's
++//! src/habit_store.h/.cpp). No UI type, so a test can drive it without a screen, and the
++//! screens can change without touching it.
++//!
++//! The habits are kept in SQLite (src/habits.qry). The store reads them all once, when it
++//! is opened, and after that writes each change to the database and to its own copy, so
++//! reading never touches the disk.
++//!
++//! DIL's `Store::get()` is one store per program; here it is the frame thread's, and each
++//! method borrows it only while it changes it: on_changed's function runs after, free to
++//! read the store again.
++
++use super::days::{Day, today};
++use crate::qry;
++use rdil_sql::qry::Outcome;
++use rdil_ui::Cx;
++use std::cell::RefCell;
++
++#[derive(Clone, Debug, Default, PartialEq)]
++pub struct Habit {
++    pub id: i64,
++    pub name: String,
++    /// the days it was done, ascending, no repeats
++    pub done: Vec<Day>,
++}
++
++pub fn done_on(h: &Habit, day: Day) -> bool {
++    h.done.binary_search(&day).is_ok()
++}
++
++fn trimmed(s: &str) -> String {
++    s.trim_matches([' ', '\t', '\n']).to_string()
++}
++
++/// A write that failed is logged and otherwise ignored: the copy in memory is only changed
++/// after the database took the change, so the two never disagree.
++fn ok(o: &Outcome, what: &str) -> bool {
++    if !o.success {
++        rdil_core::log::warning("habits", &format!("{what} failed: {}", o.summary()));
++    }
++    o.success
++}
++
++/// This thread's connection (DIL's `qry::habitsdb::connection()`); a store that is not open
++/// runs nothing.
++fn with_db<R: Default>(f: impl FnOnce(&mut rdil_sql::Database) -> R) -> R {
++    qry::habitsdb::home().with_connection(f).unwrap_or_default()
++}
++
++#[derive(Default)]
++struct State {
++    habits: Vec<Habit>,
++    changed: Option<fn(&mut Cx)>,
++}
++
++thread_local! {
++    static STORE: RefCell<State> = RefCell::new(State::default());
++}
++
++/// The store (DIL's `Store::get()`): its functions are its methods.
++pub struct Store;
++
++impl Store {
++    /// Opens (or creates) the database file and reads it. "" when it went well, else what
++    /// went wrong, for the screen to say.
++    pub fn open(cx: &mut Cx, path: &str) -> String {
++        let opened = qry::habitsdb::open(path, rdil_sql::Options::default());
++        if !opened.success {
++            return opened.summary();
++        }
++        // (DIL's migrate() on the layer's own connection: rdil's migrate_here)
++        let migrated = qry::habitsdb::migrate_here();
++        if !migrated.success {
++            return migrated.summary();
++        }
++        STORE.with_borrow_mut(|s| s.habits.clear());
++        let all = with_db(|db| qry::Habits::AllHabits::new().run(db));
++        if !all.success {
++            return all.summary();
++        }
++        let mut habits: Vec<Habit> = all.rows.iter().map(|r| Habit { id: r.id, name: r.name.clone(), done: Vec::new() }).collect();
++        let days = with_db(|db| qry::Checkins::AllCheckins::new().run(db));
++        if !days.success {
++            return days.summary();
++        }
++        for r in &days.rows {
++            for h in habits.iter_mut().filter(|h| h.id == r.habit_id) {
++                h.done.push(r.day as Day); // ordered by day already
++            }
++        }
++        STORE.with_borrow_mut(|s| s.habits = habits);
++        Self::notify(cx);
++        String::new()
++    }
++
++    pub fn empty() -> bool {
++        STORE.with_borrow(|s| s.habits.is_empty())
++    }
++
++    /// A copy of every habit (DIL hands out a reference to its own).
++    pub fn all() -> Vec<Habit> {
++        STORE.with_borrow(|s| s.habits.clone())
++    }
++
++    pub fn find(id: i64) -> Option<Habit> {
++        STORE.with_borrow(|s| s.habits.iter().find(|h| h.id == id).cloned())
++    }
++
++    /// 0 for an empty name.
++    pub fn add(cx: &mut Cx, name: &str) -> i64 {
++        let n = trimmed(name);
++        if n.is_empty() {
++            return 0;
++        }
++        let r = with_db(|db| qry::Habits::AddHabit::new().set_name(&n).run(db));
++        if !ok(&r, "add") {
++            return 0;
++        }
++        let id = r.last_rowid;
++        STORE.with_borrow_mut(|s| s.habits.push(Habit { id, name: n, done: Vec::new() }));
++        Self::notify(cx);
++        id
++    }
++
++    pub fn rename(cx: &mut Cx, id: i64, name: &str) {
++        let n = trimmed(name);
++        let wants = STORE.with_borrow(|s| s.habits.iter().any(|h| h.id == id && !n.is_empty() && h.name != n));
++        if !wants {
++            return;
++        }
++        if !ok(&with_db(|db| qry::Habits::RenameHabit::new().set_id(id).set_name(&n).run(db)), "rename") {
++            return;
++        }
++        STORE.with_borrow_mut(|s| {
++            for h in s.habits.iter_mut().filter(|h| h.id == id) {
++                h.name = n.clone();
++            }
++        });
++        Self::notify(cx);
++    }
++
++    pub fn remove(cx: &mut Cx, id: i64) {
++        let Some(at) = STORE.with_borrow(|s| s.habits.iter().position(|h| h.id == id)) else { return };
++        // Both, or neither: a habit gone with its check-ins left behind would be rows
++        // nothing reads.
++        let done = with_db(|db| {
++            let mut tx = rdil_sql::Transaction::new(db);
++            if !tx.ok() || !ok(&qry::Checkins::ForgetHabit::new().set_habitId(id).run(tx.db()), "forget") || !ok(&qry::Habits::DeleteHabit::new().set_id(id).run(tx.db()), "delete") {
++                return false;
++            }
++            tx.commit()
++        });
++        if !done {
++            return;
++        }
++        STORE.with_borrow_mut(|s| {
++            s.habits.remove(at);
++        });
++        Self::notify(cx);
++    }
++
++    pub fn set_done(cx: &mut Cx, id: i64, day: Day, done: bool) {
++        let Some(found) = STORE.with_borrow(|s| s.habits.iter().position(|h| h.id == id)) else { return };
++        let (at, is) = STORE.with_borrow(|s| match s.habits[found].done.binary_search(&day) {
++            Ok(i) => (i, true),
++            Err(i) => (i, false),
++        });
++        if done == is {
++            return;
++        }
++        let took = with_db(|db| {
++            if done {
++                ok(&qry::Checkins::MarkDone::new().set_habitId(id).set_day(day as i64).run(db), "check-in")
++            } else {
++                ok(&qry::Checkins::Unmark::new().set_habitId(id).set_day(day as i64).run(db), "check-in")
++            }
++        });
++        if !took {
++            return;
++        }
++        STORE.with_borrow_mut(|s| {
++            let h = &mut s.habits[found];
++            if done {
++                h.done.insert(at, day);
++            } else {
++                h.done.remove(at);
++            }
++        });
++        Self::notify(cx);
++    }
++
++    pub fn toggle_today(cx: &mut Cx, id: i64) {
++        if let Some(h) = Self::find(id) {
++            Self::set_done(cx, id, today(), !done_on(&h, today()));
++        }
++    }
++
++    /// Called after every change, on the thread that made it.
++    pub fn on_changed(f: fn(&mut Cx)) {
++        STORE.with_borrow_mut(|s| s.changed = Some(f));
++    }
++
++    fn notify(cx: &mut Cx) {
++        if let Some(f) = STORE.with_borrow(|s| s.changed) {
++            f(cx);
++        }
++    }
++}
+--- /dev/null
++++ hand/tests/Cargo.toml
+@@ -0,0 +1,33 @@
++# habits' tests (DIL's samples/habits/tests, ported): the day arithmetic (src/days.rs) in
++# plain Rust, and the row component (ui/habit_row.dil) driven headless, from Rust and from
++# a TestCase (habit_row.test.dil). One program, as DIL's habits_tests. A workspace of its
++# own, as the app is.
++#
++#     cargo test --manifest-path samples/habits/tests/Cargo.toml --target-dir target
++[package]
++name = "habits-tests"
++version = "0.0.0"
++edition = "2024"
++publish = false
++
++[workspace]
++
++[dependencies]
++rdil-ui = { path = "../../../crates/rdil-ui" }
++rdil-core = { path = "../../../crates/rdil-core" }
++rdil-render = { path = "../../../crates/rdil-render" }
++rdil-text = { path = "../../../crates/rdil-text" }
++rdil-test = { path = "../../../crates/rdil-test", features = ["screen"] }
++
++[build-dependencies]
++rdilc = { path = "../../../rdilc" }
++
++[patch.crates-io]
++cc = { path = "../../../third_party/cc" }
++find-msvc-tools = { path = "../../../third_party/find-msvc-tools" }
++shlex = { path = "../../../third_party/shlex" }
++
++[[test]]
++name = "habits_test"
++path = "habits_test.rs"
++harness = false
+--- /dev/null
++++ hand/tests/build.rs
+@@ -0,0 +1,9 @@
++//! The row component and its TestCase, compiled with reflection (`hooks`) so a test finds
++//! elements and spies on callbacks: DIL's `dil_add_test(... DIL ui/habit_row.dil
++//! habit_row.test.dil)`.
++
++fn main() {
++    println!("cargo:rerun-if-changed=build.rs");
++    let opt = rdilc::build::Options { hooks: true, ..Default::default() };
++    rdilc::build::app(&["../ui/habit_row.dil", "habit_row.test.dil"], &opt);
++}
+--- /dev/null
++++ hand/tests/habits_test.rs
+@@ -0,0 +1,81 @@
++//! Habits' tests (DIL's tst_days.cpp, tst_habit_row.cpp and habit_row.test.dil, one
++//! program as DIL's habits_tests): the calendar arithmetic and the streaks as plain
++//! functions, and ui/habit_row.dil driven headless -- from Rust through
++//! rdil_test::screen::Screen, for a test that wants Rust state set up first, and from the
++//! TestCase beside it, which rdilc registers with the component.
++
++#![allow(warnings, clippy::all)]
++
++include!(concat!(env!("OUT_DIR"), "/dil_app.rs"));
++
++#[path = "../src/days.rs"]
++mod days;
++
++use days::*;
++use habit_row::HabitRow;
++use rdil_test::screen::{Screen, ScreenOptions};
++use rdil_test::{compare, rdil_test, rdil_test_main, verify};
++
++// ---- src/days: the calendar arithmetic and the streaks (tst_days.cpp) ----
++
++rdil_test!(Days, civil_round_trip, {
++    compare!(days_from_civil(1970, 1, 1), 0);
++    compare!(iso_date(days_from_civil(2026, 10, 19)), "2026-10-19");
++    compare!(iso_date(days_from_civil(2024, 2, 29) + 1), "2024-03-01"); // a leap year
++    compare!(iso_date(days_from_civil(2025, 12, 31) + 1), "2026-01-01");
++});
++
++rdil_test!(Days, weekday, {
++    compare!(weekday(0), 4); // 1970-01-01, a Thursday
++    compare!(weekday(days_from_civil(2026, 10, 19)), 1); // a Monday
++    compare!(weekday(-1), 3); // before 1970 too
++});
++
++rdil_test!(Streaks, empty_is_zero, {
++    compare!(streak(&[], 100), 0);
++    compare!(best_streak(&[]), 0);
++});
++
++rdil_test!(Streaks, counts_back_from_today, {
++    let done = [95, 97, 98, 99, 100];
++    compare!(streak(&done, 100), 4);
++});
++
++rdil_test!(Streaks, yesterday_keeps_it_alive, {
++    // Not done yet today: the streak that reached yesterday still counts...
++    let done = [98, 99];
++    compare!(streak(&done, 100), 2);
++    // ...but one that stopped the day before is broken.
++    compare!(streak(&done, 101), 0);
++});
++
++rdil_test!(Streaks, best_is_the_longest_run, {
++    compare!(best_streak(&[1, 2, 3, 10, 11, 20, 21, 22, 23]), 4);
++    compare!(best_streak(&[5]), 1);
++});
++
++// ---- ui/habit_row.dil from Rust (tst_habit_row.cpp) ----
++
++rdil_test!(HabitRowScreen, check_box_says_check, {
++    let opts = ScreenOptions { width: 360.0, height: 120.0, ..ScreenOptions::default() };
++    let mut s: Screen<HabitRow> = Screen::with(opts);
++    s.call_with(|k, cx, c| k.set_name(cx, c, "Walk".to_string()));
++    s.settle(2000); // frames until nothing moves
++    let checks = s.spy("check"); // the component's own callback
++    let opens = s.spy("open");
++    s.tap("CheckBox");
++    compare!(checks.count(), 1);
++    compare!(opens.count(), 0);
++});
++
++rdil_test!(HabitRowScreen, streak_line_follows_the_streak, {
++    let mut s: Screen<HabitRow> = Screen::with(ScreenOptions::default());
++    s.call_with(|k, cx, c| k.set_name(cx, c, "Read".to_string()));
++    s.settle(2000);
++    compare!(s.text("Label:nth(1)"), "No streak yet");
++    s.call_with(|k, cx, c| k.set_streak(cx, c, 12));
++    s.settle(2000); // one frame recomputes what reads it
++    compare!(s.text("Label:nth(1)"), "12 day(s) in a row");
++});
++
++rdil_test_main!();
+--- converted/ui/globals.dil
++++ hand/ui/globals.dil
+@@ -1,15 +1,7 @@
+-// What the screens see of the app's C++: the state the store publishes, as
++// What the screens see of the app's Rust: the state the store publishes, as
+ // the properties of one global, and everything the screens may ask of it, as
+-// the global's native functions. src/bridge.cpp writes the properties; the
++// the global's native functions. src/bridge.rs writes the properties; the
+ // screens only read them.
+-
+-native {
+-// (dil2rdil: this block's C++ was)
+-// C++: #include "src/bridge.h"
+-// C++: #include "src/habit_store.h"
+-// C++: #include "dil/runtime/dil_i18n.h"
+-
+-}
+ 
+ // One row of the home screen's list.
+ struct HabitInfo {
+@@ -30,7 +22,7 @@
+ }
+ 
+ global Tracker {
+-    // ---- read by the screens, written by C++ ----------------------------------
++    // ---- read by the screens, written by Rust ---------------------------------
+     readonly property int total: 0
+     readonly property int doneToday: 0
+     readonly property string problem: ""      // why the database would not open; "" when it did
+@@ -44,40 +36,40 @@
+ 
+     readonly property bool   exporting: false // an export is being written
+ 
+-    // ---- said by C++ ------------------------------------------------------------
++    // ---- said by Rust -----------------------------------------------------------
+     // An export finished: where the file went, or "" when it could not be written.
+     signal exported(path: string)
+ 
+-    // ---- asked by the screens, answered by C++ --------------------------------
++    // ---- asked by the screens, answered by Rust -------------------------------
+     function start() native {
+-        crate::habits_cxx::bridge::ensure(cx);
++        crate::app::bridge::ensure(cx);
+     }
+     function add(name: string) -> int native {
+-        return crate::habits_cxx::STORE_GET.with_borrow_mut(|store_get| (store_get.add(&name)) as i32);
++        return crate::app::habit_store::Store::add(cx, &name) as i32;
+     }
+     function rename(id: int, name: string) native {
+-        crate::habits_cxx::STORE_GET.with_borrow_mut(|store_get| store_get.rename((id) as i64, &name));
++        crate::app::habit_store::Store::rename(cx, id as i64, &name);
+     }
+     function remove(id: int) native {
+-        crate::habits_cxx::STORE_GET.with_borrow_mut(|store_get| store_get.remove((id) as i64));
++        crate::app::habit_store::Store::remove(cx, id as i64);
+     }
+     function toggleToday(id: int) native {
+-        crate::habits_cxx::STORE_GET.with_borrow_mut(|store_get| store_get.toggle_today((id) as i64));
++        crate::app::habit_store::Store::toggle_today(cx, id as i64);
+     }
+     function setDone(id: int, day: int, done: bool) native {
+-        crate::habits_cxx::STORE_GET.with_borrow_mut(|store_get| store_get.set_done((id) as i64, day, done));
++        crate::app::habit_store::Store::set_done(cx, id as i64, day, done);
+     }
+     function select(id: int) native {
+-        { let dil_a1 = (id) as i64; crate::habits_cxx::bridge::select(cx, dil_a1) };
++        crate::app::bridge::select(cx, id as i64);
+     }
+     function activated() native {
+-        crate::habits_cxx::bridge::activated(cx);
++        crate::app::bridge::activated(cx);
+     }
+     function exportCsv() native {
+-        crate::habits_cxx::bridge::export_csv(cx);
++        crate::app::bridge::export_csv(cx);
+     }
+     function shareProgress() -> bool native {
+-        return crate::habits_cxx::bridge::share_progress(cx);
++        return crate::app::bridge::share_progress(cx);
+     }
+ 
+     // "" follows the system's languages; anything else is a language the app
+--- converted/ui/habit_page.dil
++++ hand/ui/habit_page.dil
+@@ -2,16 +2,10 @@
+ // and Delete. Opened by Nav.habit(id); a new page each time, made when the
+ // route opens it and gone once it has slid out.
+ 
+-native {
+-// (dil2rdil: this block's C++ was)
+-// C++: #include "src/bridge.h"
+-
+-}
+-
+ import "globals.dil"
+ 
+ // A number with a word under it. A component this small can live in the file
+-// that uses it; it is still a component of its own, with its own C++ class.
++// that uses it; it is still a component of its own, with its own Rust type.
+ StatCard : Pane {
+     required property int    value
+     required property string label
+@@ -30,7 +24,7 @@
+     // Written by the route before the page is pushed.
+     required property int habitId
+ 
+-    property model<DayCell> days bind "(crate::habits_cxx::bridge::days(cx))"
++    property model<DayCell> days bind "(crate::app::bridge::days(cx))"
+ 
+     readonly property real cell: Math.floor((page.width - 32) / 7)
+ 
+--- converted/ui/habits.dil
++++ hand/ui/habits.dil
+@@ -1,11 +1,5 @@
+ // Habits: the shell. The home page is the stack's first page; the
+ // habit page and the settings are routes (routes.nav) opened over it.
+-
+-native {
+-// (dil2rdil: this block's C++ was)
+-// C++: #include "src/bridge.h"
+-
+-}
+ 
+ import "globals.dil"
+ import "habit_row.dil"
+@@ -21,7 +15,7 @@
+     persist property string quote: ""
+     persist property string quoteAuthor: ""
+ 
+-    property model<HabitInfo> rows bind "(crate::habits_cxx::bridge::rows(cx))"
++    property model<HabitInfo> rows bind "(crate::app::bridge::rows(cx))"
+ 
+     // The theme follows the settings page's choice, and the system's dark mode
+     // while it says so: Screen.darkMode is reactive, so this recomputes when the
+@@ -68,7 +62,7 @@
+         onFailed: { console.log("quote: {failure} {status} {message}") }
+     }
+ 
+-    // What C++ says, heard where the screen can show it.
++    // What Rust says, heard where the screen can show it.
+     Connections {
+         target: Tracker
+         function onExported(path: string) {
+--- converted/ui/settings_page.dil
++++ hand/ui/settings_page.dil
+@@ -10,7 +10,7 @@
+     persist property int    themeMode: 0      // 0 follow the system, 1 light, 2 dark
+     persist property string languageTag: ""   // "" follow the system, "en", "pt_BR"
+ 
+-    // The language is C++'s to set (dil::i18n); the page only remembers it.
++    // The language is Rust's to set (rdil_text::i18n); the page only remembers it.
+     // Applied when the page is built -- at start, since the page is held -- and
+     // whenever it changes.
+     Component.onCompleted: { Tracker.setLanguage(page.languageTag) }

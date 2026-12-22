@@ -1,0 +1,25 @@
+// expect: ok
+// SH-25: a vertex stage spelling the reference's names GLSL-3 style, and a fragment too.
+Case : Item {
+    Rectangle {
+        width: 40; height: 40
+        ShaderEffect {
+            vertex {
+                uniform highp mat4 dil_Matrix;
+                in highp vec4 dil_Vertex;
+                in highp vec2 dil_MultiTexCoord0;
+                out highp vec2 dil_TexCoord0;
+                void main()
+                {
+                    dil_TexCoord0 = dil_MultiTexCoord0;
+                    gl_Position = dil_Matrix * dil_Vertex;
+                }
+            }
+            fragment {
+                in highp vec2 dil_TexCoord0;
+                out lowp vec4 fColor;
+                void main() { fColor = texture(source, dil_TexCoord0); }
+            }
+        }
+    }
+}

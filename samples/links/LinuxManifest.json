@@ -1,0 +1,14 @@
+{
+  "name": "Links sample",
+  "id": "org.dil.linkssample",
+  "description": "Links sample",
+  "categories": "Utility;",
+  "min_size": [
+    320,
+    400
+  ],
+  "default_size": [
+    480,
+    760
+  ]
+}

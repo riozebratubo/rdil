@@ -1,0 +1,102 @@
+// samples/calculator: a settings row with a slider in the app's own light --
+// a gradient fill up to the knob, the knob glowing and swelling while it is
+// held, and the value shown as a percentage. It moves in steps of 5% and says
+// each step as it is reached, so whatever reads `value` follows the finger.
+
+import "fonts.dil"
+
+NeonSlider : Item {
+    id: row
+
+    property string title: ""
+    property real   value: 1
+    property real   from: 0.8
+    property real   to: 1.5
+    property real   step: 0.05
+
+    signal moved(v: real)
+
+    // Where the knob is, 0 to 1, following the value on a short ease (a tap
+    // on the track glides there; a drag is followed closely).
+    property real at: (value - from) / (to - from)
+    animate at { duration: 90ms; easing: ease-out }
+
+    property real hold: grab.pressed ? 1 : 0
+    animate hold { duration: 180ms; easing: ease-out-back }
+
+    implicitHeight: label.implicitHeight + 46
+
+    function pick(x: real) {
+        const f = Math.max(0, Math.min(1, (x - 12) / Math.max(1, track.width)))
+        const raw = row.from + f * (row.to - row.from)
+        const v = row.from + Math.round((raw - row.from) / row.step) * row.step
+        if (Math.abs(v - row.value) > 0.001) row.moved(v)
+    }
+
+    Text {
+        id: label
+        anchors.left: parent.left
+        y: 6
+        text: row.title
+        color: "#f4f6ff"
+        font.pixelSize: 17 * Fonts.k
+        font.weight: 500
+    }
+    Text {
+        anchors.right: parent.right
+        anchors.baseline: label.baseline
+        text: Math.round(row.value * 100) + "%"
+        color: "#5ff0ff"
+        font.pixelSize: 15 * Fonts.k
+        font.weight: 600
+    }
+
+    Rectangle {
+        id: track
+        x: 12
+        y: label.y + label.implicitHeight + 18
+        width: row.width - 24
+        height: 6
+        radius: 3
+        color: "#ffffff1a"
+
+        Rectangle {
+            width: Math.max(6, track.width * row.at)
+            height: parent.height
+            radius: 3
+            gradient: Gradient {
+                angle: 90
+                GradientStop { position: 0; color: "#22e3ff" }
+                GradientStop { position: 1; color: "#8b5cff" }
+            }
+        }
+
+        Rectangle {
+            x: track.width * row.at - width / 2
+            anchors.verticalCenter: parent.verticalCenter
+            width: 24
+            height: 24
+            radius: 12
+            color: "#ffffff"
+            scale: 1 + 0.25 * row.hold
+            layer.enabled: true
+            layer.effect: Layer.Shadow
+            layer.radius: 6 + 8 * row.hold
+            layer.offsetX: 0
+            layer.offsetY: 0
+            layer.color: "#22e3ff"
+        }
+    }
+
+    // The whole lower half is the slider, so the knob is easy to catch.
+    MouseArea {
+        id: grab
+        x: 0
+        y: track.y - 18
+        width: row.width
+        height: 42
+        preventStealing: true
+        onPressed: row.pick(grab.mouseX)
+        onPositionChanged: row.pick(grab.mouseX)
+    }
+}

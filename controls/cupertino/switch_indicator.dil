@@ -1,0 +1,68 @@
+// SwitchIndicator -- the track and thumb of a Switch, in the Cupertino style.
+//
+// UISwitch: a 51 x 31 pill. Off, a light grey track; on, systemGreen. The
+// thumb is a 27 dp white disc with a soft shadow and 2 dp of margin, and it
+// stretches sideways by 5 dp while a finger holds it. Disabled dims the whole
+// thing. Keyboard focus is the FocusRing round the pill.
+
+import "focus_ring.dil"
+
+SwitchIndicator : Item {
+    id: art
+
+    property real position: 0      // 0 off, 1 on
+    property bool checked: false
+    property bool pressed: false
+    property bool hovered: false
+    property bool focused: false
+    property bool active: true
+    // Laid out right to left (the Switch turns this art over): what must
+    // read the same either way turns itself back. Nothing here does.
+    property bool mirrored: false
+
+    readonly property real trackW: Theme.switchWidth
+    readonly property real trackH: Theme.switchHeight
+    readonly property bool on: art.position > 0.5
+
+    property real thumbW: Theme.switchThumbSize + (art.active && art.pressed ? 5 : 0)
+    Behavior on thumbW { NumberAnimation { duration: 120; easing.type: Easing.OutQuad } }
+
+    readonly property real thumbH: Theme.switchThumbSize
+    readonly property real inset: (art.trackH - art.thumbH) * 0.5
+    readonly property real thumbX: art.inset + art.position * (art.trackW - art.thumbW - art.inset * 2)
+
+    width: art.trackW
+    height: art.trackH
+    opacity: art.active ? 1 : 0.5
+
+    Rectangle {
+        anchors.fill: parent
+        radius: art.trackH * 0.5
+        color: art.on ? Theme.switchTrackOnColor : Theme.switchTrackColor
+    }
+
+    RectangularGlow {
+        glowRadius: 3
+        cornerRadius: art.thumbH * 0.5 + 3
+        spread: 0
+        color: Dil.rgba(0, 0, 0, 0.22)
+        x: art.thumbX
+        y: art.inset + 2
+        width: art.thumbW
+        height: art.thumbH
+    }
+    Rectangle {
+        x: art.thumbX
+        y: art.inset
+        width: art.thumbW
+        height: art.thumbH
+        radius: art.thumbH * 0.5
+        color: art.on ? Theme.switchThumbOnColor : Theme.switchThumbColor
+    }
+
+    FocusRing {
+        anchors.fill: parent
+        shown: art.focused && art.active
+        cornerRadius: art.trackH * 0.5
+    }
+}

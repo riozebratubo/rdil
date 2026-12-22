@@ -1,0 +1,37 @@
+[package]
+name = "rdil-audio"
+description = "Sound out and in, the mixer, decoders, Player, Clip, Recorder and the audio elements (DIL's dil/audio, AUDIO)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+build = "build.rs"
+
+[features]
+# DIL's AUDIO keywords: each links its codec, nothing unless named
+mp3 = []
+ogg = []
+flac = []
+opus = []
+mp3enc = []
+record = []
+opensl = []
+
+[dependencies]
+rdil-core = { path = "../rdil-core" }
+rdil-ui = { path = "../rdil-ui" }
+rdil-sys = { path = "../rdil-sys" }
+rdil-wav = { path = "../rdil-wav" }
+
+# Its own tests decode every codec and record (tests/audio.rs, DIL's audio_dtest built with
+# them all): a plain `cargo test` -- the workspace's, rdil-test.ps1's "cargo" suite --
+# builds them in. Only a test build sees this.
+[dev-dependencies]
+rdil-audio = { path = ".", features = ["mp3", "ogg", "flac", "opus", "mp3enc", "record"] }
+
+[build-dependencies]
+cc = "=1.13.0"
+
+[lints]
+workspace = true

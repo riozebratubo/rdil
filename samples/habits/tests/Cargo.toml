@@ -1,0 +1,33 @@
+# habits' tests (DIL's samples/habits/tests, ported): the day arithmetic (src/days.rs) in
+# plain Rust, and the row component (ui/habit_row.dil) driven headless, from Rust and from
+# a TestCase (habit_row.test.dil). One program, as DIL's habits_tests. A workspace of its
+# own, as the app is.
+#
+#     cargo test --manifest-path samples/habits/tests/Cargo.toml --target-dir target
+[package]
+name = "habits-tests"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[dependencies]
+rdil-ui = { path = "../../../crates/rdil-ui" }
+rdil-core = { path = "../../../crates/rdil-core" }
+rdil-render = { path = "../../../crates/rdil-render" }
+rdil-text = { path = "../../../crates/rdil-text" }
+rdil-test = { path = "../../../crates/rdil-test", features = ["screen"] }
+
+[build-dependencies]
+rdilc = { path = "../../../rdilc" }
+
+[patch.crates-io]
+cc = { path = "../../../third_party/cc" }
+find-msvc-tools = { path = "../../../third_party/find-msvc-tools" }
+shlex = { path = "../../../third_party/shlex" }
+
+[[test]]
+name = "habits_test"
+path = "habits_test.rs"
+harness = false

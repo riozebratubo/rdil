@@ -1,0 +1,37 @@
+// A global whose properties are worked out from platform facts, and from another of its
+// own that is: read by the screen, which moves when the facts do.
+global Look {
+    property bool night: Screen.darkMode
+    property real wide: Screen.width
+    property color ink: night ? "#f0f0f0" : "#202020"
+    property string shape: Screen.orientation
+    property int bump: 0
+    property real span: wide / 4 + bump * 3
+}
+
+Screen : Column {
+    id: root
+    spacing: 3
+
+    Rectangle {
+        width: 20 + Look.span
+        height: 14
+        color: Look.ink
+    }
+    Rectangle {
+        width: Look.night ? 120 : 60
+        height: 12
+        color: Application.active ? "#30d0a0" : "#d03030"
+    }
+    Text { text: "{Look.shape} {Look.bump} {Look.night}" }
+    Rectangle {
+        width: 100
+        height: 30
+        color: "#dddddd"
+        MouseArea {
+            width: 100
+            height: 30
+            onClicked: { Look.bump = Look.bump + 1 }
+        }
+    }
+}

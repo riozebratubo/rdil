@@ -1,0 +1,98 @@
+// The runtime side of `versions: ... column`, `ensure
+// column` and `Baseline`, against tests/qry-legacy/qry_legacy_dtest.cpp.
+//
+//     .\tests\qry-legacy\legacy-dtest.ps1
+
+// A history: an app-owned counter (one row), a column some old files
+// lack, a data move off a column the final schema no longer uses, and a
+// unique index whose creation can fail on duplicate data.
+Database {
+    id: legacy
+    versions: table "schema_version" column "version"
+
+    Migration {
+        version: 1
+        sql: "CREATE TABLE IF NOT EXISTS schema_version(
+                  version INTEGER PRIMARY KEY,
+                  applied_on DATETIME DEFAULT CURRENT_TIMESTAMP);
+              CREATE TABLE IF NOT EXISTS item(
+                  id INTEGER PRIMARY KEY AUTOINCREMENT,
+                  name TEXT,
+                  kind TEXT)"
+    }
+    Migration {
+        version: 2
+        ensure column item.note "TEXT"
+        ensure column item.owner_kind "TEXT"
+        sql: "CREATE TABLE IF NOT EXISTS owner(id INTEGER PRIMARY KEY, kind TEXT);
+              UPDATE item SET owner_kind = CASE WHEN kind IS NULL THEN owner_kind ELSE kind END;
+              UPDATE item SET kind = NULL"
+    }
+    Migration {
+        version: 3
+        ensure column item.weight "REAL DEFAULT 0"
+        sql: "CREATE UNIQUE INDEX IF NOT EXISTS idx_item_name ON item(name)"
+    }
+
+    Baseline {
+        version: 3
+        sql: "CREATE TABLE schema_version(
+                  version INTEGER PRIMARY KEY,
+                  applied_on DATETIME DEFAULT CURRENT_TIMESTAMP);
+              CREATE TABLE item(
+                  id INTEGER PRIMARY KEY AUTOINCREMENT,
+                  name TEXT,
+                  weight REAL DEFAULT 0,
+                  note TEXT,
+                  owner_kind TEXT);
+              CREATE TABLE owner(id INTEGER PRIMARY KEY, kind TEXT);
+              CREATE UNIQUE INDEX idx_item_name ON item(name)"
+        allow extra column item.kind
+    }
+}
+
+// The counter table nothing in the chain makes: the runtime's minimal one.
+Database {
+    id: mini
+    versions: table "sv" column "v"
+    Migration { version: 1; sql: "CREATE TABLE IF NOT EXISTS a(x)" }
+    Migration { version: 2; ensure column a.y "TEXT" }
+}
+
+// A Baseline on PRAGMA user_version...
+Database {
+    id: plain
+    Migration { version: 1; sql: "CREATE TABLE IF NOT EXISTS p(a TEXT)" }
+    Migration { version: 2; ensure column p.b "TEXT" }
+    Baseline { version: 2; sql: "CREATE TABLE p(a TEXT, b TEXT)" }
+}
+
+// ...and on DIL's own versions table, which migrate() makes before it reads it.
+Database {
+    id: own
+    versions: table "dil_versions"
+    Migration { version: 1; sql: "CREATE TABLE IF NOT EXISTS o(a TEXT)" }
+    Migration { version: 2; ensure column o.b "TEXT" }
+    Baseline { version: 2; sql: "CREATE TABLE o(a TEXT, b TEXT)" }
+}
+
+Items {
+    database: legacy
+
+    Names {
+        query: "SELECT name FROM item ORDER BY id"
+        returns: list string
+    }
+    OwnerKinds {
+        query: "SELECT COALESCE(owner_kind, '') FROM item ORDER BY id"
+        returns: list string
+    }
+    Version {
+        query: "SELECT MAX(version) FROM schema_version"
+        returns: scalar int
+    }
+    VersionRows {
+        query: "SELECT count(*) FROM schema_version"
+        returns: scalar int
+    }
+}

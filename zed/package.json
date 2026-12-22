@@ -1,0 +1,7 @@
+{
+  "name": "dil-zed",
+  "private": true,
+  "description": "Tooling for developing DIL apps in Zed: the tree-sitter CLI that builds the grammars in this folder",
+  "devDependencies": { "tree-sitter-cli": "^0.25.0" },
+  "license": "MIT"
+}

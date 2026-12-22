@@ -1,0 +1,11 @@
+// aim: sections over this model or role
+Screen : VerticalLayout {
+    id: root
+    ListView {
+        height: 50
+        model: 3
+        section.property: "n"
+        section.delegate: Text { text: section }
+        delegate: Text { text: "{index}" }
+    }
+}

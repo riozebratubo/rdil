@@ -1,0 +1,14 @@
+// fontSizeMode: the text drawn at the largest size that fits its box; and `~`.
+Screen : VerticalLayout {
+    id: root
+    property int n: 3
+    property real w: 120
+    spacing: 4
+
+    Rectangle { width: 60; height: 20; color: "#7a5af0"; onClicked: { root.n = ~root.n; root.w = root.w > 60 ? root.w - 17 : 200 } }
+    Text { width: root.w; height: 30; text: "fits across"; font.pixelSize: 40; fontSizeMode: Text.HorizontalFit }
+    Text { width: root.w; height: 26; text: "fits down"; font.pixelSize: 40; fontSizeMode: Text.VerticalFit; minimumPixelSize: 8 }
+    Text { width: root.w; height: 44; text: "fits both ways, wrapped as it wraps"; wrapMode: Text.WordWrap; font.pixelSize: 40; fontSizeMode: Text.Fit; minimumPixelSize: 6 }
+    Text { width: root.w; height: 20; text: "as it is"; font.pixelSize: 14; fontSizeMode: Text.FixedSize }
+    Text { text: "{root.n} {~root.n} {~(root.n & 6)} {~7}" }
+}

@@ -1,0 +1,646 @@
+// Menu: a list of things to do, drawn over the screen.
+//
+//     ToolButton {
+//         text: "More"
+//         onClicked: { more.open() }
+//         Menu {
+//             id: more
+//             MenuItem { text: "Copy"; onTriggered: { copy() } }
+//             MenuSeparator { }
+//             MenuItem { text: "Delete"; onTriggered: { remove() } }
+//         }
+//     }
+//
+// `open()` puts it under whatever it is written inside -- the button above --
+// and over it when there is no room below, which is the rule for a menu
+// whose parent is its button. `popup(x, y)` puts it at a point on the screen
+// instead, which is what a press and hold wants. A press anywhere else, the
+// back key or picking an item closes it.
+//
+// A Menu written in a screen's root, with nothing to sit under, opens in the
+// middle of the screen.
+//
+// A Menu written inside a Menu with a `title` is a submenu: dilc
+// turns it into a row of the outer menu, `title` and an arrow, whose tap
+// opens it. How it opens is the outer menu's `cascade`, whose default
+// is Theme.menuCascade: on a desktop it cascades -- it opens beside its row,
+// the outer menu staying up under it, and resting the pointer on a row for
+// the system's menu delay opens that row's submenu or closes another's; a
+// pick closes them all, Escape or Left only the submenu. On a phone
+// has it there, the outer menu closes and the submenu opens centred over
+// where it was. dil_openSubmenu() does either.
+//
+// DIL's openBeside() opens any Menu written inside a row of another menu
+// that way, cascading from that row whatever the other menu's `cascade`: a
+// row's own context menu (a right click on it), the menu staying up.
+
+native {
+#include "dil/runtime/dil_menubar.h"
+#include "dil/runtime/dil_popup.h"
+#include "dil/runtime/dil_nav.h"
+#include "dil/runtime/dil_i18n.h"
+}
+
+Menu : ControlBase {
+    id: control
+
+    // How it comes and goes: DIL's form of `enter` and `exit`
+    // transitions (Popup::enter_ms in dil_popup.h) -- in ms, 0 at once, and
+    // the scale it grows from as it opens. Each style's are its Theme's.
+    property real enterDuration: Theme.popupEnterDuration
+    property real exitDuration: Theme.popupExitDuration
+    property real enterScale: Theme.popupEnterScale
+    overlay: true
+
+    default property alias content: column.children
+
+    property real menuWidth: Theme.menuWidth
+    // Exactly menuWidth, long items elided (Material Menu), or at least
+    // that wide and growing to its items (the other styles).
+    property bool fixedWidth: Theme.menuFixedWidth
+    // ControlBase's padding. The style's is the room above and below the
+    // rows, with its own at their sides (Theme.menuSidePadding), so the
+    // horizontal pair is the style's while `padding` is and follows it once
+    // it is written.
+    padding: Theme.menuPadding
+    horizontalPadding: control.padding != Theme.menuPadding ? control.padding : Theme.menuSidePadding
+    // How close to the screen's edges it may come (material2's Menu: 0).
+    property real margin: Theme.menuMargin
+    // Per-side margins: how close to each edge of the screen it may come,
+    // -1 (the default) being `margin`'s.
+    property real topMargin: -1
+    property real bottomMargin: -1
+    property real leftMargin: -1
+    property real rightMargin: -1
+    // DIL's: opened with open() under what it is written in, how far below
+    // it (or above, when it flips for want of room), in dp. 0: touching it.
+    property real anchorGap: 0
+    // the row the keyboard is on. Nothing is highlighted as the menu
+    // opens, which is what -1 says; the arrows move it -- wrapping round the
+    // ends, skipping separators and rows that are disabled or hidden -- Return
+    // and Enter pick it, and the pointer resting on a row takes it there, as
+    // Menu has it. The menu takes the keyboard as it opens (Menu
+    // has focus: true); what had it before is not given it back when the menu
+    // closes.
+    property int currentIndex: -1
+    property color color: Theme.menuColor
+    // How far it is raised, which is how big a shadow Material style gives it.
+    property real Material.elevation: Theme.menuElevation
+    property real cornerRadius: Theme.menuRadius
+    property bool closeOnPressOutside: true
+    property bool closeOnEscape: true
+    // Popup properties a Menu has: modal, dim and
+    // closePolicy (Popup.CloseOnEscape | Popup.CloseOnPressOutside, 17, by default).
+    property bool modal: false
+    property bool dim: control.modal
+    property int  closePolicy: 17
+    property real scrimOpacity: Theme.scrimOpacity
+    property color scrimColor: Theme.scrim
+
+    property bool opened: false
+
+    // x and y: where it opens, in dp from the element it is written in.
+    // dilc gives them these names (see popup.dil); without them it hangs under
+    // what it is written in.
+    property real dil_popupX: 0
+    property real dil_popupY: 0
+    property bool dil_placed: false
+
+    // opened() and closed(): `onOpened` and `onClosed` on an instance;
+    // and a Popup's aboutToShow and aboutToHide, before it goes up and before
+    // it goes away -- by a pick, a press outside or Back as well.
+    callback opened()
+    callback closed()
+    callback aboutToShow()
+    callback aboutToHide()
+    onOpenedChanged: {
+        if control.opened {
+            // At its top, however far the last showing was scrolled.
+            sv.offset = 0
+            control.opened()
+        } else {
+            hoverDelay.stop()
+            control.closed()
+            control.dil_barClosed()
+        }
+    }
+    // A MenuBar's menu closing ends the bar's keyboard mode (dil_menubar.h).
+    function dil_barClosed() native { dil::menubar::menu_closed(&self); }
+
+    // Menu.title: the text of the row a submenu is opened from.
+    property string title: ""
+
+    // whether its submenus cascade -- open beside the row they hang
+    // from, this menu staying up under them -- or open in its place, centred
+    // over it. Its submenus follow this menu's. Theme.menuCascade
+    // is a desktop's yes and a phone's no; an app may set it for every menu.
+    property bool cascade: Theme.menuCascade
+    // how far it comes over the menu it cascades from, in dp.
+    property real overlap: Theme.menuOverlap
+
+    // The pointer resting on a row (MenuItem's hover, dil_nav.h): after the
+    // menu delay its submenu opens, or another row's closes, when it
+    // cascades. dil_hoverTick says it came to rest again.
+    property int dil_hoverRow: -1
+    property int dil_hoverTick: 0
+    onDil_hoverTickChanged: { if control.cascade && control.opened { hoverDelay.restart() } }
+    Timer {
+        id: hoverDelay
+        interval: Theme.menuShowDelay
+        onTriggered: { control.dil_hoverSettle() }
+    }
+    function dil_hoverSettle() native {
+        if (self.opened())
+            dil::menu_hover_settle(&self, self.dil_hoverRow(), c);
+    }
+
+    width: fill
+    height: content
+    // What its rows ask for. The popup cuts the menu to the screen, and a
+    // menu cut short scrolls its rows (a Menu does) rather than running
+    // them off the card: the ScrollView below is the whole box, so with the
+    // rows anchored inside it nothing else says how tall the menu wants to
+    // be -- this does.
+    implicitHeight: column.implicitHeight
+    // The width it is drawn at, as another framework Menu's implicitWidth is (its 200-wide
+    // background or its content, the wider): menuWidth when the width is
+    // fixed, else its widest row (MenuItem's implicitWidth, with the column's
+    // paddings) or menuWidth, whichever is more. An app reading `width`
+    // before it opens -- popup(width - menu.width, ...) to end it at a
+    // button's right edge -- gets what is drawn; the widest row alone put
+    // An app's + menu half past its button once the menu had a window of
+    // its own and nothing pulled it back inside (2026-12-20, Linux).
+    implicitWidth: control.menuWidth > 0 ? (control.fixedWidth ? control.menuWidth : Math.max(column.implicitWidth, control.menuWidth)) : column.implicitWidth
+
+    slot background: backgroundHolder
+    slot contentItem: column
+
+    StackLayout {
+        id: backgroundHolder
+        anchors.fill: parent
+        clip: false
+        PopupBackground {
+            fill: control.color
+            cornerRadius: control.cornerRadius
+            elevation: control.Material_elevation
+        }
+    }
+
+    ScrollView {
+        id: sv
+        anchors.fill: parent
+        // Swiped only when the screen cut it short: a menu whose rows all
+        // fit is not pulled about, and the drag is the page's.
+        flickableDirection: Flickable.AutoFlickIfNeeded
+
+        VerticalLayout {
+            id: column
+            width: fill
+            topPadding: control.topPadding
+            bottomPadding: control.bottomPadding
+            leftPadding: control.leftPadding
+            rightPadding: control.rightPadding
+            clip: false
+            // Laid out at the height its rows take (the ScrollView lets it be):
+            // a row shown or hidden changes it, which the menu's own
+            // implicitHeight binding is not told of (dil_remeasure).
+            onHeightChanged: { control.dil_remeasure() }
+            onWidthChanged: { control.dil_remeasure() }
+        }
+    }
+
+    // The keyboard, as Menu answers it. The rows find the menu through
+    // dil/runtime/dil_nav.h -- each MenuItem's root is a child of `column` --
+    // since a control cannot reach into the children written inside it.
+    // Escape is the popup's own (close_on_escape), heard before the tree.
+    Keys.onDownPressed: { control.currentIndex = control.dil_step(1); control.dil_reveal(); accepted = true }
+    Keys.onUpPressed:   { control.currentIndex = control.dil_step(-1); control.dil_reveal(); accepted = true }
+    Keys.onReturnPressed: {
+        accepted = false
+        if control.currentIndex >= 0 {
+            control.dil_trigger(control.currentIndex)
+            accepted = true
+        }
+    }
+    Keys.onEnterPressed: {
+        accepted = false
+        if control.currentIndex >= 0 {
+            control.dil_trigger(control.currentIndex)
+            accepted = true
+        }
+    }
+    // A desktop menu's: Right on a submenu's row opens it, its first row
+    // highlighted; Left in a submenu goes back to the menu it came from, that
+    // row highlighted. Swapped right to left, where submenus open leftwards.
+    Keys.onRightPressed: { accepted = false; if control.dil_side(true) { accepted = true } }
+    Keys.onLeftPressed:  { accepted = false; if control.dil_side(false) { accepted = true } }
+    // Space picks the highlighted row too, on its release: the arrows give
+    // the current item active focus, and
+    // Space clicks a focused AbstractButton as it clicks any button. Only a
+    // release whose press this menu saw, as every control gates it.
+    property bool dil_spaceHeld: false
+    Keys.onPressed: {
+        if key == Dil.Key_Space && !isAutoRepeat && control.currentIndex >= 0 {
+            control.dil_spaceHeld = true
+            accepted = true
+        }
+        // Home and End: the first and the last row that can be picked.
+        if key == Dil.Key_Home || key == Dil.Key_End {
+            control.currentIndex = key == Dil.Key_Home ? control.dil_step(0) : control.dil_stepEnd()
+            control.dil_reveal()
+            accepted = true
+        }
+    }
+    Keys.onReleased: {
+        if key == Dil.Key_Space && !isAutoRepeat && control.dil_spaceHeld {
+            control.dil_spaceHeld = false
+            if control.opened && control.currentIndex >= 0 {
+                control.dil_trigger(control.currentIndex)
+            }
+            accepted = true
+        }
+    }
+
+    onCurrentIndexChanged: { control.dil_current() }
+
+    // The row the arrows are on, kept inside the card: a menu cut short by
+    // the screen scrolls under the keyboard. Only the keys
+    // call this -- the pointer resting on a row writes currentIndex too, and
+    // scrolling under a resting pointer would hand the hover to the next row
+    // and run away down the list.
+    function dil_reveal() {
+        if currentIndex < 0 { return }
+        let top: real = dil_rowTop(currentIndex)
+        if top < 0 { return }
+        let h: real = dil_rowHeight(currentIndex)
+        let viewH: real = control.height
+        if top + h > sv.offset + viewH { sv.offset = top + h - viewH }
+        if top < sv.offset { sv.offset = top }
+    }
+
+    // Where row `i` of the column sits, in dp from the column's own top --
+    // against the column rather than the screen, so what the scroll has
+    // already moved cancels out -- and how tall it is; -1 for a row that is
+    // not there.
+    function dil_rowTop(i: int) -> real native {
+        const float s_ = c.scale > 0.0f ? c.scale : 1.0f;
+        int n_ = 0;
+        if (const std::vector<dil::Item*>* k_ = column.child_list())
+            for (const dil::Item* it_ : *k_)
+            {
+                if (!it_ || it_->no_layout)
+                    continue;
+                if (n_ == i)
+                    return (it_->frame.y - column.frame.y) / s_;
+                ++n_;
+            }
+        return -1.0f;
+    }
+    function dil_rowHeight(i: int) -> real native {
+        const float s_ = c.scale > 0.0f ? c.scale : 1.0f;
+        int n_ = 0;
+        if (const std::vector<dil::Item*>* k_ = column.child_list())
+            for (const dil::Item* it_ : *k_)
+            {
+                if (!it_ || it_->no_layout)
+                    continue;
+                if (n_ == i)
+                    return it_->frame.h / s_;
+                ++n_;
+            }
+        return 0.0f;
+    }
+
+    // A step of the arrows from the highlight; 0 is Home: the first row.
+    function dil_step(by: int) -> int native {
+        return by == 0 ? dil::menu_step(&self, -1, 1) : dil::menu_step(&self, self.currentIndex(), by);
+    }
+    function dil_stepEnd() -> int native { return dil::menu_step(&self, -1, -1); }
+    // A pick from the keyboard: a submenu it opens starts on its first row.
+    function dil_trigger(i: int) native { dil::menu_key_trigger(&self, i, c); }
+    function dil_side(right: bool) -> bool native {
+        const bool forward_ = right != dil::i18n::is_rtl(dil::i18n::current_language());
+        if (forward_ && dil::menu_row_submenu(&self, self.currentIndex()))
+        {
+            dil::menu_key_trigger(&self, self.currentIndex(), c);
+            return true;
+        }
+        if (!forward_ && self.fn_dil_back(c))
+            return true;
+        // A MenuBar's menu: the one beside it on the bar, as a desktop's.
+        return dil::menubar::step_menu(&self, right ? 1 : -1, c);
+    }
+    function dil_current() native { dil::menu_current(&self, self.currentIndex()); }
+    function dil_joinMenu() native {
+        dil::menu_join(&self, &column,
+                       +[](void* p_, int i_)
+                         { static_cast<decltype(&self)>(p_)->set_currentIndex(i_); },
+                       +[](void* p_, int i_, const dil::Ctx& c_)
+                         { static_cast<decltype(&self)>(p_)->fn_dil_reopen(c_, i_); },
+                       +[](void* p_) -> bool { return static_cast<decltype(&self)>(p_)->cascade(); },
+                       +[](void* p_, int i_)
+                         {
+                             auto* s_ = static_cast<decltype(&self)>(p_);
+                             s_->set_dil_hoverRow(i_);
+                             s_->set_dil_hoverTick(s_->dil_hoverTick() + 1);
+                         });
+    }
+
+    // A host with a menu bar of its own (dil_menubar.h): the menu's items are found from the item it opens from.
+    // The hooks are the bar in the window's: a MenuBarItem opens the Menu
+    // written in it, and the bar moves between its menus.
+    function dil_joinBar() native {
+        dil::menubar::Hooks h_;
+        h_.open = +[](void* p_, const dil::Ctx& c_, bool first_) {
+            static_cast<decltype(&self)>(p_)->fn_dil_openFromBar(c_, first_);
+        };
+        h_.close   = +[](void* p_, const dil::Ctx& c_) { static_cast<decltype(&self)>(p_)->fn_close(c_); };
+        h_.is_open = +[](void* p_) -> bool { return static_cast<decltype(&self)>(p_)->opened(); };
+        dil::menubar::join(dil::menubar::Kind::Menu, &self, &self.root(), h_, self.dil_overlay_parent_);
+    }
+
+    // open(), from a MenuBar: its first row highlighted when the keyboard
+    // opened it (Down, Return or Space on the bar, Left or Right from the
+    // menu beside it).
+    function dil_openFromBar(firstRow: bool) native {
+        self.fn_open(c);
+        // Flush under its item, as a desktop's menu bar has it, though the
+        // bar starts at the screen's edge. It is placed on the next frame.
+        dil::popup_for(&self).anchor_margins = false;
+        if (firstRow)
+            self.set_currentIndex(dil::menu_step(&self, -1, 1));
+    }
+
+    Component.onCompleted: { control.dil_joinMenu(); control.dil_joinBar() }
+
+    // The dim follows live: a dark/light flip (material2's dim colour differs), or
+    // a new scrimColor, scrimOpacity, dim or modal, shows while it is up.
+    // dil_configure() only read them as it opened (review 2026-11-24).
+    onScrimColorChanged: { control.dil_rescrim() }
+    onScrimOpacityChanged: { control.dil_rescrim() }
+    onDimChanged: { control.dil_rescrim() }
+    onModalChanged: { control.dil_rescrim() }
+    function dil_rescrim() native {
+        if (!self.opened())
+            return;
+        dil::Popup& p_ = dil::popup_for(&self);
+        p_.modal = self.modal();
+        p_.scrim = dil::scrim_color(self.scrimColor(), self.scrimOpacity(), self.dim());
+        dil::want_next_frame();
+    }
+
+    // The rows as they are now, measured again: as it opens, and when the
+    // column's laid-out size changes. `implicitHeight: column.implicitHeight`
+    // is the menu's height, but the rows are the app's (written inside the
+    // Menu, the `content` alias): a row shown or hidden there is not
+    // something this binding is told of, and the menu kept the height of its
+    // first opening for good -- a row switched off left its room, one
+    // switched on was cut short (an app's window menu, 2026-11-27;
+    // tests/controls-core/menu-hidden-row-probe.dil). Written as the binding
+    // writes it, which leaves the binding in place; not over an
+    // implicitHeight the app gave the Menu itself.
+    function dil_remeasure() native {
+        const dil::Size s_ = dil::implicit_of(column, c);
+        if (!(dil_given_[kGivenW_implicitHeight] & kGiven_implicitHeight) && s_.h >= 0.0f &&
+            self.root().implicit_h != s_.h)
+        {
+            self.root().implicit_h = s_.h;
+            dil::bump_content_revision();
+            dil::relayout(&self.root());
+        }
+        // The width it is drawn at (implicitWidth above): menuWidth's floor, or
+        // menuWidth itself when fixed.
+        float w_ = s_.w;
+        const float mw_ = (float)self.menuWidth() * c.scale;
+        if (mw_ > 0.0f && w_ >= 0.0f)
+            w_ = self.fixedWidth() ? mw_ : std::max(w_, mw_);
+        if (!(dil_given_[kGivenW_implicitWidth] & kGiven_implicitWidth) && w_ >= 0.0f &&
+            self.root().implicit_w != w_)
+        {
+            self.root().implicit_w = w_;
+            dil::bump_content_revision();
+            dil::relayout(&self.root());
+        }
+    }
+
+    // What every way of opening it sets the same: the size and margins,
+    // modal, dim and closePolicy as a Popup applies them, and what a dismissal
+    // does. The Popup a control keeps is one struct reused by every open, so
+    // each path sets all of these -- a field one path set and another left
+    // alone (swallow_anchor_press, fixed_width) would go stale between them.
+    // The caller places it, opens it, then calls dil_afterOpen().
+    function dil_configure() native {
+        self.fn_dil_remeasure(c);
+        dil::Popup& p_ = dil::popup_for(&self);
+        p_.content = &self.root();
+        p_.enter_ms    = (float)self.enterDuration();
+        p_.exit_ms     = (float)self.exitDuration();
+        p_.enter_scale = (float)self.enterScale();
+        p_.origin  = self.dil_overlay_parent_;
+        p_.gap     = (float)self.anchorGap();
+        p_.width   = (float)self.menuWidth();
+        p_.fixed_width = self.fixedWidth();
+        p_.margin  = (float)self.margin();
+        p_.margin_top    = (float)self.topMargin();
+        p_.margin_bottom = (float)self.bottomMargin();
+        p_.margin_left   = (float)self.leftMargin();
+        p_.margin_right  = (float)self.rightMargin();
+        // Under its button too, as a Popup keeps them.
+        p_.anchor_margins = true;
+        p_.modal = self.modal();
+        p_.scrim = dil::scrim_color(self.scrimColor(), self.scrimOpacity(), self.dim());
+        p_.dismiss_on_press = self.closeOnPressOutside() && (self.closePolicy() & 15) != 0;
+        p_.close_on_escape  = self.closeOnEscape() && (self.closePolicy() & 16) != 0;
+        p_.menu_like        = true;
+        // On the monitor where it opens, not the one most of its window is on.
+        p_.own_monitor      = true;
+        p_.swallow_anchor_press = false;
+        // Not a cascading submenu unless the way it opens says so.
+        p_.cascaded = false;
+        p_.overlap  = 0.0f;
+        p_.side_dy  = 0.0f;
+        p_.on_dismiss = +[](void* s_) {
+            auto* d_ = static_cast<decltype(&self)>(s_);
+            d_->emit_aboutToHide();
+            d_->set_opened(false);
+            d_->set_currentIndex(-1);
+            // A cascading submenu gone by Escape or a press on its menu: that
+            // menu has the keyboard again.
+            dil::popup_refocus_opener(dil::popup_for(d_));
+        };
+        p_.ctx = &self;
+    }
+
+    // Open now: nothing is highlighted -- or its first row, for a submenu
+    // opened from the keyboard, as a desktop menu's is -- and the keyboard is
+    // the menu's, as Menu (focus: true) takes it.
+    function dil_afterOpen(firstRow: bool) native {
+        self.set_opened(true);
+        self.set_currentIndex(firstRow ? dil::menu_step(&self, -1, 1) : -1);
+        self.root().force_active_focus();
+    }
+
+    // Under whatever it was written inside; in the middle of the screen when
+    // that is the screen itself.
+    function open() native {
+        // open() on a menu that is up leaves the row the arrows are on (as
+        // open() does nothing then); it went back to no row.
+        const bool was_ = self.opened();
+        const int  cur_ = self.currentIndex();
+        if (!was_)
+            self.emit_aboutToShow();
+        self.fn_dil_configure(c);
+        dil::Popup& p_ = dil::popup_for(&self);
+        p_.anchor  = self.dil_overlay_parent_;
+        p_.place   = self.dil_overlay_parent_ ? dil::Popup::Place::Anchor
+                                              : dil::Popup::Place::Center;
+        if (self.dil_placed())
+        {
+            const dil::Item* at_ = self.dil_overlay_parent_;
+            const float s_ = c.scale > 0.0f ? c.scale : 1.0f;
+            p_.place = dil::Popup::Place::Point;
+            p_.x = (at_ ? (at_->frame.x - c.bounds.x) / s_ : 0.0f) + (float)self.dil_popupX();
+            p_.y = (at_ ? (at_->frame.y - c.bounds.y) / s_ : 0.0f) + (float)self.dil_popupY();
+        }
+        // A press on the button this hangs from closes the menu and does
+        // nothing else, so tapping it again does not open the menu afresh.
+        p_.swallow_anchor_press = true;
+        p_.open();
+        self.fn_dil_afterOpen(c, false);
+        if (was_)
+            self.set_currentIndex(cur_);
+    }
+
+    // At a point in the coordinates of the element it is written in, in dp,
+    // as popup(x, y) is: `menu.popup(mouse.x, mouse.y)` from a MouseArea
+    // the menu sits in opens where the finger went down. (`popup(item, x, y)`
+    // is mapped to the screen by dilc and comes to dil_popupScreen below.)
+    // With no point, popup() opens at the mouse cursor or centred on a
+    // touch screen; DIL has no cursor to ask, so it opens as open() does --
+    // under what it is written in, or centred in the screen.
+    function popup(x: real = -1000000, y: real = -1000000) native {
+        if (x <= -999999.0 && y <= -999999.0)
+        {
+            self.fn_open(c);
+            return;
+        }
+        const dil::Item* at_ = self.dil_overlay_parent_;
+        const float s_ = c.scale > 0.0f ? c.scale : 1.0f;
+        self.fn_dil_popupScreen(c, (at_ ? (at_->frame.x - c.bounds.x) / s_ : 0.0f) + x,
+                                   (at_ ? (at_->frame.y - c.bounds.y) / s_ : 0.0f) + y);
+    }
+
+    // At a point on the screen, in dp.
+    function dil_popupScreen(x: real, y: real) native {
+        if (!self.opened())
+            self.emit_aboutToShow();
+        self.fn_dil_configure(c);
+        dil::Popup& p_ = dil::popup_for(&self);
+        p_.anchor  = nullptr;
+        p_.place   = dil::Popup::Place::Point;
+        p_.x       = (float)x;
+        p_.y       = (float)y;
+        p_.open();
+        self.fn_dil_afterOpen(c, false);
+    }
+
+    // Opened from its row in another menu. That menu cascading: beside the
+    // row, that menu staying up (dil_openCascade). Otherwise centred over that
+    // menu, which closes -- the submenu where there is no cascading. From
+    // the keyboard (Return, Space or Right on the row), its first row is
+    // highlighted.
+    function dil_openSubmenu() native {
+        const bool by_key_ = dil::menu_key_opening();
+        if (dil::menu_cascades(self.dil_overlay_parent_) == 1)
+        {
+            self.fn_dil_openCascade(c, by_key_);
+            return;
+        }
+        const dil::Rect over_ = dil::popup_top_frame();
+        // The menu it was opened from, whatever its closePolicy; the top
+        // popup that closes on Escape need not be that menu.
+        if (!self.dil_overlay_parent_ || !dil::popup_close_holding(self.dil_overlay_parent_))
+            dil::popup_close_top();
+        if (!self.opened())
+            self.emit_aboutToShow();
+        self.fn_dil_configure(c);
+        dil::Popup& p_ = dil::popup_for(&self);
+        p_.anchor  = nullptr;
+        p_.place   = dil::Popup::Place::Over;
+        p_.over    = over_;
+        p_.open();
+        self.fn_dil_afterOpen(c, by_key_);
+    }
+
+    // DIL's: opened as a cascading submenu of the row of another menu it is
+    // written in -- beside that row, the menu staying up under it -- whatever
+    // that menu's `cascade`: a row's own context menu. A pick in it closes
+    // both, Escape or Left only this one. Written elsewhere, it opens beside
+    // whatever it is written in.
+    function openBeside() native { self.fn_dil_openCascade(c, false); }
+
+    // Beside its row, the menu of that row staying up. Another row's open
+    // submenu goes: this one takes its place.
+    function dil_openCascade(firstRow: bool) native {
+        dil::menu_close_sibling_cascades(self.dil_overlay_parent_);
+        const bool was_ = self.opened();
+        if (!was_)
+            self.emit_aboutToShow();
+        self.fn_dil_configure(c);
+        dil::Popup& p_ = dil::popup_for(&self);
+        p_.anchor   = self.dil_overlay_parent_;
+        p_.place    = dil::Popup::Place::Side;
+        p_.overlap  = (float)self.overlap();
+        // Its first row level with the row it hangs from.
+        p_.side_dy  = (float)self.topPadding();
+        p_.cascaded = true;
+        p_.open();
+        // Opened again while up (its row clicked, the pointer back on it):
+        // left as it is, unless the keyboard asked for its first row.
+        if (!was_ || firstRow)
+            self.fn_dil_afterOpen(c, firstRow);
+    }
+
+    // Left in a submenu: the menu it came from opens again where it was, its
+    // row highlighted (DIL's submenus replace their menu, so going back
+    // reopens it). Its Popup still holds where it was placed. Still up under
+    // a cascading submenu, it takes the keyboard back on that row.
+    function dil_reopen(i: int) native {
+        if (self.opened())
+        {
+            self.root().force_active_focus();
+            self.set_currentIndex(i);
+            return;
+        }
+        self.emit_aboutToShow();
+        dil::popup_for(&self).open();
+        self.set_opened(true);
+        self.root().force_active_focus();
+        self.set_currentIndex(i);
+    }
+
+    // Left: back to the menu this one was opened from, if it is a submenu.
+    function dil_back() -> bool native {
+        if (!self.dil_overlay_parent_ || !self.opened())
+            return false;
+        // Not a submenu: nothing to go back to, and this menu stays.
+        if (!dil::menu_in_menu(self.dil_overlay_parent_))
+            return false;
+        self.fn_close(c);
+        return dil::menu_back(self.dil_overlay_parent_, c);
+    }
+
+    function close() native {
+        if (self.opened())
+            self.emit_aboutToHide();
+        dil::popup_for(&self).close();
+        self.set_opened(false);
+        self.set_currentIndex(-1);
+    }
+
+    Component.onDestruction: native {
+        dil::menubar::leave(&self);
+        dil::menu_leave(&self);
+        dil::popup_drop(&self);
+    }
+}

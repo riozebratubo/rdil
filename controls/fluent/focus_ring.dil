@@ -1,0 +1,45 @@
+// FocusRing -- WinUI's keyboard focus visual, in the Fluent style.
+//
+// Style art: two rims just outside the control -- FocusStrokeColorOuter, 2 dp,
+// and FocusStrokeColorInner, 1 dp, inside it -- following its corners. It is the
+// size of the control it rings and paints past its edges, so it is put as the
+// last child of a part, over what the part draws:
+//
+//     FocusRing { anchors.fill: parent; shown: art.focused; cornerRadius: 4 }
+
+FocusRing : Item {
+    id: ring
+
+    property bool shown: false
+    property real cornerRadius: Theme.controlRadius
+
+    readonly property real m: Theme.focusRingMargin
+
+    clip: false
+    // The rims are hidden, not the ring: a hidden item is not laid out, so a
+    // ring shown as the focus arrives drew one frame at its old size (0: a
+    // speck at the button's corner, 2026-11-16) before the layout caught up.
+
+    Rectangle {
+        visible: ring.shown
+        x: -ring.m
+        y: -ring.m
+        width: ring.width + ring.m * 2
+        height: ring.height + ring.m * 2
+        radius: ring.cornerRadius + ring.m
+        color: "#00000000"
+        border.width: 2
+        border.color: Theme.focusStrokeOuter
+    }
+    Rectangle {
+        visible: ring.shown
+        x: 2 - ring.m
+        y: 2 - ring.m
+        width: ring.width + (ring.m - 2) * 2
+        height: ring.height + (ring.m - 2) * 2
+        radius: ring.cornerRadius + ring.m - 2
+        color: "#00000000"
+        border.width: 1
+        border.color: Theme.focusStrokeInner
+    }
+}

@@ -1,0 +1,269 @@
+// ApplicationWindow: the whole screen, with a menu
+// bar, a header and a footer around what is shown.
+//
+//     ApplicationWindow {
+//         menuBar: MenuBar { MenuBarItem { text: "File" } }
+//         header:  ToolBar  { Label { text: "Inbox" } }
+//         footer:  TabBar   { TabButton { text: "All" } }
+//
+//         StackView { id: stack; Page { id: home } }
+//     }
+//
+// The three bars are slots: an instance hands each one an element of its own,
+// and a window that writes none of them has none of them in it and pays for
+// none. What is written inside fills what the bars leave.
+//
+// `overlay` is where a popup goes; in DIL a popup says `overlay: true`
+// for itself and the runtime draws every one of them over the whole screen,
+// so a window here does not have to be the thing they are placed in -- which
+// also means a Popup works in a screen with no ApplicationWindow at all.
+// `title` is the desktop window's caption (Windows, Linux, macOS); "" keeps
+// the manifest's name. On a phone it does nothing: there is one window, it is
+// always up, and its name is the launcher's.
+//
+// `visibility: Window.FullScreen` is the spelling for immersive
+// fullscreen (status and navigation bars hidden, sticky
+// 5.10); `Window.Windowed`, the default, is the ordinary edge-to-edge window
+// every screen already draws into. The values are WindowVisibility's
+// (2 and 5) though DIL has no Minimized/Maximized/Hidden to give a phone.
+
+// Window.Windowed, Window.FullScreen and the rest are the Window control's
+// Visibility (window.dil).
+
+native {
+#include "dil/runtime/dil_screen.h"
+#include "dil/runtime/dil_window.h"
+}
+
+ApplicationWindow : Item {
+    id: window
+
+    default property alias content: body.children
+
+    property color color: Theme.pageColor
+    property string title: ""
+
+    // The caption of the window it is in: the app's own (dil_window's main
+    // state, which each desktop host applies at its next frame; "" there is
+    // the manifest's name), or a Window { }'s when it is written inside one.
+    onTitleChanged: { window.dil_title() }
+    function dil_title() native {
+        dil::window_set_title(&self.root(), self.title());
+    }
+
+    // Window.Windowed or Window.FullScreen -- see the comment above. Applied
+    // through dil::platform's host hook (dil_screen.h), which on Android is
+    // dil::android::set_immersive(); reapplied by the host every so often on
+    // its own, since the system restores the bars after some of its own UI
+    // (a dialog, a share sheet) has been on screen.
+    //
+    // The default is the literal 2, not `Window.Windowed`: a property whose
+    // default reads another value is a binding in DIL, and a binding cannot
+    // later be assigned -- and a screen that flips fullscreen from a button,
+    // as the D6 probe does, has to be able to write `visibility` back.
+    property int visibility: 2   // Window.Windowed
+
+    function dil_visibility() {
+        Platform.setFullScreen(visibility == Window.FullScreen)
+    }
+
+    onVisibilityChanged: { dil_visibility() }
+
+    // Edge to edge, as a window on a phone is: the screen is laid out over
+    // the whole display -- under the status and navigation bars and into a
+    // camera cutout -- instead of inside the safe area, and a ToolBar at the
+    // top or the bottom pads itself by Screen.safeTop / safeBottom (as
+    // SafeArea.margins), so its colour reaches the edge and its content stays
+    // clear. Off by default; see dil::platform::set_edge_to_edge (dil_screen.h).
+    property bool edgeToEdge: false
+
+    function dil_edge_to_edge() {
+        Platform.setEdgeToEdge(edgeToEdge)
+    }
+
+    onEdgeToEdgeChanged: { dil_edge_to_edge() }
+
+    // Only the navigation bar hidden, sticky as in full screen; the status bar
+    // stays, over the top band (topGapColor below). Window.FullScreen, which
+    // hides both, wins. See dil::platform::set_hide_navigation (dil_screen.h).
+    property bool hideNavigationBar: false
+
+    // The screen it is on, `screen`: it follows the
+    // window as the user moves it, and assigning one -- `screen:
+    // Dil.application.screens[1]`, or from a handler -- moves it there.
+    property screeninfo screen
+    property screeninfo dil_onScreen: Screen.dil_screen
+    onDil_onScreenChanged: {
+        if window.screen.name != window.dil_onScreen.name {
+            window.screen = window.dil_onScreen
+        }
+    }
+    onScreenChanged: { window.dil_toScreen() }
+    function dil_toScreen() native {
+        dil::screen::move_to_screen(&self.root(), self.screen().name);
+    }
+
+    function dil_hide_navigation() {
+        Platform.setHideNavigationBar(hideNavigationBar)
+    }
+
+    onHideNavigationBarChanged: { dil_hide_navigation() }
+
+    // The band above the safe area while full screen (visibility:
+    // Window.FullScreen: what a camera cutout leaves) or with only the
+    // navigation bar hidden (hideNavigationBar: the status bar's own band):
+    // Theme.window by default, or this colour -- a header's, `topGapColor:
+    // header.color`, so the bar seems to reach the top edge. The status bar
+    // icons over it go black or white, whichever contrasts with it.
+    // Transparent is "not set". It does nothing in the ordinary window.
+    // See dil::platform::set_top_gap_color (dil_screen.h).
+    property color topGapColor: "#00000000"
+
+    function dil_top_gap_color() {
+        Platform.setTopGapColor(topGapColor)
+    }
+
+    onTopGapColorChanged: { dil_top_gap_color() }
+
+    // Window.minimumWidth and its kin: how small or large the user may
+    // drag a desktop window, in dp, on top of the manifest's min_size (the
+    // larger minimum wins). A phone's screen is the window, so there they are
+    // read by whoever wants them -- a layout that switches at a width -- and
+    // stop nothing. 16777215 is no maximum.
+    property real minimumWidth:  0
+    property real minimumHeight: 0
+    property real maximumWidth:  16777215
+    property real maximumHeight: 16777215
+
+    onMinimumWidthChanged:  { dil_limits() }
+    onMinimumHeightChanged: { dil_limits() }
+    onMaximumWidthChanged:  { dil_limits() }
+    onMaximumHeightChanged: { dil_limits() }
+    function dil_limits() native {
+        const auto max_ = [](double v_) { return v_ <= 0.0 || v_ >= 16777215.0 ? 0.0 : v_; };
+        dil::window_set(nullptr, 'm', self.minimumWidth() > 0.0 ? (double)self.minimumWidth() : 0.0);
+        dil::window_set(nullptr, 'n', self.minimumHeight() > 0.0 ? (double)self.minimumHeight() : 0.0);
+        dil::window_set(nullptr, 'M', max_((double)self.maximumWidth()));
+        dil::window_set(nullptr, 'N', max_((double)self.maximumHeight()));
+    }
+
+    // Material.theme, Material.primary and Material.accent, written on the
+    // window, are what the whole style is drawn from: they set the Theme, as
+    // they hold for every control beneath. Material.theme is Material.Light,
+    // Material.Dark or Material.System (which follows the phone); -1 and a
+    // transparent colour are "not written", which leaves the Theme as it is.
+    property int   Material.theme:   -1
+    // Material.roundedScale on the window: every Material control sets
+    // its own, which wins over the window's, so it changes nothing drawn --
+    // here as anywhere.
+    property int   Material.roundedScale: 0
+    // Dil.Window and the rest: a desktop window's decorations. DIL's window is
+    // the host's; taken as written.
+    property int   flags: 1
+    property color Material.primary: "#00000000"
+    property color Material.accent:  "#00000000"
+
+    function dil_material() {
+        if Material_theme == 0 {
+            Theme.dark = false
+        } else if Material_theme == 1 {
+            Theme.dark = true
+        } else if Material_theme == 2 || (Material_theme < 0 && Theme.followSystemDark) {
+            Theme.dark = Screen.darkMode
+        }
+        if Material_primary.a > 0 {
+            Theme.primaryColor  = Material_primary
+            Theme.customPrimary = true
+        }
+        if Material_accent.a > 0 {
+            Theme.accentColor  = Material_accent
+            Theme.customAccent = true
+        }
+    }
+
+    // The system's dark mode, for Material.theme: Material.System and a style
+    // whose Theme follows it (Theme.followSystemDark): kept in step live.
+    property bool dil_systemDark: Screen.darkMode
+    onDil_systemDarkChanged: {
+        if Material_theme == 2 || (Material_theme < 0 && Theme.followSystemDark) {
+            Theme.dark = Screen.darkMode
+        }
+    }
+
+    onMaterial_themeChanged:   { dil_material() }
+    onMaterial_primaryChanged: { dil_material() }
+    onMaterial_accentChanged:  { dil_material() }
+    Component.onCompleted: {
+        if window.screen.name == "" {
+            window.screen = window.dil_onScreen
+        } else {
+            window.dil_toScreen()
+        }
+        dil_material()
+        dil_title()
+        dil_edge_to_edge()
+        dil_top_gap_color()
+        dil_hide_navigation()
+        dil_visibility()
+        dil_limits()
+    }
+
+    width: fill
+    height: fill
+
+    slot background: backgroundHolder
+    slot menuBar: menuBarHolder
+    slot header: headerHolder
+    slot footer: footerHolder
+
+    StackLayout {
+        id: backgroundHolder
+        anchors.fill: parent
+        clip: false
+        Rectangle { color: window.color }
+    }
+
+    VerticalLayout {
+        anchors.fill: parent
+        clip: false
+
+        StackLayout {
+            id: menuBarHolder
+            width: fill
+            clip: false
+        }
+
+        StackLayout {
+            id: headerHolder
+            width: fill
+            clip: false
+        }
+
+        // What is shown: the room the bars leave, and no more.
+        // Edge to edge, what is shown stays inside the safe area, 
+        // ApplicationWindow pads its contentItem : by whatever of the
+        // system's insets the bars around it do not already cover. The window
+        // colour behind reaches the edges.
+        Item {
+            id: body
+            width: fill
+            stretch: 1
+            Layout.fillHeight: true
+            Layout.topMargin: Screen.edgeToEdge ? Math.max(0, Screen.safeTop - menuBarHolder.height - headerHolder.height) : 0
+            Layout.bottomMargin: Screen.edgeToEdge ? Math.max(0, Screen.safeBottom - footerHolder.height) : 0
+            Layout.leftMargin: Screen.edgeToEdge ? Screen.safeLeft : 0
+            Layout.rightMargin: Screen.edgeToEdge ? Screen.safeRight : 0
+            clip: false
+        }
+
+        StackLayout {
+            id: footerHolder
+            width: fill
+            clip: false
+        }
+    }
+
+    // The tip the attached ToolTip.* of every item in this window shows. Left
+    // out of an app none of whose files write ToolTip.* (dil_app passes --no-tips).
+    ToolTip { shared: true }
+}

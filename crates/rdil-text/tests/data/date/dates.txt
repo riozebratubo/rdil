@@ -1,0 +1,204 @@
+en_US name=en_US first=0
+en_US month 0 |January|Jan|J|January|Jan|J|
+en_US month 1 |February|Feb|F|February|Feb|F|
+en_US month 2 |March|Mar|M|March|Mar|M|
+en_US month 3 |April|Apr|A|April|Apr|A|
+en_US month 4 |May|May|M|May|May|M|
+en_US month 5 |June|Jun|J|June|Jun|J|
+en_US month 6 |July|Jul|J|July|Jul|J|
+en_US month 7 |August|Aug|A|August|Aug|A|
+en_US month 8 |September|Sep|S|September|Sep|S|
+en_US month 9 |October|Oct|O|October|Oct|O|
+en_US month 10 |November|Nov|N|November|Nov|N|
+en_US month 11 |December|Dec|D|December|Dec|D|
+en_US day 0 |Sunday|Sun|S|Sunday|Sun|S|
+en_US day 1 |Monday|Mon|M|Monday|Mon|M|
+en_US day 2 |Tuesday|Tue|T|Tuesday|Tue|T|
+en_US day 3 |Wednesday|Wed|W|Wednesday|Wed|W|
+en_US day 4 |Thursday|Thu|T|Thursday|Thu|T|
+en_US day 5 |Friday|Fri|F|Friday|Fri|F|
+en_US day 6 |Saturday|Sat|S|Saturday|Sat|S|
+en_US long |dddd, MMMM d, yyyy|
+en_US short |M/d/yy|
+en_US narrow |M/d/yy|
+en_US longdate |Monday, September 21, 2026 2:05:09 PM Brasilia Standard Time|
+en_US shortdate |9/21/26 2:05 PM|
+en_US custom |21 21 Mon Monday 9 09 Sep September 26 2026|
+pt_BR name=pt_BR first=0
+pt_BR month 0 |janeiro|jan.|J|janeiro|jan.|J|
+pt_BR month 1 |fevereiro|fev.|F|fevereiro|fev.|F|
+pt_BR month 2 |março|mar.|M|março|mar.|M|
+pt_BR month 3 |abril|abr.|A|abril|abr.|A|
+pt_BR month 4 |maio|mai.|M|maio|mai.|M|
+pt_BR month 5 |junho|jun.|J|junho|jun.|J|
+pt_BR month 6 |julho|jul.|J|julho|jul.|J|
+pt_BR month 7 |agosto|ago.|A|agosto|ago.|A|
+pt_BR month 8 |setembro|set.|S|setembro|set.|S|
+pt_BR month 9 |outubro|out.|O|outubro|out.|O|
+pt_BR month 10 |novembro|nov.|N|novembro|nov.|N|
+pt_BR month 11 |dezembro|dez.|D|dezembro|dez.|D|
+pt_BR day 0 |domingo|dom.|D|domingo|dom.|D|
+pt_BR day 1 |segunda-feira|seg.|S|segunda-feira|seg.|S|
+pt_BR day 2 |terça-feira|ter.|T|terça-feira|ter.|T|
+pt_BR day 3 |quarta-feira|qua.|Q|quarta-feira|qua.|Q|
+pt_BR day 4 |quinta-feira|qui.|Q|quinta-feira|qui.|Q|
+pt_BR day 5 |sexta-feira|sex.|S|sexta-feira|sex.|S|
+pt_BR day 6 |sábado|sáb.|S|sábado|sáb.|S|
+pt_BR long |dddd, d 'de' MMMM 'de' yyyy|
+pt_BR short |dd/MM/yyyy|
+pt_BR narrow |dd/MM/yyyy|
+pt_BR longdate |segunda-feira, 21 de setembro de 2026 14:05:09 Horário Padrão de Brasília|
+pt_BR shortdate |21/09/2026 14:05|
+pt_BR custom |21 21 seg. segunda-feira 9 09 set. setembro 26 2026|
+es_ES name=es_ES first=1
+es_ES month 0 |enero|ene|E|enero|ene|E|
+es_ES month 1 |febrero|feb|F|febrero|feb|F|
+es_ES month 2 |marzo|mar|M|marzo|mar|M|
+es_ES month 3 |abril|abr|A|abril|abr|A|
+es_ES month 4 |mayo|may|M|mayo|may|M|
+es_ES month 5 |junio|jun|J|junio|jun|J|
+es_ES month 6 |julio|jul|J|julio|jul|J|
+es_ES month 7 |agosto|ago|A|agosto|ago|A|
+es_ES month 8 |septiembre|sept|S|septiembre|sept|S|
+es_ES month 9 |octubre|oct|O|octubre|oct|O|
+es_ES month 10 |noviembre|nov|N|noviembre|nov|N|
+es_ES month 11 |diciembre|dic|D|diciembre|dic|D|
+es_ES day 0 |domingo|dom|D|domingo|dom|D|
+es_ES day 1 |lunes|lun|L|lunes|lun|L|
+es_ES day 2 |martes|mar|M|martes|mar|M|
+es_ES day 3 |miércoles|mié|X|miércoles|mié|X|
+es_ES day 4 |jueves|jue|J|jueves|jue|J|
+es_ES day 5 |viernes|vie|V|viernes|vie|V|
+es_ES day 6 |sábado|sáb|S|sábado|sáb|S|
+es_ES long |dddd, d 'de' MMMM 'de' yyyy|
+es_ES short |d/M/yy|
+es_ES narrow |d/M/yy|
+es_ES longdate |lunes, 21 de septiembre de 2026 14:05:09 (hora estándar de Brasilia)|
+es_ES shortdate |21/9/26 14:05|
+es_ES custom |21 21 lun lunes 9 09 sept septiembre 26 2026|
+fr_FR name=fr_FR first=1
+fr_FR month 0 |janvier|janv.|J|janvier|janv.|J|
+fr_FR month 1 |février|févr.|F|février|févr.|F|
+fr_FR month 2 |mars|mars|M|mars|mars|M|
+fr_FR month 3 |avril|avr.|A|avril|avr.|A|
+fr_FR month 4 |mai|mai|M|mai|mai|M|
+fr_FR month 5 |juin|juin|J|juin|juin|J|
+fr_FR month 6 |juillet|juil.|J|juillet|juil.|J|
+fr_FR month 7 |août|août|A|août|août|A|
+fr_FR month 8 |septembre|sept.|S|septembre|sept.|S|
+fr_FR month 9 |octobre|oct.|O|octobre|oct.|O|
+fr_FR month 10 |novembre|nov.|N|novembre|nov.|N|
+fr_FR month 11 |décembre|déc.|D|décembre|déc.|D|
+fr_FR day 0 |dimanche|dim.|D|dimanche|dim.|D|
+fr_FR day 1 |lundi|lun.|L|lundi|lun.|L|
+fr_FR day 2 |mardi|mar.|M|mardi|mar.|M|
+fr_FR day 3 |mercredi|mer.|M|mercredi|mer.|M|
+fr_FR day 4 |jeudi|jeu.|J|jeudi|jeu.|J|
+fr_FR day 5 |vendredi|ven.|V|vendredi|ven.|V|
+fr_FR day 6 |samedi|sam.|S|samedi|sam.|S|
+fr_FR long |dddd d MMMM yyyy|
+fr_FR short |dd/MM/yyyy|
+fr_FR narrow |dd/MM/yyyy|
+fr_FR longdate |lundi 21 septembre 2026 14:05:09 heure normale de Brasilia|
+fr_FR shortdate |21/09/2026 14:05|
+fr_FR custom |21 21 lun. lundi 9 09 sept. septembre 26 2026|
+de_DE name=de_DE first=1
+de_DE month 0 |Januar|Jan.|J|Januar|Jan|J|
+de_DE month 1 |Februar|Feb.|F|Februar|Feb|F|
+de_DE month 2 |März|März|M|März|Mär|M|
+de_DE month 3 |April|Apr.|A|April|Apr|A|
+de_DE month 4 |Mai|Mai|M|Mai|Mai|M|
+de_DE month 5 |Juni|Juni|J|Juni|Jun|J|
+de_DE month 6 |Juli|Juli|J|Juli|Jul|J|
+de_DE month 7 |August|Aug.|A|August|Aug|A|
+de_DE month 8 |September|Sept.|S|September|Sep|S|
+de_DE month 9 |Oktober|Okt.|O|Oktober|Okt|O|
+de_DE month 10 |November|Nov.|N|November|Nov|N|
+de_DE month 11 |Dezember|Dez.|D|Dezember|Dez|D|
+de_DE day 0 |Sonntag|So.|S|Sonntag|So|S|
+de_DE day 1 |Montag|Mo.|M|Montag|Mo|M|
+de_DE day 2 |Dienstag|Di.|D|Dienstag|Di|D|
+de_DE day 3 |Mittwoch|Mi.|M|Mittwoch|Mi|M|
+de_DE day 4 |Donnerstag|Do.|D|Donnerstag|Do|D|
+de_DE day 5 |Freitag|Fr.|F|Freitag|Fr|F|
+de_DE day 6 |Samstag|Sa.|S|Samstag|Sa|S|
+de_DE long |dddd, d. MMMM yyyy|
+de_DE short |dd.MM.yy|
+de_DE narrow |dd.MM.yy|
+de_DE longdate |Montag, 21. September 2026 14:05:09 Brasília-Normalzeit|
+de_DE shortdate |21.09.26 14:05|
+de_DE custom |21 21 Mo. Montag 9 09 Sept. September 26 2026|
+it_IT name=it_IT first=1
+it_IT month 0 |gennaio|gen|G|gennaio|gen|G|
+it_IT month 1 |febbraio|feb|F|febbraio|feb|F|
+it_IT month 2 |marzo|mar|M|marzo|mar|M|
+it_IT month 3 |aprile|apr|A|aprile|apr|A|
+it_IT month 4 |maggio|mag|M|maggio|mag|M|
+it_IT month 5 |giugno|giu|G|giugno|giu|G|
+it_IT month 6 |luglio|lug|L|luglio|lug|L|
+it_IT month 7 |agosto|ago|A|agosto|ago|A|
+it_IT month 8 |settembre|set|S|settembre|set|S|
+it_IT month 9 |ottobre|ott|O|ottobre|ott|O|
+it_IT month 10 |novembre|nov|N|novembre|nov|N|
+it_IT month 11 |dicembre|dic|D|dicembre|dic|D|
+it_IT day 0 |domenica|dom|D|domenica|dom|D|
+it_IT day 1 |lunedì|lun|L|lunedì|lun|L|
+it_IT day 2 |martedì|mar|M|martedì|mar|M|
+it_IT day 3 |mercoledì|mer|M|mercoledì|mer|M|
+it_IT day 4 |giovedì|gio|G|giovedì|gio|G|
+it_IT day 5 |venerdì|ven|V|venerdì|ven|V|
+it_IT day 6 |sabato|sab|S|sabato|sab|S|
+it_IT long |dddd d MMMM yyyy|
+it_IT short |dd/MM/yy|
+it_IT narrow |dd/MM/yy|
+it_IT longdate |lunedì 21 settembre 2026 14:05:09 Ora standard di Brasilia|
+it_IT shortdate |21/09/26 14:05|
+it_IT custom |21 21 lun lunedì 9 09 set settembre 26 2026|
+en_US dayofweekrow Sun/S/Sunday/0 Mon/M/Monday/1 Tue/T/Tuesday/2 Wed/W/Wednesday/3 Thu/T/Thursday/4 Fri/F/Friday/5 Sat/S/Saturday/6
+pt_BR dayofweekrow dom./D/domingo/0 seg./S/segunda-feira/1 ter./T/terça-feira/2 qua./Q/quarta-feira/3 qui./Q/quinta-feira/4 sex./S/sexta-feira/5 sáb./S/sábado/6
+es_ES dayofweekrow lun/L/lunes/1 mar/M/martes/2 mié/X/miércoles/3 jue/J/jueves/4 vie/V/viernes/5 sáb/S/sábado/6 dom/D/domingo/0
+fr_FR dayofweekrow lun./L/lundi/1 mar./M/mardi/2 mer./M/mercredi/3 jeu./J/jeudi/4 ven./V/vendredi/5 sam./S/samedi/6 dim./D/dimanche/0
+de_DE dayofweekrow Mo/M/Montag/1 Di/D/Dienstag/2 Mi/M/Mittwoch/3 Do/D/Donnerstag/4 Fr/F/Freitag/5 Sa/S/Samstag/6 So/S/Sonntag/0
+it_IT dayofweekrow lun/L/lunedì/1 mar/M/martedì/2 mer/M/mercoledì/3 gio/G/giovedì/4 ven/V/venerdì/5 sab/S/sabato/6 dom/D/domenica/0
+en_US monthgrid month=1 cells=42 first=25:0:2026:false:4 index-of-1st=7 last=7:2:2026:false:10
+en_US monthgrid month=5 cells=42 first=31:4:2026:false:22 index-of-1st=1 last=11:6:2026:false:28
+en_US monthgrid month=8 cells=42 first=30:7:2026:false:35 index-of-1st=2 last=10:9:2026:false:41
+en_US monthgrid month=3 cells=42 first=29:2:2026:false:13 index-of-1st=3 last=9:4:2026:false:19
+en_US monthgrid month=0 cells=42 first=28:11:2025:false:52 index-of-1st=4 last=7:1:2026:false:6
+en_US monthgrid month=4 cells=42 first=26:3:2026:false:17 index-of-1st=5 last=6:5:2026:false:23
+en_US monthgrid month=7 cells=42 first=26:6:2026:false:30 index-of-1st=6 last=5:8:2026:false:36
+pt_BR monthgrid month=1 cells=42 first=25:0:2026:false:4 index-of-1st=7 last=7:2:2026:false:10
+pt_BR monthgrid month=5 cells=42 first=31:4:2026:false:22 index-of-1st=1 last=11:6:2026:false:28
+pt_BR monthgrid month=8 cells=42 first=30:7:2026:false:35 index-of-1st=2 last=10:9:2026:false:41
+pt_BR monthgrid month=3 cells=42 first=29:2:2026:false:13 index-of-1st=3 last=9:4:2026:false:19
+pt_BR monthgrid month=0 cells=42 first=28:11:2025:false:52 index-of-1st=4 last=7:1:2026:false:6
+pt_BR monthgrid month=4 cells=42 first=26:3:2026:false:17 index-of-1st=5 last=6:5:2026:false:23
+pt_BR monthgrid month=7 cells=42 first=26:6:2026:false:30 index-of-1st=6 last=5:8:2026:false:36
+es_ES monthgrid month=1 cells=42 first=26:0:2026:false:5 index-of-1st=6 last=8:2:2026:false:10
+es_ES monthgrid month=5 cells=42 first=25:4:2026:false:22 index-of-1st=7 last=5:6:2026:false:27
+es_ES monthgrid month=8 cells=42 first=31:7:2026:false:36 index-of-1st=1 last=11:9:2026:false:41
+es_ES monthgrid month=3 cells=42 first=30:2:2026:false:14 index-of-1st=2 last=10:4:2026:false:19
+es_ES monthgrid month=0 cells=42 first=29:11:2025:false:1 index-of-1st=3 last=8:1:2026:false:6
+es_ES monthgrid month=4 cells=42 first=27:3:2026:false:18 index-of-1st=4 last=7:5:2026:false:23
+es_ES monthgrid month=7 cells=42 first=27:6:2026:false:31 index-of-1st=5 last=6:8:2026:false:36
+fr_FR monthgrid month=1 cells=42 first=26:0:2026:false:5 index-of-1st=6 last=8:2:2026:false:10
+fr_FR monthgrid month=5 cells=42 first=25:4:2026:false:22 index-of-1st=7 last=5:6:2026:false:27
+fr_FR monthgrid month=8 cells=42 first=31:7:2026:false:36 index-of-1st=1 last=11:9:2026:false:41
+fr_FR monthgrid month=3 cells=42 first=30:2:2026:false:14 index-of-1st=2 last=10:4:2026:false:19
+fr_FR monthgrid month=0 cells=42 first=29:11:2025:false:1 index-of-1st=3 last=8:1:2026:false:6
+fr_FR monthgrid month=4 cells=42 first=27:3:2026:false:18 index-of-1st=4 last=7:5:2026:false:23
+fr_FR monthgrid month=7 cells=42 first=27:6:2026:false:31 index-of-1st=5 last=6:8:2026:false:36
+de_DE monthgrid month=1 cells=42 first=26:0:2026:false:5 index-of-1st=6 last=8:2:2026:false:10
+de_DE monthgrid month=5 cells=42 first=25:4:2026:false:22 index-of-1st=7 last=5:6:2026:false:27
+de_DE monthgrid month=8 cells=42 first=31:7:2026:false:36 index-of-1st=1 last=11:9:2026:false:41
+de_DE monthgrid month=3 cells=42 first=30:2:2026:false:14 index-of-1st=2 last=10:4:2026:false:19
+de_DE monthgrid month=0 cells=42 first=29:11:2025:false:1 index-of-1st=3 last=8:1:2026:false:6
+de_DE monthgrid month=4 cells=42 first=27:3:2026:false:18 index-of-1st=4 last=7:5:2026:false:23
+de_DE monthgrid month=7 cells=42 first=27:6:2026:false:31 index-of-1st=5 last=6:8:2026:false:36
+it_IT monthgrid month=1 cells=42 first=26:0:2026:false:5 index-of-1st=6 last=8:2:2026:false:10
+it_IT monthgrid month=5 cells=42 first=25:4:2026:false:22 index-of-1st=7 last=5:6:2026:false:27
+it_IT monthgrid month=8 cells=42 first=31:7:2026:false:36 index-of-1st=1 last=11:9:2026:false:41
+it_IT monthgrid month=3 cells=42 first=30:2:2026:false:14 index-of-1st=2 last=10:4:2026:false:19
+it_IT monthgrid month=0 cells=42 first=29:11:2025:false:1 index-of-1st=3 last=8:1:2026:false:6
+it_IT monthgrid month=4 cells=42 first=27:3:2026:false:18 index-of-1st=4 last=7:5:2026:false:23
+it_IT monthgrid month=7 cells=42 first=27:6:2026:false:31 index-of-1st=5 last=6:8:2026:false:36

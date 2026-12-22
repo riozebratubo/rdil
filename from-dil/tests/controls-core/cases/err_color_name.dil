@@ -1,0 +1,7 @@
+// expect: is not a colour
+// A name dilc does not know is an error, not a colour that is black.
+Swatch : Rectangle {
+    color: "steelbleu"
+    width: 40
+    height: 20
+}

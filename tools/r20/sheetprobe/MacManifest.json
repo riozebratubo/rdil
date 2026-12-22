@@ -1,0 +1,7 @@
+{
+  "name": "Sheet probe",
+  "id": "org.dil.sheetprobe",
+  "description": "Sheet probe",
+  "min_size": [320, 200],
+  "default_size": [720, 330]
+}

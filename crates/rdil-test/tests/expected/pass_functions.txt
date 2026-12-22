@@ -1,0 +1,19 @@
+Checks/verify_forms
+Checks/compare_forms
+Checks/skip_after_passing_checks
+Checks/expect_fail_then_xfail
+Rows/doubles
+Rows/string_tags
+Rows/expect_fail_in_one_row_only
+Counted/init_ran
+Counted/fresh_fixture_each_test
+Hooks/init_before_each
+Show/values
+Show/fuzzy_equal
+Spy/records_and_disconnects
+Loop/wait_until_a_thread
+Loop/wait_until_times_out
+Log/expect_log_swallows_the_line
+Log/from_another_thread
+StrictLog/expected_warning_does_not_fail
+Bench/adds  (benchmark)

@@ -1,0 +1,5 @@
+// expect: 'Theme.primary' is computed from other global properties, so it cannot be assigned
+Screen : VerticalLayout {
+    id: root
+    Rectangle { height: 40; onClicked: { Theme.primary = "#ffffff" } }
+}

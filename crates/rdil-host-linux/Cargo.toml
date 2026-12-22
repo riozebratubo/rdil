@@ -1,0 +1,33 @@
+[package]
+name = "rdil-host-linux"
+description = "rdil's Linux host (DIL's dil_app_linux.cpp and dil/support/linux): Wayland and X11, EGL (or Vulkan), input, the input method, the portals"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+[features]
+default = ["vulkan"]
+# the Vulkan renderer too (--renderer vulkan, DIL_RENDERER=vulkan), as DIL's Linux apps
+# have; OpenGL is the default
+vulkan = ["rdil-render/vulkan"]
+# TASKBAR_PROGRESS: the bar on the app's icon in the dock (com.canonical.Unity.LauncherEntry)
+taskbar_progress = []
+# CAMERA: a picture from the first camera through V4L2, as a JPEG (or what the path says)
+camera = []
+
+[dependencies]
+rdil-core = { path = "../rdil-core" }
+rdil-text = { path = "../rdil-text" }
+rdil-image = { path = "../rdil-image" }
+rdil-sys = { path = "../rdil-sys" }
+rdil-dbus = { path = "../rdil-dbus" }
+rdil-render = { path = "../rdil-render", features = ["gl"] }
+rdil-ui = { path = "../rdil-ui" }
+
+[lints]
+workspace = true

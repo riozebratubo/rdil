@@ -1,0 +1,789 @@
+// rdbg -- the debugger for rdil apps (R15, DECISIONS.md D75): DIL's dil/debugger/dildbg.dil,
+// forked and compiled by rdilc.
+//
+// The screen is this file; the work is Rust (src/engine.rs): the engine runs cargo and
+// rdil-dap (which runs lldb-dap and speaks .dil lines), follows the session, and
+// publishes what there is to see in the Dbg global below, which every panel binds to. A
+// button calls one of Dbg's functions, which calls the engine. Nothing here talks to a
+// debugger.
+//
+// The layout (D6, the user's pick): toolbar on top; the project's files on the
+// left; the code in the middle; Variables, Watch and Breakpoints on the right;
+// Call stack, Threads, Console and App output in tabs at the bottom.
+
+// One file or folder of the project (the Files tree).
+struct FileNode {
+    name: string
+    path: string
+    isDir: bool
+    children: list<FileNode>
+}
+
+// One frame of the call stack, named in DIL's terms where the .dilmap knows it.
+struct FrameRow {
+    name: string
+    location: string
+    path: string
+    line: int
+    dil: bool
+    current: bool
+}
+
+struct ThreadRow {
+    id: int
+    name: string
+    current: bool
+}
+
+// A variable, a scope or a child of one. `key` is its path from the scope
+// down, which the tree keeps open by; `ref` > 0 has children to fetch.
+struct VarNode {
+    name: string
+    value: string
+    type: string
+    key: string
+    ref: int
+    children: list<VarNode>
+}
+
+struct WatchRow {
+    expr: string
+    value: string
+    failed: bool
+}
+
+struct BreakRow {
+    path: string
+    file: string
+    line: int
+    verified: bool
+    text: string
+}
+
+// One line of the console or of the app's output.
+struct LogLine {
+    text: string
+    kind: int        // 0 output, 1 error, 2 echo of what was typed, 3 DILdbg's own note
+}
+
+// One item of the running app, as its live inspector sees it.
+struct InspNode {
+    label: string
+    node: string
+    visible: bool
+    children: list<InspNode>
+}
+
+// One of its properties.
+struct InspProp {
+    name: string
+    type: string
+    value: string
+    editable: bool
+    from: string
+}
+
+// What the engine publishes. Every property is set from Rust (`Dbg::set_<name>(cx, v)`);
+// the functions call the engine.
+global Dbg {
+    // 0 idle, 1 building, 2 starting, 3 running, 4 stopped, 5 ended
+    readonly property int    state: 0
+    readonly property string status: "Open a project to begin."
+    readonly property string lldb: ""            // the lldb-dap in use, "" when none was found
+
+    readonly property string project: ""
+    readonly property string projectName: ""
+    readonly property list<string> recent: []
+    readonly property list<FileNode> files: []
+
+    readonly property string filePath: ""
+    readonly property string fileName: ""
+    readonly property list<CodeLine> lines: []
+    readonly property list<int> markers: []
+    readonly property list<int> hollow: []
+    readonly property int    currentLine: 0      // where the program is, in the open file
+    readonly property int    selectedLine: 0     // where the selected frame is, when not the top
+    readonly property int    revealSerial: 0     // bumped to scroll the code to revealLine
+    readonly property int    revealLine: 0
+    readonly property int    stopSerial: 0       // bumped on every stop: the Locals open
+
+    readonly property list<FrameRow>  frames: []
+    readonly property int             frameIndex: -1
+    readonly property list<ThreadRow> threads: []
+    readonly property list<VarNode>   variables: []
+    readonly property list<WatchRow>  watches: []
+    readonly property list<BreakRow>  breakpoints: []
+    readonly property list<LogLine>   console: []
+    readonly property list<LogLine>   output: []
+    readonly property int             consoleSerial: 0
+    readonly property int             outputSerial: 0
+
+    readonly property int    platform: 0         // 0 this computer, 1 Android
+    readonly property string hostName: "Windows" // this computer: Windows, Linux or macOS
+    readonly property list<string> devices: []   // adb serials, with their model
+    readonly property int    deviceIndex: 0
+    readonly property bool   skipBuild: false
+    readonly property bool   justMyCode: true
+
+    // The live inspector and hot reload.
+    readonly property bool            inspConnected: false
+    readonly property list<InspNode>  inspTree: []
+    readonly property list<InspProp>  inspProps: []
+    readonly property string          inspSelected: ""
+    readonly property string          inspCounts: ""
+    readonly property bool            inspPicking: false
+    readonly property bool            hotReload: false
+
+    function openProject(path: string) native { crate::engine::open_project(cx, path); }
+    function openFile(path: string) native { crate::engine::open_file(cx, path, 0); }
+    function toggleBreakpoint(line: int) native { crate::engine::toggle_breakpoint(cx, line); }
+    function removeBreakpoint(index: int) native { crate::engine::remove_breakpoint(cx, index); }
+    function showBreakpoint(index: int) native { crate::engine::show_breakpoint(cx, index); }
+    function clearBreakpoints() native { crate::engine::clear_breakpoints(cx); }
+    function breakOnChange(what: string) native { crate::engine::break_on_change(cx, what); }
+
+    function setPlatform(p: int) native { crate::engine::set_platform(cx, p); }
+    function setDevice(i: int) native { crate::engine::set_device(cx, i); }
+    function refreshDevices() native { crate::engine::refresh_devices(cx); }
+    function setSkipBuild(on: bool) native { crate::engine::set_skip_build(cx, on); }
+    function setJustMyCode(on: bool) native { crate::engine::set_just_my_code(cx, on); }
+
+    function run() native { crate::engine::run(cx); }
+    function attach() native { crate::engine::attach(cx); }
+    function resume() native { crate::engine::resume(cx); }
+    function pause() native { crate::engine::pause(cx); }
+    function stepOver() native { crate::engine::step_over(cx); }
+    function stepIn() native { crate::engine::step_in(cx); }
+    function stepOut() native { crate::engine::step_out(cx); }
+    function stop() native { crate::engine::stop(cx); }
+    function restart() native { crate::engine::restart(cx); }
+
+    function selectFrame(index: int) native { crate::engine::select_frame(cx, index); }
+    function selectThread(id: int) native { crate::engine::select_thread(cx, id); }
+    function expandVariable(key: string) native { crate::engine::expand_variable(cx, key); }
+    function addWatch(expr: string) native { crate::engine::add_watch(cx, expr); }
+    function removeWatch(index: int) native { crate::engine::remove_watch(cx, index); }
+    function evaluate(expr: string) native { crate::engine::evaluate(cx, expr); }
+    function openInEditor() native { crate::engine::open_in_editor(cx); }
+    function clearOutput() native { crate::engine::clear_output(cx); }
+
+    function inspectRefresh() native { crate::engine::inspect_refresh(cx); }
+    function inspectSelect(node: string) native { crate::engine::inspect_select(cx, node); }
+    function inspectSet(name: string, value: string) native { crate::engine::inspect_set(cx, name, value); }
+    function inspectPick(on: bool) native { crate::engine::inspect_pick(cx, on); }
+    function inspectCounts() native { crate::engine::inspect_counts(cx); }
+    function setHotReload(on: bool) native { crate::engine::set_hot_reload(cx, on); }
+    function reloadNow() native { crate::engine::reload_now(cx); }
+}
+
+// A toolbar button with a tooltip.
+DbgButton : ToolButton {
+    id: btn
+    property string tip: ""
+    width: content
+    ToolTip.visible: hovered && btn.tip != ""
+    ToolTip.text: btn.tip
+}
+
+// A panel's title strip.
+PanelTitle : Rectangle {
+    id: title
+    property string text: ""
+    width: fill
+    height: 26
+    color: Theme.alternateBase
+    Label {
+        x: 8
+        anchors.verticalCenter: parent.verticalCenter
+        text: title.text
+        font.pixelSize: Theme.smallFontSize
+        font.bold: true
+        color: Theme.placeholderText
+    }
+}
+
+// One row of a log: the console's or the app's output.
+LogRow : Text {
+    id: row
+    property int kind: 0
+    property string line: ""
+    text: row.line
+    width: fill
+    wrapMode: Text.WrapAnywhere
+    font.family: "monospace"
+    font.pixelSize: Theme.smallFontSize
+    color: kind == 1 ? Theme.error : kind == 2 ? Theme.accent : kind == 3 ? Theme.placeholderText : Theme.text
+}
+
+Rdbg : Item {
+    id: app
+
+    // The trees follow properties of this component (a TreeView's rule).
+    property list<FileNode> files: Dbg.files
+    property list<VarNode>  variables: Dbg.variables
+    property list<InspNode> inspTree: Dbg.inspTree
+
+    property int bottomTab: 0
+    property string watchDraft: ""
+    property string consoleDraft: ""
+    property string changeDraft: ""
+
+    function openLocals() { varTree.expand(0) }
+
+    // A tree's one column is as wide as the tree: a table's column otherwise
+    // keeps the width of the first cells it showed.
+    function fileColumnWidth(column: int) -> real { return fileTree.width }
+    function varColumnWidth(column: int) -> real { return varTree.width }
+    function inspColumnWidth(column: int) -> real { return inspTreeView.width }
+
+    // The engine starts once the window is up (restores the last project).
+    Component.onCompleted: native { crate::engine::start(self.cx()); }
+
+    Shortcut { sequence: "F5"; onActivated: { if Dbg.state == 4 { Dbg.resume() } else if Dbg.state == 0 || Dbg.state == 5 { Dbg.run() } } }
+    Shortcut { sequence: "Shift+F5"; onActivated: Dbg.stop() }
+    Shortcut { sequence: "Ctrl+Shift+F5"; onActivated: Dbg.restart() }
+    Shortcut { sequence: "F6"; onActivated: Dbg.pause() }
+    Shortcut { sequence: "F9"; onActivated: { if Dbg.currentLine > 0 { Dbg.toggleBreakpoint(Dbg.currentLine) } } }
+    Shortcut { sequence: "F10"; onActivated: Dbg.stepOver() }
+    Shortcut { sequence: "F11"; onActivated: Dbg.stepIn() }
+    Shortcut { sequence: "Shift+F11"; onActivated: Dbg.stepOut() }
+    Shortcut { sequence: "Ctrl+O"; onActivated: projectDialog.open() }
+    Shortcut { sequence: "Ctrl+R"; onActivated: Dbg.reloadNow() }
+
+    // the project: a folder with a Cargo.toml whose build.rs calls rdilc's build
+    FolderDialog {
+        id: projectDialog
+        title: dTr("Open an rdil project")
+        onAccepted: Dbg.openProject(projectDialog.selectedFolder)
+    }
+
+    ApplicationWindow {
+        anchors.fill: parent
+
+        header: ToolBar {
+            DbgButton { text: dTr("Open…"); tip: dTr("Open a project folder (Ctrl+O)"); onClicked: projectDialog.open() }
+            ComboBox {
+                width: 180
+                model: Dbg.recent
+                displayText: Dbg.projectName == "" ? dTr("No project") : Dbg.projectName
+                onActivated: Dbg.openProject(Dbg.recent[index])
+            }
+            ComboBox {
+                width: 120
+                model: [Dbg.hostName, "Android"]
+                currentIndex: Dbg.platform
+                onActivated: Dbg.setPlatform(index)
+            }
+            ComboBox {
+                visible: Dbg.platform == 1
+                width: 240
+                model: Dbg.devices
+                currentIndex: Dbg.deviceIndex
+                displayText: Dbg.devices.length == 0 ? dTr("No device") : Dbg.devices[Dbg.deviceIndex]
+                onActivated: Dbg.setDevice(index)
+                onPressedChanged: { if pressed { Dbg.refreshDevices() } }
+            }
+            CheckBox {
+                width: content
+                text: dTr("Skip build")
+                checked: Dbg.skipBuild
+                onToggled: Dbg.setSkipBuild(checked)
+            }
+            Rectangle { width: 1; height: 24; color: Theme.mid }
+            DbgButton { text: dTr("Run"); tip: dTr("Build and run under the debugger (F5)"); enabled: Dbg.project != "" && (Dbg.state == 0 || Dbg.state == 5); onClicked: Dbg.run() }
+            DbgButton { text: dTr("Attach"); tip: dTr("Attach to the app already running"); enabled: Dbg.project != "" && (Dbg.state == 0 || Dbg.state == 5); onClicked: Dbg.attach() }
+            Rectangle { width: 1; height: 24; color: Theme.mid }
+            DbgButton { text: dTr("Continue"); tip: dTr("Continue (F5)"); enabled: Dbg.state == 4; onClicked: Dbg.resume() }
+            DbgButton { text: dTr("Pause"); tip: dTr("Pause (F6)"); enabled: Dbg.state == 3; onClicked: Dbg.pause() }
+            DbgButton { text: dTr("Over"); tip: dTr("Step over (F10)"); enabled: Dbg.state == 4; onClicked: Dbg.stepOver() }
+            DbgButton { text: dTr("In"); tip: dTr("Step in (F11)"); enabled: Dbg.state == 4; onClicked: Dbg.stepIn() }
+            DbgButton { text: dTr("Out"); tip: dTr("Step out (Shift+F11)"); enabled: Dbg.state == 4; onClicked: Dbg.stepOut() }
+            Rectangle { width: 1; height: 24; color: Theme.mid }
+            DbgButton { text: dTr("Stop"); tip: dTr("Stop (Shift+F5)"); enabled: Dbg.state >= 1 && Dbg.state <= 4; onClicked: Dbg.stop() }
+            DbgButton { text: dTr("Restart"); tip: dTr("Restart without building (Ctrl+Shift+F5)"); enabled: Dbg.state >= 2 && Dbg.state <= 4; onClicked: Dbg.restart() }
+            Rectangle { width: 1; height: 24; color: Theme.mid }
+            DbgButton { text: dTr("Zed"); tip: dTr("Open this file in Zed at this line"); enabled: Dbg.filePath != ""; onClicked: Dbg.openInEditor() }
+            Rectangle { width: 1; height: 24; color: Theme.mid }
+            DbgButton { text: dTr("Reload"); tip: dTr("Keep the app's state, build, start it again and give the state back (Ctrl+R)"); enabled: Dbg.state == 3 || Dbg.state == 4; onClicked: Dbg.reloadNow() }
+            CheckBox {
+                width: content
+                text: dTr("Reload on save")
+                checked: Dbg.hotReload
+                onToggled: Dbg.setHotReload(checked)
+            }
+            Item { width: fill }
+            CheckBox {
+                width: content
+                text: dTr("Just my code")
+                checked: Dbg.justMyCode
+                onToggled: Dbg.setJustMyCode(checked)
+            }
+        }
+
+        footer: Rectangle {
+            height: 24
+            color: Theme.alternateBase
+            Label {
+                x: 8
+                anchors.verticalCenter: parent.verticalCenter
+                width: parent.width - 16
+                elide: Text.ElideRight
+                text: Dbg.status
+                font.pixelSize: Theme.smallFontSize
+                color: Dbg.state == 4 ? Theme.accent : Theme.text
+            }
+        }
+
+        SplitView {
+            anchors.fill: parent
+            orientation: Dil.Vertical
+
+            SplitView {
+                minHeight: 160
+                orientation: Dil.Horizontal
+
+                // ---- files -------------------------------------------------------
+                Pane {
+                    implicitWidth: 220
+                    minWidth: 120
+                    padding: 0
+                    VerticalLayout {
+                        anchors.fill: parent
+                        PanelTitle { text: Dbg.projectName == "" ? dTr("FILES") : Dbg.projectName.toUpperCase() }
+                        TreeView {
+                            id: fileTree
+                            width: fill
+                            stretch: 1
+                            clip: true
+                            model: app.files
+                            columns: ["name"]
+                            columnWidthProvider: fileColumnWidth
+                            expandKey: "path"
+                            delegate: Rectangle {
+                                implicitHeight: 24
+                                implicitWidth: fileTree.width
+                                color: model.path == Dbg.filePath ? Dil.alpha(Theme.highlight, 0.25) : "transparent"
+                                Text {
+                                    x: 6 + depth * 14
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: (model.isDir ? (expanded ? "▾ " : "▸ ") : "  ") + display
+                                    color: Theme.text
+                                    font.pixelSize: Theme.smallFontSize
+                                }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    onClicked: { if model.isDir { fileTree.toggleExpanded(row) } else { Dbg.openFile(model.path) } }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // ---- code --------------------------------------------------------
+                Pane {
+                    minWidth: 240
+                    padding: 0
+                    VerticalLayout {
+                        anchors.fill: parent
+                        PanelTitle { text: Dbg.fileName == "" ? dTr("NO FILE") : Dbg.fileName }
+                        CodeView {
+                            id: code
+                            width: fill
+                            stretch: 1
+                            lines: Dbg.lines
+                            markers: Dbg.markers
+                            hollowMarkers: Dbg.hollow
+                            currentLine: Dbg.currentLine
+                            selectedLine: Dbg.selectedLine
+                            onGutterClicked: Dbg.toggleBreakpoint(line)
+                            onLineDoubleClicked: Dbg.toggleBreakpoint(line)
+                        }
+                    }
+                    Connections {
+                        target: Dbg
+                        function onRevealSerialChanged() { code.revealLine(Dbg.revealLine) }
+                    }
+                }
+
+                // ---- variables, watch, breakpoints -------------------------------
+                SplitView {
+                    implicitWidth: 320
+                    minWidth: 180
+                    orientation: Dil.Vertical
+
+                    Pane {
+                        minHeight: 80
+                        padding: 0
+                        VerticalLayout {
+                            anchors.fill: parent
+                            PanelTitle { text: dTr("VARIABLES") }
+                            Connections {
+                                target: Dbg
+                                // After the tree has taken the new rows (Dil.callLater), not in
+                                // the frame they were handed over.
+                                function onStopSerialChanged() { Dil.callLater(openLocals) }
+                            }
+                            TreeView {
+                                id: varTree
+                                width: fill
+                                stretch: 1
+                                clip: true
+                                model: app.variables
+                                columns: ["name"]
+                                columnWidthProvider: varColumnWidth
+                                expandKey: "key"
+                                delegate: Item {
+                                    implicitHeight: 22
+                                    implicitWidth: varTree.width
+                                    Text {
+                                        x: 4 + depth * 14
+                                        width: parent.width - x - 4
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        elide: Text.ElideRight
+                                        text: (model.ref > 0 ? (expanded ? "▾ " : "▸ ") : "  ") + display +
+                                              (model.value == "" ? "" : "  =  " + model.value)
+                                        font.family: "monospace"
+                                        font.pixelSize: Theme.smallFontSize
+                                        color: depth == 0 ? Theme.placeholderText : Theme.text
+                                    }
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        onClicked: {
+                                            if model.ref > 0 {
+                                                if !expanded { Dbg.expandVariable(model.key) }
+                                                varTree.toggleExpanded(row)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Pane {
+                        minHeight: 60
+                        padding: 0
+                        VerticalLayout {
+                            anchors.fill: parent
+                            PanelTitle { text: dTr("WATCH") }
+                            ListView {
+                                width: fill
+                                stretch: 1
+                                clip: true
+                                model: Dbg.watches
+                                delegate: Item {
+                                    height: 22
+                                    width: ListView.view.width
+                                    Text {
+                                        x: 8
+                                        width: parent.width - 36
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        elide: Text.ElideRight
+                                        text: model.expr + "  =  " + model.value
+                                        font.family: "monospace"
+                                        font.pixelSize: Theme.smallFontSize
+                                        color: model.failed ? Theme.placeholderText : Theme.text
+                                    }
+                                    ToolButton {
+                                        anchors.right: parent.right
+                                        width: 28
+                                        height: 22
+                                        text: "×"
+                                        onClicked: Dbg.removeWatch(index)
+                                    }
+                                }
+                            }
+                            TextField {
+                                width: fill
+                                placeholderText: dTr("Add an expression to watch")
+                                text: app.watchDraft
+                                onTextChanged: { app.watchDraft = text }
+                                onAccepted: {
+                                    if app.watchDraft.trim() != "" { Dbg.addWatch(app.watchDraft.trim()) }
+                                    app.watchDraft = ""
+                                }
+                            }
+                        }
+                    }
+
+                    Pane {
+                        minHeight: 60
+                        padding: 0
+                        VerticalLayout {
+                            anchors.fill: parent
+                            PanelTitle { text: dTr("BREAKPOINTS") }
+                            ListView {
+                                width: fill
+                                stretch: 1
+                                clip: true
+                                model: Dbg.breakpoints
+                                delegate: Item {
+                                    height: 22
+                                    width: ListView.view.width
+                                    Rectangle {
+                                        x: 8
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        width: 10
+                                        height: 10
+                                        radius: 5
+                                        color: model.verified ? Theme.error : "transparent"
+                                        border.width: 2
+                                        border.color: Theme.error
+                                    }
+                                    Text {
+                                        x: 26
+                                        width: parent.width - 60
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        elide: Text.ElideRight
+                                        text: model.file + ":" + model.line + "  " + model.text
+                                        font.pixelSize: Theme.smallFontSize
+                                        color: Theme.text
+                                    }
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        anchors.rightMargin: 30
+                                        onClicked: Dbg.showBreakpoint(index)
+                                    }
+                                    ToolButton {
+                                        anchors.right: parent.right
+                                        width: 28
+                                        height: 22
+                                        text: "×"
+                                        onClicked: Dbg.removeBreakpoint(index)
+                                    }
+                                }
+                            }
+                            TextField {
+                                width: fill
+                                placeholderText: dTr("Break when a property changes: Component.property")
+                                text: app.changeDraft
+                                onTextChanged: { app.changeDraft = text }
+                                onAccepted: {
+                                    if app.changeDraft.trim() != "" { Dbg.breakOnChange(app.changeDraft.trim()) }
+                                    app.changeDraft = ""
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // ---- call stack, threads, console, output -----------------------------
+            Pane {
+                implicitHeight: 220
+                minHeight: 80
+                padding: 0
+                VerticalLayout {
+                    anchors.fill: parent
+                    TabBar {
+                        width: fill
+                        currentIndex: app.bottomTab
+                        onCurrentIndexChanged: { app.bottomTab = currentIndex }
+                        TabButton { text: dTr("Call stack") }
+                        TabButton { text: dTr("Threads") }
+                        TabButton { text: dTr("Console") }
+                        TabButton { text: dTr("App output") }
+                        TabButton { text: dTr("Inspector") }
+                    }
+                    StackLayout {
+                        width: fill
+                        stretch: 1
+                        currentIndex: app.bottomTab
+
+                        ListView {
+                            clip: true
+                            model: Dbg.frames
+                            delegate: Rectangle {
+                                height: 22
+                                width: ListView.view.width
+                                color: index == Dbg.frameIndex ? Dil.alpha(Theme.highlight, 0.25) : "transparent"
+                                Text {
+                                    x: 8
+                                    width: parent.width * 0.55
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    elide: Text.ElideRight
+                                    text: (model.current ? "▶ " : "   ") + model.name
+                                    font.pixelSize: Theme.smallFontSize
+                                    color: model.dil || index == Dbg.frameIndex ? Theme.text : Theme.placeholderText
+                                }
+                                Text {
+                                    x: parent.width * 0.55 + 16
+                                    width: parent.width * 0.45 - 24
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    elide: Text.ElideLeft
+                                    text: model.location
+                                    font.pixelSize: Theme.smallFontSize
+                                    color: Theme.placeholderText
+                                }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    onClicked: Dbg.selectFrame(index)
+                                }
+                            }
+                        }
+
+                        ListView {
+                            clip: true
+                            model: Dbg.threads
+                            delegate: Rectangle {
+                                height: 22
+                                width: ListView.view.width
+                                color: model.current ? Dil.alpha(Theme.highlight, 0.25) : "transparent"
+                                Text {
+                                    x: 8
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: "#" + model.id + "  " + model.name
+                                    font.pixelSize: Theme.smallFontSize
+                                    color: Theme.text
+                                }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    onClicked: Dbg.selectThread(model.id)
+                                }
+                            }
+                        }
+
+                        VerticalLayout {
+                            ListView {
+                                id: consoleView
+                                width: fill
+                                stretch: 1
+                                clip: true
+                                model: Dbg.console
+                                delegate: LogRow { width: ListView.view.width; line: model.text; kind: model.kind }
+                            }
+                            TextField {
+                                width: fill
+                                placeholderText: dTr("Evaluate an expression, or an lldb command after `")
+                                text: app.consoleDraft
+                                onTextChanged: { app.consoleDraft = text }
+                                onAccepted: {
+                                    if app.consoleDraft.trim() != "" { Dbg.evaluate(app.consoleDraft) }
+                                    app.consoleDraft = ""
+                                }
+                            }
+                            Connections {
+                                target: Dbg
+                                function onConsoleSerialChanged() { consoleView.positionViewAtEnd() }
+                            }
+                        }
+
+                        VerticalLayout {
+                            ListView {
+                                id: outputView
+                                width: fill
+                                stretch: 1
+                                clip: true
+                                model: Dbg.output
+                                delegate: LogRow { width: ListView.view.width; line: model.text; kind: model.kind }
+                            }
+                            Connections {
+                                target: Dbg
+                                function onOutputSerialChanged() { outputView.positionViewAtEnd() }
+                            }
+                        }
+
+                        // ---- the live inspector --------------------------
+                        VerticalLayout {
+                            ToolBar {
+                                width: fill
+                                DbgButton { text: dTr("Refresh"); tip: dTr("Read the element tree again"); enabled: Dbg.inspConnected; onClicked: Dbg.inspectRefresh() }
+                                DbgButton {
+                                    text: Dbg.inspPicking ? dTr("Picking…") : dTr("Pick")
+                                    tip: dTr("Tap an element in the app to select it")
+                                    enabled: Dbg.inspConnected
+                                    onClicked: Dbg.inspectPick(!Dbg.inspPicking)
+                                }
+                                DbgButton { text: dTr("Counts"); tip: dTr("What the last frame measured, laid out and drew"); enabled: Dbg.inspConnected; onClicked: Dbg.inspectCounts() }
+                                Item { width: fill }
+                                Label {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: Dbg.inspConnected ? dTr("connected") : dTr("not in rdil yet: the app has no inspect server")
+                                    font.pixelSize: Theme.smallFontSize
+                                    color: Theme.placeholderText
+                                }
+                            }
+                            SplitView {
+                                width: fill
+                                stretch: 1
+                                orientation: Dil.Horizontal
+                                TreeView {
+                                    id: inspTreeView
+                                    implicitWidth: 360
+                                    minWidth: 160
+                                    clip: true
+                                    model: app.inspTree
+                                    columns: ["label"]
+                                    columnWidthProvider: inspColumnWidth
+                                    expandKey: "node"
+                                    delegate: Rectangle {
+                                        implicitHeight: 22
+                                        implicitWidth: inspTreeView.width
+                                        color: model.node == Dbg.inspSelected ? Dil.alpha(Theme.highlight, 0.25) : "transparent"
+                                        Text {
+                                            x: 4 + depth * 14
+                                            width: parent.width - x - 4
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            elide: Text.ElideRight
+                                            text: (hasChildren ? (expanded ? "▾ " : "▸ ") : "  ") + display
+                                            font.pixelSize: Theme.smallFontSize
+                                            color: model.visible ? Theme.text : Theme.placeholderText
+                                        }
+                                        MouseArea {
+                                            anchors.fill: parent
+                                            onClicked: {
+                                                Dbg.inspectSelect(model.node)
+                                                if hasChildren { inspTreeView.toggleExpanded(row) }
+                                            }
+                                        }
+                                    }
+                                }
+                                VerticalLayout {
+                                    minWidth: 200
+                                    ListView {
+                                        width: fill
+                                        stretch: 1
+                                        clip: true
+                                        model: Dbg.inspProps
+                                        delegate: Item {
+                                            id: propRow
+                                            height: 24
+                                            width: ListView.view.width
+                                            Text {
+                                                x: 8
+                                                width: parent.width * 0.35 - 8
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                elide: Text.ElideRight
+                                                text: model.name + "  " + model.type
+                                                font.pixelSize: Theme.smallFontSize
+                                                color: model.editable ? Theme.text : Theme.placeholderText
+                                            }
+                                            TextField {
+                                                x: parent.width * 0.35
+                                                width: parent.width * 0.65 - 8
+                                                height: 22
+                                                readOnly: !model.editable
+                                                text: model.value
+                                                font.family: "monospace"
+                                                font.pixelSize: Theme.smallFontSize
+                                                onAccepted: Dbg.inspectSet(model.name, text)
+                                            }
+                                        }
+                                    }
+                                    Text {
+                                        width: fill
+                                        wrapMode: Text.WrapAnywhere
+                                        text: Dbg.inspCounts
+                                        font.family: "monospace"
+                                        font.pixelSize: Theme.smallFontSize
+                                        color: Theme.placeholderText
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

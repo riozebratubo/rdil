@@ -1,0 +1,15 @@
+// aim: a native object in a repeated block
+native object Tally class "Counter" header "c.h" {
+    property int count read count write set_count
+    signal bumped(int now)
+    function bump(by: int)
+}
+Screen : VerticalLayout {
+    id: root
+    for i in 0..2 {
+        VerticalLayout {
+            Tally { id: t }
+            Text { text: "{t.count}" }
+        }
+    }
+}

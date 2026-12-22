@@ -1,0 +1,113 @@
+// Controls review PASS 8 (2026-10-07): the pass-8 fixes, pinned down on one
+// screen driven by controls_1007c_dtest.cpp. Each check states the expected
+// behaviour; after the fixes this is the regression suite.
+//
+//   tnum    Tumbler { model: 24 }: the number model, the rows "0".."23".
+//   tw      a Tumbler whose model empties and refills: the index walks with
+//           the values (emptied -1, refilled 0).
+//   db/dcb  click() on a disabled control does nothing.
+//   rc/swr  released() and doubleClicked() on CheckBox and Switch (the
+//           AbstractButton signals).
+//   dhb     DelayButton: pressAndHold is heard, and the held press is then
+//           no click -- nothing toggles (the wasHeld).
+//   sb      SpinBox up.pressed follows the + button.
+//   ida/idb ItemDelegate autoExclusive: one of the pair at a time, and the
+//           checked one stays on (the nextCheckState).
+//   rsi     RangeSlider left to itself is its implicit length (the 200),
+//           not the width of whatever holds it.
+//   tt      ToolTip.show("") says nothing; DIL's own show() with no
+//           words at all keeps the ones it has.
+
+ControlsProbe1007c : Item {
+    id: root
+
+    // ---- Tumbler, the number model ----------------------------------------
+    Tumbler { id: tnum; x: 10; y: 10; width: 60; model: 24 }
+    readonly property int    tnumCount: tnum.count
+    readonly property string tnumText: tnum.currentText
+
+    // ---- Tumbler, the index walks with the values ---------------------------
+    property list<string> twModel: ["a", "b", "c", "d", "e", "f"]
+    Tumbler { id: tw; x: 90; y: 10; width: 60; model: root.twModel }
+    readonly property int twIdx: tw.currentIndex
+    function twTo4()    { tw.currentIndex = 4 }
+    function twEmpty()  { root.twModel = [] }
+    function twRefill() { root.twModel = ["x", "y", "z"] }
+
+    // ---- click() on a disabled control --------------------------------------
+    property int dbClicks: 0
+    Button   { id: db;  x: 170; y: 10; text: "Off"; enabled: false; onClicked: { root.dbClicks = root.dbClicks + 1 } }
+    CheckBox { id: dcb; x: 170; y: 70; text: "Off"; enabled: false }
+    function dbClick()  { db.click() }
+    function dcbClick() { dcb.click() }
+    readonly property bool dcbOn: dcb.checked
+
+    // ---- released() and doubleClicked() -------------------------------------
+    property int relN: 0
+    property int dblN: 0
+    CheckBox {
+        id: rc
+        x: 170
+        y: 130
+        text: "R"
+        onReleased: { root.relN = root.relN + 1 }
+        onDoubleClicked: { root.dblN = root.dblN + 1 }
+    }
+    property int swRel: 0
+    Switch {
+        id: swr
+        x: 170
+        y: 190
+        onReleased: { root.swRel = root.swRel + 1 }
+    }
+
+    // ---- DelayButton: pressAndHold heard, the hold is no click --------------
+    property int dhbHolds: 0
+    property int dhbActs: 0
+    property int dhbClicks: 0
+    DelayButton {
+        id: dhb
+        x: 10
+        y: 300
+        width: 140
+        text: "Hold"
+        delay: 200
+        onPressAndHold: { root.dhbHolds = root.dhbHolds + 1 }
+        onActivated: { root.dhbActs = root.dhbActs + 1 }
+        onClicked: { root.dhbClicks = root.dhbClicks + 1 }
+    }
+    readonly property bool dhbOn: dhb.checked
+
+    // ---- SpinBox up.pressed --------------------------------------------------
+    SpinBox { id: sb; x: 10; y: 380; from: 0; to: 10 }
+    readonly property bool sbUpP: sb.up.pressed
+
+    // ---- ItemDelegate autoExclusive ------------------------------------------
+    VerticalLayout {
+        x: 10
+        y: 460
+        width: 200
+        ItemDelegate { id: ida; text: "A"; checkable: true; autoExclusive: true; checked: true }
+        ItemDelegate { id: idb; text: "B"; checkable: true; autoExclusive: true }
+    }
+    readonly property bool idaOn: ida.checked
+    readonly property bool idbOn: idb.checked
+
+    // ---- RangeSlider sizes itself --------------------------------------------
+    Item {
+        x: 220
+        y: 300
+        width: 150
+        height: 60
+        RangeSlider { id: rsi; from: 0; to: 1 }
+    }
+    readonly property real rsiW: rsi.width
+    readonly property real sliderLen: Theme.sliderLength
+
+    // ---- ToolTip.show("") -----------------------------------------------------
+    ToolTip { id: tt }
+    function ttShow()  { tt.show("words", 0) }
+    function ttBare()  { tt.show() }
+    function ttClear() { tt.show("", 0) }
+    readonly property string ttText: tt.text
+}

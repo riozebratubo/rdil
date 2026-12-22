@@ -1,0 +1,36 @@
+// A DatePicker inline (paged, its years page, the keyboard on its grid, typed in its
+// input mode), a DatePickerDialog in range mode, and a MessageDialog with buttons.
+Screen : VerticalLayout {
+    id: root
+    property int go: 0
+    property int said: 0
+    spacing: 4
+
+    onGoChanged: {
+        if go == 1 { pick.open() }
+        if go == 2 { note.open() }
+        if go == 3 { when.inputMode = "keyboard" }
+        if go == 4 { when.inputMode = "calendar" }
+        if go == 5 { when.selectedDate = Date.ymd(2026, 2, 14) }
+    }
+
+    DatePicker {
+        id: when
+        width: fill
+        maximumDate: Date.ymd(2026, 11, 31)
+        onEdited: { root.said += 1 }
+    }
+    Label { text: "{when.selectedDate.toISOString()} {when.valid} {root.said}" }
+    DatePickerDialog {
+        id: pick
+        range: true
+        onAccepted: { root.said += 100 }
+    }
+    MessageDialog {
+        id: note
+        title: "Saved"
+        text: "The file was saved."
+        buttons: MessageDialog.Ok | MessageDialog.Cancel
+        onAccepted: { root.said += 10 }
+    }
+}

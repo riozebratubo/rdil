@@ -1,0 +1,143 @@
+// Step 2 of docs/ACCESSIBILITY.md -- roles, names and states.
+//
+// The same player as step 1, with Accessible.* on everything a person acts on
+// or reads. Nothing else has changed: same sizes, same colours. A screen
+// reader can now say "Play, button", "Favourite, check box, not checked",
+// "Volume, slider, 60 percent".
+
+Step2Named : Item {
+    id: root
+
+    property bool  playing:   false
+    property bool  favourite: false
+    property real  volume:    0.6
+    property int   track:     0
+
+    property list<string> titles:  ["Blue in Green", "So What", "Flamenco Sketches"]
+    property list<string> artists: ["Miles Davis", "Miles Davis", "Miles Davis"]
+
+    width: fill
+    height: fill
+
+    Rectangle {
+        anchors.fill: parent
+        color: "#ffffff"
+    }
+
+    Column {
+        width: fill
+        padding: 16
+        spacing: 12
+
+        // Decoration: a picture with nothing to say. Out of the tree, and
+        // everything inside it with it.
+        Rectangle {
+            width: 120
+            height: 120
+            radius: 8
+            color: "#5b6ee1"
+            Accessible.ignored: true
+        }
+
+        // A plain Text is not in the tree: it has to say it is text.
+        Text {
+            text: root.titles[root.track]
+            font.pixelSize: 16
+            color: "#222222"
+            Accessible.role: Accessible.Header
+            Accessible.name: text
+        }
+        Text {
+            text: root.artists[root.track]
+            font.pixelSize: 11
+            color: "#b0b0b0"
+            Accessible.role: Accessible.StaticText
+            Accessible.name: text
+        }
+
+        Row {
+            spacing: 6
+
+            Rectangle {
+                width: 28; height: 28; radius: 14
+                color: "#eeeeee"
+                Accessible.role: Accessible.Button
+                Accessible.name: dTr("Previous track")
+                Image { anchors.centerIn: parent; width: 18; height: 18; source: "icons/skip_prev.svg" }
+                MouseArea { anchors.fill: parent; onClicked: { root.track = (root.track + 2) % 3 } }
+            }
+            Rectangle {
+                width: 28; height: 28; radius: 14
+                color: "#5b6ee1"
+                // The name says what a tap will do, and changes with it.
+                Accessible.role: Accessible.Button
+                Accessible.name: root.playing ? dTr("Pause") : dTr("Play")
+                Image {
+                    anchors.centerIn: parent; width: 18; height: 18
+                    source: root.playing ? "icons/pause.svg" : "icons/play.svg"
+                    tint: "#ffffff"
+                }
+                MouseArea { anchors.fill: parent; onClicked: { root.playing = !root.playing } }
+            }
+            Rectangle {
+                width: 28; height: 28; radius: 14
+                color: "#eeeeee"
+                Accessible.role: Accessible.Button
+                Accessible.name: dTr("Next track")
+                Image { anchors.centerIn: parent; width: 18; height: 18; source: "icons/skip_next.svg" }
+                MouseArea { anchors.fill: parent; onClicked: { root.track = (root.track + 1) % 3 } }
+            }
+            Rectangle {
+                width: 28; height: 28; radius: 14
+                color: "#eeeeee"
+                // A toggle: a check box whose name stays put and whose state
+                // carries the on/off.
+                Accessible.role: Accessible.CheckBox
+                Accessible.name: dTr("Favourite")
+                Accessible.checkable: true
+                Accessible.checked: root.favourite
+                Image {
+                    anchors.centerIn: parent; width: 18; height: 18
+                    source: "icons/star.svg"
+                    tint: root.favourite ? "#e0b000" : "#c8c8c8"
+                }
+                MouseArea { anchors.fill: parent; onClicked: { root.favourite = !root.favourite } }
+            }
+        }
+
+        // A value: the role says slider, the description carries the number.
+        Rectangle {
+            id: volumeBar
+            width: 200; height: 6; radius: 3
+            color: "#e4e4e4"
+            Accessible.role: Accessible.Slider
+            Accessible.name: dTr("Volume")
+            Accessible.description: "{Math.round(root.volume * 100)}%"
+            Rectangle {
+                width: volumeBar.width * root.volume; height: volumeBar.height; radius: 3
+                color: "#5b6ee1"
+            }
+            MouseArea {
+                anchors.fill: parent
+                onPressed:         { root.volume = Math.max(0, Math.min(1, x / volumeBar.width)) }
+                onPositionChanged: { root.volume = Math.max(0, Math.min(1, x / volumeBar.width)) }
+            }
+        }
+
+        for t[i] in root.titles {
+            Rectangle {
+                width: 280; height: 36
+                color: i == root.track ? "#f0f2ff" : "#ffffff"
+                Accessible.role: Accessible.Button
+                Accessible.name: t
+                Text {
+                    x: 8; anchors.verticalCenter: parent.verticalCenter
+                    text: t
+                    font.pixelSize: 12
+                    color: "#444444"
+                }
+                MouseArea { anchors.fill: parent; onClicked: { root.track = i; root.playing = true } }
+            }
+        }
+    }
+}

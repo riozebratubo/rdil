@@ -1,0 +1,38 @@
+[package]
+name = "rdil-sql"
+description = "rdil's SQL (DIL's dil/sql): Database, Statement and Transaction over SQLite, and the runtime under a compiled .qry file (qry): outcomes, statements assembled with binds, migrations, the schema check, the registry, entities and the worker"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+build = "build.rs"
+
+[lib]
+path = "src/lib.rs"
+
+[features]
+default = ["bundled"]
+# SQLite 3.51, built in (third_party/sqlite): what an app links.
+bundled = ["rdil-sqlite/bundled"]
+# DIL's SQLITE system: on Android, the phone's own SQLite through JNI (src/system.rs and
+# java/dil/DilSql.java) and no SQLite built in (with default-features = false). Elsewhere
+# (the desktop preview) the bundled engine, as DIL's.
+system = []
+# The desktop engine is Android 9's SQLite 3.22.0 (DIL's preview of an SQLITE system app;
+# tests/qry-sqlite-system's 322 runs).
+engine322 = ["rdil-sqlite/android322"]
+
+[dependencies]
+rdil-core = { path = "../rdil-core" }
+rdil-ui = { path = "../rdil-ui" }
+rdil-sqlite = { path = "../rdil-sqlite", default-features = false }
+
+[target.'cfg(not(target_os = "android"))'.dependencies]
+rdil-sqlite = { path = "../rdil-sqlite", default-features = false, features = ["bundled"] }
+
+[target.'cfg(target_os = "android")'.dependencies]
+rdil-sys = { path = "../rdil-sys" }
+
+[lints]
+workspace = true

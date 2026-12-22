@@ -1,0 +1,102 @@
+// ButtonBackground -- how the Cupertino style draws a Button behind its label.
+//
+// Style art: it only draws. Button (dil/controls/common/button.dil) decides the
+// colours and hands them in; this part picks UIKit's treatment for the state:
+//
+// - a filled button (an opaque colour: the tint, `highlighted`): the colour,
+//   dimmed to 70% while a finger is on it;
+// - a tinted button (a translucent colour, the default): the colour, and a veil
+//   of the label's ink over it while pressed;
+// - a plain button (no fill): nothing at rest -- iOS dims the text -- and a
+//   faint veil of the ink when pressed or under the pointer, so it is seen to
+//   respond.
+//
+// No rim and no shadow. Keyboard focus is the FocusRing, outside the button.
+
+import "focus_ring.dil"
+
+ButtonBackground : Item {
+    id: art
+
+    property color fill: "#00000000"
+    property color ink: "#000000"
+    property real  cornerRadius: 12
+    property color outline: "#00000000"
+    property real  outlineWidth: 0
+    property bool  flat: false
+    property bool  highlighted: false
+    property bool  pressed: false
+    property bool  hovered: false
+    property bool  focused: false
+    property bool  active: true
+    property real  pressX: 0
+    property real  pressY: 0
+    property real  progress: 0
+    // A DelayButton's: whether the style draws its progress as a track along
+    // the foot (material2 does) rather than the sweep across, and whether
+    // the button is checked, which colours that track. Not drawn here.
+    property bool  delayBar: false
+    property bool  checked: false
+    // How far the button is raised. Cupertino raises none.
+    property real  elevation: 0
+
+    readonly property bool subtle: art.fill.a == 0
+    // A disabled button is handed the disabled fill whatever it is, so the
+    // filled one is known by `highlighted` then.
+    readonly property bool solid: !art.subtle && (art.fill.a > 0.99 || (art.highlighted && !art.flat))
+
+    // A checked one keeps the faded checked fill it is handed
+    // (Theme.checkedDisabledButtonColor), so it still reads as on (review
+    // 2026-11-24d #11).
+    readonly property color shownFill:
+        art.subtle ? "#00000000"
+        : !art.active ? (art.checked && !art.flat ? art.fill : art.solid ? Theme.fillPrimary : Theme.tintedFillDisabled)
+        : art.solid && art.pressed ? Dil.alpha(art.fill, 0.7)
+        : art.fill
+
+    // The veil over the fill: the ink at a low strength, while pressed for a
+    // tinted or plain button (a filled one dims instead) and gentler under a
+    // pointer.
+    readonly property real veil: !art.active ? 0
+                               : art.solid ? 0
+                               : art.pressed ? Theme.pressedOpacity * 0.7
+                               : art.hovered ? Theme.hoveredOpacity
+                               : 0
+
+    Rectangle {
+        anchors.fill: parent
+        color: art.shownFill
+        radius: art.cornerRadius
+        border.width: art.outlineWidth
+        border.color: art.outline
+    }
+
+    Rectangle {
+        visible: art.veil > 0
+        anchors.fill: parent
+        radius: art.cornerRadius
+        color: Dil.alpha(art.ink, art.veil)
+    }
+
+    // A DelayButton's progress, drawn across the button: its rounded shape
+    // revealed as far as `progress`, clipping its fill -- the leading edge
+    // a straight cut, the corners kept, nothing drawn past the silhouette.
+    Item {
+        visible: art.progress > 0
+        width: art.width * art.progress
+        height: art.height
+        clip: true
+        Rectangle {
+            width: art.width
+            height: art.height
+            radius: art.cornerRadius
+            color: Dil.alpha(art.ink, 0.2)
+        }
+    }
+
+    FocusRing {
+        anchors.fill: parent
+        shown: art.focused && art.active
+        cornerRadius: art.cornerRadius
+    }
+}

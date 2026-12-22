@@ -1,0 +1,27 @@
+// A SystemTrayIcon as an app writes it (system_tray_icon.dil's own example): what it
+// shows reaches rdil-tray, what the person does comes back to its handlers.
+TrayScreen : Item {
+    property bool   quiet: false
+    property string last: ""
+    property int    reason: -1
+    property string tip: "server: 3 connected"
+
+    SystemTrayIcon {
+        id: tray
+        tooltip: tip
+        title: "Server"
+        menu: [
+            TrayMenuItem { id: "show", text: "Show" },
+            TrayMenuItem { separator: true },
+            TrayMenuItem { id: "quiet", text: "Quiet", checkable: true, checked: quiet },
+            TrayMenuItem { id: "quit", text: "Exit", disabled: true }
+        ]
+        onActivated: (r) => { reason = r }
+        onTriggered: (id) => {
+            last = id
+            if id == "quiet" { quiet = !quiet }
+        }
+    }
+
+    function goAway() { tray.hide() }
+}

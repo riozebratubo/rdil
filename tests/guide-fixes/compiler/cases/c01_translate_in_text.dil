@@ -1,0 +1,12 @@
+// expect: ok
+// Probe: a Translate step on a Text. dilc 2026-10-19 rejects the Translate's
+// `y` as if it placed a child of the Text ("'y' has no effect inside Text,
+// which places its children itself"); on a Rectangle or an Item it is fine.
+
+TranslateInText : Item {
+    property real t: 0
+    Text {
+        text: "rises"
+        transform: Translate { y: (1 - t) * 24 }
+    }
+}

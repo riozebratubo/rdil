@@ -1,0 +1,30 @@
+# The Linux host's probe: drag and drop in and out, the clipboard, a second window
+# (DIL's tools/gaps3/h7/dragout-app, with a text area added). Driven by
+# tools/linux/input.py and tools/linux/peer.py inside tools/linux/headless.sh.
+[package]
+name = "linuxprobe"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "linuxprobe"
+path = "main.rs"
+
+[dependencies]
+rdil = { path = "../../../crates/rdil" }
+rdil-ui = { path = "../../../crates/rdil-ui" }
+rdil-core = { path = "../../../crates/rdil-core" }
+rdil-render = { path = "../../../crates/rdil-render" }
+
+[build-dependencies]
+rdilc = { path = "../../../rdilc" }
+
+[lints]
+workspace = true
+
+[package.metadata.rdil]
+version_name = "1.0"
+version_code = 1

@@ -1,0 +1,16 @@
+// expect: ok
+// A TestCase reads a property of an element inside what it holds.
+import "lib/counter.dil"
+
+InnerIdRead : TestCase {
+    Counter { id: c }
+    function test_reads_inner() {
+        compare(c.inc.text, "Inc")
+        verify(c.inc.enabled)
+        c.count = 2
+        wait(0)
+        compare(c.tall.text, "Tall")
+        verify(c.inc.visible)
+        compare(c.inc.opacity, 1.0)
+    }
+}

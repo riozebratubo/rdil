@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The calculator sample's manifest. The launcher icon is in res/ (drawn by
+  tools/calculator/make-icon.py; adaptive on Android 8+). It asks for
+  nothing: no network, no permissions. Turning the phone switches to the
+  scientific keys, so the
+  activity takes orientation (and locale, for the number separators) as
+  configuration changes rather than restarting.
+
+  android.app.lib_name must stay "main": that is the library dil_app() builds.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.example.dil.calculator">
+
+    <uses-feature android:glEsVersion="0x00030000" android:required="true" />
+
+    <application
+        android:label="Calculator"
+        android:icon="@mipmap/ic_launcher"
+        android:hasCode="false"
+        android:extractNativeLibs="true"
+        android:allowBackup="false">
+
+        <activity
+            android:name="android.app.NativeActivity"
+            android:exported="true"
+            android:theme="@android:style/Theme.NoTitleBar.Fullscreen"
+            android:configChanges="orientation|keyboardHidden|screenSize|screenLayout|density|uiMode|fontScale|locale|layoutDirection">
+
+            <meta-data android:name="android.app.lib_name" android:value="main" />
+
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

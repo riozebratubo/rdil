@@ -1,0 +1,40 @@
+// What a control holds pressing a button that reads and writes the control itself, and one
+// a repeated row deep (found on the phone, R10: an ApplicationWindow's `visibility`).
+
+Frame2 : Item {
+    id: frame
+    property int mode: 2
+    property bool flag: false
+    property int heard: 0
+    onModeChanged: { frame.heard += 1 }
+    default property alias content: inside.children
+    Column { id: inside }
+}
+
+HeldToggle : Item {
+    id: root
+    width: 300
+    height: 260
+
+    Frame2 {
+        id: win
+        Rectangle {
+            id: plain
+            width: 100; height: 40; color: "#333333"
+            onClicked: { win.mode = win.mode == 5 ? 2 : 5 }
+        }
+        Repeater {
+            model: ["full", "flag"]
+            Rectangle {
+                required property string modelData
+                width: 100; height: 40; color: "#777777"
+                onClicked: {
+                    switch (modelData) {
+                    case "full": win.mode = win.mode == 5 ? 2 : 5; break
+                    default:     win.flag = !win.flag
+                    }
+                }
+            }
+        }
+    }
+}

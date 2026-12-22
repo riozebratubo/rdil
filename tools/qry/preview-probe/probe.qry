@@ -1,0 +1,15 @@
+// The preview's .qry probe (R14b): a per_thread Database and a block a Query runs.
+
+Database {
+    id: probe
+    connection: per_thread
+    Migration { version: 1; sql: "CREATE TABLE notes(id INTEGER PRIMARY KEY, title TEXT NOT NULL)" }
+}
+
+Notes {
+    database: probe
+    CountNotes {
+        query: "SELECT count(*) FROM notes"
+        returns: scalar int
+    }
+}

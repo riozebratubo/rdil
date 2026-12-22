@@ -1,0 +1,8 @@
+{
+  "name": "A11y Guide",
+  "id": "a11yguide",
+  "publisher": "",
+  "description": "A11y Guide",
+  "min_size": [320, 400],
+  "default_size": [800, 600]
+}

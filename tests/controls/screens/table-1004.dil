@@ -1,0 +1,113 @@
+// TableView's current cell, selection, signals, alternating rows, editing and
+// resizable headers (2026-10-04): one screen driven by table_1004_dtest.cpp.
+//
+// Each cell is a Text that says what it is: "S" selected, "C" current and not
+// selected, "E" being edited, "A" on an alternate row and none of those, "-"
+// otherwise. Counting the Texts of each letter counts the cells.
+
+struct P { name: string, age: int }
+
+Table1004 : Item {
+    id: root
+    width: 300
+    height: 400
+
+    property list<P> people: [{ name: "a", age: 1 }, { name: "b", age: 2 }, { name: "c", age: 3 },
+                              { name: "d", age: 4 }, { name: "e", age: 5 }]
+    property int curN: 0
+    property int curRow: -9
+    property int curCol: -9
+    property int prevRow: -9
+    property int selN: 0
+    property int endN: 0
+    property bool lastCommitted: false
+    property int startN: 0
+    property int viewCurrent: table.currentRow
+    property int viewSelected: table.selectionCount
+    property int viewEditing: table.editingRow
+    property string committed: ""
+
+    function behave(b: int) { table.selectionBehavior = b }
+    function mode(m: int) { table.selectionMode = m }
+    function alternate(on: bool) { table.alternatingRows = on }
+    function pick(r: int, c: int) { table.select(r, c) }
+    function range(r0: int, c0: int, r1: int, c1: int) { table.selectRange(r0, c0, r1, c1) }
+    function toggle(r: int, c: int) { table.toggleSelected(r, c) }
+    function wipe() { table.clearSelection() }
+    function all() { table.selectAll() }
+    function setCur(r: int, c: int) { table.setCurrentCell(r, c) }
+    function edit(r: int, c: int) { sheet.edit(r, c) }
+    function triggers(t: int) { sheet.editTriggers = t }
+    function wipeAll() { sheet.clearSelection() }
+    function dropRow(i: int) { root.people.removeAt(i) }
+    function addRow() { root.people.append({ name: "n", age: 0 }) }
+    function isSel(r: int, c: int) -> bool { return table.isSelected(r, c) }
+    function isRowSel(r: int) -> bool { return table.isRowSelected(r) }
+    function colw(c: int) -> real { return table.columnWidth(c) }
+    function hdrw(c: int) -> real { return hdr.columnWidth(c) }
+
+    TableView {
+        id: table
+        focus: true
+        width: 300
+        height: 200
+        model: root.people
+        columns: ["name", "age"]
+        delegate: Rectangle {
+            implicitWidth: 100
+            implicitHeight: 30
+            Text { text: editing ? "E" : selected ? "S" : current ? "C" : alternate ? "A" : "-" }
+        }
+        onCurrentChanged: {
+            root.curN += 1
+            root.curRow = row
+            root.curCol = column
+            root.prevRow = previousRow
+        }
+        onSelectionChanged: { root.selN += 1 }
+    }
+
+    // A second table, whose cells have an editor over them.
+    property int commitRow: -9
+    TableView {
+        id: sheet
+        y: 210
+        focus: false
+        width: 300
+        height: 100
+        model: root.people
+        columns: ["name", "age"]
+        delegate: Rectangle {
+            implicitWidth: 100
+            implicitHeight: 30
+            Text { text: editing ? "E" : display }
+            TableView.editDelegate: TextField {
+                text: display
+                TableView.onCommit: {
+                    root.committed = text
+                    root.commitRow = row
+                }
+            }
+        }
+        onEditStarted: { root.startN += 1 }
+        onEditFinished: {
+            root.endN += 1
+            root.lastCommitted = committed
+        }
+    }
+
+    // A header over `table` whose column edges can be dragged.
+    HorizontalHeaderView {
+        id: hdr
+        y: 330
+        width: 300
+        height: 30
+        syncView: table
+        resizableColumns: true
+        delegate: Rectangle {
+            implicitWidth: 100
+            implicitHeight: 30
+            Text { text: display }
+        }
+    }
+}

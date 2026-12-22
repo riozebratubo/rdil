@@ -1,0 +1,7 @@
+{
+  "type": "Column",
+  "children": [
+    { "type": "Text", "text": "from an asset" },
+    { "type": "Button", "id": "go", "text": "Go there", "onClicked": "fromDoc" }
+  ]
+}

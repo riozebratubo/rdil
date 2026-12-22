@@ -1,0 +1,20 @@
+// expect: ok
+// SH-10's other side: a PURE call behind ?: / && / || stays legal.
+Case : Item {
+    Rectangle {
+        width: 40; height: 40
+        ShaderEffect {
+            u0: 0.5; u1: 0.5; u2: 0.5
+            fragment {
+                float half_of(float x) { float y = x; y *= 0.5; return y; }
+                bool big(float x) { return x > 0.5; }
+                void main()
+                {
+                    float a = u0 > 0.5 ? half_of(u0) : half_of(u1);
+                    bool b = u0 > 0.1 && big(u1);
+                    fColor = vec4(a, b ? 1.0 : 0.0, 0.0, 1.0);
+                }
+            }
+        }
+    }
+}

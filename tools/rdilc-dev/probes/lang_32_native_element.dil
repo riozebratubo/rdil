@@ -1,0 +1,8 @@
+// aim: the element <kind> (native element)
+native element Gauge : PaintedItem class "Gauge" header "gauge.h" {
+    value: real
+}
+Screen : VerticalLayout {
+    id: root
+    Gauge { width: 10; height: 10 }
+}

@@ -1,0 +1,243 @@
+// SplitView: panes side by side with a handle between each
+// pair, dragged to give one room and take it from the other.
+//
+//     SplitView {
+//         orientation: Dil.Horizontal
+//
+//         Pane { Label { text: "Folders" }; SplitView.preferredWidth: 160 }
+//         Pane { Label { text: "Messages" }; SplitView.fillWidth: true }
+//     }
+//
+// The panes are written inside; each takes `SplitView.preferredWidth` (or
+// `preferredHeight` down the other axis) for the room it would like, and
+// `SplitView.minimumWidth` and `maximumWidth` for the least and most it will
+// take. The pane with `SplitView.fillWidth: true` takes what the others
+// leave -- with none that says so, the last one shown -- and so
+// takes all of a resize; only once it is at its own limit do the others give
+// or take the rest, each inside its own.
+// The four are the same numbers as `Layout.preferredWidth` and its
+// neighbours, and a handler may write them at any time: the panes are placed
+// again the frame after. A drag moves the boundary between two panes and
+// nothing else, and writes the sizes back into `preferredWidth`; they are kept
+// in dil/runtime/dil_nav.h, since the panes belong to the screen and the
+// handles to the control.
+//
+// `handle:` is an element made once per gap, which DIL has no way to
+// hand a control; what it would draw is these properties instead: the handle's
+// `handleWidth`, its colour at rest, while hovered and while dragged, the
+// grip across its middle (`gripColor`, `gripLength`, `gripThickness` and their
+// `gripPressed...` while dragged; material2's), and how far past the drawn
+// line a finger still grabs it (`handleGrabMargin`).
+//
+// `orientation` is Dil.Horizontal (panes across, the default) or
+// Dil.Vertical (panes down). It was a string once; one is now an error, not
+// a silent "2" read as horizontal.
+
+native {
+#include "dil/runtime/dil_nav.h"
+}
+
+SplitView : Item {
+    id: control
+
+    default property alias content: panes.children
+
+    property int  orientation: Dil.Horizontal
+    property bool interactive: true
+
+    property real  handleWidth: Theme.splitHandleWidth
+    property color handleColor: Theme.splitHandleColor
+    property color handleHoverColor:   Theme.splitHandleHoverColor
+    property color handlePressedColor: Theme.splitHandlePressedColor
+
+    // The grip drawn across the middle of each handle: its colour, and its
+    // length and thickness at rest and while dragged.
+    property color gripColor:            Theme.splitGripColor
+    property real  gripLength:           Theme.splitGripLength
+    property real  gripThickness:        Theme.splitGripThickness
+    property real  gripPressedLength:    Theme.splitGripPressedLength
+    property real  gripPressedThickness: Theme.splitGripPressedThickness
+
+    // How far either side of the drawn handle still takes a press, in dp: a
+    // thin line is fiddly to hit.
+    property real handleGrabMargin: 0
+
+    // The handle under the pointer, and the one being dragged; -1 for none.
+    property int hoveredHandle: -1
+    property int draggedHandle: -1
+
+    // How many panes there are: one handle fewer is written.
+    property int count: 0
+
+    readonly property bool horizontal: control.orientation != Dil.Vertical
+
+    width: fill
+    height: fill
+
+    Item {
+        id: panes
+        anchors.fill: parent
+        clip: true
+    }
+
+    // The handles. Each is placed by the same pass that places the panes, so
+    // one always sits exactly in the gap it belongs to.
+    Item {
+        id: handles
+        anchors.fill: parent
+        clip: false
+
+        for i in 0..(control.count - 1) {
+            Rectangle {
+                color: control.draggedHandle == i ? control.handlePressedColor
+                     : control.hoveredHandle == i ? control.handleHoverColor
+                     : control.handleColor
+                animate color { duration: 120ms }
+
+                // The grip: a short line across the middle of the handle
+                // Material's sign that it can be dragged. Held, it shrinks to a
+                // dot. A style with no grip says gripLength 0.
+                Rectangle {
+                    visible: control.gripLength > 0
+                    anchors.centerIn: parent
+                    color: control.gripColor
+                    width: control.horizontal
+                         ? (control.draggedHandle == i ? control.gripPressedThickness : control.gripThickness)
+                         : (control.draggedHandle == i ? control.gripPressedLength : control.gripLength)
+                    height: control.horizontal
+                          ? (control.draggedHandle == i ? control.gripPressedLength : control.gripLength)
+                          : (control.draggedHandle == i ? control.gripPressedThickness : control.gripThickness)
+                    radius: control.draggedHandle == i ? control.gripPressedThickness : control.gripThickness
+                    animate width  { duration: 100ms }
+                    animate height { duration: 100ms }
+                }
+
+                // No id: one of these is made per gap, so there is no single
+                // component member to name it by. A handler on it reads its
+                // own properties unqualified, as a binding on the element
+                // itself does. `parent.x + mouseX` (and `parent.y + mouseY`
+                // down the other axis) is the finger's position in `handles`,
+                // the one thing here that never moves; `mouseX` alone is local
+                // to the handle, which the drag itself carries along, so
+                // measuring from it would count only part of the finger's real
+                // distance -- a vertical split's boundary chased the finger at
+                // half its speed until its y went through `parent` too.
+                MouseArea {
+                    anchors.fill: parent
+                    anchors.leftMargin:   control.horizontal ? -control.handleGrabMargin : 0
+                    anchors.rightMargin:  control.horizontal ? -control.handleGrabMargin : 0
+                    anchors.topMargin:    control.horizontal ? 0 : -control.handleGrabMargin
+                    anchors.bottomMargin: control.horizontal ? 0 : -control.handleGrabMargin
+                    enabled: control.interactive
+                    hoverEnabled: true
+                    // The handle shows the split pointer across its axis; the
+                    // runtime keeps it while the button is held, so a drag
+                    // that outruns the handle keeps it too. A phone has no
+                    // pointer, so there it costs nothing.
+                    cursorShape: control.horizontal ? Dil.SplitHCursor : Dil.SplitVCursor
+                    // The drag is the handle's: a SwipeView or a Flickable the
+                    // SplitView sits in would otherwise take it past the drag
+                    // threshold and move its page instead, as the handle
+                    // keeps its grab.
+                    preventStealing: true
+                    onEntered:  { control.hoveredHandle = i }
+                    onExited:   { if control.hoveredHandle == i { control.hoveredHandle = -1 } }
+                    onReleased: { control.draggedHandle = -1 }
+                    onCanceled: { control.draggedHandle = -1 }
+                    onPressed:  {
+                        control.draggedHandle = i
+                        control.hold(i, parent.x + mouseX, parent.y + mouseY)
+                    }
+                    onPositionChanged: {
+                        if pressed {
+                            control.moveBy(i, parent.x + mouseX - control.grabX,
+                                           parent.y + mouseY - control.grabY)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Where on the handle the finger went down, so a drag moves the boundary
+    // by how far the finger has come rather than by where it is.
+    property real grabX: 0
+    property real grabY: 0
+
+    function hold(i: int, x: real, y: real) {
+        grabX = x
+        grabY = y
+        dil_grab(i)
+    }
+
+    function dil_grab(i: int) native { dil::split_grab(&self, panes, i); }
+
+    function moveBy(i: int, dx: real, dy: real) {
+        dil_drag(i, horizontal ? dx : dy)
+        dil_place()
+    }
+
+    // The box's size, watched: the panes are shared out from it.
+    property real boxWidth: panes.width
+    property real boxHeight: panes.height
+
+    // The sizes the panes were given are pixels, so a change of scale -- the
+    // window on a monitor of another DPI -- places them again, though the
+    // view's size in dp stays what it was (as a SwipeView's pages).
+    property real boxScale: Screen.devicePixelRatio
+    onBoxWidthChanged:  { control.dil_place() }
+    onBoxHeightChanged: { control.dil_place() }
+    onBoxScaleChanged:  { control.dil_place() }
+    // A new count means a handle was just added or taken away by the
+    // repeated block below, written from this same write -- but the block's
+    // own copy is made later in this recompute than this handler runs, so
+    // placing now would still find last frame's set of handles. Dil.callLater
+    // runs dil_place() again once that settles, in the same frame.
+    // Panes added or taken away renumber the handles: a hovered or held
+    // number would light up whatever handle took it, so both are let go
+    // (the next pointer entry lights the right one again).
+    onCountChanged: {
+        control.hoveredHandle = -1
+        control.draggedHandle = -1
+        Dil.callLater(dil_place)
+    }
+    // A new axis: shared out again from what the panes ask along it, placed
+    // at once (nothing else would move them until the box is resized).
+    onOrientationChanged: {
+        control.draggedHandle = -1
+        control.dil_reset()
+        control.dil_place()
+    }
+
+    function dil_place() native {
+        self.set_count(dil::split_place(&self, panes, &handles, self.horizontal(),
+                                        (float)self.handleWidth() * c.scale, c.scale));
+        // Every pane's w_off or h_off was just written directly, which the
+        // reactive slots know nothing about: nothing here is a property this
+        // component declared, so nothing would otherwise tell the layout to
+        // look at these items again.
+        self.layout_dirty_ = true;
+    }
+
+    function dil_drag(i: int, d: real) native {
+        dil::split_drag(&self, panes, i, (float)d * c.scale, self.horizontal(),
+                        (float)self.handleWidth() * c.scale);
+    }
+
+    // A new axis shares the room out again from scratch. Not split_drop(),
+    // which also forgot the hook that notices a pane asking for a new size.
+    function dil_reset() native {
+        dil::split_reset(&self);
+    }
+
+    Component.onCompleted: {
+        control.dil_hook()
+        control.dil_place()
+    }
+
+    // What the panes' being placed again asks of the view: to be laid out.
+    function dil_hook() native {
+        dil::split_hook(&self, +[](void* p_) { static_cast<decltype(&self)>(p_)->layout_dirty_ = true; });
+    }
+    Component.onDestruction: native { dil::split_drop(&self); }
+}

@@ -1,0 +1,20 @@
+# R14c: DIL's an app's suite over rdil-zip and rdil-xml, for
+# that folder's corpus_check.py (real EPUBs against Python's zipfile and expat).
+[package]
+name = "rdil-epub-dump"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "rdil-epub-dump"
+path = "src/main.rs"
+
+[dependencies]
+rdil-zip = { path = "../../../crates/rdil-zip" }
+rdil-xml = { path = "../../../crates/rdil-xml" }
+
+[lints]
+workspace = true

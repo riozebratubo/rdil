@@ -1,0 +1,297 @@
+@@ common/menu.dil :: function dil_barClosed() native {
+        let me = self.dil_root_item();
+        self.with_dispatch(|cx, d| rdil_ui::menubar::menu_closed(cx, d, me));
+@@ common/menu.dil :: function dil_hoverSettle() native {
+        if self.opened() {
+            let (me, row) = (self.dil_root_item(), self.dil_hover_row_());
+            self.with_dispatch(|cx, d| rdil_ui::nav::menu_hover_settle(cx, d, me, row));
+        }
+@@ common/menu.dil :: function dil_rowTop(i: int) -> real native {
+        let c = *self.c();
+        let s = if c.scale > 0.0 { c.scale } else { 1.0 };
+        let column = self.column_item();
+        let t = &self.cx().tree;
+        return match rdil_ui::nav::tab_bar_item(t, column, i) {
+            Some(row) => f64::from((t.frame(row).y - t.frame(column).y) / s),
+            None => -1.0,
+        };
+@@ common/menu.dil :: function dil_rowHeight(i: int) -> real native {
+        let c = *self.c();
+        let s = if c.scale > 0.0 { c.scale } else { 1.0 };
+        let column = self.column_item();
+        let t = &self.cx().tree;
+        return match rdil_ui::nav::tab_bar_item(t, column, i) {
+            Some(row) => f64::from(t.frame(row).h / s),
+            None => 0.0,
+        };
+@@ common/menu.dil :: function dil_step(by: int) -> int native {
+        let (me, current) = (self.dil_root_item(), self.current_index());
+        return if by == 0 { rdil_ui::nav::menu_step(self.cx(), me, -1, 1) } else { rdil_ui::nav::menu_step(self.cx(), me, current, by) };
+@@ common/menu.dil :: function dil_stepEnd() -> int native {
+        let me = self.dil_root_item();
+        return rdil_ui::nav::menu_step(self.cx(), me, -1, -1);
+@@ common/menu.dil :: function dil_trigger(i: int) native {
+        let me = self.dil_root_item();
+        self.with_dispatch(|cx, d| rdil_ui::nav::menu_key_trigger(cx, d, me, i));
+@@ common/menu.dil :: function dil_side(right: bool) -> bool native {
+        let (me, current) = (self.dil_root_item(), self.current_index());
+        let forward = right != i18n::is_rtl(&i18n::current_language());
+        if forward && self.with_dispatch(|cx, d| rdil_ui::nav::menu_row_submenu(cx, d, me, current)) {
+            self.with_dispatch(|cx, d| rdil_ui::nav::menu_key_trigger(cx, d, me, current));
+            return true;
+        }
+        if !forward && self.dil_back_() {
+            return true;
+        }
+        // A MenuBar's menu: the one beside it on the bar, as a desktop's.
+        return self.with_dispatch(|cx, d| rdil_ui::menubar::step_menu(cx, d, me, if right { 1 } else { -1 }));
+@@ common/menu.dil :: function dil_current() native {
+        let (me, current) = (self.dil_root_item(), self.current_index());
+        self.with_dispatch(|cx, d| rdil_ui::nav::menu_current(cx, d, me, current));
+@@ common/menu.dil :: function dil_joinMenu() native {
+        // (D59: DIL's hands the registry four lambdas)
+        let (me, column) = (self.dil_root_item(), self.column_item());
+        let (set_current, reopen) = (self.fire_dil_set_current_(), self.fire_dil_reopen_());
+        let (cascades, hovered) = (self.fire_dil_cascades_(), self.fire_dil_hovered_row_());
+        rdil_ui::nav::menu_join(self.cx(), me, column, set_current, Some(reopen), cascades, hovered);
+@@ common/menu.dil :: function dil_joinBar() native {
+        // (D59: DIL's fills menubar::Hooks with lambdas)
+        let (me, at) = (self.dil_root_item(), self.overlay_parent());
+        let hooks = rdil_ui::menubar::Hooks {
+            open: Some(self.fire_dil_open_from_bar_()),
+            close: Some(self.fire_close()),
+            is_open: Some(self.fire_dil_is_open_()),
+            ..Default::default()
+        };
+        rdil_ui::menubar::join(self.cx(), rdil_ui::menubar::Kind::Menu, me, hooks, at);
+@@ common/menu.dil :: function dil_openFromBar(firstRow: bool) native {
+        self.open();
+        // Flush under its item, as a desktop's menu bar has it, though the
+        // bar starts at the screen's edge. It is placed on the next frame.
+        let me = self.dil_root_item();
+        rdil_ui::popup::popup_of(self.cx(), me).anchor_margins = false;
+        if firstRow {
+            let first = rdil_ui::nav::menu_step(self.cx(), me, -1, 1);
+            self.set_current_index(first);
+        }
+@@ common/menu.dil :: function dil_rescrim() native {
+        if !self.opened() {
+            return;
+        }
+        let (me, modal) = (self.dil_root_item(), self.modal());
+        let scrim = rdil_ui::popup::scrim_color(self.scrim_color(), self.scrim_opacity(), self.dim());
+        let p = rdil_ui::popup::popup_of(self.cx(), me);
+        p.modal = modal;
+        p.scrim = scrim;
+        self.cx().tree.want_next_frame();
+@@ common/menu.dil :: function dil_remeasure() native {
+        let c = *self.c();
+        let (me, column) = (self.dil_root_item(), self.column_item());
+        let (given_h, given_w) = (self.given_implicit_height(), self.given_implicit_width());
+        let t = &mut self.cx().tree;
+        let s = t.implicit_size(column, &c);
+        if !given_h && s.h >= 0.0 && t.n(me).implicit_h != s.h {
+            t.n(me).implicit_h = s.h;
+            t.bump_content_revision();
+            t.relayout(me);
+        }
+        if !given_w && s.w >= 0.0 && t.n(me).implicit_w != s.w {
+            t.n(me).implicit_w = s.w;
+            t.bump_content_revision();
+            t.relayout(me);
+        }
+@@ common/menu.dil :: function dil_configure() native {
+        self.dil_remeasure_();
+        let (me, at) = (self.dil_root_item(), self.overlay_parent());
+        let (enter, exit, grow) = (self.enter_duration() as f32, self.exit_duration() as f32, self.enter_scale() as f32);
+        let (gap, width, fixed, margin) = (self.anchor_gap() as f32, self.menu_width() as f32, self.fixed_width(), self.margin() as f32);
+        let (mt, mb, ml, mr) = (self.top_margin() as f32, self.bottom_margin() as f32, self.left_margin() as f32, self.right_margin() as f32);
+        let modal = self.modal();
+        let scrim = rdil_ui::popup::scrim_color(self.scrim_color(), self.scrim_opacity(), self.dim());
+        let on_press = self.close_on_press_outside() && (self.close_policy() & 15) != 0;
+        let on_escape = self.close_on_escape() && (self.close_policy() & 16) != 0;
+        let dismissed = self.fire_dil_dismissed_();
+        let p = rdil_ui::popup::popup_of(self.cx(), me);
+        p.content = Some(me);
+        p.enter_ms = enter;
+        p.exit_ms = exit;
+        p.enter_scale = grow;
+        p.origin = at;
+        p.gap = gap;
+        p.width = width;
+        p.fixed_width = fixed;
+        p.margin = margin;
+        p.margin_top = mt;
+        p.margin_bottom = mb;
+        p.margin_left = ml;
+        p.margin_right = mr;
+        // Under its button too, as a Popup keeps them.
+        p.anchor_margins = true;
+        p.modal = modal;
+        p.scrim = scrim;
+        p.dismiss_on_press = on_press;
+        p.close_on_escape = on_escape;
+        p.menu_like = true;
+        // On the monitor where it opens, not the one most of its window is on.
+        p.own_monitor = true;
+        p.swallow_anchor_press = false;
+        // Not a cascading submenu unless the way it opens says so.
+        p.cascaded = false;
+        p.overlap = 0.0;
+        p.side_dy = 0.0;
+        p.on_dismiss = Some(dismissed);
+@@ common/menu.dil :: function dil_afterOpen(firstRow: bool) native {
+        let me = self.dil_root_item();
+        self.set_opened(true);
+        let first = if firstRow { rdil_ui::nav::menu_step(self.cx(), me, -1, 1) } else { -1 };
+        self.set_current_index(first);
+        self.cx().tree.force_active_focus(me);
+@@ common/menu.dil :: function open() native {
+        // open() on a menu that is up leaves the row the arrows are on (as
+        // open() does nothing then); it went back to no row.
+        let (was, current) = (self.opened(), self.current_index());
+        if !was {
+            self.emit_about_to_show();
+        }
+        self.dil_configure_();
+        let c = *self.c();
+        let (me, at) = (self.dil_root_item(), self.overlay_parent());
+        let s = if c.scale > 0.0 { c.scale } else { 1.0 };
+        let from = at.map(|a| self.cx().tree.frame(a));
+        let x = from.map_or(0.0, |f| (f.x - c.bounds.x) / s) + self.dil_popup_x_() as f32;
+        let y = from.map_or(0.0, |f| (f.y - c.bounds.y) / s) + self.dil_popup_y_() as f32;
+        let placed = self.dil_placed_();
+        let p = rdil_ui::popup::popup_of(self.cx(), me);
+        p.anchor = at;
+        p.place = if at.is_some() { rdil_ui::popup::Place::Anchor } else { rdil_ui::popup::Place::Center };
+        if placed {
+            p.place = rdil_ui::popup::Place::Point;
+            p.x = x;
+            p.y = y;
+        }
+        // A press on the button this hangs from closes the menu and does
+        // nothing else, so tapping it again does not open the menu afresh.
+        p.swallow_anchor_press = true;
+        let id = rdil_ui::popup::popup_for(self.cx(), me);
+        rdil_ui::popup::open(self.cx(), id);
+        self.dil_after_open_(false);
+        if was {
+            self.set_current_index(current);
+        }
+@@ common/menu.dil :: function popup(x: real = -1000000, y: real = -1000000) native {
+        if x <= -999999.0 && y <= -999999.0 {
+            self.open();
+            return;
+        }
+        let c = *self.c();
+        let at = self.overlay_parent();
+        let s = if c.scale > 0.0 { c.scale } else { 1.0 };
+        let from = at.map(|a| self.cx().tree.frame(a));
+        let sx = f64::from(from.map_or(0.0, |f| (f.x - c.bounds.x) / s)) + x;
+        let sy = f64::from(from.map_or(0.0, |f| (f.y - c.bounds.y) / s)) + y;
+        self.dil_popup_screen_(sx, sy);
+@@ common/menu.dil :: function dil_popupScreen(x: real, y: real) native {
+        if !self.opened() {
+            self.emit_about_to_show();
+        }
+        self.dil_configure_();
+        let me = self.dil_root_item();
+        let p = rdil_ui::popup::popup_of(self.cx(), me);
+        p.anchor = None;
+        p.place = rdil_ui::popup::Place::Point;
+        p.x = x as f32;
+        p.y = y as f32;
+        let id = rdil_ui::popup::popup_for(self.cx(), me);
+        rdil_ui::popup::open(self.cx(), id);
+        self.dil_after_open_(false);
+@@ common/menu.dil :: function dil_openSubmenu() native {
+        let (me, at) = (self.dil_root_item(), self.overlay_parent());
+        let by_key = rdil_ui::nav::menu_key_opening(self.cx());
+        if self.with_dispatch(|cx, d| rdil_ui::nav::menu_cascades(cx, d, at)) == 1 {
+            self.dil_open_cascade_(by_key);
+            return;
+        }
+        let over = rdil_ui::popup::top_frame(self.cx());
+        // The menu it was opened from, whatever its closePolicy; the top
+        // popup that closes on Escape need not be that menu.
+        self.with_dispatch(|cx, d| {
+            if !at.is_some_and(|a| rdil_ui::popup::close_holding(cx, &mut *d, a)) {
+                rdil_ui::popup::close_top(cx, d);
+            }
+        });
+        if !self.opened() {
+            self.emit_about_to_show();
+        }
+        self.dil_configure_();
+        let p = rdil_ui::popup::popup_of(self.cx(), me);
+        p.anchor = None;
+        p.place = rdil_ui::popup::Place::Over;
+        p.over = over;
+        let id = rdil_ui::popup::popup_for(self.cx(), me);
+        rdil_ui::popup::open(self.cx(), id);
+        self.dil_after_open_(by_key);
+@@ common/menu.dil :: function openBeside() native {
+        self.dil_open_cascade_(false);
+@@ common/menu.dil :: function dil_openCascade(firstRow: bool) native {
+        let (me, at) = (self.dil_root_item(), self.overlay_parent());
+        self.with_dispatch(|cx, d| rdil_ui::nav::menu_close_sibling_cascades(cx, d, at));
+        let was = self.opened();
+        if !was {
+            self.emit_about_to_show();
+        }
+        self.dil_configure_();
+        let (overlap, top) = (self.overlap() as f32, self.top_padding() as f32);
+        let p = rdil_ui::popup::popup_of(self.cx(), me);
+        p.anchor = at;
+        p.place = rdil_ui::popup::Place::Side;
+        p.overlap = overlap;
+        // Its first row level with the row it hangs from.
+        p.side_dy = top;
+        p.cascaded = true;
+        let id = rdil_ui::popup::popup_for(self.cx(), me);
+        rdil_ui::popup::open(self.cx(), id);
+        // Opened again while up (its row clicked, the pointer back on it):
+        // left as it is, unless the keyboard asked for its first row.
+        if !was || firstRow {
+            self.dil_after_open_(firstRow);
+        }
+@@ common/menu.dil :: function dil_reopen(i: int) native {
+        let me = self.dil_root_item();
+        if self.opened() {
+            self.cx().tree.force_active_focus(me);
+            self.set_current_index(i);
+            return;
+        }
+        self.emit_about_to_show();
+        let id = rdil_ui::popup::popup_for(self.cx(), me);
+        rdil_ui::popup::open(self.cx(), id);
+        self.set_opened(true);
+        self.cx().tree.force_active_focus(me);
+        self.set_current_index(i);
+@@ common/menu.dil :: function dil_back() -> bool native {
+        let at = self.overlay_parent();
+        if at.is_none() || !self.opened() {
+            return false;
+        }
+        // Not a submenu: nothing to go back to, and this menu stays.
+        if !rdil_ui::nav::menu_in_menu(self.cx(), at) {
+            return false;
+        }
+        self.close();
+        return self.with_dispatch(|cx, d| rdil_ui::nav::menu_back(cx, d, at));
+@@ common/menu.dil :: function close() native {
+        if self.opened() {
+            self.emit_about_to_hide();
+        }
+        let me = self.dil_root_item();
+        self.with_dispatch(|cx, d| {
+            let id = rdil_ui::popup::popup_for(cx, me);
+            rdil_ui::popup::close(cx, d, id);
+        });
+        self.set_opened(false);
+        self.set_current_index(-1);
+@@ common/menu.dil :: Component.onDestruction: native {
+        let me = self.dil_root_item();
+        rdil_ui::menubar::leave(self.cx(), me);
+        rdil_ui::nav::menu_leave(self.cx(), me);
+        rdil_ui::popup::popup_drop(self.cx(), me);

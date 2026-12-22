@@ -1,0 +1,69 @@
+// samples/calculator: confetti. One number, `t`, runs from 0 to 1 over the
+// burst; every piece is a Rectangle in a repeated block whose place, turn and
+// fade are worked out from `t` and the piece's own random numbers -- thrown up
+// and out from where the burst started, falling under gravity, swaying, and
+// spinning. No piece is an animation of its own: animation elements cannot sit
+// in a repeated block, and do not need to.
+
+Confetti : Item {
+    id: party
+
+    property int  pieces: 90
+    property real t: 1
+    property real fromX: 0
+    property real fromY: 0
+    property real seed: 1
+    property list<color> colors: ["#ff3df2", "#22e3ff", "#8b5cff", "#ffe14d", "#4dffb8", "#ffffff"]
+
+    readonly property real seconds: 2.6
+
+    function burst(x: real, y: real) {
+        party.fromX = x
+        party.fromY = y
+        party.seed = party.seed + 7.31
+        throwing.restart()
+    }
+
+    // A number from 0 to 1, the same for the same piece and burst.
+    function rnd(i: int, k: real) -> real {
+        const v = Math.sin(i * 12.9898 + k * 78.233 + party.seed * 3.7) * 43758.5453
+        return v - Math.floor(v)
+    }
+
+    function px(i: int) -> real {
+        const s = party.t * party.seconds
+        const a = -1.5708 + (rnd(i, 1) - 0.5) * 2.2
+        const speed = 420 + rnd(i, 2) * 820
+        return party.fromX + Math.cos(a) * speed * s * (1 - 0.18 * s) + Math.sin(s * (3 + rnd(i, 5) * 4) + i) * 14 * s
+    }
+
+    function py(i: int) -> real {
+        const s = party.t * party.seconds
+        const a = -1.5708 + (rnd(i, 1) - 0.5) * 2.2
+        const speed = 420 + rnd(i, 2) * 820
+        return party.fromY + Math.sin(a) * speed * s + 0.5 * 1500 * s * s * (0.6 + 0.4 * rnd(i, 3))
+    }
+
+    NumberAnimation {
+        id: throwing
+        target: party
+        property: "t"
+        from: 0
+        to: 1
+        duration: 2600
+    }
+
+    for i in 0..party.pieces {
+        Rectangle {
+            x: party.px(i) - width / 2
+            y: party.py(i) - height / 2
+            width: 6 + party.rnd(i, 4) * 6
+            height: party.rnd(i, 6) > 0.5 ? 4 : 10
+            radius: party.rnd(i, 7) > 0.7 ? 5 : 1
+            color: party.colors[i % 6]
+            rotation: party.t * party.seconds * (200 + party.rnd(i, 8) * 700) * (party.rnd(i, 9) > 0.5 ? 1 : -1)
+            opacity: party.t < 0.7 ? 1 : (1 - party.t) / 0.3
+            visible: party.t < 1
+        }
+    }
+}

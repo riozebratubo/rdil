@@ -1,0 +1,17 @@
+// expect: ok
+// A bound property that is not readonly takes a value where it is used.
+Card : Rectangle {
+    property color ink: Theme.onSurface
+    property real  pad: Theme.padding * 2
+    readonly property real twice: pad * 2
+    width: 100
+    height: pad
+    color: ink
+}
+Screen : VerticalLayout {
+    id: root
+    property bool alarm: false
+    Card { ink: alarm ? "#ff0000" : "#00ff00"; pad: 3 }
+    Card { }
+    Rectangle { height: 10; onClicked: { alarm = !alarm } }
+}

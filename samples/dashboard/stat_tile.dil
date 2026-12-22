@@ -1,0 +1,32 @@
+// A number with its label: what the dashboard's documents put in a Grid by
+// name ("type": "StatTile"). Opted in with dil_app(... DYNAMIC StatTile) -- see
+// CMakeLists.txt; without that, a document naming it gets a placeholder.
+
+StatTile : Rectangle {
+    id: tile
+
+    property string label: ""
+    property string value: "0"
+    property color  accent: "#3366ff"
+    callback tapped()
+
+    width: 156
+    height: 84
+    radius: 12
+    color: Theme.surfaceVariant
+
+    Rectangle { x: 0; y: 12; width: 4; height: 60; radius: 2; color: tile.accent }
+
+    Column {
+        x: 16
+        y: 12
+        spacing: 2
+        Text { text: tile.label; color: Theme.onSurfaceVariant; font.pixelSize: 13 }
+        Text { text: tile.value; color: Theme.onSurface; font.pixelSize: 28; font.bold: true }
+    }
+
+    TapHandler { onTapped: { tile.tapped() } }
+
+    Accessible.role: Accessible.Button
+    Accessible.name: tile.label + " " + tile.value
+}

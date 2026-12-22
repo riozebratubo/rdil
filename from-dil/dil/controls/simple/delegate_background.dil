@@ -1,0 +1,45 @@
+// DelegateBackground -- what a row of a list draws behind its label.
+//
+// Style art: it only draws. The delegate decides the colours and the state and
+// hands them in. Simple is a filled, rounded box,
+// darkened while pressed and ringed while it has keyboard focus.
+
+import "state_layer.dil"
+
+DelegateBackground : Rectangle {
+    id: art
+
+    property color fill: "#00000000"
+    property color ink: "#ffffff"
+    property real  cornerRadius: 8
+    property color outline: "#00000000"
+    property real  outlineWidth: 0
+    property bool  flat: false
+    property bool  highlighted: false
+    // A combo box's current row (ItemDelegate.dil_current); only Fluent draws it.
+    property bool  current: false
+    property bool  pressed: false
+    property bool  hovered: false
+    property bool  focused: false
+    property bool  active: true
+    property real  pressX: 0
+    property real  pressY: 0
+
+    color: art.fill
+    radius: art.cornerRadius
+    // Ringed only while it can be used, as every other style's focus ring.
+    border.width: art.focused && art.active ? 2 : art.outlineWidth
+    border.color: art.focused && art.active ? Theme.onSurface : art.outline
+
+    StateLayer {
+        anchors.fill: parent
+        ink: art.ink
+        cornerRadius: art.cornerRadius
+        pressed: art.pressed
+        hovered: art.hovered
+        focused: art.focused
+        active: art.active
+        pressX: art.pressX
+        pressY: art.pressY
+    }
+}

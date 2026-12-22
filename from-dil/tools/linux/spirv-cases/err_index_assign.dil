@@ -1,0 +1,16 @@
+// expect: cannot be assigned to
+Case : Item {
+    Rectangle {
+        width: 40; height: 40
+        ShaderEffect {
+            u0: 0.5
+            fragment {
+void main() {
+    vec4 c = vec4(u0);
+    c[0] = 1.0;
+    fColor = c;
+}
+            }
+        }
+    }
+}

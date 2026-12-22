@@ -1,0 +1,9 @@
+// expect: ok
+LogInCalledFunction : Item {
+    property int n: 0
+    function bump() {
+        n += 1
+        console.log("bump", n)
+    }
+    Text { text: "x"; onClicked: { bump() } }
+}

@@ -1,0 +1,10 @@
+{
+  "name": "Audio sample",
+  "id": "org.dil.audiosample",
+  "bundle_id": "org.dil.audiosample",
+  "description": "Audio sample",
+  "category": "public.app-category.music",
+  "copyright": "© Audio sample",
+  "devices": "both",
+  "usage": { "microphone": "The Record page records from the microphone into a file." }
+}

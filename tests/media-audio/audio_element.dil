@@ -1,0 +1,80 @@
+// A screen holding the audio elements -- what
+// audio_element_dtest.cpp drives headless, with the mixer offline.
+
+AudioElement : Rectangle {
+    id: root
+    width: 300
+    height: 200
+    color: "#FFFFFFFF"
+
+    property int finishes: 0
+    property int playingChanges: 0
+    property bool lastPlaying: false
+    property int lastPosition: 0
+    property int positionEvents: 0
+    property string errors: ""
+    property int mpStates: 0
+    property int mpStatus: 0
+    property int mpErrors: 0
+    property int mpErrorCode: 0
+    property int effectChanges: 0
+    property int effectLoads: 0
+
+    Audio {
+        id: a
+        onFinished: { root.finishes = root.finishes + 1 }
+        onPlayingChanged: { root.playingChanges = root.playingChanges + 1; root.lastPlaying = playing }
+        onPositionChanged: { root.lastPosition = position; root.positionEvents = root.positionEvents + 1 }
+        onErrorOccurred: { root.errors = message }
+    }
+
+    Audio { id: b }
+
+    MediaPlayer {
+        id: mp
+        onPlaybackStateChanged: { root.mpStates = root.mpStates + 1 }
+        onMediaStatusChanged: { root.mpStatus = mp.mediaStatus }
+        onErrorOccurred: { root.mpErrors = root.mpErrors + 1; root.mpErrorCode = error }
+    }
+
+    SoundEffect {
+        id: fx
+        onPlayingChanged: { root.effectChanges = root.effectChanges + 1 }
+        onLoadedChanged: { root.effectLoads = root.effectLoads + 1 }
+    }
+
+    Text { text: "{a.position} / {a.duration} {a.playing}" }
+
+    function load(src: string) { a.source = src }
+    function loadB(src: string) { b.source = src }
+    function play() { a.play() }
+    function playB() { b.play() }
+    function pause() { a.pause() }
+    function stop() { a.stop() }
+    function seek(ms: int) { a.seek(ms) }
+    function setLoops(n: int) { a.loops = n }
+    function loopsForever() { a.loops = Audio.Infinite }
+    function playing() -> bool { return a.playing }
+    function bPlaying() -> bool { return b.playing }
+    function position() -> int { return a.position }
+    function duration() -> int { return a.duration }
+    function status() -> int { return a.status }
+    function loadedConst() -> int { return Audio.Loaded }
+    function endConst() -> int { return Audio.EndOfMedia }
+    function setNotify(ms: int) { a.notifyInterval = ms }
+    function events() -> int { return root.positionEvents }
+    function mpStop() { mp.stop() }
+    function mpHasAudio() -> bool { return mp.hasAudio }
+
+    function mpLoad(src: string) { mp.source = src }
+    function mpPlay() { mp.play() }
+    function mpSetPosition(ms: int) { mp.setPosition(ms) }
+    function mpState() -> int { return mp.playbackState }
+    function mpPlayingConst() -> int { return MediaPlayer.PlayingState }
+    function mpPosition() -> int { return mp.position }
+
+    function fxLoad(src: string) { fx.source = src }
+    function fxPlay() { fx.play() }
+    function fxPlaying() -> bool { return fx.playing }
+    function fxLoaded() -> bool { return fx.loaded }
+}

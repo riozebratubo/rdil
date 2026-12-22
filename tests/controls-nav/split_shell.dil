@@ -1,0 +1,59 @@
+// navtest: two stacks side by side, placeOf choosing.
+import "pages.dil"
+
+SplitShell : Item {
+    id: shell
+    width: 800
+    height: 600
+
+    property bool wide: true
+    property bool rightShown: true
+
+    property int  leftDepth: left.depth
+    property int  rightDepth: right.depth
+    property bool bookLeft: left.currentItem == bookPage
+    property bool bookRight: right.currentItem == bookPage
+    property bool settingsLeft: left.currentItem == settingsPage
+    property real leftSlide: left.slide
+    property real rightSlide: right.slide
+    property bool onBook: Nav.current == Nav.Route.book
+    property bool onSettings: Nav.current == Nav.Route.settings
+
+    Row {
+        anchors.fill: parent
+        StackView {
+            id: left
+            width: 400
+            height: 600
+            initialItem: list
+            Page { id: list }
+            SettingsPage { id: settingsPage }
+        }
+        StackView {
+            id: right
+            width: 400
+            height: 600
+            visible: shell.rightShown
+            initialItem: blank
+            Page { id: blank }
+            BookPage { id: bookPage }
+        }
+    }
+
+    Navigator {
+        id: nav
+        routes: Nav
+        stack: left
+        // Every held page reloads here unless its route says `keep`.
+        reload: true
+        function placeOf(route: Nav.Route) -> element {
+            if !shell.wide { return left }
+            if route == Nav.Route.book || route == Nav.Route.article { return right }
+            return left
+        }
+    }
+
+    // The landscape-to-phone move: the book page goes to the left stack.
+    function moveBookLeft() { left.push(bookPage) }
+    function hideRight() { rightShown = false }
+}

@@ -1,0 +1,78 @@
+// Probe (2026-10-19, CREATING_AN_APP; extended for fixes-1019): a CheckBox inside an ItemDelegate's or
+// a SwipeDelegate's contentItem -- does a tap on it reach the CheckBox, as it
+// does as usual, or the delegate?
+
+DelegateTapTest : TestCase {
+    id: tc
+
+    property int itemClicks: 0
+    property int itemChecks: 0
+    property int swipeClicks: 0
+    property int swipeChecks: 0
+    property int plainChecks: 0
+
+    Column {
+        width: 360
+
+        ItemDelegate {
+            id: itemRow
+            width: 360
+            onClicked: { tc.itemClicks += 1 }
+            contentItem: HorizontalLayout {
+                CheckBox { id: itemBox; onClicked: { tc.itemChecks += 1 } }
+                Label { text: "item" }
+            }
+        }
+
+        SwipeDelegate {
+            id: swipe
+            width: 360
+            onClicked: { tc.swipeClicks += 1 }
+            contentItem: HorizontalLayout {
+                CheckBox { id: swipeBox; onClicked: { tc.swipeChecks += 1 } }
+                Label { text: "swipe" }
+            }
+        }
+
+        CheckBox { id: plainBox; onClicked: { tc.plainChecks += 1 } }
+
+        // Never touched: swipeOpen() from code must still open it.
+        SwipeDelegate {
+            id: untouched
+            width: 360
+            text: "untouched"
+            swipe.right: Label { text: "Delete" }
+        }
+    }
+
+    function test_swipe_open_untouched() {
+        untouched.swipeOpen(false)
+        wait(600)
+        compare(untouched.swipe.position, -1)
+    }
+
+    function test_swipe_delegate_label_still_clicks() {
+        let clicks: int = tc.swipeClicks
+        mouseClick(swipe, 300, 20)
+        compare(tc.swipeClicks, clicks + 1)
+    }
+
+    function test_plain_check_box() {
+        tap(plainBox)
+        compare(tc.plainChecks, 1)
+    }
+
+    function test_item_delegate_check_box() {
+        tap(itemBox)
+        compare(tc.itemClicks, 0)
+        compare(tc.itemChecks, 1)
+    }
+
+    function test_swipe_delegate_check_box() {
+        let clicks: int = tc.swipeClicks
+        tap(swipeBox)
+        compare(tc.swipeClicks, clicks)
+        compare(tc.swipeChecks, 1)
+        compare(swipeBox.checked, true)
+    }
+}

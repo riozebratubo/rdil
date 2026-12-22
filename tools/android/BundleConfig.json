@@ -1,0 +1,7 @@
+{
+  "optimizations": {
+    "uncompressNativeLibraries": { "enabled": false },
+    "splitsConfig": { "splitDimension": [ { "value": "ABI" }, { "value": "SCREEN_DENSITY", "negate": true }, { "value": "LANGUAGE", "negate": true } ] }
+  },
+  "compression": { "uncompressedGlob": [ "assets/**.ttf", "assets/**.otf", "assets/**.ttc" ] }
+}

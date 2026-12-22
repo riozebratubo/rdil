@@ -1,0 +1,31 @@
+// Skeleton, driven by skeleton_dtest.cpp.
+
+SkeletonProbe : Item {
+    id: root
+    width: 400
+    height: 400
+
+    Rectangle { anchors.fill: parent; color: Theme.window }
+
+    Column {
+        x: 16
+        y: 16
+        width: 368
+        spacing: 16
+
+        Row {
+            spacing: 12
+            Skeleton { id: avatar; shape: "circle"; width: 48; height: 48 }
+            Skeleton { id: para; objectName: "para"; shape: "text"; lines: 3; width: 300 }
+        }
+        Skeleton { id: card; objectName: "card"; width: 368; height: 120 }
+        Skeleton { id: shim; objectName: "shim"; width: 368; height: 60; animation: "shimmer" }
+        Skeleton { id: still; width: 368; height: 20; running: false }
+    }
+
+    readonly property real paraHeight: para.height
+    readonly property real avatarRadius: avatar.radius
+    readonly property real cardPhase: card.phase
+    readonly property real shimPhase: shim.phase
+    readonly property real stillPhase: still.phase
+}

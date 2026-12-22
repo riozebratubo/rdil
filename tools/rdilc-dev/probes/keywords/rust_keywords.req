@@ -1,0 +1,9 @@
+// A member named with a Rust keyword: rdilc refuses it (2026-12-13; before, the struct it
+// wrote said `pub type: String` and the app failed to compile).
+GetKind {
+    url "https://example.com/kind"
+    result json object {
+        type "Kind"
+        member string "type" path "/type"
+    }
+}

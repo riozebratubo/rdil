@@ -1,0 +1,9 @@
+// aim: a global's signal, or connect(), with a component from another file
+import "helper_card.dil"
+Screen : VerticalLayout {
+    id: root
+    property int hits: 0
+    Card { id: c }
+    Text { text: "x"; onClicked: { c.closed.connect(heard) } }
+    function heard() { hits += 1 }
+}

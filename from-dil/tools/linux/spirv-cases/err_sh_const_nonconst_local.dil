@@ -1,0 +1,13 @@
+// expect: must be a constant expression
+// SH-21: a local const over a uniform.
+Case : Item {
+    Rectangle {
+        width: 40; height: 40
+        ShaderEffect {
+            u0: 0.5
+            fragment {
+                void main() { const float m = u1 + 1.0; fColor = vec4(m); }
+            }
+        }
+    }
+}

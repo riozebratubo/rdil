@@ -1,0 +1,39 @@
+// A reusing ListView whose copies listen to an instance outside and to a global: a copy set
+// aside hears nothing, and hears again once it shows a row.
+global Conn3Bus { signal tick() }
+
+Conn3Bell : Item {
+    id: bell
+    signal rang(n: int)
+    width: 1
+    height: 1
+    function ring(n: int) { bell.rang(n) }
+}
+
+Screen : VerticalLayout {
+    id: root
+    property int heard: 0
+    property int ticks: 0
+    spacing: 4
+
+    Conn3Bell { id: bell }
+    Rectangle { width: 60; height: 20; color: "#7a5af0"; onClicked: { bell.ring(1); Conn3Bus.tick() } }
+    Text { text: "{root.heard} {root.ticks}" }
+
+    ListView {
+        width: 300
+        height: 160
+        reuseItems: true
+        model: 60
+        delegate: Item {
+            id: row
+            width: 300
+            height: 30
+            property int pokes: 0
+            Connections { target: bell; onRang: (n) => { row.pokes += n; root.heard += 1 } }
+            Connections { target: Conn3Bus; function onTick() { root.ticks += 1 } }
+            ListView.onReused: row.pokes = 0
+            Text { text: "{index} {row.pokes}" }
+        }
+    }
+}

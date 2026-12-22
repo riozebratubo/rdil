@@ -1,0 +1,8 @@
+// aim: a state's change / the property <name> (<sink>)
+Screen : VerticalLayout {
+    id: root
+    Image { id: im; width: 10; height: 10 }
+    Text { id: t; text: "x" }
+    states: [ State { name: "s"; PropertyChanges { target: im; source: "a.png" } PropertyChanges { target: t; textFormat: Text.RichText; font.family: "x" } } ]
+    Text { text: "go"; onClicked: { root.state = "s"; im.source = "b.png"; t.textFormat = Text.PlainText } }
+}

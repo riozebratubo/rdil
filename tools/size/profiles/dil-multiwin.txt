@@ -1,0 +1,47 @@
+957,501
+  460,530  dil
+  206,989  generated (ui::)
+  206,195  C++ library
+   73,163  other
+   10,624  stb
+
+   49,986  MultiWin
+   40,988  dil::DrawList
+   36,143  dil::android
+   29,670  dil::font
+   28,920  dil::TextInput
+   27,876  dil::Item
+   21,159  ComboBox
+   17,440  dil::AppLoop
+   14,488  dil::linebreak
+   14,184  dil::gpu
+   13,480  dil::Text
+   13,411  IconLabel
+   13,156  dil::decode_any
+   12,792  Theme
+   12,740  dil::fill_path
+   12,624  dil::ShapePath
+   12,449  MenuItem
+   11,477  Button
+   11,352  dil::uni
+   10,233  Menu
+    9,877  ItemDelegate
+    9,876  dil::Flickable
+    9,817  ToolButton
+    9,765  TextField
+    9,160  dil::BoxLayout
+    7,864  dil::Panel
+    7,377  StateLayer
+    6,848  dil::Image
+    6,528  dil::ItemContainer
+    5,473  DocWindow
+    5,392  dil::begin_fullscreen
+    4,988  dil::Popup
+    4,513  Window
+    4,417  ToolTip
+    4,320  dil::g_points
+    4,137  Label
+    3,996  dil::ScrollBar
+    3,976  dil::MouseArea
+    3,849  ButtonBackground
+    3,741  TextFieldBox

@@ -1,0 +1,31 @@
+[package]
+name = "rdil-test-runtime-fast-frames"
+description = "DIL's tests/runtime-fast-frames: fast frames: last frame's list rewritten where fast animations moved things"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+build = "build.rs"
+
+[lib]
+path = "lib.rs"
+
+[dependencies]
+rdil-core = { path = "../../crates/rdil-core" }
+rdil-ui = { path = "../../crates/rdil-ui" }
+rdil-render = { path = "../../crates/rdil-render" }
+
+[build-dependencies]
+rdilc = { path = "../../rdilc" }
+
+[dev-dependencies]
+rdil-test = { path = "../../crates/rdil-test", features = ["screen"] }
+
+[[test]]
+name = "fast_test"
+path = "fast_test.rs"
+harness = false
+
+[lints]
+workspace = true

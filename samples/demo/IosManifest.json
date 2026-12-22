@@ -1,0 +1,9 @@
+{
+  "name": "DIL Min",
+  "id": "org.dil.demo",
+  "bundle_id": "org.dil.demo",
+  "description": "DIL Min",
+  "category": "public.app-category.utilities",
+  "copyright": "© DIL Min",
+  "devices": "both"
+}

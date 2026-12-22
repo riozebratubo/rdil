@@ -1,0 +1,73 @@
+// AbstractButton: a button with no look of its own.
+//
+//     AbstractButton {
+//         id: swatch
+//         width: 36; height: 36
+//         onClicked: { pick(index) }
+//         contentItem: Rectangle { radius: width / 2; color: "#673AB7" }
+//     }
+//
+// What a press, a hold, a key and a tap do, and the states that come of them --
+// the same as a Button's -- with nothing drawn: `contentItem:` and
+// `background:` are empty until a screen gives them an element. The content
+// item gets the box less the padding, the background the whole box; left to
+// itself the button is as big as its content item plus the padding.
+//
+// States, as every control in dil/controls has them: pressed, down, hovered,
+// visualFocus, checked (for a checkable one), and every element's enabled.
+
+import "button_base.dil"
+import "icon_label.dil"
+import "button_group.dil"
+
+// The behaviour is ButtonBase's (button_base.dil), with its properties: text,
+// checkable, checked, autoRepeat (and its delay and interval), autoExclusive,
+// group, hoverEnabled, pressX and pressY -- where the press landed, captured
+// as it lands, for a contentItem of the screen's own to draw a ripple from.
+AbstractButton : ButtonBase {
+    id: control
+
+    // Icon group and display, for a `contentItem:` of the screen's own
+    // to read (an AbstractButton draws nothing of its own).
+    icon.color: Theme.onSurface
+
+    // The font, for a content item to read (`font: control.font`).
+    font.pixelSize: Theme.fontSize
+    // The style's face by name rather than "" (which, copied into an app's
+    // own Text, would mean the app font): `font: control.font` keeps it.
+    font.family: "sans-serif"
+
+    // padding -- the room between the edge and the content item, none
+    // until it is given -- is ControlBase's, with `spacing`.
+
+    width: content
+    height: content
+    implicitWidth: control.leftPadding + contentHolder.implicitWidth + control.rightPadding
+    implicitHeight: control.topPadding + contentHolder.implicitHeight + control.bottomPadding
+
+    Accessible.role: control.checkable ? "CheckBox" : "Button"
+    Accessible.name: control.text
+    Accessible.checkable: control.checkable
+    Accessible.checked: control.checked
+
+    slot background: backgroundHolder
+    slot contentItem: contentHolder
+
+    // Nothing, until a screen gives it something.
+    StackLayout {
+        id: backgroundHolder
+        anchors.fill: parent
+        clip: false
+    }
+
+    StackLayout {
+        id: contentHolder
+        anchors.fill: parent
+        anchors.leftMargin: control.leftPadding
+        anchors.rightMargin: control.rightPadding
+        anchors.topMargin: control.topPadding
+        anchors.bottomMargin: control.bottomPadding
+        clip: false
+    }
+
+}

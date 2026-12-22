@@ -1,0 +1,42 @@
+// `<=>`: a property linked with another of the component, an instance's property linked
+// with the holder's, and a property that starts as what it is linked to.
+Stepper : Rectangle {
+    property int value: 1
+    width: 40
+    height: 16
+    color: "#7a5af0"
+    onClicked: { value += 1 }
+}
+
+Panel : VerticalLayout {
+    property int total: 5
+    property int mirror <=> total
+    property int first <=> seeded.value
+    spacing: 2
+
+    Stepper { value <=> total }
+    Stepper { id: seeded; value: 7 }
+    Text { text: "{total} {mirror} {first}" }
+    Rectangle {
+        width: 50
+        height: 16
+        color: "#30d0a0"
+        onClicked: { mirror += 10; first += 100 }
+    }
+}
+
+Screen : VerticalLayout {
+    id: root
+    property int held: 3
+    spacing: 4
+
+    Stepper { value <=> root.held }
+    Rectangle {
+        width: 60
+        height: 20
+        color: "#f05a7a"
+        onClicked: { root.held += 5 }
+    }
+    Text { text: "{root.held}" }
+    Panel {}
+}

@@ -1,0 +1,31 @@
+[package]
+name = "rdil-test-controls-nav"
+description = "DIL's tests/controls-nav navtest: routes (.nav), the Navigator, created pages, several stacks, links and the persisted back stack"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+build = "build.rs"
+
+[lib]
+path = "lib.rs"
+
+[dependencies]
+rdil-core = { path = "../../crates/rdil-core" }
+rdil-ui = { path = "../../crates/rdil-ui" }
+rdil-render = { path = "../../crates/rdil-render" }
+
+[build-dependencies]
+rdilc = { path = "../../rdilc" }
+
+[dev-dependencies]
+rdil-test = { path = "../../crates/rdil-test", features = ["screen"] }
+
+[[test]]
+name = "navtest"
+path = "navtest.rs"
+harness = false
+
+[lints]
+workspace = true

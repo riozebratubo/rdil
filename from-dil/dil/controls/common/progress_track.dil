@@ -1,0 +1,58 @@
+// ProgressTrack -- what a ProgressBar draws, in either style.
+//
+// A rounded track with the part done filled in the accent. An indeterminate
+// bar runs a stripe along it, which is a looping animation rather than
+// anything the screen drives.
+
+ProgressTrack : Item {
+    id: art
+
+    property real position: 0
+    property bool indeterminate: false
+    property bool active: true
+    property bool wavy: false   // drawn wavy by the Material You style only
+
+    // Where the stripe is while it is indeterminate: 0 to 1, over and over --
+    // while anyone can see it. A bar on a page that is not showing stops, so
+    // an idle app asks for no frames at all.
+    property real sweep: 0
+    NumberAnimation on sweep {
+        running: art.indeterminate && art.visible
+        loops: Animation.Infinite
+        from: 0
+        to: 1
+        duration: 1400
+        easing.type: Easing.InOutQuad
+    }
+
+    readonly property real bar: Theme.progressHeight
+    readonly property color track: art.active ? Theme.progressTrackColor : Theme.disabledContainer
+    readonly property color fill: art.active ? Theme.trackActiveColor : Theme.disabledIndicatorColor
+
+    Rectangle {
+        y: (art.height - art.bar) * 0.5
+        width: art.width
+        height: art.bar
+        radius: art.bar * 0.5
+        color: art.track
+        // Only the indeterminate sweep slides past the ends; a determinate
+        // fill lies inside the track with the same radius, so clipping it
+        // would only split every bar into its own scissored draw commands
+        // (controls audit 2026-10-18: 2 draw commands per bar in a list).
+        clip: art.indeterminate
+
+        // Indeterminate, the bar slides by a Translate rather than its x: a
+        // transform is drawn, never laid out, so the slide runs in fast
+        // frames ("Fast frames" in dil/runtime/dil.h) instead of building the
+        // screen each frame while a page shows a busy bar.
+        Rectangle {
+            x: art.indeterminate ? -art.width * 0.4 : 0
+            transform: Translate { x: art.indeterminate ? (art.width + art.width * 0.4) * art.sweep : 0 }
+            y: 0
+            width: art.indeterminate ? art.width * 0.4 : art.width * art.position
+            height: art.bar
+            radius: art.bar * 0.5
+            color: art.fill
+        }
+    }
+}

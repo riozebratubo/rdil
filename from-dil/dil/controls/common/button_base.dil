@@ -1,0 +1,401 @@
+// ButtonBase -- what every button does, once: what a press, a hold, a key and
+// a tap do, the states that come of them, and being one of a set.
+//
+//     Button : ButtonBase { ... the label and the style's art ... }
+//     CheckBox : ButtonBase { ... the box, and what a click does to it ... }
+//
+// It draws nothing and is not written on a screen: AbstractButton is the
+// button with no look of its own. Button, AbstractButton, CheckBox,
+// RadioButton, Switch, ItemDelegate, CheckDelegate and TabButton are each
+// based on this, and add their properties, their layout and their artwork.
+// Until 2026-11-15 each of them carried its own copy of what is below, and
+// the copies had drifted (controls review of that day).
+//
+// States, as every control in dil/controls has them:
+//   pressed      a finger or the mouse is down on it (read only)
+//   down         drawn pressed; follows `pressed` unless given a value
+//   hovered      a mouse is over it (read only; always false on a touch screen)
+//   visualFocus  it has keyboard focus (read only)
+//   checked      on, for a checkable button
+//   enabled      every element's: a disabled button hears nothing
+//
+// What one of them does differently it says by replacing a function:
+//
+//   dil_nextCheckState()      what a click does to `checked` (as
+//                             nextCheckState): a CheckBox goes round three
+//                             states, a tab is only ever picked
+//   dil_keyPressPoint()       where a Space press "lands" (pressX, pressY)
+//   dil_pressMoved(x, y)      the pointer moved while down: a Switch takes
+//                             its thumb along, and sets `dil_dragging`
+//   dil_pressEnded(canceled)  the press is over, after released or canceled
+//   dil_clicked()             the set it is one of hears the click
+//   dil_leave()               it is going away
+//
+// The press area is the first thing in the control, so what a component
+// based on this one writes inside itself -- and what a screen writes inside
+// an instance -- lies over it: artwork hears nothing and lets the press
+// through, and a control put there (a clear button on a row, a Switch in a
+// menu item) takes its own taps.
+
+import "control_base.dil"
+import "icon_label.dil"
+import "button_group.dil"
+
+native {
+#include "dil/runtime/dil_checkgroup.h"
+#include "dil/runtime/dil_input.h"
+}
+
+// The padding family and `spacing` are ControlBase's (control_base.dil).
+ButtonBase : ControlBase {
+    id: control
+
+    // Control.hoverEnabled: whether a mouse pointer over it shows.
+    property bool hoverEnabled: true
+
+    property string text: ""
+    // What the label is drawn in; each control gives its own.
+    property color  textColor: Theme.onSurface
+
+    // The picture beside the label, tinted like the label unless a colour is
+    // given; `display` says which of the two is shown. (A control with a
+    // contentItem of its own reads them: an AbstractButton draws nothing.)
+    property string icon.source: ""
+    // DIL's: a glyph of an icon font (`icon.glyph: ""; icon.family:
+    // "SegoeIcons"`) drawn where the picture goes, in icon.color. A picture
+    // given as well wins.
+    property string icon.glyph: ""
+    property string icon.family: ""
+    property color  icon.color: control.textColor
+    property real   icon.width: Theme.iconSize
+    property real   icon.height: control.icon_width
+    property Display display: Display.TextBesideIcon
+
+    // DIL's short name for the label's size, and font group, whose
+    // size follows it until a screen sets it. `font.family: ""` is the
+    // style's face.
+    property real   fontSize: Theme.fontSize
+    property real   font.pixelSize: control.fontSize
+    property string font.family: ""
+    property int    font.weight: 0
+    // bold is the weight read as a yes or no: bold past Medium. Set,
+    // it moves the weight the text is drawn with to Bold, or down to Normal,
+    // as setting bold does; left alone, the weight is drawn as it is.
+    property bool   font.bold: control.font_weight > 500
+    property bool   font.italic: false
+    property bool   font.underline: false
+    property bool   font.strikeout: false
+    // "MixedCase", "AllUppercase", "AllLowercase" or "Capitalize", as a
+    // TextField's.
+    property string font.capitalization: "MixedCase"
+    property real   font.letterSpacing: 0
+    readonly property int dil_shownWeight: control.font_bold == (control.font_weight > 500)
+                                           ? control.font_weight
+                                           : (control.font_bold ? 700 : 400)
+
+    property bool   checkable: false
+    property bool   checked: false
+    property bool   autoRepeat: false
+    property int    autoRepeatDelay: 300
+    property int    autoRepeatInterval: 100
+
+    // One of a set: exclusive among its checkable siblings, or among the
+    // members of the ButtonGroup it is given.
+    property bool   autoExclusive: false
+    property ButtonGroup group
+
+    // A finger or the mouse on it -- or Space held while it has focus, which
+    // It holds a button pressed through (so a DelayButton arms and the
+    // pressed look shows). Only while it is still OVER the button: the
+    // handleMove asks setPressed(keepPressed || contains(point)), so a finger
+    // dragged off lets the pressed look (and the ripple) go, and coming back
+    // presses it again; the release outside never clicked either way. A press
+    // that became the control's own drag (a Switch's thumb) keeps it wherever
+    // the finger goes, as keepTouchGrab does.
+    readonly property bool pressed: (area.pressed && !control.dil_spent
+                                     && (control.dil_dragging || area.containsMouse))
+                                    || control.dil_spaceHeld
+    property bool          down: control.pressed
+    readonly property bool hovered: area.hovered
+    // Shown focused: its own, or the focus of a control built round it that
+    // holds the focus for it (a SwipeDelegate's row).
+    property bool          dil_outerFocus: false
+    // The label's mnemonic ("&Delete": D) underlined, as a Dialog's buttons
+    // show it while Alt is held (IconLabel.showMnemonic).
+    property bool          dil_showMnemonic: false
+    readonly property bool visualFocus: control.activeFocus || control.dil_outerFocus
+
+    // Where the press landed, taken as it lands (pressPoint): the finger,
+    // or for a Space press wherever dil_keyPressPoint() puts it (the middle,
+    // the centre press point). Captured, not read live off the pointer: a
+    // ripple stays where the press was while the finger drags on, and the
+    // fade after the release must not jump to wherever the pointer went next
+    // -- so not pressX, which follows the moving pointer.
+    property real dil_pressX: 0
+    property real dil_pressY: 0
+    // Settable: a control whose own area covers this one (a SwipeDelegate's,
+    // which follows the finger itself) hands in its own along with `down`.
+    property real pressX: control.dil_pressX
+    property real pressY: control.dil_pressY
+
+    // A tap, or Space while it has focus. A checkable button changes `checked`
+    // first and says `toggled`.
+    callback clicked()
+    callback toggled()
+    callback pressAndHold()
+    callback doubleClicked()
+    callback released()
+    callback canceled()
+    // pressed(): said as a press lands -- the finger's, Space's, and again
+    // after every autoRepeat click. `pressed` the property is the
+    // state; `onPressedChanged` hears it go both ways.
+    callback pressed()
+
+    activeFocusOnTab: true
+
+    // Whether an autoRepeat hold has fired since the press began.
+    property bool dil_repeating: false
+    // Whether the release that ends an autoRepeat hold clicks once more, as
+    // AbstractButton does (handleRelease and keyReleaseEvent trigger
+    // whatever the repeat timer did; only a hold or a double holds a click
+    // back). Off for a SpinBox's buttons: SpinBox skips the step on the
+    // release when its repeat timer ran.
+    property bool dil_releaseClicksAfterRepeat: true
+    // A control built round one of these that says pressAndHold itself sets
+    // this while its hold has been said: the release is then no click, and a
+    // checkable button is not toggled by it.
+    property bool dil_noClick: false
+    // This press became a drag the control owns (dil_pressMoved sets it): it
+    // stays pressed off the control, holds nothing, and its release is no
+    // click. Cleared as the next press lands, so the click that would follow
+    // the release still sees it.
+    property bool dil_dragging: false
+    // The finger and Space both held it, and Space was let go first: that was
+    // the click, and the press still down is over -- no longer drawn, and its
+    // release says canceled (one press, whichever way it was
+    // made: a checkable button turned over twice, back to where it was).
+    // Cleared as the next press lands.
+    property bool dil_spent: false
+    // The axis a drag the control owns goes along (the MouseArea's keepAxis;
+    // 0 none): a Switch's knob says Drag.XAxis, so a page that scrolls
+    // sideways -- a SwipeView -- does not take that drag on the move that
+    // passes the slop, which it hears before dil_pressMoved does.
+    property int dil_keepAxis: 0
+
+    // The finger. Written here rather than in a component of its own: what a
+    // screen binds to a control's `pressed` would then be a frame behind, since
+    // what an instance works out from input reaches whoever holds it through a
+    // poll.
+    MouseArea {
+        id: area
+        anchors.fill: parent
+        hoverEnabled: control.hoverEnabled
+        keepAxis: control.dil_keepAxis
+        // Cleared on the way down, not only after a click: a press that ends
+        // outside the button, or that became a press-and-hold, never says
+        // clicked, and a `dil_repeating` left standing would eat the next tap.
+        onPressed: {
+            control.dil_repeating = false
+            control.dil_holdSaid = false
+            control.dil_holdDead = false
+            control.dil_dragging = false
+            control.dil_spent = false
+            control.dil_pressX = x
+            control.dil_pressY = y
+            control.pressed()
+        }
+        // A press that has travelled past the drag threshold is a drag, not a
+        // hold: the hold timer stops the hold timer at startDragDistance from the press
+        // point, inside the button or not.
+        onPositionChanged: {
+            if area.pressed {
+                if !control.dil_holdDead {
+                    let hdx: real = x - control.dil_pressX
+                    let hdy: real = y - control.dil_pressY
+                    let slop: real = control.dil_slop()
+                    if hdx * hdx + hdy * hdy > slop * slop { control.dil_holdDead = true }
+                }
+                control.dil_pressMoved(x, y)
+            }
+        }
+        // The release that ends a repeat clicks once more
+        // (dil_releaseClicksAfterRepeat), unless a wrapper says otherwise.
+        onClicked: {
+            if !control.dil_holdSaid && !control.dil_noClick && !control.dil_dragging && !control.dil_spent
+               && (!control.dil_repeating || control.dil_releaseClicksAfterRepeat) {
+                control.click()
+            }
+            control.dil_repeating = false
+        }
+        // The second click of a double: the MouseArea says doubleClicked
+        // INSTEAD of clicked. It still turns a checkable over -- its
+        // nextCheckState is not gated on the double -- but only says
+        // clicked when nobody hears doubleClicked: then the double is an ordinary
+        // second click. The group only hears a click that was said.
+        onDoubleClicked: {
+            if !control.dil_holdSaid && !control.dil_noClick && !control.dil_dragging && !control.dil_spent
+               && (!control.dil_repeating || control.dil_releaseClicksAfterRepeat) {
+                if control.dil_doubleWanted() {
+                    control.dil_checkTap()
+                } else {
+                    control.click()
+                }
+            }
+            control.dil_repeating = false
+            control.doubleClicked()
+        }
+        // Let go off it: the press was already dropped as the finger left
+        // (`pressed` above), and it says canceled, not released (handleRelease:
+        // wasPressed). A drag of its own is let go wherever it is.
+        // ...and so is one Space already clicked for (dil_spent). The other
+        // way round -- Space still held as the finger lifts -- the finger's
+        // release is the click, and Space's own then says nothing.
+        onReleased: {
+            if !control.dil_spent && (control.dil_dragging || area.containsMouse) { control.released() } else { control.canceled() }
+            control.dil_spaceHeld = false
+            control.dil_pressEnded(control.dil_spent)
+        }
+        onCanceled: {
+            control.dil_repeating = false
+            control.canceled()
+            control.dil_pressEnded(true)
+        }
+    }
+
+    Timer {
+        interval: control.dil_repeating ? control.autoRepeatInterval : control.autoRepeatDelay
+        repeat: true
+        // The finger, or Space held: autoRepeat runs for both.
+        running: control.autoRepeat && control.pressed
+        onTriggered: {
+            control.dil_repeating = true
+            // autoRepeat says released(), clicked() and pressed() for
+            // every repeat.
+            control.released()
+            control.clicked()
+            control.dil_clicked()
+            control.pressed()
+        }
+    }
+
+    // pressAndHold, said only when a screen listens for it (the
+    // AbstractButton asks isSignalConnected): then the press is not also a
+    // click. With nobody listening, a long press is still a click.
+    property bool dil_holdSaid: false
+    // Latched once this press has wandered past the drag threshold (the
+    // watcher in the MouseArea above): the hold is off for the rest of the
+    // press, as stopping the hold leaves it.
+    property bool dil_holdDead: false
+    Timer {
+        interval: area.pressAndHoldInterval
+        running: area.pressed && !control.autoRepeat && !control.dil_holdSaid && !control.dil_holdDead
+                 && !control.dil_dragging
+        onTriggered: {
+            if area.containsMouse && control.dil_holdWanted() {
+                control.dil_holdSaid = true
+                control.pressAndHold()
+            }
+        }
+    }
+    function dil_holdWanted() -> bool native { return self.on_pressAndHold_ != nullptr || self.pressAndHold_signal().connected(); }
+    // The runtime's own touch slop, in dp: the same number a list measures a
+    // drag by, and the drag distance stands in for.
+    function dil_slop() -> real native {
+        return dil::drag_threshold(c) / (c.scale > 0.0f ? c.scale : 1.0f);
+    }
+    // The press-and-hold time, for a control built round one of these.
+    readonly property real dil_holdMs: area.pressAndHoldInterval
+
+    // Space holds the button down while it is held: the
+    // pressed state shows, autoRepeat runs, and the release clicks -- once
+    // more after the repeats, as a key release does. The key's own
+    // autorepeat is ignored; the Timer above is the repeater.
+    property bool dil_spaceHeld: false
+    Keys.onPressed: {
+        if key == Dil.Key_Space && !isAutoRepeat {
+            control.dil_repeating = false
+            control.dil_spaceHeld = true
+            control.dil_keyPressPoint()
+            control.pressed()
+            accepted = true
+        }
+    }
+    // Only a release whose press this button saw: a key release asks
+    // `pressed` first, so a button the focus reached while Space was already
+    // down -- a dialog's button, focus put back as a popup closes -- does not
+    // click on the release it never began.
+    Keys.onReleased: {
+        if key == Dil.Key_Space && !isAutoRepeat && control.dil_spaceHeld {
+            control.dil_spaceHeld = false
+            if area.pressed { control.dil_spent = true }
+            // A key release is a release: released, then the click.
+            control.released()
+            if !control.dil_noClick && (!control.dil_repeating || control.dil_releaseClicksAfterRepeat) {
+                control.click()
+            }
+            control.dil_repeating = false
+            accepted = true
+        }
+    }
+    // Focus taken away mid-hold -- a popup, Tab -- lets the key go.
+    onVisualFocusChanged: { if !control.visualFocus { control.dil_spaceHeld = false } }
+
+    // What a tap does, and what a screen calls to click the button itself.
+    // A disabled control's click() does nothing (toggle() still works).
+    function click() {
+        if !enabled { return }
+        dil_nextCheckState()
+        clicked()
+        dil_clicked()
+    }
+    function toggle() {
+        checked = !checked
+    }
+    // click() less the clicked: what the second click of a heard double does
+    // (A release runs nextCheckState but not trigger).
+    function dil_checkTap() {
+        if !enabled { return }
+        dil_nextCheckState()
+    }
+    // Whether anyone hears doubleClicked, as asked.
+    function dil_doubleWanted() -> bool native { return self.on_doubleClicked_ != nullptr || self.doubleClicked_signal().connected(); }
+
+    // ---- what a control based on this one replaces --------------------------
+
+    // nextCheckState: a checkable one turns over, but the checked one of
+    // an exclusive set stays on.
+    function dil_nextCheckState() {
+        if checkable && !dil_locked() {
+            checked = !checked
+            toggled()
+        }
+    }
+    // The centre press point: a key press "lands" in the middle.
+    function dil_keyPressPoint() {
+        control.dil_pressX = control.width * 0.5
+        control.dil_pressY = control.height * 0.5
+    }
+    function dil_pressMoved(x: real, y: real) { }
+    function dil_pressEnded(canceled: bool) { }
+
+    // ---- one of a set ------------------------------------------------------
+    //
+    // Two checkable controls are different C++ classes, so neither can uncheck
+    // the other; dil/runtime/dil_checkgroup.h keeps a group's members straight,
+    // and this tells it whenever anything it needs has changed.
+
+    function dil_locked() -> bool native { return dil::check_locked(&self); }
+    function dil_joinGroup() native {
+        dil::check_sync(&self, &self, &self.root(),
+                        +[](void* p_, bool v_) { static_cast<decltype(&self)>(p_)->set_checked(v_); },
+                        self.checked(), self.autoExclusive(), self.group());
+    }
+    function dil_clicked() native { dil::check_clicked(&self); }
+    function dil_leave() native { dil::check_leave(&self); }
+
+    Component.onCompleted:   { control.dil_joinGroup() }
+    Component.onDestruction: { control.dil_leave() }
+    onCheckedChanged:        { control.dil_joinGroup() }
+    onGroupChanged:          { control.dil_joinGroup() }
+    onAutoExclusiveChanged:  { control.dil_joinGroup() }
+}

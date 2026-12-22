@@ -1,0 +1,72 @@
+// VolumeBar -- the hand-drawn slider of steps 4 to 6 of docs/ACCESSIBILITY.md.
+//
+// A bar you drag along, as before, which is now also a slider to a screen
+// reader (role, name, its value as the description), takes keyboard focus,
+// and steps with the arrow keys, Home and End.
+
+VolumeBar : Item {
+    id: bar
+
+    property real  value: 0.5           // 0..1
+    property real  step: 0.1
+    property string label: dTr("Volume")
+
+    property real  barHeight: 6
+    property color trackColor: "#e4e4e4"
+    property color fillColor: "#5b6ee1"
+    property color ring: "#1a56db"
+
+    // The bar only says what was asked; whoever holds the value changes it.
+    signal moved(real level)
+
+    function ask(v: real) { moved(Math.max(0, Math.min(1, v))) }
+
+    height: 28                          // room for a finger, around a thin bar
+
+    activeFocusOnTab: true
+    Accessible.role: Accessible.Slider
+    Accessible.name: bar.label
+    Accessible.description: "{Math.round(bar.value * 100)}%"
+
+    Keys.onLeftPressed:  { bar.ask(bar.value - bar.step) }
+    Keys.onRightPressed: { bar.ask(bar.value + bar.step) }
+    Keys.onDownPressed:  { bar.ask(bar.value - bar.step) }
+    Keys.onUpPressed:    { bar.ask(bar.value + bar.step) }
+    // Home and End have no handler of their own : onPressed
+    // hears them, and every other key nobody above took.
+    Keys.onPressed: {
+        if (key == Dil.Key_Home) { bar.ask(0); accepted = true }
+        else if (key == Dil.Key_End) { bar.ask(1); accepted = true }
+    }
+
+    Rectangle {
+        anchors.fill: parent
+        anchors.margins: -3
+        radius: 6
+        color: "#00000000"
+        border.width: 2
+        border.color: bar.ring
+        visible: bar.activeFocus
+    }
+
+    Rectangle {
+        id: groove
+        width: bar.width
+        height: bar.barHeight
+        radius: height / 2
+        anchors.verticalCenter: parent.verticalCenter
+        color: bar.trackColor
+        Rectangle {
+            width: groove.width * bar.value
+            height: groove.height
+            radius: height / 2
+            color: bar.fillColor
+        }
+    }
+
+    MouseArea {
+        anchors.fill: parent
+        onPressed:         { bar.ask(x / bar.width) }
+        onPositionChanged: { bar.ask(x / bar.width) }
+    }
+}

@@ -1,0 +1,7 @@
+// aim: creating, with a component from another file
+import "helper_card.dil"
+Screen : VerticalLayout {
+    id: root
+    Column { id: board }
+    Text { text: "x"; onClicked: { Card.create(board) } }
+}

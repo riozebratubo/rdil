@@ -1,0 +1,46 @@
+[package]
+name = "rdil-host-windows"
+description = "rdil's Windows host (DIL's dil_app_win32.cpp and dil/support's win32 layer): Win32 window, Direct3D 11 or OpenGL, DWM pacing, DPI, input, IME"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+[features]
+default = []
+# OPENGL_FALLBACK: the OpenGL renderer too (--renderer gl, and when Direct3D 11 cannot
+# start). Without it an app has Direct3D 11 alone, as DIL's.
+gl = ["rdil-render/gl"]
+# ACCESSIBILITY: UI Automation for Narrator (DIL compiles its provider only then)
+accessibility = []
+# SHARE: Windows' share UI (DataTransferManager); without it a shared file is shown in Explorer
+share = []
+# CAMERA: a picture from the first camera through Media Foundation, as a JPEG
+camera = ["dep:rdil-image"]
+# GLYPH_SMOOTHING UNHINTED|GASP: under DirectWrite text, which faces are smoothed up and
+# down as well (rdil_render::font::set_smoothing at start); GASP wins when both are on
+glyph_smoothing_unhinted = []
+glyph_smoothing_gasp = []
+# KEY_DEBOUNCE: a press of a key starting within [package.metadata.rdil] key_debounce_ms
+# (40 by default) of that key's release is a worn switch bouncing, and dropped
+key_debounce = []
+
+[dependencies]
+rdil-core = { path = "../rdil-core" }
+rdil-text = { path = "../rdil-text" }
+rdil-sys = { path = "../rdil-sys" }
+# CAMERA's JPEG
+rdil-image = { path = "../rdil-image", optional = true }
+rdil-ui = { path = "../rdil-ui" }
+
+# (named for Windows only: `d3d11` must not reach another target through the workspace's
+# feature unification)
+[target.'cfg(windows)'.dependencies]
+rdil-render = { path = "../rdil-render", features = ["d3d11"] }
+
+[lints]
+workspace = true

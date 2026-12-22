@@ -1,0 +1,26 @@
+// TreeViews in a repeated block, over a list of recursive structs, the outer block
+// growing and shrinking.
+struct Node { name: string, children: list<Node> }
+
+Screen : VerticalLayout {
+    id: root
+    property list<Node> nodes: [Node { name: "a", children: [Node { name: "a1", children: [] }] }, Node { name: "b", children: [] }]
+    property int copies: 2
+    spacing: 3
+
+    Text { text: "grow {root.copies}"; onClicked: { root.copies = root.copies % 3 + 1 } }
+    Text { text: "append"; onClicked: { root.nodes.append(Node { name: "c", children: [] }) } }
+
+    for i in root.copies {
+        TreeView {
+            height: 70
+            model: root.nodes
+            columns: ["name"]
+            delegate: Text {
+                text: "{i} {depth} {hasChildren} {display}"
+                implicitWidth: 160
+                implicitHeight: 18
+            }
+        }
+    }
+}

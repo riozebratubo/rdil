@@ -1,0 +1,26 @@
+// on<Prop>Changed in a repeated block: each copy watches its own, and the first value it
+// has is no change.
+Screen : VerticalLayout {
+    id: root
+    property int rows: 3
+    property int picked: 0
+    property int changes: 0
+    spacing: 2
+
+    for i in root.rows {
+        Rectangle {
+            width: 60
+            height: 16
+            color: root.picked == i ? "#7a5af0" : "#2a2a34"
+            onColorChanged: { root.changes += 1 }
+            onClicked: { root.picked = (i + 1) % root.rows }
+        }
+    }
+    Rectangle {
+        width: 30
+        height: 10
+        color: "#30d0a0"
+        onClicked: { root.rows = root.rows % 4 + 1 }
+    }
+    Text { text: "{root.changes}" }
+}

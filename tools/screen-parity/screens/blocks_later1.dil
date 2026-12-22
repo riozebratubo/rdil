@@ -1,0 +1,21 @@
+// Dil.callLater queued by components held in a repeated block.
+Card : Rectangle {
+    id: card
+    property int n: 0
+    function bump() { n += 1 }
+    width: 20 + n * 6
+    height: 12
+    color: "#30d0a0"
+    onClicked: { Dil.callLater(bump) }
+}
+
+Screen : VerticalLayout {
+    id: root
+    property int settled: 0
+    function settle() { settled += 1 }
+    spacing: 2
+    for i in 0..2 {
+        Card { }
+    }
+    Text { text: "x {root.settled}"; onClicked: { Dil.callLater(settle) } }
+}

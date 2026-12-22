@@ -1,0 +1,8 @@
+{
+  "name": "Menu anim",
+  "id": "menuanim",
+  "publisher": "",
+  "description": "A Menu opened and closed by a Timer, its frames logged (R20)",
+  "min_size": [320, 200],
+  "default_size": [720, 330]
+}

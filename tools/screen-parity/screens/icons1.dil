@@ -1,0 +1,34 @@
+// A literal .svg source: compiled into the file, drawn at the size shown, tinted, cropped,
+// faded, and named again by a source worked out while running.
+Screen : VerticalLayout {
+    id: root
+    property int n: 0
+    property real fade: 1.0
+    property string which: "icons_a.svg"
+    spacing: 4
+
+    Image { source: "icons_a.svg" }
+    Image {
+        source: "icons_a.svg"
+        width: 48 + root.n * 8
+        height: 32
+        fillMode: Image.PreserveAspectCrop
+        opacity: root.fade
+    }
+    Image {
+        source: root.which
+        tint: "#d0a030"
+        width: 40
+        height: 40
+        fillMode: Image.PreserveAspectFit
+    }
+    Rectangle {
+        height: 10
+        width: 60
+        color: "#30d0a0"
+        onClicked: {
+            root.n += 1
+            root.fade = root.fade > 0.4 ? root.fade - 0.3 : 1.0
+        }
+    }
+}

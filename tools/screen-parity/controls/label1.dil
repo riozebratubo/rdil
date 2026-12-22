@@ -1,0 +1,18 @@
+// R8's first control screen: a Label, a Pane and a Frame, which have no native bodies of
+// their own -- the Theme, ControlBase and the style's art are what is checked.
+Screen : VerticalLayout {
+    id: root
+    property string title: "hello"
+    property real pad: 8
+    property bool dark: false
+    spacing: 6
+
+    Label { text: root.title }
+    Pane {
+        padding: root.pad
+        Label { text: "in a pane" }
+    }
+    Frame {
+        Label { text: "in a frame {root.pad}" }
+    }
+}

@@ -1,0 +1,19 @@
+// expect: has the `out` parameter
+// SH-10: a callee with an `out` parameter behind `&&`.
+Case : Item {
+    Rectangle {
+        width: 40; height: 40
+        ShaderEffect {
+            u0: 0.5
+            fragment {
+                bool get(out float v) { v = 0.25; return true; }
+                void main()
+                {
+                    float v = 0.0;
+                    bool b = u0 > 0.5 && get(v);
+                    fColor = vec4(v, b ? 1.0 : 0.0, 0.0, 1.0);
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,117 @@
+// Fast frames (2026-10-20): what fast_test.rs drives. A box turning (with
+// text in it, so glyphs turn too), a dot that can fade, a bar a short
+// animation turns, and what can make a fast frame impossible: a layer on the
+// box, the box hidden.
+FastTest : Item {
+    id: root
+    width: 400; height: 400
+
+    property bool spinning: true
+    property bool fading: false
+    property bool layered: false
+    property bool finite: false
+    property bool hidden: false
+    property bool farSpin: false
+
+    Rectangle { width: 400; height: 400; color: "#ffffff" }
+
+    Item {
+        visible: !root.hidden
+        x: 0; y: 0; width: 400; height: 300
+        Rectangle {
+            id: box
+            x: 100; y: 100; width: 80; height: 40; radius: 6; color: "#336699"
+            layer.enabled: root.layered
+            Text { anchors.centerIn: parent; text: "spin"; color: "#ffffff" }
+            RotationAnimator on rotation {
+                running: root.spinning
+                from: 0; to: 360; duration: 1000
+                loops: Animation.Infinite
+            }
+        }
+    }
+
+    Rectangle {
+        id: dot
+        x: 250; y: 100; width: 40; height: 40; color: "#993366"
+        OpacityAnimator on opacity { running: root.fading; from: 1; to: 0.4; duration: 2000 }
+    }
+
+    Rectangle { id: bar; x: 10; y: 320; width: 50; height: 20; color: "#00aa00" }
+    NumberAnimation { target: bar; property: "rotation"; running: root.finite; from: 0; to: 45; duration: 40 }
+
+    Text { x: 10; y: 360; text: "still" }
+
+    // A StackView whose push slides in fast frames (rdil_ui::nav, the stack's fast slide).
+    property bool stackOn: false
+    property bool stackPush: false
+    onStackPushChanged: if (root.stackPush) stack.push(pageB)
+    Item {
+        visible: root.stackOn
+        x: 0; y: 0; width: 200; height: 120
+        StackView {
+            id: stack
+            initialItem: pageA
+            Rectangle { id: pageA; color: "#ccddee"; Text { x: 10; y: 10; text: "page A" } }
+            Rectangle {
+                id: pageB
+                color: "#eeddcc"
+                Text { x: 10; y: 10; text: "page B" }
+                Item {
+                    x: 20; y: 40; width: 100; height: 30
+                    clip: true
+                    Text { x: 0; y: 0; text: "clipped inside the page" }
+                }
+            }
+        }
+    }
+
+    // A circle growing from a dot, as a ripple does.
+    property bool growing: false
+    Rectangle {
+        x: 300; y: 200; width: 60; height: 60; radius: 30; color: "#226622"
+        ScaleAnimator on scale { running: root.growing; from: 0.05; to: 1; duration: 1000 }
+    }
+
+    // A spinner drawn, but wholly outside the clip it is drawn under.
+    Item {
+        x: 300; y: 300; width: 40; height: 40
+        clip: true
+        Rectangle {
+            x: 60; y: 0; width: 20; height: 20; color: "#000000"
+            RotationAnimator on rotation {
+                running: root.farSpin
+                from: 0; to: 360; duration: 800
+                loops: Animation.Infinite
+            }
+        }
+    }
+
+    // Waits that sleep through fast frames while the box turns (2026-10-24):
+    // a Timer, and an animation's delay. Both used to add up the frames' dt,
+    // and fast frames tick neither, so they ran seconds late.
+    property bool timing: false
+    property int  fired: 0
+    Timer { interval: 500; running: root.timing; onTriggered: root.fired += 1 }
+
+    // A Timer that repeats by restarting itself from its own handler, as
+    // screens write a repeat: each round counts from the frame it fired in.
+    property bool chain: false
+    property int  chained: 0
+    Timer {
+        id: again
+        interval: 100
+        running: root.chain
+        onTriggered: {
+            root.chained += 1
+            again.restart()
+        }
+    }
+
+    property real lateX: 0
+    Rectangle {
+        id: late
+        x: root.lateX; y: 380; width: 10; height: 10; color: "#000000"
+        animate x { duration: 100ms; delay: 500ms }
+    }
+}

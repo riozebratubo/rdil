@@ -1,0 +1,122 @@
+// Recipe 2: lists, master and detail -- and the optimistic update.
+//
+// The rows are a C++ model (app::pantry::rows()): C++ changes them and says
+// which row changed, so only that row's delegate is recomputed and every
+// other copy keeps its state. A tap opens the detail page by id, not by
+// index: an index means something else as soon as a row is added above it.
+//
+// This page is held (written in main.dil's StackView), so it keeps following
+// the pantry while the detail page is over it.
+
+import "globals.dil"
+import "common.dil"
+
+GroceryRow : ItemDelegate {
+    id: row
+    required property int    itemId
+    required property string name
+    required property int    qty
+    required property bool   done
+    required property bool   pending
+
+    callback checkToggled()
+
+    text: "{row.name} x {row.qty}"
+    opacity: row.pending ? 0.6 : 1.0
+
+    // The box flips itself when tapped; the binding is the row's, and pushes
+    // `done` into the box again every time it changes -- the tap's own change
+    // once C++ makes it, and the server's rollback.
+    CheckBox {
+        anchors.right: parent.right
+        anchors.verticalCenter: parent.verticalCenter
+        checked: row.done
+        onClicked: { row.checkToggled() }
+    }
+}
+
+ListsPage : Page {
+    id: page
+
+    property model<Grocery> items bind "(crate::app::pantry::rows(cx))"
+    property string query: ""
+
+    function shown(g: Grocery) -> bool {
+        return page.query == "" || g.name.toLowerCase().includes(page.query.toLowerCase())
+    }
+
+    // A filtered view of the model: the source is never changed, and a change
+    // to it reaches the view as one row inserted, removed or changed.
+    SortFilterModel {
+        id: shownRows
+        model: page.items
+        filter: shown
+        sortBy: "name"
+    }
+
+    header: PageBar {
+        title: "Pantry ({Pantry.left} left)"
+        ToolButton {
+            text: dTr("Add")
+            onClicked: { Nav.edit(0) }
+        }
+    }
+
+    Column {
+        id: tools
+        width: page.width
+        padding: 12
+        spacing: 8
+
+        TextField {
+            width: page.width - 24
+            placeholderText: dTr("Filter")
+            onTextEdited: { page.query = text }
+        }
+        Row {
+            spacing: 12
+            Switch {
+                text: dTr("Server fails")
+                checked: Pantry.failSync
+                onToggled: { Pantry.failSync = checked }
+            }
+            Button {
+                text: Pantry.importing ? dTr("Importing...") : dTr("Import 5")
+                enabled: !Pantry.importing
+                onClicked: { Pantry.importSlowly(5) }
+            }
+        }
+        Row {
+            spacing: 12
+            visible: Pantry.canRestore
+            Label { text: dTr("Item removed"); anchors.verticalCenter: parent.verticalCenter }
+            Button { text: dTr("Undo"); onClicked: { Pantry.restore() } }
+        }
+    }
+
+    ListView {
+        anchors.top: tools.bottom
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        model: shownRows
+        delegate: GroceryRow {
+            width: ListView.view.width
+            itemId: model.id
+            name: model.name
+            qty: model.qty
+            done: model.done
+            pending: model.pending
+            onClicked: { Nav.detail(model.id) }
+            onCheckToggled: { Pantry.toggle(model.id) }
+            onPressAndHold: { Pantry.remove(model.id) }
+        }
+    }
+
+    Label {
+        anchors.centerIn: parent
+        visible: shownRows.count == 0
+        text: page.query == "" ? dTr("The pantry is empty") : "Nothing matches \"{page.query}\""
+        color: Theme.onSurfaceVariant
+    }
+}

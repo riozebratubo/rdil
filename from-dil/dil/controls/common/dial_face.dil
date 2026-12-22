@@ -1,0 +1,139 @@
+// DialFace -- what a Dial draws, in either style.
+//
+// A track from startAngle round to endAngle (-140 to 140 by default: all
+// but a gap at the bottom), the part below the value drawn in the accent over
+// it, and a needle from the middle to the edge.
+
+DialFace : Item {
+    id: art
+
+    property real position: 0
+    property bool pressed: false
+    property bool hovered: false
+    property bool focused: false
+    property bool active: true
+    // The dial's travel, in degrees clockwise from the top.
+    property real startAngle: -140
+    property real endAngle: 140
+
+    readonly property real edge: Math.min(art.width, art.height)
+    readonly property real ring: (art.edge - Theme.dialStroke) * 0.5
+    readonly property real cx: art.width * 0.5
+    readonly property real cy: art.height * 0.5
+
+    // Where the value is, in degrees from the top.
+    readonly property real angle: art.startAngle + art.position * (art.endAngle - art.startAngle)
+    readonly property real rad: art.angle * Math.PI / 180
+
+    // Each arc is drawn as two halves, through the middle of its sweep: no half
+    // passes 180 degrees, so no large-arc flag has to be worked out, and a
+    // travel of a whole turn (whose two ends meet) still draws.
+    readonly property real s0: art.startAngle * Math.PI / 180
+    readonly property real e0: art.endAngle * Math.PI / 180
+    readonly property real m0: (art.s0 + art.e0) * 0.5
+    readonly property real vm: (art.s0 + art.rad) * 0.5
+
+    readonly property color track: art.active ? Theme.trackColor : Theme.disabledContainer
+    readonly property color fill: art.active ? Theme.trackActiveColor : Theme.disabledIndicatorColor
+
+    // The whole track.
+    Shape {
+        anchors.fill: parent
+        ShapePath {
+            strokeColor: art.track
+            strokeWidth: Theme.dialStroke
+            fillColor: "#00000000"
+            capStyle: ShapePath.RoundCap
+            startX: art.cx + art.ring * Math.sin(art.s0)
+            startY: art.cy - art.ring * Math.cos(art.s0)
+            PathArc {
+                x: art.cx + art.ring * Math.sin(art.m0)
+                y: art.cy - art.ring * Math.cos(art.m0)
+                radiusX: art.ring
+                radiusY: art.ring
+                clockwise: art.endAngle >= art.startAngle
+            }
+            PathArc {
+                x: art.cx + art.ring * Math.sin(art.e0)
+                y: art.cy - art.ring * Math.cos(art.e0)
+                radiusX: art.ring
+                radiusY: art.ring
+                clockwise: art.endAngle >= art.startAngle
+            }
+        }
+    }
+
+    // ...and the part of it up to the value.
+    Shape {
+        anchors.fill: parent
+        visible: art.position > 0.01
+        ShapePath {
+            strokeColor: art.fill
+            strokeWidth: Theme.dialStroke
+            fillColor: "#00000000"
+            capStyle: ShapePath.RoundCap
+            startX: art.cx + art.ring * Math.sin(art.s0)
+            startY: art.cy - art.ring * Math.cos(art.s0)
+            PathArc {
+                x: art.cx + art.ring * Math.sin(art.vm)
+                y: art.cy - art.ring * Math.cos(art.vm)
+                radiusX: art.ring
+                radiusY: art.ring
+                clockwise: art.endAngle >= art.startAngle
+            }
+            PathArc {
+                x: art.cx + art.ring * Math.sin(art.rad)
+                y: art.cy - art.ring * Math.cos(art.rad)
+                radiusX: art.ring
+                radiusY: art.ring
+                clockwise: art.endAngle >= art.startAngle
+            }
+        }
+    }
+
+    // A halo on the needle's end while the pointer is over the dial or holds
+    // it, as Material Dial ripples on its handle: the style's StateLayer
+    // as a circle (review 2026-11-24d #3).
+    readonly property real halo: Theme.dialStroke * 5
+    readonly property real tip: art.ring * 0.85
+    StateLayer {
+        width: art.halo
+        height: art.halo
+        x: art.cx + art.tip * Math.sin(art.rad) - art.halo * 0.5
+        y: art.cy - art.tip * Math.cos(art.rad) - art.halo * 0.5
+        cornerRadius: art.halo * 0.5
+        ink: art.fill
+        pressed: art.pressed
+        hovered: art.hovered
+        active: art.active
+        pressX: art.halo * 0.5
+        pressY: art.halo * 0.5
+    }
+
+    // The needle.
+    Rectangle {
+        width: Theme.dialStroke
+        height: art.ring * 0.8
+        radius: Theme.dialStroke * 0.5
+        color: art.fill
+        x: art.cx - Theme.dialStroke * 0.5 + art.ring * 0.45 * Math.sin(art.rad)
+        y: art.cy - art.ring * 0.4 - art.ring * 0.45 * Math.cos(art.rad)
+        rotation: art.angle
+    }
+
+    // A ring while it has keyboard focus, so it is clear which control moves:
+    // round the dial's own circle, which a box a layout stretched (a Dial
+    // given the width of a column) is wider than -- filling that box drew a
+    // pill round a circle.
+    Rectangle {
+        x: art.cx - art.edge * 0.5
+        y: art.cy - art.edge * 0.5
+        width: art.edge
+        height: art.edge
+        visible: art.focused
+        color: "#00000000"
+        radius: art.edge * 0.5
+        border.width: 2
+        border.color: art.fill
+    }
+}

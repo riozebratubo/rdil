@@ -1,0 +1,19 @@
+// aim: a view's onAdd, onPooled and onReused in a repeated block
+Screen : VerticalLayout {
+    id: root
+    property int hits: 0
+    property list<string> words: ["a", "b"]
+    for i in 0..2 {
+        ListView {
+            height: 40
+            model: root.words
+            reuseItems: true
+            delegate: Text {
+                text: modelData
+                ListView.onAdd: root.hits += 1
+                ListView.onPooled: root.hits += 1
+                ListView.onReused: root.hits += 1
+            }
+        }
+    }
+}

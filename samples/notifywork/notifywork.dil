@@ -1,0 +1,230 @@
+// Notify/Work probe -- dil::notify, dil::work and dil::push, from a screen,
+// and the device check for them.
+//
+//   Notify    permission, one now, one in 20 s, one every minute, a progress
+//             bar, cancel; the platform toast beside DIL's own
+//   Work      a task in 30 s, one every 15 min, one right here; cancel
+//   Download  20 MB through the system's downloader or dil::net in a task
+//   Push      the FCM token (a build with google-services.json only)
+//   Log       every process's lines, the jobs' included, newest first
+//
+// Close the app (swipe it away) after scheduling anything: what the system
+// runs meanwhile writes to the log, and it is all there when the app comes
+// back.
+
+NotifyWork : Item {
+    id: app
+
+    property int    tab: 0
+    property string logText: ""
+    property bool   permitted: false
+    property bool   exact: false
+    property bool   pingScheduled: false
+    property string downloadLine: ""
+    property string token: ""
+
+    function init() native {
+        // (NotifyWork is written later through self.me(), D77)
+        crate::app::init(self);
+    }
+    function refresh() native {
+        crate::app::refresh(self);
+    }
+    function askPermission() native {
+        crate::app::ask_permission(self);
+    }
+    function notifyNow() native {
+        crate::app::notify_now(self.cx());
+    }
+    function notifyIn(seconds: int, repeat: bool) native {
+        crate::app::notify_in(self.cx(), seconds, repeat);
+    }
+    function progressDemo() native {
+        crate::app::progress_demo(self.cx());
+    }
+    function openExactSettings() native {
+        rdil_notify::open_exact_alarm_settings(self.cx());
+    }
+    function cancelAll() native {
+        rdil_notify::cancel_all(self.cx());
+        crate::app::log("ui ", &("all cancelled".to_string()));
+    }
+    function schedulePing(periodic: bool) native {
+        crate::app::schedule_ping(periodic);
+        crate::app::refresh(self);
+    }
+    function cancelPing() native {
+        crate::app::cancel_ping();
+        crate::app::refresh(self);
+    }
+    function runPingHere() native {
+        crate::app::run_ping_here();
+    }
+    function startDownload(system: bool) native {
+        crate::app::start_download(system);
+    }
+    function cancelDownload() native {
+        crate::app::cancel_download();
+    }
+    function clearLog() native {
+        crate::app::clear_log();
+        crate::app::refresh(self);
+    }
+
+    Component.onCompleted: { Theme.dark = Screen.darkMode; app.init() }
+    onActivated: { Theme.dark = Screen.darkMode; app.refresh() }
+
+    ApplicationWindow {
+        anchors.fill: parent
+
+        header: ToolBar {
+            Label {
+                stretch: 1
+                text: dTr("Notify/Work")
+                fontSize: Theme.titleFontSize
+            }
+            Label {
+                text: Notification.permitted ? dTr("notifications on") : dTr("notifications off")
+                color: Notification.permitted ? Theme.onSurfaceVariant : Theme.error
+                fontSize: Theme.smallFontSize
+            }
+        }
+
+        VerticalLayout {
+            width: fill
+            height: fill
+
+            TabBar {
+                width: fill
+                currentIndex: app.tab
+                onCurrentIndexChanged: { app.tab = currentIndex }
+                TabButton { text: dTr("Notify") }
+                TabButton { text: dTr("Work") }
+                TabButton { text: dTr("Download") }
+                TabButton { text: dTr("Push") }
+            }
+
+            StackLayout {
+                width: fill
+                height: content
+                currentIndex: app.tab
+
+                // ---- notifications ----------------------------------------------
+
+                Flow {
+                    width: fill
+                    padding: 12
+                    spacing: 8
+
+                    Button { text: dTr("Permission"); onClicked: { app.askPermission() } }
+                    Button { text: dTr("Now"); highlighted: true; onClicked: { app.notifyNow() } }
+                    Button { text: dTr("In 20 s"); onClicked: { app.notifyIn(20, false) } }
+                    Button { text: dTr("Every minute"); onClicked: { app.notifyIn(60, true) } }
+                    Button { text: dTr("Progress"); onClicked: { app.progressDemo() } }
+                    Button { text: dTr("Cancel all"); onClicked: { app.cancelAll() } }
+                    Button {
+                        text: app.exact ? dTr("Exact alarms: on") : dTr("Exact alarms: off")
+                        onClicked: { app.openExactSettings() }
+                    }
+                    Button { text: dTr("DIL toast"); onClicked: { Toast.show("DIL's own toast") } }
+                    // The .dil builtins, beside the C++ the other buttons call.
+                    Button { text: dTr("System toast"); onClicked: { SystemToast.show("The system's own toast", SystemToast.Long) } }
+                    Button {
+                        text: dTr("Builtin in 10 s")
+                        onClicked: { Notification.scheduleIn("From a .dil handler", "Notification.scheduleIn", 10000, "builtin") }
+                    }
+                    Text {
+                        width: fill
+                        pixelSize: Theme.smallFontSize
+                        color: Theme.onSurfaceVariant
+                        text: dTr("last tap: %1 (%2 so far)").arg(Notification.lastTap).arg(Notification.tapCount)
+                    }
+                }
+
+                // ---- work -------------------------------------------------------
+
+                Flow {
+                    width: fill
+                    padding: 12
+                    spacing: 8
+
+                    Button { text: dTr("Ping in 30 s"); highlighted: true; onClicked: { app.schedulePing(false) } }
+                    Button {
+                        text: app.pingScheduled ? dTr("Every 15 min (on)") : dTr("Every 15 min")
+                        onClicked: { app.schedulePing(true) }
+                    }
+                    Button { text: dTr("Run here"); onClicked: { app.runPingHere() } }
+                    Button { text: dTr("Builtin in 60 s"); onClicked: { Work.schedule("ping", "Work.schedule", 60000) } }
+                    Button { text: dTr("Cancel"); onClicked: { app.cancelPing() } }
+                }
+
+                // ---- downloads --------------------------------------------------
+
+                VerticalLayout {
+                    width: fill
+                    height: content
+                    padding: 12
+                    spacing: 8
+
+                    Flow {
+                        width: fill
+                        spacing: 8
+                        Button { text: dTr("System 20 MB"); onClicked: { app.startDownload(true) } }
+                        Button { text: dTr("dil::net 20 MB"); highlighted: true; onClicked: { app.startDownload(false) } }
+                        Button { text: dTr("Cancel"); onClicked: { app.cancelDownload() } }
+                    }
+                    Text {
+                        width: fill
+                        pixelSize: Theme.smallFontSize
+                        color: Theme.onSurfaceVariant
+                        text: app.downloadLine
+                    }
+                }
+
+                // ---- push -------------------------------------------------------
+
+                VerticalLayout {
+                    width: fill
+                    height: content
+                    padding: 12
+                    spacing: 8
+
+                    Text {
+                        width: fill
+                        wrapMode: Text.WrapAnywhere
+                        pixelSize: Theme.smallFontSize
+                        color: Theme.onSurfaceVariant
+                        text: app.token != "" ? app.token
+                            : dTr("No token: put the Firebase project's google-services.json beside CMakeLists.txt and build again.")
+                    }
+                }
+            }
+
+            HorizontalLayout {
+                width: fill
+                height: content
+                padding: 12
+                Label { stretch: 1; text: dTr("Log"); fontSize: Theme.smallFontSize }
+                Button { text: dTr("Clear"); flat: true; onClicked: { app.clearLog() } }
+            }
+
+            ScrollView {
+                width: fill
+                stretch: 1
+
+                VerticalLayout {
+                    width: fill
+                    padding: 12
+
+                    Text {
+                        width: fill
+                        pixelSize: Theme.smallFontSize
+                        color: Theme.onSurface
+                        wrapMode: Text.WrapAnywhere
+                        text: app.logText
+                    }
+                }
+            }
+        }
+    }
+}

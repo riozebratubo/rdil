@@ -1,0 +1,69 @@
+// ListView: onAdd and onRemove over a ListModel, onPooled and onReused with reuseItems.
+Screen : VerticalLayout {
+    id: root
+    property int added: 0
+    property int removed: 0
+    property int pooled: 0
+    property int reused: 0
+    property int taps: 0
+    spacing: 3
+
+    ListModel {
+        id: items
+        ListElement { name: "a" }
+        ListElement { name: "b" }
+        ListElement { name: "c" }
+    }
+
+    Text { text: "+{root.added} -{root.removed} p{root.pooled} r{root.reused}" }
+    // one bar per counter, its width the counter: a trace's item frames say which differs
+    // (in a Row: a VerticalLayout would stretch them)
+    Row {
+        Rectangle { width: 10 + root.added * 3; height: 3; color: "#ff0000" }
+        Rectangle { width: 10 + root.removed * 3; height: 4; color: "#00ff00" }
+        Rectangle { width: 10 + root.pooled * 3; height: 5; color: "#0000ff" }
+        Rectangle { width: 10 + root.reused * 3; height: 6; color: "#ffff00" }
+    }
+    Text {
+        text: "append"
+        onClicked: {
+            root.taps += 1
+            items.append({ name: "n{root.taps}" })
+        }
+    }
+    Text { text: "insert"; onClicked: { items.insert(0, { name: "first" }) } }
+    Text { text: "remove"; onClicked: { items.remove(0) } }
+    Text { text: "end"; onClicked: { numbers.positionViewAtEnd() } }
+    Text { text: "start"; onClicked: { numbers.positionViewAtBeginning() } }
+
+    ListView {
+        height: 90
+        for it in items {
+            Rectangle {
+                width: 150
+                height: 20
+                color: "#404050"
+                ListView.onAdd: root.added += 1
+                ListView.onRemove: root.removed += 1
+                Text { text: it.name; color: "#f0f0f0" }
+            }
+        }
+    }
+
+    ListView {
+        id: numbers
+        height: 60
+        reuseItems: true
+        cacheBuffer: 0
+        for i in 40 {
+            Rectangle {
+                width: 120
+                height: 20
+                color: i % 2 == 0 ? "#30d0a0" : "#7a5af0"
+                ListView.onPooled: root.pooled += 1
+                ListView.onReused: root.reused += 1
+                Text { text: "row {i}"; color: "#101018" }
+            }
+        }
+    }
+}

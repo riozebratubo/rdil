@@ -1,0 +1,5 @@
+{
+  "name": "rdil host probe",
+  "id": "org.dil.rdilhostprobe",
+  "description": "The phone's host probe, built on the Mac only to be type-checked and its tests run"
+}

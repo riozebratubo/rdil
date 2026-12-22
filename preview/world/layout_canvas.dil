@@ -1,0 +1,24 @@
+// The layout editor's canvas (DIL's dil/preview/layout_canvas.dil):
+// what the preview shows in the device's place under --edit-layout. One Host, the whole
+// screen, showing the document being edited -- built by the real builder, so what the
+// editor shows is what the app would.
+//
+// Compiled into the preview world beside preview_panel.dil, and only for an app built with
+// the dynamic module: without it there is no Host and nothing to edit.
+
+LayoutCanvas : Item {
+    id: canvas
+    width: 100%
+    height: 100%
+
+    // A node's handler named an action ("onClicked": "save"): the editor logs it. Only
+    // heard while the editor lets taps through to the document.
+    function heard(name: string, node: string) native { crate::layout_editor::action(&name, &node); }
+
+    Host {
+        id: host
+        width: 100%
+        height: 100%
+        onAction: (name, nodeId) => { canvas.heard(name, nodeId) }
+    }
+}

@@ -1,0 +1,41 @@
+// A Behavior and an `animate` on a property of a component held here: the holder's
+// animation moves it, and the instance sees the value on its way.
+Gauge : Rectangle {
+    property real  level: 0
+    property color tone:  "#30d0a0"
+    height: 16
+    color: "#101018"
+    Rectangle { width: parent.width * level; height: 16; color: tone }
+}
+
+Screen : VerticalLayout {
+    id: root
+    property bool on:   false
+    property int  taps: 0
+
+    Gauge {
+        id: a
+        level: root.on ? 1 : 0.1
+        tone: root.on ? "#7a5af0" : "#30d0a0"
+        Behavior on level { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
+        Behavior on tone { ColorAnimation { duration: 200 } }
+        onClicked: { root.on = !root.on; root.taps += 1 }
+    }
+
+    Gauge {
+        id: b
+        level: root.taps * 0.2
+        animate level { duration: 250ms; easing: ease-in-out }
+    }
+
+    Gauge {
+        id: c
+        Behavior on level { SpringAnimation { spring: 3; damping: 0.3 } }
+        onClicked: { c.level = c.level > 0.5 ? 0.2 : 0.9 }
+    }
+
+    Text {
+        text: "{root.taps} {Math.round(a.level * 100)} {Math.round(b.level * 100)} {Math.round(c.level * 100)}"
+        onClicked: { root.on = !root.on }
+    }
+}

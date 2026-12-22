@@ -1,0 +1,7 @@
+// expect: is also used inside Dialog
+// The two trees become one, so an id the derived component writes cannot be one
+// the base already has.
+Edit : Dialog {
+    id: box
+    title: "x"
+}

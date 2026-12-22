@@ -1,0 +1,34 @@
+// KeyNavigation inside a repeated block, between the elements of one copy: the arrows move
+// the focus, and each side's keys count.
+Screen : VerticalLayout {
+    id: root
+    property int rows: 2
+    property int keys: 0
+    spacing: 2
+
+    for i in root.rows {
+        Item {
+            width: 80
+            height: 18
+            Rectangle {
+                id: left
+                width: 30
+                height: 18
+                color: "#30d0a0"
+                focus: i == 0
+                KeyNavigation.right: right
+                Keys.onPressed: { root.keys += 1 }
+            }
+            Rectangle {
+                id: right
+                x: 40
+                width: 30
+                height: 18
+                color: "#7a5af0"
+                KeyNavigation.left: left
+                Keys.onPressed: { root.keys += 100 }
+            }
+        }
+    }
+    Text { text: "{root.keys}" }
+}

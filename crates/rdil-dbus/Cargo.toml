@@ -1,0 +1,17 @@
+[package]
+name = "rdil-dbus"
+description = "rdil's D-Bus client: the wire protocol over a Unix socket (DIL's dil/support/dil_dbus), for the Linux host and modules"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+[target.'cfg(all(target_os = "linux", not(target_os = "android")))'.dependencies]
+rdil-sys = { path = "../rdil-sys" }
+
+[lints]
+workspace = true

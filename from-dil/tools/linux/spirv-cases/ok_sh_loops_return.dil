@@ -1,0 +1,15 @@
+// expect: ok
+// SH-19's analysis: loops that only leave by return are not a missing return.
+Case : Item {
+    Rectangle {
+        width: 40; height: 40
+        ShaderEffect {
+            u0: 0.5; u1: 0.5; u2: 0.5
+            fragment {
+                float h(float x) { for (;;) { if (x > 0.5) return 1.0; x += 0.1; } }
+                float w(float x) { while (true) { if (x > 0.25) return x; x += 0.2; } }
+                void main() { fColor = vec4(h(u0), w(u1), 0.0, 1.0); }
+            }
+        }
+    }
+}

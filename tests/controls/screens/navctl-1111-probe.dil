@@ -1,0 +1,90 @@
+// What a comparison found in ComboBox and Menu (review
+// 2026-11-11f: the same random keys, writes and open/close calls through
+// both, the values compared after each). navctl_1111_probe_dtest.cpp sends
+// the keys and reads the properties.
+//
+// ComboBox:
+// #1 Space on the open list takes the highlighted row, as Return does (the
+//    togglePopup(true)); it only closed the list.
+// #2 Home, End and a typed letter on the closed box say `activated` only when
+//    they land on another row (the setCurrentItemAtIndex); Home on the first
+//    row said it again.
+// #3 open() on a list that is up leaves the highlight where the arrows put it.
+// #4 An editable box reached by Tab takes the typing: the focus goes to its
+//    field (it stayed on the box, and nothing typed arrived).
+// #5 Return on the open list of an editable box shows the row taken, whatever
+//    was typed (taking the row that was current changed nothing, so the field
+//    kept the typing).
+Nav1111Combo : Item {
+    id: root
+    width: 400; height: 500
+    property string log: ""
+    Column {
+        Button { id: before; text: "before" }
+        ComboBox {
+            id: cb
+            width: 200
+            model: ["Apple", "Banana", "Cherry"]
+            onActivated: { root.log = root.log + "a" + index + " " }
+        }
+        ComboBox {
+            id: ed
+            width: 200
+            editable: true
+            model: ["Apple", "Banana", "Cherry"]
+            onAccepted: { root.log = root.log + "acc " }
+        }
+    }
+    readonly property int    cbIndex: cb.currentIndex
+    readonly property int    cbLit: cb.highlightedIndex
+    readonly property bool   cbOpen: cb.opened
+    readonly property string edText: ed.editText
+    readonly property int    edIndex: ed.currentIndex
+    readonly property bool   edOpen: ed.opened
+    function focusCb() { cb.forceActiveFocus() }
+    function openCb()  { cb.open() }
+    function openEd()  { ed.open() }
+    function typeEd(t: string) { ed.editText = t }
+}
+
+// Menu: open() on a menu that is up leaves the row the arrows are on (the
+// open() does nothing then); it went back to no row.
+Nav1111Menu : Item {
+    id: root
+    width: 400; height: 500
+    Menu {
+        id: m
+        MenuItem { text: "one" }
+        MenuItem { text: "two" }
+        MenuItem { text: "three" }
+    }
+    readonly property int  cur: m.currentIndex
+    readonly property bool up: m.opened
+    function openM() { m.open() }
+}
+
+// TabButton (review 2026-11-12, TabBar and SwipeView run against
+// Controls): writing `checked = true` on a tab moves its TabBar's
+// currentIndex, as a tap does. It checked the tab (and unchecked the others)
+// and left the bar -- and whatever follows the bar -- on the old index.
+Nav1112Tabs : Item {
+    id: root
+    width: 400; height: 300
+    TabBar {
+        id: bar
+        width: 400
+        TabButton { id: t0; text: "A" }
+        TabButton { id: t1; text: "B" }
+        TabButton { id: t2; text: "C" }
+    }
+    readonly property int  at: bar.currentIndex
+    readonly property bool c0: t0.checked
+    readonly property bool c1: t1.checked
+    readonly property bool c2: t2.checked
+    function check(k: int) {
+        if (k == 0) { t0.checked = true }
+        if (k == 1) { t1.checked = true }
+        if (k == 2) { t2.checked = true }
+    }
+    function go(k: int) { bar.currentIndex = k }
+}

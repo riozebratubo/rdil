@@ -1,0 +1,52 @@
+// RoundButton: a Button as a circle.
+//
+//     RoundButton { text: "+"; highlighted: true; onClicked: { add() } }
+//     RoundButton { icon.source: "icons/edit.png"; radius: 28 }
+//
+// As wide as it is tall, and rounded to a circle unless `radius` says
+// otherwise. It holds a Button, so everything a Button does it does.
+
+import "button.dil"   // which brings ButtonBase, IconLabel and ButtonGroup with it
+
+// A Button, with a Button's every property, callback and function: this file
+// only says what makes it round. (Until 2026-11-15 it held a Button and
+// handed each of those on by hand, and what was not handed on was missing.)
+RoundButton : Button {
+    id: control
+
+    // The side of the circle, and how round it is: half the side is a circle,
+    // which is what RoundButton starts at.
+    // `size` is the whole box, and the style's inset (6) leaves the circle
+    // a little smaller inside it.
+    property real size: Theme.roundButtonSize
+    // Half the shorter side of what it was given: a RoundButton
+    // written with `width: 60; height: 60` rather than `size` was drawn with
+    // the default size's radius -- a rounded square, not a circle.
+    property real radius: (Math.min(control.width, control.height) - Theme.buttonInset * 2) * 0.5
+    cornerRadius: control.radius
+
+    // Padding: the room between the circle's edge and its label (the
+    // style's, material2's 12), the same all round. The label is centred
+    // in the circle; one wider than the room inside it grows the button into
+    // a pill (below).
+    padding: Theme.roundButtonPadding
+    // Spacing: between the icon and the label.
+    spacing: Theme.toolButtonSpacing
+
+    // Inset on all four sides, as RoundButton is (6 each in its
+    // Material style): a Button insets only top and bottom, which left the
+    // circle a pill as wide as the box and shorter than it.
+    leftInset: Theme.buttonInset
+    rightInset: Theme.buttonInset
+
+    // `size` square, or bigger when what it holds asks for more: the
+    // RoundButton is max(buttonHeight + insets, content + padding + insets)
+    // each way, so `RoundButton { text: "Done" }` is a pill as wide as its
+    // word and material2's icon button a 60 circle (24 + 24 + 12). `size`
+    // is the floor; a Button's own (material2's 64 wide) would clamp it --
+    // a "+" button came out 76 x 64 rather than 52 square.
+    width: Math.max(control.size, control.implicitWidth + Theme.buttonInset * 2)
+    height: Math.max(control.size, control.implicitHeight + Theme.buttonInset * 2)
+    minWidth: 0
+    minHeight: 0
+}

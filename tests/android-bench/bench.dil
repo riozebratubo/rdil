@@ -1,0 +1,57 @@
+// The same screen for DIL and for rdil: a list that scrolls itself, so every frame builds
+// rows, lays out text and paints, with no finger in it whose speed would differ.
+// `debug.dil.frames` 1 prints what the frames cost, in the same words from both.
+
+Bench : Item {
+    id: app
+
+    NumberAnimation {
+        target: list
+        property: "contentY"
+        running: true
+        from: 0
+        to: 20000
+        duration: 20000
+        loops: Animation.Infinite
+    }
+
+    ApplicationWindow {
+        anchors.fill: parent
+
+        header: ToolBar {
+            Label { stretch: 1; text: "Bench" }
+        }
+
+        ListView {
+            id: list
+            width: fill
+            height: fill
+            clip: true
+            model: 500
+            delegate: Rectangle {
+                id: row
+                required property int index
+                width: ListView.view.width
+                height: 72
+                color: row.index % 2 == 0 ? "#1f6750a4" : "#00000000"
+
+                Rectangle {
+                    x: 16
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 40; height: 40; radius: 20
+                    color: Theme.accent
+                    Label { anchors.centerIn: parent; text: "" + row.index; color: "#ffffff" }
+                }
+                Label { x: 72; y: 14; text: "Row number " + row.index; font.bold: true }
+                Label { x: 72; y: 38; text: "The quick brown fox jumps over " + (row.index * 7) }
+                ProgressBar {
+                    anchors.right: parent.right
+                    anchors.rightMargin: 16
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 60
+                    value: (row.index % 10) / 10
+                }
+            }
+        }
+    }
+}

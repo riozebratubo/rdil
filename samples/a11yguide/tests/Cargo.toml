@@ -1,0 +1,31 @@
+# a11yguide's tests (DIL's tests/guide-accessibility, ported): docs/ACCESSIBILITY.md, "Testing it":
+# the guide's steps driven headless, the accessibility tree read with rdil_ui::a11y::tree() as
+# every platform bridge reads it. A workspace of its own, as the app is.
+#
+#     cargo test --manifest-path samples/a11yguide/tests/Cargo.toml --target-dir target
+[package]
+name = "a11yguide-tests"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[dependencies]
+rdil-ui = { path = "../../../crates/rdil-ui" }
+rdil-core = { path = "../../../crates/rdil-core" }
+rdil-render = { path = "../../../crates/rdil-render" }
+rdil-test = { path = "../../../crates/rdil-test", features = ["screen"] }
+
+[build-dependencies]
+rdilc = { path = "../../../rdilc" }
+
+[patch.crates-io]
+cc = { path = "../../../third_party/cc" }
+find-msvc-tools = { path = "../../../third_party/find-msvc-tools" }
+shlex = { path = "../../../third_party/shlex" }
+
+[[test]]
+name = "a11yguide_test"
+path = "a11yguide_test.rs"
+harness = false

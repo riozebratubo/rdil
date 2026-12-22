@@ -1,0 +1,24 @@
+// The controls built round an editor or a list: TextField, TextArea, SpinBox, ComboBox.
+Screen : VerticalLayout {
+    id: root
+    property string word: "hello"
+    property int n: 3
+    property bool secret: false
+    property int picked: 1
+    spacing: 6
+
+    TextField {
+        id: field
+        text: root.word
+        placeholderText: "Name"
+        echoMode: root.secret ? "Password" : "Normal"
+    }
+    TextArea { text: "two\nlines"; height: 80 }
+    SpinBox { id: spin; value: root.n; from: 0; to: 20; editable: true }
+    ComboBox {
+        id: box
+        model: ["One", "Two", "Three", "Four"]
+        currentIndex: root.picked
+    }
+    Label { text: "{field.text} {field.length} {spin.value} {box.currentIndex} {box.opened}" }
+}

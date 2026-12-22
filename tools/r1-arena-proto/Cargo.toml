@@ -1,0 +1,21 @@
+# R1's prototype for Q-R1.2: how the element arena holds elements (DECISIONS.md D3).
+# Its own workspace. Run: cargo run --release   (see README.md for what it measures)
+[workspace]
+
+[package]
+name = "r1-arena-proto"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[[bin]]
+name = "r1-arena-proto"
+path = "main.rs"
+
+[profile.release]
+# "z" as rdil ships; CARGO_PROFILE_RELEASE_OPT_LEVEL=3 for the speed-first view
+opt-level = "z"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+debug = false

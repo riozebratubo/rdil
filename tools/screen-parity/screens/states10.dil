@@ -1,0 +1,62 @@
+// ParentChange: a state puts an item in another container, where it was on the screen
+// or at an x and y of its own, and a transition moves it there.
+Screen : Item {
+    id: root
+    property int taps: 0
+
+    states: [
+        State {
+            name: "docked"
+            ParentChange { target: chip; parent: dock }
+        },
+        State {
+            name: "placed"
+            ParentChange { target: chip; parent: dock; x: 10; y: 4 }
+            PropertyChanges { target: chip; color: "#7a5af0" }
+        }
+    ]
+
+    transitions: [
+        Transition {
+            to: "placed"
+            NumberAnimation { properties: "x, y"; duration: 200; easing.type: Easing.OutCubic }
+            ColorAnimation { duration: 120 }
+        }
+    ]
+
+    Rectangle {
+        id: yard
+        x: 10
+        y: 10
+        width: 140
+        height: 60
+        color: "#2a2a34"
+        Rectangle {
+            id: chip
+            x: 20
+            y: 12
+            width: 30
+            height: 20
+            color: "#30d0a0"
+        }
+        onClicked: {
+            root.taps += 1
+            if root.state == "" { root.state = "docked" } else if root.state == "docked" { root.state = "placed" } else { root.state = "" }
+        }
+    }
+
+    Rectangle {
+        id: dock
+        x: 60
+        y: 100
+        width: 160
+        height: 50
+        color: "#444455"
+    }
+
+    Text {
+        y: 170
+        text: "{root.state} {root.taps} {Math.round(chip.x)} {Math.round(chip.y)}"
+        onClicked: { root.state = "placed" }
+    }
+}

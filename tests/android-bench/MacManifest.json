@@ -1,0 +1,5 @@
+{
+  "name": "rdil android bench",
+  "id": "org.dil.rdilandroidbench",
+  "description": "The phone's bench, built on the Mac only to be type-checked and its tests run"
+}

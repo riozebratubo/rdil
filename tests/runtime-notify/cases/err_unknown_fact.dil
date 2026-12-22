@@ -1,0 +1,4 @@
+// expect: 'Notification' has no 'granted'
+Screen : Item {
+    readonly property bool g: Notification.granted
+}

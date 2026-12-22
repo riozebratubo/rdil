@@ -1,0 +1,5 @@
+// expect: a ScaleAnimator needs a target, as in target: box
+ErrAnimatorNoTarget : Item {
+    Rectangle { width: 40; height: 40 }
+    ScaleAnimator { to: 2; duration: 100 }
+}

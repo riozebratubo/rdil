@@ -1,0 +1,58 @@
+// A TestCase written in DIL (DIL's dil/test/proof/t3): checks, taps by selector, virtual
+// time, the optional init / cleanup functions.
+
+Pad : Rectangle {
+    id: pad
+    property int hits: 0
+    property bool held: false
+    width: 120
+    height: 48
+    color: held ? "#224466" : "#3a7bd5"
+    onClicked: hits = hits + 1
+}
+
+CounterTest : TestCase {
+    id: root
+    property int inits: 0
+    property int total: 0
+
+    Column {
+        Pad { id: one }
+        Pad { id: two; onClicked: root.total = root.total + 10 }
+        Text { id: label; text: "{one.hits} {two.hits} {root.total}" }
+    }
+
+    function init() {
+        inits = inits + 1
+    }
+
+    function test_tap_by_selector() {
+        compare(one.hits, 0)
+        tap("#one")
+        compare(one.hits, 1)
+        verify(two.hits == 0)
+        tap("#two")
+        tap("#two")
+        compare(two.hits, 2)
+        compare(total, 20)
+    }
+
+    function test_init_ran_before_each() {
+        verify(inits >= 1, "init() runs before every test")
+    }
+
+    function test_double_tap_and_swipe() {
+        let before = one.hits
+        doubleTap("#one")
+        compare(one.hits, before + 2)
+        swipe("#one", 0, 300)
+        compare(one.hits, before + 2)
+    }
+
+    function test_virtual_time() {
+        wait(100)
+        fuzzyCompare(1.0, 1.05, 0.1)
+        tryVerify(inits > 0)
+        tryCompare(one.hits >= 0, true)
+    }
+}

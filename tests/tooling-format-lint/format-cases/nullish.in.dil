@@ -1,0 +1,10 @@
+// `a ?? b` and `a?.b`, which the parser reads since 2026-10-19 (dilc review
+// tooling: the formatter's rules for them were dead until then).
+FmtNullish : Item {
+    property string s: "x"
+    property string t: s??"none"
+    property int n: s ?. length ?? 0
+    property string u: n > 0 ? s ??   "a" : "b"
+    property int k: s?.length??-1
+    Text { text: t }
+}

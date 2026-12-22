@@ -1,0 +1,204 @@
+// CheckDelegate: a row of a list with a check box in it.
+//
+//     ListView {
+//         model: options
+//         delegate: CheckDelegate { text: model.name; onToggled: { pick(index, checked) } }
+//     }
+//
+// An ItemDelegate that is checkable: the box sits at the right-hand end, where
+// a list puts it, and the whole row is what is tapped.
+
+import "button_base.dil"
+import "icon_label.dil"
+import "item_delegate.dil"
+import "button_group.dil"
+
+native {
+#include "dil/runtime/dil_i18n.h"
+}
+
+// What a press, a hold, Space and a tap do, the states, and being one of a
+// set are ButtonBase's (button_base.dil), with text, checked, autoExclusive,
+// group and hoverEnabled; a CheckDelegate says what a click does to its state.
+CheckDelegate : ButtonBase {
+    id: control
+
+    checkable: true
+    // checkState: Dil.Unchecked, Dil.PartiallyChecked or Dil.Checked, kept
+    // in step with `checked` (true only for Checked), whichever is written.
+    // `tristate` lets a click pass through the middle state too (
+    // nextCheckState: Unchecked, PartiallyChecked, Checked, round again);
+    // without it a click toggles `checked`, so a partial box the app set --
+    // a "select all" over a mixed list -- goes to Checked.
+    property bool tristate: false
+    property int  checkState: Dil.Unchecked
+    property bool   highlighted: false
+    property real   cornerRadius: 0
+
+    // A checkable row a screen reader can name and toggle: a Menu's checkable
+    // item among them.
+    Accessible.role: Accessible.CheckBox
+    Accessible.name: control.text
+    Accessible.checkable: true
+    Accessible.checked: control.checked
+    // No host has a third state to give a screen reader: the words say it.
+    Accessible.description: control.checkState == Dil.PartiallyChecked ? dTr("Partially checked") : ""
+
+    property color background: control.highlighted ? Theme.delegateHighlight : "#00000000"
+    textColor: !control.enabled ? Theme.disabledText
+                            : control.highlighted ? Theme.delegateHighlightText
+                                                  : Theme.onSurface
+    // CheckDelegate reads the ListView font (Material: 16 regular),
+    // where an ItemDelegate reads ItemView's (14 medium): Theme.listFontSize.
+    fontSize: Theme.listFontSize
+
+    // padding, as Material sets it (padding 16, verticalPadding 8)
+    // and as ItemDelegate has it: each side follows its pair unless it is
+    // set. The row is as tall as its label plus the vertical ones, at least
+    // the touch target -- max(background, content + paddings) -- so it
+    // grows with its face as an ItemDelegate does, rather than running a
+    // large label out of a row kept at the minimum.
+    // (ControlBase's family; the vertical pair is the style's 8 while
+    // `padding` is the style's 16, and follows it once it is written.)
+    padding: Theme.delegatePadding
+    verticalPadding: control.padding != Theme.delegatePadding ? control.padding : Theme.delegateVerticalPadding
+    // Spacing: between the icon and the label.
+    spacing: Theme.spacing
+
+    // The long spellings of the text's face: the size follows `fontSize` until a
+    // screen sets it (CheckDelegate has the full font group).
+    font.weight: Theme.listFontWeight
+
+    width: fill
+    height: content
+    minHeight: Theme.touchTarget
+
+    slot background: backgroundHolder
+    slot indicator: indicatorHolder
+
+    StackLayout {
+        id: backgroundHolder
+        anchors.fill: parent
+        DelegateBackground {
+            fill: control.background
+            cornerRadius: control.cornerRadius
+            ink: control.textColor
+            highlighted: control.highlighted
+            pressed: control.down
+            hovered: control.hovered
+            focused: control.visualFocus
+            active: control.enabled
+            pressX: control.dil_pressX
+            pressY: control.dil_pressY
+        }
+    }
+
+    // The label and the box, inside the paddings: as tall as its content plus
+    // them, centred in a row that is taller (the touch target), and what the
+    // row's own `height: content` measures -- the shape ItemDelegate has.
+    HorizontalLayout {
+        width: fill
+        height: content
+        anchors.verticalCenter: parent.verticalCenter
+        leftPadding: control.leftPadding
+        rightPadding: control.rightPadding
+        topPadding: control.topPadding
+        bottomPadding: control.bottomPadding
+        spacing: Theme.indicatorSpacing
+        clip: false
+
+        IconLabel {
+            alignment: "center"
+            text: control.text
+            iconSource: control.icon_source
+            iconGlyph: control.icon_glyph
+            iconFamily: control.icon_family
+            iconColor: control.icon_color
+            color: control.textColor
+            fontSize: control.font_pixelSize
+            fontFamily: control.font_family
+            fontWeight: control.dil_shownWeight
+            fontItalic: control.font_italic
+            fontUnderline: control.font_underline
+            fontStrikeout: control.font_strikeout
+            fontCapitalization: control.font_capitalization
+            fontLetterSpacing: control.font_letterSpacing
+            iconSize: control.icon_width
+            iconHeight: control.icon_height
+            display: control.display
+            spacing: control.spacing
+            // No wider than the row leaves beside the box: a long label is
+            // elided (CheckDelegate), so the box stays at the row's end.
+            // Until the row has a width, the text takes what it wants. Two
+            // spacings: the row also holds the stretch between label and box,
+            // and a label at its widest still has one on each side of it.
+            maxTextWidth: control.width <= 0 ? 0
+                        : Math.max(1, control.width - control.leftPadding - control.rightPadding
+                                      - Theme.indicatorSize - 2 * Theme.indicatorSpacing
+                                      - ((control.icon_source != "" || control.icon_glyph != "") && control.display == Display.TextBesideIcon
+                                         ? control.icon_width + control.spacing : 0))
+        }
+
+        // What pushes the box to the right-hand end, where a list puts it.
+        Item { stretch: 1 }
+
+        StackLayout {
+            id: indicatorHolder
+            width: Theme.indicatorSize
+            height: Theme.indicatorSize
+            alignment: "center"
+            clip: false
+            // The box alone: the row's background shows the press, the hover
+            // and the focus (CheckDelegate gives its indicator no Ripple),
+            // so the CheckBox's own halo is not drawn over the row's ripple.
+            CheckIndicator {
+                checked: control.checked || control.checkState == Dil.PartiallyChecked
+                partial: control.checkState == Dil.PartiallyChecked
+                pressed: false
+                hovered: false
+                focused: false
+                active: control.enabled
+            }
+        }
+    }
+
+    // nextCheckState: the checked one of an exclusive set stays on.
+    override function dil_nextCheckState() {
+        if !dil_locked() {
+            dil_next()
+            toggled()
+        }
+    }
+    // nextCheckState: round the three states when `tristate`, else a toggle.
+    // Both written here, not left to the change handlers below, which run
+    // after `clicked`: an onClicked reads the new checkState.
+    function dil_next() {
+        if tristate {
+            checkState = (checkState + 1) % 3
+            checked = checkState == Dil.Checked
+        } else {
+            checked = !checked
+            checkState = checked ? Dil.Checked : Dil.Unchecked
+        }
+    }
+    // `checked` and `checkState` in step: checked is Checked; unchecked
+    // leaves a partial state alone and turns Checked to Unchecked.
+    function dil_syncState() {
+        if checked {
+            if checkState != Dil.Checked { checkState = Dil.Checked }
+        } else if checkState == Dil.Checked {
+            checkState = Dil.Unchecked
+        }
+    }
+    onCheckStateChanged: { control.checked = control.checkState == Dil.Checked }
+
+    // Declared `checkState: Dil.Checked` is a checked box; otherwise
+    // `checked` decides (a declared partial state stays). Run after
+    // ButtonBase's own, which join the set: it is told again once the two
+    // agree.
+    Component.onCompleted: {
+        if control.checkState == Dil.Checked && !control.checked { control.checked = true } else { control.dil_syncState() }
+        control.dil_joinGroup()
+    }
+    onCheckedChanged: { control.dil_syncState(); control.dil_joinGroup() }
+}

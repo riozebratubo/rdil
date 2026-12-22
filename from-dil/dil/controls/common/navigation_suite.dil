@@ -1,0 +1,41 @@
+// NavigationSuite -- one set of destinations shown the way the screen suits:
+// a NavigationBar along the bottom of a narrow screen, a NavigationRail down
+// the start edge of a wide one (Compose's NavigationSuiteScaffold), with the
+// page beside it.
+//
+//     NavigationSuite {
+//         id: suite
+//         anchors.fill: parent
+//         NavigationItem { icon.glyph: ""; text: "Home" }
+//         NavigationItem { icon.glyph: ""; text: "Mail"; badge: "3" }
+//         content: StackLayout {
+//             currentIndex: suite.currentIndex
+//             HomePage { }
+//             MailPage { }
+//         }
+//     }
+//
+// `layoutType` is "auto" (a rail from `breakpoint` dp wide, the style's
+// navSuiteBreakpoint: 600, Material's medium window), "bar" or "rail".
+// `content` fills what the bar or rail leaves; `isRail` says which shows.
+
+import "navigation_bar_base.dil"
+
+NavigationSuite : NavigationBarBase {
+    id: control
+
+    property string layoutType: "auto"
+    property real   breakpoint: Theme.navSuiteBreakpoint
+    readonly property bool isRail: control.vertical
+
+    dil_suite: true
+    vertical: control.layoutType == "rail" ||
+              (control.layoutType == "auto" && control.width >= control.breakpoint)
+
+    width: fill
+    height: fill
+
+    // The holder is the base's (a derived control's children go to its
+    // items); only a suite names it.
+    slot content: contentHolder
+}

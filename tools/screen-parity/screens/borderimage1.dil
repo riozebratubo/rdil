@@ -1,0 +1,34 @@
+// BorderImage and AnimatedImage: the insets bound and written, both tile modes, mirroring,
+// playing and paused, and what each reads back. The picture is the test cases' own.
+Screen : VerticalLayout {
+    id: root
+    property int cut: 1
+    property int w: 80
+    property bool run: true
+    spacing: 4
+
+    BorderImage {
+        id: frame
+        width: root.w
+        height: 40
+        source: "pixel.png"
+        border.left: root.cut
+        border.top: 1
+        border.right: root.cut
+        border.bottom: 1
+        horizontalTileMode: BorderImage.Repeat
+        verticalTileMode: BorderImage.Round
+    }
+    AnimatedImage {
+        id: film
+        width: 40
+        height: 40
+        source: "pixel.png"
+        playing: root.run
+        fillMode: root.run ? Image.PreserveAspectFit : Image.Tile
+    }
+
+    Rectangle { width: 60; height: 20; color: "#7a5af0"; onClicked: { root.w += 17; root.cut = 0 } }
+    Rectangle { width: 60; height: 20; color: "#30d0a0"; onClicked: { root.run = !root.run; frame.mirror = true } }
+    Text { text: "{frame.status} {film.status} {film.frameCount} {film.currentFrame} {frame.naturalWidth} {film.paintedWidth}" }
+}

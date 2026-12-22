@@ -1,0 +1,23 @@
+// expect: evaluates both sides
+// dilc review pass 2 (2026-10-18): `&&` whose right side assigns. GLSL, MSL
+// and the SPIR-V emitter short-circuit; fxc's SM4 output evaluates both
+// sides, so the increment would run on Windows when the left side is already
+// false. Refused in the shared front end, on every path.
+Case : Item {
+    Rectangle {
+        width: 40; height: 40
+        ShaderEffect {
+            u0: 0.5
+            fragment {
+                void main()
+                {
+                    lowp vec4 t = texture(source, dil_TexCoord0);
+                    highp float k = 0.0;
+                    if (u0 > 0.75 && (k += 1.0) > 0.5)
+                        t.rgb *= 0.5;
+                    fColor = vec4(t.rgb, t.a) * (1.0 - k * 0.25);
+                }
+            }
+        }
+    }
+}

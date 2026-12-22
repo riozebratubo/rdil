@@ -1,0 +1,104 @@
+--- converted/dil2rdil-report.md
++++ hand/dil2rdil-report.md
+@@ -1,6 +1,6 @@
+ # dil2rdil report: ../dil/samples/pickprobe
+ 
+-Converted to `build\dil2rdil\pickprobe`.
++Converted to `build/dil2rdil/pickprobe`.
+ 
+ | | count |
+ |---|---|
+--- converted/pickprobe.dil
++++ hand/pickprobe.dil
+@@ -2,16 +2,6 @@
+ // FileDialog control (F6): open a document, save one, take a photo. Written
+ // for an app's P4/P5, and kept as the device check for all three -- and
+ // for FolderDialog (controls review pass 22): pick a folder, see what it holds.
+-
+-native {
+-// (dil2rdil: this block's C++ was)
+-// C++: #include "dil/runtime/dil_pick.h"
+-// C++: #include "dil/platform/dil_platform.h"
+-// C++: #include <cstdio>
+-// C++: #include <filesystem>
+-// C++: #include <string>
+-
+-}
+ 
+ Pickprobe : Item {
+     id: app
+@@ -27,51 +17,45 @@
+         let mut files: String = rdil_ui::screen::platform::files_dir(self.cx()).to_string();
+         let mut dir: String = if files.is_empty() { ".".to_string() } else { files.clone() };
+         let mut path: String = format!("{}/pickprobe-sample.txt", &dir);
+-        // C++:         if (FILE* f = std::fopen(path.c_str(), "wb"))
+-        // C++:         {
+-        // C++:             std::fputs("written by DIL's pickprobe\n", f);
+-        // C++:             std::fclose(f);
+-        // C++:         }
+-        rdil::todo_cxx!("pickprobe.dil:28: if with a declaration");
++        let _ = std::fs::write(&path, "written by DIL's pickprobe\n");
+         return path.clone();
+     }
+ 
+     // The camera, straight through dil::platform (P5 gives it a builtin).
+     function takePhoto() -> bool native {
+-        return { let dil_a1 = "pickprobe/photo.jpg".to_string(); let dil_cb1 = move |cx: &mut rdil_ui::Cx, r_: rdil_ui::pick::PickResult| {
+-            if r_.ok {
+-                // C++:                     p_->set_photoPath(r_.path);
+-                rdil::todo_cxx!("pickprobe.dil:42: the variable `ui::Pickprobe::fn_takePhoto::(lambda at ..\\dil\\samples\\pickprobe\\pickprobe.dil:39:13)::operator()::p_`");
+-            }
+-            // C++:                 p_->set_photoOk(r_.ok);
+-            rdil::todo_cxx!("pickprobe.dil:43: the variable `ui::Pickprobe::fn_takePhoto::(lambda at ..\\dil\\samples\\pickprobe\\pickprobe.dil:39:13)::operator()::p_`");
+-            // C++:                 p_->set_photoAnswers(p_->photoAnswers() + 1);
+-            rdil::todo_cxx!("pickprobe.dil:44: the variable `ui::Pickprobe::fn_takePhoto::(lambda at ..\\dil\\samples\\pickprobe\\pickprobe.dil:39:13)::operator()::p_`");
+-        }; rdil_ui::screen::platform::capture_photo(self.cx(), &dil_a1, dil_cb1) };
++        // (the screen, reached again when the camera answers: me(), D77)
++        let me = self.me();
++        return rdil_ui::screen::platform::capture_photo(self.cx(), "pickprobe/photo.jpg", move |cx: &mut rdil_ui::Cx, r_: rdil_ui::pick::PickResult| {
++            me.with(cx, move |p_| {
++                if r_.ok {
++                    p_.set_photo_path(r_.path.clone());
++                }
++                p_.set_photo_ok(r_.ok);
++                let n = p_.photo_answers() + 1;
++                p_.set_photo_answers(n);
++            });
++        });
+     }
+ 
+     // The system's share UI for that file (iOS: the share sheet; Android: the chooser; Windows: Explorer).
+     function shareSample() -> bool native {
+         let mut files: String = rdil_ui::screen::platform::files_dir(self.cx()).to_string();
+-        // C++:         if (FILE* f = std::fopen((files + "/pickprobe-sample.txt").c_str(), "wb"))
+-        // C++:         {
+-        // C++:             std::fputs("written by DIL's pickprobe\n", f);
+-        // C++:             std::fclose(f);
+-        // C++:         }
+-        rdil::todo_cxx!("pickprobe.dil:51: if with a declaration");
++        let _ = std::fs::write(format!("{}/pickprobe-sample.txt", files), "written by DIL's pickprobe\n");
+         return { let dil_a1 = "pickprobe-sample.txt".to_string(); let dil_a2 = "text/plain".to_string(); let dil_a3 = "Share the sample".to_string(); rdil_ui::screen::platform::share_file(self.cx(), &dil_a1, &dil_a2, &dil_a3) };
+     }
+ 
+     // How many entries the picked folder holds, at its top level.
+     function countEntries(dir: string) -> int native {
+-        // C++:         std::error_code e_;
+-        rdil::todo_cxx!("pickprobe.dil:61: a /* std::error_code */ () made");
++        // (-1 when the folder cannot be read, or an entry of it cannot, as the C++'s error_code)
++        let Ok(it_) = std::fs::read_dir(&dir) else { return -1 };
+         let mut n_: i32 = 0;
+-        // C++:         for (std::filesystem::directory_iterator it_(dir, e_), end_; !e_ && it_ != end_; it_.increment(e_))
+-        // C++:             ++n_;
+-        rdil::todo_cxx!("pickprobe.dil:63: a /* std::filesystem::directory_iterator */ () made");
+-        // C++:         return e_ ? -1 : n_;
+-        rdil::todo_cxx!("pickprobe.dil:65: the variable `ui::Pickprobe::fn_countEntries::e_`");
++        for e_ in it_ {
++            if e_.is_err() {
++                return -1;
++            }
++            n_ += 1;
++        }
++        return n_;
+     }
+ 
+     FolderDialog {

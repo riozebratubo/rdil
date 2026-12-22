@@ -1,0 +1,123 @@
+// samples/calculator: one line of the history tape. Dragged sideways it
+// follows the finger; let go past a third of its width it flies off and asks
+// to be removed, short of that it springs back. Tapped, it asks for its
+// expression back.
+
+import "fonts.dil"
+
+HistoryRow : Item {
+    id: row
+
+    property string expr: ""
+    property string result: ""
+
+    signal reuse()
+    signal remove()
+
+    property real slide: 0
+    property bool leaving: false
+
+    implicitHeight: 30 + 42 * Fonts.k
+
+    NumberAnimation { id: back; target: row; property: "slide"; to: 0; duration: 420; easing.type: Easing.OutBack; easing.overshoot: 2 }
+    SequentialAnimation {
+        id: away
+        NumberAnimation { target: row; property: "slide"; to: row.slide < 0 ? -row.width * 1.1 : row.width * 1.1; duration: 180; easing.type: Easing.InQuad }
+        ScriptAction { script: { row.remove() } }
+    }
+
+    // What shows under the row as it slides: the bin.
+    Rectangle {
+        anchors.fill: parent
+        anchors.margins: 4
+        radius: 14
+        color: Dil.alpha("#ff3d6e", Math.min(0.5, Math.abs(row.slide) / Math.max(row.width, 1)))
+        Text {
+            anchors.verticalCenter: parent.verticalCenter
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.leftMargin: 20
+            anchors.rightMargin: 20
+            horizontalAlignment: row.slide < 0 ? Text.AlignRight : Text.AlignLeft
+            text: dTr("Delete")
+            color: "#ffffff"
+            font.pixelSize: 14 * Fonts.k
+            opacity: Math.min(1, Math.abs(row.slide) / 80)
+        }
+    }
+
+    Rectangle {
+        id: card
+        x: row.slide
+        y: 4
+        scale: tap.pressed && !row.swiping ? 0.97 : 1
+        animate scale { duration: 160ms; easing: ease-out }
+        width: row.width
+        height: row.height - 8
+        radius: 14
+        color: tap.pressed && !row.swiping ? "#ffffff1c" : "#ffffff0d"
+        animate color { duration: 120ms }
+        border.width: 1
+        borderColor: "#ffffff14"
+
+        Column {
+            anchors.right: parent.right
+            anchors.rightMargin: 16
+            anchors.left: parent.left
+            anchors.leftMargin: 16
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: 2
+            Text {
+                width: parent.width
+                horizontalAlignment: Text.AlignRight
+                text: row.expr + " ="
+                color: "#a9a6c9"
+                font.pixelSize: 14 * Fonts.k
+                elide: Text.ElideLeft
+            }
+            Text {
+                width: parent.width
+                horizontalAlignment: Text.AlignRight
+                text: row.result
+                color: "#f4f6ff"
+                font.pixelSize: 22 * Fonts.k
+                font.weight: 300
+                elide: Text.ElideLeft
+            }
+        }
+    }
+
+    // Tap and swipe are one MouseArea: it claims the press (so the backdrop
+    // under the tape never hears it), a sideways move past 10 dp makes it a
+    // swipe, and a click counts only when no swipe happened. A vertical drag
+    // is still the ListView's, which takes it past its own threshold.
+    property real pressX: 0
+    property bool swiping: false
+
+    MouseArea {
+        id: tap
+        anchors.fill: parent
+        onPressed: {
+            row.pressX = tap.mouseX
+            row.swiping = false
+            back.stop()
+        }
+        onPositionChanged: {
+            const dx = tap.mouseX - row.pressX
+            if (!row.swiping && Math.abs(dx) > 10) row.swiping = true
+            if (row.swiping) row.slide = dx
+        }
+        onReleased: {
+            if (!row.swiping) return
+            if (Math.abs(row.slide) > row.width / 3) away.restart()
+            else back.restart()
+        }
+        onCanceled: {
+            if (row.swiping) back.restart()
+            row.swiping = false
+        }
+        onClicked: {
+            if (!row.swiping) row.reuse()
+        }
+    }
+}

@@ -1,0 +1,13 @@
+{
+  "name": "Notes Exporter",
+  "id": "org.dil.notesexporter",
+  "bundle_id": "org.dil.notesexporter",
+  "description": "Notes Exporter",
+  "category": "public.app-category.productivity",
+  "copyright": "© Notes Exporter",
+  "min_size": [360, 480],
+  "default_size": [480, 760],
+  "file_associations": [
+    { "extension": ".note", "name": "Exported note", "mime": "text/x-note", "role": "Editor" }
+  ]
+}

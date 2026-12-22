@@ -1,0 +1,122 @@
+// Controls review PASS 19 (2026-10-21): a second look the same day, at what
+// pass 18's fixes changed and at what it did not read. Each check states the
+// control's own documented contract (or the expected behaviour); the dtest asserts it.
+// A failure is a finding.
+//
+//   spr   an editable SpinBox reads what was typed on Return: a number out
+//         of range is clamped into it (spin_box.dil's header says so).
+//   spf   ...and on losing focus: a cleared field goes back to the value.
+//   dlc   a DelayButton checked from outside shows a full bar (the
+//         checkStateSet sets progress to 1).
+//   tst   two toasts with the same text are both said to a screen reader
+//         (an -Accessibility run).
+
+ControlsProbe1021b : Item {
+    id: root
+
+    Rectangle { anchors.fill: parent; color: Theme.surface }
+
+    // ---- spr / spf ---------------------------------------------------------------
+    SpinBox { id: spa; x: 10; y: 10; from: 10; to: 99; value: 50; editable: true }
+    readonly property int spaValue: spa.value
+    TextField { id: other; x: 10; y: 100; width: 180; text: "x" }
+    function focusOther() { other.forceActiveFocus() }
+
+    // ---- dlc ---------------------------------------------------------------------
+    DelayButton { id: dly; x: 10; y: 170; text: "Hold" }
+    readonly property real dlyProgress: dly.progress
+    function dlyCheck() { dly.checked = true }
+
+    // ---- tst ---------------------------------------------------------------------
+    ToastManager { id: tm }
+    function tmTwice() { tm.show("Saved", 0); tm.show("Saved", 0) }
+}
+
+// ---- the fixes' own checks (2026-10-21, after the review) -----------------------
+//   tri   CheckBox tristate: clicks go Unchecked, Partially, Checked, round;
+//         a partial box set by the app (no tristate) goes to Checked.
+//   pbd   ProgressBar says "42%"; BusyIndicator is a node only while it runs.
+//   adj   a screen reader's adjust steps a Slider, a Tumbler (to the next
+//         item), an editable SpinBox and the TimePicker (an -Accessibility run).
+ControlsProbe1021bFix : Item {
+    id: root
+    Rectangle { anchors.fill: parent; color: Theme.surface }
+
+    CheckBox { id: tri; x: 10; y: 10; text: "All"; tristate: true }
+    readonly property int triState: tri.checkState
+    readonly property bool triChecked: tri.checked
+    CheckBox { id: part; x: 10; y: 70; text: "Mixed"; checkState: Dil.PartiallyChecked }
+    readonly property int partState: part.checkState
+    readonly property bool partChecked: part.checked
+    CheckDelegate { id: cdl; x: 200; y: 10; width: 200; text: "Row"; tristate: true }
+    readonly property int cdlState: cdl.checkState
+
+    ProgressBar { id: pb; x: 10; y: 140; width: 200; value: 0.42 }
+    property bool busyOn: true
+    BusyIndicator { id: busy; x: 230; y: 120; running: root.busyOn }
+    function busyStop() { root.busyOn = false }
+
+    Slider { id: sl; x: 10; y: 200; width: 200; from: 0; to: 10; value: 5; stepSize: 1 }
+    readonly property real slValue: sl.value
+    Tumbler { id: tu; x: 230; y: 200; model: 10; currentIndex: 3 }
+    readonly property int tuIndex: tu.currentIndex
+    SpinBox { id: sb; x: 10; y: 280; from: 0; to: 99; value: 50; editable: true }
+    readonly property int sbValue: sb.value
+    TimePicker { id: tpk; x: 10; y: 360; is24Hour: true; hour: 7; minute: 30 }
+    readonly property int tpkHour: tpk.hour
+
+    // A key a control leaves alone reaches what holds it (Keys.on<Key>Pressed
+    // starts accepted): Up past a horizontal Slider, Up past a SpinBox at its
+    // top, Escape past a closed ComboBox.
+    property int caught: 0
+    Item {
+        x: 230; y: 400; width: 180; height: 200
+        Keys.onUpPressed:     { root.caught += 1 }
+        Keys.onEscapePressed: { root.caught += 10 }
+        Slider { id: hs; width: 180; from: 0; to: 10; value: 5 }
+        SpinBox { id: sbl; y: 60; from: 0; to: 9; value: 9 }
+        ComboBox { id: cb; y: 130; width: 180; model: ["a", "b"] }
+    }
+    function hsFocus() { hs.forceActiveFocus() }
+    function sblFocus() { sbl.forceActiveFocus() }
+    function cbFocus() { cb.forceActiveFocus() }
+}
+
+//   mnu   Menu keys: Home, End; Right on a submenu row opens it on its first
+//         row; Left there reopens the menu on that row.
+//   dlg   Dialog's standard buttons in the platform's order (Windows here:
+//         OK before Cancel).
+ControlsProbe1021bMenu : Item {
+    id: root
+    Rectangle { anchors.fill: parent; color: Theme.surface }
+    Button {
+        id: opener
+        x: 10; y: 10; text: "Open"
+        Menu {
+            id: menu
+            MenuItem { text: "One" }
+            MenuItem { text: "Two" }
+            Menu {
+                id: sub
+                title: "More"
+                MenuItem { text: "Sub A" }
+                MenuItem { text: "Sub B" }
+            }
+            MenuItem { text: "Last" }
+        }
+    }
+    function openMenu() { menu.open() }
+    readonly property int menuIndex: menu.currentIndex
+    readonly property bool menuOpen: menu.opened
+    readonly property int subIndex: sub.currentIndex
+    readonly property bool subOpen: sub.opened
+    // a desktop menu cascades (the submenu beside it, it stays open); a phone's swaps
+    readonly property bool menuCascade: menu.cascade
+
+    Dialog { id: dlg; title: "Ask"; standardButtons: Dialog.Ok | Dialog.Cancel }
+    function openDialog() { dlg.open() }
+    property int dlgFirst: 0
+    property int dlgSecond: 0
+    function readOrder() { root.dlgFirst = dlg.standardAt(false, 0); root.dlgSecond = dlg.standardAt(false, 1) }
+    readonly property bool dlgAcceptFirst: dlg.dil_acceptFirst
+}

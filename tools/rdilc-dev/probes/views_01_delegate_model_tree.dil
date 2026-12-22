@@ -1,0 +1,8 @@
+// aim: a DelegateModel over a tree
+struct Node { label: string; kids: list<Node> }
+Screen : VerticalLayout {
+    id: root
+    property tree<Node> t
+    DelegateModel { id: dm; model: root.t; delegate: Text { text: model.label } }
+    ListView { height: 50; model: dm }
+}

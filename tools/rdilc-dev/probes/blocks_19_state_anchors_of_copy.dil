@@ -1,0 +1,17 @@
+// aim: a state's anchors on a copy
+Screen : Item {
+    id: root
+    property bool on: false
+    width: 100
+    height: 100
+    states: [
+        State {
+            name: "on"
+            when: root.on
+            AnchorChanges { target: cell; anchors.right: root.right }
+        }
+    ]
+    for i in 0..1 {
+        Rectangle { id: cell; width: 10; height: 10; anchors.left: parent.left }
+    }
+}

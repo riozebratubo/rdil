@@ -1,0 +1,441 @@
+// What a comparison found (review 2026-11-12b: the
+// same random presses, keys and writes through both, the values compared
+// after each). ctl_1112_probe_dtest.cpp drives these.
+//
+// Buttons:
+// #1 A press let go off the button says `canceled`, not `released` (the
+//    handleRelease: wasPressed) -- every kind of button said `released`.
+// #2 Let go back over the button at a place no move said first, the release
+//    is where the pointer is: it said `canceled` and then `clicked`.
+// #3 Disabled while a finger holds it, a button's press is cancelled: no
+//    click on the release, and a DelayButton does not go on to `activated`.
+Ctl1112Buttons : Item {
+    id: root
+    width: 400; height: 500
+    property string log: ""
+    Column {
+        spacing: 0
+        Button { id: b0; width: 200; height: 50; text: "b"
+            onClicked: { root.log = root.log + "c0 " }
+            onReleased: { root.log = root.log + "r0 " }
+            onCanceled: { root.log = root.log + "x0 " }
+        }
+        CheckBox { id: b1; width: 200; height: 50; text: "b"
+            onClicked: { root.log = root.log + "c1 " }
+            onReleased: { root.log = root.log + "r1 " }
+            onCanceled: { root.log = root.log + "x1 " }
+        }
+        RadioButton { id: b2; width: 200; height: 50; text: "b"
+            onClicked: { root.log = root.log + "c2 " }
+            onReleased: { root.log = root.log + "r2 " }
+            onCanceled: { root.log = root.log + "x2 " }
+        }
+        Switch { id: b3; width: 200; height: 50; text: "b"
+            onClicked: { root.log = root.log + "c3 " }
+            onReleased: { root.log = root.log + "r3 " }
+            onCanceled: { root.log = root.log + "x3 " }
+        }
+        ItemDelegate { id: b4; width: 200; height: 50; text: "b"
+            onClicked: { root.log = root.log + "c4 " }
+            onReleased: { root.log = root.log + "r4 " }
+            onCanceled: { root.log = root.log + "x4 " }
+        }
+        TabButton { id: b5; width: 200; height: 50; text: "b"
+            onClicked: { root.log = root.log + "c5 " }
+            onReleased: { root.log = root.log + "r5 " }
+            onCanceled: { root.log = root.log + "x5 " }
+        }
+        CheckDelegate { id: b6; width: 200; height: 50; text: "b"
+            onClicked: { root.log = root.log + "c6 " }
+            onReleased: { root.log = root.log + "r6 " }
+            onCanceled: { root.log = root.log + "x6 " }
+        }
+        DelayButton { id: b7; width: 200; height: 50; text: "b"; delay: 300
+            onClicked: { root.log = root.log + "c7 " }
+            onReleased: { root.log = root.log + "r7 " }
+            onCanceled: { root.log = root.log + "x7 " }
+            onActivated: { root.log = root.log + "A7 " }
+        }
+    }
+    readonly property bool held: b0.pressed
+    readonly property bool delayHeld: b7.pressed
+    readonly property real delayProgress: b7.progress
+    function disable(k: int) {
+        if k == 0 { b0.enabled = false }
+        if k == 7 { b7.enabled = false }
+    }
+}
+
+// SpinBox: a 0..99 box takes two digits. Its field's validator was a
+// DoubleValidator in the scientific notation it starts with, where every
+// number may still become one in range, so "1200" and an "e" were typed.
+Ctl1112Spin : Item {
+    id: root
+    width: 400; height: 500
+    SpinBox { id: sb; editable: true }
+    readonly property int value: sb.value
+    function focusIt() { sb.forceActiveFocus() }
+}
+
+// Drawer:
+// #1 Not interactive, it is the app's to shut: a press beside it and Escape
+//    leave it open (the tryClose and keyPressEvent ask `interactive`).
+// #2 open() and close() in one handler: the show that was said is taken back
+//    (aboutToHide, closed), and the next open() says aboutToShow again.
+// #3 close() and open() in one handler on an open drawer: the hide that was
+//    said is followed by aboutToShow and opened.
+Ctl1112Drawer : Item {
+    id: root
+    width: 400; height: 500
+    property string log: ""
+    Drawer {
+        id: dr
+        drawerWidth: 200
+        onOpened: { root.log = root.log + "O " }
+        onClosed: { root.log = root.log + "C " }
+        onAboutToShow: { root.log = root.log + "s " }
+        onAboutToHide: { root.log = root.log + "h " }
+    }
+    readonly property bool up: dr.opened
+    readonly property real at: dr.position
+    function open()      { dr.open() }
+    function close()     { dr.close() }
+    function openClose() { dr.open(); dr.close() }
+    function closeOpen() { dr.close(); dr.open() }
+    function freeze()    { dr.interactive = false }
+    function clear()     { root.log = "" }
+}
+
+// Tumbler:
+// #1 A row there is not is not taken: -1 written over six wrapping values
+//    came back as the last one.
+// #2 `wrap` coming on keeps the row: the ring was only filled then, started
+//    at its first row and said so.
+Ctl1112Tumbler : Item {
+    id: root
+    width: 400; height: 500
+    property bool wide: false
+    Tumbler {
+        id: t
+        model: ["a", "b", "c", "d", "e", "f"]
+        visibleItemCount: 3
+        wrap: root.wide
+    }
+    Tumbler {
+        id: ring
+        x: 100
+        model: ["a", "b", "c", "d", "e", "f"]
+        visibleItemCount: 3
+    }
+    readonly property int cur: t.currentIndex
+    readonly property int ringCur: ring.currentIndex
+    function put(i: int)     { t.currentIndex = i }
+    function ringPut(i: int) { ring.currentIndex = i }
+    function widen()         { root.wide = true }
+}
+
+// Popup:
+// #8 the per-side padding: horizontalPadding, verticalPadding and
+//    left/right/top/bottomPadding (Popup had only `padding`, so a menu-like
+//    Popup could not drop its sides to let MenuItem rows span it, as a
+//    Menu's do). Each follows the one above it, as Pane's.
+Ctl1112PopupPads : Item {
+    id: root
+    width: 400; height: 500
+    property int hits: 0
+    property int plainHits: 0
+    Popup {
+        id: pp
+        x: 0; y: 0
+        closePolicy: Popup.NoAutoClose
+        horizontalPadding: 0
+        verticalPadding: 8
+        Rectangle {
+            width: 100; height: 40
+            MouseArea { anchors.fill: parent; onPressed: { root.hits += 1 } }
+        }
+    }
+    // One side alone over the set.
+    Popup {
+        id: one
+        x: 0; y: 200
+        closePolicy: Popup.NoAutoClose
+        horizontalPadding: 12
+        leftPadding: 20
+        Rectangle { width: 100; height: 40 }
+    }
+    // Left to `padding`: all round, as before.
+    Popup {
+        id: plain
+        x: 0; y: 300
+        closePolicy: Popup.NoAutoClose
+        Rectangle {
+            width: 100; height: 40
+            MouseArea { anchors.fill: parent; onPressed: { root.plainHits += 1 } }
+        }
+    }
+    readonly property real pw: pp.width
+    readonly property real ph: pp.height
+    readonly property real lp: pp.leftPadding
+    readonly property real tp: pp.topPadding
+    readonly property real ow: one.width
+    readonly property real oh: one.height
+    readonly property real qw: plain.width
+    readonly property real qr: plain.rightPadding
+    function open()      { pp.open(); one.open(); plain.open() }
+}
+
+// Review 2026-11-13c: a popup a desktop host shows in a window of its own
+// keeps see-through room round it for its shadow. The room was a fixed 24 dp,
+// and what throws a wider one -- the Fluent dialog's glow reaches 72 dp, and
+// 16 lower -- was cut off square by the window. The room follows what the
+// popup holds (Item::paint_outset()). ctl_1112_probe_dtest.cpp plays the host.
+// (rdil's copy: popups in windows of their own wait for the hosts, R10-R13; `room`
+// answers -1 until then, and the suite leaves its case out.)
+
+Ctl1113PopupRoom : Item {
+    id: root
+    width: 400; height: 500
+    Popup {
+        id: wide
+        x: 150; y: 200
+        padding: 0
+        closePolicy: Popup.NoAutoClose
+        Item {
+            width: 100; height: 60
+            RectangularGlow { anchors.fill: parent; glowRadius: 30; cornerRadius: 40; color: "#00000040" }
+            Rectangle { anchors.fill: parent; color: "#ffffff" }
+        }
+    }
+    Popup {
+        id: flat
+        x: 10; y: 10
+        padding: 0
+        closePolicy: Popup.NoAutoClose
+        Rectangle { width: 100; height: 60; color: "#ffffff" }
+    }
+    // The same room for the other things that throw a shadow: a
+    // RectangularShadow, and a layer's MultiEffect.
+    Popup {
+        id: shadowed
+        x: 150; y: 320
+        padding: 0
+        closePolicy: Popup.NoAutoClose
+        Item {
+            width: 100; height: 60
+            RectangularShadow { anchors.fill: parent; blur: 40; offset.y: 12; color: "#00000040" }
+            Rectangle { anchors.fill: parent; color: "#ffffff" }
+        }
+    }
+    Popup {
+        id: layered
+        x: 10; y: 320
+        padding: 0
+        closePolicy: Popup.NoAutoClose
+        Rectangle {
+            width: 100; height: 60; color: "#ffffff"
+            layer.enabled: true
+            layer.effect: MultiEffect { shadowEnabled: true; shadowBlur: 1.0; blurMax: 48; shadowVerticalOffset: 10 }
+        }
+    }
+    function open() { wide.open(); flat.open(); shadowed.open(); layered.open() }
+    // The room each window keeps, in px, after a frame of that window's own.
+    function room(which: int) -> real native {
+        let _ = which;
+        return -1.0;
+    }
+}
+
+// Review 2026-11-13c, the keyboard on every control against the mouse.
+// A modal Dialog or an open Drawer did not take the keyboard (the have
+// focus: true): Tab walked the page behind, Space clicked what was there and
+// typing went into a field under the dialog -- its own buttons Tab never
+// reached. A RoundButton and a DelayButton hold a Button: forceActiveFocus()
+// and `focus = true` stopped at the holder (no ring, Space clicked nothing)
+// and `activeFocus` read false when Tab had brought the focus.
+Ctl1113Keys : Item {
+    id: root
+    width: 400; height: 500
+    property string log: ""
+    Column {
+        Button { id: first; text: "Dialog"; onClicked: dlg.open() }
+        TextField { id: under; width: 200 }
+        Button { id: opensDrawer; text: "Drawer"; onClicked: drw.open() }
+        RoundButton { id: round; text: "R"; onClicked: { root.log = root.log + "round " } }
+        DelayButton { id: delay; text: "D"; delay: 0; onActivated: { root.log = root.log + "delay " } }
+    }
+    Dialog {
+        id: dlg
+        modal: true
+        standardButtons: Dialog.Ok | Dialog.Cancel
+        onAccepted: { root.log = root.log + "accepted " }
+        onRejected: { root.log = root.log + "rejected " }
+        Text { text: "body" }
+    }
+    Drawer {
+        id: drw
+        width: 200; height: root.height
+        Button { id: inDrawer; text: "In"; onClicked: { root.log = root.log + "in " } }
+    }
+    readonly property string typed: under.text
+    readonly property bool dialogUp: dlg.opened
+    readonly property bool drawerUp: drw.opened
+    readonly property bool firstHas: first.activeFocus
+    readonly property bool underHas: under.activeFocus
+    readonly property bool roundHas: round.activeFocus
+    readonly property bool delayHas: delay.activeFocus
+    function openDialog() { dlg.open() }
+    function openDrawer() { drw.open() }
+    function closeDrawer() { drw.close() }
+    function forceRound() { round.forceActiveFocus() }
+    function focusDelay() { delay.focus = true }
+    function clear() { root.log = "" }
+}
+
+// Review 2026-11-17: a Dialog's mnemonic presses only the button it marks.
+// Typed text with no key code (what s.type() and an input method send) and
+// a label with no mnemonic are no match: "z" used to accept the dialog.
+Ctl1117Mnemonic : Item {
+    id: root
+    width: 400; height: 500
+    property string log: ""
+    Dialog {
+        id: dlg
+        modal: true
+        acceptText: "&Delete"
+        rejectText: "Keep"
+        dil_shiftEnter: root.shiftEnter
+        onAccepted: { root.log = root.log + "accepted " }
+        onRejected: { root.log = root.log + "rejected " }
+        Text { text: "body" }
+    }
+    readonly property bool dialogUp: dlg.opened
+    // Review 2026-11-20: the underlines Alt shows, and what takes them away.
+    readonly property bool altShown: dlg.dil_altHeld
+    // 2026-11-24: Shift+Enter answers as Enter only where the dialog says so.
+    property bool shiftEnter: false
+    function openDialog() { dlg.open() }
+    function allowShiftEnter() { root.shiftEnter = true }
+}
+
+// Review 2026-11-13c: TabBar is a focus scope -- `bar.activeFocus` while
+// one of its tabs has the keys (it read false), and `bar.forceActiveFocus()`
+// or `focus: true` on the bar put them on the current tab (they stopped at
+// the bar: nothing showed, no key did anything). And a Tumbler shows that it
+// has the keyboard: two lines round its current row.
+Ctl1113TabFocus : Item {
+    id: root
+    width: 400; height: 500
+    Column {
+        Button { id: before; text: "Before" }
+        TabBar { id: bar; width: 300; TabButton { id: t0; text: "One" } TabButton { id: t1; text: "Two" } TabButton { id: t2; text: "Three" } }
+        Tumbler { id: tum; model: 5 }
+    }
+    readonly property bool barHas: bar.activeFocus
+    readonly property int  tabHas: t0.activeFocus ? 0 : t1.activeFocus ? 1 : t2.activeFocus ? 2 : -1
+    readonly property bool tumShows: tum.visualFocus
+    function third()     { bar.currentIndex = 2 }
+    function forceBar()  { bar.forceActiveFocus() }
+    function focusBar()  { bar.focus = true }
+    function forceTum()  { tum.forceActiveFocus() }
+}
+
+// Review 2026-11-13d: a ComboBox held a row (an ItemDelegate in a holder) for
+// every entry of its model from the moment the screen was built, shut or not
+// -- 27 us a row to make, and each walked every frame. The rows are made as
+// the list opens now, and it still opens scrolled to the current one.
+Ctl1113ComboRows : Item {
+    id: root
+    width: 400; height: 500
+    property list<string> names
+    property int picked: -1
+    Component.onCompleted: { for i in 0..120 { names.append("row {i}") } }
+    ComboBox { id: cb; width: 300; model: root.names; currentIndex: 100; onActivated: { root.picked = currentIndex } }
+    readonly property int at: cb.currentIndex
+    readonly property bool up: cb.opened
+    readonly property int rows: cb.dil_rows
+    function open() { cb.open() }
+    function close() { cb.close() }
+}
+
+// Review 2026-11-13g: what a control opens over the page, from inside a holder
+// that is scaled (a screen designed at one size and scaled to fit the
+// window). The list, the menu and the input method's caret were put where the
+// control would be with no scale: the menu of a button drawn at (150, 480)
+// opened at (100, 360).
+Ctl1113gScaled : Item {
+    id: root
+    width: 600; height: 700
+    property int picked: -1
+    readonly property bool listUp: cb.opened
+    function popMenu() { menu.open() }
+    // mapToGlobal and back, through the scale.
+    property real gx: 0
+    property real gy: 0
+    property real lx: 0
+    property real ly: 0
+    function where() {
+        let p = mb.mapToGlobal(0, 0)
+        gx = p.x
+        gy = p.y
+        let q = mb.mapFromGlobal(p.x + 15, p.y + 30)
+        lx = q.x
+        ly = q.y
+    }
+    Item {
+        width: 300; height: 400
+        scale: 1.5
+        transformOrigin: Item.TopLeft
+        ComboBox { id: cb; x: 100; y: 60; width: 140; model: ["one", "two", "three"]; onActivated: { root.picked = currentIndex } }
+        TextField { id: tf; x: 100; y: 240; width: 140; text: "hello" }
+        Button {
+            id: mb
+            x: 100; y: 320; text: "menu"
+            Menu { id: menu; MenuItem { text: "Copy" } MenuItem { text: "Paste" } }
+        }
+    }
+}
+
+// Review 2026-11-13g: where a DropArea takes a drag. The areas are looked
+// through as a list, so nothing cut them the way a press is cut going down
+// the tree: the part of one a Flickable has scrolled out under a bar took a
+// drag held over the bar (and the drop), and one in a scaled holder took it
+// where it would be unscaled.
+Ctl1113gDrop : Item {
+    id: root
+    width: 400; height: 400
+    property int dropped: 0
+    readonly property bool overList: inList.containsDrag
+    readonly property bool overScaled: scaled.containsDrag
+    readonly property real chipX: chip.x
+    readonly property real chipY: chip.y
+    function scrollTo(v: real) { fl.contentY = v }
+    Rectangle {
+        id: chip
+        x: 4 + chipDrag.translation.x
+        y: 4 + chipDrag.translation.y
+        width: 30; height: 30
+        Drag.dragType: Drag.Internal
+        Drag.mimeData: { "text/plain": "x" }
+        Drag.active: chipDrag.active
+        DragHandler {
+            id: chipDrag
+            target: null
+            onActiveChanged: { if !chipDrag.active { chip.Drag.drop() } }
+        }
+    }
+    Rectangle { y: 100; width: 180; height: 40; color: "#808080" }
+    Flickable {
+        id: fl
+        y: 140; width: 180; height: 200
+        clip: true
+        contentWidth: 180; contentHeight: 600
+        DropArea { id: inList; width: 100; height: 60; onDropped: { root.dropped += 1 } }
+    }
+    Item {
+        x: 200; y: 150; width: 100; height: 100
+        scale: 2
+        transformOrigin: Item.TopLeft
+        DropArea { id: scaled; x: 10; y: 10; width: 40; height: 40; onDropped: { root.dropped += 100 } }
+    }
+}

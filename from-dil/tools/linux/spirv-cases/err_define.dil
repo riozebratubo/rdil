@@ -1,0 +1,13 @@
+// expect: nothing preprocesses the shader
+Case : Item {
+    Rectangle {
+        width: 40; height: 40
+        ShaderEffect {
+            u0: 0.5
+            fragment {
+#define A 1
+void main() { fColor = vec4(A); }
+            }
+        }
+    }
+}

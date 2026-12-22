@@ -1,0 +1,7 @@
+// expect: a slot is held by a container inside the component, such as a StackLayout; 'label' is not one
+Card : Item {
+    slot art: label
+    width: 10; height: 10
+    Text { id: label; text: "x" }
+}
+Screen : VerticalLayout { Card { } }

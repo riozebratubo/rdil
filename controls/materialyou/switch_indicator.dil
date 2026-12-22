@@ -1,0 +1,121 @@
+// SwitchIndicator -- the track and thumb of a Switch, in the Material You style.
+//
+// Material 3's switch: a 52 x 32 pill. Off, a surface-container track in a
+// 2 dp outline with a small 16 dp thumb in the outline colour; on, a primary
+// track with a 24 dp on-primary thumb carrying a tick. The thumb grows to
+// 28 dp under the finger, and travels on Expressive's fast spatial spring, so
+// it lands with a slight bounce. The state layer is a 40 dp circle round the
+// thumb; keyboard focus is the FocusRing round the track.
+
+import "state_layer.dil"
+import "focus_ring.dil"
+
+SwitchIndicator : Item {
+    id: art
+
+    property real position: 0      // 0 off, 1 on
+    property bool checked: false
+    property bool pressed: false
+    property bool hovered: false
+    property bool focused: false
+    property bool active: true
+    // Laid out right to left: the Switch turns this art over (on is the
+    // left-hand end), and the tick turns itself back, since Material's check
+    // icon is not mirrored.
+    property bool mirrored: false
+
+    readonly property real trackW: Theme.switchWidth
+    readonly property real trackH: Theme.switchHeight
+    readonly property bool on: art.checked
+
+    // Where the thumb is, 0 to 1: under a finger it follows `position` -- the
+    // control feeds the drag through it, a pixel for a pixel -- and otherwise
+    // it is `checked`'s end, reached on the spring rather than the control's
+    // own 140 ms curve. The spring is off while the finger is down, so the
+    // drag is not smoothed; letting go springs from wherever the finger left
+    // it (the control's own 140 ms Behavior is also gated on the press, so
+    // the two never animate over each other).
+    property real travel: art.pressed ? art.position : (art.checked ? 1 : 0)
+    Behavior on travel {
+        enabled: !art.pressed
+        NumberAnimation { duration: Theme.motionFastSpatial; easing.type: Easing.OutBack; easing.overshoot: 1.2 }
+    }
+
+    property real thumb: art.pressed && art.active ? 28 : art.on ? Theme.switchThumbSize : Theme.switchThumbOffSize
+    Behavior on thumb {
+        NumberAnimation { duration: Theme.motionFastSpatial; easing.type: Easing.OutBack; easing.overshoot: 1.7 }
+    }
+
+    // The thumb's centre runs between the centres of an "on" thumb at either end.
+    readonly property real endInset: art.trackH * 0.5
+    // The spring's overshoot shows at both ends: past "on" turning on, and
+    // past "off" turning off (2 dp at most either way, inside the track).
+    // Clamped at 0 the way off landed flat (controls review 24).
+    readonly property real cx: art.endInset + Math.max(-0.1, Math.min(1.1, art.travel)) * (art.trackW - art.endInset * 2)
+    readonly property real cy: art.trackH * 0.5
+
+    width: art.trackW
+    height: art.trackH
+
+    Rectangle {
+        anchors.fill: parent
+        radius: art.trackH * 0.5
+        color: !art.active ? (art.on ? Dil.alpha(Theme.onSurface, 0.12) : Dil.alpha(Theme.surfaceContainerHighest, 0.12))
+             : art.on ? Theme.switchTrackOnColor
+                      : Theme.switchTrackColor
+        border.width: art.on ? 0 : 2
+        border.color: art.active ? Theme.switchTrackOutline : Dil.alpha(Theme.onSurface, 0.12)
+    }
+
+    StateLayer {
+        x: art.cx - 20
+        y: art.cy - 20
+        width: 40
+        height: 40
+        cornerRadius: 20
+        ink: art.on ? Theme.primary : Theme.onSurface
+        pressed: art.pressed
+        hovered: art.hovered
+        active: art.active
+        pressX: 20
+        pressY: 20
+    }
+
+    Rectangle {
+        x: art.cx - art.thumb * 0.5
+        y: art.cy - art.thumb * 0.5
+        width: art.thumb
+        height: art.thumb
+        radius: art.thumb * 0.5
+        color: !art.active ? (art.on ? Theme.surface : Dil.alpha(Theme.onSurface, 0.38))
+             : art.on ? ((art.pressed || art.hovered) ? Theme.primaryContainer : Theme.switchThumbOnColor)
+                      : ((art.pressed || art.hovered) ? Theme.onSurfaceVariant : Theme.switchThumbColor)
+    }
+
+    // The tick on an "on" thumb: 16 dp, Material's check icon.
+    Shape {
+        visible: art.on && art.thumb > 20
+        x: art.cx - 8
+        y: art.cy - 8
+        width: 16
+        height: 16
+        transform: Scale { xScale: art.mirrored ? -1 : 1; origin.x: 8 }
+        ShapePath {
+            strokeColor: art.active ? Theme.switchIconOnColor : Dil.alpha(Theme.onSurface, 0.38)
+            strokeWidth: 2
+            fillColor: "#00000000"
+            capStyle: ShapePath.RoundCap
+            joinStyle: ShapePath.RoundJoin
+            startX: 3
+            startY: 8.5
+            PathLine { x: 6.5; y: 12 }
+            PathLine { x: 13; y: 4.5 }
+        }
+    }
+
+    FocusRing {
+        anchors.fill: parent
+        shown: art.focused && art.active
+        cornerRadius: art.trackH * 0.5
+    }
+}

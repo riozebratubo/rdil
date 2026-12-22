@@ -1,0 +1,45 @@
+// expect: ok
+// What a date does beyond ok_date.dil: zones, instants, text in and out, the
+// calendar's edges, elapsed vs wall-clock arithmetic and relative time.
+DatesMore : VerticalLayout {
+    id: root
+    property date meeting: Date.ymd(2026, 8, 21, 9, 30).withZone("America/New_York")
+    property date parsed: Date.fromString("2026-09-21T14:05:09+02:00[Europe/Paris]")
+    property date typed: Date.fromString("21/09/2026", "dd/MM/yyyy")
+    property date stamp: Date.fromMSecsSinceEpoch(1790010309045, "UTC")
+    property date never: Date.invalid()
+    property real elapsed: root.meeting.msecsTo(root.parsed)
+    property list<string> places: Date.zones()
+
+    function inTokyo() -> date {
+        return root.meeting.toZone("Asia/Tokyo")
+    }
+
+    function nextBilling(from: date) -> date {
+        return from.addMonths(1).startOfMonth().withTime(9, 0)
+    }
+
+    Text { text: Dil.formatDateTime(root.inTokyo(), "yyyy-MM-dd HH:mm ttt") }
+    Text { text: Dil.formatDateTime(root.meeting, Dil.ISODate) }
+    Text { text: Dil.formatDateTime(root.meeting, Dil.RFC2822Date) }
+    Text { text: Dil.formatDate(root.meeting, Dil.ISODateWithMs) + Dil.formatTime(root.meeting, Dil.TextDate) }
+    Text { text: root.meeting.toISOString() + " " + root.meeting.timeZoneId() }
+    Text { text: "{root.meeting.getTime()} {root.meeting.utcOffset()} {root.meeting.getTimezoneOffset()}" }
+    Text { visible: root.meeting.isDaylightTime() && root.parsed.toUTC() < root.meeting.toLocalTime(); text: "dst" }
+    Text { text: "{root.meeting.dayOfYear()} {root.meeting.weekNumber()} {root.meeting.weekYear()}" }
+    Text { text: "{root.meeting.daysInMonth()} {root.meeting.isLeapYear()} {Date.isLeapYear(2028)}" }
+    Text { text: "{Date.daysInMonth(2026, 1)} {Date.daysInYear(2026)} {Date.weeksInYear(2026)}" }
+    Text { text: Dil.formatDate(root.meeting.addYears(1).addHours(1.5).addMinutes(10).addSecs(30).addMSecs(250), "d MMM yyyy") }
+    Text { text: Dil.formatDate(root.meeting.withYear(2027).withMonth(1).withDate(29).withTime(8, 15, 0, 0), "d MMM yyyy") }
+    Text { text: Dil.formatDate(root.meeting.startOfWeek(), "d") + Dil.formatDate(root.meeting.endOfWeek(), "d") }
+    Text { text: Dil.formatDate(root.meeting.startOfMonth(), "d") + Dil.formatDate(root.meeting.endOfMonth(), "d") }
+    Text { text: Dil.formatDate(root.meeting.startOfYear(), "d") + Dil.formatDate(root.meeting.endOfYear().endOfDay(), "d") }
+    Text { text: "{root.meeting.monthsTo(root.typed)} {root.meeting.yearsTo(root.typed)} {root.meeting.secsTo(root.typed)} {root.elapsed}" }
+    Text { text: root.meeting.toRelative() + " " + root.meeting.toRelative(root.parsed) }
+    Text { text: Date.formatDuration(root.elapsed) + " " + Date.formatRelative(-1, "day") }
+    Text { text: Date.localZone() + " {root.places.length}" }
+    Text { text: Dil.formatDate(Date.now("Asia/Kolkata"), "HH:mm") + Dil.formatDate(Date.today(), "d") }
+    Text { text: Dil.formatDate(root.nextBilling(root.stamp), Locale.LongFormat) }
+    Text { text: Dil.formatDate(Date.fromSecsSinceEpoch(0), Dil.ISODate) }
+    Text { visible: !root.never.isValid(); text: "never" }
+}

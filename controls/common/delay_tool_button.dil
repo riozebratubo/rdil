@@ -1,0 +1,45 @@
+// DelayToolButton -- a DelayButton dressed as a ToolButton: held down for a
+// while before it counts, in a tool bar.
+//
+//     DelayToolButton { text: "Start"; delay: 1500; onActivated: { start() } }
+//
+// Not a common control: DelayButton is a Button, and a tool bar's ToolButton
+// has no hold. Everything a DelayButton does it does -- `delay`, `progress`,
+// `activated`, the check a full hold leaves, `progressBar` -- with the look of
+// a ToolButton: flat, tight, its state a disc when it is no wider than it is
+// tall. Its own progress is drawn across that disc; given a `progressBar`, it
+// draws none and fills the bar instead, which is how a tool bar shows the
+// hold across its whole width:
+//
+//     ToolBar {
+//         Item {
+//             anchors.fill: parent
+//             RowLayout {
+//                 anchors.fill: parent
+//                 DelayToolButton { text: "Start"; progressBar: hold }
+//             }
+//             ProgressBar { id: hold; anchors.fill: parent
+//                           contentItem: Item { Rectangle { width: parent.width * hold.position
+//                                                           height: parent.height; opacity: 0.35 } } }
+//         }
+//     }
+
+import "delay_button.dil"
+
+DelayToolButton : DelayButton {
+    id: control
+
+    dil_tool: true
+
+    // A flat button's colours, as ToolButton gives its Button: the label in
+    // the flat text colour, no fill at rest, and checked -- a full hold not
+    // yet clicked off -- the flat checked look rather than a filled one.
+    Material.foreground: Theme.flatButtonTextColor
+    Material.background: Theme.flatButtonColor
+    textColor: control.checked ? Theme.flatCheckedButtonTextColor
+             : control.highlighted ? Theme.flatHighlightedButtonTextColor
+             : control.Material_foreground
+    background: control.checked ? Theme.flatCheckedButtonColor
+              : control.highlighted ? Theme.toolButtonHighlightedColor
+              : control.Material_background
+}

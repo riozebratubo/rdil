@@ -1,0 +1,94 @@
+// Step 7 of docs/GRAPHICS.md: layers. The card casts a shadow, the line
+// glows (a shadow with no offset is a glow), the header has a tinted SVG
+// icon and a picture with rounded corners, and underneath: what a layer does
+// to opacity.
+
+LayeredChart : Column {
+    id: root
+    property list<real> values: [12, 18, 15, 24, 30, 27, 34]
+    property real maxValue: 40
+    property real plotW: 296
+    property real plotH: 120
+    spacing: 28
+
+    function px(i: int) -> real { return i * plotW / (values.length - 1) }
+    function py(v: real) -> real { return plotH - v / maxValue * plotH }
+    function line() -> list<point> {
+        let pts: list<point> = []
+        for i in 0..values.length {
+            pts.append(Dil.point(px(i), py(values[i])))
+        }
+        return pts
+    }
+
+    Rectangle {
+        width: 328
+        height: 220
+        radius: 16
+        color: "#1f1d26"
+
+        // The card's shadow: its own shape, blurred, moved and tinted.
+        layer.enabled: true
+        layer.effect: Layer.Shadow
+        layer.radius: 14
+        layer.offsetY: 6
+        layer.color: "#000000c0"
+
+        // A vector icon, tinted: one file serves in every colour.
+        Image {
+            x: 16; y: 14
+            width: 22; height: 22
+            source: "icons/trend.svg"
+            tint: "#f0c05a"
+        }
+        Text { x: 46; y: 16; text: "This week"; color: "#e8e4f0"; pixelSize: 16 }
+
+        // A picture with rounded corners: clipRadius clips through a layer.
+        Image {
+            x: 272; y: 10
+            width: 40; height: 30
+            source: "images/stripes.png"
+            fillMode: Image.PreserveAspectCrop
+            clipRadius: 8
+        }
+
+        Shape {
+            x: 16; y: 76
+            width: root.plotW
+            height: root.plotH
+
+            // The glow: the line's own shape, blurred and tinted, under it.
+            layer.enabled: true
+            layer.effect: Layer.Shadow
+            layer.radius: 8
+            layer.color: "#a58cffe0"
+
+            ShapePath {
+                strokeColor: "#e6dcff"
+                strokeWidth: 3
+                fillColor: "transparent"
+                joinStyle: ShapePath.RoundJoin
+                capStyle: ShapePath.RoundCap
+                PathPolyline { path: root.line() }
+            }
+        }
+    }
+
+    // Opacity, without and with a layer: two discs at half opacity.
+    Row {
+        spacing: 24
+        Item {
+            width: 140; height: 100
+            opacity: 0.5
+            Rectangle { x: 0; y: 10; width: 80; height: 80; radius: 40; color: "#f05a7a" }
+            Rectangle { x: 50; y: 10; width: 80; height: 80; radius: 40; color: "#5a8af0" }
+        }
+        Item {
+            width: 140; height: 100
+            opacity: 0.5
+            layer.enabled: true
+            Rectangle { x: 0; y: 10; width: 80; height: 80; radius: 40; color: "#f05a7a" }
+            Rectangle { x: 50; y: 10; width: 80; height: 80; radius: 40; color: "#5a8af0" }
+        }
+    }
+}

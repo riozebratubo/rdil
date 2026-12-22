@@ -1,0 +1,281 @@
+// Review 2026-11-15: every button-like control, each with every say it has
+// written down, driven through the same gestures (buttons_1115_probe_dtest.cpp).
+// What a tap, a click, a press let go elsewhere, Space and click() do is the
+// same whichever of them it is -- they are fourteen files, most of them a
+// copy of the same press handling, and the copies had drifted.
+Ctl1115Buttons : Item {
+    id: root
+    width: 400; height: 900
+    property string l_ab: ""
+    property string l_bt: ""
+    property string l_tb: ""
+    property string l_rb: ""
+    property string l_db: ""
+    property string l_cb: ""
+    property string l_rd: ""
+    property string l_sw: ""
+    property string l_cd: ""
+    property string l_idl: ""
+    property string l_sd: ""
+    property string l_tn: ""
+    property string l_mi: ""
+    property string l_mbi: ""
+    Column {
+        spacing: 6
+        AbstractButton {
+            id: ab
+            width: 90; height: 40; text: "ab"
+            onClicked: { root.l_ab = root.l_ab + "c" }
+            onToggled: { root.l_ab = root.l_ab + "t" }
+            onReleased: { root.l_ab = root.l_ab + "r" }
+            onCanceled: { root.l_ab = root.l_ab + "x" }
+            onDoubleClicked: { root.l_ab = root.l_ab + "d" }
+        }
+        Button {
+            id: bt
+            text: "bt"
+            onClicked: { root.l_bt = root.l_bt + "c" }
+            onToggled: { root.l_bt = root.l_bt + "t" }
+            onReleased: { root.l_bt = root.l_bt + "r" }
+            onCanceled: { root.l_bt = root.l_bt + "x" }
+            onDoubleClicked: { root.l_bt = root.l_bt + "d" }
+        }
+        ToolButton {
+            id: tb
+            text: "tb"
+            onClicked: { root.l_tb = root.l_tb + "c" }
+            onToggled: { root.l_tb = root.l_tb + "t" }
+            onReleased: { root.l_tb = root.l_tb + "r" }
+            onCanceled: { root.l_tb = root.l_tb + "x" }
+            onDoubleClicked: { root.l_tb = root.l_tb + "d" }
+        }
+        RoundButton {
+            id: rb
+            text: "r"
+            onClicked: { root.l_rb = root.l_rb + "c" }
+            onToggled: { root.l_rb = root.l_rb + "t" }
+            onReleased: { root.l_rb = root.l_rb + "r" }
+            onCanceled: { root.l_rb = root.l_rb + "x" }
+            onDoubleClicked: { root.l_rb = root.l_rb + "d" }
+        }
+        DelayButton {
+            id: db
+            text: "db"; delay: 300
+            onClicked: { root.l_db = root.l_db + "c" }
+            onToggled: { root.l_db = root.l_db + "t" }
+            onReleased: { root.l_db = root.l_db + "r" }
+            onCanceled: { root.l_db = root.l_db + "x" }
+            onDoubleClicked: { root.l_db = root.l_db + "d" }
+            onActivated: { root.l_db = root.l_db + "a" }
+        }
+        CheckBox {
+            id: cb
+            text: "cb"
+            onClicked: { root.l_cb = root.l_cb + "c" }
+            onToggled: { root.l_cb = root.l_cb + "t" }
+            onReleased: { root.l_cb = root.l_cb + "r" }
+            onCanceled: { root.l_cb = root.l_cb + "x" }
+            onDoubleClicked: { root.l_cb = root.l_cb + "d" }
+        }
+        RadioButton {
+            id: rd
+            text: "rd"
+            onClicked: { root.l_rd = root.l_rd + "c" }
+            onToggled: { root.l_rd = root.l_rd + "t" }
+            onReleased: { root.l_rd = root.l_rd + "r" }
+            onCanceled: { root.l_rd = root.l_rd + "x" }
+            onDoubleClicked: { root.l_rd = root.l_rd + "d" }
+        }
+        Switch {
+            id: sw
+            text: "sw"
+            onClicked: { root.l_sw = root.l_sw + "c" }
+            onToggled: { root.l_sw = root.l_sw + "t" }
+            onReleased: { root.l_sw = root.l_sw + "r" }
+            onCanceled: { root.l_sw = root.l_sw + "x" }
+            onDoubleClicked: { root.l_sw = root.l_sw + "d" }
+        }
+        CheckDelegate {
+            id: cd
+            text: "cd"; width: 160
+            onClicked: { root.l_cd = root.l_cd + "c" }
+            onToggled: { root.l_cd = root.l_cd + "t" }
+            onReleased: { root.l_cd = root.l_cd + "r" }
+            onCanceled: { root.l_cd = root.l_cd + "x" }
+            onDoubleClicked: { root.l_cd = root.l_cd + "d" }
+        }
+        ItemDelegate {
+            id: idl
+            text: "idl"; width: 160
+            onClicked: { root.l_idl = root.l_idl + "c" }
+            onToggled: { root.l_idl = root.l_idl + "t" }
+            onReleased: { root.l_idl = root.l_idl + "r" }
+            onCanceled: { root.l_idl = root.l_idl + "x" }
+            onDoubleClicked: { root.l_idl = root.l_idl + "d" }
+        }
+        SwipeDelegate {
+            id: sd
+            text: "sd"; width: 160
+            onClicked: { root.l_sd = root.l_sd + "c" }
+            onReleased: { root.l_sd = root.l_sd + "r" }
+            onCanceled: { root.l_sd = root.l_sd + "x" }
+            onDoubleClicked: { root.l_sd = root.l_sd + "d" }
+        }
+        TabButton {
+            id: tn
+            text: "tn"
+            onClicked: { root.l_tn = root.l_tn + "c" }
+            onToggled: { root.l_tn = root.l_tn + "t" }
+            onReleased: { root.l_tn = root.l_tn + "r" }
+            onCanceled: { root.l_tn = root.l_tn + "x" }
+            onDoubleClicked: { root.l_tn = root.l_tn + "d" }
+        }
+        MenuItem {
+            id: mi
+            text: "mi"; width: 160
+            onClicked: { root.l_mi = root.l_mi + "c" }
+            onToggled: { root.l_mi = root.l_mi + "t" }
+            onReleased: { root.l_mi = root.l_mi + "r" }
+            onCanceled: { root.l_mi = root.l_mi + "x" }
+            onDoubleClicked: { root.l_mi = root.l_mi + "d" }
+            onTriggered: { root.l_mi = root.l_mi + "g" }
+        }
+        MenuBarItem {
+            id: mbi
+            text: "mbi"
+            onClicked: { root.l_mbi = root.l_mbi + "c" }
+        }
+    }
+    // A weight past Medium on the buttons that wrap a Button.
+    RoundButton { id: heavyRound; x: 300; y: 0; text: "w"; font.weight: 700 }
+    DelayButton { id: heavyDelay; x: 300; y: 80; text: "w"; font.weight: 700 }
+    MenuItem { id: heavyItem; x: 240; y: 160; width: 150; text: "w"; font.weight: 700 }
+    function log(k: int) -> string {
+        if k == 0 { return root.l_ab }
+        if k == 1 { return root.l_bt }
+        if k == 2 { return root.l_tb }
+        if k == 3 { return root.l_rb }
+        if k == 4 { return root.l_db }
+        if k == 5 { return root.l_cb }
+        if k == 6 { return root.l_rd }
+        if k == 7 { return root.l_sw }
+        if k == 8 { return root.l_cd }
+        if k == 9 { return root.l_idl }
+        if k == 10 { return root.l_sd }
+        if k == 11 { return root.l_tn }
+        if k == 12 { return root.l_mi }
+        if k == 13 { return root.l_mbi }
+        return ""
+    }
+    function st(k: int) -> string {
+        if k == 0 { return "p={ab.pressed} d={ab.down} h={ab.hovered} f={ab.visualFocus} k={ab.checked} a={ab.activeFocus}" }
+        if k == 1 { return "p={bt.pressed} d={bt.down} h={bt.hovered} f={bt.visualFocus} k={bt.checked} a={bt.activeFocus}" }
+        if k == 2 { return "p={tb.pressed} d={tb.down} h={tb.hovered} f={tb.visualFocus} k={tb.checked} a={tb.activeFocus}" }
+        if k == 3 { return "p={rb.pressed} d={rb.down} h={rb.hovered} f={rb.visualFocus} k={rb.checked} a={rb.activeFocus}" }
+        if k == 4 { return "p={db.pressed} d={db.down} h={db.hovered} f={db.visualFocus} k={db.checked} a={db.activeFocus}" }
+        if k == 5 { return "p={cb.pressed} d={cb.down} h={cb.hovered} f={cb.visualFocus} k={cb.checked} a={cb.activeFocus}" }
+        if k == 6 { return "p={rd.pressed} d={rd.down} h={rd.hovered} f={rd.visualFocus} k={rd.checked} a={rd.activeFocus}" }
+        if k == 7 { return "p={sw.pressed} d={sw.down} h={sw.hovered} f={sw.visualFocus} k={sw.checked} a={sw.activeFocus}" }
+        if k == 8 { return "p={cd.pressed} d={cd.down} h={cd.hovered} f={cd.visualFocus} k={cd.checked} a={cd.activeFocus}" }
+        if k == 9 { return "p={idl.pressed} d={idl.down} h={idl.hovered} f={idl.visualFocus} k={idl.checked} a={idl.activeFocus}" }
+        if k == 10 { return "p={sd.pressed} d={sd.down} h={sd.hovered} f={sd.visualFocus} k=- a={sd.activeFocus}" }
+        if k == 11 { return "p={tn.pressed} d={tn.down} h={tn.hovered} f={tn.visualFocus} k={tn.checked} a={tn.activeFocus}" }
+        if k == 12 { return "p={mi.pressed} d={mi.down} h={mi.hovered} f={mi.visualFocus} k={mi.checked} a={mi.activeFocus}" }
+        if k == 13 { return "p={mbi.pressed} d=- h={mbi.hovered} f={mbi.visualFocus} k=- a={mbi.activeFocus}" }
+        return ""
+    }
+    function clear() {
+        root.l_ab = ""
+        root.l_bt = ""
+        root.l_tb = ""
+        root.l_rb = ""
+        root.l_db = ""
+        root.l_cb = ""
+        root.l_rd = ""
+        root.l_sw = ""
+        root.l_cd = ""
+        root.l_idl = ""
+        root.l_sd = ""
+        root.l_tn = ""
+        root.l_mi = ""
+        root.l_mbi = ""
+    }
+    function focus(k: int) {
+        if k == 0 { ab.forceActiveFocus() }
+        if k == 1 { bt.forceActiveFocus() }
+        if k == 2 { tb.forceActiveFocus() }
+        if k == 3 { rb.forceActiveFocus() }
+        if k == 4 { db.forceActiveFocus() }
+        if k == 5 { cb.forceActiveFocus() }
+        if k == 6 { rd.forceActiveFocus() }
+        if k == 7 { sw.forceActiveFocus() }
+        if k == 8 { cd.forceActiveFocus() }
+        if k == 9 { idl.forceActiveFocus() }
+        if k == 10 { sd.forceActiveFocus() }
+        if k == 11 { tn.forceActiveFocus() }
+        if k == 12 { mi.forceActiveFocus() }
+        if k == 13 { mbi.forceActiveFocus() }
+    }
+    function click(k: int) {
+        if k == 0 { ab.click() }
+        if k == 1 { bt.click() }
+        if k == 2 { tb.click() }
+        if k == 3 { rb.click() }
+        if k == 4 { db.click() }
+        if k == 5 { cb.click() }
+        if k == 6 { rd.click() }
+        if k == 7 { sw.click() }
+        if k == 8 { cd.click() }
+        if k == 9 { idl.click() }
+        if k == 10 { sd.click() }
+        if k == 11 { tn.click() }
+        if k == 12 { mi.click() }
+        if k == 13 { mbi.click() }
+    }
+    function able(k: int, on: bool) {
+        if k == 0 { ab.enabled = on }
+        if k == 1 { bt.enabled = on }
+        if k == 2 { tb.enabled = on }
+        if k == 3 { rb.enabled = on }
+        if k == 4 { db.enabled = on }
+        if k == 5 { cb.enabled = on }
+        if k == 6 { rd.enabled = on }
+        if k == 7 { sw.enabled = on }
+        if k == 8 { cd.enabled = on }
+        if k == 9 { idl.enabled = on }
+        if k == 10 { sd.enabled = on }
+        if k == 11 { tn.enabled = on }
+        if k == 12 { mi.enabled = on }
+        if k == 13 { mbi.enabled = on }
+    }
+    function show(k: int, on: bool) {
+        if k == 0 { ab.visible = on }
+        if k == 1 { bt.visible = on }
+        if k == 2 { tb.visible = on }
+        if k == 3 { rb.visible = on }
+        if k == 4 { db.visible = on }
+        if k == 5 { cb.visible = on }
+        if k == 6 { rd.visible = on }
+        if k == 7 { sw.visible = on }
+        if k == 8 { cd.visible = on }
+        if k == 9 { idl.visible = on }
+        if k == 10 { sd.visible = on }
+        if k == 11 { tn.visible = on }
+        if k == 12 { mi.visible = on }
+        if k == 13 { mbi.visible = on }
+    }
+    function uncheck() {
+        ab.checked = false
+        bt.checked = false
+        tb.checked = false
+        rb.checked = false
+        db.checked = false
+        cb.checked = false
+        rd.checked = false
+        sw.checked = false
+        cd.checked = false
+        idl.checked = false
+        tn.checked = false
+        mi.checked = false
+    }
+}

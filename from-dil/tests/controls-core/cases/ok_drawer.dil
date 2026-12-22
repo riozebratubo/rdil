@@ -1,0 +1,26 @@
+// expect: ok
+// style: both
+// A Drawer: a panel that slides in from the edge of the screen.
+Screen : VerticalLayout {
+    id: root
+    property int picks: 0
+
+    Button { text: "Menu"; onClicked: { menu.open() } }
+
+    Drawer {
+        id: menu
+        edge: "left"
+
+        VerticalLayout {
+            width: fill
+            height: fill
+            spacing: Theme.spacing
+            clip: false
+
+            ItemDelegate { text: "Inbox"; onClicked: { root.picks += 1; menu.close() } }
+            ItemDelegate { text: "Sent"; onClicked: { root.picks += 1; menu.close() } }
+        }
+    }
+
+    Text { text: "{root.picks} {menu.position} {menu.opened}" }
+}

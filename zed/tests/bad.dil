@@ -1,0 +1,4 @@
+Foo : Item {
+    property int n: 1
+    Text { text: n; colour: "red" }
+}

@@ -1,0 +1,377 @@
+// Controls review 2026-11-24 (pass 39, tests/regress/controls-1124/findings.md):
+// path independence, driven by review_1124_probe_dtest.cpp.
+// - Review1124Theme: a page built dark draws as one built light and turned
+//   dark (and back), with a ComboBox, Menu or Dialog up; an accent changed
+//   live draws as one built with it; a Dialog's scrim follows scrimOpacity,
+//   dim and a dark/light flip while it is up.
+// - Review1124Resize: a window resized (or turned) lays out, and places its
+//   popups, as one built at that size.
+// - Review1124Edge: popups opened at every edge and corner stay on the screen
+//   and by what opened them.
+// - Review1124Window: a popup in a window of its own gets its final window
+//   as it opens (an app's folder menu, 2026-11-24).
+
+// (rdil's copy: popups in windows of their own wait for the hosts, R10-R13; the
+// window natives of Review1124Window / Review1124Monitor are stubs until then,
+// and the suite leaves their cases out.)
+
+Review1124Theme : Item {
+    id: root
+    width: 1200
+    height: 1000
+    property real so: Theme.scrimOpacity
+    property bool dd: true
+
+    function openCombo() { co.open() }
+    function openMenu() { menu.popup(700, 600) }
+    function openDialog() { dlg.open() }
+    function dimMore() { root.so = 0.9 }
+    function noDim() { root.dd = false }
+    function closeAll() { co.close(); menu.close(); dlg.close() }
+
+    Rectangle { anchors.fill: parent; color: Theme.window }
+
+    Button       { id: bt;   x: 10;  y: 10;  text: "Button" }
+    Button       { id: btd;  x: 10;  y: 70;  text: "Off"; enabled: false }
+    Button       { id: bth;  x: 10;  y: 130; text: "High"; highlighted: true }
+    Button       { id: btf;  x: 10;  y: 190; text: "Flat"; flat: true }
+    Button       { id: btc;  x: 10;  y: 250; text: "Chk"; checkable: true; checked: true }
+    CheckBox     { id: cb;   x: 10;  y: 310; text: "Check"; checked: true }
+    CheckBox     { id: cbt;  x: 10;  y: 370; text: "Tri"; tristate: true; checkState: Dil.PartiallyChecked }
+    CheckBox     { id: cbd;  x: 10;  y: 430; text: "Dis"; checked: true; enabled: false }
+    RadioButton  { id: rb;   x: 10;  y: 490; text: "Radio"; checked: true }
+    RadioButton  { id: rbd;  x: 10;  y: 550; text: "RDis"; enabled: false }
+    Switch       { id: sw;   x: 10;  y: 610; text: "Sw"; checked: true }
+    Switch       { id: swo;  x: 10;  y: 670; text: "SwOff" }
+    Switch       { id: swd;  x: 10;  y: 730; text: "SwDis"; checked: true; enabled: false }
+    ToolButton   { id: tbn;  x: 10;  y: 790; text: "Tool" }
+    RoundButton  { id: rbn;  x: 10;  y: 850; text: "R"; highlighted: true }
+    DelayButton  { id: dbn;  x: 10;  y: 920; text: "Delay"; progress: 0.5 }
+
+    Slider       { id: sl;   x: 300; y: 10;  value: 0.4 }
+    Slider       { id: sld;  x: 300; y: 70;  value: 0.6; enabled: false }
+    RangeSlider  { id: rs;   x: 300; y: 130; first.value: 0.2; second.value: 0.7 }
+    ProgressBar  { id: pb;   x: 300; y: 200; value: 0.5 }
+    Dial         { id: dl;   x: 300; y: 240; value: 0.3; width: 120; height: 120 }
+    SpinBox      { id: sp;   x: 300; y: 380; value: 42 }
+    SpinBox      { id: spd;  x: 300; y: 450; value: 7; enabled: false }
+    TextField    { id: tf;   x: 300; y: 520; text: "Text" }
+    TextField    { id: tfp;  x: 300; y: 590; placeholderText: "Place" }
+    TextField    { id: tfd;  x: 300; y: 660; text: "Dis"; enabled: false }
+    TextArea     { id: ta;   x: 300; y: 730; text: "Area"; width: 200; height: 80 }
+    ComboBox     { id: co;   x: 300; y: 830; model: ["Alpha", "Beta", "Gamma"] }
+    ComboBox     { id: coe;  x: 300; y: 900; model: ["One", "Two"]; editable: true }
+
+    TabBar {
+        id: tb; x: 620; y: 10; width: 300
+        TabButton { text: "One" }
+        TabButton { text: "Two" }
+    }
+    GroupBox     { id: gb;   x: 620; y: 80;  title: "Group"; Label { text: "in" } }
+    Frame        { id: fr;   x: 620; y: 200; Label { text: "Framed" } }
+    Pane         { id: pn;   x: 620; y: 280; Label { text: "Paned" } }
+    ToolBar {
+        id: tlb; x: 620; y: 360; width: 300
+        ToolButton { text: "TB" }
+    }
+    ItemDelegate { id: idl;  x: 620; y: 430; text: "Delegate"; highlighted: true; width: 200 }
+    CheckDelegate{ id: cdl;  x: 620; y: 490; text: "CheckDel"; checked: true; width: 200 }
+    SwipeDelegate{ id: swd2; x: 620; y: 670; text: "Swipe"; width: 200 }
+    PageIndicator{ id: pi;   x: 620; y: 740; count: 5; currentIndex: 2 }
+    Tumbler      { id: tu;   x: 620; y: 780; model: ["a", "b", "c"]; height: 150 }
+    Label        { id: lb;   x: 620; y: 950; text: "Label" }
+
+    MenuBar {
+        id: mb; x: 950; y: 10
+        Menu { title: "File"; MenuItem { text: "Open" } }
+    }
+    Pane {
+        id: sc; x: 950; y: 80; width: 200; height: 200
+        ListView {
+            id: lv
+            anchors.fill: parent
+            clip: true
+            model: 40
+            delegate: ItemDelegate { text: "Row " + index; width: 180 }
+            ScrollBar.vertical: ScrollBar { policy: ScrollBar.AlwaysOn }
+        }
+    }
+    ProgressBar  { id: pbi;  x: 950; y: 300; value: 0.3; enabled: false }
+    BusyIndicator{ id: bi;   x: 950; y: 340; running: false }
+
+    Menu {
+        id: menu
+        MenuItem { text: "First" }
+        MenuItem { text: "Second"; checkable: true; checked: true }
+        MenuItem { text: "Third"; enabled: false }
+        MenuSeparator {}
+        MenuItem { text: "Fourth" }
+    }
+    Dialog {
+        id: dlg
+        title: "Dialog"
+        standardButtons: Dialog.Ok | Dialog.Cancel
+        modal: true
+        scrimOpacity: root.so
+        dim: root.dd
+        Label { text: "Body" }
+    }
+}
+
+Review1124Resize : Item {
+    id: root
+    width: Screen.width
+    height: Screen.height
+
+    function openCombo() { co.open() }
+    function openMenu() { menu.popup(420, 330) }
+    function openDialog() { dlg.open() }
+    function openPopup() { pop.open() }
+    function openDrawer() { drawer.open() }
+    function openMsg() { msg.open() }
+
+    Rectangle { anchors.fill: parent; color: Theme.window }
+
+    ColumnLayout {
+        id: col
+        anchors.fill: parent
+        anchors.margins: 8
+        ToolBar {
+            id: tlb
+            Layout.fillWidth: true
+            RowLayout {
+                anchors.fill: parent
+                ToolButton { text: "A" }
+                Label { text: "Title"; elide: Text.ElideRight; Layout.fillWidth: true }
+                ToolButton { text: "B" }
+            }
+        }
+        TabBar {
+            id: tb
+            Layout.fillWidth: true
+            TabButton { text: "One" }
+            TabButton { text: "Two" }
+            TabButton { text: "Three" }
+        }
+        RowLayout {
+            Layout.fillWidth: true
+            TextField { id: tf; Layout.fillWidth: true; text: "field" }
+            ComboBox  { id: co; model: ["Alpha", "Beta", "Gamma", "Delta"] }
+        }
+        Slider      { id: sl; Layout.fillWidth: true; value: 0.4 }
+        RangeSlider { id: rs; Layout.fillWidth: true; first.value: 0.2; second.value: 0.8 }
+        ProgressBar { id: pb; Layout.fillWidth: true; value: 0.6 }
+        SplitView {
+            id: sv
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            Rectangle { SplitView.preferredWidth: 120; SplitView.minimumWidth: 40; color: "#80808040" }
+            ListView {
+                id: lv
+                SplitView.fillWidth: true
+                clip: true
+                model: 50
+                delegate: ItemDelegate { text: "Row " + index; width: lv.width }
+                ScrollBar.vertical: ScrollBar {}
+            }
+            Rectangle { SplitView.preferredWidth: 80; color: "#40808040" }
+        }
+        SwipeView {
+            id: swv
+            Layout.fillWidth: true
+            Layout.preferredHeight: 60
+            currentIndex: 1
+            Label { text: "p0" }
+            Label { text: "p1" }
+            Label { text: "p2" }
+        }
+        TextArea { id: ta; Layout.fillWidth: true; Layout.preferredHeight: 60; wrapMode: TextEdit.Wrap
+                   text: "A long line of text that wraps when the window is narrow enough to need it." }
+    }
+
+    Menu {
+        id: menu
+        MenuItem { text: "First" }
+        MenuItem { text: "Second" }
+        MenuItem { text: "Third" }
+    }
+    Dialog {
+        id: dlg
+        title: "Dialog"
+        standardButtons: Dialog.Ok | Dialog.Cancel
+        Label { text: "Body text of the dialog" }
+    }
+    Popup {
+        id: pop
+        x: 100
+        y: 100
+        width: 200
+        height: 120
+        Label { text: "popup" }
+    }
+    Drawer {
+        id: drawer
+        width: 0.6 * root.width
+        height: root.height
+        Label { text: "drawer" }
+    }
+    MessageDialog {
+        id: msg
+        title: "Message"
+        text: "A message that is long enough to wrap in a narrow window and needs more room."
+    }
+}
+
+Review1124Edge : Item {
+    id: root
+    width: 600
+    height: 500
+
+    property real px: 0
+    property real py: 0
+    property bool tip: false
+
+    function openCombo() { co.open() }
+    function openMenu() { menu.popup(root.px, root.py) }
+    function openPop() { pop.open() }
+    function showTip() { root.tip = true }
+    function closeAll() { co.close(); menu.close(); pop.close(); root.tip = false }
+
+    Rectangle { anchors.fill: parent; color: Theme.window }
+    ToolTip { shared: true }
+
+    ComboBox {
+        id: co
+        x: root.px
+        y: root.py
+        width: 150
+        model: ["Alpha", "Beta", "Gamma", "Delta", "Epsilon", "Zeta", "Eta", "Theta", "Iota", "Kappa", "Lambda", "Mu"]
+    }
+    Button {
+        id: tb
+        x: root.px
+        y: root.py + 60 > root.height - 48 ? root.py - 60 : root.py + 60
+        text: "Tip"
+        ToolTip.visible: root.tip
+        ToolTip.delay: 0
+        ToolTip.text: "A tooltip text that is fairly long, long enough to need room near the edge"
+    }
+    Menu {
+        id: menu
+        MenuItem { text: "First entry" }
+        MenuItem { text: "Second entry" }
+        MenuItem { text: "Third entry" }
+        MenuItem { text: "Fourth entry" }
+    }
+    Popup {
+        id: pop
+        x: root.px
+        y: root.py
+        width: 220
+        height: 160
+        Label { text: "popup" }
+    }
+}
+
+// A popup in a window of its own (a desktop host's) gets that window's final
+// rectangle as it opens: the style's Menu, its card's shadow and all, written
+// in an area filling the window as an app's folder menu is, and a Popup throwing
+// a glow wider than the usual room. An app's first right click (2026-11-24)
+// showed the menu's window 160 px up and left for a frame, then put it back.
+Review1124Window : Item {
+    id: root
+    width: 600
+    height: 500
+
+    function openMenu() { menu.popup(200, 150) }
+    function openGlow() { glow.open() }
+    function closeAll() { menu.close(); glow.close() }
+
+    // The window popup `which` (0 the menu, 1 the glow) asks of the host, in
+    // px: x, y, w, h by `part`.
+    function windowFrame(which: int, part: int) -> real native {
+        let _ = (which, part);
+        return -1.0;
+    }
+    // A frame of that popup's own window, as the host draws it.
+    function windowPass(which: int) native {
+        let _ = which;
+    }
+
+    Rectangle { anchors.fill: parent; color: Theme.window }
+
+    Item {
+        anchors.fill: parent
+        Menu {
+            id: menu
+            MenuItem { text: "Refresh" }
+            MenuItem { text: "Open elsewhere" }
+            MenuSeparator { }
+            MenuItem { text: "Properties" }
+        }
+    }
+    Popup {
+        id: glow
+        x: 150; y: 200
+        padding: 0
+        closePolicy: Popup.NoAutoClose
+        Item {
+            width: 100; height: 60
+            RectangularGlow { anchors.fill: parent; glowRadius: 30; cornerRadius: 40; color: "#00000040" }
+            Rectangle { anchors.fill: parent; color: "#ffffff" }
+        }
+    }
+}
+
+// - Review1124Monitor: a window across two monitors, most of it on the left
+//   one; a menu or a combo box's list opened from the part on the right one
+//   opens there, not on the left one (user report 2026-11-24).
+Review1124Monitor : Item {
+    id: root
+    width: 600
+    height: 500
+
+    function openCombo() { co.open() }
+    function openMenu() { menu.popup(500, 100) }
+    function openButtonMenu() { bmenu.open() }
+    function openAuto() { af.open() }
+    function openPalette() { pal.open() }
+    function openTip() { tip.open() }
+    function closeAll() { co.close(); menu.close(); bmenu.close(); af.close(); pal.close(); tip.close() }
+
+    // The window popup `which` asks of the host, in px: x, y, w, h by `part`.
+    function popFrame(which: int, part: int) -> real native {
+        let _ = (which, part);
+        return -1.0;
+    }
+    // A frame of that popup's own window, as the host draws it.
+    function windowPass(which: int) native {
+        let _ = which;
+    }
+
+    Rectangle { anchors.fill: parent; color: Theme.window }
+
+    Item {
+        anchors.fill: parent
+        Menu {
+            id: menu
+            MenuItem { text: "Refresh" }
+            MenuItem { text: "Open elsewhere" }
+        }
+    }
+    ComboBox { id: co; x: 450; y: 60; width: 120; model: ["Alpha", "Beta", "Gamma"] }
+    Button {
+        id: bt; x: 440; y: 300; text: "More"
+        Menu {
+            id: bmenu
+            MenuItem { text: "One" }
+            MenuItem { text: "Two" }
+        }
+    }
+    AutocompleteField { id: af; x: 450; y: 160; width: 120; model: ["Alpha", "Beta", "Gamma"] }
+    ColorPickerPalette { id: pal; x: 450; y: 230 }
+    Button {
+        id: tb; x: 450; y: 380; text: "Tip"
+        ToolTip { id: tip; text: "What it does" }
+    }
+}

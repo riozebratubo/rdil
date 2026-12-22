@@ -1,0 +1,11 @@
+// expect: ok
+// An app's own Notification (a ported app's Notification) wins over the builtin.
+Notification : Item {
+    property string text: ""
+    function show(t: string) { text = t }
+}
+
+Screen : Item {
+    Notification { id: note }
+    function go() { note.show("hello") }
+}

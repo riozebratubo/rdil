@@ -1,0 +1,7 @@
+// expect: ok
+// flags: --accessibility
+// An instance naming a Slider must keep the role Slider sets as a constant.
+SliderName : Column {
+    Slider { Accessible.name: "Volume" }
+    ItemDelegate { text: "Row"; Accessible.name: "A row" }
+}

@@ -1,0 +1,43 @@
+// Anchors inside repeated blocks: to the parent, to a sibling in the copy, with margins
+// that are constant and bound.
+Screen : VerticalLayout {
+    id: root
+    property int rows: 3
+    property int gap: 2
+    property int taps: 0
+    spacing: 2
+
+    for i in root.rows {
+        Rectangle {
+            width: 120 + i * 10
+            height: 24
+            color: "#204060"
+            Rectangle {
+                id: mark
+                anchors.left: parent.left
+                anchors.top: parent.top
+                anchors.margins: root.gap
+                width: 14 + i
+                height: 14
+                color: "#30d0a0"
+            }
+            Rectangle {
+                anchors.left: mark.right
+                anchors.leftMargin: 4 + i
+                anchors.verticalCenter: parent.verticalCenter
+                width: 20
+                height: 8
+                color: "#7a5af0"
+            }
+            MouseArea {
+                anchors.fill: parent
+                onClicked: {
+                    root.taps += 1
+                    root.gap = (root.gap + 3) % 9
+                    root.rows = root.rows % 4 + 1
+                }
+            }
+        }
+    }
+    Text { text: "{root.taps} {root.gap} {root.rows}" }
+}

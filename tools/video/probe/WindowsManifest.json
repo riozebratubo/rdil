@@ -1,0 +1,14 @@
+{
+  "name": "VideoProbe",
+  "id": "videoprobe",
+  "publisher": "",
+  "description": "VideoProbe",
+  "min_size": [
+    320,
+    400
+  ],
+  "default_size": [
+    800,
+    600
+  ]
+}

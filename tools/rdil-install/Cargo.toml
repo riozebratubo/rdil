@@ -1,0 +1,27 @@
+# rdil-install (R16, DECISIONS.md D76): rdil's versions -- DIL's dil-install.cmake and
+# dil-use.cmake in one small tool the scripts call (rdil-install.ps1 / .sh, build.ps1 / .sh).
+#
+#     cargo run -q -p rdil-install -- resolve 1.0          # the version a selector picks
+#     cargo run -q -p rdil-install -- install 1.0.0.6      # <RDIL_HOME>/1.0.0.6, rdilc built
+#     cargo run -q -p rdil-install -- list
+#     cargo run -q -p rdil-install -- use <app folder>     # which rdil an app builds against
+#
+# std only: it runs before anything else of rdil is built.
+[package]
+name = "rdil-install"
+description = "rdil's version resolver and installer (DIL_VERSIONS.md's rules)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "rdil-install"
+path = "src/main.rs"
+
+[lib]
+path = "src/lib.rs"
+
+[lints]
+workspace = true

@@ -1,0 +1,191 @@
+TAP version 13
+1..30
+not ok 1 - Fail::verify()
+  ---
+  message: |
+    '1 + 1 == 3' returned FALSE. ()
+  at: selftest_fail.rs:22
+  ...
+not ok 2 - Fail::verify2()
+  ---
+  message: |
+    'false' returned FALSE. (the message says why)
+  at: selftest_fail.rs:27
+  ...
+not ok 3 - Fail::compare_ints()
+  ---
+  message: |
+    Compared values are not the same
+       Actual   (2 + 2): 4
+       Expected (5)    : 5
+  at: selftest_fail.rs:31
+  ...
+not ok 4 - Fail::compare_strings()
+  ---
+  message: |
+    Compared values are not the same
+       Actual   (got)        : "line\none \"quoted\""
+       Expected ("line\ntwo"): "line\ntwo"
+  at: selftest_fail.rs:36
+  ...
+not ok 5 - Fail::compare_doubles()
+  ---
+  message: |
+    Compared values are not the same
+       Actual   (0.1 + 0.2): 0.30000000000000004
+       Expected (0.30001)  : 0.30001
+  at: selftest_fail.rs:40
+  ...
+not ok 6 - Fail::compare_vectors()
+  ---
+  message: |
+    Compared values are not the same
+       Actual   (vec![1, 2, 3]): [1, 2, 3]
+       Expected (vec![1, 2])   : [1, 2]
+  at: selftest_fail.rs:44
+  ...
+not ok 7 - Fail::compare_without_printer()
+  ---
+  message: |
+    Compared values are not the same
+       Actual   (Opaque(1)): <no Show or Debug for this type>
+       Expected (Opaque(2)): <no Show or Debug for this type>
+  at: selftest_fail.rs:48
+  ...
+not ok 8 - Fail::compare_near()
+  ---
+  message: |
+    Compared values differ by more than 0.25
+       Actual   (1.0): 1
+       Expected (1.5): 1.5
+  at: selftest_fail.rs:52
+  ...
+not ok 9 - Fail::compare_lt()
+  ---
+  message: |
+    The computed value is expected to be less than the baseline, but is not
+       Computed (2): 2
+       Baseline (1): 1
+  at: selftest_fail.rs:56
+  ...
+not ok 10 - Fail::compare_ne()
+  ---
+  message: |
+    The computed value is expected to be different from the baseline, but is not
+       Computed (String::from("same")): "same"
+       Baseline ("same")              : "same"
+  at: selftest_fail.rs:60
+  ...
+not ok 11 - Fail::expect_carries_on()
+  ---
+  message: |
+    'false' returned FALSE. ()
+  at: selftest_fail.rs:64
+  message: |
+    Compared values are not the same
+       Actual   (1): 1
+       Expected (2): 2
+  at: selftest_fail.rs:65
+  message: |
+    The computed value is expected to be greater than or equal to the baseline, but is not
+       Computed (1): 1
+       Baseline (2): 2
+  at: selftest_fail.rs:66
+  message: |
+    Compared values differ by more than 0.5
+       Actual   (0.0): 0
+       Expected (1.0): 1
+  at: selftest_fail.rs:67
+  message: |
+    and then an explicit failure
+  at: selftest_fail.rs:69
+  ...
+not ok 12 - Fail::helper_then_failed()
+  ---
+  message: |
+    Compared values are not the same
+       Actual   (1): 1
+       Expected (2): 2
+  at: selftest_fail.rs:18
+  ...
+not ok 13 - Fail::xpass()
+  ---
+  message: |
+    COMPARE(1, 1) returned TRUE unexpectedly. (expected to fail, but it passes)
+  at: selftest_fail.rs:82
+  ...
+ok 14 - Fail::xfail_abort_stops_without_failing()
+not ok 15 - Fail::try_compare_times_out()
+  ---
+  message: |
+    Compared values are not the same
+       Actual   (never): 0
+       Expected (1)    : 1
+  at: selftest_fail.rs:93
+  ...
+not ok 16 - Fail::unexpected_panic()
+  ---
+  message: |
+    Caught unhandled panic: boom
+  at: selftest_fail.rs:96
+  ...
+not ok 17 - Fail::expect_log_never_logged()
+  ---
+  message: |
+    Expected a warning matching "never said", and none was logged
+  at: selftest_fail.rs:101
+  ...
+ok 18 - Fail::skip() # SKIP skipped on purpose
+ok 19 - FailRows::one_row_fails(good)
+not ok 20 - FailRows::one_row_fails(bad)
+  ---
+  message: |
+    Compared values are not the same
+       Actual   (row.v): 2
+       Expected (1)    : 1
+  at: selftest_fail.rs:121
+  ...
+ok 21 - FailRows::one_row_fails(good2)
+not ok 22 - FailRows::looped_rows()
+  ---
+  message: |
+    Compared values are not the same
+       Actual   (i < 2): false
+       Expected (true) : true
+  at: selftest_fail.rs:127
+  ...
+not ok 23 - FailStrict::warning_fails()
+  ---
+  message: |
+    Received a warning that resulted in a failure:
+       app: a warning nobody expected
+  at: selftest_fail.rs:135
+  ...
+not ok 24 - FailStrict::error_fails()
+  ---
+  message: |
+    Received an error that resulted in a failure:
+       app: an error nobody expected
+  at: selftest_fail.rs:139
+  ...
+not ok 25 - InitFails::body_not_run()
+  ---
+  message: |
+    init() failed
+  at: selftest_fail.rs:151
+  ...
+not ok 26 - FailSuiteInit::initTestCase()
+  ---
+  message: |
+    initTestCase failed
+  at: selftest_fail.rs:163
+  ...
+ok 27 - SkipSuite::not_run_a() # SKIP the whole suite is skipped
+ok 28 - SkipSuite::not_run_b() # SKIP the whole suite is skipped
+not ok 29 - FailCleanup::passes_but_cleanup_fails()
+  ---
+  message: |
+    cleanup() failed
+  at: selftest_fail.rs:166
+  ...
+ok 30 - Pass::one_that_passes()

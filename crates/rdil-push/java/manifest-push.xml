@@ -1,0 +1,22 @@
+<!--
+  What dil_app(... PUSH) merges into the app's manifest (build.ps1, step 3),
+  besides the entries dil/push/dil_fcm.cmake takes from Firebase's own AARs.
+  ${applicationId} is the app's package.
+-->
+<dil-manifest-additions xmlns:android="http://schemas.android.com/apk/res/android">
+    <manifest>
+        <uses-permission android:name="android.permission.INTERNET" />
+    </manifest>
+    <application>
+        <provider
+            android:name="dil.DilFcmInit"
+            android:authorities="${applicationId}.dilfcminit"
+            android:exported="false"
+            android:initOrder="200" />
+        <service android:name="dil.DilFcmService" android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+    </application>
+</dil-manifest-additions>

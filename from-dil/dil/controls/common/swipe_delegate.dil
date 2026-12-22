@@ -1,0 +1,577 @@
+// SwipeDelegate: a row that slides aside to show what
+// can be done with it.
+//
+//     SwipeDelegate {
+//         text: "Message"
+//         swipe.right: Label { text: "Delete"; color: Theme.onError }
+//         onClicked: { open(index) }
+//     }
+//
+// Dragging the row sideways moves it and shows what is behind: `swipe.left` at
+// the left-hand end, `swipe.right` at the right. A side nobody wrote is not
+// there, and the row does not move that way. `swipe.position`
+// runs from -1 to 1 and is what the row follows; `swipeOpen(toRight)` and
+// `swipeClose()` do it from a handler -- DIL's names for swipe.open()
+// and swipe.close(), where swipeOpen(true) slides the row right and shows
+// `swipe.left`. Only one row is open at a time:
+// opening one closes the last. What a side holds takes its own presses once it
+// is showing -- `swipe.right: Button { text: "Delete"; onClicked: { remove() } }`
+// -- and a press on the rest of it drags or closes the row.
+//
+// The gesture is arbitrated the way Android's ItemTouchHelper does it inside a
+// RecyclerView. Once the finger has passed the touch slop, the axis it has
+// gone furthest along decides whose drag it is; a row that wins takes the
+// point outright, so the list around it cannot pull the swipe out from under
+// the finger halfway through. While the finger is down the row tracks it one
+// for one -- no animation lagging behind -- and only letting go is animated.
+// Letting go fast enough opens the row however short the drag was.
+
+import "item_delegate.dil"
+
+native {
+#include "dil/runtime/dil_swipe.h"
+}
+
+SwipeDelegate : ControlBase {
+    id: control
+
+    property string text: ""
+    // The icon group, `display` and the font group, as every control with a
+    // label has them: handed to the row inside.
+    property string icon.source: ""
+    property string icon.glyph: ""
+    property string icon.family: ""
+    property color  icon.color: control.textColor
+    property real   icon.width: Theme.iconSize
+    property real   icon.height: control.icon_width
+    property Display display: Display.TextBesideIcon
+    property real   font.pixelSize: control.fontSize
+    property string font.family: ""
+    property int    font.weight: Theme.listFontWeight
+    property bool   font.bold: control.font_weight > 500
+    property bool   font.italic: false
+    property bool   font.underline: false
+    property bool   font.strikeout: false
+    property string font.capitalization: "MixedCase"
+    property real   font.letterSpacing: 0
+    property bool   highlighted: false
+
+    // Where the row is: -1 fully to the left, 1 fully to the right.
+    property real swipe.position: 0
+
+    // How far past the middle a drag has to end for the row to stay open, and
+    // how fast the finger has to be going for it to open however far it got:
+    // Android's swipe threshold and its escape velocity, the latter in dp a
+    // second.
+    property real swipeThreshold: 0.5
+    property real escapeVelocity: 120
+
+    // Control.hoverEnabled: whether a mouse pointer over it shows.
+    property bool   hoverEnabled: true
+
+    // Pressed only while the finger is still OVER the row (a move
+    // asks setPressed(contains(point)) -- dragged off, the pressed look lets
+    // go; back on, it returns) -- unless the press became a SWIPE, which
+    // keeps its grab and its pressed state wherever the finger goes, as
+    // keepGrab holds it. Or Space held while it has focus, which holds a
+    // button pressed through.
+    readonly property bool pressed: (area.pressed && (control.swiping || area.containsMouse))
+                                    || (sideArea.pressed && (control.swiping || sideArea.containsMouse))
+                                    || control.dil_spaceHeld
+    property bool          down: (area.pressed && (control.swiping || area.containsMouse)) || control.dil_spaceHeld
+    readonly property bool hovered: area.hovered || sideArea.hovered
+    readonly property bool visualFocus: control.activeFocus
+
+    // A row a screen reader can name and press, and Tab reaches, as an
+    // ItemDelegate is: SwipeDelegate is an AbstractButton.
+    activeFocusOnTab: true
+    Accessible.role: Accessible.Button
+    Accessible.name: control.text
+
+    callback clicked()
+    callback pressAndHold()
+    // AbstractButton's: the press let go (before any click), taken away,
+    // or doubled -- from the pointer, whichever area took it.
+    callback released()
+    callback canceled()
+    callback doubleClicked()
+    // pressed(): as the finger lands on the row (or on a side showing),
+    // or Space goes down on it.
+    callback pressed()
+
+    // swipe.opened() and swipe.closed(): the ends only. opened() when
+    // the row reaches the whole way out -- under the finger, or as the
+    // settle lands, as the drawer says it -- and closed() when it is the
+    // whole way back, so neither is said while the settle is still running,
+    // and neither is said twice for a wiggle that ends where it began.
+    callback opened()
+    callback closed()
+    property bool dil_open: false
+    readonly property real dil_pos: control.swipe_position
+    onDil_posChanged: {
+        if Math.abs(dil_pos) == 1 && !dil_open {
+            dil_open = true
+            opened()
+        } else {
+            if dil_pos == 0 && dil_open {
+                dil_open = false
+                closed()
+            }
+        }
+    }
+
+    property color background: control.highlighted ? Theme.delegateHighlight : Theme.surface
+    // A highlighted row's ink is the highlight's, as an ItemDelegate's is.
+    property color textColor: !control.enabled ? Theme.disabledText
+                            : control.highlighted ? Theme.delegateHighlightText
+                                                  : Theme.onSurface
+    // SwipeDelegate reads the ListView font (Material: 16 regular), as a
+    // CheckDelegate does: Theme.listFontSize.
+    property real  fontSize: Theme.listFontSize
+    // ControlBase's padding, an ItemDelegate's: the vertical pair is the
+    // style's 8 while `padding` is the style's 16, and follows it once it is
+    // written. `spacing` is between the icon and the label.
+    padding: Theme.delegatePadding
+    verticalPadding: control.padding != Theme.delegatePadding ? control.padding : Theme.delegateVerticalPadding
+    spacing: Theme.delegateSpacing
+
+    // The touch slop in dp, as the runtime itself has it: read as the finger
+    // goes down, so the row measures the gesture with the same number the
+    // list around it uses to decide whether to scroll.
+    property real slop: 3
+
+    width: fill
+    height: content
+    implicitHeight: rowHolder.implicitHeight
+    minHeight: Theme.touchTarget
+    clip: true
+
+    slot swipe.left: leftHolder
+    slot swipe.right: rightHolder
+    slot contentItem: rowHolder
+
+    // Under everything: a press on a revealed side that nothing there takes
+    // -- its padding, a Label -- is the row's gesture all the same, so it
+    // drags the row and a tap closes it, as a press on the row does. What a
+    // side holds (a Button) is over this and takes its own presses, as the
+    // items of swipe.left and swipe.right do.
+    MouseArea {
+        id: sideArea
+        anchors.fill: parent
+        hoverEnabled: control.hoverEnabled
+        keepAxis: control.dil_keepAxis
+        onPressed:         { control.startAt(x, y); control.pressed() }
+        onPositionChanged: { if sideArea.pressed { control.dragTo(x, y) } }
+        onReleased:        { control.released(); control.settle(sideArea.velocityX) }
+        onCanceled:        { control.canceled(); control.settle(0) }
+        // The second tap of a double: doubleClicked INSTEAD of clicked (see
+        // the main area below). An open row still closes either way.
+        onDoubleClicked: {
+            if !control.dragged && !control.dil_holdSaid {
+                if control.swipe_position != 0 {
+                    control.swipeClose()
+                } else if !control.dil_doubleWanted() {
+                    control.clicked()
+                }
+            }
+            control.doubleClicked()
+        }
+        onClicked: {
+            if !control.dragged && !control.dil_holdSaid {
+                if control.swipe_position == 0 { control.clicked() } else { control.swipeClose() }
+            }
+        }
+    }
+
+    // What is behind, on each side: shown as the row moves off it. Both are
+    // empty until a screen writes `swipe.left:` or `swipe.right:`, as
+    // are, and the row only swipes toward a side that holds something.
+    StackLayout {
+        id: leftHolder
+        anchors.fill: parent
+        visible: control.swipe_position > 0
+    }
+    StackLayout {
+        id: rightHolder
+        anchors.fill: parent
+        visible: control.swipe_position < 0
+    }
+
+    // Which sides there are, read as the finger goes down: a holder a screen
+    // gave nothing has no children.
+    property bool dil_canLeft: false
+    property bool dil_canRight: false
+    // Nothing on either side, nothing to swipe: no drag kept from the list.
+    readonly property int dil_keepAxis: control.dil_canLeft || control.dil_canRight ? Drag.XAxis : 0
+    function dil_sides() native {
+        self.set_dil_canLeft(!leftHolder.children.empty());
+        self.set_dil_canRight(!rightHolder.children.empty());
+    }
+
+    // The row itself, moved by the swipe. What it holds is what the control
+    // asks to be (implicitHeight above) -- so a contentItem of two lines makes
+    // a row of two lines, and the default one is a touch target
+    // tall -- and it is as tall as the control is: given a height (`height:
+    // 72`, a stretch), the row and its background fill it, where the row
+    // stayed its own 48 at the top with the list showing through below.
+    StackLayout {
+        id: rowHolder
+        x: control.swipe_position * control.width
+        width: control.width
+        height: control.height
+        clip: false
+
+        ItemDelegate {
+            id: defaultRow
+            text: control.text
+            icon.source: control.icon_source
+            icon.glyph: control.icon_glyph
+            icon.family: control.icon_family
+            icon.color: control.icon_color
+            icon.width: control.icon_width
+            icon.height: control.icon_height
+            display: control.display
+            highlighted: control.highlighted
+            background: control.background
+            textColor: control.textColor
+            fontSize: control.font_pixelSize
+            font.family: control.font_family
+            font.weight: control.font_weight
+            font.bold: control.font_bold
+            font.italic: control.font_italic
+            font.underline: control.font_underline
+            font.strikeout: control.font_strikeout
+            font.capitalization: control.font_capitalization
+            font.letterSpacing: control.font_letterSpacing
+            leftPadding: control.leftPadding
+            rightPadding: control.rightPadding
+            topPadding: control.topPadding
+            bottomPadding: control.bottomPadding
+            spacing: control.spacing
+            hoverEnabled: control.hoverEnabled
+            // The SwipeDelegate is the tab stop and holds the focus; the row
+            // only shows it.
+            activeFocusOnTab: false
+            dil_outerFocus: control.visualFocus
+            // The taps are the SwipeDelegate's own, below: its MouseArea
+            // covers this one, since it is what follows the finger -- so the
+            // press state and the finger are handed in, or the row showed no
+            // press at all (no state layer, no ripple). In the row's own
+            // coordinates, taken as the press lands (pressPoint): the
+            // ripple rides with the row and the fade after the release does
+            // not jump.
+            down: control.down
+            pressX: control.dil_pressX
+            pressY: control.dil_pressY
+            // ...and the hover, for the same reason: the row under its
+            // MouseArea never hovers by itself (review 2026-11-24d #7). The
+            // row's own area only: the revealed side item is not the row.
+            dil_lit: area.hovered
+        }
+    }
+
+    // Whether something in a screen's own contentItem -- a CheckBox, a
+    // Button -- takes a press at (x, y), in dp in the control: then the main
+    // area lets that press through to it, as the children of a
+    // SwipeDelegate's contentItem get theirs. The default row is not asked:
+    // its own taps are this control's.
+    function dil_contentTakes(x: real, y: real) -> bool native {
+        const float k_ = c.scale > 0.0f ? c.scale : 1.0f;
+        std::vector<dil::PointerHandler*> hits_;
+        for (dil::Item* ch_ : rowHolder.children)
+            if (ch_ != &defaultRow.root() && ch_->laid_out())
+                ch_->hit_at(c, dil::Vec2(area.frame.x + (float)x * k_, area.frame.y + (float)y * k_), hits_);
+        return !hits_.empty();
+    }
+
+    // Over the row, which follows the finger. A press beside the row -- on
+    // the side it has slid away from -- is let through to what the side
+    // holds, and to sideArea under it when nothing there takes it.
+    MouseArea {
+        id: area
+        anchors.fill: parent
+        hoverEnabled: control.hoverEnabled
+        // A swipe is sideways: past the slop, further across than down, the
+        // press is kept from a list around that scrolls sideways too (a
+        // SwipeView), which hears the move before dragTo() does.
+        keepAxis: control.dil_keepAxis
+        onPressed: {
+            if x < rowHolder.x || x > rowHolder.x + rowHolder.width {
+                accepted = false
+            } else if control.dil_contentTakes(x, y) {
+                accepted = false
+            } else {
+                control.startAt(x, y)
+                control.pressed()
+            }
+        }
+        onPositionChanged: { if area.pressed { control.dragTo(x, y) } }
+        onReleased:        { control.released(); control.settle(area.velocityX) }
+        onCanceled:        { control.canceled(); control.settle(0) }
+        // The second tap of a double: the MouseArea says doubleClicked
+        // INSTEAD of clicked, and the row only says clicked itself when
+        // nobody hears doubleClicked (a touch double click) -- a
+        // row whose clicked opens a screen and whose doubleClicked does more
+        // does not open it twice. An open row still closes either way.
+        onDoubleClicked: {
+            if !control.dragged && !control.dil_holdSaid {
+                if control.swipe_position != 0 {
+                    control.swipeClose()
+                } else if !control.dil_doubleWanted() {
+                    control.clicked()
+                }
+            }
+            control.doubleClicked()
+        }
+        onClicked: {
+            // A press that did not travel is a tap: it clicks the row, or
+            // closes it when it is open -- unless it was held
+            // and a screen heard that as pressAndHold.
+            if !control.dragged && !control.dil_holdSaid {
+                if control.swipe_position == 0 { control.clicked() } else { control.swipeClose() }
+            }
+        }
+    }
+
+    // Where the finger went down, where the row was then, whether this gesture
+    // has been settled as a swipe, and whether it travelled at all -- which is
+    // what keeps a drag from also counting as a tap.
+    property real grabX: 0
+    property real grabY: 0
+    property real grabPosition: 0
+    property bool swiping: false
+    property bool dragged: false
+
+    // Where the press landed, in the row's own coordinates (startAt writes it).
+    property real dil_pressX: 0
+    property real dil_pressY: 0
+
+    // Space holds the row pressed while it is held, and the
+    // release is a tap: it clicks the row, or closes it when it is open.
+    // Only a release whose press this row saw (a key release asks
+    // `pressed` first).
+    property bool dil_spaceHeld: false
+    Keys.onPressed: {
+        if key == Dil.Key_Space && !isAutoRepeat {
+            control.dil_spaceHeld = true
+            // The centre press point: a key press ripples from the row's middle.
+            control.dil_pressX = control.width * 0.5 - rowHolder.x
+            control.dil_pressY = control.height * 0.5
+            control.pressed()
+            accepted = true
+        }
+    }
+    Keys.onReleased: {
+        if key == Dil.Key_Space && !isAutoRepeat && control.dil_spaceHeld {
+            control.dil_spaceHeld = false
+            // A key release is a release: released, then the click.
+            control.released()
+            if control.swipe_position == 0 { control.clicked() } else { control.swipeClose() }
+            accepted = true
+        }
+    }
+    // Focus taken away mid-hold -- a popup, Tab -- lets the key go.
+    onVisualFocusChanged: { if !control.visualFocus { control.dil_spaceHeld = false } }
+
+    // The settle. `settleT` runs from 0 to 1 and the row is put between where
+    // it was let go and where it is going; driven by hand rather than by a
+    // Behavior on the position, so that nothing animates while the finger is
+    // still down. 250 ms is ItemTouchHelper's swipe animation.
+    property real settleFrom: 0
+    property real settleTo: 0
+    property real settleT: 0
+
+    NumberAnimation {
+        id: settleAnim
+        target: control
+        property: "settleT"
+        from: 0
+        to: 1
+        duration: 250
+        easing.type: Easing.OutCubic
+    }
+
+    onSettleTChanged: {
+        swipe.position = settleFrom + (settleTo - settleFrom) * settleT
+    }
+
+    // pressAndHold, said only when a screen listens for it (the
+    // AbstractButton asks isSignalConnected), and only for a finger that has
+    // not started a swipe; then the press is not also a click.
+    property bool dil_holdSaid: false
+    // Latched once this press has wandered past the touch slop any way at all
+    // (dragTo below): the hold is off for the rest of the press, as with
+    // stopPressAndHold leaves it -- the sideways wander becomes the swipe and
+    // `dragged` gates too, but the vertical one a scroll begins with only
+    // this catches.
+    property bool dil_holdDead: false
+    Timer {
+        interval: area.pressAndHoldInterval
+        running: (area.pressed || sideArea.pressed) && !control.dragged && !control.dil_holdSaid
+                 && !control.dil_holdDead
+        onTriggered: {
+            if control.dil_holdWanted() {
+                control.dil_holdSaid = true
+                control.pressAndHold()
+            }
+        }
+    }
+    function dil_holdWanted() -> bool native { return self.on_pressAndHold_ != nullptr || self.pressAndHold_signal().connected(); }
+    // Whether anyone hears doubleClicked, as asked.
+    function dil_doubleWanted() -> bool native { return self.on_doubleClicked_ != nullptr || self.doubleClicked_signal().connected(); }
+
+    // click(), as every button has it: as though the row were tapped.
+    // A disabled row's click() does nothing.
+    function click() {
+        if !control.enabled { return }
+        if control.swipe_position == 0 { control.clicked() } else { control.swipeClose() }
+    }
+
+    function startAt(x: real, y: real) {
+        dil_holdSaid = false
+        dil_holdDead = false
+        dil_metrics()
+        dil_sides()
+        settleAnim.stop()
+        grabX = x
+        grabY = y
+        dil_pressX = x - rowHolder.x
+        dil_pressY = y
+        grabPosition = swipe_position
+        swiping = false
+        dragged = false
+    }
+
+    function dragTo(x: real, y: real) {
+        if width <= 0 { return }
+        // A press that has travelled past the slop is a drag of something,
+        // not a hold (the hold stops at startDragDistance from the press
+        // point) -- measured from the press while no swipe has begun; once
+        // one has, `dragged` gates the hold anyway (and grabX moves).
+        if !swiping && !dil_holdDead {
+            let hdx: real = x - grabX
+            let hdy: real = y - grabY
+            if hdx * hdx + hdy * hdy > slop * slop { dil_holdDead = true }
+        }
+        // Nothing on either side: nothing to swipe to, and no gesture to take
+        // from the list this row sits in.
+        if !dil_canLeft && !dil_canRight { return }
+
+        // Whose gesture this is, decided at the slop: the axis the finger has
+        // gone furthest along. While the vertical one leads this is the
+        // surrounding list's drag and the row keeps still -- but the question
+        // is asked again on every move, so a finger that starts off downwards
+        // and comes round still ends up swiping.
+        if !swiping {
+            let adx: real = Math.abs(x - grabX)
+            let ady: real = Math.abs(y - grabY)
+            if adx < slop && ady < slop { return }
+            if ady >= adx { return }
+
+            swiping = true
+            dragged = true
+            // Nothing may take the point now: a list asks the MouseArea
+            // before it steals a drag, and this one says no.
+            area.preventStealing = true
+            sideArea.preventStealing = true
+            // From here, so the row does not jump by the slop.
+            grabX = x
+            grabY = y
+        }
+
+        // Only as far as there is something to show: a row with only a
+        // `swipe.right` never moves right of the middle.
+        let by: real = (x - grabX) / width
+        let n: real  = Math.min(dil_canLeft ? 1 : 0,
+                                Math.max(dil_canRight ? -1 : 0, grabPosition + by))
+        swipe.position = n
+    }
+
+    // Letting go: the row opens when it got past the threshold, or when it was
+    // still moving fast enough to carry on by itself, and otherwise shuts.
+    // `vx` is how fast the finger was going sideways as it lifted, in dp a
+    // second: a MouseArea's velocityX is a length, which the compiler hands
+    // over in dp like every other one -- multiplying by the density here
+    // raised the escape velocity by the display scale (~3x on a phone).
+    function settle(vx: real) {
+        area.preventStealing = false
+        sideArea.preventStealing = false
+        let wasSwiping: bool = swiping
+        swiping = false
+        if !wasSwiping { return }
+
+        // ItemTouchHelper only lets the speed decide when it agrees with the
+        // way the row has already gone: a finger that drags left and flicks
+        // back right is not opening the left-hand side.
+        let agrees: bool = swipe_position == 0 || (vx > 0) == (swipe_position > 0)
+        if agrees && Math.abs(vx) >= escapeVelocity {
+            swipeOpen(vx > 0)
+            return
+        }
+        if swipe_position > swipeThreshold {
+            swipeOpen(true)
+        } else {
+            if swipe_position < -swipeThreshold {
+                swipeOpen(false)
+            } else {
+                swipeClose()
+            }
+        }
+    }
+
+    // Slides the row to `to`, or leaves it be when it is already there.
+    function slideTo(to: real) {
+        settleAnim.stop()
+        settleFrom = swipe_position
+        settleTo = to
+        if swipe_position == to { return }
+        settleT = 0
+        settleAnim.restart()
+    }
+
+    function swipeOpen(toRight: bool) {
+        // Which sides there are, asked here too: a row nobody has touched yet
+        // has not asked as a finger went down, and swipeOpen() from a handler
+        // must still find the side it opens.
+        dil_sides()
+        // A flick toward a side that is not there closes instead: the drag
+        // never moved that way, and there is nothing to show.
+        if toRight && !dil_canLeft { swipeClose(); return }
+        if !toRight && !dil_canRight { swipeClose(); return }
+        slideTo(toRight ? 1 : -1)
+        dil_opened()
+    }
+
+    function swipeClose() {
+        // Whatever shut it -- a tap, a drag back, the settle -- this row is
+        // no longer the open one. Left standing in the runtime's registry
+        // (which only another row's opening or this one's destruction used
+        // to clear), the next Back or Escape was spent closing a row that
+        // was already shut, and whatever was under it never heard the key.
+        dil_left()
+        if swipe_position != 0 {
+            slideTo(0)
+        }
+    }
+
+    // The runtime's own touch slop, so that this row and the list around it
+    // measure the same gesture the same way.
+    function dil_metrics() native {
+        self.set_slop(dil::drag_threshold(c) / (c.scale > 0.0f ? c.scale : 1.0f));
+    }
+
+    // One row open at a time: the runtime remembers which, and closes the last.
+    function dil_opened() native {
+        dil::swipe_opened(&self, c, +[](void* s_, const dil::Ctx& c_) {
+            auto* row_ = static_cast<decltype(&self)>(s_);
+            row_->fn_swipeClose(c_);
+        });
+    }
+
+    // ...and forgets it the moment it is closing. A no-op when the registry
+    // itself asked (it lets go before it calls), or when this row never was
+    // the open one.
+    function dil_left() native { dil::swipe_left(&self); }
+
+    Component.onDestruction: native { dil::swipe_left(&self); }
+}

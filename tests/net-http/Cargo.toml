@@ -1,0 +1,63 @@
+[package]
+name = "rdil-test-net-http"
+description = "DIL's tests/net-http: WebSocket, cookies, the cache, proxies, pins -- against the Python servers in servers/ (copied from DIL's suite, D74)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+build = "build.rs"
+
+[lib]
+path = "lib.rs"
+
+[dependencies]
+rdil-net = { path = "../../crates/rdil-net" }
+rdil-ui = { path = "../../crates/rdil-ui" }
+rdil-core = { path = "../../crates/rdil-core" }
+rdil-render = { path = "../../crates/rdil-render" }
+
+# ws_element.dil, compiled for the WebSocket { } suite
+[build-dependencies]
+rdilc = { path = "../../rdilc" }
+
+[dev-dependencies]
+rdil-test = { path = "../../crates/rdil-test", features = ["screen"] }
+
+[[test]]
+name = "ws"
+path = "ws.rs"
+harness = false
+
+[[test]]
+name = "ws_element"
+path = "ws_element.rs"
+harness = false
+
+[[test]]
+name = "cookies"
+path = "cookies.rs"
+harness = false
+
+[[test]]
+name = "cache"
+path = "cache.rs"
+harness = false
+
+[[test]]
+name = "winhttp_proxy"
+path = "winhttp_proxy.rs"
+harness = false
+
+[[test]]
+name = "pin_leak"
+path = "pin_leak.rs"
+harness = false
+
+[[test]]
+name = "proxy"
+path = "proxy.rs"
+harness = false
+
+[lints]
+workspace = true

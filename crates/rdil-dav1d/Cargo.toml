@@ -1,0 +1,19 @@
+[package]
+name = "rdil-dav1d"
+description = "rdil's dav1d (DECISIONS.md D20): the AV1 decoder in third_party/dav1d compiled as DIL compiles it (C only), a small C shim over its structs, and a safe surface -- one temporal unit in, one picture's planes out. What rdil-image's AVIF decoder sits on"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+build = "build.rs"
+links = "rdil_dav1d"
+
+[lib]
+path = "src/lib.rs"
+
+[build-dependencies]
+cc = "=1.13.0"
+
+[lints]
+workspace = true

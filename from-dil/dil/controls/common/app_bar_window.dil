@@ -1,0 +1,186 @@
+// AppBarWindow -- a Window docked to an edge of its screen: a taskbar, a dock,
+// a panel.
+//
+//     AppBarWindow {
+//         screen: Application.screens[i]
+//         edge: AppBarWindow.Bottom          // Top, Left, Right, or Floating
+//         thickness: 40                      // dp across the edge
+//         reserve: true                      // maximised windows stop at it
+//         onFullScreenAppChanged: { ... }
+//         Row { ... }
+//     }
+//
+// It is a Window: content, keys, popups, `screen`, show() and hide() are a
+// Window's. What it adds is where it goes. Docked (every edge but Floating) it
+// is a strip `thickness` dp across that edge of its screen, the whole length
+// of it, and its x, y, width and height are the dock's -- written ones are not
+// heard; with `reserve` the screen's work area gives the strip up (Windows'
+// AppBar), so maximised windows stop at it. Floating, it is placed by its x,
+// y, width and height like any frameless Window, and reserves nothing.
+//
+// Always frameless, a tool window (no taskbar button, not in Alt+Tab) and on
+// top of other windows, whatever `flags` says. A click does not activate it,
+// as Explorer's taskbar's does not -- the app the user is in stays the active
+// one -- unless `takesFocus` (a bar with a text field of its own).
+//
+// `fullScreenApp` is true while a full-screen window is in front on its
+// screen; with `hideForFullScreen` (the default) the bar steps aside until it
+// goes. Turned off while one is up, the bar comes back over it (a start menu
+// open on its screen); turned on again, it steps aside again. `dockedX`, `dockedY`, `dockedWidth`, `dockedHeight`: where the dock put
+// it, dp on the desktop.
+//
+// `autoHide` (docked only): the bar reserves nothing -- maximised windows take
+// the whole screen -- and steps off its edge, `autoHideStrip` dp of it left
+// in sight, `autoHideDelay` ms after the pointer left it. It comes back when
+// the pointer reaches that strip, and stays while the pointer is on it or on
+// a popup of its own (a menu), a button of its is held, a drag from another
+// program is over it, or `autoHideHold` says so (a start menu open, a window
+// asking for attention). `shownPart` says how much of it is in sight, 0 (the
+// strip alone) to 1, as it slides over `autoHideDuration` ms: its window
+// stays where it docks and only that part of it is there, for the eye and for
+// the pointer, so its content draws itself slid by the rest --
+//
+//     Item { y: (1 - bar.shownPart) * (bar.height - bar.autoHideStrip) ... }   // a bottom bar
+//
+// -- or stays put and is wiped in. Popups opened from it are kept clear of
+// where it stands when in sight, as they are of a bar that reserves its strip.
+//
+// `seeThrough`: the desktop shows where its content's alpha lets it (give the
+// Window a `color` with alpha, or "transparent"), and `backdrop` is what the
+// system draws behind that: nothing, a blur of what is behind the bar, or
+// acrylic. Its window is made anew when `seeThrough` changes.
+//
+// Windows only for now. Elsewhere it is the Window it is built on (on a phone,
+// over the whole screen).
+
+native {
+#include "dil/runtime/dil_window.h"
+}
+
+AppBarWindow : Window {
+    id: bar
+
+    enum Edge {
+        Left     = 0
+        Top      = 1
+        Right    = 2
+        Bottom   = 3
+        Floating = 4
+    }
+
+    // What the system draws behind a see-through bar.
+    enum Backdrop {
+        NoBackdrop = 0
+        Blur       = 1
+        Acrylic    = 2
+    }
+
+    property int  edge: AppBarWindow.Bottom
+    property real thickness: 40
+    property bool reserve: true
+    property bool hideForFullScreen: true
+    property bool takesFocus: false
+
+    property bool autoHide: false
+    property bool autoHideHold: false
+    property int  autoHideDelay: 400
+    property int  autoHideDuration: 160
+    property real autoHideStrip: 2
+
+    property bool seeThrough: false
+    property int  backdrop: AppBarWindow.NoBackdrop
+
+    // Said back by the host (read-only to a .dil: written only from C++).
+    property bool fullScreenApp: false
+    property real shownPart: 1
+    property int  dockedX: 0
+    property int  dockedY: 0
+    property int  dockedWidth: 0
+    property int  dockedHeight: 0
+
+    // What it is anyway (the host makes a bar a borderless topmost tool window
+    // whatever this says), written so a host without docking shows it so too.
+    flags: Dil.Tool | Dil.FramelessWindowHint | Dil.WindowStaysOnTopHint
+    // Its `screen` is where it docks: never rewritten by where the window lands.
+    dil_screenFollows: false
+
+    onEdgeChanged:              { bar.dil_dock() }
+    onThicknessChanged:         { bar.dil_dock() }
+    onReserveChanged:           { bar.dil_dock() }
+    onHideForFullScreenChanged: { bar.dil_hold() }
+    onTakesFocusChanged:        { bar.dil_dock() }
+    onScreenChanged:            { bar.dil_dock() }
+    onAutoHideChanged:          { bar.dil_dock() }
+    onAutoHideHoldChanged:      { bar.dil_keep() }
+    onAutoHideDelayChanged:     { bar.dil_dock() }
+    onAutoHideDurationChanged:  { bar.dil_dock() }
+    onAutoHideStripChanged:     { bar.dil_dock() }
+    onBackdropChanged:          { bar.dil_dock() }
+    // A see-through surface is the window's from the start: one that is up is
+    // taken down and made again.
+    onSeeThroughChanged: {
+        bar.dil_dock()
+        if bar.shown {
+            bar.hide()
+            bar.show()
+        }
+    }
+
+    // Written before Window's own onCompleted shows it, so the host makes it a
+    // bar from the start.
+    Component.onCompleted: { bar.dil_dock() }
+
+    function dil_dock() native {
+        dil::WindowState& w_ = dil::window_state_for(&self);
+        int e_ = self.edge();
+        if (e_ < 0 || e_ > 4)
+            e_ = dil::WindowState::AppBar::Bottom;
+        w_.appbar.edge          = e_;
+        w_.appbar.thickness     = (float)self.thickness();
+        w_.appbar.reserve       = self.reserve();
+        w_.appbar.hide_for_full = self.hideForFullScreen();
+        w_.appbar.takes_focus   = self.takesFocus();
+        w_.appbar.auto_hide     = self.autoHide();
+        w_.appbar.hold_shown    = self.autoHideHold();
+        w_.appbar.hide_delay_ms = self.autoHideDelay();
+        w_.appbar.slide_ms      = self.autoHideDuration();
+        w_.appbar.hidden_strip  = (float)self.autoHideStrip();
+        w_.appbar.see_through   = self.seeThrough();
+        w_.appbar.backdrop      = self.backdrop();
+        w_.appbar.screen        = self.screen().name;   // its own monitor, whatever the window is on
+        w_.ctx                  = &self;
+        // The host's word, from its window's messages: read into the properties.
+        w_.appbar.changed = +[](void* s_) {
+            auto* me_ = static_cast<decltype(&self)>(s_);
+            const dil::WindowState& ws_ = dil::window_state_for(me_);
+            me_->set_fullScreenApp(ws_.appbar.full_app);
+            me_->set_shownPart((double)ws_.appbar.shown_part);
+            me_->set_dockedX(ws_.appbar.docked_x);
+            me_->set_dockedY(ws_.appbar.docked_y);
+            me_->set_dockedWidth(ws_.appbar.docked_w);
+            me_->set_dockedHeight(ws_.appbar.docked_h);
+        };
+        ++w_.revision;
+        if (w_.root)
+            dil::window_request(w_.root, 'B');
+    }
+
+    // hideForFullScreen alone: the host shows or hides the bar again for a
+    // full-screen app up now, without docking it again (a dock re-sends the
+    // strip, and the shell tells every bar).
+    function dil_hold() native {
+        dil::WindowState& w_ = dil::window_state_for(&self);
+        w_.appbar.hide_for_full = self.hideForFullScreen();
+        if (w_.root)
+            dil::window_request(w_.root, 'F');
+    }
+
+    // autoHideHold alone: the host looks again at whether the bar stays in
+    // sight, without docking it again.
+    function dil_keep() native {
+        dil::WindowState& w_ = dil::window_state_for(&self);
+        w_.appbar.hold_shown = self.autoHideHold();
+        if (w_.root)
+            dil::window_request(w_.root, 'H');
+    }
+}

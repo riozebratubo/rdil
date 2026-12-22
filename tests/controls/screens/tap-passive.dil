@@ -1,0 +1,60 @@
+// tap-passive dtest screen: a TapHandler over something that takes the press.
+//
+//   A  a TapHandler with the default policy over a backdrop MouseArea
+//   B  the same with gesturePolicy: TapHandler.ReleaseWithinBounds
+//   C  onClicked (a TapHandler that claims the press) over the backdrop
+//   list  a Flickable of tall rows, each with a TapHandler: a press that
+//         catches it coasting stops it and taps nothing
+
+TapPassive : Item {
+    id: root
+    width: 400
+    height: 800
+
+    property int back: 0
+    property int a: 0
+    property int b: 0
+    property int c: 0
+    property int rows: 0
+
+    Rectangle {
+        x: 0; y: 0; width: 400; height: 300
+        color: "#202030"
+        MouseArea { anchors.fill: parent; onClicked: root.back += 1 }
+    }
+
+    Rectangle {
+        id: tapA
+        x: 20; y: 20; width: 100; height: 60
+        TapHandler { onTapped: root.a += 1 }
+    }
+    Rectangle {
+        id: tapB
+        x: 20; y: 100; width: 100; height: 60
+        TapHandler { gesturePolicy: TapHandler.ReleaseWithinBounds; onTapped: root.b += 1 }
+    }
+    Rectangle {
+        id: tapC
+        x: 20; y: 180; width: 100; height: 60
+        onClicked: root.c += 1
+    }
+
+    Flickable {
+        id: list
+        x: 0; y: 320; width: 400; height: 400
+        contentHeight: rowsColumn.height
+
+        Column {
+            id: rowsColumn
+            width: 400
+            for i in 0..60 {
+                Rectangle {
+                    width: 400
+                    height: 80
+                    color: i % 2 == 0 ? "#303040" : "#383848"
+                    TapHandler { onTapped: root.rows += 1 }
+                }
+            }
+        }
+    }
+}

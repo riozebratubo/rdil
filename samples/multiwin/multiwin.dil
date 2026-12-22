@@ -1,0 +1,284 @@
+// multiwin -- the Windows multi-window probe (2026-09-29).
+//
+// On Windows every Window below is a window of its own, owned by the app's,
+// and every popup -- the combo boxes' lists, the menu, the tooltip -- is a
+// borderless window of its own that may reach past the edge of the window it
+// was opened from. On a phone the same file draws them all over the screen.
+//
+//   - "Tool window": Dil.Tool, not modal. Type into its field (keys, Tab, the
+//     input method), open its combo box, and press Ctrl+K in it: its own
+//     Shortcut, which Ctrl+K in the main window does not reach (and the main
+//     window's Ctrl+J does not reach it).
+//   - "Modal dialog": Dil.Dialog and Dil.ApplicationModal: the main window and
+//     the tool window take no input until it closes.
+//   - "Grow" writes the tool window's width through a `property Window`; the
+//     line above the buttons reads back where it is and how big.
+//   - the combo box at the bottom and the menu at the right open past the
+//     window's edges; a right click anywhere on the grey strip counts.
+//   - the Windows row (dil::windows, 2026-10-27): "New document" creates a
+//     DocWindow while running (destroyed when it closes); "Inspector" is
+//     independent -- a taskbar button of its own -- and remembered between
+//     runs; the tool window's "Ask" opens a WindowModal window that belongs to
+//     it, blocking, every window under the main one -- the tool
+//     window, the main window, the documents -- but not the independent
+//     inspector. The list
+//     under the row is the Windows global's: every window, which one has the
+//     keyboard, and a button that brings each to the front.
+
+// A window made while running, one per document.
+DocWindow : Window {
+    id: doc
+    required property int serial
+    title: "Document {serial}"
+    width: 320
+    height: 200
+    destroyOnClose: true
+    VerticalLayout {
+        anchors.fill: parent
+        anchors.margins: 12
+        spacing: 8
+        Label { text: "Document {doc.serial}" }
+        TextField { width: fill; placeholderText: "its own field" }
+        Button { text: "Close"; onClicked: { doc.close() } }
+    }
+}
+
+MultiWin : ApplicationWindow {
+    id: main
+    title: "MultiWin"
+
+    property int  taps: 0
+    property int  rightClicks: 0
+    property int  mainShortcuts: 0
+    property int  toolShortcuts: 0
+    property int  hovers: 0
+    property int  menuHovers: 0
+    property int  popupHovers: 0
+    property Window tw: toolWin
+    property int docs: 0
+    property string frontTitle: Windows.titleOf(Windows.active())
+
+    Window {
+        id: toolWin
+        width: 360
+        height: 320
+        title: "Tool window"
+        flags: Dil.Tool
+
+        Shortcut {
+            sequence: "Ctrl+K"
+            onActivated: { main.toolShortcuts += 1 }
+        }
+
+        VerticalLayout {
+            anchors.fill: parent
+            anchors.margins: 12
+            spacing: 8
+
+            Label { text: "typed: {toolField.text}" }
+            TextField {
+                id: toolField
+                width: fill
+                placeholderText: "type here"
+            }
+            TextField {
+                id: toolField2
+                width: fill
+                placeholderText: "Tab comes here"
+            }
+            ComboBox {
+                id: toolCombo
+                width: fill
+                model: ["Alpha", "Beta", "Gamma", "Delta", "Epsilon", "Zeta", "Eta", "Theta"]
+            }
+            Label { text: "picked {toolCombo.currentText}, Ctrl+K {main.toolShortcuts}" }
+            Button {
+                text: "Ask"
+                onClicked: { askWin.show() }
+            }
+            Button {
+                text: "Close"
+                onClicked: { toolWin.close() }
+            }
+        }
+
+        // Written inside the tool window: it belongs to it.
+        Window {
+            id: askWin
+            width: 260
+            height: 120
+            title: "Belongs to the tool window"
+            flags: Dil.Dialog
+            modality: Dil.WindowModal
+            Button { anchors.centerIn: parent; text: "OK"; onClicked: { askWin.close() } }
+        }
+    }
+
+    Window {
+        id: inspector
+        width: 280
+        height: 360
+        title: "Inspector"
+        independent: true
+        rememberAs: "inspector"
+        Label { anchors.centerIn: parent; text: "independent, remembered" }
+    }
+
+    Window {
+        id: modalWin
+        width: 300
+        height: 160
+        title: "Modal dialog"
+        flags: Dil.Dialog
+        modality: Dil.ApplicationModal
+
+        VerticalLayout {
+            anchors.fill: parent
+            anchors.margins: 16
+            spacing: 12
+            Label { text: "Nothing else takes input." }
+            Button {
+                text: "OK"
+                onClicked: { modalWin.close() }
+            }
+        }
+    }
+
+    Shortcut {
+        sequence: "Ctrl+J"
+        onActivated: { main.mainShortcuts += 1 }
+    }
+
+    VerticalLayout {
+        anchors.fill: parent
+        anchors.margins: 12
+        spacing: 8
+
+        Label { text: "taps {main.taps}, right clicks {main.rightClicks}, Ctrl+J {main.mainShortcuts}, hovers {main.hovers}, menu hovers {main.menuHovers}, popup hovers {main.popupHovers}" }
+        Label { text: "tool window at {tw.x},{tw.y} size {tw.width}x{tw.height} visibility {tw.visibility} visible {tw.visible}" }
+
+        HorizontalLayout {
+            spacing: 8
+            Button {
+                text: "Tool window"
+                onClicked: { main.taps += 1; toolWin.show() }
+            }
+            Button {
+                text: "Maximized"
+                onClicked: { main.taps += 1; toolWin.showMaximized() }
+            }
+            Button {
+                text: "Grow"
+                onClicked: { main.taps += 1; tw.width = tw.width + 100 }
+            }
+            Button {
+                text: "Modal dialog"
+                onClicked: { main.taps += 1; modalWin.show() }
+            }
+            Button {
+                text: "Popup"
+                onClicked: { main.taps += 1; hoverPop.open() }
+                Popup {
+                    id: hoverPop
+                    Rectangle {
+                        width: 220
+                        height: 80
+                        color: "#e0e0f0"
+                        Text { anchors.centerIn: parent; text: "hover me" }
+                        MouseArea {
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            onEntered: { main.popupHovers += 1 }
+                        }
+                    }
+                }
+            }
+        }
+
+        TextField {
+            id: mainField
+            width: fill
+            placeholderText: "the main window's own field"
+        }
+        Label { text: "main typed: {mainField.text}" }
+
+        HorizontalLayout {
+            spacing: 8
+            Button {
+                id: tipButton
+                text: "Tooltip"
+                onClicked: { tip.show() }
+                ToolTip { id: tip; text: "A tooltip in a window of its own" }
+            }
+            Rectangle {
+                stretch: 1
+                height: 40
+                color: "#d0d0d8"
+                radius: 4
+                Text {
+                    anchors.centerIn: parent
+                    text: "right click or hover here"
+                }
+                MouseArea {
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    acceptedButtons: Dil.RightButton
+                    onClicked: { main.rightClicks += 1 }
+                    onEntered: { main.hovers += 1 }
+                }
+            }
+            ToolButton {
+                text: "Menu"
+                onClicked: { more.open() }
+                Menu {
+                    id: more
+                    MenuItem { text: "A long first item that reaches out"; onTriggered: { main.taps += 1 } }
+                    MenuItem {
+                        id: secondItem
+                        text: "Second"
+                        onTriggered: { main.taps += 1 }
+                        onHoveredChanged: { if secondItem.hovered { main.menuHovers += 1 } }
+                    }
+                    MenuItem { text: "Third"; onTriggered: { main.taps += 1 } }
+                }
+            }
+        }
+
+        Item { width: fill; stretch: 1 }
+
+        ComboBox {
+            id: bottomCombo
+            width: 240
+            model: ["One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"]
+        }
+        Label { text: "bottom picked {bottomCombo.currentText}" }
+
+        HorizontalLayout {
+            spacing: 8
+            Button {
+                text: "New document"
+                onClicked: {
+                    main.docs += 1
+                    let d = DocWindow.create(docBox, { serial: main.docs })
+                    d.show()
+                }
+            }
+            Button { text: "Inspector"; onClicked: { inspector.show() } }
+            Button { text: "Cascade"; onClicked: { Windows.cascade(32) } }
+            Button { text: "Close all"; onClicked: { Windows.closeAll() } }
+            Item { id: docBox }
+        }
+        Label { text: "{Windows.count} up of {Windows.all().length}; keyboard: {Windows.appActive() ? (main.frontTitle == '' ? 'main' : main.frontTitle) : 'another app'}" }
+        Flow {
+            width: fill
+            spacing: 4
+            Repeater {
+                model: Windows.shown()
+                delegate: Button {
+                    text: Windows.titleOf(modelData)
+                    onClicked: { Windows.raise(modelData) }
+                }
+            }
+        }
+    }
+}

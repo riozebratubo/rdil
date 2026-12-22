@@ -1,0 +1,9 @@
+// aim: a state's parent / anchors on an instance or a copy
+Chip : Rectangle { width: 10; height: 10 }
+Screen : VerticalLayout {
+    id: root
+    Rectangle { id: a; width: 40; height: 40 }
+    Chip { id: c }
+    states: [ State { name: "in"; ParentChange { target: c; parent: a } } ]
+    Text { text: "x"; onClicked: { root.state = "in" } }
+}

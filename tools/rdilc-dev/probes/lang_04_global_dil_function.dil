@@ -1,0 +1,8 @@
+// aim: a dispatched, replaceable or keyed function of a global
+global G {
+    function twice(v: int) -> int { return v * 2 }
+}
+Screen : VerticalLayout {
+    id: root
+    Text { text: "{G.twice(2)}" }
+}

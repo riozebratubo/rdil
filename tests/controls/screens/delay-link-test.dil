@@ -1,0 +1,66 @@
+// A DelayButton and a DelayToolButton showing their hold in a ProgressBar of
+// the screen's (`progressBar:`), beside a plain DelayButton that draws its
+// own. delay_link_dtest.cpp drives it.
+//
+// The tool bar is laid out as an app's: a row and the bar filling an Item
+// that fills the ToolBar, the bar over the row.
+DelayLinkTest : VerticalLayout {
+    id: root
+    spacing: 6
+    padding: 10
+
+    property int plainActs: 0
+    property int linkedActs: 0
+    property int toolActs: 0
+
+    DelayButton { id: plain; text: "Own"; delay: 200; onActivated: { root.plainActs += 1 } }
+    DelayButton {
+        id: linked
+        text: "Linked"
+        delay: 200
+        progressBar: linkedBar
+        onActivated: { root.linkedActs += 1 }
+    }
+    // A bar running 10..20, to show the progress is scaled to it.
+    ProgressBar { id: linkedBar; from: 10; to: 20; value: 10 }
+
+    ToolBar {
+        id: bar
+        Item {
+            anchors.fill: parent
+            RowLayout {
+                anchors.fill: parent
+                Label { text: "Title"; Layout.fillWidth: true }
+                // The same glyph as the DelayToolButton: "sized as the ToolButton beside
+                // it" compares like with like (with a face, an M is wider than a P;
+                // the raw dtest builds have none, which hid it).
+                ToolButton { id: toolRef; text: "P" }
+                DelayToolButton {
+                    id: tool
+                    text: "P"
+                    delay: 200
+                    progressBar: toolBar
+                    // As an app's: neither the activation nor the click
+                    // that ends the hold leaves it checked.
+                    onClicked: { checked = false }
+                    onActivated: { root.toolActs += 1; checked = false }
+                }
+            }
+            ProgressBar {
+                id: toolBar
+                anchors.fill: parent
+                // In an Item: the holder fills what it is given, which
+                // would make the fill full width whatever the position.
+                contentItem: Item {
+                    Rectangle {
+                        id: toolFill
+                        width: parent.width * toolBar.position
+                        height: parent.height
+                        color: "#ff0000"
+                        opacity: 0.35
+                    }
+                }
+            }
+        }
+    }
+}

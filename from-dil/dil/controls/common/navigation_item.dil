@@ -1,0 +1,252 @@
+// NavigationItem -- one destination of a NavigationBar, a NavigationRail or a
+// NavigationSuite: an icon, a label under it, the style's mark for the one
+// that is on, and a badge.
+//
+//     NavigationBar {
+//         id: nav
+//         NavigationItem { icon.glyph: ""; text: "Home" }
+//         NavigationItem { icon.glyph: ""; text: "Mail"; badge: "3" }
+//         NavigationItem { icon.glyph: ""; text: "Alerts"; badgeDot: true }
+//     }
+//
+// `icon.*` and `text` are a button's (ButtonBase); `selectedIcon.glyph` or
+// `selectedIcon.source`, when given, is drawn instead while the item is on
+// (Material's filled icon beside the outlined one). `badge` is a large badge
+// with that text, `badgeDot` a small one with none.
+//
+// It joins the bar around it the way a TabButton joins a TabBar
+// (dil/runtime/dil_nav.h): tapping it moves the bar's currentIndex, and the
+// bar checks the item it names. The bar also says whether it is a rail and
+// which labels it shows (tab_bar_set_flag), which is all an item needs to lay
+// itself out -- the same item stands in a bar or a rail.
+//
+// The mark is the style's (Theme.navIndicatorStyle): Material 3's pill behind
+// the icon that grows out from its middle, Fluent's short accent line (under
+// the item in a bar, at its start in a rail), or none, where the colour alone
+// says which is on (Material 2, iOS).
+
+import "button_base.dil"
+import "icon_label.dil"
+import "button_group.dil"
+
+native {
+#include "dil/runtime/dil_nav.h"
+}
+
+NavigationItem : ButtonBase {
+    id: control
+
+    autoExclusive: true
+
+    property string selectedIcon.source: ""
+    property string selectedIcon.glyph: ""
+    property string badge: ""
+    property bool   badgeDot: false
+
+    // "" follows the bar (which follows the style); else "always",
+    // "selected" or "never" for this item alone.
+    property string labelVisibility: ""
+
+    // What the bar said (dil_nav.h tab_bar_set_flag): bit 0 a rail, bits 1-2
+    // the bar's label rule (0 always, 1 selected, 2 never).
+    property int dil_flag: 0
+    readonly property bool rail: (control.dil_flag % 2) == 1
+    readonly property int  dil_barLabels: Math.floor(control.dil_flag / 2) % 4
+    readonly property string dil_labels: control.labelVisibility != "" ? control.labelVisibility
+        : control.dil_barLabels == 1 ? "selected" : control.dil_barLabels == 2 ? "never" : "always"
+    readonly property bool labelShown: control.text != "" &&
+        (control.dil_labels == "always" || (control.dil_labels == "selected" && control.checked))
+
+    textColor: !control.enabled ? Theme.disabledText
+             : control.checked ? Theme.navLabelSelectedColor : Theme.navLabelColor
+    readonly property color iconInk: !control.enabled ? Theme.disabledText
+             : control.checked ? Theme.navIconSelectedColor : Theme.navIconColor
+    fontSize: control.checked ? Theme.navLabelSelectedFontSize : Theme.navLabelFontSize
+    font.weight: control.checked ? Theme.navLabelSelectedWeight : Theme.navLabelWeight
+    icon.width: Theme.navItemIconSize
+
+    readonly property bool dil_mirrored: control.LayoutMirroring.enabled
+
+    // ---- geometry, in the item's own dp --------------------------------------
+    readonly property string dil_mark: Theme.navIndicatorStyle
+    readonly property bool dil_pill: control.dil_mark == "pill"
+    readonly property real dil_indW: control.rail ? Theme.navRailIndicatorWidth : Theme.navIndicatorWidth
+    readonly property real dil_boxH: control.dil_pill ? Theme.navIndicatorHeight : control.icon_width
+    readonly property real dil_labelH: control.labelShown ? labelText.implicitHeight : 0
+    readonly property real dil_blockH: control.dil_boxH + (control.labelShown ? Theme.navLabelGap + control.dil_labelH : 0)
+    readonly property real dil_blockY: Math.round((control.height - control.dil_blockH) * 0.5)
+    readonly property real dil_iconCX: control.width * 0.5
+    readonly property real dil_iconCY: control.dil_blockY + control.dil_boxH * 0.5
+
+    // The pill grows out from the middle as the item comes on (Material 3's
+    // active indicator); off, it shrinks back.
+    property real dil_grow: control.checked ? 1 : 0
+    Behavior on dil_grow { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+
+    // Every cell of the bar's grid alike: a bar shares its width out, and a
+    // rail's grid is exactly its items' heights tall.
+    width: fill
+    height: fill
+    implicitWidth: Math.max(control.dil_indW, labelText.implicitWidth) + 8
+    implicitHeight: control.rail ? Theme.navRailItemHeight : Theme.navBarHeight
+
+    // A tab, as far as the roles a screen reader is told go: a button
+    // that is checked while its page is shown.
+    Accessible.role: Accessible.Button
+    Accessible.name: control.badge != "" ? control.text + ", " + control.badge : control.text
+    Accessible.checkable: true
+    Accessible.checked: control.checked
+
+    slot background: backgroundHolder
+    slot contentItem: labelHolder
+
+    StackLayout {
+        id: backgroundHolder
+        anchors.fill: parent
+        clip: false
+        Item {
+            // The state layer: on the pill where there is one (Material 3
+            // lights the pill, not the whole item), else the whole item.
+            StateLayer {
+                x: control.dil_pill ? Math.round(control.dil_iconCX - control.dil_indW * 0.5) : 0
+                y: control.dil_pill ? control.dil_blockY : 0
+                width: control.dil_pill ? control.dil_indW : control.width
+                height: control.dil_pill ? Theme.navIndicatorHeight : control.height
+                cornerRadius: control.dil_pill ? Theme.navIndicatorRadius : 0
+                ink: control.iconInk
+                pressed: control.down
+                hovered: area.hovered
+                focused: control.visualFocus
+                active: control.enabled
+                pressX: control.dil_pressX - x
+                pressY: control.dil_pressY - y
+            }
+        }
+    }
+
+    StackLayout {
+        id: labelHolder
+        anchors.fill: parent
+        clip: false
+        Item {
+            // Material 3's pill, under the icon.
+            Rectangle {
+                visible: control.dil_pill && control.dil_grow > 0
+                width: control.dil_indW * control.dil_grow
+                height: Theme.navIndicatorHeight
+                x: control.dil_iconCX - width * 0.5
+                y: control.dil_blockY
+                radius: Theme.navIndicatorRadius
+                color: Theme.navIndicatorColor
+            }
+
+            // Fluent's line: under the item in a bar, at its start in a rail.
+            Rectangle {
+                visible: control.dil_mark == "line" && control.checked
+                width: control.rail ? Theme.navIndicatorHeight : control.dil_indW
+                height: control.rail ? control.dil_indW : Theme.navIndicatorHeight
+                // At the rail's start: the right-hand side in a right-to-left
+                // language, where the rail's divider goes to its left.
+                x: !control.rail ? Math.round(control.dil_iconCX - control.dil_indW * 0.5)
+                 : control.dil_mirrored ? control.width - Theme.navIndicatorHeight - 2 : 2
+                y: control.rail ? Math.round(control.dil_iconCY - control.dil_indW * 0.5)
+                                : control.height - Theme.navIndicatorHeight - 2
+                radius: Theme.navIndicatorRadius
+                color: Theme.navIndicatorColor
+            }
+
+            IconLabel {
+                id: iconArt
+                display: Display.IconOnly
+                iconSource: control.checked && control.selectedIcon_source != "" ? control.selectedIcon_source : control.icon_source
+                iconGlyph: control.checked && control.selectedIcon_glyph != "" ? control.selectedIcon_glyph : control.icon_glyph
+                iconFamily: control.icon_family
+                iconColor: control.iconInk
+                iconSize: control.icon_width
+                iconHeight: control.icon_width
+                width: control.icon_width
+                height: control.icon_width
+                x: Math.round(control.dil_iconCX - control.icon_width * 0.5)
+                y: Math.round(control.dil_iconCY - control.icon_width * 0.5)
+            }
+
+            Text {
+                id: labelText
+                visible: control.labelShown
+                text: control.text
+                color: control.textColor
+                font.pixelSize: control.font_pixelSize
+                font.family: control.font_family
+                font.weight: control.font_weight
+                horizontalAlignment: Text.AlignHCenter
+                elide: Text.ElideRight
+                width: Math.max(1, control.width - 4)
+                x: 2
+                y: control.dil_blockY + control.dil_boxH + Theme.navLabelGap
+            }
+
+            // The badge: a dot just off the icon's top end, or a pill with
+            // its text whose start sits a little past the icon's middle.
+            Rectangle {
+                visible: control.badgeDot && control.badge == ""
+                width: Theme.navBadgeDotSize
+                height: Theme.navBadgeDotSize
+                radius: Theme.navBadgeDotSize * 0.5
+                color: Theme.navBadgeColor
+                x: Math.round(control.dil_iconCX + control.icon_width * 0.5 - Theme.navBadgeDotSize * 0.5)
+                y: Math.round(control.dil_iconCY - control.icon_width * 0.5 - Theme.navBadgeDotSize * 0.25)
+            }
+            Rectangle {
+                id: bigBadge
+                visible: control.badge != ""
+                height: Theme.navBadgeSize
+                width: Math.max(Theme.navBadgeSize, badgeText.implicitWidth + 8)
+                radius: Theme.navBadgeSize * 0.5
+                color: Theme.navBadgeColor
+                x: Math.round(control.dil_iconCX + 4)
+                y: Math.round(control.dil_iconCY - control.icon_width * 0.5 - Theme.navBadgeSize * 0.4)
+                Text {
+                    id: badgeText
+                    anchors.centerIn: parent
+                    text: control.badge
+                    color: Theme.navBadgeTextColor
+                    font.pixelSize: Theme.navBadgeFontSize
+                    font.weight: 500
+                }
+            }
+        }
+    }
+
+    // ---- joining the bar, as a TabButton joins a TabBar ------------------------
+
+    override function dil_nextCheckState() {
+        let was: bool = checked
+        checked = true
+        dil_picked()
+        if !was { toggled() }
+    }
+
+    override function dil_clicked() native {
+        dil::tab_button_clicked(&self);
+        dil::check_clicked(&self);
+    }
+    function dil_picked() native {
+        dil::tab_button_clicked(&self);
+    }
+
+    function dil_join() native {
+        dil::tab_button_join(&self, &self.root(),
+                             +[](void* p_, bool v_)
+                               { static_cast<decltype(&self)>(p_)->set_checked(v_); });
+        dil::tab_button_flag_hook(&self,
+                             +[](void* p_, int f_)
+                               { static_cast<decltype(&self)>(p_)->set_dil_flag(f_); });
+    }
+    override function dil_leave() native {
+        dil::tab_button_leave(&self);
+        dil::check_leave(&self);
+    }
+
+    Component.onCompleted: { control.dil_join() }
+    onCheckedChanged:      { if control.checked { control.dil_picked() } }
+}

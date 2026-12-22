@@ -1,0 +1,25 @@
+// aim: an instance with a slot of one element per copy
+Bar : HorizontalLayout {
+    id: bar
+    property int count: 2
+    slot cell: holder
+    for i in 0..bar.count {
+        Item {
+            id: holder
+            width: 20
+            height: 20
+        }
+    }
+}
+Screen : VerticalLayout {
+    id: root
+    Item {
+        width: 100
+        height: 30
+        Bar {
+            for k in 0..2 {
+                cell: Rectangle { width: 10; height: 10 }
+            }
+        }
+    }
+}

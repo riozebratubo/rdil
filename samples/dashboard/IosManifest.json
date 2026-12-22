@@ -1,0 +1,9 @@
+{
+  "name": "Dashboard sample",
+  "id": "org.dil.dashboardsample",
+  "bundle_id": "org.dil.dashboardsample",
+  "description": "Dashboard sample",
+  "category": "public.app-category.utilities",
+  "copyright": "© Dashboard sample",
+  "devices": "both"
+}

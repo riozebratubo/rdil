@@ -1,0 +1,24 @@
+// The app's own design tokens, beside the style's Theme.
+//
+// An app cannot declare a global called Theme while it uses the controls (the
+// controls read the style's), so what is the app's own -- its brand colours,
+// the corner of its cards, the gap between them -- goes in a global of its own
+// name. Its colours are bound to Theme.dark, so they follow the dark mode with
+// the controls.
+
+global Brand {
+    // The brand's colour, one for each mode: what the accent is set to.
+    property color seedLight: "#00796b"
+    property color seedDark:  "#4db6ac"
+    property color onSeedLight: "#ffffff"
+    property color onSeedDark:  "#00201c"
+
+    // Derived: worked out again whenever Theme.dark or a seed changes.
+    property color seed:   Theme.dark ? seedDark : seedLight
+    property color onSeed: Theme.dark ? onSeedDark : onSeedLight
+    property color card:   Theme.dark ? "#1f2a28" : "#e8f3f1"
+    property color cardInk: Theme.dark ? "#dcefeb" : "#123a34"
+
+    property real cardRadius: 16
+    property real gap: 12
+}

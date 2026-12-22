@@ -1,0 +1,28 @@
+@@ common/split_view.dil :: function dil_grab(i: int) native {
+        let (me, panes) = (self.dil_root_item(), self.panes_item());
+        rdil_ui::nav::split_grab(self.cx(), me, panes, i);
+@@ common/split_view.dil :: function dil_place() native {
+        let c = *self.c();
+        let (me, panes, handles) = (self.dil_root_item(), self.panes_item(), self.handles_item());
+        let (horizontal, handle) = (self.horizontal(), self.handle_width() as f32 * c.scale);
+        let count = rdil_ui::nav::split_place(self.cx(), me, panes, Some(handles), horizontal, handle, c.scale);
+        self.set_count(count);
+        // Every pane's w_off or h_off was just written directly, which the
+        // reactive slots know nothing about: nothing here is a property this
+        // component declared, so nothing would otherwise tell the layout to
+        // look at these items again.
+        self.mark_layout();
+@@ common/split_view.dil :: function dil_drag(i: int, d: real) native {
+        let c = *self.c();
+        let (me, panes) = (self.dil_root_item(), self.panes_item());
+        let (horizontal, handle) = (self.horizontal(), self.handle_width() as f32 * c.scale);
+        rdil_ui::nav::split_drag(self.cx(), me, panes, i, d as f32 * c.scale, horizontal, handle);
+@@ common/split_view.dil :: function dil_reset() native {
+        let me = self.dil_root_item();
+        rdil_ui::nav::split_reset(self.cx(), me);
+@@ common/split_view.dil :: function dil_hook() native {
+        let (me, replaced) = (self.dil_root_item(), self.fire_dil_replaced_());
+        rdil_ui::nav::split_hook(self.cx(), me, replaced);
+@@ common/split_view.dil :: Component.onDestruction: native {
+        let me = self.dil_root_item();
+        rdil_ui::nav::split_drop(self.cx(), me);

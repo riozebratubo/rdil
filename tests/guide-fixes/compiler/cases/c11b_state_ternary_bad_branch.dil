@@ -1,0 +1,7 @@
+// expect: has no state 'next'
+// A conditional whose branch is not a name is refused as the branch would be.
+TernaryBadBranch : Item {
+    property string next: "open"
+    states [ open : { box.width: 200 } ]
+    Rectangle { id: box; width: 10; height: 10; onClicked: { state = width > 5 ? next : base } }
+}

@@ -1,0 +1,63 @@
+// A handler writes into a Shape that has been still long enough to be cached: the stroke,
+// a path element and a gradient stop. Nothing else on the screen changes with the first
+// press, so a missing paint mark shows as the old outline.
+Screen : Item {
+    id: root
+    property int taps: 0
+
+    Rectangle {
+        width: 200
+        height: 100
+        color: "#e0e0e0"
+
+        Shape {
+            width: 200
+            height: 100
+
+            ShapePath {
+                id: edge
+                fillColor: "transparent"
+                strokeColor: "#101010"
+                strokeWidth: 2
+                startX: 10
+                startY: 10
+                PathLine { id: far; x: 120; y: 10 }
+                PathLine { x: 120; y: 60 }
+            }
+            ShapePath {
+                strokeWidth: 0
+                fillGradient: LinearGradient {
+                    x1: 0
+                    x2: 200
+                    GradientStop { id: first; position: 0; color: "#ff8800" }
+                    GradientStop { position: 1; color: "#2040ff" }
+                }
+                PathRectangle { x: 10; y: 70; width: 100; height: 20 }
+            }
+        }
+    }
+
+    Rectangle {
+        y: 110
+        width: 60
+        height: 30
+        color: "#7a5af0"
+        onClicked: { edge.strokeWidth = 8 }
+    }
+    Rectangle {
+        x: 70
+        y: 110
+        width: 60
+        height: 30
+        color: "#30d0a0"
+        onClicked: { far.x = 160; first.color = "#00ff00" }
+    }
+    Rectangle {
+        x: 140
+        y: 110
+        width: 60
+        height: 30
+        color: "#d03060"
+        onClicked: { root.taps += 1; edge.strokeColor = "#ff0000" }
+    }
+}

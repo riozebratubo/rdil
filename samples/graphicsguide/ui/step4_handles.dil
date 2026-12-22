@@ -1,0 +1,110 @@
+// Step 4 of docs/GRAPHICS.md: the line chart, editable -- a handle on every
+// point, dragged up and down by one MouseArea over the plot. The paths are
+// bindings, so moving a value re-shapes the line, the area and the handle.
+
+EditableChart : Rectangle {
+    id: root
+    property list<real> values: [12, 18, 15, 24, 30, 27, 34]
+    property real maxValue: 40
+    property real plotW: 296
+    property real plotH: 140
+    // The point being dragged, or -1.
+    property int picked: -1
+
+    width: 328
+    height: 220
+    radius: 16
+    color: "#1f1d26"
+    border.width: 1
+    border.color: "#2e2a3a"
+
+    function px(i: int) -> real { return i * plotW / (values.length - 1) }
+    function py(v: real) -> real { return plotH - v / maxValue * plotH }
+
+    function line() -> list<point> {
+        let pts: list<point> = []
+        for i in 0..values.length {
+            pts.append(Dil.point(px(i), py(values[i])))
+        }
+        return pts
+    }
+
+    function area() -> list<point> {
+        let pts = line()
+        pts.append(Dil.point(plotW, plotH))
+        pts.append(Dil.point(0, plotH))
+        return pts
+    }
+
+    // A y in the plot back to a value, kept on the chart.
+    function valueAt(y: real) -> real {
+        let v = (plotH - y) / plotH * maxValue
+        return Math.max(0, Math.min(maxValue, Math.round(v)))
+    }
+
+    Text {
+        x: 16; y: 14
+        text: root.picked < 0 ? "Drag a point" : "Day {root.picked + 1}: {root.values[root.picked]} min"
+        color: "#e8e4f0"
+        pixelSize: 16
+    }
+
+    Item {
+        id: plot
+        x: 16; y: 56
+        width: root.plotW
+        height: root.plotH
+
+        Shape {
+            anchors.fill: parent
+            ShapePath {
+                strokeColor: "transparent"
+                fillGradient: LinearGradient {
+                    x1: 0; y1: 0
+                    x2: 0; y2: root.plotH
+                    GradientStop { position: 0; color: "#a58cffa0" }
+                    GradientStop { position: 1; color: "#a58cff00" }
+                }
+                PathPolyline { path: root.area() }
+            }
+            ShapePath {
+                strokeColor: "#c9b8ff"
+                strokeWidth: 3
+                fillColor: "transparent"
+                joinStyle: ShapePath.RoundJoin
+                capStyle: ShapePath.RoundCap
+                PathPolyline { path: root.line() }
+            }
+        }
+
+        // One handle per value: a circle centred on its point.
+        for v[i] in root.values {
+            Rectangle {
+                x: root.px(i) - 7
+                y: root.py(v) - 7
+                width: 14; height: 14; radius: 7
+                color: i == root.picked ? "#f0c05a" : "#1f1d26"
+                border.width: 3
+                border.color: i == root.picked ? "#f0c05a" : "#c9b8ff"
+                scale: i == root.picked ? 1.5 : 1
+                animate scale { duration: 120ms; easing: ease-out }
+            }
+        }
+
+        // The finger: the nearest point on press, its value while it moves.
+        MouseArea {
+            anchors.fill: parent
+            anchors.margins: -12
+            onPressed: {
+                let i = Math.round((x - 12) / root.plotW * (root.values.length - 1))
+                root.picked = Math.max(0, Math.min(root.values.length - 1, i))
+                root.values[root.picked] = root.valueAt(y - 12)
+            }
+            onPositionChanged: {
+                if root.picked >= 0 { root.values[root.picked] = root.valueAt(y - 12) }
+            }
+            onReleased: root.picked = -1
+            onCanceled: root.picked = -1
+        }
+    }
+}

@@ -1,0 +1,57 @@
+// What a comparison found in the checkables (review
+// 2026-11-11c: the same random clicks, keys and writes through both, the
+// values compared after each). checkables_1111_probe_dtest.cpp taps the
+// controls and reads the properties.
+
+// #1: a ButtonGroup's checkState, written. Dil.Unchecked turns the checked
+// control of an exclusive group off, as the setCheckState does (it did
+// nothing there); a write that cannot be -- Dil.Checked on an exclusive group,
+// Dil.PartiallyChecked on any -- leaves the property at what the controls say
+// (it kept the number written, and read "none" over a checked control).
+Chk1111Group : Item {
+    width: 300; height: 300
+    ButtonGroup { id: one; exclusive: true }
+    ButtonGroup { id: many; exclusive: false }
+    Column {
+        CheckBox { id: a; text: "a"; ButtonGroup.group: one; checked: true }
+        CheckBox { id: b; text: "b"; ButtonGroup.group: one }
+        CheckBox { id: c; text: "c"; ButtonGroup.group: many; checked: true }
+        CheckBox { id: d; text: "d"; ButtonGroup.group: many }
+    }
+    readonly property int  oneState: one.checkState
+    readonly property int  manyState: many.checkState
+    readonly property bool aOn: a.checked
+    readonly property bool cOn: c.checked
+    readonly property bool dOn: d.checked
+    function clearOne()  { one.checkState = Dil.Unchecked }
+    function fillOne()   { one.checkState = Dil.Checked }
+    function partMany()  { many.checkState = Dil.PartiallyChecked }
+    function fillMany()  { many.checkState = Dil.Checked }
+    function clearMany() { many.checkState = Dil.Unchecked }
+    function checkA()    { a.checked = true }
+}
+
+// #2: a RadioButton that answers to no set -- `autoExclusive: false` and no
+// exclusive group -- is turned off by a click, like any checkable button; one
+// of a set stays on. #3: a tristate CheckBox goes round its three states
+// whatever group it is in (CheckBox asks `tristate` before the lock).
+Chk1111Clicks : Item {
+    width: 300; height: 300
+    ButtonGroup { id: set; exclusive: true }
+    Column {
+        RadioButton { id: free; text: "free"; autoExclusive: false; checked: true }
+        Item {
+            width: 200; height: 100
+            Column {
+                RadioButton { id: r1; text: "r1"; checked: true }
+                RadioButton { id: r2; text: "r2" }
+            }
+        }
+        CheckBox { id: tri; text: "tri"; tristate: true; ButtonGroup.group: set; checked: true }
+        CheckBox { id: plain; text: "plain"; ButtonGroup.group: set }
+    }
+    readonly property bool freeOn: free.checked
+    readonly property bool r1On: r1.checked
+    readonly property int  triState: tri.checkState
+    readonly property bool plainOn: plain.checked
+}

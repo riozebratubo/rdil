@@ -1,0 +1,23 @@
+// expect: ok
+// A global's properties may be bound: to each other by bare name, to another
+// global by its name, and through builtins.
+global Brand {
+    property bool  night: false
+    property color seed: "#00658f"
+    property color ink: night ? Dil.lighter(seed, 1.6) : seed
+    property color wash: Dil.alpha(ink, 0.12)
+    property real  unit: 4
+    property real  gap: unit * 2
+    property string label: night ? "night" : "day"
+}
+global Derived {
+    property color edge: Dil.darker(Brand.ink, 1.3)
+    property real  gutter: Brand.gap + 8
+}
+Screen : VerticalLayout {
+    id: root
+    spacing: Derived.gutter
+    Rectangle { height: 20; color: Brand.wash; border.color: Derived.edge; border.width: 1 }
+    Text { text: Brand.label; color: Brand.ink }
+    Rectangle { height: 20; onClicked: { Brand.night = !Brand.night; Brand.seed = "#8f0065" } }
+}

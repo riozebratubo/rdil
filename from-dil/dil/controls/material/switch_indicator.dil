@@ -1,0 +1,72 @@
+// SwitchIndicator -- the track and thumb of a Switch, in the Material style.
+//
+// A pill track with a rimmed thumb that slides across it and grows as it
+// arrives, the state layer around the thumb.
+
+import "state_layer.dil"
+
+SwitchIndicator : Item {
+    id: art
+
+    property real position: 0      // 0 off, 1 on
+    property bool checked: false
+    property bool pressed: false
+    property bool hovered: false
+    property bool focused: false
+    property bool active: true
+    // Laid out right to left (the Switch turns this art over): what must
+    // read the same either way turns itself back. Nothing here does.
+    property bool mirrored: false
+
+    readonly property real trackW: Theme.switchWidth
+    readonly property real trackH: Theme.switchHeight
+    // M3's thumb: switchThumbOffSize (16) off, switchThumbSize (24) on.
+    readonly property real thumb: Theme.switchThumbOffSize
+                                  + (Theme.switchThumbSize - Theme.switchThumbOffSize) * art.position
+    readonly property real inset: (art.trackH - art.thumb) * 0.5
+    readonly property real thumbX: art.inset + art.position * (art.trackW - art.thumb - art.inset * 2)
+
+    width: art.trackW
+    height: art.trackH
+
+    // The "on" colours over the "off" ones by how far the thumb has gone, so
+    // they change with the slide: picked at position 0.5, track, rim and
+    // thumb flipped in one frame half-way (review 2026-11-24c).
+    function dil_mix(off: color, on: color) -> color {
+        return Dil.tint(off, Dil.alpha(on, on.a * art.position))
+    }
+
+    Rectangle {
+        anchors.fill: parent
+        radius: art.trackH * 0.5
+        color: !art.active ? Theme.disabledContainer
+             : art.dil_mix(Theme.switchTrackColor, Theme.switchTrackOnColor)
+        border.width: 2 * (1 - art.position)
+        border.color: art.active ? Theme.switchTrackOutline : Theme.disabledIndicatorColor
+    }
+
+    StateLayer {
+        x: art.thumbX + art.thumb * 0.5 - Theme.touchTarget * 0.5
+        y: art.trackH * 0.5 - Theme.touchTarget * 0.5
+        width: Theme.touchTarget
+        height: Theme.touchTarget
+        cornerRadius: Theme.touchTarget * 0.5
+        ink: art.dil_mix(Theme.onSurface, Theme.switchTrackOnColor)
+        pressed: art.pressed
+        hovered: art.hovered
+        focused: art.focused
+        active: art.active
+        pressX: Theme.touchTarget * 0.5
+        pressY: Theme.touchTarget * 0.5
+    }
+
+    Rectangle {
+        x: art.thumbX
+        y: art.inset
+        width: art.thumb
+        height: art.thumb
+        radius: art.thumb * 0.5
+        color: !art.active ? Theme.disabledIndicatorColor
+             : art.dil_mix(Theme.switchThumbColor, Theme.switchThumbOnColor)
+    }
+}

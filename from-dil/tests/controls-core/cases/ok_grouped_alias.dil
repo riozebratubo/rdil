@@ -1,0 +1,16 @@
+// expect: ok
+// A grouped property passed through a component that holds another.
+Inner : Rectangle {
+    property color mark.color: "#ffffff"
+    height: 10
+    color: mark.color
+}
+Outer : Item {
+    property alias mark.color: i.mark.color
+    width: 20
+    height: 10
+    Inner { id: i }
+}
+Screen : VerticalLayout {
+    Outer { mark.color: "#00ff00" }
+}

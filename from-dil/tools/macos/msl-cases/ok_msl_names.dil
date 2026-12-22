@@ -1,0 +1,45 @@
+// expect: ok
+// MSL-only: names MSL or C++ reserves (thread, device, constant, kernel,
+// level, float3, rsqrt, saturate), GLSL scopes C++ would read otherwise, and
+// out arguments that must be copied (a module-scope variable, a swizzle, the
+// same variable twice). Names GLSL itself reserves (half, in, sample) are
+// refused by the shared front end since the 2026-10-18 review -- the GL
+// backend compiles this text as written -- so none appear here; dil_* names
+// are refused there too since pass 2, so the emitter's defensive rename is
+// exercised with packed_helper instead.
+Case : Item {
+    Rectangle {
+        width: 40; height: 40
+        ShaderEffect {
+            u0: 0.5
+            fragment {
+float thread = 0.5;
+vec3 float3 = vec3(0.25);
+int P = 1;
+float saturate(float x) { return clamp(x, 0.0, 1.0); }
+float saturate(vec2 x) { return saturate(x.x + x.y); }
+void swap(inout float a, inout float b) { float t = a; a = b; b = t; }
+void set2(out float a, out float b) { a = 1.0; b = 2.0; }
+float packed_helper(float constant) { float rsqrt = constant * 2.0; return rsqrt; }
+void main()
+{
+    float device = thread;
+    float kernel = float(P);
+    float level = 0.0;
+    {
+        float level = level + 1.0;
+        kernel += level;
+    }
+    vec4 v = vec4(device, kernel, level, 1.0);
+    swap(v.x, v.y);
+    swap(thread, device);
+    float twice = 0.0;
+    set2(twice, twice);
+    swap(v.z, v.w);
+    float U = saturate(v.xy) + saturate(device) + packed_helper(twice);
+    fColor = vec4(float3 * U, thread) + v;
+}
+            }
+        }
+    }
+}

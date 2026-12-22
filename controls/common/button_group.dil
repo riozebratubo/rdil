@@ -1,0 +1,84 @@
+// ButtonGroup: checkable controls that answer for each
+// other wherever they are written.
+//
+//     ButtonGroup { id: sizes; onClicked: { last = button } }
+//     CheckBox { text: "S"; ButtonGroup.group: sizes }
+//     CheckBox { text: "M"; ButtonGroup.group: sizes }
+//     Text { text: "{sizes.checkState}" }
+//
+// A "select all" box over a group that is not exclusive -- the usual pattern binds
+// the box and the group to each other, which dilc refuses as a binding cycle,
+// so the box binds to the group and writes it when clicked:
+//
+//     ButtonGroup { id: kids; exclusive: false }
+//     CheckBox {
+//         id: all; text: "All"
+//         checkState: kids.checkState
+//         onClicked: { kids.checkState = all.checkState }
+//     }
+//     CheckBox { text: "One"; ButtonGroup.group: kids }
+//
+// `ButtonGroup.group: sizes` is the long spelling of the control's own `group`
+// property, and `group: sizes` is the same thing. Checkable controls that are
+// siblings and say `autoExclusive` need no group at all.
+//
+// It draws nothing and takes no room. What keeps the members straight is
+// dil/runtime/dil_checkgroup.h, since two controls of different types cannot
+// reach into each other.
+
+ButtonGroup : Item {
+    id: group
+
+    // One at a time.
+    property bool exclusive: true
+
+    // Which control is checked, as a handle -- `sizes.checkedButton.valid`,
+    // and cast with `as` to read a property of it -- and whether all, some or
+    // none of them are: 0 none, 1 some, 2 all. Written: Dil.Checked
+    // checks every control of a group that is not exclusive, Dil.Unchecked
+    // unchecks them (Dil.PartiallyChecked changes nothing) -- the "select all"
+    // box bound both ways with a tristate CheckBox.
+    property Item checkedButton
+    property int  checkState: 0
+
+    // The control that was clicked, checked or not.
+    callback clicked(Item button)
+
+    width: 0
+    height: 0
+    visible: false
+
+    // What the registry writes it through (D59: DIL's hands it three lambdas;
+    // here it is handed these functions).
+    function dil_setButton(button: Item) { checkedButton = button }
+    function dil_setState(state: int) { checkState = state }
+    function dil_saidClicked(button: Item) { clicked(button) }
+    function dil_join() native {
+        let (me, exclusive) = (self.dil_root_item(), self.exclusive());
+        let (set_button, set_state, clicked) = (self.fire_dil_set_button_(), self.fire_dil_set_state_(), self.fire_dil_said_clicked_());
+        self.with_dispatch(|cx, d| rdil_ui::checkgroup::group_sync(cx, d, me, set_button, set_state, clicked, exclusive));
+    }
+
+    // Checks or unchecks every member at once, as checkAll does --
+    // save that an exclusive group, which keeps one on, is never checked all.
+    function checkAll() native {
+        let me = self.dil_root_item();
+        self.with_dispatch(|cx, d| rdil_ui::checkgroup::group_check_all(cx, d, me, true));
+    }
+    function uncheckAll() native {
+        let me = self.dil_root_item();
+        self.with_dispatch(|cx, d| rdil_ui::checkgroup::group_check_all(cx, d, me, false));
+    }
+    function dil_writeState() native {
+        let (me, state) = (self.dil_root_item(), self.check_state());
+        self.with_dispatch(|cx, d| rdil_ui::checkgroup::group_write_state(cx, d, me, state));
+    }
+
+    Component.onCompleted:   { group.dil_join() }
+    Component.onDestruction: native {
+        let me = self.dil_root_item();
+        rdil_ui::checkgroup::group_leave(self.cx(), me);
+    }
+    onExclusiveChanged:      { group.dil_join() }
+    onCheckStateChanged:     { group.dil_writeState() }
+}

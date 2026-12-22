@@ -1,0 +1,34 @@
+// dil2rdil's fixture screen: native bodies of each shape, and two binds.
+
+native {
+#include "mini_app.h"
+}
+
+struct Row {
+    label: string
+}
+
+Mini : Item {
+    width: 300
+    height: 200
+
+    property int count: 0
+    property string name: ""
+    property string url: "https://example.com/"
+    property int total: 0 bind "app::state.count"
+    property model<Row> rows bind "app::rows()"
+
+    function bump() native { app::bump(self); }
+    function fetchLater() native { app::fetch_later(self); }
+    function fill(n: int) native { app::fill(n); }
+    function twice(x: int) -> int native {
+        int y = app::twice(x);
+        if (y > 100)
+            y = 100;
+        return y;
+    }
+    function greet(who: string) native {
+        std::string s = "hello " + who;
+        self.set_name(s);
+    }
+}

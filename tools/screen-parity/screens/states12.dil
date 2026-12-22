@@ -1,0 +1,41 @@
+// A state changing an enum: a Text's alignment, wrapping and eliding, written as words.
+Screen : VerticalLayout {
+    id: root
+    property int taps: 0
+
+    states: [
+        State {
+            name: "mid"
+            PropertyChanges { target: label; horizontalAlignment: "center"; elide: Text.ElideMiddle }
+            PropertyChanges { target: note; wrapMode: Text.WordWrap }
+        },
+        State {
+            name: "far"
+            PropertyChanges { target: label; horizontalAlignment: "end" }
+            PropertyChanges { target: note; wrapMode: Text.WrapAnywhere; horizontalAlignment: "center" }
+        }
+    ]
+
+    Text {
+        id: label
+        width: 120
+        text: "a label that is too long for its width"
+        elide: Text.ElideRight
+        onClicked: {
+            root.taps += 1
+            if root.state == "" { root.state = "mid" } else if root.state == "mid" { root.state = "far" } else { root.state = "" }
+        }
+    }
+
+    Text {
+        id: note
+        width: 90
+        text: "several words that wrap when they are told to"
+        onClicked: { root.state = "far" }
+    }
+
+    Text {
+        text: "{root.state} {root.taps}"
+        onClicked: { root.state = "" }
+    }
+}

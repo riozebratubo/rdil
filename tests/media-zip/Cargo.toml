@@ -1,0 +1,22 @@
+[package]
+name = "rdil-test-media-zip"
+description = "DIL's tests/media-zip: rdil-zip's Writer read back by its Archive, then by Python's zipfile"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+
+[dev-dependencies]
+rdil-zip = { path = "../../crates/rdil-zip" }
+rdil-test = { path = "../../crates/rdil-test" }
+
+[[test]]
+name = "zipwrite"
+path = "zipwrite.rs"
+harness = false
+
+[lints]
+workspace = true

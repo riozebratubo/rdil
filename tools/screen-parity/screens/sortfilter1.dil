@@ -1,0 +1,68 @@
+// A SortFilterModel over a ListModel: sorted by a role, filtered by a function that reads
+// a property, and changed by handlers one row and several at a time.
+Screen : VerticalLayout {
+    id: root
+    property int below: 8
+    property bool up: true
+    property string by: "cost"
+    property int n: 0
+    spacing: 2
+
+    ListModel {
+        id: fruits
+        ListElement { name: "pear"; cost: 4 }
+        ListElement { name: "apple"; cost: 6 }
+        ListElement { name: "fig"; cost: 2 }
+    }
+
+    SortFilterModel {
+        id: shown
+        model: fruits
+        sortBy: root.by
+        ascending: root.up
+        filter: cheap
+    }
+
+    function cheap(row: Screen_fruitsRow) -> bool {
+        return row.cost < root.below
+    }
+
+    Rectangle {
+        height: 10
+        width: 60
+        color: "#30d0a0"
+        onClicked: {
+            root.n += 1
+            fruits.append({ name: "n{root.n}", cost: root.n % 9 })
+        }
+    }
+    Rectangle {
+        height: 10
+        width: 60
+        color: "#7a5af0"
+        onClicked: {
+            fruits.insert(0, { name: "top", cost: 1 })
+            fruits.setProperty(1, "cost", root.n + 3)
+            if fruits.count > 4 { fruits.remove(2) }
+            root.below = 4 + (root.below + 3) % 9
+        }
+    }
+    Rectangle {
+        height: 10
+        width: 60
+        color: "#d0a030"
+        onClicked: {
+            root.up = !root.up
+            root.by = root.by == "cost" ? "name" : "cost"
+        }
+    }
+    Text { text: "{shown.count} of {fruits.count} below {root.below}" }
+    for f in shown {
+        Rectangle {
+            height: 14
+            width: 40 + f.cost * 8
+            color: "#404050"
+            Text { text: "{f.name} {f.cost}"; color: "#f0f0f0" }
+        }
+    }
+}

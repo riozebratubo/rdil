@@ -1,0 +1,113 @@
+// MenuBarItem: one name in a MenuBar.
+//
+//     MenuBarItem { text: "Edit"; onClicked: { editMenu.open() }; Menu { id: editMenu } }
+//
+// A flat button with a menu's own padding, so a row of them reads as a menu
+// bar rather than as a row of buttons.
+//
+// The Menu written inside it opens under it when it is clicked
+// MenuBarItem opens its `menu` (an `onClicked` that opens it too still
+// works: an open menu is left open). While a menu of the same bar is open,
+// the pointer resting on this item opens its menu instead. With the keyboard
+// on the bar (Alt or F10, see MenuBar) Left and Right move along it, and
+// Down, Return or Space open the menu with its first row highlighted.
+
+import "button.dil"
+
+// A Button, with a Button's every property, callback and function: this file
+// gives it a menu's look and its place in the bar. (Until 2026-11-15 it held
+// a Button and handed on its text, its states and `clicked` alone.)
+MenuBarItem : Button {
+    id: control
+
+    flat: true
+    textColor: control.enabled ? Theme.onSurface : Theme.disabledText
+    // The menu's type, as MenuBarItem reads its MenuBar font (Material:
+    // the menu item font, 16 regular) -- not a Button's 14 medium.
+    fontSize: Theme.menuFontSize
+    font.weight: 0
+    cornerRadius: Theme.menuRadius
+    // The style's own room, until `padding` is written (a Button's -1).
+    horizontalPadding: control.padding >= 0 ? control.padding : Theme.menuPadding + Theme.spacing
+    // MenuBarItem: 12 above and below the label on a 40 x 40
+    // background, and no shadow insets -- a Button's own (as
+    // Material's 6 above and below) made the bar 52 tall.
+    verticalPadding: control.padding >= 0 ? control.padding : 12
+    topInset: 0
+    bottomInset: 0
+    minWidth: 40
+
+    // One of the menus of a host's own menu bar (the Mac, dil_menubar.h), named by `text`.
+    // What the bar's registry calls (D59: DIL's hands it lambdas).
+    function dil_barText() -> string { return text }
+    function dil_barHasFocus() -> bool { return visualFocus }
+    function dil_barFocus() native {
+        let me = self.dil_root_item();
+        self.cx().tree.force_active_focus(me);
+    }
+
+    function dil_joinBar() native {
+        // (D59: DIL's fills menubar::Hooks with lambdas)
+        let me = self.dil_root_item();
+        let hooks = rdil_ui::menubar::Hooks {
+            text: Some(self.fire_dil_bar_text_()),
+            focus: Some(self.fire_dil_bar_focus_()),
+            has_focus: Some(self.fire_dil_bar_has_focus_()),
+            ..Default::default()
+        };
+        rdil_ui::menubar::join(self.cx(), rdil_ui::menubar::Kind::BarItem, me, hooks, None);
+    }
+
+    // Its Menu, under it, when it is clicked -- after `clicked` is said (an
+    // `onClicked` that opens it too still works: an open menu is left open);
+    // from the keyboard (Space with the keyboard on it), its first row
+    // highlighted, as a desktop's is.
+    override function dil_clicked() native {
+        let (me, first) = (self.dil_root_item(), self.visual_focus());
+        self.with_dispatch(|cx, d| {
+            rdil_ui::checkgroup::check_clicked(cx, d, me);
+            rdil_ui::menubar::open_item(cx, d, me, first);
+        });
+    }
+    function dil_openMenu(firstRow: bool) native {
+        let me = self.dil_root_item();
+        self.with_dispatch(|cx, d| rdil_ui::menubar::open_item(cx, d, me, firstRow));
+    }
+    // The pointer came onto it: another menu of the bar open moves here.
+    onHoveredChanged: { if control.hovered { control.dil_hovered() } }
+    function dil_hovered() native {
+        let me = self.dil_root_item();
+        self.with_dispatch(|cx, d| rdil_ui::menubar::hovered(cx, d, me));
+    }
+
+    // The bar's keys, while this item has the keyboard. Each handler leaves
+    // a key it does not use alone (a Keys handler starts accepted).
+    Keys.onLeftPressed:  { accepted = false; if control.visualFocus { control.dil_step(-1); accepted = true } }
+    Keys.onRightPressed: { accepted = false; if control.visualFocus { control.dil_step(1); accepted = true } }
+    Keys.onDownPressed:  { accepted = false; if control.visualFocus { control.dil_openMenu(true); accepted = true } }
+    Keys.onReturnPressed: { accepted = false; if control.visualFocus { control.dil_openMenu(true); accepted = true } }
+    Keys.onEnterPressed:  { accepted = false; if control.visualFocus { control.dil_openMenu(true); accepted = true } }
+    Keys.onEscapePressed: {
+        accepted = false
+        if control.visualFocus && control.dil_keysOn() {
+            control.dil_leaveKeys()
+            accepted = true
+        }
+    }
+    function dil_step(dir: int) native {
+        let me = self.dil_root_item();
+        self.with_dispatch(|cx, d| rdil_ui::menubar::step_focus(cx, d, me, dir));
+    }
+    function dil_keysOn() -> bool native {
+        return rdil_ui::menubar::keys_on(self.cx());
+    }
+    function dil_leaveKeys() native {
+        rdil_ui::menubar::leave_keys(self.cx());
+    }
+    Component.onCompleted: { control.dil_joinBar() }
+    override function dil_leave() native {
+        let me = self.dil_root_item();
+        self.with_dispatch(|cx, d| rdil_ui::checkgroup::check_leave(cx, d, me));
+        rdil_ui::menubar::leave(self.cx(), me);
+    }
+}

@@ -1,0 +1,7 @@
+// aim: Dil.matrix4x4(list)
+Screen : VerticalLayout {
+    id: root
+    property list<real> xs: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+    property matrix4x4 m: Dil.matrix4x4()
+    Text { text: "x"; onClicked: { m = Dil.matrix4x4(xs) } }
+}

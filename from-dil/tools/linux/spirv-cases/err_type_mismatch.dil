@@ -1,0 +1,12 @@
+// expect: cannot use a vec3 as an initialiser
+Case : Item {
+    Rectangle {
+        width: 40; height: 40
+        ShaderEffect {
+            u0: 0.5
+            fragment {
+void main() { float x = vec3(1.0); fColor = vec4(x); }
+            }
+        }
+    }
+}

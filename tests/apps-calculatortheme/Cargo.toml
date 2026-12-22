@@ -1,0 +1,33 @@
+[package]
+name = "rdil-test-apps-calculatortheme"
+description = "DIL's tests/apps-calculatortheme: a SwipeDelegate in an open Drawer, and the calculator's own screen driven"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+build = "build.rs"
+
+[lib]
+path = "lib.rs"
+
+[dependencies]
+rdil-ui = { path = "../../crates/rdil-ui" }
+rdil-render = { path = "../../crates/rdil-render" }
+# calc.rs (the calculator sample's engine) writes numbers in the locale's way
+rdil-text = { path = "../../crates/rdil-text" }
+
+# build.rs runs rdilc over the .dil files here (DECISIONS D15)
+[build-dependencies]
+rdilc = { path = "../../rdilc" }
+
+[dev-dependencies]
+rdil-test = { path = "../../crates/rdil-test", features = ["screen"] }
+
+[[test]]
+name = "drawer_swipe_test"
+path = "drawer_swipe_test.rs"
+harness = false
+
+[lints]
+workspace = true

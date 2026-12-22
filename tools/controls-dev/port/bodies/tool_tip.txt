@@ -1,0 +1,52 @@
+@@ common/tool_tip.dil :: function dil_target(target: element) native {
+        self.set_overlay_parent(target);
+@@ common/tool_tip.dil :: function dil_host() native {
+        // (D59: DIL's hands the registry two lambdas, calling showAt and hide)
+        let (me, at) = (self.dil_root_item(), self.overlay_parent());
+        let (show, hide) = (self.fire_show_at(), self.fire_hide());
+        rdil_ui::tip::tip_host(self.cx(), me, at, show, hide);
+@@ common/tool_tip.dil :: function dil_show() native {
+        let (me, at) = (self.dil_root_item(), self.overlay_parent());
+        // A window's shared tip shows only while that window is the active one,
+        // as the system's own tips do: the hover delay may run out after another
+        // window opened over it (Files' settings over the gear just clicked).
+        if self.shared() && at.is_some() && !rdil_ui::window::item_window_active(self.cx(), at) {
+            return;
+        }
+        let (enter, exit, grow) = (self.enter_duration() as f32, self.exit_duration() as f32, self.enter_scale() as f32);
+        let (gap, margin) = (self.gap() as f32, self.margin() as f32);
+        let dismissed = self.fire_dil_dismissed_();
+        let p = rdil_ui::popup::popup_of(self.cx(), me);
+        p.content = Some(me);
+        p.enter_ms = enter;
+        p.exit_ms = exit;
+        p.enter_scale = grow;
+        p.anchor = at;
+        p.origin = at;
+        p.place = if at.is_some() { rdil_ui::popup::Place::Anchor } else { rdil_ui::popup::Place::Center };
+        p.gap = gap;
+        p.prefer_above = true; // over the control, as tips go; under it only with no room above
+        p.hug = true; // as wide as what it says, not as wide as the control
+        p.margin = margin;
+        p.modal = false;
+        p.scrim = Color::new(0);
+        p.dismiss_on_press = true;
+        p.passive = true; // in a window of its own, the pointer goes through it
+        p.menu_like = true; // goes with the app's foreground, as a native tip
+        // On the monitor what it is about is on, not the one most of its window is on.
+        p.own_monitor = true;
+        p.on_dismiss = Some(dismissed);
+        let id = rdil_ui::popup::popup_for(self.cx(), me);
+        rdil_ui::popup::open(self.cx(), id);
+        self.set_opened(true);
+@@ common/tool_tip.dil :: function dil_hide() native {
+        let me = self.dil_root_item();
+        self.with_dispatch(|cx, d| {
+            let id = rdil_ui::popup::popup_for(cx, me);
+            rdil_ui::popup::close(cx, d, id);
+        });
+        self.set_opened(false);
+@@ common/tool_tip.dil :: Component.onDestruction: native {
+        let me = self.dil_root_item();
+        rdil_ui::tip::tip_host_drop(self.cx(), me);
+        rdil_ui::popup::popup_drop(self.cx(), me);

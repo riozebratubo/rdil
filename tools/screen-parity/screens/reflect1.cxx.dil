@@ -1,0 +1,21 @@
+// reflect1.dil for dilc.
+global Cfg reflect {
+    property int n: 1
+    property string tag: "a"
+    property int twice: n * 2
+}
+
+Screen : VerticalLayout {
+    id: root
+    spacing: 4
+
+    Rectangle {
+        width: 60
+        height: 20
+        color: "#7a5af0"
+        onClicked: native {
+            Cfg::set_n(Cfg::n() + 3);
+        }
+    }
+    Text { text: "{Cfg.n} {Cfg.tag} {Cfg.twice}" }
+}

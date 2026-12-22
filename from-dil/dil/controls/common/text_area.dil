@@ -1,0 +1,460 @@
+// TextArea: any number of lines to type in.
+//
+//     TextArea { placeholderText: "Notes"; height: 120 }
+//     TextArea { wrapMode: "WrapAnywhere" }
+//
+// An enum passes through as the name it is written with: `wrapMode` and
+// `horizontalAlignment` are strings here, taking the usual words
+// after the dot.
+//
+// The editing is DIL's TextEdit; what is around it is the style's TextFieldBox,
+// the same box a TextField sits in, with the same floating label where the
+// style floats one (Material). Left to itself it is as tall as its text
+// (a TextField tall at least); given a height its text is shorter than, it
+// scrolls inside its box and shows the style's scroll bar while the text
+// moves, which fades once it rests. In a ScrollView it fills the view and the
+// view scrolls it, as TextArea in a Flickable does -- and a bare
+// ScrollView it is the one child of is handed that bar, so the text has one
+// either way.
+
+native {
+#include "dil/runtime/dil_i18n.h"
+#include "dil/runtime/dil_flick.h"
+}
+
+TextArea : ControlBase {
+    id: control
+
+    // Control.hoverEnabled: whether a mouse pointer over it shows.
+    property bool hoverEnabled: true
+
+    // In the Tab chain, as a TextArea is (it sets
+    // activeFocusOnTab). NOT: Tab moves focus on rather than typing a
+    // tab character into the text -- the user's decision (review 2026-11-02g):
+    // a form's Tab goes to the next field. See TextInput::key_press().
+    // KeyNavigation.tab or Keys.onTabPressed can still do more.
+    activeFocusOnTab: true
+
+    property alias text: edit.text
+    property alias placeholderText: edit.placeholderText
+    property alias readOnly: edit.readOnly
+    property alias cursorPosition: edit.cursorPosition
+    property alias selectByMouse: edit.selectByMouse
+    property alias activeFocusOnPress: edit.activeFocusOnPress
+
+    // Enums, as the name after the dot: "NoWrap", "WordWrap", "WrapAnywhere"
+    // or "Wrap", and "start", "center" or "end".
+    property string wrapMode: "WordWrap"
+    // Pairs (from, to) swapped in what copy and cut put on the clipboard (DIL's own).
+    property list<string> copyReplace: []
+    property string horizontalAlignment: "start"
+    property alias persistentSelection: edit.persistentSelection
+    // Text's lineHeight, on the editor (DIL's own; TextArea has none): a
+    // multiple of the font's line, or dp with lineHeightMode "FixedHeight"
+    // ("ProportionalHeight" otherwise). The glyphs sit centred in each line.
+    property real   lineHeight: 1
+    property string lineHeightMode: "ProportionalHeight"
+    onLineHeightModeChanged: { control.dil_setLineMode(control.lineHeightMode) }
+
+    readonly property alias selectionStart: edit.selectionStart
+    readonly property alias selectionEnd: edit.selectionEnd
+    readonly property alias preeditText: edit.preeditText
+    readonly property alias inputMethodComposing: edit.inputMethodComposing
+    readonly property alias canUndo: edit.canUndo
+    readonly property alias canRedo: edit.canRedo
+    readonly property alias canPaste: edit.canPaste
+
+    readonly property alias length: edit.length
+    readonly property alias selectedText: edit.selectedText
+    readonly property alias contentWidth: edit.contentWidth
+    readonly property alias contentHeight: edit.contentHeight
+    readonly property alias lineCount: edit.lineCount
+
+    readonly property bool hovered: area.hovered
+    readonly property bool visualFocus: edit.activeFocus
+
+    callback editingFinished()
+
+    // `color`, the text's colour; `textColor` is DIL's older name for it
+    // and follows it unless written itself.
+    property color color: control.enabled ? Theme.onSurface : Theme.disabledText
+    property color textColor: control.color
+    property color placeholderColor: control.enabled ? Theme.placeholderText : Theme.disabledText
+    // Dil.Imh* flags, joined with |: which keyboard the phone shows.
+    property alias inputMethodHints: edit.inputMethodHints
+    property real  fontSize: Theme.inputFontSize
+
+    // The long spellings of the text's face -- Label's whole set: the size
+    // follows `fontSize` until a screen sets it.
+    property real   font.pixelSize: control.fontSize
+    property string font.family: ""
+    property int    font.weight: 0
+    // bold is the weight read as a yes or no: bold past Medium (see
+    // Button); set, it moves the drawn weight to Bold or back to Normal.
+    property bool   font.bold: control.font_weight > 500
+    property bool   font.italic: false
+    property bool   font.strikeout: false
+    property bool   font.underline: false
+    // Font.MixedCase, AllUppercase, AllLowercase, Capitalize: how the
+    // text is shown; what is typed is kept as typed.
+    property string font.capitalization: "MixedCase"
+    readonly property int dil_shownWeight: control.font_bold == (control.font_weight > 500)
+                                           ? control.font_weight
+                                           : (control.font_bold ? 700 : 400)
+
+    // Material.accent: the colour of the outline and the label while it
+    // has focus.
+    property color Material.accent: Theme.accent
+
+    // The room between the box and the text: a TextField's (TextArea
+    // pads textFieldHorizontalPadding at the sides and textFieldVerticalPadding
+    // at the foot). `padding` is the horizontal one, `verticalPadding` the
+    // foot's; the top is where a TextField's one line sits -- the
+    // `(implicitBackgroundHeight - lineHeight) / 2` -- so a one-line area is
+    // a field, text and all, and a taller one starts its text there too.
+    // (ControlBase's family; the vertical pair is the style's while `padding`
+    // is, and follows it once it is written.)
+    padding: Theme.textFieldPaddingX
+    verticalPadding: control.padding != Theme.textFieldPaddingX ? control.padding : Theme.textFieldPaddingY
+    topPadding: control.verticalPadding != Theme.textFieldPaddingY ? control.verticalPadding
+              : Math.max(control.verticalPadding,
+                         (Theme.textFieldMinHeight - control.dil_lineHeight) * 0.5)
+
+    // One line of the editor's face, which the top padding is worked out
+    // from: a Text that is never shown, measured on demand -- as tall as
+    // lineHeight makes the editor's lines.
+    readonly property real dil_lineHeight: control.lineHeightMode == "FixedHeight" ? control.lineHeight
+                                           : lineMeasure.implicitHeight * control.lineHeight
+    Text {
+        id: lineMeasure
+        visible: false
+        text: "Ag"
+        font.pixelSize: control.font_pixelSize
+        font.family: control.font_family
+    }
+
+    // The label floats onto the outline while the area has focus or text,
+    // where the style says so (Material TextArea floats its placeholder
+    // exactly as its TextField does); otherwise the placeholder stays inside
+    // the editor.
+    property bool floatingLabel: Theme.textFieldFloatingLabel
+    readonly property bool floated: control.floatingLabel &&
+                                    (edit.text != "" || edit.activeFocus)
+
+    // `mirrored`: right to left the text starts at the right, and the
+    // floating label -- and the break in the outline it sits in -- go there.
+    readonly property bool mirrored: control.LayoutMirroring.enabled
+
+    // The floating label's side, as the text's alignment has it: 0 the
+    // left, 1 the middle, 2 the right (the placeholder follows the
+    // effectiveHorizontalAlignment, and the outline's gap moves with it).
+    readonly property int dil_labelAlign: control.horizontalAlignment == "center" ? 1
+        : ((control.horizontalAlignment == "end" || control.horizontalAlignment == "right") != control.mirrored) ? 2 : 0
+
+    // The floating label's size, 0.8 up on the outline.
+    property real dil_labelScale: control.floated ? 0.8 : 1
+    Behavior on dil_labelScale { NumberAnimation { duration: 300; easing.type: Easing.OutSine } }
+
+    // The floating label's room -- the field less its side paddings -- and
+    // the width it is drawn at: its own, or the room when that is less.
+    readonly property real dil_labelRoom: Math.max(1, control.width - control.leftPadding - control.rightPadding)
+    readonly property real dil_labelW: Math.min(label.implicitWidth, control.dil_labelRoom)
+
+    // A floating label rides up onto the outline, half of it above the box
+    // (`labelOverhang`: 0 for a style with no floating label, or an area with
+    // no label). TextArea insets itself by that half when it is clipped
+    // or sits in a clipping Flickable -- a ScrollView always clips -- which
+    // `topInset` is: by itself whenever the area is in one (dil_inView, found
+    // as it is built), or written by a screen as a property.
+    readonly property real labelOverhang: control.floatingLabel && control.placeholderText != ""
+                                          ? Math.round(label.implicitHeight / 2) : 0
+    property real topInset: control.dil_inView ? control.labelOverhang : 0
+    property bool dil_inView: false
+
+    // Whether its text, scrolling inside the box, is pulled past its ends by a
+    // finger and thrown past them, springing back, as every view's content is
+    // (DragAndOvershootBounds; the wheel stops at the ends).
+    // false: it stops there (Flickable.StopAtBounds). A TextArea filling a
+    // ScrollView is the view's to scroll: that view's boundsBehavior decides.
+    property bool bounce: true
+    onBounceChanged: { control.dil_setBounce(control.bounce) }
+
+    width: fill
+    height: content
+    // As tall as a TextField at least: the text boxes stand the same height.
+    minHeight: Theme.textFieldMinHeight + control.topInset
+    // Its box and its editor both fill it, and an element whose children all
+    // fill it has no content size of its own: the height is the text's, as
+    // Label works it out and as TextArea is (contentHeight + paddings).
+    // Without it a TextArea in a ScrollView -- a read-only document -- stayed
+    // at the minimum and showed two lines of its text.
+    implicitHeight: edit.implicitHeight + control.topPadding + control.bottomPadding + control.topInset
+
+    Accessible.role: Accessible.EditableText
+    Accessible.name: control.placeholderText
+    Accessible.description: control.text
+
+    slot background: boxHolder
+    slot contentItem: editHolder
+
+    StackLayout {
+        id: boxHolder
+        anchors.fill: parent
+        anchors.topMargin: control.topInset
+        clip: false
+        TextFieldBox {
+            focused: control.visualFocus
+            hovered: control.hovered
+            active: control.enabled
+            filled: edit.text != "" || edit.activeFocus
+            accent: control.Material_accent
+            // Where the label floats: with the text's alignment (dil_labelAlign).
+            gapStart: control.dil_labelAlign == 1 ? (control.width - control.dil_labelW * 0.8) * 0.5
+                    : control.dil_labelAlign == 2 ? control.width - control.rightPadding - control.dil_labelW * 0.8
+                    : control.leftPadding
+            gapWidth: control.floated && control.placeholderText != ""
+                      ? control.dil_labelW * 0.8 : 0
+        }
+    }
+
+    // The floating label: at the first line's place while the area is empty
+    // and idle, and up on the outline, at 0.8, once it has focus or text --
+    // MaterialPlaceholderText, 300 ms out-sine either way. In a holder
+    // the box's size, pinned to the view with the box when the area fills a
+    // ScrollView, so the label rides the box and not the scrolling text.
+    Item {
+        id: labelPin
+        anchors.fill: parent
+        anchors.topMargin: control.topInset
+        clip: false
+        Text {
+            id: label
+            visible: control.floatingLabel
+            text: control.placeholderText
+            // No wider than the text's room, cut with an ellipsis past it, as
+            // MaterialPlaceholderText (availableWidth, ElideRight): a long
+            // placeholder ran past the field, and the outline's gap with it.
+            maxWidth: control.dil_labelRoom
+            elide: Text.ElideRight
+            color: !control.enabled ? Theme.disabledText
+                 : control.floated && edit.activeFocus ? control.Material_accent : control.placeholderColor
+            font.pixelSize: control.font_pixelSize
+            font.family: control.font_family
+            x: control.dil_labelAlign == 1 ? (control.width - control.dil_labelW) * 0.5
+             : control.dil_labelAlign == 2 ? control.width - control.rightPadding - control.dil_labelW
+             : control.leftPadding
+            // Floated, its middle on the box's top edge; at rest, where the
+            // first line of text sits (the target y for an area with
+            // room: (implicitBackgroundHeight - largestHeight) / 2).
+            y: control.floated ? -label.implicitHeight / 2 : control.topPadding
+            // Shrunk about the middle of the edge it is aligned to (as
+            // transformOrigin Left, Center or Right with the text's alignment).
+            transform: Scale {
+                xScale: control.dil_labelScale
+                yScale: control.dil_labelScale
+                origin.x: control.dil_labelAlign == 1 ? label.width * 0.5
+                        : control.dil_labelAlign == 2 ? label.width : 0
+                origin.y: label.height * 0.5
+            }
+            Behavior on y { NumberAnimation { duration: 300; easing.type: Easing.OutSine } }
+        }
+    }
+
+    // A tap on the box below (or beside) a short text: the editor is only as
+    // tall as its text now, so this is what a tap there reaches -- it gives
+    // the editor focus and puts the caret at the nearest place, as a tap on
+    // the editor itself does. A tap, not a press (see the TapHandler below):
+    // a finger that starts here to scroll the page is stolen before it clicks.
+    MouseArea {
+        anchors.fill: parent
+        anchors.topMargin: control.topInset
+        onClicked: {
+            if control.activeFocusOnPress {
+                edit.forceActiveFocus()
+                edit.cursorPosition = edit.positionAt(x - control.leftPadding,
+                                                      y - control.topPadding + flick.contentY)
+            }
+        }
+    }
+
+    // The text, in a view of its own: the editor is as tall as its text, and
+    // when that is taller than the box the view scrolls it inside the box and
+    // the bar along the box's edge shows while it moves (the style's colours
+    // and timing, written by dilc; it fades once the text rests). With the
+    // text no taller than the box the view has nothing to scroll and takes no
+    // gesture and no wheel: what is around the area (a ScrollView it fills)
+    // gets them, as before.
+    Flickable {
+        id: flick
+        anchors.fill: parent
+        anchors.topMargin: control.topInset + control.dil_clipGap
+        anchors.bottomMargin: control.dil_clipGap
+        clip: true
+        flickableDirection: Flickable.VerticalFlick
+        interactive: control.dil_overflows
+
+        ScrollBar.vertical: ScrollBar { id: bar }
+
+        // The page: the editor inside the paddings, as tall as its text. The
+        // view's content is this page's extent (its width the view's, as a
+        // layout's `fill` is), so nothing here reads the view's own size --
+        // which would make the editor's wrap width wait on the control's
+        // height, a layout cycle.
+        VerticalLayout {
+            id: page
+            width: fill
+            spacing: 0
+            topPadding: control.topPadding - control.dil_clipGap
+            bottomPadding: control.bottomPadding - control.dil_clipGap
+            leftPadding: control.leftPadding
+            rightPadding: control.rightPadding
+            clip: false
+
+            StackLayout {
+                id: editHolder
+                Layout.fillWidth: true
+                height: content
+                // At least the box's room inside the paddings, as TextEdit
+                // fills the area: a mouse pressed below the last line selects
+                // from the nearest place and focuses at once, and does not drag
+                // the page around (review 2026-11-25 #4). A finger still only
+                // taps there, as on the lines. The view never overflows by it:
+                // the page is then exactly the view's height.
+                Layout.minimumHeight: Math.max(0, control.height - control.topInset
+                                                  - control.topPadding - control.bottomPadding)
+
+                TextEdit {
+                    id: edit
+                    // Keys written on the control see a key first and may take it, as on
+                    // Where the control is the text item itself.
+                    Keys.forwardTo: [control]
+                    color: control.textColor
+                    placeholderTextColor: control.floatingLabel ? "#00000000" : control.placeholderColor
+                    selectionColor: control.Material_accent
+                    selectedTextColor: Theme.onAccent
+                    font.pixelSize: control.font_pixelSize
+                    font.family: control.font_family
+                    font.weight: control.dil_shownWeight
+                    font.italic: control.font_italic
+                    font.strikeout: control.font_strikeout
+                    font.underline: control.font_underline
+                    font.capitalization: control.font_capitalization
+                    wrapMode: control.wrapMode
+                    horizontalAlignment: control.horizontalAlignment
+                    selectByMouse: true
+                    copyReplace: control.copyReplace
+                    lineHeight: control.lineHeight
+                    onEditingFinished: { control.editingFinished() }
+                }
+            }
+        }
+    }
+    // The room kept clear inside the box's top and bottom edges: the text
+    // scrolls out of sight that far inside them rather than at the edges
+    // themselves, and the bar stays within the same span (the user's call,
+    // 2026-10-09). The smaller of the two paddings -- verticalPadding,
+    // 8 in its Material -- so text at rest is never cut; the view is inset
+    // by it and the page's paddings shrink by it, so the text stays put.
+    readonly property real dil_clipGap: Math.max(0, Math.min(control.topPadding, control.bottomPadding))
+
+    // Whether the text is taller than the box it is given: then the view
+    // scrolls it; otherwise it takes no gesture, and what is around the area
+    // gets it. Read off the control's own height, which is the box's.
+    readonly property bool dil_overflows: edit.implicitHeight + control.topPadding + control.bottomPadding
+                                          > control.height - control.topInset + 0.5
+
+    // A tap anywhere in the box gives the editor focus -- a tap, not a press, so a
+    // finger scrolling the page from here does not raise the keyboard (see
+    // TextField).
+    TapHandler {
+        enabled: control.activeFocusOnPress
+        onTapped: { edit.forceActiveFocus() }
+    }
+
+    // Hover only: the press goes through to the editor under it, which places the
+    // caret, selects and opens the copy/cut/paste bar itself.
+    MouseArea {
+        id: area
+        anchors.fill: parent
+        hoverEnabled: control.hoverEnabled
+        onPressed: { accepted = false }
+    }
+
+    // `area.forceActiveFocus()` means the editor, (Item::set_focus_proxy).
+    // In a ScrollView it fills the view, as TextArea does (fills_view), and
+    // its box -- the background slot -- and its label sit on the view rather
+    // than on the text, so only the text scrolls (view_background; a wheel is handed to a
+    // TextArea's background to the Flickable it is in) -- and the text is cut
+    // off at the box's top edge, not the view's (view_clip), so it never runs
+    // through the room above the box that the floated label sits in (where
+    // It is shown; the user's call, 2026-10-09). In a Flickable at all
+    // (a ScrollView always clips) it insets itself by its label's overhang as
+    // usual (dil_inView), and a bare ScrollView it is the one child of --
+    // which is what scrolls then -- is handed the bar made for its own text.
+    Component.onCompleted: native {
+        self.root().set_focus_proxy(&self.n_edit_);
+        self.root().fills_view = true;
+        self.n_boxHolder_.view_background = true;
+        self.n_labelPin_.view_background = true;
+        // The text stops at the pinned box's top edge, not the view's: the
+        // room above the box (topInset) holds the floated label only.
+        self.n_flick_.view_clip = true;
+        // Elastic, but a scrolling page around it gets the drag at its ends.
+        self.n_flick_.nested_hand_off = true;
+        self.n_flick_.bounds_behavior = self.bounce() ? dil::Flickable::Bounds::DragAndOvershootBounds
+                                                      : dil::Flickable::Bounds::StopAtBounds;
+        self.n_edit_.line_height_fixed = self.lineHeightMode() == "FixedHeight";
+        if (dil::Item* p_ = self.root().parent)
+            if (dil::Flickable* f_ = p_->as_flickable())
+            {
+                self.set_dil_inView(true);
+                if (!f_->has_bar(true))
+                    self.n_bar_.move_to(*f_);
+            }
+    }
+
+    function dil_setBounce(on: bool) native {
+        self.n_flick_.bounds_behavior = on ? dil::Flickable::Bounds::DragAndOvershootBounds
+                                           : dil::Flickable::Bounds::StopAtBounds;
+    }
+    function dil_setLineMode(mode: string) native {
+        self.n_edit_.line_height_fixed = mode == "FixedHeight";
+        dil::relayout(&self.n_edit_);
+    }
+    function clear() {
+        edit.text = ""
+    }
+    function selectAll() {
+        edit.selectAll()
+    }
+    // The rest of TextArea methods -- its TextEdit's, which this is.
+    function select(start: int, end: int) { edit.select(start, end) }
+    function deselect() { edit.deselect() }
+    function cut() { edit.cut() }
+    function copy() { edit.copy() }
+    function paste() { edit.paste() }
+    function undo() { edit.undo() }
+    function redo() { edit.redo() }
+    function insert(position: int, text: string) { edit.insert(position, text) }
+    function remove(start: int, end: int) { edit.remove(start, end) }
+    // append(): a new paragraph at the end (a log view's line).
+    function append(text: string) {
+        if edit.length > 0 {
+            edit.insert(edit.length, "\n" + text)
+        } else {
+            edit.insert(0, text)
+        }
+    }
+    // The cursor at `pos`, in the area's own coordinates.
+    function positionToRectangle(pos: int) -> rect {
+        let r: rect = edit.positionToRectangle(pos)
+        return Dil.rect(r.x + control.leftPadding, r.y + control.topPadding + control.topInset,
+                       r.width, r.height)
+    }
+
+    // `x` and `y` are the area's, (the editor sits inside the padding).
+    function positionAt(x: real, y: real) -> int {
+        let at: int = edit.positionAt(x - control.leftPadding, y - control.topPadding - control.topInset)
+        return at
+    }
+}

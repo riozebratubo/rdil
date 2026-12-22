@@ -1,0 +1,7 @@
+// aim: a block over this kind of model
+Screen : VerticalLayout {
+    id: root
+    for c in "abc" {
+        Text { text: c }
+    }
+}

@@ -1,0 +1,8 @@
+// aim: a controller, reflected or routes global
+global C controller {
+    function ping()
+}
+Screen : VerticalLayout {
+    id: root
+    Text { text: "x"; onClicked: { C.ping() } }
+}

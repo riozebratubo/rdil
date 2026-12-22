@@ -1,0 +1,14 @@
+// expect: is already declared in this scope
+// SH-8: parameters and body are one scope (GLSL 4.2.2).
+Case : Item {
+    Rectangle {
+        width: 40; height: 40
+        ShaderEffect {
+            u0: 0.5
+            fragment {
+                float f(float x) { float x = 1.0; return x; }
+                void main() { fColor = vec4(f(u0)); }
+            }
+        }
+    }
+}

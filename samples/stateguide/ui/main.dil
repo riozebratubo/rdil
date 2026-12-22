@@ -1,0 +1,81 @@
+// The state guide's shell: a StackView, its Navigator, and the list of
+// recipes. ListsPage is written in the stack (held: one for the app's life,
+// it keeps hearing the pantry while hidden); every other page is created when
+// its route opens it and destroyed when it is popped.
+
+import "globals.dil"
+import "common.dil"
+import "where_page.dil"
+import "form_page.dil"
+import "presets_page.dil"
+import "twoway_page.dil"
+import "lists_page.dil"
+import "detail_page.dil"
+import "loading_page.dil"
+import "undo_page.dil"
+import "settings_page.dil"
+import "watch_page.dil"
+
+StateGuide : Item {
+    id: app
+
+    Component.onCompleted: {
+        Theme.dark = Screen.darkMode
+        Pantry.start()      // main.rs did already in the app; the preview runs no main.rs
+    }
+    onActivated: { Theme.dark = Screen.darkMode }
+
+    // What the pantry says, the shell shows: one listener for the whole app.
+    Connections {
+        target: Pantry
+        function onToast(text) { Toast.show(text) }
+    }
+
+    ApplicationWindow {
+        anchors.fill: parent
+
+        StackView {
+            id: stack
+            anchors.fill: parent
+            initialItem: home
+
+            Page {
+                id: home
+                header: ToolBar {
+                    Label {
+                        stretch: 1
+                        leftPadding: 16
+                        text: dTr("State and data flow")
+                        fontSize: Theme.titleFontSize
+                    }
+                }
+
+                ScrollView {
+                    anchors.fill: parent
+                    Column {
+                        width: home.width
+                        padding: 16
+                        spacing: 8
+
+                        Label { text: "{Pantry.count} items, {Pantry.left} left, {Session.taps} taps" }
+                        Button { text: dTr("1. Where state lives"); onClicked: { Nav.where() } }
+                        Button { text: dTr("2. Lists, master and detail"); onClicked: { Nav.lists() } }
+                        Button { text: dTr("3. A form: validation and dirty tracking"); onClicked: { Nav.edit(0) } }
+                        Button { text: dTr("4. Two-way bindings"); onClicked: { Nav.twoway() } }
+                        Button { text: dTr("5. Loading states"); onClicked: { Nav.loading() } }
+                        Button { text: dTr("6. Undo and redo"); onClicked: { Nav.undo() } }
+                        Button { text: dTr("7. Settings and persist"); onClicked: { Nav.settings() } }
+                        Button { text: dTr("8. Watching and reacting"); onClicked: { Nav.watch() } }
+                    }
+                }
+            }
+
+            ListsPage { id: listsPage }
+        }
+
+        Navigator {
+            routes: Nav
+            stack: stack
+        }
+    }
+}

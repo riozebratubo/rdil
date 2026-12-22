@@ -1,0 +1,50 @@
+// Step 1 of docs/ANIMATION.md: a card that fades and rises into place when
+// the screen starts, and fades out and back when its button is pressed.
+//
+// Two animated numbers, multiplied together:
+//   appear  0 -> 1 once, from a value source (`NumberAnimation on appear`)
+//   vis     follows `shown`, through `animate`
+// and the card's opacity and offset are plain bindings on them.
+
+FadeCard : Item {
+    id: root
+
+    property bool shown: true
+
+    // Runs by itself as the component is built: the entrance.
+    property real appear: 0
+    NumberAnimation on appear { from: 0; to: 1; duration: 600; easing.type: Easing.OutCubic }
+
+    // Follows `shown` whenever it changes: the button's fade.
+    property real vis: shown ? 1 : 0
+    animate vis { duration: 250ms; easing: ease-out }
+
+    Rectangle {
+        id: card
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: 48
+        width: 300
+        height: 160
+        radius: 20
+        color: "#2b2540"
+
+        opacity: root.appear * root.vis
+        // A transform is not layout: moving it costs no layout pass.
+        transform: Translate { y: (1 - root.appear) * 40 + (1 - root.vis) * 16 }
+
+        Column {
+            anchors.fill: parent
+            anchors.margins: 20
+            spacing: 6
+            Text { text: dTr("Morning run"); color: "#f4f2ff"; font.pixelSize: 22; font.weight: 600 }
+            Text { text: dTr("5.2 km - 27 min"); color: "#b9b3d9"; font.pixelSize: 15 }
+        }
+    }
+
+    Button {
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: 240
+        text: root.shown ? dTr("Hide") : dTr("Show")
+        onClicked: { root.shown = !root.shown }
+    }
+}

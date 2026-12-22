@@ -1,0 +1,26 @@
+// stateguide.req -- the one request the loading-states recipe makes.
+//
+// GET https://jsonplaceholder.typicode.com/todos?userId=N, merged into
+// app::todos() by id. JSONPlaceholder has users 1 to 10; any other userId
+// answers [], which is how the page shows its empty state.
+
+// (The names below are the crate's own Rust: app::Todo is crate::app::Todo, and
+// app::todos() is crate::app::todos(cx), in app.rs.)
+
+Todos {
+    id: todos
+
+    base    "https://jsonplaceholder.typicode.com/"
+    url     "todos"
+    header  string "Accept": "application/json"
+    timeout connect 10000 read 20000
+
+    param get int "userId"
+
+    result json array path "" into model "app::todos()" key "id" {
+        type native "app::Todo"
+        member int    "id"
+        member string "title"
+        member bool   "completed"
+    }
+}

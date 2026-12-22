@@ -1,0 +1,51 @@
+// Step 1 of docs/GRAPHICS.md: a bar chart made of nothing but Rectangles --
+// a rounded card, a per-corner radius on each bar, a gradient, a hairline.
+
+Bars : Rectangle {
+    id: root
+    property list<real> values: [12, 18, 15, 24, 30, 27, 34]
+    property real maxValue: 40
+    property int selected: 4
+
+    width: 328
+    height: 220
+    radius: 16
+    color: "#1f1d26"
+    border.width: 1
+    border.color: "#2e2a3a"
+
+    Text {
+        x: 16; y: 14
+        text: "Roasts this week"
+        color: "#e8e4f0"
+        pixelSize: 16
+    }
+
+    // The baseline: one device pixel, however dense the screen.
+    Rectangle {
+        x: 16; y: 197
+        width: 296; height: 1px
+        color: "#4a4458"
+    }
+
+    Row {
+        x: 16; y: 46
+        height: 150
+        spacing: 8
+
+        for v[i] in root.values {
+            Rectangle {
+                width: 34
+                height: v / root.maxValue * 150
+                alignment: "end"
+                topLeftRadius: 8
+                topRightRadius: 8
+                gradient: Gradient {
+                    GradientStop { position: 0; color: i == root.selected ? "#f0c05a" : "#a58cff" }
+                    GradientStop { position: 1; color: i == root.selected ? "#b07a20" : "#4b3a99" }
+                }
+                onClicked: root.selected = i
+            }
+        }
+    }
+}

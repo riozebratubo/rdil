@@ -1,0 +1,30 @@
+# openprobe -- DIL's samples/openprobe, on rdil (made by tools/r9/new_sample.py).
+[package]
+name = "openprobe"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "openprobe"
+path = "main.rs"
+
+[features]
+hybrid_crt = ["rdil/hybrid_crt"]
+# ACCESSIBILITY: Accessible.* kept and the UI Automation bridge built in
+accessibility = ["rdil/accessibility"]
+opengl_fallback = ["rdil/opengl_fallback"]
+
+[dependencies]
+rdil = { path = "../../crates/rdil" }
+rdil-ui = { path = "../../crates/rdil-ui" }
+rdil-core = { path = "../../crates/rdil-core" }
+rdil-render = { path = "../../crates/rdil-render" }
+
+[build-dependencies]
+rdilc = { path = "../../rdilc" }
+
+[lints]
+workspace = true

@@ -1,0 +1,89 @@
+// Controls review PASS 18 (2026-10-21): logic and edge cases, probed. Each
+// check states the expected behaviour or the control's own documented contract; the
+// dtest asserts it. A failure is a finding.
+//
+//   rng   a RangeSlider declared with to: 100 and first.value: 20,
+//         second.value: 80 starts at 20..80 (it holds values set while
+//         loading until componentComplete, so declaration order is moot).
+//   tph   a 12-hour TimePicker is as wide as what it draws: the header (two
+//         96 dp boxes, the colon, the AM/PM column) is wider than the dial.
+//   tpe   a TimePicker says `edited` when the time changes, not once per
+//         pointer move over the same minute.
+//   dly   a DelayButton's delay is time, not a count of frames: held for
+//         delay + 10 %, it has activated whatever the display's refresh.
+//   spv   SplitView takes the orientation (Dil.Vertical), as Slider does.
+//
+// The fixes' own checks (2026-10-21, after the review):
+//   setv  RangeSlider.setValues() moves a whole range past the other handle.
+//   inv   an inverted Slider's Right key moves its handle right.
+//   spn   a SpinBox's default validator takes whole numbers only.
+//   caps  a TextField takes Label's font set (Font.* too); displayText stays typed.
+//   tpk   (ControlsProbe1021Tp) the TimePicker's header boxes take Tab and keys.
+//   toast Toast.show() takes the style's look; a ToastManager toast and a
+//         Toast.show() one are said to a screen reader (an -Accessibility run).
+
+ControlsProbe1021 : Item {
+    id: root
+
+    Rectangle { anchors.fill: parent; color: Theme.surface }
+
+    // ---- rng -------------------------------------------------------------------
+    RangeSlider { id: rng1; x: 10; y: 10; width: 200; from: 0; to: 100; first.value: 20; second.value: 80 }
+    RangeSlider { id: rng2; x: 10; y: 60; width: 200; first.value: 20; second.value: 80; from: 0; to: 100 }
+    readonly property real rng1First: rng1.first.value
+    readonly property real rng1Second: rng1.second.value
+    readonly property real rng2First: rng2.first.value
+    readonly property real rng2Second: rng2.second.value
+
+    // ---- dly -------------------------------------------------------------------
+    property int dlyActs: 0
+    DelayButton { id: dly; x: 230; y: 10; text: "Hold"; delay: 1000; onActivated: { root.dlyActs += 1 } }
+    readonly property real dlyProgress: dly.progress
+
+    // ---- spv -------------------------------------------------------------------
+    SplitView {
+        id: spv
+        x: 230; y: 70; width: 100; height: 60
+        orientation: Dil.Vertical
+        Rectangle { color: "#ff0000" }
+        Rectangle { color: "#0000ff" }
+    }
+    readonly property bool spvHorizontal: spv.horizontal
+
+    // ---- tph / tpe: a 12-hour picker, in minute mode ---------------------------
+    property int tpEdits: 0
+    TimePicker {
+        id: tp
+        x: 40; y: 150
+        is24Hour: false
+        hour: 7
+        minute: 0
+        onEdited: { root.tpEdits += 1 }
+    }
+    readonly property string tpMode: tp.mode
+    readonly property int tpMinute: tp.minute
+    function tpMinutes() { tp.mode = "minute" }
+
+    // ---- setv / inv / spn / caps / toast -----------------------------------------
+    function rngMove() { rng1.setValues(85, 95) }
+    Slider { id: inv; x: 230; y: 140; width: 160; from: 10; to: 0; value: 5; stepSize: 1 }
+    readonly property real invValue: inv.value
+    function invFocus() { inv.forceActiveFocus() }
+    SpinBox { id: spn; x: 10; y: 520; from: 0; to: 99; value: 5; editable: true }
+    readonly property int spnValue: spn.value
+    TextField { id: low; x: 10; y: 590; width: 180; text: "abc" }
+    TextField { id: upper; x: 200; y: 590; width: 180; text: "abc"; font.capitalization: Font.AllUppercase; font.italic: true; font.bold: true }
+    readonly property real lowWidth: low.contentWidth
+    readonly property real upWidth: upper.contentWidth
+    ToastManager { id: tm }
+    function tmShow() { tm.show("Saved", 0) }
+}
+
+// The TimePicker alone, so its hour box is the first Tab stop.
+ControlsProbe1021Tp : Item {
+    id: root
+    property int edits: 0
+    TimePicker { id: tp; x: 20; y: 20; is24Hour: true; hour: 23; minute: 59; onEdited: { root.edits += 1 } }
+    readonly property int hour: tp.hour
+    readonly property int minute: tp.minute
+}

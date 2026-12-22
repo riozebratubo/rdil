@@ -1,0 +1,1368 @@
+C empty
+D 1
+B 0 1 L0+0
+C text
+D 4
+B 0 4 L0+3
+C p
+D 4
+B 0 4 L0+3
+C pp
+D 7
+B 0 4 L0+3
+B 4 3 L0+2
+C ws-between
+D 8
+B 0 5 L0+4
+B 5 3 L0+2
+C ws-inside
+D 10
+B 0 10 L0+9
+C ws-spans
+D 6
+B 0 6 L0+5
+C ws-span-edges
+D 3
+B 0 3 L0+2
+C ws-inline-only
+D 4
+B 0 4 L0+3
+C nbsp
+D 7
+B 0 7 L0+6
+C nbsp-space
+D 6
+B 0 6 L0+5
+C crlf
+D 6
+B 0 6 L0+5
+C emoji
+D 7
+B 0 5 L0+4
+B 5 2 L0+1
+C combining
+D 4
+B 0 4 L0+3
+C shy-zwsp
+D 6
+B 0 6 L0+5
+C div-mixed
+D 13
+B 0 5 L0+4
+B 5 3 L0+2
+B 8 5 L0+4
+C div-nested
+D 4
+B 0 2 L0+1
+B 2 2 L0+1
+C div-empty
+D 4
+B 0 2 L0+1
+B 2 2 L0+1
+C div-around-p
+D 2
+B 0 2 L0+1
+C p-empty
+D 4
+B 0 2 L0+1
+B 2 2 L0+1
+C p-space
+D 4
+B 0 2 L0+1
+B 2 2 L0+1
+C p-nbsp
+D 6
+B 0 2 L0+1
+B 2 2 L0+1
+B 4 2 L0+1
+C p-br
+D 6
+B 0 2 L0+1
+B 2 2 L0+1 L1+0
+B 4 2 L0+1
+C p-empty-only
+D 1
+B 0 1 L0+0
+C p-empty-first
+D 2
+B 0 2 L0+1
+C p-empty-last
+D 3
+B 0 2 L0+1
+B 2 1 L0+0
+C p-empty-span
+D 4
+B 0 2 L0+1
+B 2 2 L0+1
+C p-empty-anchor
+D 4
+B 0 2 L0+1
+B 2 2 L0+1
+A k 2
+C br-mid
+D 4
+B 0 4 L0+2 L2+1
+C br-end
+D 5
+B 0 3 L0+2 L2+0
+B 3 2 L0+1
+C br-two-end
+D 6
+B 0 4 L0+2 L2+1 L3+0
+B 4 2 L0+1
+C br-start
+D 3
+B 0 3 L0+1 L1+1
+C br-between
+D 6
+B 0 2 L0+1
+B 2 2 L0+1 L1+0
+B 4 2 L0+1
+C br-spaces
+D 5
+B 0 5 L0+3 L3+1
+C br-after-div
+D 5
+B 0 2 L0+1
+B 2 3 L0+1 L1+1
+C br-only
+D 2
+B 0 2 L0+1 L1+0
+C pre
+D 10
+B 0 3 L0+2
+B 3 3 L0+2
+B 6 1 L0+0
+B 7 3 L0+2
+C pre-lead-nl
+D 3
+B 0 3 L0+2
+C pre-lead-two
+D 5
+B 0 1 L0+0
+B 1 3 L0+2
+B 4 1 L0+0
+C pre-tabs
+D 7
+B 0 7 L0+6
+C pre-br
+D 4
+B 0 4 L0+2 L2+1
+C pre-span
+D 4
+B 0 2 L0+1
+B 2 2 L0+1
+C pre-empty
+D 4
+B 0 2 L0+1
+B 2 2 L0+1
+C pre-wrap
+D 14
+B 0 7 L0+6
+B 7 7 L0+6
+C pre-line
+D 7
+B 0 3 L0+2
+B 3 4 L0+3
+C nowrap
+D 6
+B 0 6 L0+5
+C hr
+D 5
+B 0 2 L0+1
+B 2 1 L0+0
+B 3 2 L0+1
+C hr-text
+D 5
+B 0 2 L0+1
+B 2 1 L0+0
+B 3 2 L0+1
+C hr-first
+D 3
+B 0 1 L0+0
+B 1 2 L0+1
+C hr-last
+D 3
+B 0 2 L0+1
+B 2 1 L0+0
+C hr-only
+D 1
+B 0 1 L0+0
+C hr-two
+D 2
+B 0 1 L0+0
+B 1 1 L0+0
+C img-alone
+D 2
+B 0 2 L0+1 I0
+C img-text
+D 4
+B 0 4 L0+3 I1
+C img-space
+D 6
+B 0 6 L0+5 I2
+C img-between
+D 6
+B 0 2 L0+1
+B 2 2 L0+1 I0
+B 4 2 L0+1
+C img-missing
+D 4
+B 0 4 L0+3 I1
+C img-missing-sized
+D 4
+B 0 4 L0+3 I1
+C img-nosrc
+D 4
+B 0 4 L0+3 I1
+C img-alt
+D 4
+B 0 4 L0+3 I1
+C h
+D 6
+B 0 3 L0+2
+B 3 3 L0+2
+C quote
+D 6
+B 0 2 L0+1
+B 2 2 L0+1
+B 4 2 L0+1
+C center
+D 4
+B 0 2 L0+1
+B 2 2 L0+1
+C dl
+D 4
+B 0 2 L0+1
+B 2 2 L0+1
+C ul
+D 7
+B 0 2 L0+1
+B 2 3 L0+2
+B 5 2 L0+1
+C ul-ws
+D 6
+B 0 3 L0+2
+B 3 3 L0+2
+C ul-first
+D 2
+B 0 2 L0+1
+C ul-empty
+D 4
+B 0 2 L0+1
+B 2 2 L0+1
+C ul-empty-li
+D 2
+B 0 2 L0+1
+C ul-only-empty-li
+D 4
+B 0 2 L0+1
+B 2 2 L0+1
+C ul-nested
+D 6
+B 0 2 L0+1
+B 2 2 L0+1
+B 4 2 L0+1
+C ul-nested-tail
+D 9
+B 0 2 L0+1
+B 2 2 L0+1
+B 4 5 L0+4
+C ul-li-p
+D 6
+B 0 2 L0+1
+B 2 2 L0+1
+B 4 2 L0+1
+C ul-li-div
+D 2
+B 0 2 L0+1
+C ul-li-ul
+D 2
+B 0 2 L0+1
+C ul-ul
+D 2
+B 0 2 L0+1
+C ul-loose
+D 10
+B 0 6 L0+5
+B 6 2 L0+1
+B 8 2 L0+1
+C li-orphan
+D 4
+B 0 2 L0+1
+B 2 2 L0+1
+C table
+D 7
+B 0 1 L0+0
+B 1 3 L0+2
+B 4 2 L0+1
+B 6 1 L0+0
+C table-between
+D 7
+B 0 2 L0+1
+B 2 2 L0+1
+B 4 1 L0+0
+B 5 2 L0+1
+C table-first
+D 6
+B 0 1 L0+0
+B 1 2 L0+1
+B 3 1 L0+0
+B 4 2 L0+1
+C table-last
+D 5
+B 0 2 L0+1
+B 2 2 L0+1
+B 4 1 L0+0
+C table-text
+D 6
+B 0 2 L0+1
+B 2 2 L0+1
+B 4 2 L0+1
+C table-two
+D 7
+B 0 1 L0+0
+B 1 2 L0+1
+B 3 1 L0+0
+B 4 2 L0+1
+B 6 1 L0+0
+C table-empty
+D 4
+B 0 2 L0+1
+B 2 2 L0+1
+C table-empty-tr
+D 4
+B 0 2 L0+1
+B 2 2 L0+1
+C table-empty-td
+D 5
+B 0 2 L0+1
+B 2 1 L0+0
+B 3 2 L0+1
+C table-space-td
+D 5
+B 0 1 L0+0
+B 1 1 L0+0
+B 2 2 L0+1
+B 4 1 L0+0
+C table-cell-p
+D 8
+B 0 1 L0+0
+B 1 2 L0+1
+B 3 2 L0+1
+B 5 2 L0+1
+B 7 1 L0+0
+C table-cell-mixed
+D 8
+B 0 1 L0+0
+B 1 2 L0+1
+B 3 2 L0+1
+B 5 2 L0+1
+B 7 1 L0+0
+C table-cell-list
+D 4
+B 0 1 L0+0
+B 1 2 L0+1
+B 3 1 L0+0
+C table-cell-br
+D 7
+B 0 1 L0+0
+B 1 5 L0+2 L2+2 L4+0
+B 6 1 L0+0
+C table-nested
+D 11
+B 0 1 L0+0
+B 1 1 L0+0
+B 2 3 L0+2
+B 5 1 L0+0
+B 6 4 L0+3
+B 10 1 L0+0
+C table-nested-mid
+D 9
+B 0 1 L0+0
+B 1 2 L0+1
+B 3 3 L0+2
+B 6 2 L0+1
+B 8 1 L0+0
+C table-caption
+D 9
+B 0 2 L0+1
+B 2 4 L0+3
+B 6 2 L0+1
+B 8 1 L0+0
+C table-caption-first
+D 7
+B 0 4 L0+3
+B 4 2 L0+1
+B 6 1 L0+0
+C table-tfoot-first
+D 11
+B 0 1 L0+0
+B 1 2 L0+1
+B 3 4 L0+3
+B 7 3 L0+2
+B 10 1 L0+0
+C table-colspan
+D 8
+B 0 1 L0+0
+B 1 2 L0+1
+B 3 2 L0+1
+B 5 2 L0+1
+B 7 1 L0+0
+C table-rowspan
+D 8
+B 0 1 L0+0
+B 1 2 L0+1
+B 3 2 L0+1
+B 5 2 L0+1
+B 7 1 L0+0
+C table-ragged
+D 12
+B 0 1 L0+0
+B 1 2 L0+1
+B 3 1 L0+0
+B 4 1 L0+0
+B 5 2 L0+1
+B 7 2 L0+1
+B 9 2 L0+1
+B 11 1 L0+0
+C table-col
+D 4
+B 0 1 L0+0
+B 1 2 L0+1
+B 3 1 L0+0
+C table-stray
+D 9
+B 0 6 L0+5
+B 6 2 L0+1
+B 8 1 L0+0
+C table-li
+D 4
+B 0 1 L0+0
+B 1 2 L0+1
+B 3 1 L0+0
+C table-li-text
+D 6
+B 0 2 L0+1
+B 2 2 L0+1
+B 4 2 L0+1
+C table-quote
+D 4
+B 0 1 L0+0
+B 1 2 L0+1
+B 3 1 L0+0
+C table-in-div
+D 8
+B 0 2 L0+1
+B 2 1 L0+0
+B 3 2 L0+1
+B 5 1 L0+0
+B 6 2 L0+1
+C table-hr
+D 7
+B 0 1 L0+0
+B 1 2 L0+1
+B 3 1 L0+0
+B 4 1 L0+0
+B 5 2 L0+1
+C table-br
+D 7
+B 0 1 L0+0
+B 1 2 L0+1
+B 3 2 L0+1 L1+0
+B 5 2 L0+1
+C table-cell-hr
+D 3
+B 0 1 L0+0
+B 1 1 L0+0
+B 2 1 L0+0
+C table-anchors
+D 6
+B 0 1 L0+0
+B 1 2 L0+1
+B 3 1 L0+0
+B 4 2 L0+1
+A t 1
+A r -1
+A c 1
+A p 4
+C anchor-between
+D 4
+B 0 2 L0+1
+B 2 2 L0+1
+A x 2
+C anchor-inline
+D 5
+B 0 5 L0+4
+A x 2
+C anchor-named
+D 5
+B 0 5 L0+4
+A x 2
+C anchor-block
+D 4
+B 0 2 L0+1
+B 2 2 L0+1
+A x 0
+A y 0
+A u 2
+A l 2
+C anchor-end
+D 2
+B 0 2 L0+1
+A x -1
+C anchor-empty-p
+D 4
+B 0 2 L0+1
+B 2 2 L0+1
+A x 2
+C display-none
+D 5
+B 0 3 L0+2
+B 3 2 L0+1
+C visibility
+D 6
+B 0 6 L0+5
+C comment
+D 3
+B 0 3 L0+2
+C head
+D 2
+B 0 2 L0+1
+C script
+D 4
+B 0 2 L0+1
+B 2 2 L0+1
+C forms
+D 9
+B 0 9 L0+8
+C media-els
+D 11
+B 0 11 L0+10
+C noscript
+D 5
+B 0 5 L0+4
+C template
+D 3
+B 0 3 L0+2
+C svg
+D 5
+B 0 5 L0+4
+C span-block
+D 6
+B 0 2 L0+1
+B 2 2 L0+1
+B 4 2 L0+1
+C inline-div
+D 4
+B 0 4 L0+3
+C section
+D 6
+B 0 2 L0+1
+B 2 2 L0+1
+B 4 2 L0+1
+C section-p
+D 4
+B 0 2 L0+1
+B 2 2 L0+1
+C unknown
+D 4
+B 0 4 L0+3
+C break-empty
+D 4
+B 0 2 L0+1
+B 2 2 L0+1
+C upper
+D 9
+B 0 7 L0+6
+B 7 2 L0+1
+C tail-p
+D 7
+B 0 2 L0+1
+B 2 5 L0+4
+C gap-p
+D 4
+B 0 2 L0+1
+B 2 2 L0+1
+C tail-div
+D 7
+B 0 2 L0+1
+B 2 5 L0+4
+C gap-div
+D 4
+B 0 2 L0+1
+B 2 2 L0+1
+C tail-h1
+D 7
+B 0 2 L0+1
+B 2 5 L0+4
+C gap-h1
+D 4
+B 0 2 L0+1
+B 2 2 L0+1
+C tail-h6
+D 7
+B 0 2 L0+1
+B 2 5 L0+4
+C gap-h6
+D 4
+B 0 2 L0+1
+B 2 2 L0+1
+C tail-blockquote
+D 7
+B 0 2 L0+1
+B 2 5 L0+4
+C gap-blockquote
+D 4
+B 0 2 L0+1
+B 2 2 L0+1
+C tail-pre
+D 7
+B 0 2 L0+1
+B 2 5 L0+4
+C gap-pre
+D 4
+B 0 2 L0+1
+B 2 2 L0+1
+C tail-ul
+D 7
+B 0 2 L0+1
+B 2 5 L0+4
+C gap-ul
+D 4
+B 0 2 L0+1
+B 2 2 L0+1
+C tail-ol
+D 7
+B 0 2 L0+1
+B 2 5 L0+4
+C gap-ol
+D 4
+B 0 2 L0+1
+B 2 2 L0+1
+C tail-dl
+D 7
+B 0 2 L0+1
+B 2 5 L0+4
+C gap-dl
+D 4
+B 0 2 L0+1
+B 2 2 L0+1
+C tail-center
+D 7
+B 0 2 L0+1
+B 2 5 L0+4
+C gap-center
+D 4
+B 0 2 L0+1
+B 2 2 L0+1
+C tail-address
+D 7
+B 0 2 L0+1
+B 2 5 L0+4
+C gap-address
+D 4
+B 0 2 L0+1
+B 2 2 L0+1
+C tail-table
+D 8
+B 0 1 L0+0
+B 1 2 L0+1
+B 3 5 L0+4
+C gap-table
+D 6
+B 0 1 L0+0
+B 1 2 L0+1
+B 3 1 L0+0
+B 4 2 L0+1
+C tail-li
+D 7
+B 0 2 L0+1
+B 2 5 L0+4
+C gap-li
+D 4
+B 0 2 L0+1
+B 2 2 L0+1
+C tail-dt
+D 7
+B 0 2 L0+1
+B 2 5 L0+4
+C gap-dt
+D 4
+B 0 2 L0+1
+B 2 2 L0+1
+C tail-dd
+D 7
+B 0 2 L0+1
+B 2 5 L0+4
+C gap-dd
+D 4
+B 0 2 L0+1
+B 2 2 L0+1
+C tail-section
+D 7
+B 0 2 L0+1
+B 2 5 L0+4
+C gap-section
+D 4
+B 0 2 L0+1
+B 2 2 L0+1
+C tail-custom
+D 6
+B 0 6 L0+5
+C gap-custom
+D 5
+B 0 3 L0+2
+B 3 2 L0+1
+C tail-span
+D 6
+B 0 6 L0+5
+C gap-span
+D 5
+B 0 3 L0+2
+B 3 2 L0+1
+C tail-b
+D 6
+B 0 6 L0+5
+C gap-b
+D 5
+B 0 3 L0+2
+B 3 2 L0+1
+C tail-form
+D 7
+B 0 2 L0+1
+B 2 5 L0+4
+C gap-form
+D 4
+B 0 2 L0+1
+B 2 2 L0+1
+C tail-figure
+D 7
+B 0 2 L0+1
+B 2 5 L0+4
+C gap-figure
+D 4
+B 0 2 L0+1
+B 2 2 L0+1
+C tail-a
+D 6
+B 0 6 L0+5
+C gap-a
+D 5
+B 0 3 L0+2
+B 3 2 L0+1
+C tail-font
+D 6
+B 0 6 L0+5
+C gap-font
+D 5
+B 0 3 L0+2
+B 3 2 L0+1
+C tail-nobr
+D 6
+B 0 6 L0+5
+C gap-nobr
+D 5
+B 0 3 L0+2
+B 3 2 L0+1
+C tail-menu
+D 7
+B 0 2 L0+1
+B 2 5 L0+4
+C gap-menu
+D 4
+B 0 2 L0+1
+B 2 2 L0+1
+C tail-header
+D 7
+B 0 2 L0+1
+B 2 5 L0+4
+C gap-header
+D 4
+B 0 2 L0+1
+B 2 2 L0+1
+C gap-end-div
+D 4
+B 0 2 L0+1
+B 2 2 L0+1
+C gap-end-body
+D 2
+B 0 2 L0+1
+C gap-end-doc
+D 2
+B 0 2 L0+1
+C gap-after-div
+D 4
+B 0 2 L0+1
+B 2 2 L0+1
+C gap-two-levels
+D 4
+B 0 2 L0+1
+B 2 2 L0+1
+C gap-open
+D 2
+B 0 2 L0+1
+C gap-open-nested
+D 4
+B 0 2 L0+1
+B 2 2 L0+1
+C gap-before-inline
+D 4
+B 0 2 L0+1
+B 2 2 L0+1
+C gap-before-div
+D 4
+B 0 2 L0+1
+B 2 2 L0+1
+C gap-before-ul
+D 4
+B 0 2 L0+1
+B 2 2 L0+1
+C gap-before-hr
+D 5
+B 0 2 L0+1
+B 2 1 L0+0
+B 3 2 L0+1
+C gap-before-table
+D 7
+B 0 2 L0+1
+B 2 2 L0+1
+B 4 1 L0+0
+B 5 2 L0+1
+C gap-cell
+D 6
+B 0 1 L0+0
+B 1 2 L0+1
+B 3 2 L0+1
+B 5 1 L0+0
+C gap-trailing-space
+D 5
+B 0 3 L0+2
+B 3 2 L0+1
+C gap-comment
+D 4
+B 0 2 L0+1
+B 2 2 L0+1
+C gap-anchor
+D 5
+B 0 3 L0+2
+B 3 2 L0+1
+A k 1
+C gap-empty-p
+D 4
+B 0 2 L0+1
+B 2 2 L0+1
+C gap-empty-div
+D 4
+B 0 2 L0+1
+B 2 2 L0+1
+C gap-br
+D 6
+B 0 2 L0+1
+B 2 2 L0+1 L1+0
+B 4 2 L0+1
+C gap-img
+D 7
+B 0 2 L0+1
+B 2 3 L0+2 I0
+B 5 2 L0+1
+C gap-span
+D 5
+B 0 3 L0+2
+B 3 2 L0+1
+C gap-nbsp
+D 4
+B 0 2 L0+1
+B 2 2 L0+1
+C gap-inline-ws
+D 4
+B 0 4 L0+3
+C ws-after-br
+D 4
+B 0 4 L0+2 L2+1
+C ws-before-br
+D 5
+B 0 5 L0+3 L3+1
+C ws-after-img
+D 3
+B 0 3 L0+2 I0
+C ws-li-lead
+D 3
+B 0 3 L0+2
+C ws-cell
+D 5
+B 0 1 L0+0
+B 1 3 L0+2
+B 4 1 L0+0
+C ws-u3000
+D 6
+B 0 6 L0+5
+C ws-ff
+D 6
+B 0 6 L0+5
+C anchor-before-br
+D 4
+B 0 4 L0+2 L2+1
+A k 1
+C anchor-ws
+D 4
+B 0 2 L0+1
+B 2 2 L0+1
+A k 2
+C anchor-heading
+D 4
+B 0 2 L0+1
+B 2 2 L0+1
+A k 2
+C anchor-hr
+D 5
+B 0 2 L0+1
+B 2 1 L0+0
+B 3 2 L0+1
+A k 2
+C anchor-img
+D 4
+B 0 4 L0+3 I1
+A k 1
+C anchor-section
+D 4
+B 0 2 L0+1
+B 2 2 L0+1
+A k 2
+C w-pp-sp
+D 4
+B 0 2 L0+1
+B 2 2 L0+1
+C w-end-sp
+D 2
+B 0 2 L0+1
+C w-close-sp
+D 2
+B 0 2 L0+1
+C w-open-sp
+D 4
+B 0 2 L0+1
+B 2 2 L0+1
+C w-inline-sp
+D 4
+B 0 4 L0+3
+C w-pp-sp2
+D 5
+B 0 3 L0+2
+B 3 2 L0+1
+C w-end-sp2
+D 3
+B 0 3 L0+2
+C w-close-sp2
+D 3
+B 0 3 L0+2
+C w-open-sp2
+D 4
+B 0 2 L0+1
+B 2 2 L0+1
+C w-inline-sp2
+D 4
+B 0 4 L0+3
+C w-pp-nl
+D 4
+B 0 2 L0+1
+B 2 2 L0+1
+C w-end-nl
+D 2
+B 0 2 L0+1
+C w-close-nl
+D 2
+B 0 2 L0+1
+C w-open-nl
+D 4
+B 0 2 L0+1
+B 2 2 L0+1
+C w-inline-nl
+D 4
+B 0 4 L0+3
+C w-pp-nl2
+D 5
+B 0 3 L0+2
+B 3 2 L0+1
+C w-end-nl2
+D 3
+B 0 3 L0+2
+C w-close-nl2
+D 3
+B 0 3 L0+2
+C w-open-nl2
+D 4
+B 0 2 L0+1
+B 2 2 L0+1
+C w-inline-nl2
+D 4
+B 0 4 L0+3
+C w-pp-nlsp
+D 5
+B 0 3 L0+2
+B 3 2 L0+1
+C w-end-nlsp
+D 3
+B 0 3 L0+2
+C w-close-nlsp
+D 3
+B 0 3 L0+2
+C w-open-nlsp
+D 4
+B 0 2 L0+1
+B 2 2 L0+1
+C w-inline-nlsp
+D 4
+B 0 4 L0+3
+C w-pp-spnl
+D 5
+B 0 3 L0+2
+B 3 2 L0+1
+C w-end-spnl
+D 3
+B 0 3 L0+2
+C w-close-spnl
+D 3
+B 0 3 L0+2
+C w-open-spnl
+D 4
+B 0 2 L0+1
+B 2 2 L0+1
+C w-inline-spnl
+D 4
+B 0 4 L0+3
+C w-pp-tab
+D 4
+B 0 2 L0+1
+B 2 2 L0+1
+C w-end-tab
+D 2
+B 0 2 L0+1
+C w-close-tab
+D 2
+B 0 2 L0+1
+C w-open-tab
+D 4
+B 0 2 L0+1
+B 2 2 L0+1
+C w-inline-tab
+D 4
+B 0 4 L0+3
+C w-pp-crlf
+D 4
+B 0 2 L0+1
+B 2 2 L0+1
+C w-end-crlf
+D 2
+B 0 2 L0+1
+C w-close-crlf
+D 2
+B 0 2 L0+1
+C w-open-crlf
+D 4
+B 0 2 L0+1
+B 2 2 L0+1
+C w-inline-crlf
+D 4
+B 0 4 L0+3
+C w-pp-nltab
+D 5
+B 0 3 L0+2
+B 3 2 L0+1
+C w-end-nltab
+D 3
+B 0 3 L0+2
+C w-close-nltab
+D 3
+B 0 3 L0+2
+C w-open-nltab
+D 4
+B 0 2 L0+1
+B 2 2 L0+1
+C w-inline-nltab
+D 4
+B 0 4 L0+3
+C w-div-gap
+D 4
+B 0 2 L0+1
+B 2 2 L0+1
+C w-div-tail-nl
+D 4
+B 0 2 L0+1
+B 2 2 L0+1
+C w-p-tail-nl
+D 4
+B 0 2 L0+1
+B 2 2 L0+1
+C w-p-tail-sp
+D 4
+B 0 2 L0+1
+B 2 2 L0+1
+C w-span-before-p
+D 5
+B 0 3 L0+2
+B 3 2 L0+1
+C w-after-open-p
+D 2
+B 0 2 L0+1
+C w-after-open-p-nl
+D 2
+B 0 2 L0+1
+C w-before-close-p
+D 3
+B 0 3 L0+2
+C w-before-close-p-nl
+D 3
+B 0 3 L0+2
+C w-after-open-b
+D 4
+B 0 4 L0+3
+C w-br-nl-sp
+D 4
+B 0 4 L0+2 L2+1
+C w-comment-sp
+D 4
+B 0 2 L0+1
+B 2 2 L0+1
+C w-two-gaps
+D 4
+B 0 2 L0+1
+B 2 2 L0+1
+C w-after-hr
+D 3
+B 0 1 L0+0
+B 1 2 L0+1
+C w-after-table
+D 6
+B 0 1 L0+0
+B 1 2 L0+1
+B 3 1 L0+0
+B 4 2 L0+1
+C w-before-table
+D 5
+B 0 2 L0+1
+B 2 2 L0+1
+B 4 1 L0+0
+C w-after-ul
+D 4
+B 0 2 L0+1
+B 2 2 L0+1
+C w-li-close
+D 5
+B 0 3 L0+2
+B 3 2 L0+1
+C w-nested-close
+D 4
+B 0 2 L0+1
+B 2 2 L0+1
+C br-after-ul
+D 6
+B 0 2 L0+1
+B 2 2 L0+1 L1+0
+B 4 2 L0+1
+C br-after-p
+D 5
+B 0 2 L0+1
+B 2 3 L0+1 L1+1
+C br-after-hr
+D 5
+B 0 1 L0+0
+B 1 2 L0+1 L1+0
+B 3 2 L0+1
+C br-after-table2
+D 8
+B 0 1 L0+0
+B 1 2 L0+1
+B 3 3 L0+1 L1+1 L2+0
+B 6 2 L0+1
+C br-after-table-text
+D 6
+B 0 1 L0+0
+B 1 2 L0+1
+B 3 3 L0+1 L1+1
+C img-after-div
+D 4
+B 0 2 L0+1
+B 2 2 L0+1 I0
+C img-after-p
+D 4
+B 0 2 L0+1
+B 2 2 L0+1 I0
+C hr-in-div
+D 7
+B 0 2 L0+1
+B 2 1 L0+0
+B 3 2 L0+1
+B 5 2 L0+1
+C hr-in-p
+D 6
+B 0 2 L0+1
+B 2 1 L0+0
+B 3 2 L0+1
+B 5 1 L0+0
+C p-in-p
+D 4
+B 0 2 L0+1
+B 2 2 L0+1
+C hr-after-div
+D 3
+B 0 2 L0+1
+B 2 1 L0+0
+C li-value
+D 2
+B 0 2 L0+1
+C empty-h
+D 4
+B 0 2 L0+1
+B 2 2 L0+1
+C empty-pre-between
+D 4
+B 0 2 L0+1
+B 2 2 L0+1
+C empty-blockquote
+D 4
+B 0 2 L0+1
+B 2 2 L0+1
+C empty-div-end
+D 3
+B 0 2 L0+1
+B 2 1 L0+0
+C empty-div-tail
+D 4
+B 0 2 L0+1
+B 2 2 L0+1
+C empty-p-tail
+D 4
+B 0 2 L0+1
+B 2 2 L0+1
+C empty-p-hr
+D 1
+B 0 1 L0+0
+C empty-p-table
+D 4
+B 0 1 L0+0
+B 1 2 L0+1
+B 3 1 L0+0
+C empty-p-ul
+D 2
+B 0 2 L0+1
+C ws-zwsp-only
+D 6
+B 0 2 L0+1
+B 2 2 L0+1
+B 4 2 L0+1
+C ws-u3000-only
+D 4
+B 0 2 L0+1
+B 2 2 L0+1
+C ws-u2003-only
+D 4
+B 0 2 L0+1
+B 2 2 L0+1
+C q-empty-td-only
+D 3
+B 0 1 L0+0
+B 1 1 L0+0
+B 2 1 L0+0
+C q-empty-td-text
+D 4
+B 0 1 L0+0
+B 1 1 L0+0
+B 2 2 L0+1
+C q-empty-td-p
+D 4
+B 0 1 L0+0
+B 1 1 L0+0
+B 2 2 L0+1
+C q-empty-2td
+D 6
+B 0 2 L0+1
+B 2 1 L0+0
+B 3 1 L0+0
+B 4 2 L0+1
+C q-last-empty-td
+D 7
+B 0 2 L0+1
+B 2 2 L0+1
+B 4 1 L0+0
+B 5 2 L0+1
+C q-emptyp-table
+D 6
+B 0 2 L0+1
+B 2 1 L0+0
+B 3 2 L0+1
+B 5 1 L0+0
+C q-table-ws-p
+D 6
+B 0 1 L0+0
+B 1 2 L0+1
+B 3 1 L0+0
+B 4 2 L0+1
+C q-hr-ws
+D 3
+B 0 1 L0+0
+B 1 2 L0+1
+C q-table-ws-div-end
+D 6
+B 0 1 L0+0
+B 1 2 L0+1
+B 3 1 L0+0
+B 4 2 L0+1
+C q-u3000-lead
+D 2
+B 0 2 L0+1
+C q-u2003-lead
+D 2
+B 0 2 L0+1
+C q-u3000-after-br
+D 4
+B 0 4 L0+2 L2+1
+C q-crlf-indent
+D 5
+B 0 3 L0+2
+B 3 2 L0+1
+C q-text-ws-p
+D 8
+B 0 6 L0+5
+B 6 2 L0+1
+C q-ws-p-end
+D 3
+B 0 3 L0+2
+C q-span-ws-lead
+D 2
+B 0 2 L0+1
+C q-cell-ws-close
+D 5
+B 0 1 L0+0
+B 1 3 L0+2
+B 4 1 L0+0
+C q-caption-p
+D 5
+B 0 2 L0+1
+B 2 2 L0+1
+B 4 1 L0+0
+C q-li-gap
+D 8
+B 0 3 L0+2
+B 3 3 L0+2
+B 6 2 L0+1
+C gap-after-br
+D 5
+B 0 3 L0+2 L2+0
+B 3 2 L0+1
+C gap-after-br-only
+D 4
+B 0 2 L0+1 L1+0
+B 2 2 L0+1
+C gap-after-space
+D 5
+B 0 3 L0+2
+B 3 2 L0+1
+C gap-after-nbsp
+D 5
+B 0 3 L0+2
+B 3 2 L0+1
+C gap-after-img
+D 5
+B 0 3 L0+2 I0
+B 3 2 L0+1

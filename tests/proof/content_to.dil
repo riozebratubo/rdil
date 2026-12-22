@@ -1,0 +1,40 @@
+// contentY moved by an animation, a Behavior and an alias (DIL's ContentTo; R10:
+// rdilc wrote a field that is not there).
+
+ContentToProbe : Item {
+    id: root
+    width: 300
+    height: 800
+    property real target: 0
+    property alias at: byAlias.contentY
+
+    Flickable {
+        id: byAnim
+        width: 200; height: 100
+        contentHeight: 1000
+        Rectangle { width: 200; height: 1000; color: "#333344" }
+    }
+    NumberAnimation { id: anim; target: byAnim; property: "contentY"; from: 0; to: 300; duration: 200 }
+
+    Flickable {
+        id: byBehavior
+        y: 110
+        width: 200; height: 100
+        contentHeight: 1000
+        contentY: root.target
+        Behavior on contentY { NumberAnimation { duration: 200 } }
+        Rectangle { width: 200; height: 1000; color: "#334433" }
+    }
+
+    Flickable {
+        id: byAlias
+        y: 220
+        width: 200; height: 100
+        contentHeight: 1000
+        Rectangle { width: 200; height: 1000; color: "#443333" }
+    }
+
+    Rectangle { x: 210; width: 80; height: 40; color: "#777777"; onClicked: { anim.restart() } }
+    Rectangle { x: 210; y: 110; width: 80; height: 40; color: "#777777"; onClicked: { root.target = 250 } }
+    Rectangle { x: 210; y: 220; width: 80; height: 40; color: "#777777"; onClicked: { root.at = 120 } }
+}

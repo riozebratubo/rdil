@@ -1,0 +1,17 @@
+// expect: ok
+// SH-6 for a sampler: a shader's own sampler named `x`.
+Case : Item {
+    Rectangle {
+        width: 40; height: 40
+        ShaderEffect {
+            fragment {
+                uniform sampler2D x;
+                void main()
+                {
+                    vec4 c = texture(x, dil_TexCoord0);
+                    fColor = vec4(c.x, c.y, texture(source, dil_TexCoord0).x, 1.0);
+                }
+            }
+        }
+    }
+}

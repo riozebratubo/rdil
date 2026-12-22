@@ -1,0 +1,48 @@
+// A handle that names a component running further up: a created instance reads and writes
+// the one that made it while that one's code is on the stack.
+Node : Column {
+    id: node
+    property int total: 1
+    property int seen: 0
+    property Node child
+    spacing: 2
+
+    function peek(of: Node) -> int {
+        let h = of
+        return h.total
+    }
+    function look(of: Node) {
+        let h = of
+        seen = peek(of)
+        h.total = h.total + 1
+    }
+    function grow(me: Node) {
+        child = Node.create(pile)
+        child.look(me)
+        total += 10
+    }
+
+    Rectangle {
+        width: 40 + node.seen * 5 + node.total
+        height: 10
+        color: "#30d0a0"
+    }
+    Column { id: pile; spacing: 2 }
+}
+
+Screen : VerticalLayout {
+    id: root
+    property Node tree
+    spacing: 4
+
+    Rectangle {
+        width: 60
+        height: 20
+        color: "#7a5af0"
+        onClicked: {
+            if !tree.valid { tree = Node.create(spot) }
+            tree.grow(tree)
+        }
+    }
+    Column { id: spot }
+}

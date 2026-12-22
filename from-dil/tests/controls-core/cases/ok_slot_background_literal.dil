@@ -1,0 +1,13 @@
+// expect: ok
+// style: both
+// `background:` given an element that reads like a struct literal.
+Screen : VerticalLayout {
+    id: root
+    property int taps: 0
+    Button {
+        id: b
+        text: "Own art {root.taps}"
+        background: Rectangle { color: b.down ? "#333333" : "#555555", radius: 3 }
+        onClicked: { root.taps += 1 }
+    }
+}

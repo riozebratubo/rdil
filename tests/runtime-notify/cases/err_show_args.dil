@@ -1,0 +1,4 @@
+// expect: takes a title, a body
+Screen : Item {
+    function go() { Notification.show("Title only") }
+}

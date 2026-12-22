@@ -1,0 +1,65 @@
+// Tapes -- the app docs/AUDIO.md builds: four pages under a tab bar.
+//
+//   Pads    SoundEffect: a soundboard (pad.dil, pads_page.dil)
+//   Music   Audio: a player with audio focus handled (music_page.dil)
+//   Memos   AudioRecorder + a Rust model: voice memos kept as Opus (memos_page.dil)
+//   Tone    a dil::audio::Voice rendered on the audio thread (tone_page.dil)
+//
+// Built with dil_app(... AUDIO mp3 ogg flac opus mp3enc record) -- see
+// CMakeLists.txt.
+
+import "studio.dil"
+import "pads_page.dil"
+import "music_page.dil"
+import "memos_page.dil"
+import "tone_page.dil"
+
+Tapes : Item {
+    id: app
+
+    property int tab: 0
+
+    Component.onCompleted: { Theme.dark = Screen.darkMode }
+
+    // An instrument should not keep sounding behind the home screen (see
+    // docs/AUDIO.md, "The app in the background").
+    onSuspended: { Studio.toneStop() }
+
+    ApplicationWindow {
+        anchors.fill: parent
+
+        header: ToolBar {
+            Label {
+                stretch: 1
+                text: dTr("Tapes")
+                fontSize: Theme.titleFontSize
+            }
+        }
+
+        VerticalLayout {
+            width: fill
+            height: fill
+
+            TabBar {
+                width: fill
+                currentIndex: app.tab
+                onCurrentIndexChanged: { app.tab = currentIndex }
+                TabButton { text: dTr("Pads") }
+                TabButton { text: dTr("Music") }
+                TabButton { text: dTr("Memos") }
+                TabButton { text: dTr("Tone") }
+            }
+
+            StackLayout {
+                width: fill
+                stretch: 1
+                currentIndex: app.tab
+
+                PadsPage { }
+                MusicPage { }
+                MemosPage { }
+                TonePage { }
+            }
+        }
+    }
+}

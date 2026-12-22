@@ -1,0 +1,10 @@
+// aim: a polled read of this kind
+Screen : VerticalLayout {
+    id: root
+    for i in 0..2 {
+        VerticalLayout {
+            Flickable { id: f; height: 20; Text { text: "x" } }
+            Text { text: "{f.contentY}" }
+        }
+    }
+}

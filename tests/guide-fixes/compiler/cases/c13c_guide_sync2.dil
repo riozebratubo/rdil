@@ -1,0 +1,14 @@
+// expect: ok
+// docs/dil_controls/07-containers.md Sync2, as the guide now writes it.
+Sync2 : GroupBox {
+    property bool sync: true
+
+    label: CheckBox { text: "Sync automatically"; checked: sync; onToggled: { sync = checked } }
+
+    VerticalLayout {
+        width: fill
+        enabled: sync
+        RadioButton { text: "Over Wi-Fi only"; checked: true }
+        RadioButton { text: "Over any network" }
+    }
+}

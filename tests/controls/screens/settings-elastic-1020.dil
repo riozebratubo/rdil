@@ -1,0 +1,97 @@
+// An app's Settings page in landscape (2026-10-20): swiping it set off the
+// elastic spring erratically, and some swipes left the content past its start.
+// The page's shape: a TabBar over a StackLayout of Items, each holding a
+// Flickable whose contentHeight is bound to a Column of childrenRect-high
+// sections with switches, a SpinBox, a ComboBox.
+//
+//   .\tests\regress\dtest-run.ps1 -Dir settings-elastic-1020 -Dil settings-elastic-1020.dil -Cpp settings_elastic_1020_dtest.cpp -Style material2
+
+SettingsElasticProbe : Pane {
+    id: root
+    width: 800
+    height: 380
+    padding: 0
+
+    ColumnLayout {
+        anchors.fill: parent
+
+        RowLayout {
+            Layout.fillWidth: true
+            RoundButton { width: 50; height: 50; text: "<" }
+            Column {
+                Text { text: "Example"; font.bold: true }
+                Text { text: "Version: 1.0" }
+            }
+        }
+
+        TabBar {
+            id: bar
+            Layout.fillWidth: true
+            TabButton { text: "General" }
+            TabButton { text: "Features" }
+        }
+
+        StackLayout {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            currentIndex: bar.currentIndex
+
+            Item {
+                Flickable {
+                    id: flick
+                    anchors.fill: parent
+                    contentWidth: parent.width
+                    contentHeight: col.height
+                    clip: true
+
+                    Column {
+                        id: col
+                        width: parent.width
+                        spacing: 0
+
+                        Item { width: parent.width; height: 10 }
+
+                        Repeater {
+                            model: 6
+                            delegate: Item {
+                                width: col.width
+                                height: childrenRect.height
+                                Column {
+                                    width: parent.width - 20
+                                    height: childrenRect.height
+                                    x: 10
+                                    Text { text: "Section " + index; font.bold: true }
+                                    Switch {
+                                        width: parent.width
+                                        text: "A switch whose label is long enough that it may wrap to a second line on a narrow screen " + index
+                                    }
+                                    Row {
+                                        spacing: 12
+                                        SpinBox { from: 6; to: 22; value: 12 }
+                                        Text { text: "Sample text" }
+                                    }
+                                    ComboBox { model: ["One", "Two", "Three"] }
+                                    Item { width: parent.width; height: 10 }
+                                }
+                            }
+                        }
+
+                        Item { width: parent.width; height: 10 }
+                    }
+
+                    ScrollBar.vertical: ScrollBar {}
+                }
+            }
+
+            Item {
+                Rectangle { anchors.fill: parent; color: "#eeeeee" }
+            }
+        }
+    }
+
+    readonly property real contentY: flick.contentY
+    readonly property real contentH: flick.contentHeight
+    readonly property real viewH: flick.height
+    readonly property real colH: col.height
+    readonly property bool moving: flick.moving
+}

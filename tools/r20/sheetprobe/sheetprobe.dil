@@ -1,0 +1,81 @@
+// R20 probe: the calculator's settings sheet (samples/calculator, "settings sheet"),
+// opened the way the calculator opens it: an overlay hidden until sheetPos moves, the
+// sheet sliding up on a spring. Variants pick which piece is kept (RDIL probe: edit
+// `variant` and rebuild).
+
+Sheetprobe : Item {
+    id: root
+
+    property real sheetPos: 0
+    Behavior on sheetPos {
+        SpringAnimation { spring: 3.6; damping: 0.3; epsilon: 0.001 }
+    }
+    property bool useLayer: false
+
+    Rectangle { anchors.fill: parent; color: "#303030" }
+
+    Timer { interval: 100; running: true; onTriggered: root.sheetPos = 1 }
+
+    Text {
+        z: 20
+        x: 600
+        y: 10
+        color: "white"
+        font.pixelSize: 14
+        text: "pos " + root.sheetPos.toFixed(3) + "\ny " + sheet.y.toFixed(1) + "\nh " + sheet.height.toFixed(1) + "\nbody " + body.implicitHeight.toFixed(1) + "\nroot h " + root.height.toFixed(1) + "\noverlay h " + overlay.height.toFixed(1)
+    }
+
+    Item {
+        id: overlay
+        anchors.fill: parent
+        z: 11
+        visible: root.sheetPos > 0.002
+
+        Rectangle {
+            anchors.fill: parent
+            color: Dil.rgba(0, 0, 0, 0.55 * Math.min(1, root.sheetPos))
+        }
+
+        Rectangle {
+            id: sheet
+            width: Math.min(parent.width, 560)
+            anchors.horizontalCenter: parent.horizontalCenter
+            height: Math.min(body.implicitHeight + 56, parent.height * 0.92)
+            y: parent.height - root.sheetPos * height
+            color: "#ff0000"
+            topLeftRadius: 28
+            topRightRadius: 28
+            layer.enabled: root.useLayer
+            layer.effect: Layer.Shadow
+            layer.radius: 24
+            layer.offsetX: 0
+            layer.offsetY: -4
+            layer.color: "#22e3ff55"
+
+            Item {
+                width: parent.width
+                height: 30
+                Rectangle { anchors.centerIn: parent; width: 44; height: 5; radius: 3; color: "#ffffff" }
+            }
+
+            Flickable {
+                x: 0
+                y: 34
+                width: sheet.width
+                height: sheet.height - 34
+                contentHeight: body.implicitHeight
+                clip: true
+
+                Column {
+                    id: body
+                    x: 22
+                    width: sheet.width - 44
+                    spacing: 4
+                    Rectangle { width: parent.width; height: 60; color: "#ffff00" }
+                    Rectangle { width: parent.width; height: 60; color: "#00ff00" }
+                    Rectangle { width: parent.width; height: 60; color: "#0000ff" }
+                }
+            }
+        }
+    }
+}

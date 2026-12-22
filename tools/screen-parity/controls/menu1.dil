@@ -1,0 +1,47 @@
+// Menus: one opened from a button, with a checkable row, a separator and a submenu; and
+// a MenuBar with two menus. Clicks, hover, the arrows, Return and Escape.
+Screen : VerticalLayout {
+    id: root
+    property int said: 0
+    property bool wrap: true
+    property bool cascades: true
+    spacing: 6
+
+    MenuBar {
+        width: fill
+        MenuBarItem {
+            text: "&File"
+            Menu {
+                MenuItem { text: "New"; onTriggered: { root.said += 1 } }
+                MenuItem { text: "Open"; onTriggered: { root.said += 2 } }
+                MenuSeparator { }
+                MenuItem { text: "Quit"; enabled: root.wrap; onTriggered: { root.said += 4 } }
+            }
+        }
+        MenuBarItem {
+            text: "&Edit"
+            Menu {
+                MenuItem { text: "Copy"; onTriggered: { root.said += 8 } }
+                MenuItem { text: "Paste"; onTriggered: { root.said += 16 } }
+            }
+        }
+    }
+
+    Button {
+        text: "More"
+        onClicked: { more.open() }
+        Menu {
+            id: more
+            cascade: root.cascades
+            MenuItem { text: "Wrap"; checkable: true; checked: root.wrap; onTriggered: { root.said += 32 } }
+            MenuSeparator { }
+            Menu {
+                title: "Zoom"
+                MenuItem { text: "In"; onTriggered: { root.said += 64 } }
+                MenuItem { text: "Out"; onTriggered: { root.said += 128 } }
+            }
+            MenuItem { text: "Close"; onTriggered: { root.said += 256 } }
+        }
+    }
+    Label { text: "{root.said} {more.opened} {more.currentIndex}" }
+}

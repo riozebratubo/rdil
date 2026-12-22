@@ -1,0 +1,449 @@
+// Window: a second window.
+//
+//     Window {
+//         id: camera
+//         width: 640; height: 520
+//         title: "Take picture"
+//         modality: Dil.ApplicationModal
+//         onClosing: (close) => { if busy { close.accepted = false } }
+//         Button { text: "Cancel"; onClicked: camera.close() }
+//     }
+//     Button { text: "Camera"; onClicked: camera.show() }
+//
+// It is written where it belongs and stays hidden until show() (or
+// showNormal(), showMaximized(), showFullScreen()). close() asks onClosing
+// first, as close() does, and the window stays up when it says
+// `close.accepted = false`. The user closing it asks the same way: the close
+// button of a window on the desktop, Back on a phone.
+//
+// On a phone there is one window, the screen, so a Window is drawn over the
+// whole of it, modal, and the width and height it was given only say what it
+// would have been elsewhere. A desktop host that shows windows of its own
+// (dil_window.h's WindowHost -- Windows, Linux, the Mac and the preview have
+// one) opens it as a real window of that size, titled `title`, with its own
+// keys, pointer and input method. It belongs to its `transientParent`, as
+// as usual: the Window it is written inside, unless another is given, and
+// otherwise the app's window. It stays above that one, minimises with it and
+// goes down with it. `independent: true` makes it belong to none: a taskbar
+// button of its own, minimised and raised on its own. `flags` picks its frame
+// (Dil.Dialog, Dil.Tool, Dil.FramelessWindowHint, Dil.WindowStaysOnTopHint) and
+// `modality` disables the windows it blocks -- WindowModal those it belongs
+// to, ApplicationModal every other -- all read when it is shown. x and y,
+// when written, say where on the desktop it goes (dp); otherwise it is
+// centred over the window it belongs to. `rememberAs: "name"` puts it back
+// where it was left, run after run. showMaximized(), showMinimized(),
+// showFullScreen(), hide(), raise(), lower() and requestActivate() do what
+// they do there.
+//
+// One may be created while running -- `DocWindow.create(box, { ... })` of a
+// component whose root is a Window, or a Repeater's or an Instantiator's
+// delegate -- and `destroyOnClose: true` destroys one created so when it
+// closes. Every one there is, however it was made, is in the `Windows`
+// global (windows.dil).
+//
+// Read through a `property Window w` (dil_window.h), what it holds is its x,
+// y, width, height, visibility, visible and title -- where the user put it and
+// how big they made it, on a desktop -- and writing them moves it.
+
+native {
+#include "dil/runtime/dil_popup.h"
+#include "dil/runtime/dil_screen.h"
+#include "dil/runtime/dil_window.h"
+#include "dil/runtime/dil_windows.h"
+}
+
+Window : Item {
+    id: control
+    overlay: true
+
+    // Visibility, read `Window.FullScreen` -- and
+    // reaches the same values, `ApplicationWindow.FullScreen`. A phone's own
+    // window is Windowed or FullScreen (application_window.dil's
+    // `visibility`); Hidden, Minimized and Maximized are only ever read back
+    // from what a .dil stored, as WindowStateSaver does.
+    enum Visibility {
+        Hidden              = 0
+        AutomaticVisibility = 1
+        Windowed            = 2
+        Minimized           = 3
+        Maximized           = 4
+        FullScreen          = 5
+    }
+
+    default property alias content: body.children
+
+    property string title: ""
+    // Dil.NonModal (0), Dil.WindowModal (1), Dil.ApplicationModal (2). A phone's
+    // Window is always modal: it covers the screen.
+    property int modality: 0
+    // window flags, taken as ApplicationWindow's are.
+    property int flags: 1
+    property color color: Theme.pageColor
+
+    // Whether it is up: show() and close() move it, as `visible` does.
+    property bool shown: false
+
+    // Whose it is (dil_windows.h), read when it is shown: the transient
+    // parent, the Window it is written inside when none is given, and the
+    // app's window when it is written in no Window. `independent` belongs to
+    // none at all.
+    property Window transientParent
+    property bool independent: false
+
+    // Kept between runs under this name: where it was and how big, and
+    // whether it was maximised, put back the first time it is shown.
+    property string rememberAs: ""
+
+    // x and y say where it goes even when both are 0 (the desktop's top-left
+    // corner). Without it an x and y of 0 leave the place to the system, which
+    // centres it -- a window kept at exactly 0,0 came back centred.
+    property bool positioned: false
+
+    // Destroyed once it has closed -- close(), its close button, Back -- when
+    // a statement created it: a document's window that goes when it is shut.
+    // hide() keeps it. Written anywhere else, it stays.
+    property bool destroyOnClose: false
+
+    // What dil::windows asked of it from outside its own handlers
+    // (dil::windows::Ask), done here: the last asked, when several were.
+    property int dil_asked: 0
+    onDil_askedChanged: {
+        let a = control.dil_asked
+        if a == 0 {
+            return
+        }
+        control.dil_asked = 0
+        if (a & 32) != 0 {
+            control.close()
+        } else if (a & 16) != 0 {
+            control.hide()
+        } else if (a & 8) != 0 {
+            control.showFullScreen()
+        } else if (a & 4) != 0 {
+            control.showMinimized()
+        } else if (a & 2) != 0 {
+            control.showMaximized()
+        } else if (a & 1) != 0 {
+            control.show()
+        }
+    }
+
+    // Window.minimumWidth and its kin, as ApplicationWindow has them:
+    // how small or large the user may make it, in dp. Only a desktop's Window
+    // is a window of its own; on a phone it fills the screen and they stop
+    // nothing. 16777215 is no maximum.
+    property real minimumWidth:  0
+    property real minimumHeight: 0
+    property real maximumWidth:  16777215
+    property real maximumHeight: 16777215
+    onMinimumWidthChanged:  { control.dil_limits() }
+    onMinimumHeightChanged: { control.dil_limits() }
+    onMaximumWidthChanged:  { control.dil_limits() }
+    onMaximumHeightChanged: { control.dil_limits() }
+    // Into its own state, whether it is up or not (window_set() would find the
+    // app's window for one that is not up yet); the host is told when it is.
+    function dil_limits() native {
+        const auto lim_ = [](double v_, bool max_) {
+            return v_ <= 0.0 || (max_ && v_ >= 16777215.0) ? 0 : (int)(v_ + 0.5);
+        };
+        dil::WindowState& w_ = dil::window_state_for(&self);
+        const int m_[4] = { lim_(self.minimumWidth(), false), lim_(self.minimumHeight(), false),
+                            lim_(self.maximumWidth(), true), lim_(self.maximumHeight(), true) };
+        const char k_[4] = { 'm', 'n', 'M', 'N' };
+        int* const f_[4] = { &w_.min_width, &w_.min_height, &w_.max_width, &w_.max_height };
+        for (int i_ = 0; i_ < 4; ++i_)
+        {
+            if (*f_[i_] == m_[i_])
+                continue;
+            if (w_.root == &self.root())
+            {
+                dil::window_set(&self.root(), k_[i_], (double)m_[i_]);
+            }
+            else
+            {
+                *f_[i_] = m_[i_];
+            }
+        }
+    }
+
+    // The screen it is on, `screen`: it follows the
+    // window as the user moves it, and assigning one -- `screen:
+    // Dil.application.screens[1]`, or from a handler -- moves it there.
+    property screeninfo screen
+    property screeninfo dil_onScreen: Screen.dil_screen
+    // Off: `screen` is only ever what was given -- the window landing on another
+    // monitor does not rewrite it. AppBarWindow's: its screen is where it docks,
+    // and a new window opens on the app's monitor first, which overwrote a
+    // bar's `screen:` binding with that one before it could dock (2026-11-25).
+    property bool dil_screenFollows: true
+    onDil_onScreenChanged: {
+        if control.dil_screenFollows && control.screen.name != control.dil_onScreen.name {
+            control.screen = control.dil_onScreen
+        }
+    }
+    onScreenChanged: { control.dil_toScreen() }
+    function dil_toScreen() native {
+        dil::screen::move_to_screen(&self.root(), self.screen().name);
+    }
+
+    // The visibility the show() that is running asked for: Windowed from
+    // show() and showNormal(), and the others from theirs.
+    property int dil_vis: 2
+
+    // The instance's onClosing, which dilc turns into this: whether a close
+    // may go ahead. Its own default lets every one.
+    property function dil_closing() -> bool { return true }
+
+    // A close the user asked for, from outside a frame: the window's close
+    // button, or Back. Seen here, where close() can run.
+    property bool dil_closeAsked: false
+    onDil_closeAskedChanged: {
+        if control.dil_closeAsked {
+            control.dil_closeAsked = false
+            control.close()
+        }
+    }
+
+    onTitleChanged: { control.dil_title() }
+
+    Rectangle {
+        anchors.fill: parent
+        color: control.color
+    }
+
+    Item {
+        id: body
+        anchors.fill: parent
+    }
+
+    // The tip the attached ToolTip.* of the items in this window shows, as in
+    // every window has one (dil_tip.h: one host a window). Left out of an
+    // app none of whose files write ToolTip.* (dil_app passes --no-tips).
+    ToolTip { shared: true }
+
+    function show() {
+        control.dil_vis = 2
+        control.dil_show()
+    }
+    function showNormal() { control.show() }
+    function showMaximized() {
+        control.dil_vis = 4
+        control.dil_show()
+    }
+    function showMinimized() {
+        control.dil_vis = 3
+        control.dil_show()
+    }
+    function showFullScreen() {
+        control.dil_vis = 5
+        control.dil_show()
+    }
+    function dil_show() {
+        control.shown = true
+        if control.dil_ready {
+            control.dil_open()
+        }
+    }
+
+    // Built and bound: until then its title and size are not known, so a
+    // show() of one a statement just created waits for onCompleted.
+    property bool dil_ready: false
+    // Down without asking onClosing, as hide() is.
+    function hide() {
+        if control.shown {
+            control.shown = false
+            control.dil_hide()
+        }
+    }
+    function raise() { control.dil_request(114) }
+    function lower() { control.dil_request(108) }
+    function requestActivate() { control.dil_request(97) }
+
+    function close() {
+        if !control.shown {
+            return
+        }
+        if control.dil_closing() {
+            control.shown = false
+            control.dil_hide()
+            if control.destroyOnClose {
+                control.dil_destroy()
+            }
+        } else {
+            control.dil_open()   // back up, when Back already took it down
+        }
+    }
+
+    // At the end of the frame, by its handle; nothing for one no statement
+    // created, which is not the handle's to destroy.
+    function dil_destroy() native {
+        dil::destroy(self.dil_handle_());
+    }
+
+    function dil_open() native {
+        dil::Popup& p_ = dil::popup_for(&self);
+        dil::WindowState& w_ = dil::window_state_for(&self);
+        if (p_.opened())
+        {
+            // Up already: showMaximized() and the rest change how, and bring
+            // it to the front.
+            dil::window_set(&self.root(), 'V', (double)self.dil_vis());
+            dil::window_request(&self.root(), 'r');
+            return;
+        }
+        p_.content = &self.root();
+        p_.anchor  = nullptr;
+        p_.place   = dil::Popup::Place::Fill;
+        p_.modal   = true;
+        p_.scrim   = dil::Color{};
+        p_.dismiss_on_press = false;
+        p_.close_on_escape  = true;
+        // Back: it is down already, and asks whether it may stay down.
+        p_.on_dismiss = +[](void* s_) {
+            static_cast<decltype(&self)>(s_)->set_dil_closeAsked(true);
+        };
+        p_.ctx = &self;
+        const dil::Item& r_ = self.root();
+        const float s_ = c.scale > 0.0f ? c.scale : 1.0f;
+        w_.root    = &self.root();
+        w_.layer   = &p_;
+        w_.title   = self.title();
+        // Whose it is: the Window given, else the one it is written in --
+        // where its parent is, or where a control in the overlay was written
+        // -- else the app's.
+        const dil::Item* at_ = self.transientParent();
+        if (!at_)
+            at_ = r_.parent ? r_.parent : self.dil_overlay_parent_;
+        dil::WindowState& o_ = dil::window_of(at_);
+        dil::windows::set_owner(w_, &o_ == &dil::main_window() ? nullptr : &o_, self.independent());
+        // Where it was left in an earlier run, the first time it is shown.
+        w_.remember = self.rememberAs();
+        const bool restored_ = dil::windows::restore(w_);
+        // The size it was given, the first time; after that the size it had
+        // when it went down, kept for a hidden window.
+        if (w_.width <= 0)
+            w_.width  = r_.w_mode == dil::SizeMode::Affine && r_.w_frac == 0.0f && r_.w_off > 0.0f
+                      ? (int)(r_.w_off / s_ + 0.5f) : 640;
+        if (w_.height <= 0)
+            w_.height = r_.h_mode == dil::SizeMode::Affine && r_.h_frac == 0.0f && r_.h_off > 0.0f
+                      ? (int)(r_.h_off / s_ + 0.5f) : 480;
+        w_.visible = true;
+        // A plain show() of one remembered maximised opens it maximised.
+        const int was_ = w_.visibility;
+        if (!(restored_ && w_.visibility == 4 && self.dil_vis() == 2))
+            w_.visibility = self.dil_vis();
+        // Shown windowed after it went down maximised or full screen: at the
+        // size and place it had windowed. Its window was made anew (hiding one
+        // takes its window down), and w_'s size was the maximised one -- it
+        // opened as a window the size of the screen, with no smaller size to
+        // go back to (an app's settings, closed maximised, 2026-11-30).
+        if (w_.visibility == 2 && (was_ == 4 || was_ == 5) && w_.has_normal && w_.normal_w > 0 && w_.normal_h > 0)
+        {
+            w_.x      = w_.normal_x;
+            w_.y      = w_.normal_y;
+            w_.width  = w_.normal_w;
+            w_.height = w_.normal_h;
+        }
+        w_.flags    = self.flags();
+        w_.modality = self.modality();
+        // Where it goes, when x or y says (or `positioned`, at 0,0 too): dp on
+        // the desktop.
+        if (!w_.placed && (self.positioned() || r_.x != 0.0f || r_.y != 0.0f))
+        {
+            w_.x      = (int)(r_.x / s_ + (r_.x < 0.0f ? -0.5f : 0.5f));
+            w_.y      = (int)(r_.y / s_ + (r_.y < 0.0f ? -0.5f : 0.5f));
+            w_.placed = true;
+        }
+        w_.close_request = +[](void* s_) {
+            static_cast<decltype(&self)>(s_)->set_dil_closeAsked(true);
+        };
+        w_.ctx = &self;
+        ++w_.revision;
+        // At the size it opens at (it may have changed while hidden), before
+        // anything that runs after show() reads it (dil_lay_out()).
+        self.fn_dil_lay_out(c);
+        dil::windows::opened(w_);
+        dil::register_window(w_);
+        p_.open();
+        if (const dil::WindowHost* h_ = dil::window_host())
+        {
+            // A window of its own: drawn in its frames only, which run with
+            // the session the host made for it.
+            p_.claim(h_->open(w_));
+            p_.dismiss_on_press = false;
+            p_.close_on_escape  = false;
+            // On the screen it was given, if that is not where it opened.
+            dil::screen::move_to_screen(&self.root(), self.screen().name);
+        }
+    }
+
+    function dil_hide() native {
+        dil::WindowState& w_ = dil::window_state_for(&self);
+        dil::popup_for(&self).close();
+        dil::window_went_down(w_);
+    }
+
+    function dil_request(what: int) native {
+        dil::window_request(&self.root(), (char)what);
+    }
+
+    function dil_title() native {
+        dil::window_set_title(&self.root(), self.title());
+    }
+
+    // Known from the start, hidden: what a `property Window` holding it reads
+    // before it is ever shown is its own title and size, and `visible` false.
+    // Both handlers call a function, so a component built on Window may
+    // write its own Component.onCompleted and onDestruction too.
+    Component.onCompleted: {
+        Windows.dil_listen()
+        control.dil_init()
+        control.dil_ready = true
+        if control.shown {
+            control.dil_open()
+        }
+    }
+    Component.onDestruction: { control.dil_fini() }
+
+    function dil_init() native {
+        dil::WindowState& w_ = dil::window_state_for(&self);
+        // What dil::windows asks of it, run in onDil_askedChanged.
+        w_.ask = +[](void* s_, int what_) {
+            auto* me_ = static_cast<decltype(&self)>(s_);
+            me_->set_dil_asked(what_);   // the last asked wins, as calls in order
+        };
+        w_.ctx = &self;
+        w_.remember = self.rememberAs();
+        const dil::Item& r_ = self.root();
+        // dp as the frame turns them into pixels, which dil_open() reads too.
+        const float s_ = c.scale > 0.0f ? c.scale : 1.0f;
+        w_.root  = &self.root();
+        w_.title = self.title();
+        if (r_.w_mode == dil::SizeMode::Affine && r_.w_frac == 0.0f && r_.w_off > 0.0f)
+            w_.width = (int)(r_.w_off / s_ + 0.5f);
+        if (r_.h_mode == dil::SizeMode::Affine && r_.h_frac == 0.0f && r_.h_off > 0.0f)
+            w_.height = (int)(r_.h_off / s_ + 0.5f);
+        dil::register_window(w_);
+        self.fn_dil_limits(c);
+        // The screen it is on until one is given.
+        if (self.screen().name.empty())
+            self.set_screen(self.dil_onScreen());
+    }
+
+    // Laid out at the size it opens at, as it is shown (dil_window.h
+    // lay_out_window()): what runs after show() -- in the same handler --
+    // reads that size, not the one it had hidden (a remembered size, the
+    // 640x480 default). Hidden, and until its window draws, the runtime lays
+    // it out every frame it lays things out (dil::lay_out_windows()), so it is
+    // never one that has not been laid out. Bindings derived from its size
+    // settle in the frame's geometry re-sync, the next one when shown from a
+    // handler between frames. `c` there: the last frame's.
+    function dil_lay_out() native {
+        dil::lay_out_window(c, dil::window_state_for(&self));
+    }
+
+    function dil_fini() native {
+        dil::window_state_drop(&self);
+        dil::popup_drop(&self);
+    }
+}

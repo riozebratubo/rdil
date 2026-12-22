@@ -1,0 +1,5 @@
+// expect: a number was expected here
+// A path that does not parse is an error naming the file and the line.
+Screen : VerticalLayout {
+    Image { source: "svgs/broken.svg" }
+}

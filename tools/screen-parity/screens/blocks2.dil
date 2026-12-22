@@ -1,0 +1,67 @@
+// Blocks over lists: a list property (told row by row what its writers did) and a list
+// worked out from one (started again when it is another), their rows read by field.
+struct Entry {
+    name: string
+    count: int
+    weight: real
+}
+
+Screen : VerticalLayout {
+    id: root
+    property int taps: 0
+    property list<Entry> entries: [Entry { name: "a", count: 1 }, Entry { name: "b", count: 2, weight: 0.5 }]
+    property list<string> words: ["x", "y"]
+    property list<int> nums: [3, 1, 2]
+    spacing: 2
+
+    Text {
+        text: "{root.entries.length} entries, {root.words.length} words, {root.taps}"
+        onClicked: { root.entries = [Entry { name: "only", count: 7 }] }
+    }
+
+    for e in entries {
+        Rectangle {
+            height: 12 + e.count
+            width: 60 + e.weight * 40
+            color: e.count % 2 == 0 ? "#30d0a0" : "#7a5af0"
+            onClicked: {
+                root.taps += 1
+                root.entries.append(Entry { name: "n{root.taps}", count: root.taps })
+            }
+            Text { text: "{e.name} {e.count}"; color: "#101018" }
+        }
+    }
+
+    for w in words.concat(["z"]) {
+        Text {
+            text: "word {w}"
+            onClicked: { root.words.append("w{root.taps}"); root.taps += 1 }
+        }
+    }
+
+    for n in nums {
+        Rectangle {
+            height: 6
+            width: 20 + n * 15
+            color: "#f0c040"
+            onClicked: {
+                root.nums[0] = root.nums[0] + 1
+                root.nums.insert(1, root.taps)
+            }
+        }
+    }
+
+    Text {
+        text: "change"
+        onClicked: {
+            root.entries[0].count = root.entries[0].count + 2
+            root.entries[1].name = "renamed"
+            root.entries.removeAt(2)
+            root.nums.removeAt(0)
+        }
+    }
+    Text {
+        text: "clear"
+        onClicked: { root.entries.clear(); root.words.clear(); root.nums.clear(); root.nums.append(4) }
+    }
+}

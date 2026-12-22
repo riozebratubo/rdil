@@ -1,0 +1,69 @@
+// Controls review 26 (2026-11-21, fourth pass) fixes, driven by
+// controls_1121d_dtest.cpp: PinchHandler's limits on a scaled target (#1),
+// FileDialog's answers -- errorString, OpenFiles, the suffix and a save with
+// no sourceFile -- through fake platform hooks (#2-#5), and a Drawer that
+// shuts with an editor inside holding focus (#7).
+
+Controls1121dProbe : Item {
+    id: root
+    width: 600
+    height: 600
+
+    // ---- 1. a target that starts at scale 2, limits 0.5 to 4 ----------------
+    Rectangle {
+        id: zoomBox
+        x: 100
+        y: 100
+        width: 200
+        height: 200
+        scale: 2
+        color: "#446"
+        PinchHandler { id: pinch; minimumScale: 0.5; maximumScale: 4 }
+    }
+    readonly property real zoom: zoomBox.scale
+    readonly property bool pinching: pinch.active
+    function resetZoom() { zoomBox.scale = 1 }
+
+    // ---- 2-5. FileDialog ------------------------------------------------------
+    property int fdAccepted: 0
+    property int fdRejected: 0
+    FileDialog {
+        id: fd
+        nameFilters: ["Deck backup (*.adbk)", "All files (*)"]
+        defaultSuffix: ".adbk"
+        onAccepted: { root.fdAccepted = root.fdAccepted + 1 }
+        onRejected: { root.fdRejected = root.fdRejected + 1 }
+    }
+    readonly property string fdError: fd.errorString
+    readonly property string fdFile: fd.selectedFile
+    readonly property int fdCount: fd.selectedFiles.length
+    readonly property string fdLast: fd.selectedFiles.length > 0 ? fd.selectedFiles[fd.selectedFiles.length - 1] : ""
+    function openOne() { fd.fileMode = FileDialog.OpenFile; fd.open() }
+    function openMany() { fd.fileMode = FileDialog.OpenFiles; fd.open() }
+    function saveNoSource() {
+        fd.fileMode = FileDialog.SaveFile
+        fd.sourceFile = ""
+        fd.selectedFile = "deck-2026"
+        fd.open()
+    }
+    function pickName(n: string) { fd.selectedFile = n }
+
+    // ---- 6. the hover veil on a field square at its foot ----------------------
+    TextField { id: hoverField; x: 350; y: 100; width: 200 }
+
+    // ---- 7. a Drawer with an editor in it ------------------------------------
+    TextField { id: pageField; x: 350; y: 20; width: 200; focus: true }
+    readonly property string pageText: pageField.text
+    readonly property bool pageFocus: pageField.activeFocus
+    Drawer {
+        id: drawer
+        TextField { id: drawerField; width: 200 }
+    }
+    readonly property bool drawerFocus: drawerField.activeFocus
+    readonly property string drawerText: drawerField.text
+    readonly property bool drawerOpen: drawer.opened
+    readonly property real drawerPos: drawer.position
+    function openDrawer() { drawer.open() }
+    function focusDrawerField() { drawerField.forceActiveFocus() }
+    function closeDrawer() { drawer.close() }
+}

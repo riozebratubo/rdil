@@ -1,0 +1,89 @@
+// MenuBar: a row of names, each opening a menu.
+//
+//     MenuBar {
+//         MenuBarItem {
+//             text: "File"
+//             onClicked: { fileMenu.open() }
+//             Menu {
+//                 id: fileMenu
+//                 MenuItem { text: "Open"; onTriggered: { open() } }
+//             }
+//         }
+//     }
+//
+// MenuBarItem takes a `menu`, which DIL has no way of naming: the menu
+// is written inside the item instead -- where it opens under, as a Menu in a
+// button does -- and the item's own `onClicked` opens it.
+//
+// It is a phone's rarity and a desktop's habit; on a phone a ToolBar with a
+// Menu behind one button is what this usually wants to be.
+//
+// A desktop's keys: Alt tapped alone, or F10, put the keyboard on the first
+// item (Left/Right move along the bar, Down/Return/Space open a menu,
+// Escape or Alt again give the keyboard back). Left and Right in an open
+// menu go to the menu beside it, and the pointer moves between open menus
+// (dil_menubar.h, MenuBarItem).
+
+native {
+#include "dil/runtime/dil_menubar.h"
+}
+
+MenuBar : ControlBase {
+    id: control
+
+    // On a host with a menu bar of its own (the Mac: dil_menubar.h) the menus are there
+    // and nothing is drawn in the window.
+    function dil_native() -> bool reads() native { return dil::menubar::native(); }
+    function dil_joinBar() native {
+        dil::menubar::join(dil::menubar::Kind::Bar, &self, &self.root(), dil::menubar::Hooks());
+    }
+    Component.onCompleted:   {
+        control.dil_joinBar()
+        control.dil_listen()
+    }
+    Component.onDestruction: native { dil::menubar::leave(&self); }
+    visible: !control.dil_native()
+
+    function dil_listen() native { dil::menubar::listen_for_alt(); }
+    // F10 is a Shortcut of the window this bar is in, so the tree it is in is
+    // the one the key came to.
+    function dil_toggleKeys() native {
+        dil::Item* t_ = &self.root();
+        while (t_->parent)
+            t_ = t_->parent;
+        dil::menubar::toggle_keys(c, *t_);
+    }
+    Shortcut {
+        sequence: "F10"
+        enabled: !control.dil_native()
+        onActivated: { control.dil_toggleKeys() }
+    }
+
+    default property alias content: row.children
+
+    property color color: Theme.menuColor
+    // `padding` and its family, and `spacing`, are ControlBase's: none.
+
+    width: fill
+    height: content
+
+    slot background: backgroundHolder
+
+    StackLayout {
+        id: backgroundHolder
+        anchors.fill: parent
+        clip: false
+        Rectangle { color: control.color }
+    }
+
+    HorizontalLayout {
+        id: row
+        width: fill
+        leftPadding: control.leftPadding
+        rightPadding: control.rightPadding
+        topPadding: control.topPadding
+        bottomPadding: control.bottomPadding
+        spacing: control.spacing
+        clip: false
+    }
+}

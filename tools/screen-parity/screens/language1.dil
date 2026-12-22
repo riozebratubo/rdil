@@ -1,0 +1,20 @@
+// dTr with no catalog gives the source text, with its plural count; and `sp` lengths,
+// which follow the font scale.
+Screen : VerticalLayout {
+    id: root
+    property int n: 1
+    spacing: 2
+
+    Rectangle {
+        height: 12sp
+        width: 40sp + root.n
+        color: "#30d0a0"
+        onClicked: { root.n += 1 }
+    }
+    Text {
+        text: dTr("Saved")
+        font.pixelSize: 14sp
+    }
+    Text { text: dTr("%n file(s)", "", root.n) }
+    Text { text: dTranslate("Menu", "Open") }
+}

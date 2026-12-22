@@ -1,0 +1,21 @@
+// pathview_drag.rs: a finger and the model on a PathView (the C++ side's
+// pathview-runtime-test.cpp checks the same).
+
+PathViewDrag : Item {
+    id: root
+    width: 400; height: 200
+    property list<int> rows: [0, 1, 2, 3, 4, 5]
+    property int current: pv.currentIndex
+    property real offset: pv.offset
+    PathView {
+        id: pv
+        width: 400; height: 200
+        model: root.rows
+        path: Path { startX: 0; startY: 100; PathLine { x: 400; y: 100 } }
+        delegate: Rectangle { width: 20; height: 20; color: "red" }
+    }
+    function pick(i: int) { pv.currentIndex = i }
+    function at(x: int) -> int { return pv.indexAt(x, 100) }
+    function addFront() { rows.insert(0, 9) }
+    function dropAt(i: int) { rows.removeAt(i) }
+}

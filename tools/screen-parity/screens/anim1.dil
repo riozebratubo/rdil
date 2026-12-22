@@ -1,0 +1,46 @@
+// `animate` with everything it takes: a delay, iterations, directions, shaped curves, a
+// bezier, a size that is a percentage, opacity and rotation, a property read while it moves.
+Screen : VerticalLayout {
+    id: root
+
+    property bool on: false
+    property int  taps: 0
+    property real level: on ? 100 : 0
+    property color shade: on ? "#30d0a0" : "#202028"
+
+    animate level { duration: 300ms; delay: 80ms; easing: ease-out-cubic }
+    animate shade { duration: 240ms; easing: cubic-bezier(0.4, 0, 0.2, 1) }
+
+    spacing: 6
+
+    Rectangle {
+        id: bar
+        width: root.on ? 80% : 40
+        height: root.on ? 30 : 18
+        color: root.shade
+        opacity: root.on ? 1 : 0.4
+        rotation: root.on ? 12 : 0
+        radius: 4
+        animate width { duration: 200ms; easing: ease-in-out-back }
+        animate height { duration: 160ms; iteration-count: 3; direction: alternate }
+        animate opacity { duration: 120ms; delay: 40ms }
+        animate rotation { duration: 500ms; easing: ease-out-elastic }
+        onClicked: { root.on = !root.on; root.taps += 1 }
+    }
+
+    Item {
+        height: 24
+        Rectangle {
+            id: dot
+            x: root.on ? 200 : 0
+            width: 20
+            height: 20
+            color: "#7a5af0"
+            animate x { duration: 400ms; easing: ease-out-bounce; direction: reverse }
+            animate color { duration: 90ms; iteration-count: 2; direction: alternate-reverse }
+            onClicked: { dot.color = root.taps > 2 ? "#ff8800" : "#00aaff"; root.taps += 1 }
+        }
+    }
+
+    Text { text: "{Math.round(root.level)} {Math.round(bar.width)} {Math.round(bar.height)} {root.taps}" }
+}

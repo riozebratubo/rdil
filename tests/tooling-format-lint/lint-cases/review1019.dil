@@ -1,0 +1,43 @@
+// Lint cases from the 2026-10-19 dilc review (tooling T-3, T-4, T-18, T-19).
+//  - drag.target: sema's own onTargetMoved writes `t.x = t.x`; not a self-assign;
+//  - a base control's functions and signals are the base's, not this file's;
+//  - a suppression's reason after `--` is not read as rule names;
+//  - disable-next-line before an element covers its own lines, not its children.
+// dil-lint: disable-file i18n-untranslated
+
+DragBase1019 : ItemDelegate {
+    width: 40; height: 40
+}
+PushBase1019 : Button {
+    text: "x"
+}
+
+Review1019 : Column {
+    id: root
+    property int selected: -1
+    DragBase1019 { }
+    PushBase1019 { }
+    Item {
+        width: 100; height: 100
+        Rectangle {
+            id: node
+            width: 40; height: 40
+            MouseArea {   // dil-lint: disable a11y-no-name
+                anchors.fill: parent
+                drag.target: node
+                onClicked: { root.selected = root.selected == 1 ? -1 : 1 }
+            }
+        }
+    }
+    Text { text: "a"; font.pixelSize: 11 }   // dil-lint: disable font-size-dp -- the design asks for it
+    Text { text: "b"; font.pixelSize: 11 }   // dil-lint: disable font-size-dp; the design asks for it
+    // dil-lint: disable-next-line font-size-dp
+    Column {
+        Text { text: "c"; font.pixelSize: 12 }   // expect font-size-dp
+    }
+    // dil-lint: disable-next-line font-size-dp
+    Text {
+        font.pixelSize: 13
+        text: "d"
+    }
+}

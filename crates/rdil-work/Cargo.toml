@@ -1,0 +1,37 @@
+[package]
+name = "rdil-work"
+description = "Work that outlives the app's process: scheduled tasks and downloads (DIL's dil/work, BACKGROUND_WORK and DOWNLOADS)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[features]
+# DOWNLOADS: download() through rdil-net in the built-in task, and the system's downloader
+downloads = ["dep:rdil-net"]
+
+[dependencies]
+rdil-core = { path = "../rdil-core" }
+rdil-ui = { path = "../rdil-ui" }
+rdil-sys = { path = "../rdil-sys" }
+rdil-net = { path = "../rdil-net", optional = true }
+
+[target.'cfg(windows)'.dependencies]
+rdil-host-windows = { path = "../rdil-host-windows" }
+
+[target.'cfg(all(target_os = "linux", not(target_os = "android")))'.dependencies]
+rdil-dbus = { path = "../rdil-dbus" }
+
+[target.'cfg(target_os = "android")'.dependencies]
+rdil-host-android = { path = "../rdil-host-android" }
+
+[dev-dependencies]
+rdil-net = { path = "../rdil-net", features = ["fake"] }
+
+[[test]]
+name = "download"
+required-features = ["downloads"]
+
+[lints]
+workspace = true

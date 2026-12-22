@@ -1,0 +1,92 @@
+// The Fluent style's showcase: samples/demo's controls gallery, built with
+// STYLE fluent, under a strip of the accent's shades as the system gave them.
+
+import "../demo/controls_gallery.dil"
+
+Shade : VerticalLayout {
+    property color tint: "#000000"
+    property string label: ""
+    spacing: 2
+    width: 56
+    Rectangle {
+        width: 56
+        height: 28
+        radius: Theme.controlRadius
+        color: tint
+        border.color: Theme.controlStroke
+        border.width: 1
+    }
+    Text {
+        text: label
+        color: Theme.textSecondary
+        font.pixelSize: 11
+        horizontalAlignment: "center"
+    }
+}
+
+FluentGallery : ApplicationWindow {
+    id: root
+    title: "Fluent"
+
+    VerticalLayout {
+        width: fill
+        height: fill
+        padding: 12
+        spacing: 12
+
+        Rectangle {
+            width: fill
+            color: Theme.cardFill
+            radius: Theme.overlayRadius
+            border.color: Theme.frameOutline
+            border.width: 1
+
+            VerticalLayout {
+                width: fill
+                padding: 16
+                spacing: 8
+                Text {
+                    text: "Fluent -- {Theme.compact ? \"compact\" : \"touch\"}, {Theme.dark ? \"dark\" : \"light\"}"
+                    color: Theme.textPrimary
+                    font.pixelSize: Theme.titleFontSize
+                    font.weight: 600
+                }
+                // Theme.desktopScale, changed while running: the window lays
+                // itself out again at the new size (Windows only).
+                HorizontalLayout {
+                    spacing: 8
+                    Text {
+                        text: "desktopScale {Theme.desktopScale}"
+                        color: Theme.textSecondary
+                        font.pixelSize: Theme.smallFontSize
+                        alignment: "center"
+                    }
+                    Button { text: "0.8"; highlighted: Theme.desktopScale == 0.8; onClicked: { Theme.desktopScale = 0.8 } }
+                    Button { text: "0.9"; highlighted: Theme.desktopScale == 0.9; onClicked: { Theme.desktopScale = 0.9 } }
+                    Button { text: "0.95"; highlighted: Theme.desktopScale == 0.95; onClicked: { Theme.desktopScale = 0.95 } }
+                    Button { text: "1.0"; highlighted: Theme.desktopScale == 1.0; onClicked: { Theme.desktopScale = 1.0 } }
+                }
+                Text {
+                    text: "The accent and the shades Windows made of it"
+                    color: Theme.textSecondary
+                    font.pixelSize: Theme.smallFontSize
+                }
+                Flow {
+                    spacing: 8
+                    Shade { tint: Theme.accentLight3; label: "Light3" }
+                    Shade { tint: Theme.accentLight2; label: "Light2" }
+                    Shade { tint: Theme.accentLight1; label: "Light1" }
+                    Shade { tint: Theme.accentBase;   label: "accent" }
+                    Shade { tint: Theme.accentDark1;  label: "Dark1" }
+                    Shade { tint: Theme.accentDark2;  label: "Dark2" }
+                    Shade { tint: Theme.accentDark3;  label: "Dark3" }
+                }
+            }
+        }
+
+        ControlsGallery {
+            width: fill
+            stretch: 1
+        }
+    }
+}

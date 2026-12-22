@@ -1,0 +1,8 @@
+// expect: a date has no function 'setHours'
+// A date is a value: it is not changed in place, as JavaScript's setters change
+// one, but replaced by one with the field changed -- withTime(9, 30), withDate(1).
+Late : Text {
+    property date opened: Date.now()
+    function open() { opened.setHours(9) }
+    text: Dil.formatTime(opened, Locale.ShortFormat)
+}

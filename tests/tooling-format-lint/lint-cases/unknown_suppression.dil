@@ -1,0 +1,15 @@
+// Lint case (dilc review 2026-10-18): a misspelled rule name in a suppression
+// comment suppresses nothing and is itself reported. The directive sits in a
+// block comment so the trailing expect comment stays its own token.
+
+SuppressTypo : Item {
+    id: root
+    Accessible.role: Accessible.Button
+    Accessible.name: "Go"
+    property int count: 0
+    function go() {
+        /* dil-lint: disable-next-line self-assgin */ // expect unknown-suppression
+        root.count = root.count // expect self-assign
+    }
+    MouseArea { onClicked: { root.go() } }
+}

@@ -1,0 +1,51 @@
+// Pull to refresh, on a ListView itself and
+// through PullToRefresh, driven by pull_dtest.cpp.
+
+PullProbe : Item {
+    id: root
+    width: 800
+    height: 600
+
+    Rectangle { anchors.fill: parent; color: Theme.window }
+
+    // The property form: 0..400 across.
+    property bool loadingA: false
+    property int  refreshesA: 0
+    ListView {
+        id: listA
+        x: 0
+        y: 0
+        width: 400
+        height: 600
+        model: 40
+        pullToRefresh: true
+        refreshing: root.loadingA
+        onRefresh: { root.refreshesA = root.refreshesA + 1; root.loadingA = true }
+        delegate: Rectangle { width: 400; height: 48; color: index % 2 == 0 ? "#e8e8e8" : "#d0d0d0" }
+    }
+
+    // The wrapper: 400..800 across.
+    property bool loadingB: false
+    property int  refreshesB: 0
+    PullToRefresh {
+        id: ptr
+        x: 400
+        y: 0
+        width: 400
+        height: 600
+        refreshing: root.loadingB
+        onRefresh: { root.refreshesB = root.refreshesB + 1; root.loadingB = true }
+        ListView {
+            anchors.fill: parent
+            model: 40
+            delegate: Rectangle { width: 400; height: 48; color: index % 2 == 0 ? "#e8e8e8" : "#d0d0d0" }
+        }
+    }
+
+    readonly property real pullA: listA.pullDistance
+    readonly property real pullB: ptr.pullDistance
+    readonly property real listAY: listA.contentY
+
+    function doneA() { root.loadingA = false }
+    function doneB() { root.loadingB = false }
+}

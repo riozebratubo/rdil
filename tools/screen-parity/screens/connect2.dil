@@ -1,0 +1,39 @@
+// What a destroyed instance emits from Component.onDestruction reaches what is connected.
+Chip : Rectangle {
+    signal dropped(int n)
+    property int n: 0
+    width: 30 + n * 8
+    height: 12
+    color: "#30d0a0"
+    Component.onDestruction: { dropped(n) }
+}
+
+Screen : VerticalLayout {
+    id: root
+    property Chip last
+    property int made: 0
+    property int lost: 0
+    spacing: 4
+
+    function onDropped(n: int) { lost += n }
+
+    Rectangle {
+        width: 60
+        height: 20
+        color: "#7a5af0"
+        onClicked: {
+            made += 1
+            last = Chip.create(board, { n: made })
+            last.dropped.connect(onDropped)
+        }
+    }
+    Rectangle {
+        width: 60
+        height: 20
+        color: "#d03060"
+        onClicked: { last.destroy() }
+    }
+
+    Column { id: board; spacing: 2 }
+    Text { text: "{board.count} {root.made} {root.lost}" }
+}

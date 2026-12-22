@@ -1,0 +1,7 @@
+// expect: a binding cannot read inside an instance
+import "lib/counter.dil"
+
+InnerInBinding : TestCase {
+    property string seen: c.inc.text
+    Counter { id: c }
+}

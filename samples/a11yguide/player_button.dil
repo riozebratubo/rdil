@@ -1,0 +1,80 @@
+// PlayerButton -- the round icon button steps 4 to 6 of docs/ACCESSIBILITY.md
+// are built from: what steps 2 and 3 wrote out four times, once.
+//
+// It is everything a hand-drawn button has to do for itself that a shipped
+// Button does already:
+//
+//   - say what it is (Accessible.role/name/checkable/checked);
+//   - be in the tab chain, draw a ring while it has keyboard focus, and press
+//     on Space and Return;
+//   - take a tap anywhere in `targetSize`, which may be larger than the
+//     circle drawn (`visualSize`);
+//   - draw from colours the screen passes in, so a theme can reach it.
+//
+// Its id is `pb`, not `button`: inside a MouseArea's handler `button` is the
+// mouse button that was pressed (Dil.LeftButton), which hides an id of that name.
+
+PlayerButton : Item {
+    id: pb
+
+    property string iconSource: ""
+    property string label: ""            // what a screen reader says
+    property bool   checkable: false
+    property bool   checked: false
+
+    property real   visualSize: 28       // the circle you see
+    property real   targetSize: visualSize   // the square a tap lands in
+
+    property color  fill: "#eeeeee"
+    property color  ink: "#000000"
+    property color  ring: "#1a56db"
+
+    signal activated()
+
+    width: targetSize
+    height: targetSize
+
+    activeFocusOnTab: true
+    Accessible.role: pb.checkable ? "CheckBox" : "Button"
+    Accessible.name: pb.label
+    Accessible.checkable: pb.checkable
+    Accessible.checked: pb.checked
+
+    Keys.onSpacePressed:  { pb.activated() }
+    Keys.onReturnPressed: { pb.activated() }
+    Keys.onEnterPressed:  { pb.activated() }
+
+    // The keyboard focus ring: outside the circle, so it never hides the icon.
+    Rectangle {
+        anchors.centerIn: parent
+        width: pb.visualSize + 8
+        height: pb.visualSize + 8
+        radius: width / 2
+        color: "#00000000"
+        border.width: 2
+        border.color: pb.ring
+        visible: pb.activeFocus
+    }
+
+    Rectangle {
+        anchors.centerIn: parent
+        width: pb.visualSize
+        height: pb.visualSize
+        radius: width / 2
+        color: area.pressed ? Dil.darker(pb.fill, 1.15) : pb.fill
+
+        Image {
+            anchors.centerIn: parent
+            width: pb.visualSize * 0.64
+            height: pb.visualSize * 0.64
+            source: pb.iconSource
+            tint: pb.ink
+        }
+    }
+
+    MouseArea {
+        id: area
+        anchors.fill: parent
+        onClicked: { pb.activated() }
+    }
+}

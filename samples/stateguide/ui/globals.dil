@@ -1,0 +1,103 @@
+// What every page of the state guide shares.
+//
+//   Session   UI state the whole app shares and rdil owns: no Rust behind it.
+//   Pantry    the app's pantry (app.rs) as the screens see it: what it
+//             publishes, as readonly properties Rust sets; what it can be asked,
+//             as native functions; what it announces, as signals.
+//   Picks     a page's answer to whoever opened it (the presets page).
+
+
+// A row of the pantry's model. rdilc writes the Rust struct (crate::globals::Grocery)
+// with a flag per field (Grocery::F_name, ...) for saying which fields a change
+// touched.
+struct Grocery
+{
+    id: int
+    name: string
+    qty: int
+    done: bool
+    pending: bool      // changed here, not yet confirmed by the "server"
+}
+
+// A row the Todos request (stateguide.req) maps its answer into: a Rust struct
+// the app owns, read by rdil as it is.
+native struct Todo class "crate::app::Todo" header "src/todo_types.h" {
+    id:        int
+    title:     string
+    completed: bool
+}
+
+// What a page that loads something is doing.
+enum LoadState { Idle, Loading, Ready, Empty, Failed }
+
+global Session
+{
+    property int taps: 0
+}
+
+global Pantry
+{
+    // ---- published by the app's Rust (app.rs) ------------------------------------
+    readonly property int  count: 0
+    readonly property int  left: 0
+    readonly property bool importing: false
+    readonly property bool canRestore: false
+
+    // ---- a switch the lists page flips: the fake server fails what follows ----
+    property bool failSync: false
+
+    // ---- what the pantry announces --------------------------------------------
+    signal toast(text: string)
+    signal itemChanged(id: int)
+
+    // ---- what the screens may ask ----------------------------------------------
+    function start() native {
+        crate::app::pantry::start(cx);
+    }
+    function add(name: string, qty: int) -> int native {
+        return crate::app::pantry::add(cx, &name, qty);
+    }
+    function save(id: int, name: string, qty: int) native {
+        crate::app::pantry::save(cx, id, &name, qty);
+    }
+    function toggle(id: int) native {
+        crate::app::pantry::toggle(cx, id);
+    }
+    function remove(id: int) native {
+        crate::app::pantry::remove(cx, id);
+    }
+    function restore() native {
+        crate::app::pantry::restore_last_removed(cx);
+    }
+    function importSlowly(n: int) native {
+        crate::app::pantry::import_slowly(cx, n);
+    }
+
+    // For handlers: what an item is right now.
+    function loadName(id: int) -> string native {
+        return crate::app::pantry::name_of(cx, id);
+    }
+    function loadQty(id: int) -> int native {
+        return crate::app::pantry::qty_of(cx, id);
+    }
+
+    // For bindings: the same, followed by key. A binding reading nameOf(7) is
+    // worked out again when itemChanged(7) fires, and only then.
+    function nameOf(id: int) -> string reads(key id) notify itemChanged native {
+        return crate::app::pantry::name_of(cx, id);
+    }
+    function qtyOf(id: int) -> int reads(key id) notify itemChanged native {
+        return crate::app::pantry::qty_of(cx, id);
+    }
+    function doneOf(id: int) -> bool reads(key id) notify itemChanged native {
+        return crate::app::pantry::done_of(cx, id);
+    }
+    function exists(id: int) -> bool reads(key id) notify itemChanged native {
+        return crate::app::pantry::exists(cx, id);
+    }
+}
+
+global Picks
+{
+    signal qtyPicked(qty: int)
+}

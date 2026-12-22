@@ -1,0 +1,32 @@
+[package]
+name = "rdil-host-android"
+description = "rdil's Android host (DIL's dil_app_android.cpp, dil/support's dil_android.cpp and dil/platform's Android half): NativeActivity, EGL + GLES 3, vsync pacing, the input method, TalkBack, intents, pickers, permissions"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+build = "build.rs"
+
+[lib]
+path = "src/lib.rs"
+
+[features]
+default = []
+# ACCESSIBILITY: TalkBack's bridge (DilAccessView in the dex, the tree pushed)
+accessibility = []
+# what the app's .dil and native code may ask for; their Java goes in the APK
+# SYSTEM_TOAST: SystemToast.show() is android.widget.Toast (DilSystemToast in the dex)
+system_toast = []
+file_provider = []
+result_activity = []
+
+[dependencies]
+rdil-core = { path = "../rdil-core" }
+rdil-text = { path = "../rdil-text" }
+rdil-sys = { path = "../rdil-sys" }
+rdil-render = { path = "../rdil-render", features = ["gl"] }
+rdil-ui = { path = "../rdil-ui" }
+
+[lints]
+workspace = true

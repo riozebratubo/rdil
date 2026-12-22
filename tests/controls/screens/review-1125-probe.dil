@@ -1,0 +1,109 @@
+// Controls review 2026-11-25 (pass 43, tests/regress/controls-1125/findings.md):
+// the screens review_1125_probe_dtest.cpp drives.
+
+// Controls that take a sideways drag, on a SwipeView's page (#1).
+Review1125Swipe : Item {
+    id: root
+    width: 400
+    height: 700
+    property string log: ""
+    readonly property int page: sv.currentIndex
+    readonly property real slV: sl.value
+    readonly property real rsV: rs.second_value
+    readonly property bool swOn: sw.checked
+    readonly property real dlV: dl.value
+    readonly property real sdPos: sd.swipe.position
+    Rectangle { anchors.fill: parent; color: Theme.window }
+    SwipeView {
+        id: sv
+        anchors.fill: parent
+        Item {
+            Column {
+                x: 20; y: 10; width: 360; spacing: 20
+                Slider { id: sl; objectName: "sl"; width: 300; value: 0.8; onMoved: { root.log += "sl " } }
+                RangeSlider { id: rs; objectName: "rs"; width: 300; first.value: 0.2; second.value: 0.8; onMoved: { root.log += "rs " } }
+                Switch { id: sw; objectName: "sw"; text: "Switch"; checked: true; onToggled: { root.log += "sw " } }
+                Dial { id: dl; objectName: "dl"; width: 120; height: 120; value: 0.5; onMoved: { root.log += "dl " } }
+                SwipeDelegate { id: sd; objectName: "sd"; width: 300; text: "Swipe me"; swipe.right: Rectangle { color: "#c00000" } }
+            }
+        }
+        Rectangle { color: "#88cc88" }
+        Rectangle { color: "#8888cc" }
+    }
+}
+
+// A page that scrolls up and down (#1 along the other axis, #2, #4).
+Review1125Page : Item {
+    id: root
+    width: 400
+    height: 900
+    readonly property real cy: pg.contentY
+    readonly property real vsV: vs.value
+    readonly property real dvV: dv.value
+    readonly property real hsV: hs.value
+    readonly property int  inPage: inner.currentIndex
+    readonly property bool taFocus: ta.activeFocus
+    readonly property string taSel: ta.selectedText
+    Rectangle { anchors.fill: parent; color: Theme.window }
+    Flickable {
+        id: pg
+        anchors.fill: parent
+        contentHeight: 2000
+        Column {
+            x: 20; y: 10; width: 360; spacing: 20
+            Slider { id: vs; objectName: "vs"; orientation: Dil.Vertical; height: 200; value: 0.5 }
+            Dial { id: dv; objectName: "dv"; width: 120; height: 120; value: 0.5 }
+            Slider { id: hs; objectName: "hs"; width: 300; value: 0.5 }
+            SwipeView {
+                id: inner
+                objectName: "inner"
+                width: 300
+                height: 120
+                Rectangle { color: "#cc8888" }
+                Rectangle { color: "#88cc88" }
+                Rectangle { color: "#8888cc" }
+            }
+            TextArea { id: ta; objectName: "ta"; width: 300; height: 200; text: "One line of text here" }
+        }
+    }
+}
+
+// Right to left (#3, #5) and a long ComboBox list (#8).
+Review1125Rtl : Item {
+    id: root
+    width: 600
+    height: 700
+    LayoutMirroring.enabled: true
+    LayoutMirroring.childrenInherit: true
+    Rectangle { anchors.fill: parent; color: Theme.window }
+    Column {
+        x: 20; y: 20; spacing: 20
+        TimePicker { id: tp; objectName: "tp"; hour: 7; minute: 0 }
+        ComboBox { id: ce; objectName: "ce"; width: 240; editable: true; model: ["Hello", "World"] }
+        ComboBox {
+            id: cl
+            objectName: "cl"
+            width: 240
+            maxPopupHeight: 240
+            // Nothing current: the box itself shows no "Alpha" for the test to find.
+            currentIndex: -1
+            model: ["Alpha", "Beta", "Gamma", "Delta", "Epsilon", "Zeta", "Eta", "Theta", "Iota", "Kappa",
+                    "Lambda", "Mu", "Nu", "Xi", "Omicron", "Pi"]
+        }
+    }
+}
+
+// A dialog's buttons and the arrows (#7), in the language's direction.
+Review1125Dialog : Item {
+    id: root
+    width: 800
+    height: 600
+    function openDialog() { dlg.open() }
+    Rectangle { anchors.fill: parent; color: Theme.window }
+    Dialog {
+        id: dlg
+        title: "Dialog title"
+        standardButtons: Dialog.Ok | Dialog.Cancel | Dialog.Help
+        Label { text: "Body text" }
+    }
+}

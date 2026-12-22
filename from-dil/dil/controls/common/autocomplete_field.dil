@@ -1,0 +1,401 @@
+// AutocompleteField -- a text field that suggests as you type: a list of
+// matches drops down under it, the arrows walk it, Return or a tap takes the
+// row (Material's exposed dropdown menu with a filter, a search box's
+// suggestions, Android's AutoCompleteTextView).
+//
+//     // The field filters its own list
+//     AutocompleteField {
+//         placeholderText: "Country"
+//         model: ["Argentina", "Brazil", "Chile", "Colombia"]
+//         filterMode: "contains"
+//         onActivated: (index) => { pickCountry(model[index]) }
+//     }
+//
+//     // The app supplies the rows (a lookup on a server, say)
+//     AutocompleteField {
+//         filtering: false
+//         model: vm.hits
+//         onTextEdited: { vm.lookup(text) }
+//     }
+//
+// With `filtering` on, the rows are the `model` entries matching the text:
+// `filterMode` "contains" (the default) or "prefix", case-insensitively unless
+// `caseSensitive`; at most `maxSuggestions` of them when that is above 0, and
+// none until `minimumLength` characters are typed. With it off the rows are
+// the model as given, in order, and the app changes it as the text changes.
+//
+// The list opens as the text is edited and there is something to show, and
+// on Down; it closes on Escape, on a pick, when the field loses the focus, on
+// a press anywhere else, and when nothing matches. Taking a row writes its
+// text into the field and says `activated(index)` -- the index in `model`,
+// not in the filtered rows. Return with no row lit says `accepted()` as a
+// TextField does.
+//
+// The list is drawn as the style draws a ComboBox's (its comboPopup* and
+// comboRow* tokens), the field as its TextField. Its rows are a ListView's:
+// only those in sight are made, so a model of thousands costs no more than
+// a short one. Filtering compares against the model lowered once, stops at
+// `maxSuggestions`, and a text that only adds to the last one looks among the
+// last matches. Up and Down are taken only when there is a list to open or
+// walk; otherwise they go on to what is around.
+
+import "text_field.dil"
+import "item_delegate.dil"
+
+native {
+#include "dil/runtime/dil_popup.h"
+}
+
+AutocompleteField : ControlBase {
+    id: control
+
+    property list<string> model: []
+    property bool   filtering: true
+    property string filterMode: "contains"
+    property bool   caseSensitive: false
+    property int    minimumLength: 1
+    property int    maxSuggestions: 0
+
+    property alias text: field.text
+    property alias placeholderText: field.placeholderText
+    property alias readOnly: field.readOnly
+    property alias inputMethodHints: field.inputMethodHints
+    property alias maximumLength: field.maximumLength
+    readonly property alias length: field.length
+
+    property real rowHeight: Theme.menuItemHeight
+    // The style's combo list rows; where it has no cap (material2's list
+    // may fill the screen, over its box), 8 -- a list of thousands of matches
+    // otherwise covered the very field being typed in (review 2026-11-23).
+    property real maxPopupHeight: control.rowHeight * (Theme.comboPopupMaxRows > 0 ? Theme.comboPopupMaxRows : 8)
+                                  + Theme.comboPopupPadding * 2
+
+    // The rows shown, and each one's index in `model`.
+    property list<string> suggestions: []
+    property list<int>    dil_src: []
+    readonly property int count: control.suggestions.length
+
+    // The row the arrows or the pointer are on, -1 for none.
+    property int  highlightedIndex: -1
+    property bool opened: false
+
+    readonly property bool visualFocus: field.visualFocus
+
+    callback accepted()
+    callback textEdited()
+    callback editingFinished()
+    callback activated(int index)
+
+    width: fill
+    height: content
+    implicitHeight: field.implicitHeight
+
+    Accessible.role: Accessible.EditableText
+    Accessible.name: control.placeholderText
+
+    TextField {
+        id: field
+        anchors.left: parent.left
+        anchors.right: parent.right
+        onTextEdited: {
+            // New text, new rows: nothing lit, the list from its top. The
+            // row number walked to before named another word now, which
+            // Return took (review 2026-11-23c: "Row 02" lit, "1" typed,
+            // Return gave "Row 12").
+            control.highlightedIndex = -1
+            rowsView.contentY = 0
+            control.dil_refilter()
+            control.dil_showIfAny()
+            control.textEdited()
+        }
+        onAccepted: {
+            if control.opened && control.highlightedIndex >= 0 {
+                control.pick(control.highlightedIndex)
+            } else {
+                control.close()
+                control.accepted()
+            }
+        }
+        onEditingFinished: { control.editingFinished() }
+        onVisualFocusChanged: { if !field.visualFocus { control.close() } }
+    }
+
+    // The keys reach here from the field: a one-line editor leaves the
+    // arrows and Escape alone.
+    // Taken only when they do something here: with no list to open or walk
+    // they go on to what is around (a parent's Keys, KeyNavigation).
+    Keys.onDownPressed: {
+        accepted = false
+        if !control.opened {
+            control.dil_refilter()
+            if control.suggestions.length > 0 && !control.readOnly { control.open(); accepted = true }
+        } else {
+            if control.highlightedIndex < control.suggestions.length - 1 {
+                control.highlight(control.highlightedIndex + 1)
+            }
+            accepted = true
+        }
+    }
+    Keys.onUpPressed: {
+        accepted = false
+        if control.opened {
+            if control.highlightedIndex > 0 {
+                control.highlight(control.highlightedIndex - 1)
+            } else {
+                control.highlightedIndex = -1
+            }
+            accepted = true
+        }
+    }
+    Keys.onEscapePressed: {
+        accepted = false
+        if control.opened {
+            control.close()
+            accepted = true
+        }
+    }
+
+    // A model the app changes (filtering off, or a list that arrives later)
+    // shows at once while the field is being typed into.
+    onModelChanged: {
+        control.dil_rekey()
+        control.dil_refilter()
+        if control.visualFocus { control.dil_showIfAny() }
+    }
+
+    // ---- the rows ---------------------------------------------------------
+
+    // The model as compared: lowered once when it changes, not every row on
+    // every key (review 2026-11-23).
+    property list<string> dil_keys: []
+    function dil_rekey() {
+        let k: list<string> = []
+        if control.filtering && !control.caseSensitive {
+            for i in 0..control.model.length { k.append(control.model[i].toLowerCase()) }
+        }
+        control.dil_keys = k
+        control.dil_lastTyped = ""
+        control.dil_lastWhole = false
+    }
+    onCaseSensitiveChanged: { control.dil_rekey(); control.dil_refilter() }
+    onFilteringChanged: { control.dil_rekey(); control.dil_refilter() }
+    onFilterModeChanged: { control.dil_lastWhole = false; control.dil_refilter() }
+    onMaxSuggestionsChanged: { control.dil_lastWhole = false; control.dil_refilter() }
+
+    function dil_matches(i: int, typed: string) -> bool {
+        let a: string = control.caseSensitive || control.dil_keys.length != control.model.length
+                        ? control.model[i] : control.dil_keys[i]
+        if control.filterMode == "prefix" { return a.startsWith(typed) }
+        return a.indexOf(typed) >= 0
+    }
+
+    // What the last filter was run with: when the new text only adds to it
+    // and that run found every match (no cap cut it), the new matches are
+    // among the old ones -- only those are looked at again.
+    property string dil_lastTyped: ""
+    property bool   dil_lastWhole: false
+
+    function dil_refilter() {
+        let rows: list<string> = []
+        let src: list<int> = []
+        let cap: int = control.maxSuggestions
+        if !control.filtering {
+            for i in 0..control.model.length {
+                if cap > 0 && rows.length >= cap { break }
+                rows.append(control.model[i])
+                src.append(i)
+            }
+            control.dil_lastWhole = false
+        } else if control.text.length >= control.minimumLength {
+            let typed: string = control.caseSensitive ? control.text : control.text.toLowerCase()
+            let narrow: bool = control.dil_lastWhole && control.dil_lastTyped != "" &&
+                               typed.startsWith(control.dil_lastTyped)
+            let whole: bool = true
+            if narrow {
+                let was: list<int> = control.dil_src
+                for j in 0..was.length {
+                    if cap > 0 && rows.length >= cap { whole = false; break }
+                    let i: int = was[j]
+                    if control.dil_matches(i, typed) {
+                        rows.append(control.model[i])
+                        src.append(i)
+                    }
+                }
+            } else {
+                for i in 0..control.model.length {
+                    if cap > 0 && rows.length >= cap { whole = false; break }
+                    if control.dil_matches(i, typed) {
+                        rows.append(control.model[i])
+                        src.append(i)
+                    }
+                }
+            }
+            control.dil_lastTyped = typed
+            control.dil_lastWhole = whole
+        } else {
+            control.dil_lastWhole = false
+        }
+        control.suggestions = rows
+        control.dil_src = src
+        if control.highlightedIndex >= control.suggestions.length {
+            control.highlightedIndex = -1
+        }
+    }
+
+    // Open while there is something to show; shut when there is not. A row
+    // that only repeats what is typed is no suggestion. The handlers read
+    // `suggestions` itself, not `count`: a binding, `count` is still the old
+    // length inside the handler that just filtered (the first letter typed
+    // never opened the list; review 2026-11-23).
+    function dil_showIfAny() {
+        let only: bool = control.suggestions.length == 1 && control.suggestions[0] == control.text
+        if control.suggestions.length > 0 && !only && !control.readOnly {
+            control.open()
+        } else {
+            control.close()
+        }
+    }
+
+    function pick(i: int) {
+        if i < 0 || i >= control.suggestions.length { return }
+        let src: int = control.dil_src[i]
+        field.text = control.suggestions[i]
+        field.cursorPosition = field.text.length
+        control.close()
+        control.activated(src)
+    }
+
+    readonly property real dil_hx: listHover.point.x
+    readonly property real dil_hy: listHover.point.y
+    onDil_hxChanged: { control.dil_pointerMoved() }
+    onDil_hyChanged: { control.dil_pointerMoved() }
+    function dil_pointerMoved() {
+        if !control.opened || !listHover.hovered { return }
+        let y: real = control.dil_hy - Theme.comboPopupPadding + rowsView.contentY
+        if y < 0 { return }
+        let i: int = Math.floor(y / control.rowHeight)
+        if i < control.suggestions.length { control.highlightedIndex = i }
+    }
+
+    function highlight(i: int) {
+        if control.suggestions.length == 0 { return }
+        let n: int = i < 0 ? 0 : i > control.suggestions.length - 1 ? control.suggestions.length - 1 : i
+        control.highlightedIndex = n
+        let top: real = n * control.rowHeight
+        let viewH: real = rowsView.height > 0 ? rowsView.height : control.dil_listWant - Theme.comboPopupPadding * 2
+        if top + control.rowHeight > rowsView.contentY + viewH { rowsView.contentY = top + control.rowHeight - viewH }
+        if top < rowsView.contentY { rowsView.contentY = top }
+    }
+
+    readonly property int  dil_rows: control.opened ? control.count : 0
+    readonly property real dil_listWant: control.maxPopupHeight > 0
+        ? Math.min(control.maxPopupHeight, control.count * control.rowHeight + Theme.comboPopupPadding * 2)
+        : control.count * control.rowHeight + Theme.comboPopupPadding * 2
+    readonly property bool dil_listScrolls: control.opened &&
+        control.count * control.rowHeight + Theme.comboPopupPadding * 2 > control.dil_listWant + 0.5
+
+    // The rows are a ListView's: only those in sight are made, however many
+    // match (review 2026-11-23 -- a `for` made one per match, every key).
+    Item {
+        id: list
+        overlay: true
+        height: control.dil_listWant
+
+        // The pointer lights the row under it when it MOVES. A row's own
+        // hover also changed as the arrows scrolled the list under a resting
+        // mouse, and took the highlight back: Down went 2, 3, 4, 2, 3, 4...
+        // with two rows lit (review 2026-11-23b).
+        HoverHandler { id: listHover }
+
+        PopupBackground {
+            anchors.fill: parent
+            fill: Theme.comboPopupColor
+            cornerRadius: Theme.comboPopupRadius
+            elevation: Theme.comboPopupElevation
+        }
+
+        ListView {
+            id: rowsView
+            x: 0
+            y: Theme.comboPopupPadding
+            width: list.width
+            height: Math.max(0, list.height - Theme.comboPopupPadding * 2)
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+            model: control.dil_rows
+            ScrollBar.vertical: ScrollBar {
+                policy: ScrollBar.AsNeeded
+                dil_linger: 1e9
+            }
+            delegate: Item {
+                width: rowsView.width
+                height: control.rowHeight
+                StackLayout {
+                    id: rowHolder
+                    x: Theme.comboRowInset
+                    width: rowsView.width - Theme.comboRowInset * 2 - (control.dil_listScrolls ? 8 : 0)
+                    height: control.rowHeight
+                    ItemDelegate {
+                        text: control.suggestions[index]
+                        highlighted: index == control.highlightedIndex
+                        background: index == control.highlightedIndex ? Theme.comboRowHighlight : "#00000000"
+                        fontSize: field.font_pixelSize
+                        font.weight: 0
+                        cornerRadius: Theme.comboRowRadius
+                        // The lit row is the highlight alone: the pointer
+                        // sets it as it moves (listHover), not as rows
+                        // scroll under it.
+                        hoverEnabled: false
+                        onClicked: { control.pick(index) }
+                    }
+                }
+            }
+        }
+    }
+
+    // No `delegate:` slot since review 2026-11-23: the rows are a ListView's
+    // (only those in sight are made), and a repeated slot needs an eager block.
+
+    function open() native {
+        if (self.opened()) return;
+        dil::Popup& p_ = dil::popup_for(&self);
+        p_.content = &list;
+        p_.anchor  = &self.root();
+        p_.gap     = 4.0f;
+        p_.max_height = (float)self.maxPopupHeight();
+        // The keys stay with the field: typing goes on while the list is up,
+        // and the arrows and Return come to the handlers above.
+        p_.takes_keys = false;
+        p_.modal = false;
+        // A press on the field itself is the field's (a caret moved), and
+        // leaves the list up.
+        p_.swallow_anchor_press = false;
+        p_.menu_like = true;
+        // On the monitor the field is on, not the one most of its window is on.
+        p_.own_monitor = true;
+        p_.close_on_escape = false;   // Escape is the field's, above
+        p_.on_dismiss = +[](void* s_) {
+            auto* d_ = static_cast<decltype(&self)>(s_);
+            d_->set_opened(false);
+            d_->set_highlightedIndex(-1);
+        };
+        p_.ctx = &self;
+        p_.open();
+        self.set_opened(true);
+        self.set_highlightedIndex(-1);
+    }
+
+    function close() native {
+        if (!self.opened()) return;
+        dil::popup_for(&self).close();
+        self.set_opened(false);
+        self.set_highlightedIndex(-1);
+    }
+
+    // Focus given to the control goes to its field.
+    function dil_focusSetup() native {
+        self.root().set_focus_proxy(&self.n_field_.root());
+    }
+    Component.onCompleted: { control.dil_rekey(); control.dil_focusSetup() }
+    Component.onDestruction: native { dil::popup_drop(&self); }
+}

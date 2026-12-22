@@ -1,0 +1,34 @@
+// Step 9 of docs/GRAPHICS.md: the card turned in perspective -- two faces,
+// each a Rotation about the y axis, animated by a tap. The back is turned a
+// half turn further than the front, so it reads the right way round when it
+// faces the viewer, and each face shows only while it does.
+
+FlipCard : Item {
+    id: root
+    property bool flipped: false
+    property real angle: flipped ? 180 : 0
+    animate angle { duration: 600ms; easing: ease-in-out }
+
+    width: 328
+    height: 220
+
+    Rectangle {
+        anchors.fill: parent
+        visible: root.angle < 90
+        radius: 16
+        color: "#2a2440"
+        transform: Rotation { origin.x: 164; origin.y: 110; axis { x: 0; y: 1; z: 0 } angle: root.angle }
+        Text { anchors.centerIn: parent; text: "Front: tap to turn"; color: "#e8e4f0"; pixelSize: 20 }
+    }
+
+    Rectangle {
+        anchors.fill: parent
+        visible: root.angle >= 90
+        radius: 16
+        color: "#3a2a20"
+        transform: Rotation { origin.x: 164; origin.y: 110; axis { x: 0; y: 1; z: 0 } angle: root.angle - 180 }
+        Text { anchors.centerIn: parent; text: "Back: 34 min best"; color: "#f0c05a"; pixelSize: 20 }
+    }
+
+    TapHandler { onTapped: root.flipped = !root.flipped }
+}

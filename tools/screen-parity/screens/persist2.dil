@@ -1,0 +1,25 @@
+// A Settings whose category is a property: its values are read once the category is known,
+// and written under it as they move.
+Screen : VerticalLayout {
+    id: root
+    property string who: "ada"
+    spacing: 2
+
+    Settings {
+        id: prefs
+        category: root.who
+        property int visits: 2
+        property bool loud: false
+    }
+
+    Rectangle {
+        height: 12
+        width: 20 + prefs.visits * 10
+        color: "#30d0a0"
+        onClicked: {
+            prefs.visits += 1
+            prefs.loud = !prefs.loud
+        }
+    }
+    Text { text: "{root.who} {prefs.visits} {prefs.loud}" }
+}

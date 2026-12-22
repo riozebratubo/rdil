@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Two circles drawn as arcs, the inner one a hole because of the fill rule. -->
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" viewBox="0 0 10 10" width="10" height="10">
+  <title>ring</title>
+  <inkscape:foo bar="1"/>
+  <path fill="#0000ff" fill-rule="evenodd" d="M1 5a4 4 0 1 0 8 0a4 4 0 1 0 -8 0zM3 5a2 2 0 1 0 4 0a2 2 0 1 0 -4 0z"/>
+</svg>

@@ -1,0 +1,12 @@
+{
+  "name": "Api",
+  "id": "org.dil.api",
+  "bundle_id": "org.dil.api",
+  "description": "Api",
+  "category": "public.app-category.utilities",
+  "copyright": "© Api",
+  "devices": "both",
+  "usage": {
+    "local_network": "Finds and talks to devices and servers on your local network."
+  }
+}

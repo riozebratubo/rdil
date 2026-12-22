@@ -1,0 +1,9 @@
+// expect: ok
+// has: anim_set_fast\(self\.\w+, &\[self\.\w+\], 2\);
+// An OpacityAnimator given a target: it fades that item, and only that.
+FastOpacityAnimatorTarget : Item {
+    width: 200; height: 200
+    Rectangle { id: box; width: 40; height: 40; color: "#336699" }
+    OpacityAnimator { id: fade; target: box; from: 1; to: 0.3; duration: 500 }
+    Button { y: 100; text: "fade"; onClicked: fade.start() }
+}

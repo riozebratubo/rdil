@@ -1,0 +1,108 @@
+// BusySpinner -- what a BusyIndicator draws, in the Material You style.
+// Replaces common/busy_spinner.dil, with the same properties.
+//
+// Not wavy, three quarters of a ring turning, as the common one. Wavy, Material
+// 3 Expressive's circular indeterminate indicator: an arc that grows from a
+// sliver to most of the circle and back while it turns, its radius waving a
+// little (Theme.progressAmplitude * 0.5) with a crest every 15 dp of the ring.
+
+native {
+#include "dil/runtime/dil_expressive.h"
+}
+
+BusySpinner : Item {
+    id: art
+
+    property bool running: true
+    property bool wavy: false
+    property color color: Theme.trackActiveColor
+    property real size: Theme.busySize
+
+    property real spin: 0
+    NumberAnimation on spin {
+        running: art.running
+        loops: Animation.Infinite
+        from: 0
+        to: 360
+        duration: 1100
+    }
+
+    // The arc's growth and its wave's travel, wavy only. Linear: the ease is
+    // put on each half of the sweep below. Eased over the whole cycle, the arc
+    // turned back at full length at its fastest -- a jerk every 1.33 s -- and
+    // was slowest at the sliver (review 2026-11-22d #1).
+    property real grow: 0
+    NumberAnimation on grow {
+        running: art.running && art.wavy
+        loops: Animation.Infinite
+        from: 0
+        to: 1
+        duration: 1333
+    }
+
+    readonly property real ring: (art.size - Theme.busyStroke) * 0.5 - (art.wavy ? Theme.progressAmplitude * 0.5 : 0)
+    readonly property real mid: art.size * 0.5
+    // Up and back down: 10 degrees to 290 and back over a turn of `grow`, each
+    // way eased in and out (InOutQuad), so the arc comes to rest at both ends.
+    readonly property real dil_tri: art.grow < 0.5 ? art.grow * 2 : 2 - art.grow * 2
+    readonly property real dil_eased: art.dil_tri < 0.5 ? 2 * art.dil_tri * art.dil_tri
+                                      : 1 - 2 * (1 - art.dil_tri) * (1 - art.dil_tri)
+    readonly property real arcSweep: 10 + 280 * art.dil_eased
+
+    width: art.size
+    height: art.size
+
+    readonly property real fit: art.width > 0 && art.height > 0
+        ? Math.min(art.width, art.height) / art.size : 1
+
+    Shape {
+        x: (art.width - art.size) * 0.5
+        y: (art.height - art.size) * 0.5
+        width: art.size
+        height: art.size
+        scale: art.fit
+        visible: art.running && !art.wavy
+        rotation: art.spin
+        ShapePath {
+            strokeColor: art.color
+            strokeWidth: Theme.busyStroke
+            fillColor: "#00000000"
+            capStyle: ShapePath.RoundCap
+            startX: art.mid
+            startY: art.mid - art.ring
+            PathArc {
+                x: art.mid - art.ring
+                y: art.mid
+                radiusX: art.ring
+                radiusY: art.ring
+                useLargeArc: true
+                clockwise: true
+            }
+        }
+    }
+
+    Shape {
+        x: (art.width - art.size) * 0.5
+        y: (art.height - art.size) * 0.5
+        width: art.size
+        height: art.size
+        scale: art.fit
+        visible: art.running && art.wavy
+        rotation: art.spin
+        ShapePath {
+            strokeColor: art.color
+            strokeWidth: Theme.busyStroke
+            fillColor: "#00000000"
+            capStyle: ShapePath.RoundCap
+            joinStyle: ShapePath.RoundJoin
+            PathPolyline { path: art.dil_arc(art.mid, art.ring, art.arcSweep, art.grow) }
+        }
+    }
+
+    function dil_arc(mid: real, r: real, sweep: real, grow: real) -> list<point> reads() native {
+        const float waves = r > 0 ? 2.0f * 3.14159265f * (float)r / 15.0f : 0.0f;
+        return dil::expressive::wave_arc((float)mid, (float)mid, (float)r, (float)-sweep * 0.5f, (float)sweep,
+                                         (float)Theme::progressAmplitude() * 0.5f,
+                                         waves, (float)grow * 3.0f);
+    }
+}

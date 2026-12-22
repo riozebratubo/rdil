@@ -1,0 +1,12 @@
+// expect: `switch` is outside
+Case : Item {
+    Rectangle {
+        width: 40; height: 40
+        ShaderEffect {
+            u0: 0.5
+            fragment {
+void main() { switch (1) { default: break; } fColor = vec4(1.0); }
+            }
+        }
+    }
+}

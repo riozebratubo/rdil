@@ -1,0 +1,75 @@
+// v10 stage 1: Button under either style, driven by controls-test.cpp.
+//
+// 0 label, 1 Button, 2 MouseArea row, 3 Rectangle, 4 ScrollView holding a
+// Button, 5 checkable Button, 6 disabled Button, 7 Button with its own
+// background, 8 Button given a colour, 9 Button with its own label, 10 a
+// Rectangle on Theme.window, 11 an autoRepeat Button, 12 a Button whose
+// `down` is given.
+ControlsTest : VerticalLayout {
+    id: root
+    property int a: 0
+    property int b: 0
+    property int c: 0
+    property int d: 0
+    property int toggles: 0
+    property int dead: 0
+    property int repeats: 0
+    property bool held: false
+    spacing: 10
+    padding: 20
+
+    Text { text: "button {root.a}  area {root.b}  rect {root.c}"; color: "#ffffff"; font.pixelSize: 20 }
+    Button { text: "Button"; onClicked: { root.a += 1 } }
+    Item {
+        height: 60
+        MouseArea { width: 200; height: 60; onClicked: { root.b += 1 }
+            Rectangle { anchors.fill: parent; color: "#446688" } }
+    }
+    Rectangle { height: 40; width: 200; color: "#884444"; onClicked: { root.c += 1 } }
+    ScrollView {
+        height: 60
+        VerticalLayout {
+            Button { text: "In a ScrollView"; onClicked: { root.d += 1 } }
+            Rectangle { height: 400; color: "#222222" }
+        }
+    }
+    Button {
+        id: toggle
+        text: "Toggle"
+        checkable: true
+        onToggled: { root.toggles += 1 }
+    }
+    Button { text: "Dead"; enabled: false; onClicked: { root.dead += 1 } }
+    Button {
+        id: own
+        text: "Own"
+        background: Rectangle { color: own.down ? "#00ff00" : "#0000ff" }
+    }
+    Button { text: "Coloured"; background: "#ff0000"; textColor: "#00ffff" }
+    Button {
+        id: labelled
+        text: "Labelled"
+        contentItem: Text { text: "mine {labelled.text}"; color: "#ffff00" }
+    }
+    Rectangle { height: 20; color: Theme.window }
+    Button {
+        text: "Repeat"
+        autoRepeat: true
+        autoRepeatDelay: 300
+        autoRepeatInterval: 100
+        onClicked: { root.repeats += 1 }
+    }
+    Button { text: "Held"; down: root.held }
+
+    // A label of the screen's own that wants more room than the button's own
+    // would: the button has to grow to it rather than cut it off.
+    Button {
+        id: wide
+        text: "x"
+        contentItem: Text { text: "a much longer label 12345"; font.pixelSize: 20 }
+    }
+
+    function flipTheme() {
+        Theme.dark = !Theme.dark
+    }
+}

@@ -1,0 +1,15 @@
+// expect: ok
+// dilc bug found while writing docs/CREATING_AN_APP.md (2026-10-19):
+// a component property called `language`, in a component whose bindings call
+// dTr(), generates two `S_language` enumerators in the .cpp (the property's
+// slot and the active-language slot dTr() depends on), and the C++ compiler
+// fails with "redefinition of enumerator 'S_language'". dilc itself accepts it.
+//
+//     build\dilc\bin\dilc.exe tools\docs-guides\creating-an-app\dilc-bug-language\language_prop.dil -o <dir> --controls dil\controls --style material
+//     findstr S_language <dir>\language_prop.dil.cpp
+
+LanguageProp : Item {
+    property string language: ""
+
+    Text { text: dTr("Hello") }
+}

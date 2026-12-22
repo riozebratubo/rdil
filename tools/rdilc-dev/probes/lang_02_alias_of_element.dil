@@ -1,0 +1,12 @@
+// aim: an alias of an element or of its geometry
+Card : Rectangle {
+    property alias inner: box
+    width: 20
+    height: 20
+    Rectangle { id: box; width: 10; height: 10 }
+}
+Screen : VerticalLayout {
+    id: root
+    Card { id: c }
+    Text { text: "{c.inner.width}" }
+}

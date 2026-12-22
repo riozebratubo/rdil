@@ -1,0 +1,71 @@
+[package]
+name = "rdil-test-proof"
+description = "rdil-test's screen part, proved on generated screens (DIL's dil/test/proof): Screen, selectors, taps, signal spies"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+build = "build.rs"
+
+[lib]
+path = "lib.rs"
+
+[dependencies]
+rdil-ui = { path = "../../crates/rdil-ui" }
+rdil-render = { path = "../../crates/rdil-render" }
+
+# build.rs runs rdilc over the .dil files here (DECISIONS D15), with --hooks
+[build-dependencies]
+rdilc = { path = "../../rdilc" }
+
+[dev-dependencies]
+rdil-test = { path = "../../crates/rdil-test", features = ["screen"] }
+
+[features]
+# the picture checks (pictures.rs): a frame drawn through OpenGL
+grab = ["rdil-test/grab"]
+
+[lints]
+workspace = true
+
+[[test]]
+name = "harness_selftest"
+path = "harness_selftest.rs"
+harness = false
+
+[[test]]
+name = "content_to"
+path = "content_to_test.rs"
+harness = false
+
+[[test]]
+name = "held_toggle"
+path = "held_toggle_test.rs"
+harness = false
+
+[[test]]
+name = "g1_screen"
+path = "g1_screen.rs"
+harness = false
+
+[[test]]
+name = "counter_test"
+path = "counter_test.rs"
+harness = false
+
+[[test]]
+name = "steps_test"
+path = "steps_test.rs"
+harness = false
+
+[[test]]
+name = "helper_return_test"
+path = "helper_return_test.rs"
+harness = false
+
+[[test]]
+name = "pictures"
+path = "pictures.rs"
+harness = false
+required-features = ["grab"]

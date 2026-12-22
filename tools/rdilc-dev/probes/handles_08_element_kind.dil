@@ -1,0 +1,6 @@
+// aim: the element <kind>
+Screen : VerticalLayout {
+    id: root
+    AnimatedImage { width: 10; height: 10 }
+    BusyIndicator { }
+}

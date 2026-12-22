@@ -1,0 +1,22 @@
+// The test table: held pages, created pages, paths, lists.
+routes Nav
+import "pages.dil"
+
+route settings()                            -> SettingsPage  keep
+route book(bookId: int)                     -> BookPage      path "book/{bookId}"
+route article(slug: string, kind: string)   -> ArticlePage   path "article/{kind}/{slug}"
+route logs(ids: list<int>)                  -> LogsPage
+route tint(shade: color, strong: bool, weight: real) -> TintPage path "tint/{shade}/{strong}/{weight}"
+route heavy()                               -> HeavyPage
+// `reload`: a held page opened while it is up slides in again.
+route chapter(n: int)                       -> ChapterPage   reload
+
+// An enum in a segment, defaults and a struct in the query
+// part, and a popup over a page.
+route sorted(sort: Sort)                    -> SortedPage    path "sorted/{sort}"
+route search(q: string, page: int = 1, sort: Sort = Sort.ByTitle, f: Filter = {}) -> SearchPage path "search/{q}?page={page}&sort={sort}&f={f}"
+route confirm(bookId: int)                  -> ConfirmDialog popup over book path "book/{bookId}/confirm"
+
+// dilc review 2026-10-19 RN-20: a path that is one string hole; a bare
+// "myapp://" must not open it with "".
+route anything(slug: string)                -> ArticlePage   path "{slug}"

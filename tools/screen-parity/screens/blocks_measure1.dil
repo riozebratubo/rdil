@@ -1,0 +1,23 @@
+// A size measured in a repeated block: a component's implicit width, read by its copy.
+Chip : VerticalLayout {
+    property string word: "w"
+    Text { text: word }
+}
+
+Screen : VerticalLayout {
+    id: root
+    property int n: 1
+    spacing: 2
+    for i in 0..3 {
+        VerticalLayout {
+            Chip { id: c; word: "w{root.n * (i + 1) * 111}" }
+            Text { text: "{c.implicitWidth.toFixed(0)}" }
+        }
+    }
+    Rectangle {
+        width: 30
+        height: 10
+        color: "#7a5af0"
+        onClicked: { root.n = root.n * 7 % 1000 }
+    }
+}

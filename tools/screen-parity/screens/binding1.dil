@@ -1,0 +1,37 @@
+// The Binding element: over an element's property (plain and animated) and over the
+// component's own, given back when `when` stops holding.
+Screen : VerticalLayout {
+    id: root
+    property bool  alarm: false
+    property bool  hold:  false
+    property int   taps:  0
+    property real  level: 0.25
+    property string label: "idle"
+
+    Rectangle {
+        id: cell
+        height: 20
+        color: root.taps > 2 ? "#30d0a0" : "#2a2a34"
+        animate color { duration: 300ms }
+        onClicked: { root.alarm = !root.alarm; root.taps += 1 }
+    }
+    Binding { on: cell.color; value: "#c0392b"; when: root.alarm }
+
+    Rectangle {
+        id: bar
+        height: 12
+        width: 80
+        opacity: 0.4 + root.taps * 0.05
+        color: "#7a5af0"
+        onClicked: { root.hold = !root.hold }
+    }
+    Binding { on: bar.opacity; value: 1; when: root.hold }
+
+    Binding { on: root.level; value: 0.9; when: root.hold }
+    Binding { on: root.label; value: "held {root.taps}"; when: root.alarm }
+
+    Text {
+        text: "{root.label} {root.taps} {Math.round(root.level * 100)} {Math.round(bar.width)}"
+        onClicked: { root.level = root.level + 0.1; root.label = "tapped" }
+    }
+}

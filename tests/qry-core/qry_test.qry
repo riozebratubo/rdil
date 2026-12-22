@@ -1,0 +1,233 @@
+// qry_test.qry -- a worked example.
+//
+// Compiled with --with qry_fk.qry, so two Databases are visible here and every
+// query says which (its group's `database:`, or its own).
+
+// (DIL's file opens with a C++ native block, #include <string>: a Rust app needs none.)
+
+enum Order  { ASC, DESC }
+enum Status { Draft, Open = 1, Closed = 2 }
+// The ends of int64: the least has no C++ literal of its own, and was written
+// `Least = -9223372036854775808`, which clang refuses as narrowing (dilc review
+// 2026-11-04h).
+enum Extremes { Least = -9223372036854775808, Most = 9223372036854775807 }
+
+Database {
+    id: library
+    connection: app        // the default: run(db) takes the app's connection
+    // This Database shares its file with other programs' counters, so it keeps
+    // its version in a table of its own.
+    versions: table "dil_schema"
+    // What the app registers on its own connection (the unit test does).
+    function fold(1)
+    collation reverse
+
+    Migration {
+        version: 1
+        sql: "CREATE TABLE posts(
+                  id      INTEGER PRIMARY KEY,
+                  text    TEXT NOT NULL,
+                  user_id INTEGER,
+                  status  INTEGER NOT NULL DEFAULT 0,
+                  state   TEXT NOT NULL DEFAULT 'Draft',
+                  label   TEXT UNIQUE
+              )"
+    }
+    Migration { version: 2; sql: "CREATE INDEX posts_user ON posts(user_id)" }
+
+    // A table the app did not create, described: run-time check_schema() is
+    // its guard.
+    table users {
+        column int    id   key
+        column string name
+        column string bio  null
+    }
+
+    // ...and one with a source it is compared with at build time.
+    table legacy_log {
+        source: "schema/legacy.sql"
+        column int    id   key
+        column string line
+        column int    n    null
+    }
+}
+
+// What queries share: a property and the rule on it.
+ByUser {
+    property int userId
+    require userId >= 1 "userId must be positive"
+}
+
+PostsRepository {
+    database: library
+    table:    "posts"
+
+    CountPosts {
+        query: "SELECT count(*) FROM {{table}}"
+        returns: scalar int
+    }
+
+    // Int arithmetic wraps, as a .dil's ints do: on int64_t the plain `+`
+    // past its range is undefined, and an optimizer may take `big + 1 < big`
+    // for false (dilc review 2026-11-04h).
+    WrapCheck {
+        property int big
+        require big + 1 < big and big * 2 == -2 and -(big + 1) == big + 1 "int arithmetic did not wrap"
+        query: "SELECT {big}"
+        returns: scalar int
+    }
+
+    PostsOfUser {
+        use ByUser
+        query: "SELECT count(*) FROM {{table}} WHERE user_id = {userId}"
+        returns: scalar int
+    }
+
+    // Assembled conditionally: 2 x 2 x 2 texts, all checked at build time.
+    FirstPost {
+        property int    userId: null
+        property string search: ""
+        property string pattern: ""
+        property Order  order: Order.ASC
+        query: "SELECT id FROM {{table}} WHERE 1
+                {{ userId != null ? 'AND user_id = {userId}' : '' }}
+                {{ search != ''   ? 'AND text LIKE {pattern}' : '' }}
+                ORDER BY id {{order}} LIMIT 1"
+        returns: scalar int
+    }
+
+    InsertPost {
+        property string text
+        property int    userId
+        require text != ""      "a post needs text"
+        require userId >= 1 and userId <= 1000000 "userId is out of range"
+        require not (text == "forbidden") "that text is not allowed"
+        query: "INSERT INTO {{table}} (text, user_id) VALUES ({text}, {userId}) RETURNING id"
+        returns: scalar int
+    }
+
+    // An enum bound by its column: an integer column here...
+    SetStatus {
+        property int    postId
+        property Status status
+        query: "UPDATE {{table}} SET status = {status} WHERE id = {postId}"
+    }
+
+    // ...and a text column here.
+    SetState {
+        property int    postId
+        property Status status
+        query: "UPDATE {{table}} SET state = {status} WHERE id = {postId}"
+    }
+
+    CountWithStatus {
+        property Status status
+        query: "SELECT count(*) FROM {{table}} WHERE status = {status}"
+        returns: scalar int
+    }
+
+    // Where the column cannot be seen, the query says how.
+    CountWithStatusCast {
+        property Status status
+        query: "SELECT count(*) FROM {{table}} WHERE status = abs({status:int})"
+        returns: scalar int
+    }
+
+    // The same property, twice, meeting an integer column and a text one by
+    // position in the VALUES list.
+    AddWithStatus {
+        property string text
+        property int    userId
+        property Status status
+        query: "INSERT INTO {{table}} (text, user_id, status, state) VALUES ({text}, {userId}, {status}, {status})
+                RETURNING id"
+        returns: scalar int
+    }
+
+    // Through aliases and a join: `p.status` is an integer column and `p.state`
+    // a text one, whichever table the name is looked for in.
+    CountJoined {
+        property Status status
+        property Status state
+        property string name
+        query: "SELECT count(*) FROM {{table}} p JOIN users u ON u.id = p.user_id
+                WHERE p.status = {status} AND p.state = {state} AND u.name = {name}"
+        returns: scalar int
+    }
+
+    PostsByIds {
+        property list<int> ids
+        query: "SELECT count(*) FROM {{table}} WHERE id IN ({ids})"
+        returns: scalar int
+    }
+
+    PostsByLabels {
+        property list<string> labels
+        query: "SELECT count(*) FROM {{table}} WHERE label IN ({labels})"
+        returns: scalar int
+    }
+
+    SetLabel {
+        property int    postId
+        property string label: null
+        query: "UPDATE {{table}} SET label = {label} WHERE id = {postId}"
+    }
+
+    DeletePosts {
+        property int userId
+        property int count: 100
+        require userId >= 1 "userId must be positive"
+        query: "DELETE FROM {{table}} WHERE id IN (SELECT id FROM {{table}} WHERE user_id = {userId} LIMIT {count})"
+    }
+
+    // A function the app registers.
+    Folded {
+        property int postId
+        query: "SELECT fold(text) FROM {{table}} WHERE id = {postId}"
+        returns: scalar string
+    }
+
+    // A collation the app registers.
+    LastLabel {
+        query: "SELECT label FROM {{table}} WHERE label IS NOT NULL ORDER BY label COLLATE reverse LIMIT 1"
+        returns: scalar string
+    }
+
+    // A hole nobody can list: the app writes the clause. Said out loud.
+    Free {
+        property string clause
+        query: "SELECT count(*) FROM {{table}} WHERE {{clause}}"
+        returns: scalar int
+        unchecked
+    }
+
+    // Arithmetic and `.length` in a hole's condition.
+    Limited {
+        property list<int> ids
+        property int       cap: 3
+        query: "SELECT count(*) FROM {{table}} WHERE id IN ({ids})
+                {{ ids.length > cap * 2 - 1 ? 'AND id > 0' : 'AND id > -1' }}"
+        returns: scalar int
+    }
+
+    Averaged {
+        property real ratio: 0.5
+        property bool flag:  true
+        query: "SELECT {ratio} * 2, {flag}"
+        returns: scalar real
+    }
+}
+
+// Outside any group: the id is inferred whole, `URLCache` -> `urlCache`.
+URLCache {
+    database: library
+    query: "SELECT count(*) FROM posts WHERE label IS NOT NULL"
+    returns: scalar int
+}
+
+Ping {
+    id: ping
+    database: library
+    query: "SELECT 1"
+    returns: scalar int
+}

@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Pulse's manifest: the Bluetooth permissions, by Android version, which
+  is the part an app using dil::bt copies.
+
+  Android 12 (API 31) and later ask at runtime for BLUETOOTH_SCAN and
+  BLUETOOTH_CONNECT (dil::bt::request_access() does) and nothing else.
+  "neverForLocation" promises the scan is not used to find where the phone is,
+  which is what spares the app the location permission there; the price is that
+  Android filters some beacon adverts out of what a scan hears.
+
+  Android 11 and earlier know neither of those. There BLUETOOTH and
+  BLUETOOTH_ADMIN are granted at install, and a scan needs
+  ACCESS_FINE_LOCATION at runtime (and location switched on). maxSdkVersion
+  keeps the old ones from being asked for where they mean nothing.
+
+  android.app.lib_name must stay "main": that is the library dil_android_app()
+  builds, and NativeActivity loads it by that name.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.example.dil.btguide">
+
+    <!-- GLES 3.0 is what DIL's renderer (dil/render/dil_gl.cpp) draws with. -->
+    <uses-feature android:glEsVersion="0x00030000" android:required="true" />
+
+    <!-- Optional, so the store does not hide the app from a phone without one:
+         dil::bt::power() says Unsupported there. -->
+    <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
+    <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
+
+    <!-- Android 12 and later. -->
+    <uses-permission android:name="android.permission.BLUETOOTH_SCAN"
+        android:usesPermissionFlags="neverForLocation" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+
+    <!-- Android 11 and earlier. -->
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" android:maxSdkVersion="30" />
+
+    <!-- hasCode=false: dil::bt's Java is loaded from memory, not from the APK. -->
+    <application
+        android:label="Pulse"
+        android:hasCode="false"
+        android:extractNativeLibs="true"
+        android:allowBackup="false">
+
+        <activity
+            android:name="android.app.NativeActivity"
+            android:exported="true"
+            android:theme="@android:style/Theme.NoTitleBar.Fullscreen"
+            android:configChanges="orientation|keyboardHidden|screenSize|screenLayout|density|uiMode|fontScale">
+
+            <meta-data android:name="android.app.lib_name" android:value="main" />
+
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

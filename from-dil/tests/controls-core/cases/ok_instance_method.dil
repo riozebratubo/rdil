@@ -1,0 +1,16 @@
+// expect: ok
+// A handler calling a function of a component held here.
+Counter : Rectangle {
+    property int count: 0
+    height: 10
+    function bump(by: int) -> int {
+        count += by
+        return count
+    }
+}
+Screen : VerticalLayout {
+    id: root
+    Counter { id: c }
+    Rectangle { height: 10; onClicked: { c.bump(2) } }
+    Text { text: "{c.count}" }
+}

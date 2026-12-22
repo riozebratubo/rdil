@@ -1,0 +1,6 @@
+// expect: refers to a gradient or pattern
+// An icon is shapes and flat colours: a gradient fill is refused at build time,
+// with the file, the line and what to do instead.
+Screen : VerticalLayout {
+    Image { source: "svgs/gradient.svg" }
+}

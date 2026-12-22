@@ -1,0 +1,177 @@
+// ColorPicker and ColorPickerPalette (2026-11-18), driven by
+// color_picker_probe_dtest.cpp. Everything is placed by x/y so the test can
+// tap at known dp.
+
+ColorPickerProbe : Item {
+    id: root
+    width: 900
+    height: 700
+
+    // An inline picker, 300 wide, its square 200 tall at the top left.
+    ColorPicker {
+        id: picker
+        x: 0
+        y: 0
+        width: 300
+        selectedColor: root.outside
+        onEdited: { root.pickerEdits = root.pickerEdits + 1 }
+    }
+    property color outside: "#ff0000"
+    property int pickerEdits: 0
+    readonly property color picked: picker.selectedColor
+    readonly property real pHue: picker.hue
+    readonly property real pSat: picker.saturation
+    readonly property real pLight: picker.lightness
+    readonly property real pickerH: picker.height
+
+    // Preset "good", 5 columns, at (400, 20): swatch i at 400 + (i % 5) * 40, 20 + (i / 5) * 40.
+    ColorPickerPalette {
+        inlineMode: true
+        id: good
+        x: 400
+        y: 20
+        columns: 5
+        onEdited: { root.goodEdits = root.goodEdits + 1 }
+    }
+    property int goodEdits: 0
+    readonly property color goodSel: good.selectedColor
+    readonly property int goodIndex: good.currentIndex
+    readonly property int goodCount: good.count
+    readonly property real goodW: good.width
+    readonly property real goodH: good.height
+
+    // The app's own colours, squares, wrapping at 200 wide (5 a row), at (400, 220).
+    ColorPickerPalette {
+        inlineMode: true
+        id: own
+        x: 400
+        y: 220
+        width: 200
+        colors: ["#000000", "#c62828", "#2e7d32", "#1565c0", "#ffffff", "#808080", "#ffeb3b"]
+        shape: "square"
+        selectedColor: "#2e7d32"
+    }
+    readonly property int ownIndex: own.currentIndex
+    readonly property int ownPerRow: own.perRow
+    readonly property real ownH: own.height
+    readonly property string ownName: own.names[1]
+
+    // Unsized, no columns: one row. Unknown preset: "good".
+    ColorPickerPalette { id: simple; inlineMode: true; x: 400; y: 320; preset: "simple" }
+    ColorPickerPalette { id: odd; inlineMode: true; x: 400; y: 360; preset: "nonsense"; swatchSize: 20; spacing: 4 }
+    ColorPickerPalette { id: light; inlineMode: true; preset: "lightgood"; x: 0; y: 600 }
+    ColorPickerPalette { id: pastel; inlineMode: true; preset: "pastelgood"; x: 0; y: 640 }
+    readonly property int simpleCount: simple.count
+    readonly property real simpleW: simple.width
+    readonly property real simpleH: simple.height
+    readonly property int oddCount: odd.count
+    readonly property real oddW: odd.width
+    readonly property int lightCount: light.count
+    readonly property int pastelCount: pastel.count
+    readonly property color pastelFirst: pastel.shown[0]
+
+    // The custom swatch, after 12 simple colours, 4 a row, at (400, 420).
+    ColorPickerPalette {
+        inlineMode: true
+        id: cust
+        x: 400
+        y: 420
+        preset: "simple"
+        columns: 4
+        allowCustom: true
+        selectedColor: "#123456"
+    }
+    readonly property int custCells: cust.cells
+    readonly property int custIndex: cust.currentIndex
+    readonly property real custH: cust.height
+
+    // The ColorDialog, now built on ColorPicker: a binding outside it follows the pick.
+    ColorDialog { id: dlg; selectedColor: "#0000ff"; onAccepted: { root.dlgAccepted = true } }
+    readonly property color dlgSel: dlg.selectedColor
+    readonly property bool dlgOpen: dlg.opened
+    property bool dlgAccepted: false
+
+    function openDlg() {
+        dlg.open()
+    }
+    function acceptDlg() {
+        dlg.accept()
+    }
+    function setOutside() {
+        root.outside = "#00ff00"
+    }
+    function focusGood() {
+        good.forceActiveFocus()
+    }
+    function writeGood() {
+        good.selectedColor = "#356DDC"
+    }
+    function custAccept() {
+        cust.customColor = "#123456"
+    }
+
+    // allowCustom turned on and openCustom() in one handler: the dialog is
+    // made after the request and still opens (review 2026-11-20c).
+    ColorPickerPalette { id: late; inlineMode: true; x: 0; y: 700; preset: "simple"; allowCustom: false }
+    function lateOpen() {
+        late.allowCustom = true
+        late.openCustom()
+    }
+
+    // The app's colours around a preset: transparent and white before "simple",
+    // #123456 after, then the "+"; 5 a row at (650, 20). Nothing ticked until
+    // picked (hasSelection false), though transparent is selectedColor.
+    ColorPickerPalette {
+        inlineMode: true
+        id: lead
+        x: 650
+        y: 20
+        preset: "simple"
+        columns: 5
+        leadingColors: ["transparent", "#ffffff"]
+        trailingColors: ["#123456"]
+        allowCustom: true
+        hasSelection: root.leadSet
+        hasCustomColor: root.leadCustomOn
+        onEdited: { root.leadEdits = root.leadEdits + 1 }
+    }
+    property bool leadSet: false
+    property bool leadCustomOn: false
+    property int leadEdits: 0
+    readonly property int leadCount: lead.count
+    readonly property int leadCells: lead.cells
+    readonly property int leadIndex: lead.currentIndex
+    readonly property color leadSel: lead.selectedColor
+    readonly property bool leadHas: lead.hasSelection
+    readonly property bool leadCustom: lead.hasCustom
+    readonly property color leadFirst: lead.shown[0]
+    readonly property color leadLast: lead.shown[14]
+    readonly property string leadName0: lead.names[0]
+    readonly property string leadName1: lead.names[1]
+    readonly property string leadName2: lead.names[2]
+    readonly property string leadName14: lead.names[14]
+    function leadTransparentCustom() {
+        root.leadCustomOn = true
+    }
+
+    // The default, a menu: a button at (650, 300), "Auto" until something is
+    // picked; "simple" in its menu, 5 a row, under the button (y 336 + 12 padding).
+    ColorPickerPalette {
+        id: menuPal
+        x: 650
+        y: 300
+        preset: "simple"
+        hasSelection: false
+        placeholderText: "Auto"
+        onEdited: { root.menuEdits = root.menuEdits + 1 }
+    }
+    property int menuEdits: 0
+    readonly property bool menuOpen: menuPal.opened
+    readonly property int menuIndex: menuPal.currentIndex
+    readonly property color menuSel: menuPal.selectedColor
+    readonly property int menuPerRow: menuPal.perRow
+    readonly property real menuH: menuPal.height
+    function focusMenu() {
+        menuPal.forceActiveFocus()
+    }
+}

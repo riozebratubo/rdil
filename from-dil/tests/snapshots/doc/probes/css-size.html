@@ -1,0 +1,33 @@
+<html><head><style>
+div.u span{font-size:20px}
+.a{font-size:20px}.b{font-size:20pt}.c{font-size:2em}.d{font-size:200%}.e{font-size:4ex}.f{font-size:0.5in}.g{font-size:1cm}.h{font-size:8mm}.i{font-size:2pc}.j{font-size:2rem}.k{font-size:20}
+.k1{font-size:xx-small}.k2{font-size:x-small}.k3{font-size:small}.k4{font-size:medium}.k5{font-size:large}.k6{font-size:x-large}.k7{font-size:xx-large}.k8{font-size:smaller}.k9{font-size:larger}
+.m1{margin-left:2em}.m2{margin-left:4ex}.m3{margin-left:10%}.m4{margin-left:30pt}.m5{margin-left:0.5in}.m6{margin-left:40}.m7{margin:2em 0}
+.p1{padding-left:40px}.p2{padding-top:20px;padding-bottom:30px}
+.w{width:200px;background:#ddd}.wp{width:50%;background:#dde}.mw{max-width:100px;background:#ded}.h1{height:80px;background:#edd}
+</style></head><body>
+<p><span class="a">20px</span> <span class="b">20pt</span> <span class="c">2em</span> <span class="d">200%</span></p>
+<p><span class="e">4ex</span> <span class="f">half in</span> <span class="g">1cm</span> <span class="h">8mm</span> <span class="i">2pc</span> <span class="j">2rem</span> <span class="k">bare20</span></p>
+<p><span class="k1">xxs</span> <span class="k2">xs</span> <span class="k3">s</span> <span class="k4">m</span> <span class="k5">l</span> <span class="k6">xl</span> <span class="k7">xxl</span> <span class="k8">smaller</span> <span class="k9">larger</span></p>
+<p class="c">2em paragraph <span class="c">nested 2em</span> <span class="d">nested 200%</span> <small>small in big</small></p>
+<div class="d">200% div<p>p in it <span class="d">again</span></p></div>
+<h1 class="c">h1 with 2em</h1>
+<div class="u"><span>descendant 20px</span></div>
+<p class="m1">margin two em with words enough to show where the right edge of this paragraph falls on the page.</p>
+<p class="m2">margin four ex with words enough to show where the right edge of this paragraph falls on the page.</p>
+<p class="m3">margin ten percent with words enough to show where the right edge of this paragraph falls on the page.</p>
+<p class="m4">margin thirty point</p><p class="m5">margin half inch</p><p class="m6">margin bare forty</p><p class="m7">margin em vertical</p>
+<p class="m7" style="font-size:24px">margin em vertical at 24px</p>
+<p class="p1">padding left with words enough to show where the right edge of this paragraph falls on the page.</p>
+<p class="p2">padding top and bottom</p><p>after padding</p>
+<p class="w">width two hundred with words enough to wrap within it if a width is honoured at all.</p>
+<div class="wp">width fifty percent with words enough to wrap within it if honoured at all.</div>
+<p class="mw">max width with words enough to wrap within it if honoured at all.</p>
+<p class="h1">fixed height</p><p>after height</p>
+<p style="margin-bottom:40px">margin bottom forty</p><p style="margin-top:20px">margin top twenty (collapsing?)</p>
+<div style="margin:30px 0"><div style="margin:50px 0"><p style="margin:10px 0">nested margins</p></div></div><p>after nested</p>
+<p style="margin-top:-10px">negative top margin</p>
+<p style="margin:0">zero margin a</p><p style="margin:0">zero margin b</p>
+<p style="margin-left:300px">margin that leaves very little room for the words here</p>
+<p style="margin-left:-60px">negative margin past the page edge with words that reach the right edge of it too.</p>
+</body></html>

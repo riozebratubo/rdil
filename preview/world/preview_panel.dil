@@ -1,0 +1,621 @@
+// rdil-preview's own side panel (DIL's dil/preview/panel.dil): a rdil screen compiled
+// into the reload DLL beside the previewed screens (D68: the whole world is in the DLL), so
+// a failed build keeps the last good DLL, and this panel with it, running. It reaches the
+// preview's state through src/bridge.rs, as DIL's reaches dil_preview.cpp through
+// panel_bridge.h: the native bodies below are Rust.
+//
+// Two components: PreviewPanel (this file's main one) and BuildError (drawn over the
+// device instead, when the last hot reload failed to compile).
+//
+// Scalar fields are plain properties the world sets every frame; every list is `bind` to a
+// bridge function answering a model the bridge keeps up to date. The layout editor's
+// section stays empty until rdil has DYNAMIC (R14f), and the requests and network ones
+// until it has net and .req (R14a): their bridge calls answer nothing and do nothing, as
+// DIL's do in a preview without those modules.
+
+struct PanelRow { name: string; value: string; editable: bool; }
+struct LogRow { text: string; }
+struct SlotRow { name: string; level: int; dirty: bool; }
+// One row per node of the previewed screen's accessibility tree
+// (dil::a11y::tree() -- what TalkBack would be told on a device), indented by
+// `depth` to show the tree shape the same way the elements panel would.
+struct AccessRow { depth: int; role: string; name: string; description: string; state: string; }
+// One request the app's .req files declare (panel_bridge.h's request_rows()),
+// and one field of the picked one: `info` is where it goes and its type,
+// `hint` the declaration's default.
+struct ReqRow { id: string; picked: bool; }
+struct ReqFieldRow { name: string; info: string; hint: string; value: string; }
+// The layout editor (--edit-layout): a node of the outline, a
+// property of the selected node, a kind in the palette, a key of the store.
+struct EdNodeRow { depth: int; label: string; selected: bool; }
+struct EdPropRow { name: string; kind: string; value: string; hint: string; set: bool; }
+struct EdKindRow { name: string; container: bool; armed: bool; }
+struct EdDataRow { key: string; value: string; }
+
+PreviewPanel : VerticalLayout {
+    id: root
+    width: 100%
+    height: 100%
+    color: "#1c1c1f"
+
+    property string componentName:   ""
+    property string componentSource: ""
+    property string presetName:      ""
+    property real   zoomValue:       1
+    property string deviceReadout:   ""
+    property string dpReadout:       ""
+    property string scaleReadout:    ""
+    property string framesReadout:   ""
+    property string fontReadout:     ""
+    property bool   fontFallback:    false
+    property bool   landscapeOn:     false
+    property bool   watchingOn:      true
+    property bool   buildFailedOn:   false
+    property string reloadNote:      ""
+    property int    watchCount:      0
+    property real   fps:             0
+    property bool   inspectOn:       true
+    property bool   followCursorOn:  true
+    property string pickedInfo:      ""
+    property int    propCount:       0
+    property int    globalCount:     0
+    property int    logCount:        0
+    property int    errorCount:      0
+    property int    slotCount:       0
+
+    property model<PanelRow> properties   bind "crate::bridge::properties(cx)"
+    property model<PanelRow> globals      bind "crate::bridge::globals(cx)"
+    property model<PanelRow> pickedFields bind "crate::bridge::picked_fields(cx)"
+    property model<LogRow>   log          bind "crate::bridge::log_rows(cx)"
+    property model<LogRow>   errors       bind "crate::bridge::error_rows(cx)"
+    property model<SlotRow>  slots        bind "crate::bridge::slot_rows(cx)"
+    property model<AccessRow> accessTree  bind "crate::bridge::access_rows(cx)"
+    property int              accessCount: 0
+
+    property string netReadout:   ""
+    property bool   netSimulated: false
+
+    property model<ReqRow>      requests  bind "crate::bridge::request_rows(cx)"
+    property model<ReqFieldRow> reqFields bind "crate::bridge::request_field_rows(cx)"
+    property model<LogRow>      reqLog    bind "crate::bridge::request_log_rows(cx)"
+    property int    reqCount:    0
+    property string reqLine:     ""
+    property bool   reqBusy:     false
+    property string reqResult:   ""
+    property string reqHeaders:  ""
+    property string reqBody:     ""
+    property int    reqLogCount: 0
+    property bool   reqShowHeaders: false
+
+    property bool   editorOn:       false
+    property string editorFile:     ""
+    property bool   editorDirty:    false
+    property string editorStatus:   ""
+    property string editorSelected: ""
+    property string editorNodeId:   ""
+    property bool   editorInteract: false
+    property string editorKeyPath:  ""
+    property int    editorNodeCount: 0
+    property int    editorErrorCount: 0
+    property int    editorActionCount: 0
+    property bool   editorCanUndo:  false
+    property bool   editorCanRedo:  false
+    property string editorNewKey:   ""
+    property model<EdNodeRow> editorNodes   bind "crate::bridge::editor_nodes(cx)"
+    property model<EdPropRow> editorProps   bind "crate::bridge::editor_props(cx)"
+    property model<EdKindRow> editorKinds   bind "crate::bridge::editor_kinds(cx)"
+    property model<EdDataRow> editorData    bind "crate::bridge::editor_data(cx)"
+    property model<LogRow>    editorErrors  bind "crate::bridge::editor_errors(cx)"
+    property model<LogRow>    editorActions bind "crate::bridge::editor_actions(cx)"
+
+    // A row's own onAccepted reads its TextField's `text` directly, which only
+    // resolves inside a plain (non-native) handler -- these wrap the native
+    // call so a repeated row's handler can stay plain. See panel_bridge.h.
+    function setProperty(n: string, v: string)    native { crate::bridge::set_property(n, v); }
+    function setGlobal(n: string, v: string)      native { crate::bridge::set_global(n, v); }
+    function setPickedField(n: string, v: string) native { crate::bridge::set_picked_field(n, v); }
+    function setRequestField(n: string, v: string) native { crate::bridge::set_request_field(n, v); }
+    function pickRequest(i: int) native { crate::bridge::pick_request(i); }
+    function edSelect(i: int) native { crate::bridge::editor_select(i); }
+    function edSetProp(n: string, v: string) native { crate::bridge::editor_set_prop(n, v); }
+    function edSetId(v: string) native { crate::bridge::editor_set_id(v); }
+    function edArm(k: string) native { crate::bridge::editor_arm(k); }
+    function edAdd(k: string) native { crate::bridge::editor_add(k); }
+    function edSetData(k: string, v: string) native { crate::bridge::editor_set_data(k, v); }
+    function edSetKeyPath(v: string) native { crate::bridge::editor_set_key_path(v); }
+
+    ScrollView {
+        id: panelScroll
+        stretch: 1
+        VerticalLayout {
+            padding: 12
+            spacing: 4
+
+            // The layout editor, under --edit-layout: the document's outline,
+            // the selected node's properties, a palette, the store's test data,
+            // the actions it ran and what is wrong with it. The canvas is the
+            // device: click selects, the handle resizes, a drag moves a node
+            // into another container, and a palette kind dragged there drops in.
+            VerticalLayout {
+                visible: root.editorOn
+                spacing: 4
+                Label { text: "layout editor"; color: "#9a9aa5"; fontSize: 12 }
+                Label {
+                    text: root.editorDirty ? "{root.editorFile} (modified)" : root.editorFile
+                    color: "#ffffff"
+                    fontSize: 13
+                    wrapMode: "WrapAnywhere"
+                    width: fill
+                }
+                Flow {
+                    width: fill
+                    spacing: 4
+                    Button { text: "undo"; enabled: root.editorCanUndo; onClicked: native { crate::bridge::editor_undo(); } }
+                    Button { text: "redo"; enabled: root.editorCanRedo; onClicked: native { crate::bridge::editor_redo(); } }
+                    Button { text: "save"; highlighted: root.editorDirty; onClicked: native { crate::bridge::editor_save(); } }
+                    Button {
+                        text: root.editorInteract ? "editing off: taps reach it" : "try it"
+                        highlighted: root.editorInteract
+                        onClicked: native { crate::bridge::editor_toggle_interact(); }
+                    }
+                }
+                Label { text: root.editorStatus; color: "#9adfff"; fontSize: 11; wrapMode: "WrapAnywhere"; width: fill; visible: root.editorStatus != "" }
+
+                Label { text: "outline ({root.editorNodeCount})"; color: "#9a9aa5"; fontSize: 12 }
+                for n[i] in root.editorNodes {
+                    Item {
+                        width: fill
+                        height: 22
+                        Rectangle {
+                            anchors.fill: parent
+                            color: n.selected ? "#2c4a6e" : "#00000000"
+                            radius: 3
+                        }
+                        Label {
+                            x: 4 + n.depth * 14
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: n.label
+                            color: n.selected ? "#ffffff" : "#d0d0d5"
+                            fontSize: 11
+                        }
+                        MouseArea {
+                            anchors.fill: parent
+                            onClicked: { root.edSelect(i) }
+                        }
+                    }
+                }
+                Flow {
+                    width: fill
+                    spacing: 4
+                    Button { text: "delete"; onClicked: native { crate::bridge::editor_delete(); } }
+                    Button { text: "up"; onClicked: native { crate::bridge::editor_up(); } }
+                    Button { text: "down"; onClicked: native { crate::bridge::editor_down(); } }
+                    Button { text: "into prev"; onClicked: native { crate::bridge::editor_indent(); } }
+                    Button { text: "out"; onClicked: native { crate::bridge::editor_outdent(); } }
+                }
+
+                Label { text: root.editorSelected; color: "#ffffff"; fontSize: 12; wrapMode: "WrapAnywhere"; width: fill }
+                RowLayout {
+                    spacing: 6
+                    Label { text: "id"; color: "#d0d0d5"; fontSize: 11; Layout.preferredWidth: 120 }
+                    TextField {
+                        Layout.fillWidth: true
+                        fontSize: 11
+                        text: root.editorNodeId
+                        placeholderText: "none"
+                        onAccepted: { root.edSetId(text) }
+                    }
+                }
+                for pr[j] in root.editorProps {
+                    RowLayout {
+                        spacing: 6
+                        VerticalLayout {
+                            Layout.preferredWidth: 120
+                            Label { text: pr.name; color: pr.set ? "#ffffff" : "#8e8e99"; fontSize: 11 }
+                            Label { text: pr.kind; color: "#6f6f7a"; fontSize: 10 }
+                        }
+                        TextField {
+                            Layout.fillWidth: true
+                            fontSize: 11
+                            text: pr.value
+                            placeholderText: pr.hint
+                            onAccepted: { root.edSetProp(pr.name, text) }
+                        }
+                    }
+                }
+
+                Label { text: "palette: click adds to the selection, or drag one onto the canvas"; color: "#9a9aa5"; fontSize: 11; wrapMode: "Wrap"; width: fill }
+                Flow {
+                    width: fill
+                    spacing: 4
+                    for k[m] in root.editorKinds {
+                        Button {
+                            text: k.name
+                            highlighted: k.armed
+                            onPressedChanged: { if (pressed) { root.edArm(k.name) } }
+                            onClicked: { root.edAdd(k.name) }
+                        }
+                    }
+                }
+
+                Label { text: "store data (what @keys read)"; color: "#9a9aa5"; fontSize: 12 }
+                for d[q] in root.editorData {
+                    RowLayout {
+                        spacing: 6
+                        Label { text: d.key; color: "#d0d0d5"; fontSize: 11; Layout.preferredWidth: 120 }
+                        TextField {
+                            Layout.fillWidth: true
+                            fontSize: 11
+                            text: d.value
+                            onAccepted: { root.edSetData(d.key, text) }
+                        }
+                    }
+                }
+                RowLayout {
+                    spacing: 6
+                    TextField {
+                        Layout.fillWidth: true
+                        fontSize: 11
+                        placeholderText: "new key"
+                        onTextEdited: { root.editorNewKey = text }
+                    }
+                    Button { text: "add key"; onClicked: { root.edSetData(root.editorNewKey, "\"\"") } }
+                }
+
+                Label { text: "actions ({root.editorActionCount})"; color: "#9a9aa5"; fontSize: 12 }
+                for a[r] in root.editorActions {
+                    Label { text: a.text; color: "#c8c8d0"; fontSize: 10; wrapMode: "WrapAnywhere"; width: fill }
+                }
+
+                Label { text: "problems ({root.editorErrorCount})"; color: "#9a9aa5"; fontSize: 12 }
+                for e[t] in root.editorErrors {
+                    Label { text: e.text; color: "#ff9d8a"; fontSize: 10; wrapMode: "WrapAnywhere"; width: fill }
+                }
+
+                RowLayout {
+                    spacing: 6
+                    TextField {
+                        Layout.fillWidth: true
+                        fontSize: 11
+                        text: root.editorKeyPath
+                        placeholderText: "Ed25519 private key (.pem)"
+                        onAccepted: { root.edSetKeyPath(text) }
+                    }
+                    Button { text: "sign"; onClicked: native { crate::bridge::editor_sign(); } }
+                }
+                Item { width: 1; height: 10 }
+            }
+
+            Label { text: "component"; color: "#9a9aa5"; fontSize: 12 }
+            Row {
+                spacing: 6
+                Button { text: "<"; onClicked: native { crate::bridge::prev_component(); } }
+                Button { text: ">"; onClicked: native { crate::bridge::next_component(); } }
+            }
+            Label { text: root.componentName; color: "#ffffff"; fontSize: 16 }
+            Label { text: root.componentSource; color: "#6f6f7a"; fontSize: 11; wrapMode: "WrapAnywhere" }
+
+            Item { width: 1; height: 10 }
+
+            Label { text: "device"; color: "#9a9aa5"; fontSize: 12 }
+            Row {
+                spacing: 6
+                Button { text: "<"; onClicked: native { crate::bridge::prev_preset(); } }
+                Button { text: ">"; onClicked: native { crate::bridge::next_preset(); } }
+            }
+            Label { text: root.presetName; color: "#ffffff"; fontSize: 14 }
+            CheckBox {
+                text: "landscape"
+                checked: root.landscapeOn
+                onToggled: native { crate::bridge::toggle_landscape(); }
+            }
+            Row {
+                spacing: 6
+                Button { text: "-"; onClicked: native { crate::bridge::zoom_out(); } }
+                Label { text: "zoom {root.zoomValue}"; color: "#d0d0d5"; fontSize: 12; verticalAlignment: "center" }
+                Button { text: "+"; onClicked: native { crate::bridge::zoom_in(); } }
+                Button { text: "fit"; onClicked: native { crate::bridge::zoom_fit(); } }
+                Button { text: "1:1"; onClicked: native { crate::bridge::zoom_1to1(); } }
+            }
+
+            Item { width: 1; height: 10 }
+
+            // What dil::net::status() tells the previewed screen. The real
+            // answer is this machine's, from the Network List Manager; the
+            // buttons pretend something else, and a screen watching the
+            // network hears it exactly as it would hear the wifi going off.
+            Label { text: "network"; color: "#9a9aa5"; fontSize: 12 }
+            Label {
+                text: root.netReadout
+                color: root.netSimulated ? "#ffab4d" : "#d0d0d5"
+                fontSize: 12
+            }
+            Row {
+                spacing: 6
+                Button { text: "real"; onClicked: native { crate::bridge::net_real(); } }
+                Button { text: "offline"; onClicked: native { crate::bridge::net_offline(); } }
+                Button { text: "wifi"; onClicked: native { crate::bridge::net_wifi(); } }
+                Button { text: "cell"; onClicked: native { crate::bridge::net_cellular(); } }
+            }
+
+            Item { width: 1; height: 10 }
+
+            // The app's declared requests: pick one, fill its fields, send it.
+            // Only there when the app names a .req. What comes back is the raw
+            // answer -- nothing the screen holds is written -- and the log
+            // under it is every request anything sent, the screen's included.
+            VerticalLayout {
+                visible: root.reqCount > 0
+                spacing: 4
+                Label { text: "requests ({root.reqCount})"; color: "#9a9aa5"; fontSize: 12 }
+                Flow {
+                    width: fill
+                    spacing: 4
+                    for rq[i] in root.requests {
+                        Button {
+                            text: rq.id
+                            highlighted: rq.picked
+                            onClicked: root.pickRequest(i)
+                        }
+                    }
+                }
+                Label { text: root.reqLine; color: "#d0d0d5"; fontSize: 11; wrapMode: "WrapAnywhere"; width: fill }
+                for f[j] in root.reqFields {
+                    RowLayout {
+                        spacing: 6
+                        VerticalLayout {
+                            Layout.preferredWidth: 120
+                            Label { text: f.name; color: "#d0d0d5"; fontSize: 11 }
+                            Label { text: f.info; color: "#6f6f7a"; fontSize: 10 }
+                        }
+                        TextField {
+                            Layout.fillWidth: true
+                            fontSize: 11
+                            text: f.value
+                            placeholderText: f.hint
+                            onTextEdited: root.setRequestField(f.name, text)
+                        }
+                    }
+                }
+                Row {
+                    spacing: 6
+                    Button {
+                        text: root.reqBusy ? "sending..." : "send"
+                        enabled: !root.reqBusy
+                        onClicked: native { crate::bridge::send_request(); }
+                    }
+                    Button {
+                        text: "cancel"
+                        visible: root.reqBusy
+                        onClicked: native { crate::bridge::cancel_request(); }
+                    }
+                    CheckBox {
+                        text: "headers"
+                        checked: root.reqShowHeaders
+                        onToggled: { root.reqShowHeaders = checked }
+                    }
+                }
+                Label {
+                    text: root.reqResult
+                    visible: root.reqResult != ""
+                    color: "#9adfff"
+                    fontSize: 11
+                    wrapMode: "WrapAnywhere"
+                    width: fill
+                }
+                Label {
+                    text: root.reqHeaders
+                    visible: root.reqShowHeaders && root.reqHeaders != ""
+                    color: "#8e8e99"
+                    fontSize: 10
+                    wrapMode: "WrapAnywhere"
+                    width: fill
+                }
+                Label {
+                    text: root.reqBody
+                    visible: root.reqBody != ""
+                    color: "#c8c8d0"
+                    fontSize: 10
+                    wrapMode: "WrapAnywhere"
+                    width: fill
+                }
+                Row {
+                    spacing: 8
+                    Label { text: "request log ({root.reqLogCount})"; color: "#9a9aa5"; fontSize: 12; verticalAlignment: "center" }
+                    Button { text: "clear"; onClicked: native { crate::bridge::clear_request_log(); } }
+                }
+                for row[k] in root.reqLog {
+                    Label { text: row.text; color: "#c8c8d0"; fontSize: 10; wrapMode: "WrapAnywhere"; width: fill }
+                }
+                Item { width: 1; height: 10 }
+            }
+
+            Label { text: "what the layout sees"; color: "#9a9aa5"; fontSize: 12 }
+            Label { text: root.deviceReadout; color: "#d0d0d5"; fontSize: 12 }
+            Label { text: root.dpReadout; color: "#d0d0d5"; fontSize: 12 }
+            Label { text: root.scaleReadout; color: "#d0d0d5"; fontSize: 12 }
+
+            Item { width: 1; height: 10 }
+
+            Label { text: "frames"; color: "#9a9aa5"; fontSize: 12 }
+            Label { text: root.framesReadout; color: "#8e8e99"; fontSize: 11; wrapMode: "WordWrap" }
+
+            Item { width: 1; height: 10 }
+
+            Label { text: "font"; color: "#9a9aa5"; fontSize: 12 }
+            Label {
+                text: root.fontFallback ? "fallback: metrics differ" : root.fontReadout
+                color: root.fontFallback ? "#ffab4d" : "#8e8e99"
+                fontSize: 11
+                wrapMode: "WordWrap"
+            }
+            Button {
+                text: "pull font from device"
+                visible: root.fontFallback
+                onClicked: native { crate::bridge::pull_font(); }
+            }
+
+            Item { width: 1; height: 10 }
+
+            Label { text: "properties ({root.propCount})"; color: "#9a9aa5"; fontSize: 12 }
+            for row[i] in root.properties {
+                RowLayout {
+                    spacing: 6
+                    Label { text: row.name; color: "#8e8e99"; fontSize: 11; Layout.preferredWidth: 110; verticalAlignment: "center" }
+                    TextField {
+                        Layout.fillWidth: true
+                        fontSize: 11
+                        text: row.value
+                        readOnly: !row.editable
+                        onAccepted: root.setProperty(row.name, text)
+                    }
+                }
+            }
+
+            Item { width: 1; height: 10 }
+
+            Label { text: "globals ({root.globalCount})"; color: "#9a9aa5"; fontSize: 12 }
+            for row[i] in root.globals {
+                RowLayout {
+                    spacing: 6
+                    Label { text: row.name; color: "#8e8e99"; fontSize: 11; Layout.preferredWidth: 150; verticalAlignment: "center" }
+                    TextField {
+                        Layout.fillWidth: true
+                        fontSize: 11
+                        text: row.value
+                        readOnly: !row.editable
+                        onAccepted: root.setGlobal(row.name, text)
+                    }
+                }
+            }
+
+            Item { width: 1; height: 10 }
+
+            Row {
+                spacing: 8
+                Label { text: "log ({root.logCount})"; color: "#9a9aa5"; fontSize: 12; verticalAlignment: "center" }
+                Button { text: "clear"; onClicked: native { crate::bridge::clear_log(); } }
+            }
+            for row[i] in root.log {
+                Label { text: row.text; color: "#c8c8d0"; fontSize: 11; wrapMode: "WrapAnywhere" }
+            }
+
+            Item { width: 1; height: 10 }
+
+            Row {
+                spacing: 8
+                Label { text: "list indexes out of range ({root.errorCount})"; color: "#9a9aa5"; fontSize: 12; verticalAlignment: "center" }
+                Button { text: "clear"; onClicked: native { crate::bridge::clear_errors(); } }
+            }
+            for row[i] in root.errors {
+                Label { text: row.text; color: "#ff9d8a"; fontSize: 11; wrapMode: "WrapAnywhere" }
+            }
+
+            Item { width: 1; height: 10 }
+
+            Label { text: "inspector"; color: "#9a9aa5"; fontSize: 12 }
+            Row {
+                spacing: 6
+                CheckBox { text: "inspect"; checked: root.inspectOn; onToggled: native { crate::bridge::toggle_inspect(); } }
+                CheckBox { text: "follow cursor"; checked: root.followCursorOn; onToggled: native { crate::bridge::toggle_follow(); } }
+            }
+            Label { text: root.pickedInfo; color: "#d0d0d5"; fontSize: 11; wrapMode: "WrapAnywhere"; visible: root.pickedInfo != "" }
+            for row[i] in root.pickedFields {
+                RowLayout {
+                    spacing: 6
+                    visible: root.pickedInfo != ""
+                    Label { text: row.name; color: "#8e8e99"; fontSize: 10; Layout.preferredWidth: 110; verticalAlignment: "center" }
+                    TextField {
+                        Layout.fillWidth: true
+                        fontSize: 10
+                        text: row.value
+                        readOnly: !row.editable
+                        onAccepted: root.setPickedField(row.name, text)
+                    }
+                }
+            }
+            Label { text: "slots ({root.slotCount})"; color: "#8e8e99"; fontSize: 11 }
+            for row[i] in root.slots {
+                Row {
+                    spacing: 6
+                    Label { text: row.name; color: row.dirty ? "#9adfff" : "#8e8e99"; fontSize: 10; width: 150 }
+                    Label { text: "L{row.level}"; color: "#6f6f7a"; fontSize: 10 }
+                    Label { text: row.dirty ? "ran" : ""; color: "#9adfff"; fontSize: 10 }
+                }
+            }
+
+            Item { width: 1; height: 10 }
+
+            Label { text: "accessibility ({root.accessCount})"; color: "#9a9aa5"; fontSize: 12 }
+            for row[i] in root.accessTree {
+                Row {
+                    spacing: 0
+                    Item { width: row.depth * 12; height: 1 }
+                    VerticalLayout {
+                        Row {
+                            spacing: 6
+                            Label { text: row.role; color: "#9adfff"; fontSize: 10 }
+                            Label { text: row.name; color: "#d0d0d5"; fontSize: 10; wrapMode: "WrapAnywhere" }
+                        }
+                        Label {
+                            text: row.description
+                            color: "#8e8e99"
+                            fontSize: 10
+                            wrapMode: "WrapAnywhere"
+                            visible: row.description != ""
+                        }
+                        Label {
+                            text: row.state
+                            color: "#6f6f7a"
+                            fontSize: 10
+                            visible: row.state != ""
+                        }
+                    }
+                }
+            }
+
+            Item { width: 1; height: 10 }
+
+            Label { text: "hot reload"; color: "#9a9aa5"; fontSize: 12 }
+            Row {
+                spacing: 6
+                CheckBox { text: "watch for saves"; checked: root.watchingOn; onToggled: native { crate::bridge::toggle_watch(); } }
+                Button { text: "reload now (F5)"; onClicked: native { crate::bridge::reload_now(); } }
+            }
+            Label { text: root.reloadNote; color: "#8e8e99"; fontSize: 11; visible: root.reloadNote != "" }
+            Label {
+                text: "last build failed"
+                color: "#ff6e5c"
+                fontSize: 11
+                visible: root.buildFailedOn
+            }
+            Label { text: "{root.watchCount} file(s) watched"; color: "#6f6f7a"; fontSize: 11 }
+
+            Item { width: 1; height: 10 }
+
+            Label { text: "host"; color: "#9a9aa5"; fontSize: 12 }
+            Label { text: "{root.fps} fps"; color: "#8e8e99"; fontSize: 11 }
+            Button { text: "screenshot (F12)"; onClicked: native { crate::bridge::screenshot(); } }
+            Label { text: "wheel scrolls, drag flicks, click taps."; color: "#6f6f7a"; fontSize: 10 }
+        }
+    }
+}
+
+// Drawn over the device area only while g.build_failed is true (dil_preview.cpp
+// checks); the device beneath it keeps running the last screen that compiled.
+BuildError : VerticalLayout {
+    id: err
+    width: 100%
+    height: 100%
+    color: "#171012"
+    padding: 10
+    spacing: 6
+
+    property string message: ""
+
+    Label { text: "build failed -- the screen below is the last one that compiled"; color: "#ff8a75"; fontSize: 13 }
+    ScrollView {
+        stretch: 1
+        Label { text: err.message; color: "#e8b8ae"; fontSize: 12; wrapMode: "WrapAnywhere"; width: 100% }
+    }
+}

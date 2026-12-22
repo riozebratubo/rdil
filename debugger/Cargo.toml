@@ -1,0 +1,36 @@
+# rdbg (R15, DECISIONS.md D75): the debugger for rdil apps -- DIL's DILdbg (dil/debugger),
+# its screen forked as rdbg.dil and compiled by rdilc, its engine in Rust. It runs
+# rdil-dap (debugger/dap), which runs lldb-dap and shows .dil lines.
+#
+#     cargo build -p rdbg -p rdil-dap               # -> target/debug/rdbg.exe
+#     target\debug\rdbg.exe <project folder> [--break=<file.dil>:<line>] [--run]
+[package]
+name = "rdbg"
+description = "The debugger for rdil apps"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+build = "build.rs"
+
+[[bin]]
+name = "rdbg"
+path = "main.rs"
+
+[dependencies]
+rdil = { path = "../crates/rdil" }
+rdil-ui = { path = "../crates/rdil-ui" }
+rdil-core = { path = "../crates/rdil-core" }
+rdil-render = { path = "../crates/rdil-render" }
+rdil-json = { path = "../crates/rdil-json" }
+rdil-dap = { path = "dap" }
+# which rdil an app outside the workspace builds against, and the config that patches it in
+# (D76), as build.ps1 asks it
+rdil-install = { path = "../tools/rdil-install" }
+
+[build-dependencies]
+rdilc = { path = "../rdilc" }
+
+[lints]
+workspace = true

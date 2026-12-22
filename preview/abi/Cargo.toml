@@ -1,0 +1,14 @@
+# The C ABI between the preview's shell and its reload DLL (DECISIONS D68).
+[package]
+name = "rdil-preview-abi"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+[lints]
+workspace = true

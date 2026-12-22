@@ -1,0 +1,37 @@
+// Controls review 2026-11-24b (pass 40, tests/regress/controls-1124b/findings.md):
+// driven by review_1124b_probe_dtest.cpp.
+// - A SwipeDelegate swiped open and closed draws as an untouched one (its
+//   label was left at x 21.999998, a pixel left once text snapped).
+// - A checked DelayButton at full progress shows no sweep: the sweep (the
+//   label's own ink over the button) washed the checked label out.
+
+Review1124b : Item {
+    id: root
+    width: 600
+    height: 400
+
+    function openSwipe() { sd.swipeOpen(false) }
+    function closeSwipe() { sd.swipeClose() }
+    function uncheckDelay() { dbFull.checked = false }
+
+    Rectangle { anchors.fill: parent; color: Theme.window }
+
+    SwipeDelegate {
+        id: sd
+        x: 10
+        y: 10
+        width: 300
+        text: "Swipe me"
+        swipe.right: Label { text: "Delete" }
+    }
+    SwipeDelegate {
+        id: sdRest
+        x: 10
+        y: 80
+        width: 300
+        text: "Swipe me"
+        swipe.right: Label { text: "Delete" }
+    }
+
+    DelayButton { id: dbFull; x: 10;  y: 160; text: "Delay"; progress: 1; checked: true }
+}

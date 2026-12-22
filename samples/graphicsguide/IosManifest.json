@@ -1,0 +1,9 @@
+{
+  "name": "DIL Graphics Guide",
+  "id": "org.dil.graphicsguide",
+  "bundle_id": "org.dil.graphicsguide",
+  "description": "DIL Graphics Guide",
+  "category": "public.app-category.utilities",
+  "copyright": "© DIL Graphics Guide",
+  "devices": "both"
+}

@@ -1,0 +1,100 @@
+// SQL -- dil::sql, from a screen.
+//
+// One database file, four buttons and a text: the whole of what an app that
+// keeps its data in SQLite does. The database code is in sql_app.cpp; the
+// screen only asks for it and shows what comes back.
+//
+// Nothing here needs a permission or a thread: the database is in the app's
+// own storage and the work is a few milliseconds. An app with more than that
+// opens a connection per thread, which is what dil::sql is built for.
+
+Sql : Item {
+    id: app
+
+    // What the last button said.
+    property string report: ""
+
+    function showInfo() native {
+        self.set_report(crate::app::info());
+    }
+    function insertRows(count: int) native {
+        self.set_report(crate::app::insert_rows(count));
+    }
+    function summarize() native {
+        self.set_report(crate::app::summarize());
+    }
+    function clearRows() native {
+        self.set_report(crate::app::clear_rows());
+    }
+
+    Component.onCompleted: { Theme.dark = Screen.darkMode; app.showInfo() }
+    onActivated: { Theme.dark = Screen.darkMode }
+
+    ApplicationWindow {
+        anchors.fill: parent
+
+        header: ToolBar {
+            Label {
+                stretch: 1
+                text: dTr("SQL")
+                fontSize: Theme.titleFontSize
+            }
+        }
+
+        VerticalLayout {
+            width: fill
+            height: fill
+            padding: 16
+            spacing: 12
+
+            HorizontalLayout {
+                width: fill
+                height: content
+                spacing: 8
+
+                Button {
+                    text: dTr("Insert 10000")
+                    highlighted: true
+                    onClicked: { app.insertRows(10000) }
+                }
+                Button {
+                    text: dTr("Query")
+                    onClicked: { app.summarize() }
+                }
+            }
+
+            HorizontalLayout {
+                width: fill
+                height: content
+                spacing: 8
+
+                Button {
+                    text: dTr("Info")
+                    onClicked: { app.showInfo() }
+                }
+                Button {
+                    text: dTr("Clear")
+                    onClicked: { app.clearRows() }
+                }
+            }
+
+            ScrollView {
+                width: fill
+                stretch: 1
+
+                VerticalLayout {
+                    width: fill
+                    padding: 4
+
+                    Text {
+                        width: fill
+                        pixelSize: Theme.largeFontSize
+                        color: Theme.onSurface
+                        wrapMode: Text.WrapAnywhere
+                        text: app.report
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,14 @@
+// expect: can reach its end without returning a float
+// SH-19: not every path returns (fxc X3507).
+Case : Item {
+    Rectangle {
+        width: 40; height: 40
+        ShaderEffect {
+            u0: 0.5
+            fragment {
+                float f(float x) { if (x > 0.5) return 1.0; }
+                void main() { fColor = vec4(f(u0)); }
+            }
+        }
+    }
+}

@@ -1,0 +1,31 @@
+// expect: ok
+// dilc review 2026-10-18: the HLSL mul() rewrite over every operand shape a
+// vertex stage writes -- a plain name, a unary-signed operand, a call, and
+// dil_Matrix itself in parentheses. fxc refused `dil_Matrix * -v` before the
+// fix, and `(dil_Matrix) * v` skipped the rewrite entirely.
+Case : Item {
+    Rectangle {
+        width: 40; height: 40
+        ShaderEffect {
+            vertex {
+                uniform highp mat4 dil_Matrix;
+                attribute highp vec4 dil_Vertex;
+                attribute highp vec2 dil_MultiTexCoord0;
+                varying highp vec2 dil_TexCoord0;
+                vec4 wiggle(vec4 p) { return p + vec4(0.0, sin(p.x), 0.0, 0.0); }
+                void main()
+                {
+                    dil_TexCoord0 = dil_MultiTexCoord0;
+                    vec4 a = dil_Matrix * dil_Vertex;
+                    vec4 b = dil_Matrix * -dil_Vertex;
+                    vec4 c = dil_Matrix * wiggle(dil_Vertex);
+                    vec4 d = (dil_Matrix) * (dil_Vertex + vec4(0.5));
+                    gl_Position = a - b * 0.0 + c * 0.0 + d * 0.0;
+                }
+            }
+            fragment {
+                void main() { fColor = vec4(dil_TexCoord0, 0.0, 1.0); }
+            }
+        }
+    }
+}

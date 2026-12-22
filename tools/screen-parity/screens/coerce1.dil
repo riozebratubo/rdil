@@ -1,0 +1,49 @@
+// What the front end puts in for a value of another type: a real where an int is wanted, a
+// string compared with a number, Number(text), a string where a colour is wanted, and the
+// truth of a string, an int and a real.
+Screen : Column {
+    id: root
+    property real r: 3.7
+    property int n: r * 2
+    property string word: "12.5"
+    property string tint: "#40a0ff"
+    property int hits: 0
+    spacing: 3
+
+    Rectangle {
+        width: 40 + root.n * 4
+        height: 14
+        color: root.tint
+    }
+    Rectangle {
+        width: root.word > 10 ? 120 : 60
+        height: 12
+        color: root.word ? "#30d0a0" : "#d03030"
+    }
+    Rectangle {
+        width: 20 + Number(root.word) * 2
+        height: 12
+        color: root.hits ? "steelblue" : "tomato"
+    }
+    Rectangle {
+        width: root.r ? 90 : 30
+        height: 12
+        color: "#888888"
+    }
+    Text { text: "{root.n} {Number(root.word)} {root.hits}" }
+    Rectangle {
+        width: 100
+        height: 30
+        color: "#dddddd"
+        MouseArea {
+            width: 100
+            height: 30
+            onClicked: {
+                root.hits = root.hits + 1
+                root.r = root.r + 0.6
+                root.word = root.hits % 3 == 0 ? "" : (root.hits % 3 == 1 ? "7" : "abc")
+                root.tint = root.hits % 2 == 0 ? "gold" : "#ff8040c0"
+            }
+        }
+    }
+}

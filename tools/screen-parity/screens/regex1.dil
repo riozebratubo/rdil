@@ -1,0 +1,25 @@
+// Literal patterns, compiled: classes, groups and names, a back reference, lookarounds,
+// anchors and flags; test, exec, match, search, replace and split.
+Screen : VerticalLayout {
+    id: root
+    property regexp word: /[a-z]+/g
+    property string s: "ab12 CD34 aa-bb"
+    property int n: 0
+    spacing: 2
+
+    Text { text: "{/\\d{2}/.test(root.s)} {root.s.search(/CD/)} {root.s.replace(/(\\d+)/g, \"<$1>\")}" }
+    Text { text: "{root.s.split(/[\\s-]+/).join(\"|\")} {root.s.match(root.word).join(\",\")}" }
+    Text { text: "{/(\\w)\\1/.exec(root.s).index} {root.s.replace(/cd/i, \"x\")}" }
+    Text { text: "{/(?<=ab)\\d+/.exec(root.s).captures.join(\"+\")} {/aa(?!-c)/.test(root.s)} {/^ab/m.test(root.s)}" }
+    Text { text: "{/(?<year>\\d{4})/.exec(\"in 2026\").group(\"year\")} {root.n}" }
+
+    Rectangle {
+        width: 60
+        height: 20
+        color: "#7a5af0"
+        onClicked: {
+            root.n += 1
+            root.s = "{root.s} z{root.n}"
+        }
+    }
+}

@@ -1,0 +1,19 @@
+// expect: ok
+// Variables named like built-ins (mix, mod, round) in one function, the built-ins
+// called in another: the HLSL rename is keyed by the call, not the word.
+Case : Item {
+    Rectangle {
+        width: 40; height: 40
+        ShaderEffect {
+            u0: 0.5; u1: 0.5; u2: 0.5
+            fragment {
+                float blend(float a) { float mix = a * 0.5; float mod = 1.0; float round = 2.0; return mix + mod + round; }
+                void main()
+                {
+                    vec4 c = texture(source, dil_TexCoord0);
+                    fColor = vec4(mix(c.rgb, vec3(blend(u0)), 0.5), mod(u0, 0.3) + roundEven(u1));
+                }
+            }
+        }
+    }
+}

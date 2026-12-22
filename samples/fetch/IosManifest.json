@@ -1,0 +1,12 @@
+{
+  "name": "Fetch",
+  "id": "org.dil.fetch",
+  "bundle_id": "org.dil.fetch",
+  "description": "Fetch",
+  "category": "public.app-category.utilities",
+  "copyright": "© Fetch",
+  "devices": "both",
+  "usage": {
+    "local_network": "Finds and talks to devices and servers on your local network."
+  }
+}

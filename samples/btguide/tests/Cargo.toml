@@ -1,0 +1,27 @@
+# btguide's tests (DIL's samples/btguide/tests, ported): PulseLink and rdil_bt::Link
+# against rdil_bt::fake, with no screen. A workspace of its own, as the app is.
+#
+#     cargo test --manifest-path samples/btguide/tests/Cargo.toml --target-dir target
+[package]
+name = "btguide-tests"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[lib]
+path = "lib.rs"
+
+[dependencies]
+rdil-ui = { path = "../../../crates/rdil-ui" }
+rdil-core = { path = "../../../crates/rdil-core" }
+rdil-bt = { path = "../../../crates/rdil-bt" }
+
+[dev-dependencies]
+rdil-test = { path = "../../../crates/rdil-test" }
+
+[[test]]
+name = "pulse_link_test"
+path = "pulse_link_test.rs"
+harness = false

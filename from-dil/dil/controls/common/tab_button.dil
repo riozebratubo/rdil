@@ -1,0 +1,168 @@
+// TabButton: one tab of a TabBar.
+//
+//     TabBar {
+//         id: bar
+//         TabButton { text: "All" }
+//         TabButton { text: "Unread" }
+//     }
+//
+// It says nothing about which bar it belongs to and neither does the bar: a
+// tab is a child of the bar's row, which is how the two find each other in
+// dil/runtime/dil_nav.h -- the same arrangement dil_checkgroup.h uses for
+// checkable controls, and for the same reason. Tapping a tab moves the bar's
+// `currentIndex`, and moving `currentIndex` checks the tab it names.
+//
+// Written outside a TabBar it is a checkable button that, as TabButton
+// (`autoExclusive: true`), is one of a set with the checkable buttons beside
+// it -- tabs in a Row uncheck each other -- or with the members of the
+// ButtonGroup it is given. `autoExclusive: false` makes it answer for nobody.
+
+import "button_base.dil"
+import "icon_label.dil"
+import "button_group.dil"
+
+native {
+#include "dil/runtime/dil_nav.h"
+}
+
+// What a press, a hold, Space and a tap do, the states, and being one of a
+// set are ButtonBase's (button_base.dil), with text, checked, autoExclusive,
+// group and hoverEnabled; a tab says what a click does: it is only ever
+// picked, and its bar told.
+TabButton : ButtonBase {
+    id: control
+
+
+    // `checked`: whether this is the tab the bar is on. Written by the bar; a
+    // screen can read it, and set it on a tab outside a bar.
+    // One of a set (see the top): TabButton is autoExclusive.
+    autoExclusive: true
+
+    textColor: !control.enabled ? Theme.disabledText
+                            : control.checked  ? Theme.tabSelectedTextColor
+                                               : Theme.tabTextColor
+    fontSize: Theme.labelFontSize
+    // The font: the size follows `fontSize` until a screen sets it.
+    font.weight: Theme.buttonFontWeight
+    // The room at the tab's ends (Material TabButton: 12), inside which a
+    // long label is elided rather than run past the tab's edge: ControlBase's
+    // padding, of which a tab uses the left and the right (it is tabHeight
+    // tall, its label in the middle).
+    padding: Theme.tabButtonPadding
+    // Spacing between the icon and the label (Material's TabButton: 6).
+    spacing: Theme.toolButtonSpacing
+
+    // A tab hugs its label plus its padding (TabButton: content + 12 a
+    // side) and is tabHeight tall (48); inside a bar the bar makes every
+    // tab the same width and as tall as itself, as TabBar does
+    // (dil_nav.h tab_bar_spread). The holders all fill the tab, so the width
+    // is worked out here -- without this a tab outside a bar measured nothing
+    // and was 0 wide -- and the height is the tab's own: `height: fill` made
+    // a tab written outside a bar as tall as whatever held it.
+    width: content
+    height: content
+    implicitWidth: labelHolder.implicitWidth + control.leftPadding + control.rightPadding
+    implicitHeight: Theme.tabHeight
+    // TabButton takes focus as any button does, and Space picks it.
+
+    // A tab a screen reader can name and say is the one picked.
+    Accessible.role: Accessible.Button
+    Accessible.name: control.text
+    Accessible.checkable: true
+    Accessible.checked: control.checked
+
+    slot background: backgroundHolder
+    slot contentItem: labelHolder
+
+    StackLayout {
+        id: backgroundHolder
+        anchors.fill: parent
+        clip: false
+        StateLayer {
+            ink: control.textColor
+            pressed: control.down
+            hovered: area.hovered
+            focused: control.visualFocus
+            active: control.enabled
+            pressX: control.dil_pressX
+            pressY: control.dil_pressY
+        }
+    }
+
+    StackLayout {
+        id: labelHolder
+        anchors.fill: parent
+        clip: true
+        IconLabel {
+            text: control.text
+            iconSource: control.icon_source
+            iconGlyph: control.icon_glyph
+            iconFamily: control.icon_family
+            iconColor: control.icon_color
+            iconSize: control.icon_width
+            iconHeight: control.icon_height
+            display: control.display
+            spacing: control.spacing
+            // A bar makes every tab the same width, which can be less than
+            // the label wants: past it the label is elided. A
+            // drawn-only cap (elideWidth, with its own slack for frames that
+            // snap to device pixels): the size the tab asks for stays the
+            // whole label's, which implicitWidth above reports -- a cap that
+            // fed the size would shave it a fraction and elide its own label.
+            elideWidth: control.width <= 0 ? 0
+                      : Math.max(1, control.width - control.leftPadding - control.rightPadding
+                                    - (control.display == Display.TextBesideIcon && (control.icon_source != "" || control.icon_glyph != "")
+                                       ? control.icon_width + control.spacing : 0))
+            color: control.textColor
+            fontSize: control.font_pixelSize
+            fontFamily: control.font_family
+            fontWeight: control.dil_shownWeight
+            fontItalic: control.font_italic
+            fontUnderline: control.font_underline
+            fontStrikeout: control.font_strikeout
+            fontCapitalization: control.font_capitalization
+            fontLetterSpacing: control.font_letterSpacing
+        }
+    }
+
+    // Checked at once, so the tab looks picked in the frame it was tapped in,
+    // and the bar is told, which unchecks whichever tab was on before -- all
+    // before `clicked` is said, so a handler reads the bar already there.
+    override function dil_nextCheckState() {
+        let was: bool = checked
+        checked = true
+        dil_picked()
+        if !was { toggled() }
+    }
+    // DIL's older name for click().
+    function tap() { click() }
+
+    override function dil_clicked() native {
+        dil::tab_button_clicked(&self);
+        dil::check_clicked(&self);
+    }
+    // Checked by a write rather than a tap (`tab.checked = true`): the bar
+    // goes there too. Without this the tab was checked, the
+    // others unchecked, and the bar's currentIndex -- with whatever follows
+    // it -- stayed on the old tab. The bar checking this tab itself comes
+    // through here as well, and names the index it is already on.
+    function dil_picked() native {
+        dil::tab_button_clicked(&self);
+    }
+
+    function dil_join() native {
+        dil::tab_button_join(&self, &self.root(),
+                             +[](void* p_, bool v_)
+                               { static_cast<decltype(&self)>(p_)->set_checked(v_); });
+    }
+    override function dil_leave() native {
+        dil::tab_button_leave(&self);
+        dil::check_leave(&self);
+    }
+
+    // The bar it is in, besides the set outside one that ButtonBase joins
+    // (inside a bar the bar keeps one tab on, and the two agree: its siblings
+    // are the same tabs).
+    Component.onCompleted: { control.dil_join() }
+    onCheckedChanged:      { if control.checked { control.dil_picked() } }
+}

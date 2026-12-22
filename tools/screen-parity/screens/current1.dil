@@ -1,0 +1,34 @@
+// A view's currentItem as a handle, and linkAt on a Text.
+Screen : VerticalLayout {
+    id: root
+    property string seen: ""
+    property string link: ""
+    spacing: 4
+
+    ListView {
+        id: list
+        width: 100
+        height: 60
+        model: 5
+        delegate: Rectangle { width: 100; height: 20; color: index % 2 == 0 ? "#30d0a0" : "#d0a030" }
+    }
+
+    Text {
+        id: words
+        text: "<a href='here'>a link to press</a>"
+        textFormat: Text.StyledText
+    }
+
+    Rectangle {
+        width: 60
+        height: 20
+        color: "#7a5af0"
+        onClicked: {
+            list.currentIndex = (list.currentIndex + 1) % 5
+            let item = list.currentItem
+            root.seen = "{item.valid}"
+            root.link = words.linkAt(5, 5)
+        }
+    }
+    Text { text: "{root.seen} {root.link}" }
+}

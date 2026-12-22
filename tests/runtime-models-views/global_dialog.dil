@@ -1,0 +1,47 @@
+// A closed Dialog's Connections on a global opens it (an app's dialogs, R19): the
+// global changes, the hidden component hears it.
+global DialogBell
+{
+    property int rings: 0
+}
+
+BellDialog : Dialog
+{
+    id: dlg
+    title: "Bell"
+    property int heard: 0
+
+    Label { text: "rang" }
+
+    Connections
+    {
+        target: DialogBell
+        onRingsChanged: { dlg.heard += 1; dlg.open() }
+    }
+}
+
+BellPlain : Item
+{
+    id: plain
+    visible: false
+    property int heard: 0
+
+    Connections
+    {
+        target: DialogBell
+        onRingsChanged: { plain.heard += 1 }
+    }
+}
+
+GlobalDialogTest : Item
+{
+    id: droot
+    width: 400
+    height: 300
+    readonly property int dialogHeard: bell.heard
+    readonly property bool dialogOpen: bell.opened
+    readonly property int plainHeard: hidden.heard
+
+    BellDialog { id: bell }
+    BellPlain { id: hidden }
+}

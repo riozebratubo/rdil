@@ -1,0 +1,91 @@
+// FolderDialog -- on the platform's own folder
+// picker: the system document-tree picker on Android, the folder dialog on
+// Windows, the portal's directory mode on Linux (dil::platform, dil_pick.h).
+//
+//     FolderDialog {
+//         id: exportDialog
+//         title: "Export to"
+//         onAccepted: { App.exportTo(exportDialog.selectedFolder) }
+//     }
+//     Button { text: "Export"; onClicked: { exportDialog.open() } }
+//
+// `selectedFolder` is a local path once `accepted` says so -- on the desktop
+// the folder itself; on Android, whose picker hands back a document tree and
+// not a path, a copy of that tree in the app's cache (so it suits reading a
+// folder in, not writing out to it). The usual form is a URL. `currentFolder` is
+// accepted and ignored, as FileDialog's is. `errorString`, as FileDialog's:
+// why the last answer was rejected when it was not a plain cancel.
+//
+// It is a 0 by 0 element: written where it belongs, it takes no room.
+
+native {
+#include "dil/runtime/dil_file_dialog.h"
+}
+
+FolderDialog : Item {
+    id: control
+    width: 0
+    height: 0
+
+    // FolderDialog.Option's bits: taken
+    // and changing nothing, DIL having only the platform's own pickers.
+    enum Option {
+        ShowDirsOnly          = 1
+        DontResolveSymlinks   = 2
+        DontConfirmOverwrite  = 4
+        DontUseNativeDialog   = 16
+        ReadOnly              = 32
+        HideNameFilterDetails = 64
+    }
+    property int options: 0
+    property string title: ""
+    property string currentFolder: ""
+    property string selectedFolder: ""
+    // acceptLabel and rejectLabel: the platform's picker has its own words.
+    property string acceptLabel: ""
+    property string rejectLabel: ""
+    readonly property string errorString: control.dil_error
+
+    callback accepted()
+    callback rejected()
+
+    // Bumped by the answer; the watcher below says accepted or rejected.
+    property int  dil_answers: 0
+    property bool dil_ok: false
+    property string dil_error: ""
+
+    onDil_answersChanged: {
+        if control.dil_ok {
+            control.accepted()
+        } else {
+            control.rejected()
+        }
+    }
+
+    function open() {
+        if !control.dil_open() {
+            control.dil_error = "this platform has no folder picker"
+            control.dil_ok = false
+            control.dil_answers = control.dil_answers + 1
+        }
+    }
+
+    // Nothing to close: the platform's picker is its own.
+    function close() {
+    }
+
+    function dil_open() -> bool native {
+        return dil::file_dialog::open_folder(&self, self.title(),
+                                             +[](void* p_, const dil::file_dialog::Outcome& o_)
+                                             {
+                                                 auto* s_ = static_cast<decltype(&self)>(p_);
+                                                 if (o_.ok)
+                                                     s_->set_selectedFolder(o_.path);
+                                                 s_->set_dil_error(o_.error);
+                                                 s_->set_dil_ok(o_.ok);
+                                                 s_->set_dil_answers(s_->dil_answers() + 1);
+                                             });
+    }
+
+    Component.onDestruction: native { dil::file_dialog::leave(&self); }
+}

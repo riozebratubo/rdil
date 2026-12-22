@@ -1,0 +1,12 @@
+// expect: no `void main()`
+Case : Item {
+    Rectangle {
+        width: 40; height: 40
+        ShaderEffect {
+            u0: 0.5
+            fragment {
+float f() { return 1.0; }
+            }
+        }
+    }
+}

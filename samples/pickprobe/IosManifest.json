@@ -1,0 +1,9 @@
+{
+  "name": "Pickprobe",
+  "id": "org.dil.pickprobe",
+  "bundle_id": "org.dil.pickprobe",
+  "description": "Pickprobe",
+  "category": "public.app-category.utilities",
+  "copyright": "© Pickprobe",
+  "devices": "both"
+}

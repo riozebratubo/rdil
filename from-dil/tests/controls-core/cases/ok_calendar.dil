@@ -1,0 +1,58 @@
+// expect: ok
+// the plain MonthGrid and DayOfWeekRow, with their delegates.
+Calendar : VerticalLayout {
+    id: root
+    property int shownMonth: 8
+    property int shownYear: 2026
+    property date selected: Date.ymd(2026, 8, 21)
+
+    Text {
+        // What the Locale gave: the month's own name in the app's language.
+        text: "{monthGrid.locale.standaloneMonthName(root.shownMonth)} {root.shownYear}"
+    }
+
+    DayOfWeekRow {
+        Layout.fillWidth: true
+        locale: monthGrid.locale
+        spacing: 2
+
+        delegate: Text {
+            text: model.shortName
+            horizontalAlignment: Text.AlignHCenter
+            opacity: 0.6
+        }
+    }
+
+    MonthGrid {
+        id: monthGrid
+        Layout.fillWidth: true
+        month: root.shownMonth
+        year: root.shownYear
+
+        delegate: Rectangle {
+            readonly property bool thisMonth: model.month == monthGrid.month
+            color: model.date.sameDay(root.selected) ? "#2196f3" : "transparent"
+            implicitWidth: 38
+            implicitHeight: 38
+
+            Text {
+                anchors.centerIn: parent
+                text: "{model.day}"
+                font.bold: model.today
+                opacity: parent.thisMonth ? 1.0 : 0.25
+            }
+
+            MouseArea {
+                anchors.fill: parent
+                enabled: parent.thisMonth
+                onClicked: root.selected = model.date.startOfDay()
+            }
+        }
+    }
+
+    // Without month and year, the grid shows this month.
+    MonthGrid {
+        Layout.fillWidth: true
+        delegate: Text { text: "{model.day}" }
+    }
+}

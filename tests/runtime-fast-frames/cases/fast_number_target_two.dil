@@ -1,0 +1,12 @@
+// expect: ok
+// has: anim_set_fast\(self\.\w+, &\[self\.\w+, self\.\w+\], 6\);
+// A NumberAnimation moving two items: one's opacity and the other's scale.
+FastNumberTargetTwo : Item {
+    width: 200; height: 200
+    Rectangle { id: a; width: 40; height: 40; color: "#336699" }
+    Rectangle { id: b; x: 60; width: 40; height: 40; color: "#993366" }
+    NumberAnimation {
+        targets: [a, b]; properties: "opacity, scale"; to: 0.5; duration: 400
+        running: true
+    }
+}

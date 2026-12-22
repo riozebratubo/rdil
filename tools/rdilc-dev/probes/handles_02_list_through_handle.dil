@@ -1,0 +1,15 @@
+// aim: a read of this type through a handle
+Card : Rectangle {
+    property list<int> xs: [1]
+    property int n: 0
+    signal closed()
+    function bump() { n += 1 }
+    width: 10
+    height: 10
+}
+Screen : VerticalLayout {
+    id: root
+    property int k: 0
+    Column { id: board }
+    Text { text: "x"; onClicked: { let c = Card.create(board); root.k = c.xs.length } }
+}

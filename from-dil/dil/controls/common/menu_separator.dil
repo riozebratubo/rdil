@@ -1,0 +1,37 @@
+// MenuSeparator: a line between groups of menu items.
+//
+//     Menu {
+//         MenuItem { text: "Cut" }
+//         MenuSeparator { }
+//         MenuItem { text: "Paste" }
+//     }
+
+native {
+#include "dil/runtime/dil_menubar.h"
+}
+
+MenuSeparator : Item {
+    id: control
+
+    // A line in a native menu bar's menu too (dil_menubar.h).
+    function dil_joinBar() native {
+        dil::menubar::join(dil::menubar::Kind::Separator, &self, &self.root(), dil::menubar::Hooks());
+    }
+    Component.onCompleted:   { control.dil_joinBar() }
+    Component.onDestruction: native { dil::menubar::leave(&self); }
+
+    property color color: Theme.outlineVariant
+    property real  thickness: 1
+    property real  padding: Theme.spacing
+
+    width: fill
+    implicitHeight: control.thickness + control.padding * 2
+
+    Rectangle {
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.verticalCenter: parent.verticalCenter
+        height: control.thickness
+        color: control.color
+    }
+}

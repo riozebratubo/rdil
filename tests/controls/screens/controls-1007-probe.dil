@@ -1,0 +1,191 @@
+// Controls review PASS 6 (2026-10-07, on the uncommitted pass-4/5 fixes): the
+// suspicions from re-reading dil/controls, pinned down on one screen driven by
+// controls_1007_dtest.cpp. Each check states the expected behaviour, so a FAIL is a
+// finding confirmed.
+//
+//   nb      a Button narrower than its label: the label stays inside it
+//           (IconLabel elides to the content width).
+//   ncb     a CheckBox narrower than its label: likewise.
+//   gb      a GroupBox whose `label:` is a CheckBox and whose title is empty
+//           (the checkable-group idiom): the CheckBox is shown.
+//   bcb     a CheckBox with `checked: root.flag`, tapped: the binding still
+//           follows root.flag afterwards (the C++ setChecked keeps it).
+//   mi      a checkable MenuItem (Material: the trailing-check row), tapped,
+//           then unchecked by the app, then tapped again: it is checked.
+//   cmb     a ComboBox on index 2 whose model is replaced by a shorter one:
+//           the setModel puts currentIndex back to 0.
+//   mbar    the MenuBar { Menu { title } }: a "File" entry is shown.
+//   tfm     a TextField with focus; a Menu opened and picked: the field has
+//           the keyboard again (the popup gives focus back on close).
+
+ControlsProbe1007 : Item {
+    id: root
+
+    // ---- labels narrower than their text -----------------------------------
+    Button {
+        id: nb
+        x: 10
+        y: 10
+        width: 90
+        text: "A very long button label"
+    }
+    CheckBox {
+        id: ncb
+        x: 200
+        y: 10
+        width: 110
+        text: "A very long check box label"
+    }
+
+    // ---- a GroupBox with a CheckBox for its label --------------------------
+    GroupBox {
+        id: gb
+        x: 10
+        y: 80
+        width: 250
+        label: CheckBox { id: gbc; text: "Synchronize" }
+        Label { text: "body" }
+    }
+
+    // ---- a bound CheckBox, tapped ------------------------------------------
+    property bool flag: false
+    CheckBox {
+        id: bcb
+        x: 10
+        y: 220
+        text: "bound"
+        checked: root.flag
+    }
+    readonly property bool bcbOn: bcb.checked
+    function flagOn()  { root.flag = true }
+    function flagOff() { root.flag = false }
+
+    // ---- a checkable MenuItem unchecked by the app -------------------------
+    Menu {
+        id: mm
+        MenuItem { id: mi; text: "Wrap lines"; checkable: true }
+    }
+    readonly property bool miOn: mi.checked
+    function mmOpen() { mm.open() }
+    function miOff() { mi.checked = false }
+
+    // ---- a ComboBox whose model is replaced --------------------------------
+    property list<string> cities: ["Lisbon", "Porto", "Faro", "Braga"]
+    ComboBox {
+        id: cmb
+        x: 10
+        y: 300
+        width: 200
+        model: root.cities
+    }
+    readonly property int cmbIdx: cmb.currentIndex
+    readonly property string cmbText: cmb.currentText
+    function cmbTo2() { cmb.currentIndex = 2 }
+    function citiesShort() { root.cities = ["Coimbra"] }
+
+    // ---- the MenuBar with Menus written straight in ---------------------
+    MenuBar {
+        id: mbar
+        x: 0
+        y: 400
+        width: 420
+        Menu { id: fileMenu; title: "File"; MenuItem { text: "Open" } }
+    }
+
+    // ---- a Menu over a focused TextField ------------------------------------
+    TextField {
+        id: tfm
+        x: 10
+        y: 480
+        width: 200
+    }
+    Menu {
+        id: tfMenu
+        MenuItem { id: tfPaste; text: "Paste" }
+    }
+    readonly property bool tfmFocus: tfm.activeFocus
+    function tfmFocusIt() { tfm.forceActiveFocus() }
+    function tfMenuOpen() { tfMenu.open() }
+
+    // ---- values written out of range ----------------------------------------
+    // SpinBox, Slider and ProgressBar bound `value` to the range when it
+    // is set, and again when the range moves under it.
+    SpinBox { id: spo; x: 10; y: 560; from: 0; to: 10; value: 50 }
+    Slider  { id: slo; x: 200; y: 560; from: 0; to: 1; value: 5 }
+    readonly property int  spoVal: spo.value
+    readonly property real sloVal: slo.value
+    readonly property bool spoUp: spo.upEnabled
+
+    // ---- a CheckDelegate narrower than its label ----------------------------
+    // CheckDelegate elides the text; the box stays at the row's end.
+    CheckDelegate { id: ncd; x: 10; y: 640; width: 200; text: "A rather long check delegate label" }
+
+    // ---- after the fixes: the APIs added -----------------------------
+    ToolTip { id: sharedTip; shared: true }
+    readonly property bool sharedUp: sharedTip.opened
+    readonly property string sharedText: sharedTip.text
+    // An editable ComboBox: Return on a typed row's text makes it current.
+    property int cmeAccepted: 0
+    ComboBox {
+        id: cme
+        x: 10
+        y: 700
+        width: 200
+        editable: true
+        model: ["Lisbon", "Porto", "Faro"]
+        onAccepted: { root.cmeAccepted += 1 }
+    }
+    readonly property int cmeIdx: cme.currentIndex
+    readonly property string cmeEdit: cme.editText
+
+    // A Page's footer TabBar becomes a Footer (the setFooter).
+    Page {
+        id: pgf
+        x: 220
+        y: 700
+        width: 180
+        height: 120
+        title: "Inbox"
+        footer: TabBar { id: ftab; TabButton { text: "a" } }
+    }
+    readonly property int ftabPos: ftab.position
+    readonly property string pgfTitle: pgf.title
+
+    // ToolTip.show(text) with the timeout left out (a default argument), and
+    // the attached ToolTip.show from a handler.
+    ToolTip { id: tipi }
+    function tipSay() { tipi.show("Saved") }
+    readonly property bool tipiUp: tipi.opened
+    readonly property string tipiText: tipi.text
+    Button {
+        id: tipb
+        x: 10
+        y: 780
+        text: "Copy"
+        onClicked: { ToolTip.show("Copied", 5000) }
+    }
+
+    // TextArea.append, Slider orientation / increase, SpinBox range moving.
+    TextArea { id: tap; x: 10; y: 840; width: 150; height: 60 }
+    function tapLog() { tap.append("one"); tap.append("two") }
+    readonly property string tapText: tap.text
+    Slider { id: slv; x: 380; y: 10; orientation: Dil.Vertical }
+    readonly property bool slvVertical: slv.vertical
+    function slvUp() { slv.increase() }
+    readonly property real slvVal: slv.value
+    function spoNarrow() { spo.to = 5 }
+
+    // A checkable ItemDelegate.
+    ItemDelegate { id: idc; x: 220; y: 840; width: 180; text: "pick"; checkable: true }
+    readonly property bool idcOn: idc.checked
+
+    // Content-sized Buttons (an app's labels): never cut, at any density.
+    Row {
+        x: 10
+        y: 560
+        spacing: 4
+        Button { id: cs1; text: "Tentar novamente" }
+        Button { id: cs2; text: "Salvar" }
+        Button { id: cs3; text: "Save"; flat: true }
+    }
+}

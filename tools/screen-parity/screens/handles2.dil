@@ -1,0 +1,64 @@
+// console.log and kin, a created component holding another (both go when it does), and a
+// handle that names the component whose code is running.
+Pip : Rectangle {
+    property int n: 0
+    signal dropped(int count)
+    width: 10 + n * 4
+    height: 8
+    color: "#101010"
+    Component.onDestruction: { dropped(n) }
+}
+
+Tag : Column {
+    id: tag
+    property int hits: 0
+    spacing: 1
+    function poke(h: Tag) -> int {
+        h.hits = h.hits + 1
+        return h.hits
+    }
+    Rectangle {
+        width: 40 + tag.hits * 6
+        height: 14
+        color: "#30d0a0"
+    }
+    Pip { n: tag.hits }
+}
+
+Screen : VerticalLayout {
+    id: root
+    property Tag last
+    property int made: 0
+    spacing: 4
+
+    Rectangle {
+        width: 60
+        height: 20
+        color: "#7a5af0"
+        onClicked: {
+            made += 1
+            last = Tag.create(board, { hits: made })
+            console.log("made", made)
+        }
+    }
+    Rectangle {
+        width: 60
+        height: 20
+        color: "#2040ff"
+        onClicked: {
+            if last.valid {
+                let n = last.poke(last)
+                console.warn("poked {n}")
+            }
+        }
+    }
+    Rectangle {
+        width: 60
+        height: 20
+        color: "#d03060"
+        onClicked: { last.destroy() }
+    }
+
+    Column { id: board; spacing: 3 }
+    Text { text: "{board.count} {root.made}" }
+}

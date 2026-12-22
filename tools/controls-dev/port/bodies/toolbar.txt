@@ -1,0 +1,124 @@
+@@ common/editable_tool_bar.dil :: function dil_attach() native {
+        // (D59: DIL's hands the runtime a lambda that bumps dil_version.) What the
+        // written order is, now: the first frame shows the bar, not an empty one
+        // waiting a frame for it -- attach() orders the row at once.
+        let (me, row, bumped) = (self.dil_root_item(), self.row_item(), self.fire_dil_bumped_());
+        rdil_ui::toolbar::attach(self.cx(), me, row, bumped);
+        let v = self.dil_version_() + 1;
+        self.set_dil_version_(v);
+@@ common/editable_tool_bar.dil :: function dil_look() native {
+        let me = self.dil_root_item();
+        let look = rdil_ui::toolbar::ToolBarLook {
+            divider: self.divider_color(),
+            outline: self.outline_color(),
+            backdrop: self.color(),
+            divider_height: self.divider_height() as f32,
+            divider_edit_width: self.divider_edit_width() as f32,
+            divider_edit_height: self.divider_edit_height() as f32,
+            outline_radius: self.outline_radius() as f32,
+        };
+        rdil_ui::toolbar::set_look(self.cx(), me, look);
+@@ common/editable_tool_bar.dil :: function dil_push() native {
+        let (me, keys, editing, overflow) = (self.dil_root_item(), self.keys().clone(), self.dil_editing_(), self.overflow());
+        rdil_ui::toolbar::set_keys(self.cx(), me, &keys);
+        rdil_ui::toolbar::set_editing(self.cx(), me, editing);
+        rdil_ui::toolbar::set_overflow(self.cx(), me, overflow);
+@@ common/editable_tool_bar.dil :: function dil_defaults(v: int) -> list<string> reads() native {
+        let _ = v;
+        let me = self.dil_root_item();
+        return rdil_ui::toolbar::defaults(self.cx(), me);
+@@ common/editable_tool_bar.dil :: function dil_cut(v: int) -> list<string> reads() native {
+        let _ = v;
+        let me = self.dil_root_item();
+        return rdil_ui::toolbar::cut(self.cx(), me);
+@@ common/editable_tool_bar.dil :: function dil_merge(o: list<string>, k: list<string>, v: int) -> list<string> reads() native {
+        let _ = v;
+        let me = self.dil_root_item();
+        let (defaults, fixed) = (rdil_ui::toolbar::defaults(self.cx(), me), rdil_ui::toolbar::fixed(self.cx(), me));
+        return rdil_ui::toolbar::merge(&o, &k, &defaults, &fixed);
+@@ common/editable_tool_bar.dil :: function dil_deletedOf(keys: list<string>, v: int) -> list<string> reads() native {
+        let _ = v;
+        let me = self.dil_root_item();
+        let (defaults, fixed) = (rdil_ui::toolbar::defaults(self.cx(), me), rdil_ui::toolbar::fixed(self.cx(), me));
+        return rdil_ui::toolbar::deleted(&keys, &defaults, &fixed);
+@@ common/editable_tool_bar.dil :: function dil_knownNow(v: int) -> list<string> reads() native {
+        let _ = v;
+        let me = self.dil_root_item();
+        return rdil_ui::toolbar::known_of(&rdil_ui::toolbar::defaults(self.cx(), me));
+@@ common/editable_tool_bar.dil :: function dil_isDefault(keys: list<string>, v: int) -> bool reads() native {
+        let _ = v;
+        let me = self.dil_root_item();
+        return keys == rdil_ui::toolbar::defaults(self.cx(), me);
+@@ common/editable_tool_bar.dil :: function dil_divs(keys: list<string>) -> int reads() native {
+        return rdil_ui::toolbar::count_divs(&keys);
+@@ common/editable_tool_bar.dil :: function dil_moved(keys: list<string>, from: int, to: int) -> list<string> reads() native {
+        return rdil_ui::toolbar::moved(&keys, from, to);
+@@ common/editable_tool_bar.dil :: function dil_removed(keys: list<string>, at: int) -> list<string> reads() native {
+        return rdil_ui::toolbar::removed(&keys, at);
+@@ common/editable_tool_bar.dil :: function dil_inserted(keys: list<string>, at: int, key: string) -> list<string> reads() native {
+        return rdil_ui::toolbar::inserted(&keys, at, &key);
+@@ common/editable_tool_bar.dil :: function dil_textOf(k: string, v: int) -> string reads() native {
+        let _ = v;
+        let me = self.dil_root_item();
+        return rdil_ui::toolbar::text_of(self.cx(), me, &k);
+@@ common/editable_tool_bar.dil :: function dil_glyphOf(k: string, v: int) -> string reads() native {
+        let _ = v;
+        let me = self.dil_root_item();
+        return rdil_ui::toolbar::glyph_of(self.cx(), me, &k);
+@@ common/editable_tool_bar.dil :: function dil_familyOf(k: string, v: int) -> string reads() native {
+        let _ = v;
+        let me = self.dil_root_item();
+        let f = rdil_ui::toolbar::family_of(self.cx(), me, &k);
+        return if f.is_empty() { self.icon_family().to_string() } else { f };
+@@ common/editable_tool_bar.dil :: function dil_iconOf(k: string, v: int) -> string reads() native {
+        let _ = v;
+        let me = self.dil_root_item();
+        return rdil_ui::toolbar::icon_of(self.cx(), me, &k);
+@@ common/editable_tool_bar.dil :: function dil_enabledOf(a: string, v: int) -> bool reads() native {
+        let _ = v;
+        let me = self.dil_root_item();
+        return rdil_ui::toolbar::enabled_of(self.cx(), me, &a);
+@@ common/editable_tool_bar.dil :: function dil_deletable(k: string, v: int) -> bool reads() native {
+        let _ = v;
+        let me = self.dil_root_item();
+        return rdil_ui::toolbar::deletable(self.cx(), me, &k);
+@@ common/editable_tool_bar.dil :: function dil_editRightDp(v: int, w: real) -> real reads() native {
+        let _ = v;
+        let me = self.dil_root_item();
+        let s = self.c().scale;
+        let r = rdil_ui::toolbar::edit_right(self.cx(), me);
+        if r < 0.0 || s <= 0.0 {
+            return if rdil_ui::toolbar::rtl(self.cx(), me) { 0.0 } else { w };
+        }
+        return f64::from((r - self.cx().tree.frame(me).x) / s);
+@@ common/editable_tool_bar.dil :: function dil_rtl(v: int) -> bool reads() native {
+        let _ = v;
+        let me = self.dil_root_item();
+        return rdil_ui::toolbar::rtl(self.cx(), me);
+@@ common/editable_tool_bar.dil :: function dil_slotAt(x: real) -> int native {
+        let (me, area, s) = (self.dil_root_item(), self.edit_area_item(), self.c().scale);
+        let at = self.cx().tree.frame(area).x + x as f32 * s;
+        return rdil_ui::toolbar::slot_at(self.cx(), me, at);
+@@ common/editable_tool_bar.dil :: function dil_insertedAt(keys: list<string>, pos: int, key: string) -> list<string> reads() native {
+        return rdil_ui::toolbar::inserted_at(&keys, pos, &key);
+@@ common/editable_tool_bar.dil :: function dil_pieceAt(x: real) -> int native {
+        let (me, area, s) = (self.dil_root_item(), self.edit_area_item(), self.c().scale);
+        let at = self.cx().tree.frame(area).x + x as f32 * s;
+        return rdil_ui::toolbar::piece_at(self.cx(), me, at);
+@@ common/editable_tool_bar.dil :: function dil_dropAt(x: real, held: int) -> int native {
+        let (me, area, s) = (self.dil_root_item(), self.edit_area_item(), self.c().scale);
+        let at = self.cx().tree.frame(area).x + x as f32 * s;
+        return rdil_ui::toolbar::drop_index(self.cx(), me, at, held);
+@@ common/editable_tool_bar.dil :: function dil_span(at: int) -> list<real> native {
+        let (me, s) = (self.dil_root_item(), self.c().scale);
+        let f = self.cx().tree.frame(me);
+        return match rdil_ui::toolbar::box_of(self.cx(), me, at) {
+            Some(r) if s > 0.0 => vec![f64::from((r.x - f.x) / s), f64::from((r.y - f.y) / s), f64::from(r.w / s), f64::from(r.h / s)],
+            _ => vec![-1.0, 0.0, 0.0, 0.0],
+        };
+@@ common/editable_tool_bar.dil :: function dil_setDragged(at: int) native {
+        let me = self.dil_root_item();
+        rdil_ui::toolbar::set_dragged(self.cx(), me, at);
+@@ common/editable_tool_bar.dil :: Component.onDestruction: native {
+        let me = self.dil_root_item();
+        rdil_ui::toolbar::drop_bar(self.cx(), me);

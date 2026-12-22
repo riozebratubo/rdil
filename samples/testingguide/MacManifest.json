@@ -1,0 +1,16 @@
+{
+  "name": "Splitter",
+  "id": "org.dil.testingguide",
+  "bundle_id": "org.dil.testingguide",
+  "description": "Splitter",
+  "category": "public.app-category.utilities",
+  "copyright": "© Splitter",
+  "min_size": [
+    320,
+    400
+  ],
+  "default_size": [
+    800,
+    600
+  ]
+}

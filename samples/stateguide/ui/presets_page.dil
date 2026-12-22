@@ -1,0 +1,32 @@
+// A page that answers: it is opened with the current quantity, and says
+// which one was picked through a global signal before going back. Whoever
+// opened it listens with Connections; the page knows nothing about them.
+
+import "globals.dil"
+import "common.dil"
+
+PresetsPage : Page {
+    id: page
+
+    property int qty: 1
+    readonly property list<int> presets: [1, 2, 6, 12]
+
+    header: PageBar { title: dTr("Pick a quantity") }
+
+    Column {
+        anchors.fill: parent
+        padding: 16
+        spacing: 8
+        Label { text: "Now: {page.qty}" }
+        for p in page.presets {
+            Button {
+                text: "{p}"
+                highlighted: p == page.qty
+                onClicked: {
+                    Picks.qtyPicked(p)
+                    Nav.back()
+                }
+            }
+        }
+    }
+}

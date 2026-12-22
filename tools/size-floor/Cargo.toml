@@ -1,0 +1,14 @@
+# R0's size floor: what Rust itself costs before rdil adds anything.
+# Its own workspace, so its profiles never touch rdil's. Run measure.ps1.
+[workspace]
+resolver = "3"
+members = ["floor-exe", "floor-android"]
+
+[profile.release]
+opt-level = "z"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
+debug = false
+incremental = false

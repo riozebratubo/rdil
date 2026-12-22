@@ -1,0 +1,13 @@
+// expect: is a variable here, not a function
+// SH-13: a variable hides the built-in of its name.
+Case : Item {
+    Rectangle {
+        width: 40; height: 40
+        ShaderEffect {
+            u0: 0.5
+            fragment {
+                void main() { vec2 step = dil_TexCoord0; float s = step(0.5, step.x); fColor = vec4(s); }
+            }
+        }
+    }
+}

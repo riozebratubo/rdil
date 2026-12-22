@@ -1,0 +1,27 @@
+[package]
+name = "rdil-video"
+description = "Video files played through FFmpeg (DIL's dil/video, VIDEO)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+build = "build.rs"
+
+[dependencies]
+rdil-ui = { path = "../rdil-ui" }
+rdil-render = { path = "../rdil-render" }
+rdil-audio = { path = "../rdil-audio" }
+rdil-core = { path = "../rdil-core" }
+rdil-sys = { path = "../rdil-sys" }
+
+# tests/gpu.rs shows the GPU's pictures, on a device with no window (with OpenGL beside it, as
+# a whole-workspace build has: the route is the selected backend's alone)
+[target.'cfg(windows)'.dev-dependencies]
+rdil-render = { path = "../rdil-render", features = ["d3d11", "gl"] }
+
+[build-dependencies]
+cc = "=1.13.0"
+
+[lints]
+workspace = true

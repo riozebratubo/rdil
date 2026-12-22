@@ -1,0 +1,17 @@
+{
+  "name": "Calculator Theme",
+  "id": "org.dil.calculatortheme",
+  "bundle_id": "org.dil.calculatortheme",
+  "description": "Calculator Theme",
+  "icon": "icon.png",
+  "category": "public.app-category.utilities",
+  "copyright": "© Calculator Theme",
+  "min_size": [
+    320,
+    400
+  ],
+  "default_size": [
+    480,
+    760
+  ]
+}

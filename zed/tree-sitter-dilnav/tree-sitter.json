@@ -1,0 +1,26 @@
+{
+  "grammars": [
+    {
+      "name": "dilnav",
+      "camelcase": "Dilnav",
+      "scope": "source.dilnav",
+      "path": ".",
+      "file-types": ["nav"],
+      "highlights": "../extension/languages/dilnav/highlights.scm"
+    }
+  ],
+  "metadata": {
+    "version": "1.0.0",
+    "license": "MIT",
+    "description": "DIL routes files: .nav",
+    "authors": [{ "name": "DIL" }]
+  },
+  "bindings": {
+    "c": false,
+    "go": false,
+    "node": false,
+    "python": false,
+    "rust": false,
+    "swift": false
+  }
+}

@@ -1,0 +1,36 @@
+// expect: ok
+// style: both
+// Every basic control, with the properties it gives it.
+Screen : VerticalLayout {
+    id: root
+    property int taps: 0
+    property real level: 30
+
+    CheckBox { id: wrap; text: "Wrap"; checked: true; onToggled: { root.taps += 1 } }
+    RadioButton { text: "A"; checked: true }
+    RadioButton { text: "B" }
+    Switch { id: radio; text: "Wi-Fi"; onToggled: { root.taps += 1 } }
+    Slider { id: vol; from: 0; to: 100; value: root.level; stepSize: 5; snapAlways: true
+             onMoved: { root.level = vol.value } }
+    Slider { vertical: true; height: 120 }
+    RangeSlider { id: band; from: 0; to: 100; first.value: 10; second.value: 90 }
+    Dial { id: gain; from: 0; to: 10; value: 4; stepSize: 1 }
+    SpinBox { id: copies; from: 1; to: 9; value: 2; editable: true; onValueModified: { root.taps += 1 } }
+    ProgressBar { from: 0; to: 100; value: root.level }
+    ProgressBar { indeterminate: true }
+    BusyIndicator { running: root.taps > 0 }
+    ToolButton { text: "Tool"; onClicked: { root.taps += 1 } }
+    RoundButton { text: "+"; onClicked: { root.taps += 1 } }
+    DelayButton { text: "Hold"; delay: 800; onActivated: { root.taps += 1 } }
+    Label { text: "level {Math.round(root.level)}" }
+    Label {
+        text: "a long label that has somewhere to wrap"
+        width: 120
+        wrapMode: root.taps > 0 ? "WordWrap" : "NoWrap"
+        elide: "ElideRight"
+        horizontalAlignment: "center"
+    }
+    Text {
+        text: "{wrap.checked} {radio.position} {vol.position} {band.first.value} {gain.value} {copies.value}"
+    }
+}

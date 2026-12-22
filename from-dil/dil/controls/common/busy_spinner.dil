@@ -1,0 +1,69 @@
+// BusySpinner -- what a BusyIndicator draws, in either style.
+//
+// Three quarters of a ring, turned by an animation that runs only while it is
+// running: a stopped indicator asks for no frames at all. The animation is a
+// RotationAnimator: it only turns the ring, so its frames are
+// fast frames ("Fast frames" in dil.h) -- the ring's vertices turned in last
+// frame's drawing, not the screen built again.
+//
+// Its circle is worked out from the theme's size rather than from the box it
+// is given, so the path is the same whatever the layout does with it: a path
+// whose points are read back from the layout would be built before the first
+// one has run.
+
+BusySpinner : Item {
+    id: art
+
+    property bool running: true
+    property bool wavy: false   // drawn wavy by the Material You style only
+    property color color: Theme.trackActiveColor
+    property real size: Theme.busySize
+
+    readonly property real ring: (art.size - Theme.busyStroke) * 0.5
+    readonly property real mid: art.size * 0.5
+
+    width: art.size
+    height: art.size
+
+    // The box a layout gives it may be smaller than the theme's size (
+    // `Layout.maximumHeight: parent.height - 8` in a tool bar): the ring is
+    // centred in it and scaled to its shorter side.
+    readonly property real fit: art.width > 0 && art.height > 0
+        ? Math.min(art.width, art.height) / art.size : 1
+
+    Shape {
+        x: (art.width - art.size) * 0.5
+        y: (art.height - art.size) * 0.5
+        width: art.size
+        height: art.size
+        scale: art.fit
+        visible: art.running
+        RotationAnimator on rotation {
+            running: art.running
+            loops: Animation.Infinite
+            from: 0
+            to: 360
+            duration: 1100
+        }
+        ShapePath {
+            strokeColor: art.color
+            strokeWidth: Theme.busyStroke
+            fillColor: "#00000000"
+            capStyle: ShapePath.RoundCap
+            startX: art.mid
+            startY: art.mid - art.ring
+            // Three quarters of the way round, clockwise from the top: that
+            // ends at the LEFT of the circle, not the right -- the arc SVG
+            // draws between two points is picked by these two flags, and the
+            // other end point would put the circle's centre outside the box.
+            PathArc {
+                x: art.mid - art.ring
+                y: art.mid
+                radiusX: art.ring
+                radiusY: art.ring
+                useLargeArc: true
+                clockwise: true
+            }
+        }
+    }
+}

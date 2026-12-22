@@ -1,0 +1,33 @@
+// `native type` (D54): the app's own object carried as a value, compared by identity.
+// native_type1.cxx.dil is dilc's twin.
+native {
+#[derive(Default)]
+pub struct Box1 {
+    pub n: i32,
+}
+thread_local! {
+    static ONE: Rc<Box1> = Rc::new(Box1 { n: 7 });
+}
+}
+
+native type Vm class "Box1" header "unused"
+
+Screen : VerticalLayout {
+    id: root
+    property Vm vm
+    property int sets: 0
+    spacing: 4
+
+    Rectangle {
+        width: 60
+        height: 20
+        color: "#7a5af0"
+        onClicked: native {
+            let held = self.vm().0.is_some();
+            let next = if held { NativeRef(None) } else { NativeRef(Some(ONE.with(Rc::clone))) };
+            self.set_vm(next);
+            self.set_sets(self.sets() + 1);
+        }
+    }
+    Text { text: "{root.vm ? \"held\" : \"none\"} {root.sets}" }
+}

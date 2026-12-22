@@ -1,0 +1,65 @@
+//! The locales rdil has number and date tables for (tools/unicode/gen_locale.py). Each is
+//! its own module: an app links the ones its `locales` lists.
+
+pub mod ar;
+pub mod ar_eg;
+pub mod ar_sa;
+pub mod bg;
+pub mod bn;
+pub mod ca;
+pub mod cs;
+pub mod da;
+pub mod de;
+pub mod de_at;
+pub mod de_ch;
+pub mod el;
+pub mod en;
+pub mod en_au;
+pub mod en_gb;
+pub mod en_in;
+pub mod es;
+pub mod es_mx;
+pub mod et;
+pub mod fa;
+pub mod fi;
+pub mod fil;
+pub mod fr;
+pub mod fr_ca;
+pub mod fr_ch;
+pub mod he;
+pub mod hi;
+pub mod hr;
+pub mod hu;
+pub mod id;
+pub mod it;
+pub mod mr;
+pub mod ne;
+pub mod ja;
+pub mod ko;
+pub mod lt;
+pub mod lv;
+pub mod ms;
+pub mod nb;
+pub mod nl;
+pub mod pl;
+pub mod pt;
+pub mod pt_pt;
+pub mod ro;
+pub mod ru;
+pub mod sk;
+pub mod sl;
+pub mod sr;
+pub mod sv;
+pub mod sw;
+pub mod ta;
+pub mod te;
+pub mod th;
+pub mod tr;
+pub mod uk;
+pub mod ur;
+pub mod vi;
+pub mod zh;
+pub mod zh_hant;
+
+/// Every locale: for tests and tools; an app names the ones it lists instead.
+pub static ALL: [&crate::locale::Data; 59] = [&ar::DATA, &ar_eg::DATA, &ar_sa::DATA, &bg::DATA, &bn::DATA, &ca::DATA, &cs::DATA, &da::DATA, &de::DATA, &de_at::DATA, &de_ch::DATA, &el::DATA, &en::DATA, &en_au::DATA, &en_gb::DATA, &en_in::DATA, &es::DATA, &es_mx::DATA, &et::DATA, &fa::DATA, &fi::DATA, &fil::DATA, &fr::DATA, &fr_ca::DATA, &fr_ch::DATA, &he::DATA, &hi::DATA, &hr::DATA, &hu::DATA, &id::DATA, &it::DATA, &mr::DATA, &ne::DATA, &ja::DATA, &ko::DATA, &lt::DATA, &lv::DATA, &ms::DATA, &nb::DATA, &nl::DATA, &pl::DATA, &pt::DATA, &pt_pt::DATA, &ro::DATA, &ru::DATA, &sk::DATA, &sl::DATA, &sr::DATA, &sv::DATA, &sw::DATA, &ta::DATA, &te::DATA, &th::DATA, &tr::DATA, &uk::DATA, &ur::DATA, &vi::DATA, &zh::DATA, &zh_hant::DATA];

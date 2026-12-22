@@ -1,0 +1,7 @@
+// expect: ok
+// A struct literal named like a struct, not a control, still means the struct.
+struct Pt { x: int, y: int }
+StructLitProbe : Item {
+    property Pt p: Pt { x: 1, y: 2 }
+    GroupBox { label: Label { text: "{p.x}" } }
+}

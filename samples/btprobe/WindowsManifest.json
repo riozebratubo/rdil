@@ -1,0 +1,14 @@
+{
+  "name": "BT probe",
+  "id": "btprobe",
+  "publisher": "",
+  "description": "BT probe",
+  "min_size": [
+    320,
+    400
+  ],
+  "default_size": [
+    800,
+    600
+  ]
+}

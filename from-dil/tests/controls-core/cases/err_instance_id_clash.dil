@@ -1,0 +1,14 @@
+// expect: has the same name as the component's own
+// A component inside another is reached by an accessor named by its id, so the
+// id cannot be one of the outer component's own names.
+Chip : Rectangle {
+    id: root
+    width: 40
+    height: 24
+}
+
+Tile : Item {
+    id: root
+    property int box: 1
+    Chip { id: box }
+}

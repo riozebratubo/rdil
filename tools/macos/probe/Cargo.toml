@@ -1,0 +1,39 @@
+# The Mac host's probe (R12, DIL's dil/test/macos): synthesized NSEvents handed to rdil's
+# view -- ⌘ shortcuts, ⌘[ as Back, the mouse, a trackpad's precise scroll, the input method,
+# the Edit menu on a field -- and what reached the screen logged. Run by
+# tools/macos/host-test.sh.
+[package]
+name = "macprobe"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "macprobe"
+path = "main.rs"
+
+[features]
+# ACCESSIBILITY: VoiceOver's tree, read back and pressed through NSAccessibility
+accessibility = ["rdil/accessibility"]
+
+[dependencies]
+rdil = { path = "../../../crates/rdil" }
+rdil-ui = { path = "../../../crates/rdil-ui" }
+rdil-core = { path = "../../../crates/rdil-core" }
+rdil-render = { path = "../../../crates/rdil-render" }
+rdil-sys = { path = "../../../crates/rdil-sys" }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+rdil-host-macos = { path = "../../../crates/rdil-host-macos" }
+
+[build-dependencies]
+rdilc = { path = "../../../rdilc" }
+
+[lints]
+workspace = true
+
+[package.metadata.rdil]
+version_name = "1.0"
+version_code = 1

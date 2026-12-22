@@ -1,0 +1,74 @@
+// A Connections on a global inside a block's copies (dilc review 2026-10-22; rdilc 2026-12-13,
+// R19: buildall's device menu): each copy hears the change and runs its handler as itself.
+// DIL's tests/runtime-models-views/blocks-test.dil, its GlobalInCopies part; driven by
+// blocks_global.rs.
+global BlocksStation
+{
+    property int channel: 0
+}
+
+// A component instance as the delegate, as an app's channel MenuItem was.
+BlocksChip : Item
+{
+    property int  slot: 0
+    property bool lit: false
+    width: 20
+    height: 20
+}
+
+BlocksGlobalTest : Column
+{
+    id: groot
+    property int    count: 3
+    property int    heardChips: 0
+    property int    heardTimers: 0
+    property int    heardRows: 0
+    property int    litChips: 0
+    property string lastLit: ""
+
+    // An Instantiator's copies of a component.
+    Instantiator {
+        model: groot.count
+        delegate: BlocksChip {
+            id: chip
+            required property int index
+            slot: index + 1
+            Connections {
+                target: BlocksStation
+                function onChannelChanged() {
+                    groot.heardChips += 1
+                    chip.lit = BlocksStation.channel === chip.slot
+                    if (chip.lit) {
+                        groot.litChips += 1
+                        groot.lastLit = "chip " + chip.slot
+                    }
+                }
+            }
+        }
+    }
+
+    // A built-in element as the delegate.
+    Instantiator {
+        model: groot.count
+        delegate: Timer {
+            interval: 1000
+            Connections {
+                target: BlocksStation
+                function onChannelChanged() { groot.heardTimers += 1 }
+            }
+        }
+    }
+
+    // A Repeater's drawn copies.
+    Repeater {
+        model: groot.count
+        delegate: Rectangle {
+            width: 10
+            height: 10
+            Connections {
+                target: BlocksStation
+                function onChannelChanged() { groot.heardRows += 1 }
+            }
+        }
+    }
+}

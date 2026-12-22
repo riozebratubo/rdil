@@ -1,0 +1,8 @@
+{
+  "name": "SysProbe",
+  "id": "org.dil.sysprobe",
+  "description": "The Mac's system pieces, probed",
+  "min_size": [320, 300],
+  "default_size": [480, 360],
+  "usage": { "camera": "The probe takes one picture to check the camera path.", "microphone": "The probe checks the microphone permission." }
+}

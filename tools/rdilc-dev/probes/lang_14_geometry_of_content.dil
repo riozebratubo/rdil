@@ -1,0 +1,12 @@
+// aim: a geometry read through an instance's content or a ParentChange
+Screen : VerticalLayout {
+    id: root
+    Rectangle { id: a; width: 40; height: 40 }
+    Rectangle {
+        id: b
+        width: 10
+        height: 10
+        states: [ State { name: "in"; ParentChange { target: b; parent: a } } ]
+    }
+    Text { text: "{b.x}"; onClicked: { b.state = "in" } }
+}

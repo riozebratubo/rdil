@@ -1,0 +1,45 @@
+// BusyIndicator: something is happening.
+//
+//     BusyIndicator { running: loading }
+//
+// A ring with a gap, turning. Stopped, it is not drawn and asks for no frames:
+// the animation is what makes it want them.
+
+BusyIndicator : Item {
+    id: control
+
+    property bool running: true
+    // Material 3 Expressive's wavy circle: the Material You
+    // style's; the others turn their ring as before.
+    property bool wavy: Theme.busyWavy
+    property real size: Theme.busySize
+    // Material.accent: what the ring is drawn in, `Material.accent` on
+    // the indicator or on anything it is written inside.
+    property color Material.accent: Theme.trackActiveColor
+    property color color: control.Material_accent
+
+    // `size` is the ring; the style may leave room round it (padding), and a
+    // width or height written by the app takes the ring in with it.
+    width: control.size + Theme.busyPad * 2
+    height: control.size + Theme.busyPad * 2
+
+    // Said as busy while it turns, as LoadingIndicator is (one catalog entry
+    // for both); stopped, it is not drawn and not in the tree.
+    Accessible.role: Accessible.ProgressBar
+    Accessible.name: dTr("Loading")
+    Accessible.ignored: !control.running
+
+    slot contentItem: spinnerHolder
+
+    StackLayout {
+        id: spinnerHolder
+        anchors.fill: parent
+        anchors.margins: Theme.busyPad
+        clip: false
+        BusySpinner {
+            running: control.running && control.visible
+            wavy: control.wavy
+            color: control.enabled ? control.color : Theme.disabledIndicatorColor
+        }
+    }
+}

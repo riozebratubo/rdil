@@ -1,0 +1,20 @@
+// Keys on a component held by a repeated block's copies.
+Chip : Rectangle {
+    width: 20
+    height: 12
+    color: "#30d0a0"
+    activeFocusOnTab: true
+}
+
+Screen : VerticalLayout {
+    id: root
+    property int hits: 0
+    spacing: 2
+    for i in 0..3 {
+        Chip {
+            focus: i == 0
+            Keys.onPressed: { root.hits += i + 1 }
+        }
+    }
+    Text { text: "{root.hits}" }
+}

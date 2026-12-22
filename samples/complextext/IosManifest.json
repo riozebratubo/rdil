@@ -1,0 +1,9 @@
+{
+  "name": "ComplexText",
+  "id": "org.dil.complextext",
+  "bundle_id": "org.dil.complextext",
+  "description": "ComplexText",
+  "category": "public.app-category.utilities",
+  "copyright": "© ComplexText",
+  "devices": "both"
+}

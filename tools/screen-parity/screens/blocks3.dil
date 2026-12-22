@@ -1,0 +1,39 @@
+// if / else chains: one branch at a time, picked again whenever what a condition reads
+// changes; two chains in one layout, and one with no else.
+Screen : VerticalLayout {
+    id: root
+    property int  n:    0
+    property bool flag: false
+    property string mode: "a"
+    spacing: 2
+
+    Text { text: "n {root.n} {root.mode}"; onClicked: { root.n = root.n > 4 ? 0 : root.n + 1 } }
+
+    if n == 0 {
+        Text { text: "none"; onClicked: { root.n = 3 } }
+    } else if n < 3 {
+        Text { text: "few {root.n}"; onClicked: { root.flag = !root.flag } }
+    } else if flag {
+        Rectangle { height: 12; color: "#f0c040"; onClicked: { root.flag = false } }
+    } else {
+        Rectangle {
+            height: 10 + root.n
+            color: "#30d0a0"
+            onClicked: { root.n = 0; root.mode = root.mode == "a" ? "b" : "c" }
+        }
+    }
+
+    Rectangle { height: 3; color: "#2a2a34" }
+
+    if mode == "a" {
+        Text { text: "mode a"; onClicked: { root.mode = "b" } }
+    } else if mode == "b" {
+        Text { text: "mode b"; onClicked: { root.mode = "c" } }
+    }
+
+    if flag {
+        Text { text: "flag" }
+    } else {
+        Text { text: "no flag"; onClicked: { root.flag = true; root.mode = "a" } }
+    }
+}

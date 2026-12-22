@@ -1,0 +1,23 @@
+[package]
+name = "rdil-process"
+description = "A program started and talked to, and the Process element (DIL's dil/process, PROCESS)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+rdil-core = { path = "../rdil-core" }
+rdil-ui = { path = "../rdil-ui" }
+rdil-sys = { path = "../rdil-sys" }
+
+# what the tests start (DIL's process/test/process_child.cpp)
+[[bin]]
+name = "rdil-process-child"
+path = "child/main.rs"
+test = false
+doc = false
+
+[lints]
+workspace = true

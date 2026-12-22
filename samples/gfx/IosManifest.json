@@ -1,0 +1,9 @@
+{
+  "name": "DIL Graphics",
+  "id": "org.dil.gfx",
+  "bundle_id": "org.dil.gfx",
+  "description": "DIL Graphics",
+  "category": "public.app-category.utilities",
+  "copyright": "© DIL Graphics",
+  "devices": "both"
+}

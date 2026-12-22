@@ -1,0 +1,109 @@
+// The controls-review fixes of 2026-10-02, pinned down (tests/regress/
+// controls-1002/README.md): one screen per finding, driven by
+// controls_fixes_dtest.cpp through dil::test::Screen.
+//
+// The root's children, in order:
+//   0 tum    Tumbler: reports a spin, rests its current row in the middle
+//   1 band   RangeSlider: two handles parked together at `from` come apart
+//   2 slNo   Slider, NoSnap: no snapping at all, drag or release
+//   3 slRel  Slider, SnapOnRelease: free while dragged, a step as it lets go
+//   4 slLive Slider, live: false: the handle moves, the value waits
+//   5 sp     SpinBox: a typed number is clamped; the shown number follows step()
+//   6 rep    Button, autoRepeat: a release off the button eats no later tap
+//   7 sd     SwipeDelegate with only swipe.right: it never opens leftward
+//   8 md     MessageDialog: accept() says accepted, Back says rejected
+
+ControlsFixesTest : VerticalLayout {
+    id: root
+    spacing: 8
+
+    // ---- Tumbler --------------------------------------------------------
+    property int tumblerPicked: -1
+    readonly property int tumblerIndex: tum.currentIndex
+    Tumbler {
+        id: tum
+        width: 240
+        rowHeight: 40
+        visibleItemCount: 3
+        model: ["zero", "one", "two", "three", "four"]
+        currentIndex: 2
+        onCurrentIndexChanged: { root.tumblerPicked = tum.currentIndex }
+    }
+
+    // ---- RangeSlider ----------------------------------------------------
+    property real bandLo: -1
+    property real bandHi: -1
+    RangeSlider {
+        id: band
+        width: 300
+        from: 0
+        to: 100
+        first.value: 0
+        second.value: 0
+        onMoved: {
+            root.bandLo = band.first.value
+            root.bandHi = band.second.value
+        }
+    }
+
+    // ---- Slider ---------------------------------------------------------
+    readonly property real noSnapValue: slNo.value
+    Slider { id: slNo; width: 300; from: 0; to: 100; stepSize: 10 }
+
+    readonly property real relValue: slRel.value
+    Slider { id: slRel; width: 300; from: 0; to: 100; stepSize: 10
+             snapMode: Slider.SnapOnRelease }
+
+    readonly property real liveValue: slLive.value
+    readonly property real livePos: slLive.position
+    Slider { id: slLive; width: 300; from: 0; to: 100; live: false }
+
+    // ---- SpinBox --------------------------------------------------------
+    readonly property int spinValue: sp.value
+    SpinBox { id: sp; from: 0; to: 200; value: 50; editable: true }
+    function typeBig()  { sp.take("999") }
+    function typeJunk() { sp.take("x7") }
+    function bumpDown() { sp.step(-1) }
+
+    // ---- Button, autoRepeat ----------------------------------------------
+    property int clicks: 0
+    Button {
+        id: rep
+        width: 200
+        text: "rep"
+        autoRepeat: true
+        onClicked: { root.clicks += 1 }
+    }
+
+    // ---- SwipeDelegate, one-sided -----------------------------------------
+    readonly property real rowPos: sd.swipe.position
+    SwipeDelegate {
+        id: sd
+        width: 300
+        text: "a row"
+        swipe.right: Rectangle { color: "#b3261e" }
+    }
+
+    // ---- MessageDialog ----------------------------------------------------
+    property int dlgAccepted: 0
+    property int dlgRejected: 0
+    MessageDialog {
+        id: md
+        text: "ask"
+        buttons: MessageDialog.Ok | MessageDialog.Cancel
+        onAccepted: { root.dlgAccepted += 1 }
+        onRejected: { root.dlgRejected += 1 }
+    }
+    function dlgOpen()   { md.open() }
+    function dlgAccept() { md.accept() }
+
+    // Words of the app's own, as a translated app hands them in.
+    MessageDialog {
+        id: mdWords
+        text: "ask in words"
+        buttons: MessageDialog.Yes | MessageDialog.No
+        yesText: "Sim"
+        noText: "Não"
+    }
+    function dlgWordsOpen() { mdWords.open() }
+}

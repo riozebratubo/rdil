@@ -1,0 +1,6 @@
+// aim: a field of / a write into a matrix4x4, Dil.matrix4x4 of a list
+Screen : VerticalLayout {
+    id: root
+    property matrix4x4 m: Dil.matrix4x4([1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1])
+    Text { text: "{root.m.m11}"; onClicked: { root.m.m11 = 2 } }
+}

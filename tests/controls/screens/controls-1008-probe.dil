@@ -1,0 +1,112 @@
+// Controls review PASS 13 (2026-10-08): findings probed. Each check states
+// the expected behaviour; the dtest asserts it, so a failure is a finding, not a
+// regression.
+//
+//   db    a Button listening for doubleClicked: it says clicked ONCE for a
+//         double click -- the second release is the double, not another
+//         click. Mouse: wasDoubleClick suppresses trigger()
+//         (qquickabstractbutton.cpp handleRelease); touch: trigger(true)
+//         says doubleClicked INSTEAD of clicked.
+//   pb    a Button listening only for clicked: two quick taps are two
+//         clicks, which only counts a double where doubleClicked is
+//         connected (isDoubleClickConnected gates both paths).
+//   dr    an ItemDelegate listening for both: same rule as db.
+//   cb    a CheckBox listening for both: the double tap still turns the box
+//         over twice (the nextCheckState runs on both releases) and clicks
+//         once -- a double tap leaves the box as it was.
+//   ks    ComboBox type-to-select (the keySearch): a typed letter walks the
+//         closed box to the next row starting with it, wrapping, and says
+//         activated; rows are picked case-insensitively.
+//   sl    a Slider shows pressed while an arrow key steps it (the
+//         keyPressEvent setPressed(true)) and lets it go on the release.
+//   vr    a vertical RangeSlider: the orientation -- the start at the
+//         bottom; a press near an end takes that end's handle there.
+//   mn    a Menu's highlighted row triggers on Space, as the focused
+//         MenuItem does.
+
+ControlsProbe1008 : Item {
+    id: root
+
+    property int dbClicks: 0
+    property int dbDoubles: 0
+    Button {
+        id: db
+        x: 10; y: 10
+        text: "Both"
+        onClicked: { root.dbClicks = root.dbClicks + 1 }
+        onDoubleClicked: { root.dbDoubles = root.dbDoubles + 1 }
+    }
+
+    property int pbClicks: 0
+    Button {
+        id: pb
+        x: 10; y: 80
+        text: "Plain"
+        onClicked: { root.pbClicks = root.pbClicks + 1 }
+    }
+
+    property int drClicks: 0
+    property int drDoubles: 0
+    ItemDelegate {
+        id: dr
+        x: 10; y: 150
+        width: 300
+        text: "Row"
+        onClicked: { root.drClicks = root.drClicks + 1 }
+        onDoubleClicked: { root.drDoubles = root.drDoubles + 1 }
+    }
+
+    property int cbClicks: 0
+    property int cbToggles: 0
+    property int cbDoubles: 0
+    CheckBox {
+        id: cb
+        x: 10; y: 220
+        text: "Box"
+        onClicked: { root.cbClicks = root.cbClicks + 1 }
+        onToggled: { root.cbToggles = root.cbToggles + 1 }
+        onDoubleClicked: { root.cbDoubles = root.cbDoubles + 1 }
+    }
+    readonly property bool cbOn: cb.checked
+
+    property int ksActs: 0
+    ComboBox {
+        id: ks
+        x: 10; y: 290
+        width: 200
+        model: ["one", "two", "three", "four"]
+        onActivated: { root.ksActs = root.ksActs + 1 }
+    }
+    function focusKs() { ks.forceActiveFocus() }
+    readonly property int ksIndex: ks.currentIndex
+
+    Slider { id: sl; x: 10; y: 370; width: 200; from: 0; to: 1; value: 0.5 }
+    function focusSl() { sl.forceActiveFocus() }
+    readonly property bool slPressed: sl.pressed
+    readonly property real slValue: sl.value
+
+    RangeSlider {
+        id: vr
+        x: 260; y: 300
+        orientation: Dil.Vertical
+        height: 200
+        first.value: 0.3
+        second.value: 0.7
+    }
+    readonly property real vrFirst: vr.first.value
+    readonly property real vrSecond: vr.second.value
+
+    property int mnHits: 0
+    Button {
+        id: mb
+        x: 10; y: 440
+        text: "More"
+        Menu {
+            id: mn
+            MenuItem { text: "Alpha"; onTriggered: { root.mnHits = root.mnHits + 1 } }
+            MenuItem { text: "Beta" }
+        }
+    }
+    function menuOpen() { mn.open() }
+    readonly property bool mnUp: mn.opened
+}

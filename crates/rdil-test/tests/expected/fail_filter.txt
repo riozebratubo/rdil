@@ -1,0 +1,32 @@
+********* Start testing of selftest_fail *********
+Config: Using rdil Test 1.0
+FAIL!  : Fail::compare_ints() Compared values are not the same
+   Actual   (2 + 2): 4
+   Expected (5)    : 5
+   Loc: [selftest_fail.rs(31)]
+FAIL!  : Fail::compare_strings() Compared values are not the same
+   Actual   (got)        : "line\none \"quoted\""
+   Expected ("line\ntwo"): "line\ntwo"
+   Loc: [selftest_fail.rs(36)]
+FAIL!  : Fail::compare_doubles() Compared values are not the same
+   Actual   (0.1 + 0.2): 0.30000000000000004
+   Expected (0.30001)  : 0.30001
+   Loc: [selftest_fail.rs(40)]
+FAIL!  : Fail::compare_vectors() Compared values are not the same
+   Actual   (vec![1, 2, 3]): [1, 2, 3]
+   Expected (vec![1, 2])   : [1, 2]
+   Loc: [selftest_fail.rs(44)]
+FAIL!  : Fail::compare_without_printer() Compared values are not the same
+   Actual   (Opaque(1)): <no Show or Debug for this type>
+   Expected (Opaque(2)): <no Show or Debug for this type>
+   Loc: [selftest_fail.rs(48)]
+FAIL!  : Fail::compare_lt() The computed value is expected to be less than the baseline, but is not
+   Computed (2): 2
+   Baseline (1): 1
+   Loc: [selftest_fail.rs(56)]
+FAIL!  : FailRows::one_row_fails(bad) Compared values are not the same
+   Actual   (row.v): 2
+   Expected (1)    : 1
+   Loc: [selftest_fail.rs(121)]
+Totals: 0 passed, 7 failed, 0 skipped, Nms
+********* Finished testing of selftest_fail *********

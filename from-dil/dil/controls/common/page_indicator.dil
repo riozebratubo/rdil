@@ -1,0 +1,164 @@
+// PageIndicator: one dot per page, the current one
+// filled in.
+//
+//     SwipeView { id: view; Page { } Page { } Page { } }
+//     PageIndicator {
+//         count: view.count
+//         currentIndex: view.currentIndex
+//         onTapped: { view.setCurrentIndex(index) }
+//     }
+//
+// It knows nothing about the view: a screen tells it how many pages there are
+// and which one is on, which is how one wires the two together as well.
+// `interactive` makes the dots answer a press this way: while the
+// finger is down the dot under it shows pressed (the finger may slide along
+// the row, and the dot follows), and only the RELEASE commits -- the
+// handleRelease sets currentIndex from the pressed dot, and an ungrab (a
+// list stealing the gesture for its scroll) commits nothing. `tapped` says
+// which dot the release took (so `SwipeView { currentIndex:
+// indicator.currentIndex }` follows it). A press belongs to the NEAREST dot,
+// as a lookup falls back to the nearest centre: the gap between two dots
+// splits at its middle.
+
+native {
+#include "dil/runtime/dil_i18n.h"
+#include <cmath>
+}
+
+PageIndicator : Item {
+    id: control
+
+    property int  count: 0
+    property int  currentIndex: 0
+    // The most dots it makes. With more pages than that it shows a run of them
+    // that keeps the current page in its middle, as a phone's launcher does:
+    // a count bound to a long list (or one worked out wrong) made an element
+    // a page, a million of them for a million rows (review 2026-11-14).
+    // `firstIndex` is the page the first dot stands for: 0 unless there are
+    // more pages than dots. A `delegate`'s `index` counts the dots, so its
+    // page is `index + pi.firstIndex`.
+    property int  maximumDots: 64
+    readonly property int dil_shown: Math.max(0, Math.min(control.count, Math.max(1, control.maximumDots)))
+    readonly property int firstIndex: Math.max(0, Math.min(control.currentIndex - Math.floor(control.dil_shown / 2),
+                                                           control.count - control.dil_shown))
+    property bool interactive: false
+    // Control.hoverEnabled: whether a mouse pointer over it shows.
+    property bool hoverEnabled: true
+
+    property real  dotSize: Theme.pageIndicatorSize
+    property real  spacing: Theme.pageIndicatorSpacing
+    property color color: Theme.pageIndicatorColor
+    property color currentColor: Theme.pageIndicatorCurrentColor
+
+    callback tapped(int index)
+
+    width: content
+    height: content
+
+    Accessible.role: Accessible.StaticText
+    Accessible.description: "{control.currentIndex + 1} / {control.count}"
+
+    // Laid out right to left with the language, as every row is: the first
+    // dot is then the rightmost, and the finger arithmetic below follows.
+    readonly property bool mirrored: control.LayoutMirroring.enabled
+
+    // Padding round the row (Material: 6, with 6 between the dots).
+    property real padding: Theme.pageIndicatorPadding
+
+    HorizontalLayout {
+        id: row
+        spacing: control.spacing
+        padding: control.padding
+        clip: false
+
+        for i in 0..control.dil_shown {
+            // Each dot's holder: what `delegate:` gives takes the place of the
+            // dot below, one per page (see the slot).
+            StackLayout {
+                id: dotHolder
+                width: content
+                height: content
+                alignment: "center"
+                clip: false
+
+                Item {
+                    width: control.dotSize
+                    height: control.dotSize
+
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: control.dotSize * 0.5
+                        // The dot under a finger shows pressed between the two
+                        // looks, as a delegate draws its `pressed` state.
+                        color: i + control.firstIndex == control.currentIndex ? control.currentColor
+                             : i + control.firstIndex == control.pressedIndex ? Theme.pageIndicatorPressedColor
+                             : control.color
+                    }
+                }
+            }
+        }
+    }
+
+    // `delegate`: each dot an element of the screen's own, where `index`
+    // is its page -- `delegate: Rectangle { width: 12; height: 12; radius: 6;
+    // color: index == pi.currentIndex ? "white" : "gray" }`. The delegate
+    // reads a `pressed` of its own; here it is `index == pi.pressedIndex`.
+    slot delegate: dotHolder
+
+    // The dot under the finger while one is down, -1 otherwise: the pressed
+    // look only -- the RELEASE is what commits,
+    // so a press a list steals (canceled) changes nothing.
+    property int pressedIndex: -1
+
+    MouseArea {
+        id: area
+        anchors.fill: parent
+        enabled: control.interactive
+        hoverEnabled: control.hoverEnabled
+        onPressed:         { control.pressedIndex = control.dil_at(x, y) }
+        onPositionChanged: { if area.pressed { control.pressedIndex = control.dil_at(x, y) } }
+        onReleased: {
+            // The dot under the finger now, which is the pressed one unless
+            // the dots changed under it: with fewer pages than before (the
+            // count went down while the finger was on the last dot) the dot
+            // it had pressed was gone, and the release still made that page
+            // past the end current (review 2026-11-23d).
+            let i: int = control.dil_at(x, y)
+            control.pressedIndex = -1
+            if i >= 0 {
+                control.currentIndex = i
+                control.tapped(i)
+            }
+        }
+        onCanceled: { control.pressedIndex = -1 }
+    }
+
+    // Which dot a point belongs to: the NEAREST one, falling
+    // back to the nearest centre -- worked out from where the dots really are,
+    // so a delegate of any size, and a mirrored row, need nothing more. A
+    // point outside the box is no dot's (-1): a lookup answers nothing
+    // there, so a finger dragged off the row releases without committing.
+    function dil_at(x: real, y: real) -> int native {
+        const dil::Rect& box_ = self.root().frame;
+        if (x < 0.0 || y < 0.0 || (float)x * c.scale > box_.w || (float)y * c.scale > box_.h)
+            return -1;
+        const float px_ = box_.x + (float)x * c.scale;
+        int   best_ = -1;
+        float far_  = 0.0f;
+        int   i_    = 0;
+        if (const std::vector<dil::Item*>* k_ = row.child_list())
+            for (const dil::Item* it_ : *k_)
+            {
+                if (!it_ || it_->no_layout)
+                    continue;
+                const float d_ = std::fabs(it_->frame.x + it_->frame.w * 0.5f - px_);
+                if (best_ < 0 || d_ < far_)
+                {
+                    best_ = i_;
+                    far_  = d_;
+                }
+                ++i_;
+            }
+        return best_ < 0 ? -1 : best_ + self.firstIndex();
+    }
+}

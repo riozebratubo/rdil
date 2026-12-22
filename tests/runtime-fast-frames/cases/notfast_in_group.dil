@@ -1,0 +1,13 @@
+// expect: ok
+// lacks: anim_set_fast\(
+// Inside a SequentialAnimation the group is what runs: not fast.
+NotfastInGroup : Item {
+    width: 200; height: 200
+    Rectangle { id: r; width: 40; height: 40; color: "#336699" }
+    SequentialAnimation {
+        running: true
+        loops: Animation.Infinite
+        RotationAnimator { target: r; from: 0; to: 90; duration: 300 }
+        PauseAnimation { duration: 200 }
+    }
+}

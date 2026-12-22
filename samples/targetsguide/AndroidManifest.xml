@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The targets guide's manifest (docs/TARGETS.md, "The Android manifest").
+
+  What it does not name is merged in by build.ps1 from the dil_app() flags
+  into build\<abi>-targetsguide\gen\AndroidManifest.merged.xml: the
+  FileProvider (FILE_PROVIDER), the notification receivers and
+  POST_NOTIFICATIONS (NOTIFICATIONS), the share and link filters (LINKS,
+  SHARE_IN). hasCode becomes true for the classes.dex those flags bring.
+
+  dil.DilResultActivity (RESULT_ACTIVITY) is the one entry the app declares
+  itself. android.app.lib_name must stay "main".
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="org.dil.targetsguide">
+
+    <uses-feature android:glEsVersion="0x00030000" android:required="true" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+
+    <application
+        android:label="Notes Exporter"
+        android:hasCode="true"
+        android:extractNativeLibs="true"
+        android:allowBackup="false">
+
+        <activity
+            android:name="android.app.NativeActivity"
+            android:exported="true"
+            android:theme="@android:style/Theme.NoTitleBar"
+            android:screenOrientation="unspecified"
+            android:configChanges="orientation|keyboardHidden|screenSize|screenLayout|smallestScreenSize|density|uiMode|fontScale|locale|layoutDirection">
+
+            <meta-data android:name="android.app.lib_name" android:value="main" />
+
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <activity
+            android:name="dil.DilResultActivity"
+            android:exported="false"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|uiMode|density|fontScale|locale|layoutDirection" />
+    </application>
+</manifest>

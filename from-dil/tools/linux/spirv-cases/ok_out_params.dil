@@ -1,0 +1,28 @@
+// expect: ok
+Case : Item {
+    Rectangle {
+        width: 40; height: 40
+        ShaderEffect {
+            u0: 0.5
+            fragment {
+void split(in vec4 v, out vec2 a, out vec2 b) { a = v.xy; b = v.zw; }
+void bump(inout float x, float by) { x += by; by = 0.0; }
+void bump(inout vec3 x, float by) { x += vec3(by); }
+float twice(float x) { x *= 2.0; return x; }
+void main()
+{
+    vec2 p, q;
+    split(vec4(u0, 0.25, 0.5, 0.75), p, q);
+    float s = 1.0;
+    bump(s, 2.0);
+    vec3 c = vec3(0.0);
+    bump(c, 0.5);
+    vec4 r = vec4(0.0);
+    split(vec4(1.0), r.xy, r.zw);
+    bump(r.y, twice(s));
+    fColor = vec4(p + q, s, 1.0) + r + vec4(c, 0.0);
+}
+            }
+        }
+    }
+}

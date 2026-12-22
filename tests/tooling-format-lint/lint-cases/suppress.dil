@@ -1,0 +1,24 @@
+// Lint cases: suppression. Nothing here may give a finding.
+// dil-lint: disable-file unused-id
+
+SuppressScreen : Item {
+    id: root
+    property int count: 0
+
+    function go() {
+        let a = 1   // dil-lint: disable unused-local
+        // dil-lint: disable-next-line self-assign
+        root.count = root.count
+        let b = 2   // dil-lint: disable
+    }
+
+    // disable-next-line covers the whole construct that follows, a condition
+    // that wraps onto the next line included (dilc review pass 2, 2026-10-18).
+    function wrap() {
+        // dil-lint: disable-next-line constant-condition
+        if (
+            true) { root.count = 3 }
+    }
+
+    Rectangle { id: lonely; MouseArea { onClicked: { root.go() } } }   // dil-lint: disable a11y-no-name
+}

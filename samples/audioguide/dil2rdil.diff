@@ -1,0 +1,761 @@
+--- converted/Cargo.toml
++++ hand/Cargo.toml
+@@ -41,6 +41,7 @@
+ rdil-ui = "1"
+ rdil-core = "1"
+ rdil-render = "1"
++rdil-text = "1"
+ rdil-audio = "1"
+ 
+ [build-dependencies]
+--- /dev/null
++++ hand/backend.rs
+@@ -0,0 +1,307 @@
++//! The audio guide's back end (DIL's src/studio.cpp, namespace `tapes`): the memo list,
++//! keeping a take as Opus and sharing it as MP3 off the frame thread, and the tone the mixer
++//! pulls on the audio thread. The screens reach it as crate::backend.
++
++#![allow(dead_code, clippy::all)]
++
++use crate::studio::{MemoRow, Studio};
++use rdil_ui::Cx;
++use std::cell::RefCell;
++use std::sync::Arc;
++use std::sync::atomic::{AtomicU32, Ordering};
++
++// ---- files ----
++
++/// The app's files directory, kept for the worker (which has no context to ask).
++thread_local! {
++    static FILES: RefCell<String> = const { RefCell::new(String::new()) };
++    static CACHE: RefCell<String> = const { RefCell::new(String::new()) };
++}
++
++fn memo_dir_in(files: &str) -> String {
++    format!("{files}/memos")
++}
++
++fn memo_dir() -> String {
++    FILES.with_borrow(|f| memo_dir_in(f))
++}
++
++/// under files_dir(), for share_file()
++fn share_dir() -> &'static str {
++    "share"
++}
++
++fn write_bytes(path: &str, bytes: &[u8]) -> bool {
++    if let Some(dir) = std::path::Path::new(path).parent() {
++        let _ = std::fs::create_dir_all(dir);
++    }
++    std::fs::write(path, bytes).is_ok()
++}
++
++fn clock_text(ms: i64) -> String {
++    let s = ms / 1000;
++    format!("{}:{:02}", s / 60, s % 60)
++}
++
++// ---- the memo list ----
++
++thread_local! {
++    static MEMOS: rdil_ui::model::AppModelSlot<MemoRow> = const { std::cell::Cell::new(None) };
++    /// encoding, off the frame thread
++    static WORKER: RefCell<rdil_core::worker::SerialWorker> = RefCell::new(rdil_core::worker::SerialWorker::new());
++}
++
++fn post_work(f: impl FnOnce() + Send + 'static) {
++    WORKER.with_borrow_mut(|w| w.post(f));
++}
++
++/// A memo's length, from the file: decoding is the honest way to know an Opus file's
++/// length. Short memos, so it is cheap.
++fn length_ms(file: &str) -> i64 {
++    let Ok(src) = rdil_audio::open_source(file) else { return 0 };
++    let Ok(mut dec) = rdil_audio::open_decoder(src) else { return 0 };
++    let rate = dec.sample_rate();
++    if rate <= 0 {
++        return 0;
++    }
++    if dec.length() > 0 {
++        return (dec.length() * 1000 / rate as u64) as i64;
++    }
++    let ch = dec.channels().max(1) as usize;
++    let mut buf = vec![0f32; 4096 * ch];
++    let mut frames = 0u64;
++    loop {
++        let n = dec.read(&mut buf, 4096);
++        if n == 0 {
++            break;
++        }
++        frames += n as u64;
++    }
++    (frames * 1000 / rate as u64) as i64
++}
++
++fn row_for(p: &std::path::Path, index: usize) -> MemoRow {
++    let file = p.to_string_lossy().into_owned();
++    let mut r = MemoRow { file: file.clone(), name: format!("Memo {index}"), length: clock_text(length_ms(&file)), ..MemoRow::default() };
++    // The file's name is its date: memo-20261019-140512.opus.
++    let stem = p.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
++    if stem.len() == 20 && stem.is_ascii() {
++        r.date = format!("{}-{}-{} {}:{}", &stem[5..9], &stem[9..11], &stem[11..13], &stem[14..16], &stem[16..18]);
++    }
++    r
++}
++
++/// Reads the folder on the worker (lengths mean decoding), then hands the rows to the frame
++/// thread, the only one that may touch a model or a global.
++fn refresh(cx: &mut Cx) {
++    let poster = rdil_core::PostHost::posted(cx).poster();
++    let dir = memo_dir();
++    post_work(move || {
++        let mut files: Vec<std::path::PathBuf> = std::fs::read_dir(&dir).map(|rd| rd.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "opus")).collect()).unwrap_or_default();
++        files.sort(); // by name, which is by date
++        let mut rows: Vec<MemoRow> = files.iter().enumerate().map(|(i, f)| row_for(f, i + 1)).collect();
++        rows.reverse(); // newest first
++        poster.post(move |cx: &mut Cx| {
++            let n = rows.len() as i32;
++            rdil_ui::model::app_model(cx, &MEMOS).assign(rows);
++            Studio::set_memo_count(cx, n);
++        });
++    });
++}
++
++fn new_memo_path() -> String {
++    let t = rdil_text::date::now(); // (month() is 0..11, as DIL's date_month)
++    format!("{}/memo-{:04}{:02}{:02}-{:02}{:02}{:02}.opus", memo_dir(), t.year(), t.month() + 1, t.day(), t.hours(), t.minutes(), t.seconds())
++}
++
++// ---- the tone: a voice the mixer pulls on the audio thread ----
++
++/// The targets the frame thread writes (atomics: no lock may be taken on the audio
++/// thread), as f32 bits.
++struct ToneTargets {
++    hz: AtomicU32,
++    gain: AtomicU32,
++}
++
++/// A sine with a soft edge: pull() glides towards the targets, so a slider dragged never
++/// clicks.
++struct ToneVoice {
++    t: Arc<ToneTargets>,
++    phase: f64,
++    hz: f32,
++    /// fades in from silence
++    gain: f32,
++}
++
++const RATE: i32 = 48000; // the mixer resamples to the device's
++
++impl rdil_audio::mixer::Voice for ToneVoice {
++    fn sample_rate(&self) -> i32 {
++        RATE
++    }
++
++    fn channels(&self) -> i32 {
++        1
++    }
++
++    fn pull(&mut self, out: &mut [f32], frames: usize) -> usize {
++        let want_hz = f32::from_bits(self.t.hz.load(Ordering::Relaxed));
++        let want_gain = f32::from_bits(self.t.gain.load(Ordering::Relaxed));
++        let two_pi = 2.0 * 3.14159265358979;
++        for o in out.iter_mut().take(frames) {
++            self.hz += (want_hz - self.hz) * 0.001; // ~20 ms glide at 48 kHz
++            self.gain += (want_gain - self.gain) * 0.001;
++            self.phase += two_pi * self.hz as f64 / RATE as f64;
++            if self.phase > two_pi {
++                self.phase -= two_pi;
++            }
++            *o = self.gain * self.phase.sin() as f32;
++        }
++        frames // never ends by itself: stop() ends it
++    }
++}
++
++thread_local! {
++    static TONE: RefCell<Option<Arc<ToneTargets>>> = const { RefCell::new(None) };
++    static TONE_ID: std::cell::Cell<rdil_audio::mixer::VoiceId> = const { std::cell::Cell::new(0) };
++}
++
++// ---- what the screens call ----
++
++pub fn ensure(cx: &mut Cx) {
++    thread_local! {
++        static DONE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
++    }
++    if DONE.with(|d| d.replace(true)) {
++        return;
++    }
++    FILES.with_borrow_mut(|f| *f = rdil_ui::screen::platform::files_dir(cx).to_string());
++    CACHE.with_borrow_mut(|c| *c = rdil_ui::screen::platform::cache_dir(cx).to_string());
++    let _ = std::fs::create_dir_all(memo_dir());
++    let take = CACHE.with_borrow(|c| format!("{c}/take.wav"));
++    Studio::set_record_path(cx, take);
++    refresh(cx);
++}
++
++pub fn memos(cx: &mut Cx) -> Option<rdil_ui::model::ModelId<MemoRow>> {
++    ensure(cx); // the preview reaches the app's code through this first
++    rdil_ui::model::app_model(cx, &MEMOS).id()
++}
++
++pub fn keep_take(cx: &mut Cx, wav: &str) {
++    if wav.is_empty() {
++        return;
++    }
++    // Its own name, so the next take cannot write over it while it encodes.
++    let mine = CACHE.with_borrow(|c| format!("{c}/encoding.wav"));
++    if std::fs::rename(wav, &mine).is_err() {
++        return;
++    }
++    Studio::set_encoding(cx, true);
++    let out = new_memo_path();
++    let poster = rdil_core::PostHost::posted(cx).poster();
++    post_work(move || {
++        // Off the frame thread: decode the WAV, encode it as Opus, write it.
++        let r = rdil_audio::open_source(&mine)
++            .and_then(rdil_audio::codec::decode_all)
++            .and_then(|(pcm, rate, ch)| if pcm.is_empty() { Err(String::new()) } else { Ok((pcm, rate, ch)) })
++            .and_then(|(pcm, rate, ch)| {
++                // 16 kHz mono, 24 kbit/s: speech
++                let ogg = rdil_audio::codec::encode_opus(&pcm, pcm.len() / ch.max(1) as usize, rate, ch, &rdil_audio::codec::OpusOptions::default())?;
++                if write_bytes(&out, &ogg) { Ok(()) } else { Err("the memo could not be written".to_string()) }
++            });
++        let _ = std::fs::remove_file(&mine);
++        // Back to the frame thread for everything the screens see.
++        poster.post(move |cx: &mut Cx| {
++            Studio::set_encoding(cx, false);
++            if let Err(e) = r {
++                rdil_ui::toast::show(cx, &format!("Couldn't keep the memo: {}", if e.is_empty() { "nothing recorded" } else { &e }), 0);
++            }
++            refresh(cx);
++        });
++    });
++}
++
++pub fn delete_memo(cx: &mut Cx, file: &str) {
++    let _ = std::fs::remove_file(file);
++    refresh(cx);
++}
++
++/// As MP3, through the share sheet: Opus is small, but not every app on the other side
++/// plays it.
++pub fn share_memo(cx: &mut Cx, file: &str) {
++    let poster = rdil_core::PostHost::posted(cx).poster();
++    let (file, files) = (file.to_string(), FILES.with_borrow(|f| f.clone()));
++    post_work(move || {
++        let stem = std::path::Path::new(&file).file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
++        let rel = format!("{}/{stem}.mp3", share_dir());
++        let r = rdil_audio::open_source(&file)
++            .and_then(rdil_audio::codec::decode_all)
++            .and_then(|(pcm, rate, ch)| rdil_audio::codec::encode_mp3(&pcm, pcm.len() / ch.max(1) as usize, rate, ch, &rdil_audio::codec::Mp3Options::default()))
++            .and_then(|mp3| if write_bytes(&format!("{files}/{rel}"), &mp3) { Ok(()) } else { Err(String::new()) });
++        poster.post(move |cx: &mut Cx| {
++            let shared = r.is_ok() && rdil_ui::screen::platform::share_file(cx, &rel, "audio/mpeg", "");
++            if !shared {
++                let e = r.err().filter(|e| !e.is_empty()).unwrap_or_else(|| "Couldn't share the memo".to_string());
++                rdil_ui::toast::show(cx, &e, 0);
++            }
++        });
++    });
++}
++
++pub fn tone_start(cx: &mut Cx, hz: f64, gain: f64) {
++    let id = TONE_ID.with(std::cell::Cell::get);
++    if id != 0 && rdil_audio::mixer::active(id) {
++        return tone_set(hz, gain);
++    }
++    let t = Arc::new(ToneTargets { hz: AtomicU32::new(440f32.to_bits()), gain: AtomicU32::new(0.2f32.to_bits()) });
++    TONE.with_borrow_mut(|g| *g = Some(t.clone()));
++    tone_set(hz, gain);
++    let poster = rdil_core::PostHost::posted(cx).poster();
++    let id = rdil_audio::mixer::play(
++        Box::new(ToneVoice { t, phase: 0.0, hz: 440.0, gain: 0.0 }),
++        1.0,
++        Some(Box::new(move || {
++            // On the frame thread, once the voice is gone (stopped, or the output could not
++            // keep it).
++            TONE_ID.with(|c| c.set(0));
++            poster.post(|cx: &mut Cx| Studio::set_tone_on(cx, false));
++        })),
++    );
++    TONE_ID.with(|c| c.set(id));
++    Studio::set_tone_on(cx, id != 0);
++    if id == 0 {
++        rdil_ui::toast::show(cx, &format!("No audio output: {}", rdil_audio::mixer::error()), 0);
++    }
++}
++
++pub fn tone_stop() {
++    let id = TONE_ID.with(std::cell::Cell::get);
++    if id != 0 {
++        rdil_audio::mixer::stop(id); // fades out over a few ms
++    }
++}
++
++pub fn tone_set(hz: f64, gain: f64) {
++    TONE.with_borrow(|g| {
++        if let Some(t) = g {
++            t.hz.store((hz as f32).to_bits(), Ordering::Relaxed);
++            t.gain.store((gain as f32).to_bits(), Ordering::Relaxed);
++        }
++    });
++}
++
++pub fn set_low_latency(on: bool) {
++    let mut o = rdil_audio::mixer::options();
++    o.latency = if on { rdil_audio::Latency::Low } else { rdil_audio::Latency::Normal };
++    rdil_audio::mixer::set_options(o); // an open stream reopens at once; voices carry on
++}
++
++pub fn device_line() -> String {
++    let g = rdil_audio::mixer::granted();
++    if g.sample_rate == 0 {
++        let e = rdil_audio::mixer::error();
++        return if e.is_empty() { "output closed (it opens with the next sound)".to_string() } else { format!("no output: {e}") };
++    }
++    format!("{} Hz, {} ch, {} frames a callback, {:.1} ms latency, {} underruns", g.sample_rate, g.channels, g.buffer_frames, g.latency_ms, rdil_audio::mixer::underruns())
++}
+--- converted/dil2rdil-report.md
++++ hand/dil2rdil-report.md
+@@ -1,6 +1,6 @@
+ # dil2rdil report: ../dil/samples/audioguide
+ 
+-Converted to `build\dil2rdil\audioguide`.
++Converted to `build/dil2rdil/audioguide`.
+ 
+ | | count |
+ |---|---|
+--- converted/main.rs
++++ hand/main.rs
+@@ -6,13 +6,13 @@
+ include!(concat!(env!("OUT_DIR"), "/dil_app.rs"));
+ include!(concat!(env!("OUT_DIR"), "/dil_host_app.rs"));
+ 
+-mod tapes_cxx;
++mod backend;
+ 
+ #[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+ fn main() -> std::process::ExitCode {
+     dil_start(|app| {
+         app.with_cx(|cx| {
+-            crate::tapes_cxx::ensure(cx);
++            crate::backend::ensure(cx);
+         });
+         app.run::<tapes::Tapes>()
+     })
+--- converted/tapes_cxx.rs
++++ /dev/null
+@@ -1,291 +0,0 @@
+-//! The C++ namespace `tapes_cxx` of audioguide, converted by dil2rdil (D77): what it could not
+-//! translate is `rdil::todo_cxx!` with the C++ above it, and dil2rdil-report.md lists it.
+-
+-#![allow(dead_code, unused_imports, unused_parens, unused_assignments, non_snake_case, non_upper_case_globals, clippy::all)]
+-
+-// dil2rdil: `tapes::::fs_path` not translated: its signature has a type with no Rust here.
+-// fs::path fs_path(const std::string& utf8) { return fs::u8path(utf8); }
+-
+-/// C++: `tapes::::memo_dir` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn memo_dir(cx: &mut rdil_ui::Cx) -> String {
+-    return format!("{}/memos", rdil_ui::screen::platform::files_dir(cx));
+-}
+-
+-/// C++: `tapes::::share_dir` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn share_dir() -> String {
+-    return "share".to_string();
+-}
+-
+-/// C++: `tapes::::write_bytes` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn write_bytes(mut path: &str, mut bytes: &str) -> bool {
+-    // C++:     std::error_code ec;
+-    rdil::todo_cxx!("studio.cpp:37: a /* std::error_code */ () made");
+-    // C++:     fs::create_directories(fs_path(path).parent_path(), ec);
+-    rdil::todo_cxx!("studio.cpp:38: std::filesystem::create_directories with 2 arguments");
+-    // C++:     std::ofstream f(fs_path(path), std::ios::binary | std::ios::trunc);
+-    rdil::todo_cxx!("studio.cpp:39: a /* std::basic_ofstream<char> */ () made");
+-    // C++:     f.write(bytes.data(), (std::streamsize)bytes.size());
+-    rdil::todo_cxx!("studio.cpp:40: the variable `tapes::::write_bytes::f`");
+-    // C++:     return (bool)f;
+-    rdil::todo_cxx!("studio.cpp:41: the variable `tapes::::write_bytes::f`");
+-}
+-
+-/// C++: `tapes::::clock_text` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn clock_text(mut ms: i64) -> String {
+-    let mut s: i64 = ms / 1000;
+-    let mut buf: String = String::new();
+-    buf = format!("{}:{:02}", ((s / 60)) as i32, ((s % 60)) as i32);
+-    return buf.clone();
+-}
+-
+-// C++: the model `tapes::::g_memos` (dil2rdil, D78)
+-thread_local! {
+-    pub static G_MEMOS: rdil_ui::model::AppModelSlot<crate::studio::MemoRow> = const { std::cell::Cell::new(None) };
+-}
+-
+-/// C++: `tapes::::length_ms` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn length_ms(mut file: &str) -> i64 {
+-    let mut error: String = String::new();
+-    // C++:     auto src = dil::audio::open_source(file, error);
+-    rdil::todo_cxx!("studio.cpp:64: more arguments than rdil's function takes (2 for 1)");
+-    // C++:     if (!src)
+-    // C++:         return 0;
+-    rdil::todo_cxx!("studio.cpp:65: the variable `tapes::::length_ms::src`");
+-    // C++:     auto dec = dil::audio::open_decoder(std::move(src), error);
+-    rdil::todo_cxx!("studio.cpp:67: a pointer made");
+-    // C++:     if (!dec || dec->sample_rate() <= 0)
+-    // C++:         return 0;
+-    rdil::todo_cxx!("studio.cpp:68: the variable `tapes::::length_ms::dec`");
+-    // C++:     if (dec->length() > 0)
+-    // C++:         return (int64_t)(dec->length() * 1000 / (uint64_t)dec->sample_rate());
+-    rdil::todo_cxx!("studio.cpp:70: the variable `tapes::::length_ms::dec`");
+-    // C++:     std::vector<float> buf(4096 * (size_t)dec->channels());
+-    rdil::todo_cxx!("studio.cpp:72: a Vec<f32> made");
+-    let mut frames: u64 = 0;
+-    // C++:     for (int n; (n = dec->read(buf.data(), 4096)) > 0;)
+-    // C++:         frames += (uint64_t)n;
+-    rdil::todo_cxx!("studio.cpp:74: a for without all of init; condition; step");
+-    // C++:     return (int64_t)(frames * 1000 / (uint64_t)dec->sample_rate());
+-    rdil::todo_cxx!("studio.cpp:76: the variable `tapes::::length_ms::dec`");
+-}
+-
+-// dil2rdil: `tapes::::row_for` not translated: its signature has a type with no Rust here.
+-// ui::MemoRow row_for(const fs::path& p, int index)
+-// {
+-//     ui::MemoRow r;
+-//     r.file   = p.u8string();
+-//     r.name   = "Memo " + std::to_string(index);
+-//     r.length = clock_text(length_ms(r.file));
+-//     // The file's name is its date: memo-20261019-140512.opus.
+-//     const std::string stem = p.stem().u8string();
+-//     if (stem.size() == 20)
+-//         r.date = stem.substr(5, 4) + "-" + stem.substr(9, 2) + "-" + stem.substr(11, 2) + " " +
+-//                  stem.substr(14, 2) + ":" + stem.substr(16, 2);
+-//     return r;
+-// }
+-
+-/// C++: `tapes::::refresh` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn refresh() {
+-    // C++:     g_worker.post([] {
+-    // C++:         std::vector<fs::path> files;
+-    // C++:         std::error_code       ec;
+-    // C++:         for (fs::directory_iterator it(fs_path(memo_dir()), ec), end; !ec && it != end; it.increment(ec))
+-    // C++:             if (it->path().extension() == ".opus")
+-    // C++:                 files.push_back(it->path());
+-    // C++:         std::sort(files.begin(), files.end());   // by name, which is by date
+-    // C++:         std::vector<ui::MemoRow> rows;
+-    // C++:         for (size_t i = 0; i < files.size(); ++i)
+-    // C++:             rows.push_back(row_for(files[i], (int)i + 1));
+-    // C++:         std::reverse(rows.begin(), rows.end());   // newest first
+-    // C++:         dil::post([rows = std::move(rows)]() mutable {
+-    // C++:             g_memos.assign(std::move(rows));
+-    // C++:             ui::Studio::set_memoCount(g_memos.count());
+-    // C++:         });
+-    // C++:     });
+-    rdil::todo_cxx!("studio.cpp:97: the variable `tapes::::g_worker`");
+-}
+-
+-/// C++: `tapes::::new_memo_path` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn new_memo_path(cx: &mut rdil_ui::Cx) -> String {
+-    let mut t: i64 = (std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs()) as i64);
+-    let mut buf: String = String::new();
+-    // C++:     std::strftime(buf, sizeof buf, "memo-%Y%m%d-%H%M%S.opus", std::localtime(&t));
+-    rdil::todo_cxx!("studio.cpp:119: a call to `strftime` (4 arguments)");
+-    return format!("{}/{}", crate::tapes_cxx::memo_dir(cx).as_str(), &buf);
+-}
+-
+-// C++: the global `tapes::::g_tone_id` (dil2rdil). Borrowed for one expression at a time:
+-// `crate::tapes_cxx::G_TONE_ID.with_borrow_mut(|g_tone_id| ..)`.
+-thread_local! {
+-    pub static G_TONE_ID: std::cell::RefCell<u32> = std::cell::RefCell::new(0);
+-}
+-
+-/// C++: `tapes::ensure` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn ensure(cx: &mut rdil_ui::Cx) {
+-    thread_local! {
+-        static DONE: std::cell::RefCell<bool> = std::cell::RefCell::new(false);
+-    }
+-    if DONE.with_borrow_mut(|done| *done) {
+-        return;
+-    }
+-    DONE.with_borrow_mut(|done| *done = true);
+-    // C++:     std::error_code ec;
+-    rdil::todo_cxx!("studio.cpp:175: a /* std::error_code */ () made");
+-    // C++:     fs::create_directories(fs_path(memo_dir()), ec);
+-    rdil::todo_cxx!("studio.cpp:176: std::filesystem::create_directories with 2 arguments");
+-    { let dil_v = format!("{}/take.wav", rdil_ui::screen::platform::cache_dir(cx)); crate::studio::Studio::set_record_path(cx, dil_v) };
+-    crate::tapes_cxx::refresh();
+-}
+-
+-/// C++: `tapes::memos` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn memos(cx: &mut rdil_ui::Cx) -> Option<rdil_ui::model::ModelId<crate::studio::MemoRow>> {
+-    crate::tapes_cxx::ensure(cx);
+-    return rdil_ui::model::app_model(cx, &crate::tapes_cxx::G_MEMOS).id();
+-}
+-
+-/// C++: `tapes::keep_take` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn keep_take(cx: &mut rdil_ui::Cx, mut wav: &str) {
+-    if wav.is_empty() {
+-        return;
+-    }
+-    let mut mine: String = format!("{}/encoding.wav", rdil_ui::screen::platform::cache_dir(cx));
+-    // C++:     std::error_code   ec;
+-    rdil::todo_cxx!("studio.cpp:193: a /* std::error_code */ () made");
+-    // C++:     fs::rename(fs_path(wav), fs_path(mine), ec);
+-    rdil::todo_cxx!("studio.cpp:194: std::filesystem::rename with 3 arguments");
+-    // C++:     if (ec)
+-    // C++:         return;
+-    rdil::todo_cxx!("studio.cpp:195: the variable `tapes::keep_take::ec`");
+-    { let dil_v = true; crate::studio::Studio::set_encoding(cx, dil_v) };
+-    let mut out: String = crate::tapes_cxx::new_memo_path(cx);
+-    // C++:     g_worker.post([mine, out] {
+-    // C++:         // Off the frame thread: decode the WAV, encode it as Opus, write it.
+-    // C++:         std::string        error, ogg;
+-    // C++:         std::vector<float> pcm;
+-    // C++:         int                rate = 0, channels = 0;
+-    // C++:         auto               src  = dil::audio::open_source(mine, error);
+-    // C++:         bool ok = src && dil::audio::decode_all(std::move(src), pcm, rate, channels, error) && !pcm.empty();
+-    // C++:         if (ok)
+-    // C++:         {
+-    // C++:             dil::audio::OpusOptions o;   // 16 kHz mono, 24 kbit/s: speech
+-    // C++:             ok = dil::audio::encode_opus(pcm.data(), pcm.size() / (size_t)channels, rate, channels, o, ogg,
+-    // C++:                                          error) &&
+-    // C++:                  write_bytes(out, ogg);
+-    // C++:         }
+-    // C++:         std::error_code e;
+-    // C++:         fs::remove(fs_path(mine), e);
+-    // C++:         // Back to the frame thread for everything the screens see.
+-    // C++:         dil::post([ok, error] {
+-    // C++:             ui::Studio::set_encoding(false);
+-    // C++:             if (!ok)
+-    // C++:                 dil::toast::show("Couldn't keep the memo: " + (error.empty() ? std::string("nothing recorded") : error));
+-    // C++:             refresh();
+-    // C++:         });
+-    // C++:     });
+-    rdil::todo_cxx!("studio.cpp:199: the variable `tapes::::g_worker`");
+-}
+-
+-/// C++: `tapes::delete_memo` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn delete_memo(mut file: &str) {
+-    // C++:     std::error_code ec;
+-    rdil::todo_cxx!("studio.cpp:227: a /* std::error_code */ () made");
+-    // C++:     fs::remove(fs_path(file), ec);
+-    rdil::todo_cxx!("studio.cpp:228: std::filesystem::remove with 2 arguments");
+-    crate::tapes_cxx::refresh();
+-}
+-
+-/// C++: `tapes::share_memo` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn share_memo(mut file: &str) {
+-    // C++:     g_worker.post([file] {
+-    // C++:         // Opus is small, but not every app on the other side plays it: MP3 does.
+-    // C++:         std::string        error, mp3;
+-    // C++:         std::vector<float> pcm;
+-    // C++:         int                rate = 0, channels = 0;
+-    // C++:         auto               src  = dil::audio::open_source(file, error);
+-    // C++:         bool ok = src && dil::audio::decode_all(std::move(src), pcm, rate, channels, error) &&
+-    // C++:                   dil::audio::encode_mp3(pcm.data(), pcm.size() / (size_t)channels, rate, channels,
+-    // C++:                                          dil::audio::Mp3Options{}, mp3, error);
+-    // C++:         const std::string rel = share_dir() + "/" + fs_path(file).stem().u8string() + ".mp3";
+-    // C++:         ok = ok && write_bytes(dil::platform::files_dir() + "/" + rel, mp3);
+-    // C++:         dil::post([ok, rel, error] {
+-    // C++:             if (!ok || !dil::platform::share_file(rel, "audio/mpeg"))
+-    // C++:                 dil::toast::show(error.empty() ? std::string("Couldn't share the memo") : error);
+-    // C++:         });
+-    // C++:     });
+-    rdil::todo_cxx!("studio.cpp:234: the variable `tapes::::g_worker`");
+-}
+-
+-/// C++: `tapes::tone_start` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn tone_start(cx: &mut rdil_ui::Cx, mut hz: f64, mut gain: f64) {
+-    // C++:     if (g_tone_id && dil::audio::mixer::active(g_tone_id))
+-    // C++:         return tone_set(hz, gain);
+-    rdil::todo_cxx!("studio.cpp:256: &mut u32 where bool is wanted");
+-    // C++:     g_tone = std::make_shared<ToneVoice>();
+-    rdil::todo_cxx!("studio.cpp:258: the variable `tapes::::g_tone`");
+-    crate::tapes_cxx::tone_set(hz, gain);
+-    // C++:     g_tone_id = dil::audio::mixer::play(g_tone, 1.0f, [] {
+-    // C++:         // On the frame thread, once the voice is gone (stopped, or the
+-    // C++:         // output could not keep it).
+-    // C++:         g_tone_id = 0;
+-    // C++:         ui::Studio::set_toneOn(false);
+-    // C++:     });
+-    rdil::todo_cxx!("studio.cpp:260: a pointer made");
+-    crate::tapes_cxx::G_TONE_ID.with_borrow_mut(|g_tone_id| { let dil_v = (*g_tone_id) != 0; crate::studio::Studio::set_tone_on(cx, dil_v) });
+-    // C++:     if (!g_tone_id)
+-    // C++:         dil::toast::show("No audio output: " + dil::audio::mixer::error());
+-    rdil::todo_cxx!("studio.cpp:267: &mut u32 where bool is wanted");
+-}
+-
+-/// C++: `tapes::tone_stop` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn tone_stop() {
+-    // C++:     if (g_tone_id)
+-    // C++:         dil::audio::mixer::stop(g_tone_id);   // fades out over a few ms
+-    rdil::todo_cxx!("studio.cpp:273: &mut u32 where bool is wanted");
+-}
+-
+-/// C++: `tapes::tone_set` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn tone_set(mut hz: f64, mut gain: f64) {
+-    // C++:     if (!g_tone)
+-    // C++:         return;
+-    rdil::todo_cxx!("studio.cpp:279: the variable `tapes::::g_tone`");
+-    // C++:     g_tone->hz.store((float)hz, std::memory_order_relaxed);
+-    rdil::todo_cxx!("studio.cpp:281: the variable `tapes::::g_tone`");
+-    // C++:     g_tone->gain.store((float)gain, std::memory_order_relaxed);
+-    rdil::todo_cxx!("studio.cpp:282: the variable `tapes::::g_tone`");
+-}
+-
+-/// C++: `tapes::set_low_latency` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn set_low_latency(mut on: bool) {
+-    let mut o = rdil_audio::mixer::options();
+-    o.latency = if on { rdil_audio::Latency::Low } else { rdil_audio::Latency::Normal };
+-    rdil_audio::mixer::set_options(o.clone());
+-}
+-
+-/// C++: `tapes::device_line` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn device_line() -> String {
+-    let mut g = rdil_audio::mixer::granted();
+-    if g.sample_rate == 0 {
+-        let mut e: String = rdil_audio::mixer::error();
+-        return if e.is_empty() { "output closed (it opens with the next sound)".to_string() } else { format!("no output: {}", &e) };
+-    }
+-    let mut buf: String = String::new();
+-    buf = format!("{} Hz, {} ch, {} frames a callback, {:.1} ms latency, {} underruns", g.sample_rate, g.channels, g.buffer_frames, g.latency_ms, rdil_audio::mixer::underruns());
+-    return buf.clone();
+-}
+--- converted/ui/memos_page.dil
++++ hand/ui/memos_page.dil
+@@ -1,19 +1,13 @@
+-// Voice memos: record with AudioRecorder, keep the take (the C++ encodes it
+-// to Opus off the frame thread), list the memos from a C++ model, play one,
++// Voice memos: record with AudioRecorder, keep the take (the Rust encodes it
++// to Opus off the frame thread), list the memos from a Rust model, play one,
+ // share one as MP3, delete one.
+ 
+ import "studio.dil"
+ 
+-native {
+-// (dil2rdil: this block's C++ was)
+-// C++: #include "src/studio.h"
+-
+-}
+-
+ MemosPage : VerticalLayout {
+     id: page
+ 
+-    property model<MemoRow> memos bind "(crate::tapes_cxx::memos(cx))"
++    property model<MemoRow> memos bind "(crate::backend::memos(cx))"
+     property string playing: ""         // the file the player has
+ 
+     function toggleRecording() {
+--- converted/ui/studio.dil
++++ hand/ui/studio.dil
+@@ -1,13 +1,7 @@
+-// What the screens see of the app's C++ (src/studio.h): its state as the
+-// properties of one global, written from C++ whenever something changes, and
++// What the screens see of the app's Rust (backend.rs): its state as the
++// properties of one global, written from Rust whenever something changes, and
+ // everything the screens ask of it as the global's native functions. The memo
+-// list is a C++ model the Memos page binds; MemoRow is its row.
+-
+-native {
+-// (dil2rdil: this block's C++ was)
+-// C++: #include "src/studio.h"
+-
+-}
++// list is a Rust model the Memos page binds; MemoRow is its row.
+ 
+ // One kept voice memo.
+ struct MemoRow
+@@ -20,7 +14,7 @@
+ 
+ global Studio
+ {
+-    // Where AudioRecorder writes the take (a cache file the C++ owns).
++    // Where AudioRecorder writes the take (a cache file the Rust owns).
+     property string recordPath: ""
+     // A take being encoded to Opus on the worker.
+     property bool   encoding: false
+@@ -31,29 +25,29 @@
+ 
+     // Memos.
+     function keepTake(wav: string) native {
+-        { let dil_a1 = &wav; crate::tapes_cxx::keep_take(cx, dil_a1) };
++        crate::backend::keep_take(cx, &wav);
+     }
+     function deleteMemo(file: string) native {
+-        crate::tapes_cxx::delete_memo(&file);
++        crate::backend::delete_memo(cx, &file);
+     }
+     function shareMemo(file: string) native {
+-        crate::tapes_cxx::share_memo(&file);
++        crate::backend::share_memo(cx, &file);
+     }
+ 
+     // The tone.
+     function toneStart(hz: real, gain: real) native {
+-        crate::tapes_cxx::tone_start(cx, hz, gain);
++        crate::backend::tone_start(cx, hz, gain);
+     }
+     function toneStop() native {
+-        crate::tapes_cxx::tone_stop();
++        crate::backend::tone_stop();
+     }
+     function toneSet(hz: real, gain: real) native {
+-        crate::tapes_cxx::tone_set(hz, gain);
++        crate::backend::tone_set(hz, gain);
+     }
+     function setLowLatency(on: bool) native {
+-        crate::tapes_cxx::set_low_latency(on);
++        crate::backend::set_low_latency(on);
+     }
+     function deviceLine() -> string reads() native {
+-        return crate::tapes_cxx::device_line();
++        return crate::backend::device_line();
+     }
+ }
+--- converted/ui/tapes.dil
++++ hand/ui/tapes.dil
+@@ -2,7 +2,7 @@
+ //
+ //   Pads    SoundEffect: a soundboard (pad.dil, pads_page.dil)
+ //   Music   Audio: a player with audio focus handled (music_page.dil)
+-//   Memos   AudioRecorder + a C++ model: voice memos kept as Opus (memos_page.dil)
++//   Memos   AudioRecorder + a Rust model: voice memos kept as Opus (memos_page.dil)
+ //   Tone    a dil::audio::Voice rendered on the audio thread (tone_page.dil)
+ //
+ // Built with dil_app(... AUDIO mp3 ogg flac opus mp3enc record) -- see
+--- converted/ui/tone_page.dil
++++ hand/ui/tone_page.dil
+@@ -1,4 +1,4 @@
+-// The tone generator: a sine rendered on the audio thread by a C++ voice
++// The tone generator: a sine rendered on the audio thread by a Rust voice
+ // (src/studio.cpp's ToneVoice), its pitch and level written from sliders, and
+ // what the device granted read back -- rate, callback size, latency,
+ // underruns -- with a switch between the Normal and Low latency classes.
+@@ -15,7 +15,7 @@
+     padding: 16
+     spacing: 12
+ 
+-    // Granted numbers are not reactive (they live in C++): look again twice a
++    // Granted numbers are not reactive (they live in Rust): look again twice a
+     // second while the page is up.
+     Timer {
+         interval: 500

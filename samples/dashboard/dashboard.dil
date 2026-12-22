@@ -1,0 +1,137 @@
+// samples/dashboard -- layouts from data, and
+// the device check for them.
+//
+//   Overview  layouts/overview.json: StatTiles (a compiled component, opted in)
+//             over store keys the C++ moves on every second
+//   Team      layouts/team.json: a template repeated over the store's `people`
+//             list; its buttons are named actions this screen hears
+//   Broken    layouts/broken.json: mistakes on purpose -- placeholders where a
+//             node could not be made, and the report under the Host
+//   Remote    an https document, signature-checked when a key is set; it fails
+//             here (example.com serves none), which is the Error path
+//
+// Built with dil_app(... DYNAMIC StatTile Button) -- see CMakeLists.txt. The
+// preview shows a document and reloads it on save:
+//
+//   .\tools\preview.ps1 -App samples\dashboard -- --layout samples\dashboard\layouts\overview.json
+
+Dashboard : Item {
+    id: app
+
+    property int    tab: 0
+    property int    seconds: 0
+    property string log: ""
+
+    function note(line: string) {
+        app.log = line + "\n" + app.log
+    }
+
+    function startStore() native {
+        crate::app::start();
+    }
+    function tickStore(n: int) native {
+        crate::app::tick(n);
+    }
+    function addPerson() native {
+        crate::app::add_person();
+    }
+    function removePerson() native {
+        crate::app::remove_person();
+    }
+    function setAccent(colour: string) native {
+        crate::app::set_accent(&colour);
+    }
+    function measureBuild() -> string native {
+        return crate::app::measure_build();
+    }
+
+    Component.onCompleted: {
+        Theme.dark = Screen.darkMode
+        app.startStore()
+        app.note(app.measureBuild())
+    }
+
+    Timer {
+        interval: 1000
+        running: true
+        repeat: true
+        onTriggered: {
+            app.seconds = app.seconds + 1
+            app.tickStore(app.seconds)
+        }
+    }
+
+    ApplicationWindow {
+        anchors.fill: parent
+
+        header: ToolBar {
+            Label {
+                stretch: 1
+                text: dTr("Dashboard")
+                fontSize: Theme.titleFontSize
+            }
+        }
+
+        VerticalLayout {
+            width: fill
+            height: fill
+
+            TabBar {
+                width: fill
+                currentIndex: app.tab
+                onCurrentIndexChanged: { app.tab = currentIndex }
+                TabButton { text: dTr("Overview") }
+                TabButton { text: dTr("Team") }
+                TabButton { text: dTr("Broken") }
+                TabButton { text: dTr("Remote") }
+            }
+
+            Flickable {
+                width: fill
+                height: fill
+                contentHeight: page.height
+
+                VerticalLayout {
+                    id: page
+                    width: fill
+                    height: content
+                    padding: 12
+                    spacing: 8
+
+                    Host {
+                        id: board
+                        width: fill
+                        source: app.tab == 0 ? "layouts/overview.json"
+                              : app.tab == 1 ? "layouts/team.json"
+                              : app.tab == 2 ? "layouts/broken.json"
+                              : "https://example.com/dil/dashboard.json"
+                        onLoaded: { app.note("shown: " + board.source) }
+                        onAction: (name, nodeId) => {
+                            app.note("action " + name + (nodeId == "" ? "" : " on " + nodeId))
+                            if (name == "addPerson") app.addPerson()
+                            if (name == "removePerson") app.removePerson()
+                            if (name == "accentBlue") app.setAccent("#3366ff")
+                            if (name == "accentGreen") app.setAccent("#2e9e5b")
+                        }
+                    }
+
+                    Text {
+                        width: fill
+                        wrapMode: Text.Wrap
+                        color: board.status == 3 ? Theme.error : Theme.onSurfaceVariant
+                        visible: board.errorString != "" || board.status == 2
+                        text: board.status == 2 ? dTr("Loading...") : board.errorString
+                    }
+
+                    Text {
+                        width: fill
+                        wrapMode: Text.Wrap
+                        color: Theme.onSurfaceVariant
+                        font.pixelSize: 12
+                        text: app.log
+                    }
+                }
+            }
+        }
+    }
+}

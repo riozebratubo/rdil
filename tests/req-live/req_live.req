@@ -1,0 +1,192 @@
+// req_live.req -- what the .req layer sends at a real server.
+//
+// req_test.req covers the language against a backend made of if-statements.
+// This one is the other half: the same declarations against httpbin.org over
+// WinHTTP, so that the things a fake backend cannot tell you about -- basic
+// and bearer auth on the wire, a cookie jar that survives two requests, TLS
+// and a pin that does not match, a proxy that is not there, a multipart
+// upload a real server parses, and a file result written from a real answer --
+// are checked where they actually happen.
+//
+//     .\tests\rdil-test.ps1 -Suites rdil-test-req-live/req_live
+
+Api {
+    id: api
+
+    base    "https://httpbin.org/"
+    header  string "Accept": "application/json"
+    timeout connect 15000 read 30000
+    retry   1
+    agent   "dil-req-live/1.0"
+}
+
+//-----------------------------------------------------------------------------
+// auth
+//-----------------------------------------------------------------------------
+
+// httpbin answers 200 with {"authenticated": true} only if the header is right.
+BasicAuth {
+    id: basicauth
+    use request Api
+    url  "basic-auth/dil/s3cret"
+    auth basic "dil" "s3cret"
+    result string
+}
+
+// ...and 401 when it is not, which is the other half of the same check.
+BasicWrong {
+    id: basicwrong
+    use request Api
+    url  "basic-auth/dil/s3cret"
+    auth basic "dil" "not-it"
+    result string
+}
+
+// {"authenticated": true, "token": "..."} -- the token comes back, so the
+// header really carried it.
+BearerAuth {
+    id: bearerauth
+    use request Api
+    url  "bearer"
+    param  string "Token": "a-declared-token"     // interpolation only
+    auth   bearer "{Token}"
+    result string
+}
+
+//-----------------------------------------------------------------------------
+// cookies
+//-----------------------------------------------------------------------------
+//
+// Two requests, one jar: the first is told to keep a cookie, the second sends
+// it back. Nothing happens at all until dil::net::cookies::enable().
+
+SetCookie {
+    id: setcookie
+    use request Api
+    url     "cookies/set"
+    cookies on
+    param get string "dilreq": "kept"
+    result  string
+}
+
+GetCookies {
+    id: getcookies
+    use request Api
+    url     "cookies"
+    cookies on
+    result  string
+}
+
+//-----------------------------------------------------------------------------
+// tls and proxy
+//-----------------------------------------------------------------------------
+
+// A pin that is not the server's: the handshake is refused by DIL, not by the
+// platform, so the failure is the same on every backend.
+BadPin {
+    id: badpin
+    use request Api
+    url "get"
+    tls pin "sha256/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+    result string
+}
+
+// A proxy that is not listening, so the request never gets out -- which is
+// how a proxy setting proves it reached the transport.
+DeadProxy {
+    id: deadproxy
+    use request Api
+    url     "get"
+    proxy   "127.0.0.1:9"
+    timeout connect 4000 read 4000
+    retry   0
+    result  string
+}
+
+//-----------------------------------------------------------------------------
+// the bodies
+//-----------------------------------------------------------------------------
+//
+// httpbin's /post says back what it made of the body: `form` for a form,
+// `json` for a document, `data` for raw bytes, `files` for a file part.
+
+PostForm {
+    id: postform
+    use request Api
+    url  "post"
+    verb post
+
+    param post string "name": "ann"
+    param post int    "age":  7
+    result string
+}
+
+PostJson {
+    id: postjson
+    use request Api
+    url  "post"
+    verb post
+
+    param post string "name": "ann"
+    param post int    "age":  7
+    param post bool   "ok":   true
+
+    body   json
+    result string
+}
+
+PostRaw {
+    id: postraw
+    use request Api
+    url  "post"
+    verb post
+
+    param  string "Note"                          // interpolation only
+    body   raw "note={Note}" type "text/plain; charset=utf-8"
+    result string
+}
+
+PostFileBody {
+    id: postfilebody
+    use request Api
+    url  "post"
+    verb post
+
+    param  string "Path"
+    body   file "{Path}" type "text/plain; charset=utf-8"
+    result string
+}
+
+PostMultipart {
+    id: postmulti
+    use request Api
+    url  "post"
+    verb post
+
+    param post string "note": "from DIL"
+    param post file   "photo" type "image/png"
+
+    body   multipart
+    result string
+}
+
+//-----------------------------------------------------------------------------
+// a file result
+//-----------------------------------------------------------------------------
+
+// Written as the bytes arrive, under the platform's own cache directory --
+// which nothing had to be called for {cache} to mean.
+GetImage {
+    id: getimage
+    use request Api
+    url "image/png"
+    result file "{cache}/dil-req-live" "httpbin-{id}.png"
+}
+
+// ...and a bigger one, so progress has something to report.
+GetBig {
+    id: getbig
+    use request Api
+    url "bytes/102400"   // httpbin caps /bytes at 100 KB
+    result file "{cache}/dil-req-live" "big.bin"
+}

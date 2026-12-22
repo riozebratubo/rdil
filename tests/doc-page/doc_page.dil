@@ -1,0 +1,58 @@
+// R14c: DocumentPage as an element -- DIL's samples/docpage, made a test. A chapter bound
+// from a property, paged; one flowing column whose height is the document's; the polled
+// read-backs; linkAt, imageAt and anchorAt from a handler.
+
+DocPageTest : Item {
+    id: app
+    width: 400; height: 600
+
+    property string chapter: ""
+    property int page: 0
+    property int pages: reader.pageCount
+    property real columnHeight: column.documentHeight
+    property string chapterTitle: reader.title
+    property string link: ""
+    property string picture: ""
+    property int anchorPage: -2
+    property int bookPages: book.pageCount
+    property int bookPage: 0
+
+    function probe(x: real, y: real, name: string) {
+        app.link = reader.linkAt(x, y)
+        app.picture = reader.imageAt(x, y)
+        app.anchorPage = reader.anchorAt(name)
+    }
+
+    DocumentPage {
+        id: reader
+        x: 0; y: 0
+        width: 400; height: 300
+        paged: true
+        text: app.chapter
+        currentPage: app.page
+        margin: 20
+        font.pixelSize: 16
+        lineHeight: 1.15
+        justify: true
+        color: "#202020"
+        linkColor: "#0000ff"
+    }
+
+    DocumentPage {
+        id: column
+        y: 300
+        width: 400
+        text: app.chapter
+        font.family: ""
+        scaleImages: false
+    }
+
+    // pages an app laid out itself, registered under "book"
+    DocumentPage {
+        id: book
+        x: 0; y: 0
+        width: 200; height: 100
+        source: "book"
+        currentPage: app.bookPage
+    }
+}

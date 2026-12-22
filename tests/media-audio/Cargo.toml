@@ -1,0 +1,33 @@
+[package]
+name = "rdil-test-media-audio"
+description = "DIL's tests/media-audio audio_element_dtest: the Audio, MediaPlayer and SoundEffect elements through rdilc, the mixer offline (the engine's cases are rdil-audio's tests)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+build = "build.rs"
+
+[lib]
+path = "lib.rs"
+
+[dependencies]
+rdil-core = { path = "../../crates/rdil-core" }
+rdil-ui = { path = "../../crates/rdil-ui" }
+rdil-render = { path = "../../crates/rdil-render" }
+rdil-audio = { path = "../../crates/rdil-audio" }
+rdil-wav = { path = "../../crates/rdil-wav" }
+
+[build-dependencies]
+rdilc = { path = "../../rdilc" }
+
+[dev-dependencies]
+rdil-test = { path = "../../crates/rdil-test", features = ["screen"] }
+
+[[test]]
+name = "audio_element_test"
+path = "audio_element_test.rs"
+harness = false
+
+[lints]
+workspace = true

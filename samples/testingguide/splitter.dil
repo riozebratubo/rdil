@@ -1,0 +1,136 @@
+// Splitter -- the app docs/TESTING.md tests: a bill, how many pay, the tip,
+// and what each of them owes.
+//
+// The arithmetic is Rust (split.rs) and saving is bills.qry (app.rs); the
+// screen only shows them. That split is what makes each part testable on its
+// own: the Rust with plain rdil_test!s, the screen with a Screen<Splitter> or a
+// TestCase.
+
+Splitter : Item {
+    id: app
+
+    property string amount: ""
+    property int    people: 2
+    property int    tip:    10
+    property int    saved:  0
+    property string status: ""
+
+    // What each person pays, or "" while the amount is not one.
+    property string share: app.shareText(app.amount, app.people, app.tip)
+
+    signal billSaved(count: int)
+
+    function shareText(amount: string, people: int, tip: int) -> string reads() native {
+        return crate::split::share_text(&amount, people, tip);
+    }
+
+    function openDatabase() native {
+        if !crate::app::ensure_open() {
+            self.set_status(crate::app::last_error());
+        } else {
+            self.set_saved(crate::app::bill_count());
+        }
+    }
+
+    function saveBill() native {
+        let n = crate::app::save_bill(self.amount(), self.people(), self.tip());
+        if n < 0 {
+            self.set_status(crate::app::last_error());
+            return;
+        }
+        self.set_status(String::new());
+        self.set_saved(n);
+        self.emit_bill_saved(n);
+    }
+
+    Component.onCompleted: { app.openDatabase() }
+
+    ApplicationWindow {
+        anchors.fill: parent
+
+        header: ToolBar {
+            Label {
+                stretch: 1
+                text: dTr("Splitter")
+                fontSize: Theme.titleFontSize
+            }
+        }
+
+        VerticalLayout {
+            width: fill
+            height: fill
+            padding: 16
+            spacing: 12
+
+            TextField {
+                id: amountField
+                width: fill
+                placeholderText: dTr("Bill amount")
+                text <=> app.amount
+            }
+
+            HorizontalLayout {
+                width: fill
+                height: content
+                spacing: 12
+
+                Label {
+                    stretch: 1
+                    text: dTr("People")
+                }
+                SpinBox {
+                    id: peopleBox
+                    from: 1
+                    to: 20
+                    value <=> app.people
+                }
+            }
+
+            HorizontalLayout {
+                width: fill
+                height: content
+                spacing: 12
+
+                Label {
+                    stretch: 1
+                    text: dTr("Tip %")
+                }
+                SpinBox {
+                    id: tipBox
+                    from: 0
+                    to: 30
+                    stepSize: 5
+                    value <=> app.tip
+                }
+            }
+
+            Label {
+                id: shareLabel
+                width: fill
+                text: app.share == "" ? dTr("Enter the bill") : app.share
+                fontSize: Theme.titleFontSize
+            }
+
+            Button {
+                id: saveButton
+                text: dTr("Save")
+                highlighted: true
+                enabled: app.share != ""
+                onClicked: { app.saveBill() }
+            }
+
+            Label {
+                id: savedLabel
+                width: fill
+                text: app.saved == 0 ? "" : dTr("%1 bill(s) saved").arg(app.saved)
+            }
+
+            Label {
+                id: statusLabel
+                width: fill
+                wrapMode: "Wrap"
+                text: app.status
+            }
+        }
+    }
+}

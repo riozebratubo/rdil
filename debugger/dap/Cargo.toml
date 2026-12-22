@@ -1,0 +1,25 @@
+# rdil-dap (R15, DECISIONS.md D75): the Debug Adapter Protocol between a client -- Zed,
+# VS Code, debugger -- and lldb-dap, so a debugger of rdil apps shows .dil lines.
+#
+#     cargo build -p rdil-dap --release        # -> target/release/rdil-dap.exe
+[package]
+name = "rdil-dap"
+description = "rdil's DAP proxy: .dil breakpoints, frames, steps and names over lldb-dap"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "rdil-dap"
+path = "src/main.rs"
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+rdil-json = { path = "../../crates/rdil-json" }
+
+[lints]
+workspace = true

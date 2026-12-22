@@ -1,0 +1,30 @@
+// A look at the controls the pass-4 RTL fixes turned over, for a picture:
+// rtl_look_dtest.cpp grabs it left to right and right to left (Arabic) and
+// writes both as PNGs to look at.
+
+RtlLook : Item {
+    id: root
+
+    Rectangle { anchors.fill: parent; color: Theme.pageColor }
+
+    VerticalLayout {
+        x: 10
+        y: 10
+        width: 380
+        spacing: 12
+
+        Slider { width: fill; from: 0; to: 1; value: 0.25 }
+        RangeSlider { from: 0; to: 1; first.value: 0.2; second.value: 0.5 }
+        ProgressBar { from: 0; to: 1; value: 0.3 }
+        Switch { text: "on"; checked: true }
+        Switch { text: "off" }
+        TextField { placeholderText: "Name"; text: "abc" }
+        TabBar {
+            TabButton { text: "first" }
+            TabButton { text: "second" }
+            TabButton { text: "third" }
+        }
+        DelayButton { text: "hold"; progress: 0.4 }
+        CheckBox { text: "check"; checked: true }
+    }
+}

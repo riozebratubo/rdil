@@ -1,0 +1,18 @@
+// expect: ok
+// SH-20: float(vec2), int(vec3): the first component.
+Case : Item {
+    Rectangle {
+        width: 40; height: 40
+        ShaderEffect {
+            u0: 0.5; u1: 0.5; u2: 0.5
+            fragment {
+                void main()
+                {
+                    float a = float(dil_TexCoord0);
+                    int b = int(vec3(u0 * 4.0));
+                    fColor = vec4(a, float(b) * 0.25, 0.0, 1.0);
+                }
+            }
+        }
+    }
+}

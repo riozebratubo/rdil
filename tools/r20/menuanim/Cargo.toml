@@ -1,0 +1,27 @@
+# Probe (2026-12-13): a Menu's show/hide paced against DIL's (tools/r20/menuanim/menuanim.dil).
+#
+#     cargo build -p menuanim --release
+#     $env:DIL_FRAMES=1; target\release\menuanim.exe --console
+[package]
+name = "menuanim"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "menuanim"
+path = "main.rs"
+
+[dependencies]
+rdil = { path = "../../../crates/rdil" }
+rdil-ui = { path = "../../../crates/rdil-ui" }
+rdil-core = { path = "../../../crates/rdil-core" }
+rdil-render = { path = "../../../crates/rdil-render" }
+
+[build-dependencies]
+rdilc = { path = "../../../rdilc" }
+
+[lints]
+workspace = true

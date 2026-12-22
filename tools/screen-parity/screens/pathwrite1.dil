@@ -1,0 +1,37 @@
+// Writing into a list or a struct of a global or of an instance: through a copy and its
+// setter, so what reads it hears.
+struct Point { x: int; y: int }
+
+global G {
+    property list<int> xs: [0]
+    property Point at: Point { x: 1; y: 2 }
+}
+
+Chip : Rectangle {
+    property list<int> ys: [5]
+    property Point p: Point { x: 3; y: 4 }
+    width: 20
+    height: 10
+    color: "#7a5af0"
+}
+
+Screen : VerticalLayout {
+    id: root
+    spacing: 4
+
+    Chip { id: c }
+    Rectangle {
+        width: 60
+        height: 20
+        color: "#30d0a0"
+        onClicked: {
+            G.xs.append(G.xs.length)
+            G.xs[0] += 1
+            G.at.x += 10
+            c.ys.append(c.ys.length)
+            c.ys[0] += 1
+            c.p.y += 1
+        }
+    }
+    Text { text: "{G.xs.length} {G.xs[0]} {G.at.x} {c.ys.length} {c.ys[0]} {c.p.y}" }
+}

@@ -1,0 +1,132 @@
+// Windows -- every Window the app has, in one place (dil/runtime/dil_windows.h).
+//
+//     property Window front: Windows.active()
+//     Text { text: "{Windows.count} open, in front: {front.title}" }
+//     Button { text: "Close all"; onClicked: Windows.closeAll() }
+//     Repeater {
+//         model: Windows.all()
+//         delegate: Button { text: Windows.titleOf(modelData); onClicked: Windows.raise(modelData) }
+//     }
+//
+// The list is every Window built and not yet destroyed, shown or hidden, in
+// the order they were built: those written in a .dil, those a statement
+// created (`DocWindow.create(box, { ... })`) and those of a Repeater's or an
+// Instantiator's delegate. A Window value names one; a null one is the app's
+// own window, which is in no list.
+//
+// `revision` moves with every change to any of them -- one shown, hidden,
+// created, destroyed, moved, sized, renamed, activated -- and the functions a
+// binding calls read it, so a binding showing the list follows it, and
+// `Connections { target: Windows; function onRevisionChanged() { ... } }`
+// hears each change. `count` is how many are up.
+//
+// The calls that change something run from a handler. show(), hide(),
+// close() and the show variants are done in the next frame, by the Window
+// itself; close() asks its onClosing first, as its close button does.
+// raise(), activate() and lower() go to the desktop's window at once. On a
+// phone a Window covers the screen, and there is no front or back.
+
+global Windows {
+    readonly property int revision: 0
+    readonly property int count: 0
+
+    // revision and count follow dil::windows from when the first Window is
+    // built (window.dil calls this); with none there is nothing to follow.
+    function dil_listen() native {
+        // (a plain function, as DIL's: a global has no dispatch a Fire could reach)
+        rdil_ui::window::set_listener(cx, Some(|cx: &mut Cx, r: u32| {
+            let n = rdil_ui::window::count(cx);
+            Windows::set_count(cx, n);
+            Windows::set_revision(cx, r as i32);
+        }));
+    }
+
+    // The lists: every Window, and those up now.
+    function all() -> list<Window> reads(revision) native {
+        return rdil_ui::window::all(cx).into_iter().map(Some).collect();
+    }
+    function shown() -> list<Window> reads(revision) native {
+        return rdil_ui::window::shown(cx).into_iter().map(Some).collect();
+    }
+    // The first one titled `title`, shown or not; null for none.
+    function find(title: string) -> Window reads(revision) native {
+        return rdil_ui::window::find(cx, &title);
+    }
+
+    // The one with the keyboard: null for the app's own window, and while
+    // the app has not got it (appActive() says which).
+    function active() -> Window reads(revision) native {
+        return rdil_ui::window::active(cx);
+    }
+    function appActive() -> bool reads(revision) native {
+        return rdil_ui::window::app_active(cx);
+    }
+    function isActive(w: Window) -> bool reads(revision) native {
+        return w.is_some() && rdil_ui::window::app_active(cx) && rdil_ui::window::active(cx) == w;
+    }
+
+    // What one is: shown, its title, whose it is, whether it blocks or is
+    // blocked by a modal one.
+    function isShown(w: Window) -> bool reads(revision) native {
+        return rdil_ui::window::state_of(cx, w).and_then(|id| rdil_ui::window::state(cx, id)).is_some_and(|s| s.visible);
+    }
+    function titleOf(w: Window) -> string reads(revision) native {
+        return rdil_ui::window::state_of(cx, w).and_then(|id| rdil_ui::window::state(cx, id)).map_or_else(String::new, |s| s.title.clone());
+    }
+    function owner(w: Window) -> Window reads(revision) native {
+        return rdil_ui::window::owner(cx, w);
+    }
+    function isIndependent(w: Window) -> bool reads(revision) native {
+        return rdil_ui::window::independent(cx, w);
+    }
+    function isModal(w: Window) -> bool reads(revision) native {
+        return rdil_ui::window::state_of(cx, w).and_then(|id| rdil_ui::window::state(cx, id)).is_some_and(|s| s.visible && s.modality != 0);
+    }
+    function isBlocked(w: Window) -> bool reads(revision) native {
+        // (one that names no Window: the app's own)
+        let id = rdil_ui::window::state_of(cx, w).unwrap_or(rdil_ui::window::WindowId::MAIN);
+        return rdil_ui::window::blocked(cx, id);
+    }
+
+    // Asked of the Window, done in the next frame.
+    function show(w: Window) native {
+        rdil_ui::window::ask(cx, w, rdil_ui::window::Ask::SHOW);
+    }
+    function showMaximized(w: Window) native {
+        rdil_ui::window::ask(cx, w, rdil_ui::window::Ask::SHOW_MAXIMIZED);
+    }
+    function showMinimized(w: Window) native {
+        rdil_ui::window::ask(cx, w, rdil_ui::window::Ask::SHOW_MINIMIZED);
+    }
+    function showFullScreen(w: Window) native {
+        rdil_ui::window::ask(cx, w, rdil_ui::window::Ask::SHOW_FULL_SCREEN);
+    }
+    function hide(w: Window) native {
+        rdil_ui::window::ask(cx, w, rdil_ui::window::Ask::HIDE);
+    }
+    function close(w: Window) native {
+        rdil_ui::window::ask(cx, w, rdil_ui::window::Ask::CLOSE);
+    }
+    function closeAll() native {
+        rdil_ui::window::close_all(cx);
+    }
+    function hideAll() native {
+        rdil_ui::window::hide_all(cx);
+    }
+
+    // Through the desktop, at once.
+    function raise(w: Window) native {
+        rdil_ui::window::raise(cx, w);
+    }
+    function activate(w: Window) native {
+        rdil_ui::window::activate(cx, w);
+    }
+    function lower(w: Window) native {
+        rdil_ui::window::lower(cx, w);
+    }
+    // Every one up and Windowed, stepped `step` dp right and down from where
+    // the first is, and raised in turn.
+    function cascade(step: int) native {
+        rdil_ui::window::cascade(cx, step);
+    }
+}

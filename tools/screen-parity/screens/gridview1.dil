@@ -1,0 +1,26 @@
+// GridView: cells over a number, with a current cell moved by a tap.
+Screen : VerticalLayout {
+    id: root
+    spacing: 4
+
+    Text {
+        text: "{cells.count} cells, current {cells.currentIndex}"
+        onClicked: { cells.currentIndex = cells.currentIndex + 7 }
+    }
+
+    GridView {
+        id: cells
+        height: 160
+        cellWidth: 60
+        cellHeight: 40
+        highlight: Rectangle { color: "#606080" }
+        for i in 80 {
+            Rectangle {
+                width: 52
+                height: 34
+                color: "#404050"
+                Text { text: "{i}"; color: "#f0f0f0" }
+            }
+        }
+    }
+}

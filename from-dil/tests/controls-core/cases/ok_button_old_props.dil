@@ -1,0 +1,22 @@
+// expect: ok
+// style: both
+// The properties Button has had since v2.3 still compile under every style.
+Screen : VerticalLayout {
+    id: root
+    property bool hot: false
+    Button {
+        text: "Old"
+        background: hot ? "#7a5af0" : "#2a2a34"
+        disabledBackground: "#111111"
+        textColor: "#ffffff"
+        disabledTextColor: "#666666"
+        outline: "#ff0000"
+        outlineWidth: 2
+        cornerRadius: 4
+        contentPadding: 6
+        fontSize: 18
+        onClicked: { hot = !hot }
+    }
+    Button { text: "Padding"; horizontalPadding: 30; topPadding: 2; leftPadding: 1 }
+    Text { text: "{Theme.buttonRadius}" }
+}

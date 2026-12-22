@@ -1,0 +1,47 @@
+# The Android host driven on a phone (R10): one screen with a button for everything the
+# host does for an app. `android-host.ps1` builds it, installs it as
+# com.example.rdil.hostprobe, presses the buttons and reads what they log.
+[package]
+name = "hostprobe"
+description = "rdil's Android host, driven on a phone"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+build = "build.rs"
+
+[[bin]]
+name = "hostprobe"
+path = "main.rs"
+
+[[example]]
+name = "main"
+path = "android.rs"
+crate-type = ["cdylib"]
+required-features = ["android"]
+
+[features]
+# the `main` example, built by build.ps1 only
+android = []
+default = ["file_provider", "result_activity"]
+file_provider = ["rdil/file_provider"]
+result_activity = ["rdil/result_activity"]
+accessibility = ["rdil/accessibility"]
+
+[dependencies]
+rdil = { path = "../../crates/rdil" }
+rdil-ui = { path = "../../crates/rdil-ui" }
+rdil-core = { path = "../../crates/rdil-core" }
+rdil-render = { path = "../../crates/rdil-render" }
+
+[build-dependencies]
+rdilc = { path = "../../rdilc" }
+
+[lints]
+workspace = true
+
+[package.metadata.rdil]
+version_name = "1.2"
+version_code = 12
+target_sdk = 35

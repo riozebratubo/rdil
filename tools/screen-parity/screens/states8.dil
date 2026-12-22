@@ -1,0 +1,45 @@
+// A component held here whose properties a state changes, a handler writes, and an
+// animation moves.
+Card : Rectangle {
+    property real  level: 0
+    property color tone:  "#101010"
+    width: 40 + level * 60
+    height: 30
+    color: tone
+}
+
+Screen : VerticalLayout {
+    id: root
+    property int  taps: 0
+    property real base: 0.2
+
+    states: [
+        State {
+            name: "open"
+            PropertyChanges { target: card; level: 0.5; tone: "#20a060" }
+        },
+        State {
+            name: "full"
+            PropertyChanges { target: card; level: 1 }
+        }
+    ]
+
+    Card {
+        id: card
+        level: root.base
+        onClicked: {
+            root.taps += 1
+            if root.state == "open" { root.state = "full" } else if root.state == "full" { root.state = "" } else { root.state = "open" }
+        }
+    }
+
+    Card { id: meter }
+
+    NumberAnimation { id: fill; target: meter; property: "level"; from: 0; to: 1; duration: 300 }
+    ColorAnimation { id: tint; target: meter; property: "tone"; to: "#7a5af0"; duration: 200 }
+
+    Text {
+        text: "{root.state} {root.taps} {Math.round(card.level * 100)} {Math.round(meter.level * 100)}"
+        onClicked: { fill.restart(); tint.start(); card.tone = "#ff8800"; root.base = root.base + 0.1 }
+    }
+}

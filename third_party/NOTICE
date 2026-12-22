@@ -1,0 +1,337 @@
+Third-party notices for third_party (rdil)
+
+third_party is a copy of DIL's dil/third_party, taken on 2026-12-05 (rdil decision D6).
+The text below is DIL's notice, kept in step with it. Where it names dil/ paths, rdil's
+counterparts are the matching paths here; the Unicode data and the hyphenation patterns
+have sections of rdil's own. The libraries fetched at build time (FFmpeg, PDFium, Tesseract, FCM, lldb)
+are in "Libraries fetched at build time" at the end, with how each gets here.
+
+Build-time helpers rdil uses (D6) are listed at the end of this file.
+
+-------------------------------------------------------------------------------
+
+Third-party notices for dil/third_party
+=======================================
+
+stb_truetype.h and stb_rect_pack.h
+----------------------------------
+
+By Sean Barrett / RAD Game Tools, released into the public domain (see the
+alternative MIT terms at the foot of each file).
+
+The copies here are not upstream's own: they carry bug fixes and warning fixes
+made downstream, marked [VENDOR] in the source. Those changes are covered by
+the licence below, which is kept here because it asks to be kept:
+
+    The MIT License (MIT)
+
+    Copyright (c) 2014-2025 Omar Cornut
+
+    Permission is hereby granted, free of charge, to any person obtaining a copy
+    of this software and associated documentation files (the "Software"), to deal
+    in the Software without restriction, including without limitation the rights
+    to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+    copies of the Software, and to permit persons to whom the Software is
+    furnished to do so, subject to the following conditions:
+
+    The above copyright notice and this permission notice shall be included in all
+    copies or substantial portions of the Software.
+
+    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+    IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+    FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+    AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+    LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+    OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+    SOFTWARE.
+
+Material Color Utilities
+------------------------
+
+dil/third_party/mcu is part of Google's Material Color Utilities
+(https://github.com/material-foundation/material-color-utilities, the commit in
+mcu/UPSTREAM_COMMIT): the C++ HCT colour space, contrast, dislike and
+temperature code. Copyright 2021-2025 Google LLC, licensed under the Apache
+License, Version 2.0 (mcu/LICENSE). Changed here: the #include paths; utils.cc's
+HexFromArgb, which no longer uses absl, and a missing #include <optional> in
+temperature_cache.h (both marked [VENDOR]); and C's compound literals,
+`(Vec3){...}` and `(ViewingConditions){...}`, written as C++ braced
+initialisers so MSVC compiles them (hct_solver.cc, utils.cc, viewing_conditions.h).
+
+dil/color/dil_dynamic_color.cpp is a C++ translation of the same project's Java
+dynamiccolor and palettes packages (DynamicColor, DynamicScheme, ColorSpec2021,
+ColorSpec2025, TonalPalette and their helpers), under the same licence.
+
+SQLite
+------
+
+dil::sql (dil/sql) is built on SQLite, whose authors have dedicated it to the
+public domain. The amalgamation (sqlite3.c, sqlite3.h) is kept in
+dil/third_party/sqlite (see "SQLite, both releases" below); the notice at the
+head of sqlite3.c reads:
+
+    The author disclaims copyright to this source code.  In place of
+    a legal notice, here is a blessing:
+
+      *   May you do good and not evil.
+      *   May you find forgiveness for yourself and forgive others.
+      *   May you share freely, never taking more than you give.
+
+
+HarfBuzz
+--------
+
+dil/third_party/harfbuzz is HarfBuzz 14.5.1 (https://github.com/harfbuzz/harfbuzz),
+unmodified, linked only into an app that lists `TEXT shaping`. Its licence, the
+"Old MIT" licence with the copyright holders' names, is kept beside it in
+dil/third_party/harfbuzz/COPYING and has to travel with any copy of it.
+
+Unicode data
+------------
+
+The tables under crates/rdil-text/src/tables/ (bidi.rs, linebreak.rs, normalize.rs,
+unicode.rs, regex_props.rs) are derived from the Unicode Character Database (the bidi, line
+breaking, normalization, case and property data files), and tables/loc/, tables/coll/ and
+collate_root.rs from the
+Unicode Common Locale Data Repository (CLDR): the locales' formats and names, and the
+collation rules. They are under the Unicode License v3, Copyright (c)
+1991-2026 Unicode, Inc.; its whole text, which has to go with any copy of the data, is
+crates/rdil-text/src/tables/LICENSE-UNICODE.txt (also at https://www.unicode.org/license.txt). The
+generators are in tools/unicode/.
+
+Hyphenation patterns
+--------------------
+
+crates/rdil-text/src/tables/hyph/ is generated from the hyph-utf8 pattern collection
+(https://github.com/hyphenation/tex-hyphen). The patterns are their authors' work and
+keep their authors' licences, not MIT: LICENSES.txt beside the tables names each
+language's and carries each upstream file's own header (copyright, authors, licence
+text), which goes with any copy. Most are MIT, BSD-like or offered under MIT among
+others; these ask more:
+
+- Catalan, Croatian, Russian, Swedish and Turkish are under the LaTeX Project Public
+  License only. The tables are a changed form of those files, which the LPPL allows
+  when it is said so and the unchanged files can be had: they are at the address above.
+- Hungarian is under MPL 1.1, GPL 2.0 or LGPL 2.1, and Latvian under LGPL 2.1 or GPL 2 or
+  later, at the taker's choice. An app that links one of them ships copyleft data: it
+  gives the licence and the patterns' source (the upstream file) with it. An app that
+  wants none of that leaves the two languages out.
+
+Czech and Romanian are not included: upstream's Czech patterns are under the GPL alone,
+and its Romanian patterns state no licence. A table is linked only into an app that
+turns the language's `hyph_<lang>` feature on.
+
+dav1d
+-----
+
+dil/third_party/dav1d is dav1d 1.5.1 (https://code.videolan.org/videolan/dav1d),
+the AV1 decoder under DIL's AVIF support, linked only into an app that asks for
+`IMAGE_AVIF`. Only the C sources are kept (no assembly, no tools or tests), and
+config/config.h and config/vcs_version.h are written for DIL in place of the ones
+meson generates; nothing else is changed. Copyright (c) 2018-2019, VideoLAN and
+dav1d authors, under the 2-clause BSD licence kept beside it in
+dil/third_party/dav1d/COPYING, which has to travel with any copy of it.
+
+libwebp
+-------
+
+dil/runtime/dil_webp.cpp is DIL's own WebP decoder. It decodes as libwebp does
+(https://chromium.googlesource.com/webm/libwebp), and its constant tables --
+dil/runtime/dil_webp_tables.inc, VP8's (RFC 6386) and VP8L's -- are generated from
+libwebp 1.5.0's sources by tests/media-image-formats/extract-webp-tables.py. libwebp is
+under the 3-clause BSD licence below
+(https://chromium.googlesource.com/webm/libwebp/+/refs/heads/main/COPYING).
+
+Copyright (c) 2010, Google Inc. All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+  * Redistributions of source code must retain the above copyright
+    notice, this list of conditions and the following disclaimer.
+
+  * Redistributions in binary form must reproduce the above copyright
+    notice, this list of conditions and the following disclaimer in
+    the documentation and/or other materials provided with the
+    distribution.
+
+  * Neither the name of Google nor the names of its contributors may
+    be used to endorse or promote products derived from this software
+    without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+===============================================================================
+
+Build-time helpers rdil uses (D6, D14)
+======================================
+
+cc, find-msvc-tools and shlex
+-----------------------------
+
+third_party/cc (cc 1.13.0), third_party/find-msvc-tools (0.1.17) and
+third_party/shlex (2.0.1) are copied unchanged from crates.io on 2026-12-06
+(only .cargo-checksum.json and each crate's Cargo.lock left out). The workspace's
+[patch.crates-io] points their names here, so nothing is fetched. They are used only
+by build scripts (crates/rdil-sqlite/build.rs compiles SQLite with them) and put
+nothing in any binary. Each is dual-licensed MIT OR Apache-2.0; both licence texts
+are kept beside it (LICENSE-MIT, LICENSE-APACHE).
+
+-------------------------------------------------------------------------------
+
+Linux host (R11)
+================
+
+libdecor
+--------
+
+third_party/libdecor holds libdecor.h, from which rdil's declarations are written; the
+library itself is the system's, opened at run time. MIT License, kept beside it (LICENSE).
+
+wayland-protocols
+-----------------
+
+third_party/wayland-protocols holds the protocol XML files (wayland, xdg-shell and the
+others) that tools/wl-gen turns into rdil-sys's tables, which are in every Linux app.
+MIT License, kept beside them (COPYING).
+
+-------------------------------------------------------------------------------
+
+Opus
+----
+
+third_party/opus is libopus (https://opus-codec.org), the codec under the audio
+encoders and decoders that ask for it. Copyright 2001-2023 Xiph.Org, Skype
+Limited, Octasic, Jean-Marc Valin, Timothy B. Terriberry, CSIRO, Gregory
+Maxwell, Mark Borgerding, Erik de Castro Lopo and others, under the 3-clause
+BSD licence kept beside it (third_party/opus/COPYING), which has to travel with any
+copy of it.
+
+-------------------------------------------------------------------------------
+
+shine
+-----
+
+third_party/shine is the shine MP3 encoder 3.1.1, linked only into an app that asks
+for `mp3enc`. It is under the GNU Library General Public License, version 2
+(third_party/shine/COPYING), not MIT: an app that ships it ships LGPL code, with the
+LGPL's terms for it (its source, and, as it is linked in statically, a way for
+the user to relink the app with a changed shine). An app that needs none of that
+leaves `mp3enc` out.
+
+-------------------------------------------------------------------------------
+
+Audio decoders
+--------------
+
+third_party/audio holds single-file decoders, each linked only into an app that asks
+for its format: dr_flac.h (David Reid; public domain or MIT-0, the choice and
+both texts at the end of the file), minimp3.h and minimp3_ex.h (lieff; CC0 1.0,
+third_party/audio/minimp3_LICENSE) and stb_vorbis.c v1.22 (Sean Barrett; public domain
+or MIT, at the end of the file).
+
+-------------------------------------------------------------------------------
+
+SQLite, both releases
+---------------------
+
+DIL keeps two pinned releases of the amalgamation in the repository: third_party/sqlite
+(3.51.2), and third_party/sqlite-3.22.0 for the `SQLITE system` builds that match
+Android's own engine. Both are public domain, as above; nothing
+downloads them.
+
+-------------------------------------------------------------------------------
+
+TweetNaCl
+---------
+
+crates/rdil-dyn/src/sign.rs signs and checks with Ed25519 as TweetNaCl does
+(Bernstein, van Gastel, Janssen, Lange, Schwabe, Smetsers; public domain), kept
+close to its code.
+
+-------------------------------------------------------------------------------
+
+Public Suffix List
+------------------
+
+crates/rdil-net/psl/public_suffix_list.dat is the Public Suffix List
+(https://publicsuffix.org), under the Mozilla Public License 2.0, built into
+the networking code (crates/rdil-net) of an app that uses it. The MPL asks that
+whoever receives it in an app can get its source form: it is that file, and
+https://publicsuffix.org/list/public_suffix_list.dat.
+
+-------------------------------------------------------------------------------
+
+Roboto Flex
+-----------
+
+from-dil/dil/fonts/roboto-flex (and crates/rdil-test/fonts/roboto-flex) is Roboto Flex (Google), under the SIL Open
+Font License 1.1 (OFL.txt beside it), packed only into an app that lists the
+folder with its fonts. The OFL lets it be bundled and shipped with software;
+the font itself stays under the OFL, and OFL.txt goes with it.
+
+-------------------------------------------------------------------------------
+
+Sample sounds
+-------------
+
+The sounds in samples/audio/sounds and samples/audioguide/ui/sounds (click, pop, tick, tock
+and the tune, as .wav, .ogg, .mp3 and .flac) are synthesized by a script (DIL's
+tests/media-audio/make_sample_sounds.py): no recording, sample or composition of anyone
+else's is in them. They are under the MIT License like the rest of the repository
+(SOUNDS-LICENSE.md in each sample).
+
+-------------------------------------------------------------------------------
+
+Libraries fetched at build time
+-------------------------------
+
+These are not in the repository. The build fetches each, the first time an app needs it,
+into a git-ignored folder under third_party (or the folder RDIL_PDFIUM_DIR,
+RDIL_FFMPEG_DIR, RDIL_TESSERACT_DIR or RDIL_FCM_DIR names), with rdil's copies of DIL's
+fetch scripts, which pin each release and check it against its SHA-256:
+from-dil/dil/pdfium/fetch_pdfium.cmake, from-dil/dil/video/fetch_ffmpeg.cmake (FFmpeg is
+built from source: on Windows through MSYS2), from-dil/dil/ocr/fetch_tesseract.cmake
+(through crates/rdil-ocr/fetch.cmake) and crates/rdil-push/dil_fcm.cmake. An app that uses
+one ships it -- with its licence:
+
+- FFmpeg 8.0.1 (`VIDEO`): built decode-only, as shared libraries, without
+  --enable-gpl or --enable-nonfree, so it is under the GNU LGPL 2.1 or later
+  (dav1d inside it: 2-clause BSD). Being shared libraries, the user can replace
+  them, which is what the LGPL asks; their licence (COPYING.LGPLv2.1) and where
+  to get their source go with the app.
+- PDFium (`PDFIUM`, the bblanchon/pdfium-binaries release chromium/8066): BSD
+  3-clause, with its dependencies' licences (Apache 2.0, BSD, MIT, FreeType's);
+  the archive's LICENSE and licenses/ go with pdfium.dll / libpdfium.
+- Tesseract 5.5.3 (`OCR`): Apache License 2.0, with Leptonica 1.85.0 (2-clause
+  BSD); the trained models it loads are Apache 2.0 too.
+- Firebase Cloud Messaging (`PUSH`, Android): the artifacts pinned in
+  crates/rdil-push/fcm_artifacts.txt (DIL's list; rdilc's build_android.rs fetches them into
+  third_party/fcm), under the terms Google publishes for each (its .pom names them).
+- LLVM's lldb-dap 21.1.8 (the debugger only, never in an app): Apache License
+  2.0 with LLVM Exceptions.
+
+-------------------------------------------------------------------------------
+
+What an app ships
+-----------------
+
+DIL is MIT (LICENSE at the repository's root): an app built with it, open or
+closed, includes DIL's copyright and licence notice -- in its licences screen,
+about box or documentation. It does the same for each part above that it links
+or packs (the features it lists in dil_app() say which), keeping their own
+licences: most ask only for their notice; shine (LGPL 2.0, static) and FFmpeg
+(LGPL 2.1, shared) ask more, as said above; the Public Suffix List (MPL 2.0)
+asks that its source form can be had, and so do the Hungarian and Latvian
+hyphenation patterns (MPL, LGPL or GPL).

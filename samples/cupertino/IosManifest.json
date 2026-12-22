@@ -1,0 +1,9 @@
+{
+  "name": "Cupertino",
+  "id": "org.dil.cupertino",
+  "bundle_id": "org.dil.cupertino",
+  "description": "Cupertino",
+  "category": "public.app-category.utilities",
+  "copyright": "© Cupertino",
+  "devices": "both"
+}

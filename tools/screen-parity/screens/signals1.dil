@@ -1,0 +1,44 @@
+// Screen parity: functions, signals an instance emits and its holder hears, and the
+// holder writing back to the instance that emitted.
+
+Badge : Rectangle {
+    property int n: 0
+    signal picked(int value, string why)
+    signal plain()
+    function bump(by: int) -> int {
+        n = n + by
+        return n * 2
+    }
+    function reset() {
+        n = 0
+        plain()
+    }
+    width: 40
+    height: 40
+    onClicked: {
+        let d = bump(2)
+        picked(d, "tap")
+    }
+}
+
+Screen : Column {
+    id: root
+    property int total: 0
+    property string last: ""
+    function twice(v: real) -> real { return v * 2 }
+    Badge {
+        id: one
+        onPicked: {
+            root.total = root.total + value
+            root.last = why
+            one.n = 100
+        }
+        onPlain: root.last = "plain"
+    }
+    Rectangle {
+        width: twice(30)
+        height: 20
+        onClicked: one.reset()
+    }
+    Text { text: "{root.total} {root.last} {one.n}"; color: "#ffffff" }
+}

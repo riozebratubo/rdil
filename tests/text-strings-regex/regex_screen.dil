@@ -1,0 +1,17 @@
+// RegExp() over a pattern made while running: needs the REGEX keyword (here,
+// screen-test.ps1 -Regex, which passes dilc --regex and links the engine).
+// Driven by regex-screen.cpp.
+//
+//   .\tests\rdil-test.ps1 -Suites rdil-test-text-strings-regex/regex_screens
+RegexScreen : Item {
+    property string pattern: "b+"
+    property string flags: "g"
+    property string subject: "abbcBBd"
+
+    property regexp re: RegExp(pattern, flags)
+    readonly property bool tValid: re.valid
+    readonly property string tError: re.error
+    readonly property string tReplaced: subject.replace(re, "_")
+    readonly property int tCount: subject.match(re).length
+    readonly property bool tTest: re.test(subject)
+}

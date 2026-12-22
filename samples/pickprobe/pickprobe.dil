@@ -1,0 +1,162 @@
+// Pickprobe -- a probe for DIL's activity-result bridge (F5) and the
+// FileDialog control (F6): open a document, save one, take a photo. Written
+// for an app's P4/P5, and kept as the device check for all three -- and
+// for FolderDialog (controls review pass 22): pick a folder, see what it holds.
+
+Pickprobe : Item {
+    id: app
+
+    property string status: "Pick something."
+    property string openedPath: ""
+    property string photoPath: ""
+    property int    photoAnswers: 0
+    property bool   photoOk: false
+
+    // A small file to save somewhere else.
+    function writeSample() -> string native {
+        let mut files: String = rdil_ui::screen::platform::files_dir(self.cx()).to_string();
+        let mut dir: String = if files.is_empty() { ".".to_string() } else { files.clone() };
+        let mut path: String = format!("{}/pickprobe-sample.txt", &dir);
+        let _ = std::fs::write(&path, "written by DIL's pickprobe\n");
+        return path.clone();
+    }
+
+    // The camera, straight through dil::platform (P5 gives it a builtin).
+    function takePhoto() -> bool native {
+        // (the screen, reached again when the camera answers: me(), D77)
+        let me = self.me();
+        return rdil_ui::screen::platform::capture_photo(self.cx(), "pickprobe/photo.jpg", move |cx: &mut rdil_ui::Cx, r_: rdil_ui::pick::PickResult| {
+            me.with(cx, move |p_| {
+                if r_.ok {
+                    p_.set_photo_path(r_.path.clone());
+                }
+                p_.set_photo_ok(r_.ok);
+                let n = p_.photo_answers() + 1;
+                p_.set_photo_answers(n);
+            });
+        });
+    }
+
+    // The system's share UI for that file (iOS: the share sheet; Android: the chooser; Windows: Explorer).
+    function shareSample() -> bool native {
+        let mut files: String = rdil_ui::screen::platform::files_dir(self.cx()).to_string();
+        let _ = std::fs::write(format!("{}/pickprobe-sample.txt", files), "written by DIL's pickprobe\n");
+        return { let dil_a1 = "pickprobe-sample.txt".to_string(); let dil_a2 = "text/plain".to_string(); let dil_a3 = "Share the sample".to_string(); rdil_ui::screen::platform::share_file(self.cx(), &dil_a1, &dil_a2, &dil_a3) };
+    }
+
+    // How many entries the picked folder holds, at its top level.
+    function countEntries(dir: string) -> int native {
+        // (-1 when the folder cannot be read, or an entry of it cannot, as the C++'s error_code)
+        let Ok(it_) = std::fs::read_dir(&dir) else { return -1 };
+        let mut n_: i32 = 0;
+        for e_ in it_ {
+            if e_.is_err() {
+                return -1;
+            }
+            n_ += 1;
+        }
+        return n_;
+    }
+
+    FolderDialog {
+        id: folderDialog
+        title: "Pick a folder"
+        onAccepted: {
+            app.status = "Folder: " + folderDialog.selectedFolder + " (" + app.countEntries(folderDialog.selectedFolder) + " entries)"
+        }
+        onRejected: { app.status = "Folder cancelled." }
+    }
+
+    onPhotoAnswersChanged: {
+        app.status = app.photoOk ? "Photo saved: " + app.photoPath : "No photo."
+    }
+
+    FileDialog {
+        id: openDialog
+        title: "Open a file"
+        nameFilters: ["Images (*.png *.jpg)", "All files (*)"]
+        onAccepted: {
+            app.openedPath = openDialog.selectedFile
+            app.status = "Opened: " + openDialog.selectedFile
+        }
+        onRejected: { app.status = "Open cancelled." }
+    }
+
+    FileDialog {
+        id: saveDialog
+        title: "Save the sample"
+        fileMode: FileDialog.SaveFile
+        nameFilters: ["Text files (*.txt)"]
+        defaultSuffix: "txt"
+        onAccepted: { app.status = "Saved to: " + saveDialog.selectedFile }
+        onRejected: { app.status = saveDialog.errorString != "" ? "Not saved: " + saveDialog.errorString : "Save cancelled." }
+    }
+
+    ApplicationWindow {
+        anchors.fill: parent
+
+        header: ToolBar {
+            Label {
+                stretch: 1
+                text: "Pickprobe"
+            }
+        }
+
+        ColumnLayout {
+            anchors.fill: parent
+            anchors.margins: 16
+            spacing: 12
+
+            Button {
+                text: "Open a file"
+                onClicked: { openDialog.open() }
+            }
+
+            Button {
+                text: "Save a file"
+                onClicked: {
+                    saveDialog.sourceFile = app.writeSample()
+                    saveDialog.selectedFile = "pickprobe-sample.txt"
+                    saveDialog.open()
+                }
+            }
+
+            Button {
+                text: "Share the sample"
+                onClicked: {
+                    if !app.shareSample() {
+                        app.status = "Nothing could share it."
+                    }
+                }
+            }
+
+            Button {
+                text: "Pick a folder"
+                onClicked: { folderDialog.open() }
+            }
+
+            Button {
+                text: "Take a photo"
+                onClicked: {
+                    if !app.takePhoto() {
+                        app.status = "No camera bridge here."
+                    }
+                }
+            }
+
+            Label {
+                Layout.fillWidth: true
+                width: app.width - 32
+                text: app.status
+                wrapMode: Text.WrapAnywhere
+            }
+
+            Image {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                fillMode: Image.PreserveAspectFit
+                source: app.photoPath !== "" ? app.photoPath : app.openedPath
+            }
+        }
+    }
+}

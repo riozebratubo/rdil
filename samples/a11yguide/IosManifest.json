@@ -1,0 +1,9 @@
+{
+  "name": "A11y Guide",
+  "id": "org.dil.a11yguide",
+  "bundle_id": "org.dil.a11yguide",
+  "description": "A11y Guide",
+  "category": "public.app-category.utilities",
+  "copyright": "© DIL",
+  "devices": "both"
+}

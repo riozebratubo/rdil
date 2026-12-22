@@ -1,0 +1,6 @@
+{
+  "name": "Menu Probe",
+  "id": "org.dil.menuprobe",
+  "description": "A MenuBar in the Mac's menu bar",
+  "default_size": [600, 400]
+}

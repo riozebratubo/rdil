@@ -1,0 +1,36 @@
+[package]
+name = "rdil-test-runtime-signals"
+description = "DIL's tests/runtime-signals: rdil_core::signal for code, and Rust listening to a .dil's signals (D82)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+build = "build.rs"
+
+[lib]
+path = "lib.rs"
+
+[dependencies]
+rdil-core = { path = "../../crates/rdil-core" }
+rdil-ui = { path = "../../crates/rdil-ui" }
+rdil-render = { path = "../../crates/rdil-render" }
+
+[build-dependencies]
+rdilc = { path = "../../rdilc" }
+
+[dev-dependencies]
+rdil-test = { path = "../../crates/rdil-test", features = ["screen"] }
+
+[[test]]
+name = "signal_test"
+path = "signal_test.rs"
+harness = false
+
+[[test]]
+name = "component_signal_test"
+path = "component_signal_test.rs"
+harness = false
+
+[lints]
+workspace = true

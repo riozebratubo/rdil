@@ -1,0 +1,55 @@
+// Properties, a signal, an id and functions named like the members generated code has of
+// its own. dilc allows every one of them.
+Chip : Rectangle {
+    id: chip
+    property int owner: 1
+    property int update: 2
+    signal sync()
+    width: 20 + owner * 4 + update
+    height: 10
+    color: "#7a5af0"
+    onClicked: { chip.update += 1; sync() }
+}
+
+Screen : VerticalLayout {
+    id: root
+    property int layout: 3
+    property int sync: 1
+    property int dispatch: 2
+    property int st: 4
+    property int owner: 5
+    property int wake: 6
+    property int polled: 7
+    property int hooks: 8
+    property int step: 9
+    property int setSync: 10
+    property int seenSync: 11
+    property int flushLevel: 12
+    property int stepAnims: 13
+    property int tick: 14
+    property int fire: 15
+    property int plain: 16
+    property int setPlain: 17
+    spacing: 2
+
+    function build_it() -> int { return layout + st }
+    function dispatchAll() -> int { return dispatch + owner }
+    function pending() -> int { return wake + polled }
+
+    Rectangle {
+        id: tc
+        height: 10
+        width: 20 + root.layout + root.sync
+        color: "#30d0a0"
+        onClicked: {
+            root.layout += 1
+            root.sync += 2
+            root.st += 1
+            root.owner += 1
+        }
+    }
+    Chip { onSync: { root.dispatch += 1 } }
+    Text { text: "{root.layout} {root.sync} {root.dispatch} {root.st} {root.owner} {root.wake} {root.polled} {root.hooks}" }
+    Text { text: "{root.step} {root.setSync} {root.seenSync} {root.flushLevel} {root.stepAnims} {root.tick} {root.fire} {root.plain} {root.setPlain}" }
+    Text { text: "{build_it()} {dispatchAll()} {pending()} {tc.width}" }
+}

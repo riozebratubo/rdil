@@ -1,0 +1,28 @@
+// expect: ok
+// dilc review pass 2 (2026-10-18): whole-vector == / != gives ONE bool in
+// GLSL. SPIR-V wraps OpAll/OpAny, MSL all()/any(); the HLSL rewrite used to
+// pass the raw operator through, and fxc truncated the bool2 to its .x with
+// a warning -- a silently wrong pixel. It now wraps all(a == b) / any(a != b).
+Case : Item {
+    Rectangle {
+        width: 40; height: 40
+        ShaderEffect {
+            u0: 0.5
+            fragment {
+                void main()
+                {
+                    lowp vec4 t = texture(source, dil_TexCoord0);
+                    highp vec2 a = vec2(0.5, u0);
+                    highp vec2 b = vec2(0.5, 0.75);
+                    bool q = a != b;
+                    ivec2 iv = ivec2(2, 3);
+                    bool eq = iv == ivec2(2, 3);
+                    if (a == b || (t.rgb != vec3(0.0)) == eq)
+                        fColor = vec4(1.0, 0.0, 0.0, 1.0);
+                    else
+                        fColor = q ? t : vec4(0.0, 0.0, 0.0, 1.0);
+                }
+            }
+        }
+    }
+}

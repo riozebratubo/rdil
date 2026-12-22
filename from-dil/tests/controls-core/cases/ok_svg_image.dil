@@ -1,0 +1,12 @@
+// expect: ok
+// An SVG is compiled where it is written, into paths the Image draws at any
+// size: no decoder, no texture. A tint replaces its colours; a computed name
+// (root.name) is looked up in what `ICONS` compiled.
+Screen : VerticalLayout {
+    id: root
+    property bool hot: false
+    property string name: "svgs/dot.svg"
+    Image { source: "svgs/dot.svg"; width: 48; height: 48 }
+    Image { source: "svgs/dot.svg"; tint: root.hot ? "#ff0000ff" : "#00000000" }
+    Image { source: root.name; width: 24; height: 24 }
+}

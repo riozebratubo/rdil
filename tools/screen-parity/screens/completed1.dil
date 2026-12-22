@@ -1,0 +1,32 @@
+// Component.onCompleted: once, at the end of the first recompute -- on the screen, on an
+// element of it, and in a component it holds, each reading what its bindings gave.
+Badge : Rectangle {
+    id: badge
+    property int seed: 1
+    property int made: 0
+    height: 12 + made
+    width: 40
+    color: "#7a5af0"
+    Component.onCompleted: { made = seed * 2 }
+}
+
+Screen : VerticalLayout {
+    id: root
+    property int n: 2
+    property int total: 0
+    property string log: ""
+    spacing: 2
+
+    Component.onCompleted: { total = n * 10; log = "ready {bar.width}" }
+
+    Rectangle {
+        id: bar
+        height: 10
+        width: 30 + root.n * 20
+        color: "#30d0a0"
+        Component.onCompleted: { root.n = root.n + 1 }
+        onClicked: { root.total += 1 }
+    }
+    Badge { seed: root.n }
+    Text { text: "{root.total} {root.n} {root.log}" }
+}

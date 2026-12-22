@@ -1,0 +1,26 @@
+// A ComboBox's open list marks the current row while the pointer or the arrow
+// keys are on another (2026-11-22, asked for Fluent, checked in every style):
+// Fluent a grey pill on the current row (the accent pill follows the
+// pointer), Cupertino a check at its start, Material / Simple / Material You
+// the fill kept on it and the hover look on the lit row; Material2
+// (accent text). combo_current_dtest.cpp opens it, moves the highlight two
+// rows down and grabs the screen.
+ComboCurrentProbe : Item {
+    id: root
+    width: 320; height: 360
+    Rectangle { anchors.fill: parent; color: Theme.window }
+    Column {
+        x: 20; y: 20
+        ComboBox {
+            id: box
+            width: 240
+            model: ["Small", "Medium", "Large", "Huge", "Enormous"]
+            currentIndex: 1
+        }
+    }
+    readonly property bool isOpen: box.opened
+    readonly property int  lit: box.highlightedIndex
+    function openIt()       { box.open() }
+    function litTwoDown()   { box.highlight(3) }
+    function litCurrent()   { box.highlight(1) }
+}

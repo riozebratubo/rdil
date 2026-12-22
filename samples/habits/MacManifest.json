@@ -1,0 +1,16 @@
+{
+  "name": "Habits",
+  "id": "org.dil.habits",
+  "bundle_id": "org.dil.habits",
+  "description": "Habits",
+  "category": "public.app-category.utilities",
+  "copyright": "© Habits",
+  "min_size": [
+    320,
+    400
+  ],
+  "default_size": [
+    800,
+    600
+  ]
+}

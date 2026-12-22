@@ -1,0 +1,19 @@
+{
+  "name": "Pulse",
+  "id": "org.dil.btguide",
+  "bundle_id": "org.dil.btguide",
+  "description": "Pulse",
+  "category": "public.app-category.utilities",
+  "copyright": "© Pulse",
+  "min_size": [
+    320,
+    400
+  ],
+  "default_size": [
+    800,
+    600
+  ],
+  "usage": {
+    "bluetooth": "Connects to Bluetooth devices the app works with."
+  }
+}

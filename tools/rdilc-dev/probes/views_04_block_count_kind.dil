@@ -1,0 +1,8 @@
+// aim: a block's count of this kind
+Screen : VerticalLayout {
+    id: root
+    property map<string, int> m
+    for k, v in root.m {
+        Text { text: "{k} {v}" }
+    }
+}

@@ -1,0 +1,1168 @@
+// samples/calculator -- a calculator that is also a tour of DIL's motion.
+//
+//   Simple and scientific: a toggle at the top (and turning a phone on its
+//   side) flies the scientific keys in one after another while the simple
+//   keys glide to their new places. Every key is laid out from one table and
+//   animates its own geometry (`animate x, y, width, height`).
+//
+//   The keys (calc_key.dil): a springy squish, a ripple from the touch point,
+//   and a wave that reaches the neighbours a little later the further away
+//   they are. Labels that change with 2nd and DEG/RAD flip over.
+//
+//   The display (roll_glyph.dil): each token is an odometer wheel; a result
+//   rolls in digit by digit, the type shrinks smoothly as the line grows, and
+//   a mistake shakes the line and flashes it red.
+//
+//   The history tape pulls down from the top -- drag the display, or tap the
+//   clock -- on a spring; rows slide in, swipe away, and tap back into the
+//   expression (history_row.dil, a ListView's add/remove/displaced).
+//
+//   Settings rise from the bottom on a spring: "Reduce motion", and a switch
+//   for each key effect (neon_switch.dil). All of it is `persist`.
+//
+//   The background is a ShaderEffect (aurora.dil) that brightens with each
+//   result; some results (42, 1337, π...) and a long press on = throw
+//   confetti (confetti.dil).
+//
+// The engine -- parsing, evaluation, formatting in the person's own
+// separators -- is C++, in calc_engine.h.
+
+import "calc_key.dil"
+import "roll_glyph.dil"
+import "aurora.dil"
+import "confetti.dil"
+import "neon_switch.dil"
+import "history_row.dil"
+import "neon_slider.dil"
+import "fonts.dil"
+
+// A key: the token or command it sends, its 2nd-function twin, how it looks,
+// and where it sits -- in the simple pad (4 x 5) or the scientific one (5 x 5).
+struct KeyDef {
+    id: string
+    alt: string
+    label: string
+    altLabel: string
+    kind: int
+    sci: bool
+    row: int
+    col: int
+}
+
+Calculator : Item {
+    id: root
+
+    // ---------------------------------------------------------- state ----
+
+    property list<string> tokens: []
+    property bool   justEvaluated: false
+    property bool   deg: true
+    property bool   second: false
+    property string ans: "0"
+    property string memory: ""
+    property string errorText: ""
+    property string lastExprTokens: ""
+    property string lastRaw: ""
+    property string echo: ""                 // "12×3 =" over a result
+
+    property bool sci: false
+    property real modeAt: sci ? 1 : 0
+    Behavior on modeAt { SpringAnimation { spring: 4; damping: 0.3; epsilon: 0.002 } }
+    readonly property bool landscape: width > height
+
+    // ------------------------------------------------------- settings ----
+
+    persist property bool reduceMotion: false
+    persist property bool prefSquish: true
+    persist property bool prefRipple: true
+    persist property bool prefOdometer: true
+    persist property bool prefWave: true
+    persist property string historyBlob: ""
+    persist property real textSize: 1
+
+    readonly property bool lively: !reduceMotion
+    readonly property bool fxSquish: lively && prefSquish
+    readonly property bool fxRipple: lively && prefRipple
+    readonly property bool fxOdometer: lively && prefOdometer
+    readonly property bool fxWave: lively && prefWave
+
+    // ---------------------------------------------------- the engine ----
+
+    function glyphsOf(t: list<string>) -> list<string> reads() native {
+        return crate::calc::glyphs(&t);
+    }
+    function suffixesOf(t: list<string>) -> list<string> reads() native {
+        return crate::calc::suffixes(&t);
+    }
+    function prettyOf(spaced: string) -> string reads() native {
+        return crate::calc::pretty(&crate::calc::split(&spaced));
+    }
+    function formatRaw(raw: string) -> string reads() native {
+        return crate::calc::format(crate::calc::value_of(&raw));
+    }
+
+    function previewOf(t: list<string>, degrees: bool, last: string) -> string reads() native {
+        if !crate::calc::has_operation(&t) {
+            return String::new();
+        }
+        let mut r = crate::calc::preview(t.clone(), degrees, crate::calc::value_of(&last));
+        if r.err.clone() != crate::calc::Err::None {
+            return String::new();
+        }
+        return crate::calc::format(r.value);
+    }
+
+    // A key into the engine: what it did, as calc::Outcome -- 0 edited,
+    // 1 evaluated, 2 evaluated a fun number, 3 an error, 4 ignored.
+    function apply(id: string) -> int native {
+        let mut s = crate::calc::State::default();
+        s.tokens = self.tokens().clone();
+        s.just = self.just_evaluated();
+        s.deg = self.deg();
+        s.ans = self.ans().to_string();
+        s.mem = self.memory().to_string();
+        let mut r = crate::calc::press(&mut s, &id);
+        self.set_tokens(s.tokens.clone());
+        self.set_just_evaluated(s.just);
+        self.set_deg(s.deg);
+        self.set_ans(s.ans.clone());
+        self.set_memory(s.mem.clone());
+        self.set_error_text(r.error.clone());
+        if (r.outcome.clone() == crate::calc::Outcome::Evaluated) || (r.outcome.clone() == crate::calc::Outcome::Fun) {
+            self.set_last_expr_tokens(r.expr.clone());
+            self.set_last_raw(r.raw.clone());
+        }
+        return (r.outcome) as i32;
+    }
+
+    // An expression from the history, back on the line to be edited.
+    function setExpr(spaced: string) native {
+        self.set_tokens(crate::calc::split(&spaced));
+        self.set_just_evaluated(false);
+        self.set_error_text(String::new());
+    }
+
+    function pasteText(text: string) -> bool native {
+        let mut s = crate::calc::State::default();
+        s.tokens = self.tokens().clone();
+        s.just = self.just_evaluated();
+        if !(crate::calc::paste(&mut s, &text)) {
+            return false;
+        }
+        self.set_tokens(s.tokens.clone());
+        self.set_just_evaluated(s.just);
+        self.set_error_text(String::new());
+        return true;
+    }
+
+    // ------------------------------------------------------- the keys ----
+
+    property list<KeyDef> keys: [
+        // The simple pad.
+        { id: "AC",   label: "AC", kind: 4, row: 0, col: 0 },
+        { id: "back", label: "⌫",  kind: 4, row: 0, col: 1 },
+        { id: "%",    label: "%",  kind: 4, row: 0, col: 2 },
+        { id: "/",    label: "÷",  kind: 1, row: 0, col: 3 },
+        { id: "7", label: "7", row: 1, col: 0 },
+        { id: "8", label: "8", row: 1, col: 1 },
+        { id: "9", label: "9", row: 1, col: 2 },
+        { id: "*", label: "×", kind: 1, row: 1, col: 3 },
+        { id: "4", label: "4", row: 2, col: 0 },
+        { id: "5", label: "5", row: 2, col: 1 },
+        { id: "6", label: "6", row: 2, col: 2 },
+        { id: "-", label: "−", kind: 1, row: 2, col: 3 },
+        { id: "1", label: "1", row: 3, col: 0 },
+        { id: "2", label: "2", row: 3, col: 1 },
+        { id: "3", label: "3", row: 3, col: 2 },
+        { id: "+", label: "+", kind: 1, row: 3, col: 3 },
+        { id: "neg", label: "±", kind: 4, row: 4, col: 0 },
+        { id: "0",   label: "0", row: 4, col: 1 },
+        { id: ".",   label: ".", row: 4, col: 2 },
+        { id: "=",   label: "=", kind: 3, row: 4, col: 3 },
+
+        // The scientific pad.
+        { id: "2nd", label: "2nd", kind: 2, sci: true, row: 0, col: 0 },
+        { id: "deg", label: "DEG", kind: 2, sci: true, row: 0, col: 1 },
+        { id: "(",   label: "(",   kind: 2, sci: true, row: 0, col: 2 },
+        { id: ")",   label: ")",   kind: 2, sci: true, row: 0, col: 3 },
+        { id: "Ans", label: "Ans", kind: 2, sci: true, row: 0, col: 4 },
+        { id: "MC",  label: "MC",  kind: 2, sci: true, row: 1, col: 0 },
+        { id: "MR",  label: "MR",  kind: 2, sci: true, row: 1, col: 1 },
+        { id: "M+",  label: "M+",  kind: 2, sci: true, row: 1, col: 2 },
+        { id: "M-",  label: "M−",  kind: 2, sci: true, row: 1, col: 3 },
+        { id: "EE",  label: "EE",  kind: 2, sci: true, row: 1, col: 4 },
+        { id: "sin(", alt: "asin(", label: "sin", altLabel: "sin⁻¹", kind: 2, sci: true, row: 2, col: 0 },
+        { id: "cos(", alt: "acos(", label: "cos", altLabel: "cos⁻¹", kind: 2, sci: true, row: 2, col: 1 },
+        { id: "tan(", alt: "atan(", label: "tan", altLabel: "tan⁻¹", kind: 2, sci: true, row: 2, col: 2 },
+        { id: "pi",  label: "π",   kind: 2, sci: true, row: 2, col: 3 },
+        { id: "e",   label: "e",   kind: 2, sci: true, row: 2, col: 4 },
+        { id: "ln(",   alt: "exp(",   label: "ln",  altLabel: "eˣ",  kind: 2, sci: true, row: 3, col: 0 },
+        { id: "log(",  alt: "pow10(", label: "log", altLabel: "10ˣ", kind: 2, sci: true, row: 3, col: 1 },
+        { id: "sqrt(", alt: "cbrt(",  label: "√",   altLabel: "∛",   kind: 2, sci: true, row: 3, col: 2 },
+        { id: "sq",    alt: "cube",   label: "x²",  altLabel: "x³",  kind: 2, sci: true, row: 3, col: 3 },
+        { id: "^",     alt: "root",   label: "xʸ",  altLabel: "ʸ√x", kind: 2, sci: true, row: 3, col: 4 },
+        { id: "!",     label: "x!",  kind: 2, sci: true, row: 4, col: 0 },
+        { id: "inv",   label: "1/x", kind: 2, sci: true, row: 4, col: 1 },
+        { id: "abs(",  label: "|x|", kind: 2, sci: true, row: 4, col: 2 },
+        { id: "log2(", alt: "pow2(", label: "log₂", altLabel: "2ˣ", kind: 2, sci: true, row: 4, col: 3 },
+        { id: "rand",  label: "rand", kind: 2, sci: true, row: 4, col: 4 }
+    ]
+
+    function labelOf(k: KeyDef) -> string {
+        if (k.id == "deg") return root.deg ? "DEG" : "RAD"
+        if (root.second && k.alt != "") return k.altLabel
+        return k.label
+    }
+
+    // ----------------------------------------------------- the layout ----
+
+    readonly property real gap: 8
+    readonly property real side: 14
+    readonly property real barH: 56
+
+    // The display's height: smaller when the scientific keys need the room.
+    property real displayH: landscape ? height * 0.30 : (sci ? height * 0.25 : height * 0.34)
+    animate displayH { duration: 460ms; easing: cubic-bezier(0.2, 0.9, 0.25, 1.0) }
+
+    readonly property real padX: side
+    readonly property real padY: barH + displayH
+    readonly property real padW: width - side * 2
+    readonly property real padH: height - padY - side
+
+    // Where the scientific pad goes, and what is left for the simple one.
+    // The scientific keys always sit where they would when shown, so they
+    // arrive in place.
+    readonly property real sciH: landscape ? padH : (height - barH - height * 0.25 - side) * 0.44
+    readonly property real sciW: landscape ? padW * 0.56 : padW
+
+    function simpleX0() -> real { return root.sci && root.landscape ? root.padX + root.sciW + root.gap * 2 : root.padX }
+    function simpleY0() -> real { return root.sci && !root.landscape ? root.padY + root.sciH + root.gap : root.padY }
+    function simpleW() -> real { return root.sci && root.landscape ? root.padW - root.sciW - root.gap * 2 : root.padW }
+    function simpleH() -> real { return root.sci && !root.landscape ? root.padH - root.sciH - root.gap : root.padH }
+    function sciY0() -> real { return root.landscape ? root.barH + root.height * 0.30 : root.barH + root.height * 0.25 }
+
+    function cellW(k: KeyDef) -> real {
+        const w = k.sci ? root.sciW : root.simpleW()
+        const cols = k.sci ? 5 : 4
+        return (w - root.gap * (cols - 1)) / cols
+    }
+    function cellH(k: KeyDef) -> real {
+        const h = k.sci ? root.sciH : root.simpleH()
+        return (h - root.gap * 4) / 5
+    }
+    function keyX(k: KeyDef) -> real {
+        const x0 = k.sci ? root.padX : root.simpleX0()
+        return x0 + k.col * (root.cellW(k) + root.gap)
+    }
+    function keyY(k: KeyDef) -> real {
+        const y0 = k.sci ? root.sciY0() : root.simpleY0()
+        return y0 + k.row * (root.cellH(k) + root.gap)
+    }
+
+    // ------------------------------------------------------- the wave ----
+
+    property int  waveSerial: 0
+    property real waveX: 0
+    property real waveY: 0
+
+    function pulse(x: real, y: real) {
+        root.waveX = x
+        root.waveY = y
+        root.waveSerial = root.waveSerial + 1
+    }
+
+    // ---------------------------------------------------- the display ----
+
+    readonly property list<string> cells: root.glyphsOf(root.tokens)
+    readonly property list<string> gaps: root.suffixesOf(root.tokens)
+    readonly property string preview: root.previewOf(root.tokens, root.deg, root.ans)
+
+    function charCount() -> int {
+        let n = 0
+        for c in root.cells { n += c.length }
+        for g in root.gaps { n += g.length }
+        return n
+    }
+
+    readonly property real lineMax: (landscape ? 52 : (sci ? 60 : 76)) * Fonts.k
+    property real lineSize: Math.max(22, Math.min(root.lineMax, (root.width - root.side * 2 - 8) / Math.max(1, root.charCount() * 0.56)))
+    animate lineSize { duration: 240ms; easing: ease-out }
+
+    property real shake: 0
+    property real flashRed: 0
+    property real echoT: 1
+    property real resultGlow: 0
+
+    SequentialAnimation {
+        id: shaking
+        NumberAnimation { target: root; property: "shake"; to: 18; duration: 45; easing.type: Easing.OutQuad }
+        NumberAnimation { target: root; property: "shake"; to: -15; duration: 70 }
+        NumberAnimation { target: root; property: "shake"; to: 11; duration: 65 }
+        NumberAnimation { target: root; property: "shake"; to: -7; duration: 60 }
+        NumberAnimation { target: root; property: "shake"; to: 3; duration: 55 }
+        NumberAnimation { target: root; property: "shake"; to: 0; duration: 50 }
+    }
+    SequentialAnimation {
+        id: nudging
+        NumberAnimation { target: root; property: "shake"; to: 5; duration: 40 }
+        NumberAnimation { target: root; property: "shake"; to: -4; duration: 50 }
+        NumberAnimation { target: root; property: "shake"; to: 0; duration: 50 }
+    }
+    SequentialAnimation {
+        id: redFlash
+        NumberAnimation { target: root; property: "flashRed"; to: 1; duration: 80 }
+        PauseAnimation { duration: 500 }
+        NumberAnimation { target: root; property: "flashRed"; to: 0; duration: 600; easing.type: Easing.OutCubic }
+    }
+    property real previewT: 1
+    NumberAnimation { id: previewIn; target: root; property: "previewT"; from: 0; to: 1; duration: 520; easing.type: Easing.OutCubic }
+    NumberAnimation { id: echoIn; target: root; property: "echoT"; from: 0; to: 1; duration: 520; easing.type: Easing.OutCubic }
+    SequentialAnimation {
+        id: glowing
+        NumberAnimation { target: root; property: "resultGlow"; to: 1; duration: 120; easing.type: Easing.OutQuad }
+        NumberAnimation { target: root; property: "resultGlow"; to: 0; duration: 900; easing.type: Easing.InOutSine }
+    }
+
+    // ----------------------------------------------------- the presses ----
+
+    function hit(k: KeyDef) {
+        root.restoring = false
+        if (k.id == "2nd") {
+            root.second = !root.second
+            return
+        }
+        const id = root.second && k.alt != "" ? k.alt : k.id
+        const before = root.echo
+        const outcome = root.apply(id)
+        if (outcome == 1 || outcome == 2) {
+            root.echo = root.prettyOf(root.lastExprTokens) + " ="
+            root.remember(root.lastExprTokens, root.lastRaw)
+            if (root.lively) {
+                echoIn.restart()
+                glowing.restart()
+            } else {
+                root.echoT = 1
+            }
+            if (outcome == 2 && root.lively) confetti.burst(root.width / 2, root.barH + root.displayH * 0.7)
+        } else if (outcome == 3) {
+            if (root.lively) shaking.restart()
+            redFlash.restart()
+        } else if (outcome == 4) {
+            if (root.lively) nudging.restart()
+        } else if (!root.justEvaluated && before != "" && root.tokens.length == 0) {
+            root.echo = ""
+        }
+        if (root.second && k.alt != "") root.second = false
+    }
+
+    function hold(k: KeyDef) {
+        if (k.id == "=" && root.lively) {
+            confetti.burst(root.keyX(k) + root.cellW(k) / 2, root.keyY(k))
+        } else if (k.id == "back") {
+            root.apply("AC")
+            root.echo = ""
+        } else {
+            root.hit(k)
+        }
+    }
+
+    function typed(id: string) {
+        for k in root.keys {
+            if (k.id == id) {
+                root.hit(k)
+                root.pulse(root.keyX(k) + root.cellW(k) / 2, root.keyY(k) + root.cellH(k) / 2)
+                return
+            }
+        }
+        root.apply(id)
+    }
+
+    // ------------------------------------------------------ history ----
+
+    property real drawerPos: 0
+    property bool drawerDragging: false
+    property real drawerFrom: 0
+    Behavior on drawerPos {
+        enabled: !root.drawerDragging
+        SpringAnimation { spring: 3.2; damping: 0.28; epsilon: 0.001 }
+    }
+
+    ListModel {
+        id: history
+        ListElement { expr: ""; raw: "" }
+    }
+
+    function remember(expr: string, raw: string) {
+        history.insert(0, { expr: expr, raw: raw })
+        while (history.count > 100) history.remove(history.count - 1)
+        root.saveHistory()
+    }
+
+    function saveHistory() {
+        let out = ""
+        for (let i = 0; i < history.count; i++) {
+            if (i > 0) out += ";"
+            out += history.get(i).expr + "|" + history.get(i).raw
+        }
+        root.historyBlob = out
+    }
+
+    function loadHistory() {
+        history.clear()
+        if (root.historyBlob == "") return
+        const rows = root.historyBlob.split(";")
+        for r in rows {
+            const f = r.split("|")
+            if (f.length == 2) history.append({ expr: f[0], raw: f[1] })
+        }
+    }
+
+    // A card tapped: the tape springs shut, then the expression rolls back in
+    // cell by cell and its preview slides up under it.
+    property string pendingExpr: ""
+    property bool restoring: false
+    SequentialAnimation {
+        id: restoreLater
+        PauseAnimation { duration: 200 }
+        ScriptAction { script: { root.applyRestore() } }
+    }
+
+    function restore(expr: string) {
+        root.pendingExpr = expr
+        root.closeHistory()
+        restoreLater.restart()
+    }
+
+    function applyRestore() {
+        root.restoring = root.lively
+        root.setExpr(root.pendingExpr)
+        if (root.lively) previewIn.restart()
+        else root.previewT = 1
+    }
+
+    function openHistory() { root.drawerPos = 1 }
+    function closeHistory() { root.drawerPos = 0 }
+
+    // ------------------------------------------------------ settings ----
+
+    property real sheetPos: 0
+    property bool sheetDragging: false
+    property real sheetFrom: 0
+    Behavior on sheetPos {
+        enabled: !root.sheetDragging
+        SpringAnimation { spring: 3.6; damping: 0.3; epsilon: 0.001 }
+    }
+
+    // ------------------------------------------------------ lifecycle ----
+
+    // The Text size setting reaches every component through the Fonts global.
+    onTextSizeChanged: { Fonts.user = root.textSize }
+
+    Component.onCompleted: {
+        Fonts.user = root.textSize
+        root.wasLandscape = root.landscape
+        root.sci = root.landscape
+        root.loadHistory()
+        root.forceActiveFocus()
+    }
+
+    // Turning the phone picks the mode; the toggle picks it until the next turn.
+    property bool wasLandscape: false
+    onLandscapeChanged: {
+        if (root.landscape == root.wasLandscape) return
+        root.wasLandscape = root.landscape
+        root.sci = root.landscape
+    }
+
+    onBackPressed: {
+        if (root.sheetPos > 0.5) {
+            root.sheetPos = 0
+            return true
+        }
+        if (root.drawerPos > 0.5) {
+            root.drawerPos = 0
+            return true
+        }
+        return false
+    }
+
+    focus: true
+    Keys.onPressed: {
+        if (modifiers == Dil.ControlModifier && key == Dil.Key_C) {
+            Clipboard.setText(root.justEvaluated || root.preview == "" ? root.cells.join("") : root.preview)
+            Toast.show(dTr("Copied"))
+            accepted = true
+            return
+        }
+        if (modifiers == Dil.ControlModifier && key == Dil.Key_V) {
+            if (!root.pasteText(Clipboard.text)) nudging.restart()
+            accepted = true
+            return
+        }
+        if (key == Dil.Key_Return || key == Dil.Key_Enter || text == "=") { root.typed("="); accepted = true; return }
+        if (key == Dil.Key_Backspace) { root.typed("back"); accepted = true; return }
+        if (key == Dil.Key_Delete) { root.typed("AC"); accepted = true; return }
+        if (text == "") return
+        if ("0123456789+-*/^()%!.".includes(text)) { root.typed(text); accepted = true; return }
+        if (text == ",") { root.typed("."); accepted = true; return }
+        if (text == "x" || text == "X") { root.typed("*"); accepted = true; return }
+    }
+
+    // ===================================================== the picture ====
+
+    Aurora {
+        id: sky
+        anchors.fill: parent
+        moving: root.lively
+        hue: root.sci ? 1 : 0
+        flash: root.resultGlow
+    }
+
+    // ------------------------------------------------------ top bar ----
+
+    Item {
+        id: bar
+        x: 0
+        y: 0
+        width: root.width
+        height: root.barH
+
+        // History: a clock.
+        Item {
+            id: clockButton
+            x: 10
+            anchors.verticalCenter: parent.verticalCenter
+            width: 44
+            height: 44
+            Rectangle {
+                anchors.fill: parent
+                radius: 22
+                color: clockTap.pressed ? "#ffffff22" : "#ffffff0c"
+                animate color { duration: 120ms }
+            }
+            Shape {
+                x: 10; y: 10; width: 24; height: 24
+                ShapePath {
+                    strokeColor: "#d9d4ff"
+                    strokeWidth: 2
+                    fillColor: "#00000000"
+                    capStyle: ShapePath.RoundCap
+                    joinStyle: ShapePath.RoundJoin
+                    PathSvg { path: "M12 3a9 9 0 1 0 0.01 0M12 7.5V12l3.2 2" }
+                }
+            }
+            TapHandler { id: clockTap; onTapped: root.openHistory() }
+        }
+
+        // Simple | Scientific, with a highlight that springs between them.
+        Rectangle {
+            id: modes
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.verticalCenter: parent.verticalCenter
+            width: 228
+            height: 38
+            radius: 19
+            color: "#ffffff10"
+            border.width: 1
+            borderColor: "#ffffff1c"
+
+            Rectangle {
+                x: 3 + root.modeAt * (modes.width / 2 - 3)
+                y: 3
+                width: modes.width / 2 - 3
+                height: modes.height - 6
+                radius: height / 2
+                gradient: Gradient {
+                    angle: 90
+                    GradientStop { position: 0; color: "#22e3ff" }
+                    GradientStop { position: 1; color: "#8b5cff" }
+                }
+                layer.enabled: true
+                layer.effect: Layer.Shadow
+                layer.radius: 10
+                layer.offsetX: 0
+                layer.offsetY: 0
+                layer.color: "#8b5cffaa"
+            }
+            Text {
+                x: 0; width: modes.width / 2
+                anchors.verticalCenter: parent.verticalCenter
+                horizontalAlignment: Text.AlignHCenter
+                text: dTr("Simple")
+                color: root.sci ? "#a9a6c9" : "#ffffff"
+                font.pixelSize: Math.min(15 * Fonts.k, 20)
+                font.weight: 600
+                animate color { duration: 200ms }
+            }
+            Text {
+                x: modes.width / 2; width: modes.width / 2
+                anchors.verticalCenter: parent.verticalCenter
+                horizontalAlignment: Text.AlignHCenter
+                text: dTr("Scientific")
+                color: root.sci ? "#ffffff" : "#a9a6c9"
+                font.pixelSize: Math.min(15 * Fonts.k, 20)
+                font.weight: 600
+                animate color { duration: 200ms }
+            }
+            MouseArea {
+                x: 0
+                width: modes.width / 2
+                height: modes.height
+                onClicked: { root.sci = false }
+            }
+            MouseArea {
+                x: modes.width / 2
+                width: modes.width / 2
+                height: modes.height
+                onClicked: { root.sci = true }
+            }
+        }
+
+        // Settings: three sliders.
+        Item {
+            x: root.width - 54
+            anchors.verticalCenter: parent.verticalCenter
+            width: 44
+            height: 44
+            Rectangle {
+                anchors.fill: parent
+                radius: 22
+                color: gearTap.pressed ? "#ffffff22" : "#ffffff0c"
+                animate color { duration: 120ms }
+            }
+            Shape {
+                x: 10; y: 10; width: 24; height: 24
+                ShapePath {
+                    strokeColor: "#d9d4ff"
+                    strokeWidth: 2
+                    fillColor: "#00000000"
+                    capStyle: ShapePath.RoundCap
+                    PathSvg { path: "M4 6H20M4 12H20M4 18H20" }
+                }
+                ShapePath {
+                    strokeColor: "#d9d4ff"
+                    strokeWidth: 2
+                    fillColor: "#07060f"
+                    PathSvg { path: "M17 6a2 2 0 1 0 -4 0a2 2 0 1 0 4 0M10 12a2 2 0 1 0 -4 0a2 2 0 1 0 4 0M15 18a2 2 0 1 0 -4 0a2 2 0 1 0 4 0" }
+                }
+            }
+            TapHandler { id: gearTap; onTapped: root.sheetPos = 1 }
+        }
+    }
+
+    // ------------------------------------------------------ display ----
+
+    Item {
+        id: display
+        x: root.side
+        y: root.barH
+        width: root.width - root.side * 2
+        height: root.displayH
+        clip: true
+        transform: Translate { x: root.shake }
+
+        // What is on: DEG or RAD, 2nd, M.
+        Row {
+            x: 4
+            y: 6
+            spacing: 8
+            Rectangle {
+                width: degText.implicitWidth + 16
+                height: degText.implicitHeight + 6
+                radius: height / 2
+                color: "#8b5cff2a"
+                visible: root.sci
+                Text { id: degText; anchors.centerIn: parent; text: root.deg ? "DEG" : "RAD"; color: "#c9b8ff"; font.pixelSize: 12 * Fonts.k; font.weight: 600 }
+            }
+            Rectangle {
+                width: 2 * 8 + secondText.implicitWidth
+                height: secondText.implicitHeight + 6
+                radius: height / 2
+                color: "#22e3ff2a"
+                opacity: root.second ? 1 : 0
+                scale: root.second ? 1 : 0.6
+                animate opacity, scale { duration: 220ms; easing: ease-out-back }
+                Text { id: secondText; anchors.centerIn: parent; text: "2nd"; color: "#5ff0ff"; font.pixelSize: 12 * Fonts.k; font.weight: 600 }
+            }
+            Rectangle {
+                width: 2 * 8 + memText.implicitWidth
+                height: memText.implicitHeight + 6
+                radius: height / 2
+                color: "#ff3df22a"
+                opacity: root.memory != "" ? 1 : 0
+                scale: root.memory != "" ? 1 : 0.6
+                animate opacity, scale { duration: 220ms; easing: ease-out-back }
+                Text { id: memText; anchors.centerIn: parent; text: "M"; color: "#ff7ad9"; font.pixelSize: 12 * Fonts.k; font.weight: 600 }
+            }
+        }
+
+        // The pull-down hint.
+        Rectangle {
+            anchors.horizontalCenter: parent.horizontalCenter
+            y: 6
+            width: 36
+            height: 4
+            radius: 2
+            color: "#ffffff30"
+        }
+
+        // The expression a result came from, sliding up into place.
+        Text {
+            id: echoLine
+            anchors.right: parent.right
+            anchors.rightMargin: 4
+            y: line.y - height - 2 + (1 - root.echoT) * 24
+            text: root.justEvaluated ? root.echo : ""
+            color: "#a9a6c9"
+            font.pixelSize: 18 * Fonts.k
+            opacity: root.echoT
+            elide: Text.ElideLeft
+            width: parent.width - 8
+            horizontalAlignment: Text.AlignRight
+        }
+
+        // The line: one odometer wheel per token.
+        Row {
+            id: line
+            anchors.right: parent.right
+            anchors.rightMargin: 4
+            anchors.bottom: previewLine.top
+            anchors.bottomMargin: 2
+            opacity: root.errorText == "" ? 1 : 0.15
+            animate opacity { duration: 160ms }
+
+            for g[gi] in root.cells {
+                RollGlyph {
+                    glyph: g
+                    suffix: root.gaps[gi]
+                    size: root.lineSize
+                    ink: Dil.tint(Dil.tint("#f4f6ff", Dil.rgba(0.37, 0.94, 1, 0.55 * root.resultGlow)), Dil.rgba(1, 0.25, 0.42, 0.9 * root.flashRed))
+                    rollOn: root.fxOdometer
+                    stagger: root.justEvaluated || root.restoring ? gi * 38 : 0
+                }
+            }
+        }
+
+        // An empty line still shows a 0.
+        Text {
+            anchors.right: parent.right
+            anchors.rightMargin: 4
+            anchors.bottom: previewLine.top
+            anchors.bottomMargin: 2
+            visible: root.tokens.length == 0 && root.errorText == ""
+            text: "0"
+            color: "#f4f6ff55"
+            font.pixelSize: root.lineSize
+            font.weight: 300
+        }
+
+        // What it comes to so far.
+        Text {
+            id: previewLine
+            anchors.right: parent.right
+            anchors.rightMargin: 4
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: 10 - (1 - root.previewT) * 22
+            text: root.preview == "" || root.justEvaluated ? "" : "= " + root.preview
+            color: "#5ff0ffcc"
+            font.pixelSize: 24 * Fonts.k
+            font.weight: 300
+            opacity: (root.preview == "" || root.justEvaluated ? 0 : 1) * root.previewT
+            animate opacity { duration: 180ms }
+        }
+
+        // A mistake, over the line.
+        Text {
+            anchors.right: parent.right
+            anchors.rightMargin: 4
+            anchors.bottom: previewLine.top
+            text: root.errorText
+            color: "#ff6b8b"
+            font.pixelSize: 30 * Fonts.k
+            opacity: root.errorText == "" ? 0 : 1
+            scale: root.errorText == "" ? 0.85 : 1
+            animate opacity, scale { duration: 220ms; easing: ease-out-back }
+        }
+
+        // Long press copies; a drag down pulls the history out.
+        TapHandler {
+            onLongPressed: {
+                Clipboard.setText(root.justEvaluated || root.preview == "" ? root.cells.join("") : root.preview)
+                Toast.show(dTr("Copied"))
+            }
+        }
+        DragHandler {
+            id: pullDown
+            target: null
+            xAxis.enabled: false
+            onActiveChanged: {
+                if (pullDown.active) {
+                    root.drawerFrom = root.drawerPos
+                    root.drawerDragging = true
+                } else {
+                    root.drawerDragging = false
+                    root.drawerPos = root.drawerPos > 0.3 ? 1 : 0
+                }
+            }
+            onTranslationChanged: {
+                if (pullDown.active)
+                    root.drawerPos = Math.max(0, Math.min(1, root.drawerFrom + pullDown.translation.y / (root.height * 0.72)))
+            }
+        }
+    }
+
+    // ------------------------------------------------------- keypad ----
+
+    Item {
+        id: pad
+        anchors.fill: parent
+
+        for k[ki] in root.keys {
+            Item {
+                id: cellBox
+                x: root.keyX(k)
+                y: root.keyY(k)
+                width: root.cellW(k)
+                height: root.cellH(k)
+                animate x, y, width, height { duration: 480ms; easing: cubic-bezier(0.3, 1.25, 0.5, 1.0) }
+
+                CalcKey {
+                    anchors.fill: parent
+                    label: root.labelOf(k)
+                    kind: k.kind
+                    lit: (k.id == "2nd" && root.second) || (k.id == "deg" && !root.deg)
+                    labelSize: k.sci ? Math.min(20 * Fonts.k, cellBox.height * 0.5, cellBox.width * 0.3) : Math.min(32 * Fonts.k, cellBox.height * 0.55)
+                    squishOn: root.fxSquish
+                    rippleOn: root.fxRipple
+                    waveOn: root.fxWave
+                    lively: root.lively
+                    shown: !k.sci || root.sci
+                    order: k.sci ? k.row * 5 + k.col : 0
+                    waveSerial: root.waveSerial
+                    waveX: root.waveX
+                    waveY: root.waveY
+                    centerX: cellBox.x + cellBox.width / 2
+                    centerY: cellBox.y + cellBox.height / 2
+                    unit: Math.max(cellBox.width, cellBox.height) + root.gap
+                    onPressedAt: root.pulse(cellBox.x + cellBox.width / 2, cellBox.y + cellBox.height / 2)
+                    onTapped: root.hit(k)
+                    onHeld: root.hold(k)
+                }
+            }
+        }
+    }
+
+    // ------------------------------------------------------ confetti ----
+
+    Confetti {
+        id: confetti
+        anchors.fill: parent
+        z: 5
+    }
+
+    // ------------------------------------------------- history drawer ----
+
+    Item {
+        anchors.fill: parent
+        z: 10
+        visible: root.drawerPos > 0.002
+
+        Rectangle {
+            anchors.fill: parent
+            color: Dil.rgba(0, 0, 0, 0.55 * Math.min(1, root.drawerPos))
+            MouseArea { anchors.fill: parent; onClicked: root.closeHistory() }
+        }
+
+        Rectangle {
+            id: drawer
+            width: parent.width
+            height: parent.height * 0.72
+            y: -height + root.drawerPos * height
+            color: "#120f24"
+            bottomLeftRadius: 28
+            bottomRightRadius: 28
+            layer.enabled: true
+            layer.effect: Layer.Shadow
+            layer.radius: 24
+            layer.offsetX: 0
+            layer.offsetY: 6
+            layer.color: "#8b5cff66"
+
+            // A press on the tape stays on the tape, not the backdrop under it.
+            MouseArea { anchors.fill: parent }
+
+            Text {
+                x: 22
+                y: 18
+                text: dTr("History")
+                color: "#f4f6ff"
+                font.pixelSize: 22 * Fonts.k
+                font.weight: 600
+            }
+
+            Rectangle {
+                anchors.right: parent.right
+                anchors.rightMargin: 16
+                y: 14
+                width: clearText.implicitWidth + 28
+                height: 34
+                radius: 17
+                color: clearTap.pressed ? "#ff3df244" : "#ff3df21c"
+                visible: history.count > 0
+                Text { id: clearText; anchors.centerIn: parent; text: dTr("Clear"); color: "#ff7ad9"; font.pixelSize: 15 * Fonts.k; font.weight: 500 }
+                // A MouseArea, not a TapHandler: the tape's own MouseArea under
+                // it claims the press, and a TapHandler, which only watches,
+                // would lose it.
+                MouseArea {
+                    id: clearTap
+                    anchors.fill: parent
+                    onClicked: {
+                        history.clear()
+                        root.saveHistory()
+                    }
+                }
+            }
+
+            Text {
+                anchors.centerIn: parent
+                visible: history.count == 0
+                text: dTr("No calculations yet")
+                color: "#a9a6c9"
+                font.pixelSize: 16 * Fonts.k
+            }
+
+            ListView {
+                id: tape
+                x: 12
+                y: 64
+                width: parent.width - 24
+                height: parent.height - 64 - 34
+                clip: true
+                model: history
+                spacing: 0
+
+                add: Transition {
+                    NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 300 }
+                    NumberAnimation { property: "scale"; from: 0.7; to: 1; duration: 420; easing.type: Easing.OutBack }
+                }
+                remove: Transition {
+                    NumberAnimation { property: "opacity"; to: 0; duration: 160 }
+                }
+                displaced: Transition {
+                    NumberAnimation { properties: "x,y"; duration: 360; easing.type: Easing.OutBack }
+                }
+
+                delegate: HistoryRow {
+                    width: ListView.view.width
+                    expr: root.prettyOf(model.expr)
+                    result: root.formatRaw(model.raw)
+                    onReuse: root.restore(model.expr)
+                    onRemove: {
+                        history.remove(index)
+                        root.saveHistory()
+                    }
+                }
+            }
+
+            // The handle: drag it up to put the tape away.
+            Item {
+                anchors.bottom: parent.bottom
+                width: parent.width
+                height: 34
+                Rectangle {
+                    anchors.centerIn: parent
+                    width: 44
+                    height: 5
+                    radius: 3
+                    color: "#ffffff40"
+                }
+                // Tap to close, drag to move: one MouseArea for both, for the
+                // reason Clear has one. The handle moves with the tape, so the
+                // finger's offset from where it pressed is the move not yet
+                // made; each move takes it and puts the finger back there.
+                MouseArea {
+                    id: pullUp
+                    anchors.fill: parent
+                    property real pressY: 0
+                    property bool moved: false
+                    onPressed: {
+                        pullUp.pressY = pullUp.mouseY
+                        pullUp.moved = false
+                        root.drawerDragging = true
+                    }
+                    onPositionChanged: {
+                        const dy = pullUp.mouseY - pullUp.pressY
+                        if (!pullUp.moved && Math.abs(dy) > 8) pullUp.moved = true
+                        if (pullUp.moved)
+                            root.drawerPos = Math.max(0, Math.min(1, root.drawerPos + dy / drawer.height))
+                    }
+                    onReleased: {
+                        root.drawerDragging = false
+                        if (pullUp.moved) root.drawerPos = root.drawerPos > 0.7 ? 1 : 0
+                    }
+                    onCanceled: {
+                        root.drawerDragging = false
+                        root.drawerPos = root.drawerPos > 0.7 ? 1 : 0
+                    }
+                    onClicked: {
+                        if (!pullUp.moved) root.closeHistory()
+                    }
+                }
+            }
+        }
+    }
+
+    // ------------------------------------------------ settings sheet ----
+
+    Item {
+        anchors.fill: parent
+        z: 11
+        visible: root.sheetPos > 0.002
+
+        Rectangle {
+            anchors.fill: parent
+            color: Dil.rgba(0, 0, 0, 0.55 * Math.min(1, root.sheetPos))
+            MouseArea { anchors.fill: parent; onClicked: root.sheetPos = 0 }
+        }
+
+        Rectangle {
+            id: sheet
+            width: Math.min(parent.width, 560)
+            anchors.horizontalCenter: parent.horizontalCenter
+            // As tall as its rows, up to most of the screen; past that (large
+            // text, a short landscape screen) the rows scroll.
+            height: Math.min(sheetBody.implicitHeight + 56, parent.height * 0.92)
+            y: parent.height - root.sheetPos * height
+            color: "#120f24"
+            topLeftRadius: 28
+            topRightRadius: 28
+            layer.enabled: true
+            layer.effect: Layer.Shadow
+            layer.radius: 24
+            layer.offsetX: 0
+            layer.offsetY: -4
+            layer.color: "#22e3ff55"
+
+            // A touch on the sheet itself stays on the sheet.
+            MouseArea { anchors.fill: parent }
+
+            Item {
+                width: parent.width
+                height: 30
+                Rectangle {
+                    anchors.centerIn: parent
+                    width: 44
+                    height: 5
+                    radius: 3
+                    color: "#ffffff40"
+                }
+                DragHandler {
+                    id: sheetDrag
+                    target: null
+                    xAxis.enabled: false
+                    onActiveChanged: {
+                        if (sheetDrag.active) {
+                            root.sheetFrom = root.sheetPos
+                            root.sheetDragging = true
+                        } else {
+                            root.sheetDragging = false
+                            root.sheetPos = root.sheetPos > 0.7 ? 1 : 0
+                        }
+                    }
+                    onTranslationChanged: {
+                        if (sheetDrag.active)
+                            root.sheetPos = Math.max(0, Math.min(1, root.sheetFrom - sheetDrag.translation.y / sheet.height))
+                    }
+                }
+            }
+
+            Flickable {
+                x: 0
+                y: 34
+                width: sheet.width
+                height: sheet.height - 34
+                contentHeight: sheetBody.implicitHeight
+                clip: true
+
+            Column {
+                id: sheetBody
+                x: 22
+                width: sheet.width - 44
+                spacing: 4
+
+                Text {
+                    text: dTr("Motion")
+                    color: "#f4f6ff"
+                    font.pixelSize: 22 * Fonts.k
+                    font.weight: 600
+                }
+                Item { width: 1; height: 6 }
+
+                NeonSlider {
+                    width: parent.width
+                    title: dTr("Text size")
+                    value: root.textSize
+                    onMoved: (v) => { root.textSize = v }
+                }
+
+                Rectangle { width: parent.width; height: 1; color: "#ffffff14" }
+
+                NeonSwitch {
+                    width: parent.width
+                    title: dTr("Reduce motion")
+                    detail: dTr("Stills the background, the confetti and every effect below")
+                    accent: "#ff3df2"
+                    checked: root.reduceMotion
+                    onToggled: root.reduceMotion = !root.reduceMotion
+                }
+
+                Rectangle { width: parent.width; height: 1; color: "#ffffff14" }
+
+                NeonSwitch {
+                    width: parent.width
+                    title: dTr("Key squish")
+                    detail: dTr("Keys sink under the finger and spring back")
+                    checked: root.prefSquish
+                    live: !root.reduceMotion
+                    onToggled: root.prefSquish = !root.prefSquish
+                }
+                NeonSwitch {
+                    width: parent.width
+                    title: dTr("Touch ripple")
+                    detail: dTr("A glowing ring grows from where you touch")
+                    checked: root.prefRipple
+                    live: !root.reduceMotion
+                    onToggled: root.prefRipple = !root.prefRipple
+                }
+                NeonSwitch {
+                    width: parent.width
+                    title: dTr("Odometer digits")
+                    detail: dTr("Digits roll into place like a wheel")
+                    checked: root.prefOdometer
+                    live: !root.reduceMotion
+                    onToggled: root.prefOdometer = !root.prefOdometer
+                }
+                NeonSwitch {
+                    width: parent.width
+                    title: dTr("Neighbour wave")
+                    detail: dTr("A press ripples out across the nearby keys")
+                    checked: root.prefWave
+                    live: !root.reduceMotion
+                    onToggled: root.prefWave = !root.prefWave
+                }
+
+                Item { width: 1; height: 10 }
+                Text {
+                    width: parent.width
+                    horizontalAlignment: Text.AlignHCenter
+                    text: dTr("Long-press = for a surprise · drag the display down for history")
+                    color: "#7f7ca3"
+                    font.pixelSize: 12 * Fonts.k
+                    wrapMode: Text.Wrap
+                }
+                Item { width: 1; height: Screen.safeBottom + 8 }
+            }
+            }
+        }
+    }
+}

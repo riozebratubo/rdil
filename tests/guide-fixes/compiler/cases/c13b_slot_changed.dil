@@ -1,0 +1,5 @@
+// expect: ok
+SyncD : GroupBox {
+    property bool sync: true
+    label: CheckBox { id: syncBox; text: "Sync"; checked: sync; onCheckedChanged: { sync = syncBox.checked } }
+}

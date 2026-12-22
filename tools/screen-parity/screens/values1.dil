@@ -1,0 +1,59 @@
+// point, size and rect values: properties, Dil.point and its kin, fields read and written,
+// and the element properties that take them.
+Screen : VerticalLayout {
+    id: root
+    property point at: Dil.point(20, 10)
+    property size  box: Dil.size(60, 30)
+    property rect  part: Dil.rect(0, 0, 40, 20)
+    property int   taps: 0
+    property bool  wide: false
+    spacing: 4
+
+    Rectangle {
+        width: 40 + root.box.width
+        height: root.box.height
+        color: "#30d0a0"
+        onClicked: {
+            root.taps += 1
+            root.at.x += 7
+            root.box = Dil.size(root.box.width + 5, 30)
+            root.part.width = 20 + root.taps * 3
+            root.wide = !root.wide
+        }
+    }
+
+    Shape {
+        width: 160
+        height: 60
+        ShapePath {
+            fillColor: "transparent"
+            strokeColor: "#101010"
+            strokeWidth: 2
+            PathPolyline { path: [Dil.point(4, 4), root.at, Dil.point(90, 50)] }
+            PathMultiline { paths: [[Dil.point(100, 4), Dil.point(150, root.at.x)], [Dil.point(100, 50), Dil.point(150, 50)]] }
+        }
+    }
+
+    LinearGradient {
+        width: 120
+        height: 30
+        start: Dil.point(0, 0)
+        end: root.wide ? Dil.point(120, 0) : root.at
+        gradient: Gradient {
+            GradientStop { position: 0; color: "#ff8800" }
+            GradientStop { position: 1; color: "#2040ff" }
+        }
+    }
+
+    Rectangle {
+        width: 100
+        height: 40
+        color: "#7a5af0"
+        layer.enabled: true
+        layer.sourceRect: root.part
+        layer.textureSize: Dil.size(50, 20)
+        Rectangle { width: 20; height: 20; color: "#ffffff" }
+    }
+
+    Text { text: "{root.at.x} {root.box.width} {root.part.width} {root.taps}" }
+}

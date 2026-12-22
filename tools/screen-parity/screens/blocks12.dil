@@ -1,0 +1,55 @@
+// Components held by a repeated block's copies: given constants and bindings, with state of
+// their own, heard through their signals, and going when the rows do.
+Chip : Rectangle {
+    id: chip
+    property int seed: 0
+    property int hits: 0
+    signal picked(n: int)
+    width: 40 + seed * 8 + hits * 4
+    height: 16
+    color: "#30d0a0"
+    onClicked: {
+        chip.hits += 1
+        picked(chip.seed)
+    }
+    Text { text: "{chip.seed}:{chip.hits}" }
+}
+
+Screen : VerticalLayout {
+    id: root
+    property int rows: 3
+    property int base: 1
+    property int last: -1
+    property int sum: 0
+    spacing: 2
+
+    Rectangle {
+        height: 10
+        width: 40
+        color: "#7a5af0"
+        onClicked: {
+            root.rows = root.rows % 4 + 1
+            root.base += 1
+        }
+    }
+    for i in root.rows {
+        Chip {
+            seed: i + root.base
+            onPicked: (n) => {
+                root.last = i
+                root.sum += n
+            }
+        }
+    }
+    for g in 2 {
+        HorizontalLayout {
+            spacing: 2
+            for j in root.rows {
+                Chip {
+                    seed: g + j
+                }
+            }
+        }
+    }
+    Text { text: "{root.last} {root.sum} {root.base}" }
+}

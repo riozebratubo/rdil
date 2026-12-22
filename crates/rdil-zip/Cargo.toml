@@ -1,0 +1,18 @@
+[package]
+name = "rdil-zip"
+description = "rdil's ZIP (DIL's dil/zip): a read-only reader (stored and deflate, ZIP64, a prefix) and a Writer (Auto/Store/Deflate, streamed big files, ZIP64)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+rdil-image = { path = "../rdil-image" }
+rdil-sys = { path = "../rdil-sys" }
+
+[lints]
+workspace = true

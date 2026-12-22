@@ -1,0 +1,79 @@
+// RadioIndicator -- the ring a RadioButton shows, in Material style
+// -
+//
+// A 20 dp ring, 2 dp thick, with a 10 dp dot inside it: the secondary text
+// colour when it is off, the accent when it is on -- and while it is pressed,
+// when there are the dot and the accent ring already (`checked || down`), the
+// dot springing in over 100 ms. The indicator's box is
+// Theme.radioIndicatorSize (20), which the controls lay out by, and
+// the ring fills it. The state layer (and its ripple) is a 40 dp circle round
+// it: a 28 x 28 ripple draws its halo as a circle of its diagonal, 28 * sqrt 2.
+
+import "state_layer.dil"
+
+RadioIndicator : Item {
+    id: art
+
+    property bool checked: false
+    property bool pressed: false
+    property bool hovered: false
+    property bool focused: false
+    property bool active: true
+    property real pressX: 0
+    property real pressY: 0
+
+    readonly property real box: Theme.radioIndicatorSize
+    readonly property real ring: art.box
+    readonly property real halo: 40
+    // The target colour: the accent while checked or down, the secondary text
+    // colour otherwise, the hint colour disabled.
+    readonly property bool lit: art.checked || (art.pressed && art.active)
+    readonly property color line: !art.active ? Theme.disabledIndicatorColor
+                                : art.lit ? Theme.checkedIndicatorColor
+                                          : Theme.indicatorColor
+
+    // The dot: 10 dp when the ring is lit, none otherwise, over 100 ms.
+    property real dot: art.lit ? 10 : 0
+    Behavior on dot { NumberAnimation { duration: 100 } }
+
+    width: art.box
+    height: art.box
+    clip: false
+
+    StateLayer {
+        x: (art.box - art.halo) * 0.5
+        y: (art.box - art.halo) * 0.5
+        width: art.halo
+        height: art.halo
+        cornerRadius: art.halo * 0.5
+        highlighted: art.checked
+        pressed: art.pressed
+        hovered: art.hovered
+        focused: art.focused
+        active: art.active
+        pressX: art.pressX + (art.halo - art.box) * 0.5
+        pressY: art.pressY + (art.halo - art.box) * 0.5
+    }
+
+    // The ring: a border is drawn inside its frame (dil.cpp), so the frame
+    // is the ring's outer edge.
+    Rectangle {
+        x: (art.box - art.ring) * 0.5
+        y: (art.box - art.ring) * 0.5
+        width: art.ring
+        height: art.ring
+        radius: art.ring * 0.5
+        color: "#00000000"
+        border.width: Theme.indicatorStroke
+        border.color: art.line
+    }
+    Rectangle {
+        visible: art.dot > 0.5
+        x: (art.box - art.dot) * 0.5
+        y: (art.box - art.dot) * 0.5
+        width: art.dot
+        height: art.dot
+        radius: art.dot * 0.5
+        color: art.line
+    }
+}

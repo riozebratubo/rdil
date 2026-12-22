@@ -1,0 +1,186 @@
+@@ common/window.dil :: function dil_limits() native {
+        let lim = |v: f64, max: bool| if v <= 0.0 || (max && v >= 16777215.0) { 0 } else { (v + 0.5) as i32 };
+        let me = self.dil_root_item();
+        let m = [lim(self.minimum_width(), false), lim(self.minimum_height(), false), lim(self.maximum_width(), true), lim(self.maximum_height(), true)];
+        let k = ['m', 'n', 'M', 'N'];
+        fn field(w: &mut rdil_ui::window::WindowState, i: usize) -> &mut i32 {
+            match i {
+                0 => &mut w.min_width,
+                1 => &mut w.min_height,
+                2 => &mut w.max_width,
+                _ => &mut w.max_height,
+            }
+        }
+        let id = rdil_ui::window::state_for(self.cx(), me);
+        for i in 0..4 {
+            let Some(w) = rdil_ui::window::state_mut(self.cx(), id) else { return };
+            if *field(w, i) == m[i] {
+                continue;
+            }
+            if w.root == Some(me) {
+                rdil_ui::window::set(self.cx(), Some(me), k[i], f64::from(m[i]));
+            } else {
+                *field(w, i) = m[i];
+            }
+        }
+@@ common/window.dil :: function dil_toScreen() native {
+        let (me, name) = (self.dil_root_item(), self.screen().name.clone());
+        rdil_ui::screen::move_to_screen(self.cx(), Some(me), &name);
+@@ common/window.dil :: function dil_destroy() native {
+        // (the handle is the root, D42; what no list created is not the handle's)
+        let me = self.dil_root_item();
+        self.cx().tree.destroy_instance(Some(me));
+@@ common/window.dil :: function dil_open() native {
+        use rdil_ui::window::{self as win, WindowId};
+        let me = self.dil_root_item();
+        let id = win::state_for(self.cx(), me);
+        let pid = rdil_ui::popup::popup_for(self.cx(), me);
+        if rdil_ui::popup::popup_of(self.cx(), me).opened() {
+            // Up already: showMaximized() and the rest change how, and bring it to the
+            // front.
+            let vis = self.dil_vis_();
+            win::set(self.cx(), Some(me), 'V', f64::from(vis));
+            win::request(self.cx(), Some(me), 'r');
+            return;
+        }
+        // Back: it is down already, and asks whether it may stay down.
+        let close_by = self.fire_dil_close_by_();
+        {
+            let p = rdil_ui::popup::popup_of(self.cx(), me);
+            p.content = Some(me);
+            p.anchor = None;
+            p.place = rdil_ui::popup::Place::Fill;
+            p.modal = true;
+            p.scrim = Color::default();
+            p.dismiss_on_press = false;
+            p.close_on_escape = true;
+            p.on_dismiss = Some(close_by);
+        }
+        let s = if self.c().scale > 0.0 { self.c().scale } else { 1.0 };
+        let Some((wm, wf, wo, hm, hf, ho, rx, ry, parent)) = self.cx().tree.get(me).map(|r| (r.w_mode, r.w_frac, r.w_off, r.h_mode, r.h_frac, r.h_off, r.x, r.y, r.parent)) else { return };
+        // Whose it is: the Window given, else the one it is written in -- where its parent
+        // is, or where a control in the overlay was written -- else the app's.
+        let at = self.transient_parent().or(parent).or(self.overlay_parent());
+        let o = win::window_of(self.cx(), at).filter(|&o| o != WindowId::MAIN);
+        let (title, independent, remember) = (self.title().to_string(), self.independent(), self.remember_as().to_string());
+        let (vis, flags, modality, positioned) = (self.dil_vis_(), self.flags(), self.modality(), self.positioned());
+        if let Some(w) = win::state_mut(self.cx(), id) {
+            w.root = Some(me);
+            w.layer = Some(pid);
+            w.title = title;
+        }
+        win::set_owner(self.cx(), id, o, independent);
+        // Where it was left in an earlier run, the first time it is shown.
+        if let Some(w) = win::state_mut(self.cx(), id) {
+            w.remember = remember;
+        }
+        let restored = win::restore(self.cx(), id);
+        let Some(w) = win::state_mut(self.cx(), id) else { return };
+        // The size it was given, the first time; after that the size it had when it went
+        // down, kept for a hidden window.
+        if w.width <= 0 {
+            w.width = if wm == SizeMode::Affine && wf == 0.0 && wo > 0.0 { (wo / s + 0.5) as i32 } else { 640 };
+        }
+        if w.height <= 0 {
+            w.height = if hm == SizeMode::Affine && hf == 0.0 && ho > 0.0 { (ho / s + 0.5) as i32 } else { 480 };
+        }
+        w.visible = true;
+        // A plain show() of one remembered maximised opens it maximised.
+        let was = w.visibility;
+        if !(restored && w.visibility == 4 && vis == 2) {
+            w.visibility = vis;
+        }
+        // Shown windowed after it went down maximised or full screen: at the size and
+        // place it had windowed (an app's settings, closed maximised, 2026-11-30).
+        if w.visibility == 2 && (was == 4 || was == 5) && w.has_normal && w.normal_w > 0 && w.normal_h > 0 {
+            (w.x, w.y, w.width, w.height) = (w.normal_x, w.normal_y, w.normal_w, w.normal_h);
+        }
+        w.flags = flags;
+        w.modality = modality;
+        // Where it goes, when x or y says (or `positioned`, at 0,0 too): dp on the
+        // desktop.
+        if !w.placed && (positioned || rx != 0.0 || ry != 0.0) {
+            w.x = (rx / s + if rx < 0.0 { -0.5 } else { 0.5 }) as i32;
+            w.y = (ry / s + if ry < 0.0 { -0.5 } else { 0.5 }) as i32;
+            w.placed = true;
+        }
+        w.on_close_request = Some(close_by);
+        w.revision = w.revision.wrapping_add(1);
+        // At the size it opens at (it may have changed while hidden), before anything that
+        // runs after show() reads it (dil_lay_out()).
+        {
+            let (this, cx, c) = (&mut *self.this, &mut *self.cx, self.c);
+            match self.up.as_deref_mut() {
+                Some(up) => this.fn_dil_lay_out_(cx, c, up),
+                None => this.fn_dil_lay_out_(cx, c, &mut NoUp),
+            }
+        }
+        win::opened(self.cx(), id);
+        win::register(self.cx(), id);
+        rdil_ui::popup::open(self.cx(), pid);
+        if win::has_host(self.cx()) {
+            // A window of its own: drawn in its frames only (DIL's p_.claim(), with the
+            // session its host makes: R9's hosts).
+            win::host_open(self.cx(), id);
+            let p = rdil_ui::popup::popup_of(self.cx(), me);
+            p.dismiss_on_press = false;
+            p.close_on_escape = false;
+            // On the screen it was given, if that is not where it opened.
+            let name = self.screen().name.clone();
+            rdil_ui::screen::move_to_screen(self.cx(), Some(me), &name);
+        }
+@@ common/window.dil :: function dil_hide() native {
+        let me = self.dil_root_item();
+        let id = rdil_ui::window::state_for(self.cx(), me);
+        let pid = rdil_ui::popup::popup_for(self.cx(), me);
+        self.with_dispatch(|cx, d| rdil_ui::popup::close(cx, d, pid));
+        rdil_ui::window::went_down(self.cx(), id);
+@@ common/window.dil :: function dil_request(what: int) native {
+        let me = self.dil_root_item();
+        rdil_ui::window::request(self.cx(), Some(me), what as u8 as char);
+@@ common/window.dil :: function dil_title() native {
+        let (me, t) = (self.dil_root_item(), self.title().to_string());
+        rdil_ui::window::set_title(self.cx(), Some(me), &t);
+@@ common/window.dil :: function dil_init() native {
+        let me = self.dil_root_item();
+        let id = rdil_ui::window::state_for(self.cx(), me);
+        // What dil::windows asks of it, run in onDil_askedChanged.
+        let ask = self.fire_dil_asked_by_();
+        let (remember, title) = (self.remember_as().to_string(), self.title().to_string());
+        // dp as the frame turns them into pixels, which dil_open() reads too.
+        let s = if self.c().scale > 0.0 { self.c().scale } else { 1.0 };
+        let Some((wm, wf, wo, hm, hf, ho)) = self.cx().tree.get(me).map(|r| (r.w_mode, r.w_frac, r.w_off, r.h_mode, r.h_frac, r.h_off)) else { return };
+        if let Some(w) = rdil_ui::window::state_mut(self.cx(), id) {
+            w.on_ask = Some(ask);
+            w.remember = remember;
+            w.root = Some(me);
+            w.title = title;
+            if wm == SizeMode::Affine && wf == 0.0 && wo > 0.0 {
+                w.width = (wo / s + 0.5) as i32;
+            }
+            if hm == SizeMode::Affine && hf == 0.0 && ho > 0.0 {
+                w.height = (ho / s + 0.5) as i32;
+            }
+        }
+        rdil_ui::window::register(self.cx(), id);
+        {
+            let (this, cx, c) = (&mut *self.this, &mut *self.cx, self.c);
+            match self.up.as_deref_mut() {
+                Some(up) => this.fn_dil_limits_(cx, c, up),
+                None => this.fn_dil_limits_(cx, c, &mut NoUp),
+            }
+        }
+        // The screen it is on until one is given.
+        if self.screen().name.is_empty() {
+            let on = self.dil_on_screen_().clone();
+            self.set_screen(on);
+        }
+@@ common/window.dil :: function dil_lay_out() native {
+        let me = self.dil_root_item();
+        let id = rdil_ui::window::state_for(self.cx(), me);
+        let c = *self.c();
+        self.with_dispatch(|cx, d| rdil_ui::window::lay_out_window(cx, d, &c, id));
+@@ common/window.dil :: function dil_fini() native {
+        let me = self.dil_root_item();
+        rdil_ui::window::state_drop(self.cx(), me);
+        rdil_ui::popup::popup_drop(self.cx(), me);

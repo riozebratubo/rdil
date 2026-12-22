@@ -1,0 +1,11 @@
+// expect: ok
+// A colour written as a CSS or SVG name, in any case, as colour strings are read.
+Swatches : VerticalLayout {
+    id: root
+    property color tint: "tomato"
+    property color none: "Transparent"
+    Rectangle { color: "steelblue"; width: 40; height: 20 }
+    Rectangle { color: "RebeccaPurple"; width: 40; height: 20 }
+    Rectangle { color: root.tint; width: 40; height: 20 }
+    Rectangle { color: true ? "gold" : "navy"; width: 40; height: 20 }
+}

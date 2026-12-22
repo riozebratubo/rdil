@@ -1,0 +1,7 @@
+// aim: a screen fact read in a repeated block
+Screen : VerticalLayout {
+    id: root
+    for i in 0..2 {
+        Text { id: t; text: "{t.Window.width}" }
+    }
+}

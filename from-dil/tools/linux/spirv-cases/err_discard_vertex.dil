@@ -1,0 +1,28 @@
+// expect: no fragment to discard
+// dilc review pass 2 (2026-10-18): `discard` in a VERTEX stage. GLSL forbids
+// it outside fragment shaders; HLSL's own error is a cryptic X4532 and the GL
+// backend shipped it to the device. Refused in the shared front end, next to
+// the dFdx/dFdy vertex refusal.
+Case : Item {
+    Rectangle {
+        width: 40; height: 40
+        ShaderEffect {
+            vertex {
+                uniform highp mat4 dil_Matrix;
+                attribute highp vec4 dil_Vertex;
+                attribute highp vec2 dil_MultiTexCoord0;
+                varying highp vec2 dil_TexCoord0;
+                void main()
+                {
+                    dil_TexCoord0 = dil_MultiTexCoord0;
+                    if (dil_Vertex.x < 0.0)
+                        discard;
+                    gl_Position = dil_Matrix * dil_Vertex;
+                }
+            }
+            fragment {
+                void main() { fColor = vec4(dil_TexCoord0, 0.0, 1.0); }
+            }
+        }
+    }
+}

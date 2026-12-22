@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>CSS</title>
+<link rel="stylesheet" href="ignored.css" />
+<style type="text/css">
+@import url("also-ignored.css");
+/* comment */
+body { color: #202020; }
+p { margin-top: 4px; margin-bottom: 4px; }
+.indent { text-indent: 24px; }
+.wide { margin: 16px 32px 8px 48px; }
+.pad { padding: 12px; background-color: #eeeeee; }
+#big { font-size: 24px; }
+.pt { font-size: 9pt; }
+.em { font-size: 1.5em; }
+.ex { font-size: 2ex; }
+.pc { font-size: 80%; }
+.kw1 { font-size: xx-small; } .kw2 { font-size: x-large; }
+div p.inner { color: red; font-weight: bold; }
+div > p { font-style: italic; }
+h1 + p { text-transform: uppercase; }
+p.a.b { text-decoration: underline; }
+.lh { line-height: 200%; }
+.lh2 { line-height: 30px; }
+.c { text-align: center; } .r { text-align: right; } .j { text-align: justify; }
+.nowrap { white-space: nowrap; }
+.pre { white-space: pre-wrap; }
+.hidden { display: none; }
+.inl { display: inline; }
+.blk { display: block; }
+.br { page-break-before: always; }
+.ar { page-break-after: always; }
+.sc { font-variant: small-caps; }
+.spacing { letter-spacing: 2px; word-spacing: 8px; }
+.va { vertical-align: super; }
+.border { border: 2px solid #336699; }
+.fl { float: left; }
+p:first-child { color: green; }
+a:hover { color: red; }
+* [lang] { font-weight: bold; }
+.shorthand { font: italic bold 18px/1.4 serif; }
+.imp { color: blue !important; }
+.neg { margin-left: -10px; }
+.auto { margin-left: auto; margin-right: auto; width: 50%; }
+</style>
+</head>
+<body>
+<h1>Styled</h1>
+<p>Upper case after the heading, long enough to wrap onto a second line of the narrow page here.</p>
+<p class="indent">Indented first line, with enough words after it that the second line is plainly not indented at all.</p>
+<p class="wide">Margins on four sides, with enough words that the line width shows what was taken from each side.</p>
+<p class="pad">Padding and a background colour behind this paragraph.</p>
+<p id="big">Big by id.</p>
+<p><span class="pt">9pt</span> <span class="em">1.5em</span> <span class="ex">2ex</span> <span class="pc">80%</span> <span class="kw1">xx-small</span> <span class="kw2">x-large</span></p>
+<div><p class="inner">Descendant selector.</p><p>Child selector.</p></div>
+<p class="a b">Two classes.</p>
+<p class="lh">Double line height, long enough to wrap onto a second line so the distance between lines can be read.</p>
+<p class="lh2">Fixed line height, long enough to wrap onto a second line so the distance between lines can be read.</p>
+<p class="c">Centred by class.</p><p class="r">Right by class.</p>
+<p class="j">Justified by class with several words that need to be spread across the whole width of each line but the last one.</p>
+<p class="nowrap">No wrapping here even though this paragraph is much wider than the narrow page it is laid out on.</p>
+<p class="pre">Kept   spaces
+and a kept new line.</p>
+<p class="hidden">Never seen.</p>
+<p><span class="blk">A span made a block</span> then text <div class="inl">a div made inline</div> after.</p>
+<p class="sc">Small Caps Text</p>
+<p class="spacing">Letter and word spacing on this line of text.</p>
+<p>Base<span class="va">super</span> line.</p>
+<p class="border">A border on a paragraph.</p>
+<div class="fl">Floated, which is not built.</div>
+<p lang="fr">Attribute selector.</p>
+<p class="shorthand">Font shorthand.</p>
+<p class="imp" style="color: red">Important against the style attribute.</p>
+<p style="margin-left: 40px; font-size: 14px; color: rgb(0, 128, 0)">Style attribute.</p>
+<p class="neg">Negative margin.</p>
+<div class="auto">Auto margins and a width.</div>
+<p class="br" id="before">Starts a new page.</p>
+<p class="ar">Ends its page.</p>
+<p id="after">On the page after.</p>
+</body>
+</html>

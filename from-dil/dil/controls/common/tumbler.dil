@@ -1,0 +1,289 @@
+// Tumbler: a column of values, spun to the one wanted.
+//
+//     Tumbler { model: root.hours; onCurrentIndexChanged: { hour = currentIndex } }
+//     Tumbler { model: 24 }     // The number model: the rows "0" to "23"
+//
+// A view that snaps a flick to a row and keeps the current one in the middle,
+// with the rows above and below faded. `visibleItemCount` says how many are
+// shown, which is what decides how tall it is; left to itself it is 60 wide.
+//
+// `wrap`: the values run round, the last followed by the first --
+// a PathView, as TumblerView uses -- and it is on by default whenever
+// there are at least as many values as rows shown; with fewer it is a
+// ListView that stops at the ends. Up and Down step it, round the ends too
+// when it wraps.
+
+Tumbler : Item {
+    id: control
+
+    property list<string> model: []
+    property int  currentIndex: 0
+    // The default (visibleItemCount = 5); it must be
+    // odd, as the current row is always in the middle.
+    property int  visibleItemCount: 5
+    // What a row asks for: `rowHeight * visibleItemCount` is the height the
+    // tumbler wants. Given a height of its own instead, a row is a
+    // visibleItemCount-th of it, as its delegates are sized (availableHeight /
+    // visibleItemCount) -- that drawn row is dil_rowH, worked out from the
+    // height the layout settled on (rowHeight until it has one).
+    // At least the style's row, and taller when the text is: a row is set
+    // in dp and its text in sp, so at a large font-size setting (Android's
+    // 200%) Fluent's 32 dp rows held 36 px lines that ran into each other
+    // (review 2026-11-23f).
+    property real rowHeight: Math.max(Theme.tumblerRowHeight, rowMeasure.implicitHeight + 8)
+    readonly property real dil_rowH: control.height > 0 && control.visibleItemCount > 0
+                                     ? control.height / control.visibleItemCount
+                                     : control.rowHeight
+    property bool wrap: control.count >= control.visibleItemCount
+
+    readonly property int    count: control.model.length
+    readonly property string currentText: control.currentIndex >= 0 &&
+                                          control.currentIndex < control.count
+                                        ? control.model[control.currentIndex] : ""
+
+    property color textColor: control.enabled ? Theme.onSurface : Theme.disabledText
+    property real  fontSize: Theme.tumblerFontSize
+
+    width: content
+    implicitWidth: 60
+    height: content
+    implicitHeight: control.rowHeight * control.visibleItemCount
+    Text {
+        id: rowMeasure
+        visible: false
+        text: "Ag"
+        font.pixelSize: control.fontSize
+    }
+    activeFocusOnTab: true
+
+    Accessible.role: Accessible.Slider
+    Accessible.description: control.currentText
+
+    // visualFocus -- and it shows: a line over and under the
+    // current row while the keyboard is the tumbler's. Tab landed here and
+    // nothing on the screen said so (review 2026-11-13c).
+    readonly property bool visualFocus: control.activeFocus
+    Rectangle {
+        visible: control.visualFocus
+        width: control.width; height: 2
+        y: (control.height - control.dil_rowH) * 0.5 - 1
+        color: Theme.accent
+    }
+    Rectangle {
+        visible: control.visualFocus
+        width: control.width; height: 2
+        y: (control.height + control.dil_rowH) * 0.5 - 1
+        color: Theme.accent
+    }
+
+    slot contentItem: listHolder
+
+    Item {
+        id: listHolder
+        anchors.fill: parent
+        clip: true
+
+        // Not wrapping: a list that stops at its ends.
+        ListView {
+            id: view
+            anchors.fill: parent
+            visible: !control.wrap
+            interactive: !control.wrap
+            currentIndex: control.currentIndex
+            snapMode: ListView.SnapOneItem
+            highlightRangeMode: ListView.StrictlyEnforceRange
+            // The middle row's start, in dp (a ListView's range is a place,
+            // not a fraction): the current row is enforced there, and the view
+            // pads its ends so the first and the last row can reach it.
+            preferredHighlightBegin: control.dil_rowH * (control.visibleItemCount - 1) * 0.5
+            preferredHighlightEnd: control.dil_rowH * (control.visibleItemCount - 1) * 0.5
+
+            // The row the view is on -- settling after a flick, or told to by
+            // follow() below -- is the one the control reports: without this a
+            // spin moved the list and `currentIndex` never heard of it.
+            //
+            // Only while it has rows: with none it clamps its index, and a
+            // currentIndex a screen wrote before the values came (it is kept
+            // pending) would be lost to that. Once they come, onCountChanged
+            // puts the list on it.
+            onCurrentIndexChanged: {
+                if !control.wrap && view.count > 0 { control.currentIndex = view.currentIndex }
+            }
+            onCountChanged: { if !control.wrap && view.count > 0 { view.currentIndex = control.currentIndex } }
+
+            for i in 0..control.count {
+                Item {
+                    width: view.width
+                    height: control.dil_rowH
+                    Text {
+                        anchors.centerIn: parent
+                        text: control.model[i]
+                        color: control.textColor
+                        font.pixelSize: control.fontSize
+                        // Fading with the distance from the middle, as on
+                        // delegate does (1 - displacement / (rows / 2): 1,
+                        // 0.6, 0.2 for five rows), not one dim step. Where
+                        // the row is drawn, not its index: the index changes
+                        // at once while the view glides there, and rows
+                        // vanished or stepped in brightness on the way
+                        // (review 2026-11-24c). The view pads its start by
+                        // the range's beginning, so contentY / row is the
+                        // row in the middle, fractions included.
+                        opacity: control.dil_fade(Math.abs(i - view.contentY / control.dil_rowH))
+                    }
+                }
+            }
+        }
+
+        // Wrapping: the values on a line down the middle, one more than are
+        // shown so a row is always coming in, the current one at its middle
+        // -- the path.
+        PathView {
+            id: ring
+            anchors.fill: parent
+            visible: control.wrap
+            interactive: control.wrap
+            // Its rows whether it is the one showing or not, and follow()
+            // below keeps both views on the current row: filled only as
+            // `wrap` came on, it started at its first row and said so, and
+            // the tumbler jumped to 0 whenever the values grew past the rows
+            // shown.
+            model: control.count
+            currentIndex: control.currentIndex
+            pathItemCount: control.visibleItemCount + 1
+            preferredHighlightBegin: 0.5
+            preferredHighlightEnd: 0.5
+            highlightRangeMode: PathView.StrictlyEnforceRange
+            snapMode: PathView.SnapToItem
+            path: Path {
+                startX: ring.width / 2
+                startY: -control.dil_rowH / 2
+                // dilAway: how far from the middle a row is drawn, 1 at
+                // either end ((visibleItemCount + 1) / 2 rows) and 0 at the
+                // middle, carried along the path as the rows glide.
+                PathAttribute { name: "dilAway"; value: 1 }
+                PathLine { x: ring.width / 2; y: (control.visibleItemCount + 1) * control.dil_rowH * 0.5 - control.dil_rowH / 2 }
+                PathAttribute { name: "dilAway"; value: 0 }
+                PathLine { x: ring.width / 2; y: (control.visibleItemCount + 1) * control.dil_rowH - control.dil_rowH / 2 }
+                PathAttribute { name: "dilAway"; value: 1 }
+            }
+            onCurrentIndexChanged: {
+                if control.wrap && ring.count > 0 { control.currentIndex = ring.currentIndex }
+            }
+            delegate: Item {
+                width: ring.width
+                height: control.dil_rowH
+                // With the distance from the middle where the row is drawn
+                // (the path's dilAway), fading by the continuous
+                // displacement: by the ring distance to currentIndex, the
+                // rows near the middle vanished on the first frame of a
+                // spin and the rest stepped (review 2026-11-24c).
+                opacity: control.dil_fade(PathView.dilAway * (control.visibleItemCount + 1) * 0.5)
+                Text {
+                    anchors.centerIn: parent
+                    text: control.model[index]
+                    color: control.textColor
+                    font.pixelSize: control.fontSize
+                }
+            }
+        }
+    }
+
+    // A currentIndex a screen writes spins the view there; one the view
+    // reports (the watchers above) comes back around and finds it already
+    // there, which set_current_index treats as nothing to do.
+    onCurrentIndexChanged: { control.follow() }
+
+    function follow() {
+        if count <= 0 { return }
+        // A row there is not is not taken, the value is left where
+        // it was: -1 written over six values went to the ring, which counts
+        // round, and came back as the last one.
+        if currentIndex < 0 || currentIndex > count - 1 {
+            let back: int = wrap ? ring.currentIndex : view.currentIndex
+            currentIndex = back < 0 ? 0 : back > count - 1 ? count - 1 : back
+            return
+        }
+        ring.currentIndex = currentIndex
+        view.currentIndex = currentIndex
+    }
+
+    // The index walks with the values, : emptied, no
+    // row is current (-1); values coming to an empty tumbler start it at the
+    // first; one past the end comes back to the last.
+    onModelChanged: { control.dil_fitIndex() }
+    function dil_fitIndex() {
+        if count == 0 {
+            if currentIndex != -1 { currentIndex = -1 }
+            return
+        }
+        if currentIndex < 0 {
+            currentIndex = 0
+        } else {
+            if currentIndex > count - 1 { currentIndex = count - 1 }
+        }
+    }
+
+    // How dim a row `d` rows from the current one is: the delegate
+    // fades by `1 - displacement / (visibleItemCount / 2)`, never below 0; `d`
+    // is continuous here too, where the row is drawn.
+    function dil_fade(d: real) -> real {
+        let half: real = control.visibleItemCount * 0.5
+        if half <= 0 { return 1 }
+        return Math.max(0, 1 - d / half)
+    }
+
+    // Up and Down step it, round the ends when it wraps.
+    Keys.onUpPressed:   { control.dil_step(-1); accepted = true }
+    Keys.onDownPressed: { control.dil_step(1);  accepted = true }
+    // A screen reader's adjust (dil::a11y::adjust_item) offers Plus and Minus
+    // before the arrows: "more" here is the next item, where Up is the one
+    // before. A keyboard's own + and - step it the same way.
+    Keys.onPressed: {
+        if key == Dil.Key_Plus  { control.dil_step(1);  accepted = true }
+        if key == Dil.Key_Minus { control.dil_step(-1); accepted = true }
+    }
+
+    function dil_step(by: int) {
+        if count <= 0 { return }
+        let n: int = currentIndex + by
+        if wrap {
+            n = (n % count + count) % count
+        } else {
+            if n < 0 { n = 0 }
+            if n > count - 1 { n = count - 1 }
+        }
+        currentIndex = n
+    }
+
+    // wheelEnabled: whether the mouse wheel over it turns it a row.
+    // Off unless a screen asks: a control in a page that scrolls
+    // would otherwise take the wheel from the page as the pointer passed
+    // over it. The handler is only there while it is on.
+    property bool wheelEnabled: false
+    if control.wheelEnabled {
+        Item {
+            anchors.fill: parent
+            WheelHandler {
+                onWheel: { control.dil_wheel(deltaY != 0 ? deltaY : deltaX) }
+            }
+        }
+    }
+    function dil_wheel(notches: real) {
+        if !control.enabled || notches == 0 { return }
+        let n: int = control.dil_wheelSteps(notches)
+        if n != 0 { control.dil_step(-n) }
+    }
+    // A touchpad's wheel comes as small parts of a notch, many a second: they
+    // are gathered until they make a whole one (as TabBar gathers them),
+    // and a turn the other way starts over. Each part used to be a row.
+    property real dil_wheelAcc: 0
+    function dil_wheelSteps(notches: real) -> int {
+        if (control.dil_wheelAcc > 0) != (notches > 0) { control.dil_wheelAcc = 0 }
+        control.dil_wheelAcc += notches
+        let n: int = control.dil_wheelAcc > 0 ? Math.floor(control.dil_wheelAcc + 0.0001)
+                                              : Math.ceil(control.dil_wheelAcc - 0.0001)
+        control.dil_wheelAcc -= n
+        return n
+    }
+}

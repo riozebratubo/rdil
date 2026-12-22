@@ -1,0 +1,112 @@
+// Controls review 27 (2026-11-22) fixes, driven by controls_1122_dtest.cpp.
+// - A TableView whose providers hide columns 0, 2 and 4 and row 3: the keys
+//   step over them (#1). Mirrored, Left/Right are not swapped (#2).
+// - A header over it whose edges are dragged (#6, with column 0 hidden).
+// - The selection queries against a brute-force count (#4, #5): driven
+//   natively by the test.
+// - A mirrored ListView whose vertical bar is on the left (#3), and a plain
+//   one whose bar stays on the right.
+// - A PathView flicked over a big model (#7).
+
+struct R { a: int, b: int, c: int, d: int, e: int }
+
+Controls1122Probe : Item {
+    id: root
+    width: 600
+    height: 600
+
+    property list<R> rowsList: [{ a: 0, b: 0, c: 0, d: 0, e: 0 }, { a: 1, b: 1, c: 1, d: 1, e: 1 },
+                                { a: 2, b: 2, c: 2, d: 2, e: 2 }, { a: 3, b: 3, c: 3, d: 3, e: 3 },
+                                { a: 4, b: 4, c: 4, d: 4, e: 4 }, { a: 5, b: 5, c: 5, d: 5, e: 5 }]
+    property bool flipped: false
+
+    readonly property int curRow: table.currentRow
+    readonly property int curCol: table.currentColumn
+
+    function setCur(r: int, c: int) { table.setCurrentCell(r, c) }
+    function flip(on: bool) { root.flipped = on }
+    function colw(c: int) -> real { return table.columnWidth(c) }
+    function addRow() { root.rowsList.append({ a: 9, b: 9, c: 9, d: 9, e: 9 }) }
+
+    function provideCol(column: int) -> real {
+        if column == 0 || column == 2 || column == 4 { return 0 }
+        return 60
+    }
+    function provideRow(row: int) -> real {
+        return row == 3 ? 0 : 30
+    }
+
+    TableView {
+        id: table
+        focus: true
+        width: 300
+        height: 150
+        LayoutMirroring.enabled: root.flipped
+        model: root.rowsList
+        columns: ["a", "b", "c", "d", "e"]
+        columnWidthProvider: provideCol
+        rowHeightProvider: provideRow
+        delegate: Rectangle {
+            implicitWidth: 60
+            implicitHeight: 30
+            Text { text: display }
+        }
+    }
+
+    HorizontalHeaderView {
+        id: hdr
+        y: 160
+        width: 300
+        height: 30
+        syncView: table
+        resizableColumns: true
+        delegate: Rectangle {
+            implicitWidth: 60
+            implicitHeight: 30
+            Text { text: display }
+        }
+    }
+
+    // ---- #3: the vertical bar of a mirrored list ------------------------------
+    ListView {
+        id: rtlList
+        x: 0
+        y: 200
+        width: 200
+        height: 150
+        LayoutMirroring.enabled: true
+        LayoutMirroring.childrenInherit: true
+        model: 100
+        delegate: Rectangle { width: 200; height: 30; color: "white" }
+        ScrollBar.vertical: ScrollBar { policy: ScrollBar.AlwaysOn }
+    }
+    ListView {
+        id: ltrList
+        x: 300
+        y: 200
+        width: 200
+        height: 150
+        model: 100
+        delegate: Rectangle { width: 200; height: 30; color: "white" }
+        ScrollBar.vertical: ScrollBar { policy: ScrollBar.AlwaysOn }
+    }
+
+    // ---- #7: a path over a big model --------------------------------------------
+    PathView {
+        id: path
+        x: 0
+        y: 380
+        width: 600
+        height: 100
+        model: 20000
+        pathItemCount: 5
+        delegate: Rectangle { width: 40; height: 40; color: "#88a" }
+        path: Path {
+            startX: 0
+            startY: 50
+            PathLine { x: 600; y: 50 }
+        }
+    }
+    readonly property int pathCurrent: path.currentIndex
+    function pathTo(i: int) { path.positionViewAtIndex(i, PathView.Beginning) }
+}

@@ -1,0 +1,44 @@
+// A TableView's edit delegate (edit, commit, closeEditor and a double tap) and a
+// TreeView's rootPath.
+struct Node { name: string, children: list<Node> }
+
+Screen : VerticalLayout {
+    id: root
+    property string said: "-"
+    property list<Node> nodes: [Node { name: "a", children: [Node { name: "a1", children: [] }, Node { name: "a2", children: [] }] }, Node { name: "b", children: [] }]
+    spacing: 3
+
+    Text { text: "{root.said} {table.editingRow},{table.editingColumn} {tree.rows}" }
+    Text { text: "edit"; onClicked: { table.edit(1, 0) } }
+    Text { text: "commit"; onClicked: { table.commit() } }
+    Text { text: "close"; onClicked: { table.closeEditor() } }
+    Text { text: "under"; onClicked: { tree.rootPath = [0] } }
+    Text { text: "all"; onClicked: { tree.rootPath = [] } }
+
+    TableView {
+        id: table
+        width: 200
+        height: 80
+        editTriggers: TableView.DoubleTapped
+        for i in 4 {
+            Rectangle {
+                implicitWidth: 80
+                implicitHeight: 20
+                color: "#404050"
+                Text { text: "{row}"; color: "#f0f0f0" }
+                TableView.editDelegate: TextInput {
+                    text: "v{row}"
+                    TableView.onCommit: root.said = "commit {row} {text}"
+                }
+            }
+        }
+    }
+
+    TreeView {
+        id: tree
+        height: 100
+        model: root.nodes
+        columns: ["name"]
+        delegate: Text { text: "{depth} {display}"; implicitWidth: 120; implicitHeight: 20 }
+    }
+}

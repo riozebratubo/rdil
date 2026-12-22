@@ -1,0 +1,33 @@
+[package]
+name = "rdil-test-media-video"
+description = "The Video element through rdilc, driven headless on real files (rdil-video's tests/data)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+build = "build.rs"
+
+[lib]
+path = "lib.rs"
+
+[dependencies]
+rdil-core = { path = "../../crates/rdil-core" }
+rdil-ui = { path = "../../crates/rdil-ui" }
+rdil-render = { path = "../../crates/rdil-render" }
+rdil-audio = { path = "../../crates/rdil-audio" }
+rdil-video = { path = "../../crates/rdil-video" }
+
+[build-dependencies]
+rdilc = { path = "../../rdilc" }
+
+[dev-dependencies]
+rdil-test = { path = "../../crates/rdil-test", features = ["screen"] }
+
+[[test]]
+name = "video_element_test"
+path = "video_element_test.rs"
+harness = false
+
+[lints]
+workspace = true

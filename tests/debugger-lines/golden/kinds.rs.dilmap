@@ -1,0 +1,58 @@
+{
+  "dilmap": 1,
+  "rdil": 1,
+  "source": "$RUST/tests/debugger-lines/kinds/kinds.dil",
+  "rs": "$OUT/kinds.rs",
+  "lines": [
+    [558, 47], [559, 47], [563, 51], [564, 51], [565, 52], [566, 52], [570, 63], [571, 63], [575, 69], [576, 70], [577, 70], [578, 71], [579, 71], [580, 71], [584, 79], [585, 79],
+    [590, 23], [591, 24], [592, 25], [593, 25], [594, 27], [595, 28], [596, 29], [597, 29], [598, 31], [599, 32], [600, 32], [601, 34], [602, 34], [611, 39], [612, 40], [613, 41],
+    [614, 42], [615, 43], [702, 13], [703, 13], [705, 13], [706, 14], [707, 14], [708, 15], [709, 16], [710, 16], [711, 17], [712, 17], [713, 17], [714, 17], [716, 17], [717, 63],
+    [718, 63], [719, 63], [720, 63], [721, 63], [722, 63], [723, 63], [724, 63], [726, 63], [727, 6], [728, 6], [730, 6], [731, 57], [732, 57], [733, 57], [734, 57], [735, 57],
+    [736, 57], [737, 58], [738, 58], [739, 58], [740, 58], [741, 58], [742, 58]
+  ],
+  "components": [
+    {
+      "name": "Kinds",
+      "rust": "Kinds",
+      "line": 6,
+      "elements": [
+        {"rust": "n_root", "name": "root", "kind": "Item", "id": "root", "line": 6},
+        {"rust": "n_caption", "name": "caption", "kind": "Text", "id": "caption", "line": 55},
+        {"rust": "n_twin", "name": "twin", "kind": "Text", "id": "twin", "line": 61},
+        {"rust": "n3", "name": "MouseArea", "kind": "MouseArea", "id": "", "line": 66},
+        {"rust": "n4", "name": "State", "kind": "State", "id": "", "line": 76},
+        {"rust": "n5", "name": "StateChangeScript", "kind": "StateChangeScript", "id": "", "line": 79}
+      ],
+      "properties": [
+        {"name": "taps", "rust": "taps", "type": "int", "line": 9},
+        {"name": "total", "rust": "total", "type": "int", "line": 10},
+        {"name": "page", "rust": "page", "type": "string", "line": 11},
+        {"name": "mirror", "rust": "mirror", "type": "string", "line": 12},
+        {"name": "doubled", "rust": "doubled", "type": "int", "line": 13},
+        {"name": "label", "rust": "label", "type": "string", "line": 14},
+        {"name": "dilWatch0_", "rust": "dil_watch0__", "type": "string", "line": 63, "readonly": true},
+        {"name": "state", "rust": "state", "type": "KindsState", "line": 6, "readonly": true}
+      ],
+      "functions": [
+        {"rust": "Kinds::fn_sum", "name": "sum", "line": 22, "locals": [{"rust": "l0_s", "name": "s"}, {"rust": "l1_i", "name": "i"}, {"rust": "l2_k", "name": "k"}, {"rust": "p_n", "name": "n", "param": true}]},
+        {"rust": "Kinds::fn_hash", "name": "hash", "line": 38, "locals": []}
+      ],
+      "handlers": [
+        {"rust": "Kinds::h0", "name": "root.onTapsChanged", "line": 46, "locals": []},
+        {"rust": "Kinds::h1", "name": "root.Component.onCompleted", "line": 50, "locals": []},
+        {"rust": "Kinds::h2", "name": "twin.onTextChanged", "line": 63, "locals": []},
+        {"rust": "Kinds::h3", "name": "MouseArea.onClicked", "line": 68, "locals": [{"rust": "p_x", "name": "x", "param": true}, {"rust": "p_y", "name": "y", "param": true}, {"rust": "p_button", "name": "button", "param": true}]},
+        {"rust": "Kinds::h4", "name": "StateChangeScript.script", "line": 79, "locals": []}
+      ],
+      "bindings": [
+        {"name": "doubled", "line": 13, "level": 0},
+        {"name": "label", "line": 14, "level": 0},
+        {"name": "dilWatch0_", "line": 63, "level": 0},
+        {"name": "state", "line": 6, "level": 0},
+        {"name": "caption.text", "line": 57, "level": 0},
+        {"name": "caption.color", "line": 58, "level": 0},
+        {"name": "twin.text", "line": 63, "level": 0}
+      ]
+    }
+  ]
+}

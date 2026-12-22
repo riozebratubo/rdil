@@ -1,0 +1,60 @@
+// Instances with children (into the default container, or the root) and with anchors that
+// add to, and win over, the component's own; also inside a repeated block.
+Card : Rectangle {
+    default property alias content: box.children
+    width: 90
+    height: 40
+    color: "#305070"
+    VerticalLayout {
+        id: box
+        x: 4
+        y: 4
+        spacing: 2
+        Rectangle { width: 20; height: 6; color: "#d0a030" }
+    }
+}
+
+Plate : Rectangle {
+    default property alias content: spot.children
+    width: 70
+    height: 20
+    color: "#30d0a0"
+    Item {
+        id: spot
+        anchors.fill: parent
+    }
+}
+
+Screen : Item {
+    id: root
+    property int n: 1
+    width: 200
+    height: 240
+
+    VerticalLayout {
+        spacing: 3
+        Card {
+            Rectangle { width: 10 + root.n * 6; height: 8; color: "#7a5af0" }
+            Text { text: "{root.n}" }
+        }
+        Plate {
+            Rectangle { x: 3; y: 3; width: 8; height: 8; color: "#703050" }
+        }
+        for i in root.n {
+            Card {
+                Rectangle { width: 8 + i * 5; height: 8; color: "#7a5af0" }
+            }
+        }
+        Rectangle {
+            width: 30
+            height: 10
+            color: "#7a5af0"
+            onClicked: { root.n = root.n % 3 + 1 }
+        }
+    }
+    Plate {
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        anchors.margins: 5
+    }
+}

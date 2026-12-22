@@ -1,0 +1,26 @@
+// A statement broken after or before `??`, `**` and the assignments JavaScript
+// added carries on as any other does (dilc review 2026-10-28b: the next line
+// lost its indent).
+FmtJsOps : Item {
+    property int a: 1
+    property int c: a ??
+        2
+    property real d: a **
+        2
+    property real e: a
+        ** 2
+    property int f: a
+        ?? 3
+    function g() {
+        a &&=
+            true
+        a ||=
+            false
+        a ??=
+            a
+        a **=
+            2
+        a %=
+            2
+    }
+}

@@ -1,0 +1,9 @@
+{
+  "name": "SQL",
+  "id": "org.dil.sql",
+  "bundle_id": "org.dil.sql",
+  "description": "SQL",
+  "category": "public.app-category.utilities",
+  "copyright": "© SQL",
+  "devices": "both"
+}

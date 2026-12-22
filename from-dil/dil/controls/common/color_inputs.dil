@@ -1,0 +1,257 @@
+// ColorInputs -- the row under a ColorDialog's sliders: a box that says which way
+// the colour is written (Hex, RGB, HSV or HSL) and the fields to type it in. the
+// ColorInputs, laid out in the Material way.
+//
+//     ColorInputs {
+//         hue: h; saturation: s; lightness: l; alpha: a
+//         onColorModified: { hue = h; saturation = s; lightness = l; alpha = a }
+//     }
+//
+// The colour comes in as hue, HSL saturation, lightness and alpha, each 0 to 1,
+// and a typed change goes out as the same four in `colorModified`; the inputs
+// keep no colour of their own. Hex is one field: `#rrggbb`, or with `showAlpha`
+// `#aarrggbb` then (six digits typed there keep the alpha;
+// without `showAlpha` the alpha digits are not read, the alpha being hidden);
+// it also reads the short `#rgb` / `#argb`, any of them without the `#`, and
+// the SVG colour names ("teal", "transparent");
+// RGB is three, 0 to 255; HSV and HSL are a hue in degrees and two percents; with
+// `showAlpha` each of the last three gets a fourth for the alpha, in percent.
+// What is typed is read when the field is left or Enter is pressed
+// it; text that is not a colour puts the field back as it was.
+
+native {
+#include "dil/runtime/dil_colorpick.h"
+#include <cmath>
+
+// The colour as HSV: the HSV last typed (t_s < 0: none) while it still makes
+// this colour, otherwise worked out from the HSL.
+inline dil::colorpick::Hsv dil_color_inputs_hsv(const dil::colorpick::Hsl& cur, float t_h, float t_s, float t_v)
+{
+    using namespace dil::colorpick;
+    if (t_s >= 0.0f)
+    {
+        const Hsv  t{ t_h, t_s, t_v, cur.a };
+        const Rgba a = to_rgba(to_hsl(t));
+        const Rgba b = to_rgba(cur);
+        if (a.r == b.r && a.g == b.g && a.b == b.b && std::fabs(t_h - cur.h) < 0.002f)
+            return t;
+    }
+    return to_hsv(cur);
+}
+}
+
+ColorInputs : Item {
+    id: control
+
+    property real hue: 0
+    property real saturation: 0
+    property real lightness: 0
+    property real alpha: 1
+    property bool showAlpha: false
+
+    // ColorInputs.Hex, Rgb, Hsv and Hsl, as the box below has them.
+    readonly property int mode: box.currentIndex
+
+    callback colorModified(real h, real s, real l, real a)
+
+    // The HSV last typed, as typed: the colour is held as HSL, where a black's
+    // saturation is always 0, so an HSV saturation typed on black (S 50 % at
+    // V 0) would be put back to 0 % as soon as it was read. Shown again while
+    // the colour is still the one it makes (HSV is kept for the same
+    // reason); -1 when nothing was typed.
+    property real dil_typedH: -1
+    property real dil_typedS: -1
+    property real dil_typedV: -1
+
+    width: fill
+    height: content
+    minHeight: 58
+
+    HorizontalLayout {
+        width: fill
+        spacing: 5
+        padding: 1
+
+        ComboBox {
+            id: box
+            model: ["Hex", "RGB", "HSV", "HSL"]
+            width: 86
+            height: 56
+            Accessible.name: dTr("Color system")
+        }
+
+        TextField {
+            id: f0
+            stretch: 1
+            height: 56
+            filledContainer: true
+            // Hex takes a colour name too ("lightgoldenrodyellow" is 20).
+            maximumLength: control.mode == 0 ? 24 : 4
+            horizontalAlignment: control.mode == 0 ? "start" : "center"
+            leftPadding: control.showAlpha && control.mode != 0 ? 1 : 8
+            rightPadding: control.showAlpha && control.mode != 0 ? 1 : 8
+            // What each field holds, said to a screen reader (none shows a label).
+            Accessible.name: control.mode == 0 ? dTr("Hex") : control.mode == 1 ? dTr("Red") : dTr("Hue")
+            onEditingFinished: { control.apply(0, f0.text) }
+        }
+        TextField {
+            id: f1
+            visible: control.mode != 0
+            stretch: 1
+            height: 56
+            filledContainer: true
+            maximumLength: 4
+            horizontalAlignment: "center"
+            leftPadding: control.showAlpha ? 1 : 8
+            rightPadding: control.showAlpha ? 1 : 8
+            Accessible.name: control.mode == 1 ? dTr("Green") : dTr("Saturation")
+            onEditingFinished: { control.apply(1, f1.text) }
+        }
+        TextField {
+            id: f2
+            visible: control.mode != 0
+            stretch: 1
+            height: 56
+            filledContainer: true
+            maximumLength: 4
+            horizontalAlignment: "center"
+            leftPadding: control.showAlpha ? 1 : 8
+            rightPadding: control.showAlpha ? 1 : 8
+            Accessible.name: control.mode == 1 ? dTr("Blue") : control.mode == 2 ? dTr("Value") : dTr("Lightness")
+            onEditingFinished: { control.apply(2, f2.text) }
+        }
+        TextField {
+            id: f3
+            visible: control.mode != 0 && control.showAlpha
+            stretch: 1
+            height: 56
+            filledContainer: true
+            maximumLength: 4
+            horizontalAlignment: "center"
+            leftPadding: 1
+            rightPadding: 1
+            Accessible.name: dTr("Alpha")
+            onEditingFinished: { control.apply(3, f3.text) }
+        }
+    }
+
+    onHueChanged:        { control.refresh() }
+    onSaturationChanged: { control.refresh() }
+    onLightnessChanged:  { control.refresh() }
+    onAlphaChanged:      { control.refresh() }
+    onModeChanged:       { control.refresh() }
+    onShowAlphaChanged:  { control.refresh() }
+    Component.onCompleted: { control.refresh() }
+
+    // What each field shows for the colour, in the way the box has chosen.
+    function refresh() native {
+        using namespace dil::colorpick;
+        const Hsl cur_{ (float)self.hue(), (float)self.saturation(), (float)self.lightness(),
+                     (float)self.alpha() };
+        const Rgba rgb = to_rgba(cur_);
+        const Hsv  hsv = dil_color_inputs_hsv(cur_, (float)self.dil_typedH(), (float)self.dil_typedS(), (float)self.dil_typedV());
+        const int  mo_ = (int)self.mode();
+        std::string t_[4];
+        if (mo_ == 0)
+        {
+            t_[0] = self.showAlpha() ? hex_argb_text(rgb) : hex_text(rgb);
+        }
+        else if (mo_ == 1)
+        {
+            t_[0] = int_text(rgb.r);
+            t_[1] = int_text(rgb.g);
+            t_[2] = int_text(rgb.b);
+        }
+        else if (mo_ == 2)
+        {
+            t_[0] = degrees_text(hsv.h);
+            t_[1] = percent_text(hsv.s);
+            t_[2] = percent_text(hsv.v);
+        }
+        else
+        {
+            t_[0] = degrees_text(cur_.h);
+            t_[1] = percent_text(cur_.s);
+            t_[2] = percent_text(cur_.l);
+        }
+        t_[3] = percent_text(cur_.a);
+        f0.set_text(t_[0]);
+        f1.set_text(t_[1]);
+        f2.set_text(t_[2]);
+        f3.set_text(t_[3]);
+    }
+
+    // Field `i` was left with `typed` in it: the colour that makes of it, said
+    // in `colorModified`; or the fields as they were when it is not one.
+    function apply(i: int, typed: string) native {
+        using namespace dil::colorpick;
+        const Hsl cur_{ (float)self.hue(), (float)self.saturation(), (float)self.lightness(),
+                     (float)self.alpha() };
+        const Rgba rgb_ = to_rgba(cur_);
+        const Hsv  hsv_ = dil_color_inputs_hsv(cur_, (float)self.dil_typedH(), (float)self.dil_typedS(), (float)self.dil_typedV());
+        const int  mo_ = (int)self.mode();
+        Hsl  out_ = cur_;
+        bool ok_  = false;
+        int  n_   = 0;
+
+        if (i == 3 && mo_ != 0)
+        {
+            // The alpha, which every mode but Hex writes as a percent.
+            if ((ok_ = parse_number(typed, "%", 100, n_)))
+                out_.a = (float)n_ / 100.0f;
+        }
+        else if (mo_ == 0)
+        {
+            // Only what the field shows is read: the alpha digits while the
+            // alpha shows, else the colour alone, its alpha kept.
+            Rgba p_;
+            bool al_ = false;
+            if ((ok_ = parse_hex(typed, p_, al_)))
+            {
+                out_ = from_rgba(p_, cur_.h);
+                if (!al_ || !self.showAlpha())
+                    out_.a = cur_.a;
+            }
+        }
+        else if (mo_ == 1)
+        {
+            if ((ok_ = parse_number(typed, "", 255, n_)))
+            {
+                Rgba p_ = rgb_;
+                (i == 0 ? p_.r : i == 1 ? p_.g : p_.b) = n_;
+                out_    = from_rgba(p_, cur_.h);
+                out_.a  = cur_.a;
+            }
+        }
+        else if (mo_ == 2)
+        {
+            Hsv p_ = hsv_;
+            if ((ok_ = (i == 0 ? parse_number(typed, "\xC2\xB0", 360, n_)
+                               : parse_number(typed, "%", 100, n_))))
+            {
+                if (i == 0)      p_.h = (float)n_ / 360.0f;
+                else if (i == 1) p_.s = (float)n_ / 100.0f;
+                else             p_.v = (float)n_ / 100.0f;
+                out_ = to_hsl(p_);
+                self.set_dil_typedH(p_.h);
+                self.set_dil_typedS(p_.s);
+                self.set_dil_typedV(p_.v);
+            }
+        }
+        else
+        {
+            if ((ok_ = (i == 0 ? parse_number(typed, "\xC2\xB0", 360, n_)
+                               : parse_number(typed, "%", 100, n_))))
+            {
+                if (i == 0)      out_.h = (float)n_ / 360.0f;
+                else if (i == 1) out_.s = (float)n_ / 100.0f;
+                else             out_.l = (float)n_ / 100.0f;
+            }
+        }
+
+        if (ok_)
+            self.emit_colorModified(out_.h, out_.s, out_.l, out_.a);
+        // Either way the fields say what the colour is now.
+        self.fn_refresh(c);
+    }
+}

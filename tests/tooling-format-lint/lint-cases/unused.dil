@@ -1,0 +1,38 @@
+// Lint cases: the unused group. A line that must give a finding ends with
+// `// expect <rule>`; every other line must give none.
+
+enum Mood { Calm, Busy }   // expect unused-enum-value
+
+struct Pair {
+    left: int
+    right: int   // expect unused-field
+}
+
+Row2 : Item {
+    id: row
+    property int shown: 0
+    property int never: 0   // expect unused-property
+    signal fired()   // expect unused-signal
+    signal tapped()
+
+    function used() { row.tapped() }
+    function nobody() { }   // expect unused-function
+
+    Text { text: "{row.shown}" }
+    Component.onCompleted: { row.used() }
+}
+
+UnusedScreen : Item {
+    id: screen
+    property Mood mood: Mood.Calm
+    property Pair pair: Pair { left: 1 }
+
+    function go() {
+        let a = 1   // expect unused-local
+        let b = screen.pair.left
+        screen.mood = b > 0 ? Mood.Calm : Mood.Calm
+    }
+
+    Row2 { id: r2; never: 3; onTapped: { screen.go() } }   // expect unused-id
+    Rectangle { id: lonely }   // expect unused-id
+}

@@ -1,0 +1,511 @@
+// BottomSheet -- a panel that rises from the bottom of the screen and rests at
+// one of a few heights (detents): Material's modal and standard bottom
+// sheets, iOS's sheets with detents.
+//
+//     BottomSheet {
+//         id: sheet
+//         detents: [0.5, 1.0]       // half the screen, then all of it
+//         ListView { anchors.fill: parent; model: 50; ... }
+//     }
+//     Button { text: "Details"; onClicked: { sheet.open() } }
+//
+//     // A persistent sheet: always there, peeking 96 dp, not dismissed.
+//     BottomSheet { modal: false; detents: [96, 0.5, 1.0] }
+//
+// `detents` are the heights it rests at, lowest first: a value above 1 is dp,
+// 1 or below a share of the room (the screen less Theme.sheetTopInset).
+// `currentDetent` is the one it rests at, -1 when shut; writing it moves the
+// sheet there, as does snapTo(i). open() goes to the first, close() shuts it
+// -- from code always, whatever `dismissible` says (review 2026-11-23).
+//
+// The content is laid out as tall as the highest detent leaves it, and the
+// sheet shows its top part: a drag moves it rather than laying it out again
+// each frame. At a lower detent what is at the content's foot is below the
+// screen's edge until the sheet is raised (as Android's sheets do).
+//
+// In an edge-to-edge window the sheet keeps clear of the system's bars: its
+// room starts under the status bar, a dp detent (a peek) stands that much
+// over the navigation bar, and the content's foot is padded clear of it.
+//
+// `modal` (the default) dims the screen, takes every press, and shuts on a
+// press beside it or Back. Not modal, it is part of the screen: what is
+// beside it hears its presses, and it starts at its first detent.
+// `dismissible` -- modal sheets' default -- lets a drag down past the lowest
+// detent shut it.
+//
+// The sheet follows a finger on its drag handle (`dragHandle`, the style's
+// short bar at its top) or, when nothing in it scrolls, anywhere on it; let
+// go, it settles at the nearest detent, or the next one the way a quick
+// flick was going. A list inside it hands the drag over as Android's nested
+// scrolling does: dragging up first raises the sheet to its highest detent
+// and only then scrolls the list; pulling down at the list's top lowers the
+// sheet. (dil::Flickable::shift_y gives the list back what the sheet took.)
+// Only a finger or a fling moves the sheet: the app scrolling the list
+// (positionViewAtIndex, keys) leaves it be, and a fling that runs into the
+// list's top does not carry the sheet down -- a finger does. A list that
+// stops at its bounds hands the pull over all the same (nested_pull_top).
+// The list is looked for again whenever the sheet opens or is dragged, and
+// when a view is made while it is up, so one that comes later (in an `if`, a
+// Loader) takes part too. A drag stops at the highest detent; `detents`
+// written while it is up are followed.
+
+BottomSheet : ControlBase {
+    id: control
+    overlay: true
+
+    default property alias content: contentHolder.children
+
+    property bool       modal: true
+    property list<real> detents: [0.5, 1.0]
+    property int        currentDetent: -1
+    property bool       dragHandle: true
+    property bool       dismissible: control.modal
+    property real       scrimOpacity: Theme.scrimOpacity
+    property color      color: Theme.sheetColor
+
+    // How tall it shows, in dp: 0 shut.
+    property real sheetHeight: 0
+    readonly property bool opened: control.sheetHeight > 0.5
+    readonly property real maxSheetHeight: Math.max(0, control.height - Theme.sheetTopInset - control.dil_safeTop)
+    // The system's bars, in an edge-to-edge window.
+    readonly property real dil_safeTop: Screen.edgeToEdge ? Screen.safeTop : 0
+    readonly property real dil_safeBottom: Screen.edgeToEdge ? Screen.safeBottom : 0
+
+    callback opened()
+    callback closed()
+
+    width: fill
+    height: fill
+    padding: Theme.sheetPadding
+
+    function detentHeight(i: int) -> real {
+        if i < 0 || i >= control.detents.length { return 0 }
+        let d: real = control.detents[i]
+        let h: real = d > 1 ? d + control.dil_safeBottom : d * control.maxSheetHeight
+        return Math.min(h, control.maxSheetHeight)
+    }
+    readonly property real dil_lowest: control.detentHeight(0)
+    readonly property real dil_highest: control.detentHeight(control.detents.length - 1)
+
+    // ---- the scrim and the sheet ------------------------------------------
+
+    Rectangle {
+        anchors.fill: parent
+        visible: control.opened && control.modal
+        color: Dil.alpha(Theme.scrim, control.scrimOpacity *
+                        Math.min(1, control.dil_lowest > 0 ? control.sheetHeight / control.dil_lowest : 1))
+        MouseArea {
+            anchors.fill: parent
+            onClicked: { if control.dismissible { control.close() } }
+        }
+    }
+
+    Item {
+        id: panel
+        width: Math.min(control.width, Theme.sheetMaxWidth)
+        x: (control.width - width) * 0.5
+        y: control.height - control.sheetHeight
+        height: control.sheetHeight
+        visible: control.opened
+        clip: false
+
+        // Solid to a press, as a popup is: a tap on its padding is not the
+        // scrim's.
+        MouseArea { anchors.fill: parent }
+
+        // The card reaches below the screen by its radius, so only the top
+        // corners are round.
+        PopupBackground {
+            x: 0
+            y: 0
+            width: panel.width
+            height: panel.height + Theme.sheetRadius
+            fill: control.color
+            cornerRadius: Theme.sheetRadius
+            elevation: Theme.sheetElevation
+        }
+
+        // Anywhere on the sheet, when nothing in it scrolls.
+        DragHandler {
+            id: wholeDrag
+            target: null
+            enabled: !control.dil_hasList
+            xAxis.enabled: false
+            onActiveChanged: {
+                if wholeDrag.active { control.dil_findList() }
+                control.dil_dragActive(wholeDrag.active, centroid.velocity.y)
+            }
+            onTranslationChanged: { control.dil_dragBy(wholeDrag.activeTranslation.y) }
+        }
+
+        Item {
+            id: contentHolder
+            x: control.leftPadding
+            y: control.dil_handleRoom
+            width: panel.width - control.leftPadding - control.rightPadding
+            // As tall as the highest detent leaves it, not the sheet's live
+            // height: a drag moves it rather than laying it out each frame.
+            height: Math.max(0, control.dil_highest - control.dil_handleRoom - control.bottomPadding - control.dil_safeBottom)
+            clip: true
+        }
+
+        // The handle's strip, over the top of the content.
+        Item {
+            id: handleArea
+            visible: control.dragHandle
+            x: 0
+            y: 0
+            width: panel.width
+            height: Theme.sheetHandleArea
+            Rectangle {
+                width: Theme.sheetHandleWidth
+                height: Theme.sheetHandleHeight
+                radius: Theme.sheetHandleHeight * 0.5
+                x: (handleArea.width - width) * 0.5
+                y: (handleArea.height - height) * 0.5
+                color: Theme.sheetHandleColor
+                opacity: 0.6
+            }
+            DragHandler {
+                id: handleDrag
+                target: null
+                xAxis.enabled: false
+                onActiveChanged: { control.dil_dragActive(handleDrag.active, centroid.velocity.y) }
+                onTranslationChanged: { control.dil_dragBy(handleDrag.activeTranslation.y) }
+            }
+            // A tap on the handle cycles the detents, as Material's does.
+            TapHandler { onTapped: { control.dil_cycle() } }
+        }
+    }
+
+    readonly property real dil_handleRoom: control.dragHandle ? Theme.sheetHandleArea : control.topPadding
+
+    // ---- moving it --------------------------------------------------------
+
+    property int dil_at: -1   // the detent it rests at, or is heading for
+    NumberAnimation {
+        id: slide
+        target: control
+        property: "sheetHeight"
+        to: 0
+        duration: 250
+        easing.type: Easing.OutCubic
+        onRunningChanged: { if !slide.running { control.dil_checkShut() } }
+    }
+
+    function dil_slideTo(h: real) {
+        slide.stop()
+        if Math.abs(control.sheetHeight - h) < 0.5 {
+            control.sheetHeight = h
+            return
+        }
+        slide.to = h
+        slide.restart()
+    }
+
+    // From code: any detent, or shut (-1) whatever `dismissible` says -- that
+    // is the gestures' rule, which dil_nearest and dil_settle keep.
+    function snapTo(i: int) {
+        let n: int = i >= control.detents.length ? control.detents.length - 1 : i
+        if n < -1 { n = -1 }
+        if n >= 0 { control.dil_findList() }
+        control.dil_at = n
+        control.currentDetent = n
+        control.dil_hold()
+        control.dil_slideTo(n < 0 ? 0 : control.detentHeight(n))
+    }
+    function open() { control.snapTo(control.currentDetent >= 0 ? control.currentDetent : 0) }
+    function close() { control.snapTo(-1) }
+
+    onCurrentDetentChanged: { if control.currentDetent != control.dil_at { control.snapTo(control.currentDetent) } }
+    // The room changing (a turn of the phone) moves the sheet with its detent.
+    // Mid-slide it goes on to the detent's new height, not the old one.
+    onMaxSheetHeightChanged: { control.dil_refit() }
+    // New detents while it is up: it goes to the one it was at, or to the
+    // highest left when there are fewer now (review 2026-11-23b: the sheet
+    // kept its height over content laid out for the new highest).
+    onDetentsChanged: {
+        if control.dil_at >= control.detents.length {
+            control.snapTo(control.detents.length - 1)
+        } else {
+            control.dil_refit()
+        }
+    }
+    function dil_refit() {
+        if control.dil_at >= 0 && !control.dil_dragging {
+            if slide.running {
+                control.dil_slideTo(control.detentHeight(control.dil_at))
+            } else {
+                control.sheetHeight = control.detentHeight(control.dil_at)
+            }
+        }
+    }
+
+    // The detent nearest `h`, -1 (shut) among them when it may be dismissed.
+    function dil_nearest(h: real) -> int {
+        let best: int = control.dismissible ? -1 : 0
+        let gap: real = Math.abs(h - control.detentHeight(best))
+        for i in 0..control.detents.length {
+            let g: real = Math.abs(h - control.detentHeight(i))
+            if g < gap {
+                gap = g
+                best = i
+            }
+        }
+        return best
+    }
+
+    // Let go: the nearest detent, or the next one the way a flick went
+    // (`v` dp/s, down positive).
+    function dil_settle(v: real) {
+        let h: real = control.sheetHeight
+        let n: int = control.dil_nearest(h)
+        if v > 500 || v < -500 {
+            n = control.dismissible ? -1 : 0
+            if v < 0 {
+                n = control.detents.length - 1
+                for i in 0..control.detents.length {
+                    let j: int = control.detents.length - 1 - i
+                    if control.detentHeight(j) > h + 1 { n = j }
+                }
+            } else {
+                for i in 0..control.detents.length {
+                    if control.detentHeight(i) < h - 1 { n = i }
+                }
+            }
+        }
+        control.snapTo(n)
+    }
+
+    function dil_cycle() {
+        if control.detents.length < 2 { return }
+        control.snapTo(control.dil_at >= control.detents.length - 1 ? 0 : control.dil_at + 1)
+    }
+
+    property bool dil_dragging: false
+    property real dil_grabH: 0
+    function dil_dragActive(on: bool, v: real) {
+        if on {
+            slide.stop()
+            control.dil_dragging = true
+            control.dil_grabH = control.sheetHeight
+        } else {
+            control.dil_dragging = false
+            control.dil_settle(v)
+        }
+    }
+    // No higher than the highest detent: the content is laid out that tall,
+    // and above it the sheet was blank (review 2026-11-23b).
+    function dil_dragBy(dy: real) {
+        let floor: real = control.dismissible ? 0 : control.dil_lowest
+        let h: real = control.dil_grabH - dy
+        control.sheetHeight = h < floor ? floor : h > control.dil_highest ? control.dil_highest : h
+    }
+
+    // ---- a list inside: nested scrolling ----------------------------------
+
+    property element dil_list
+    property bool dil_hasList: false
+    // A list that comes while the sheet is up (an `if`, a Loader): looked
+    // for when any Flickable is made (Flickable::on_born), once it is in its
+    // tree -- not polled (review 2026-11-23b: a sheet with no list woke the
+    // app 4 times a second for as long as it was up).
+    property int dil_born: 0
+    onDil_bornChanged: { if control.opened && !control.dil_hasList { Dil.callLater(dil_findList) } }
+    readonly property real dil_ly: control.dil_list.contentY
+    readonly property bool dil_lmoving: control.dil_list.moving
+    property real dil_lastY: 0
+    property bool dil_took: false
+
+    onDil_lyChanged: {
+        let y: real = control.dil_ly
+        let d: real = y - control.dil_lastY
+        control.dil_lastY = y
+        if !control.dil_hasList || !control.opened || d == 0 { return }
+        // Bit 0: a finger or a fling moves it; bit 1: a finger; bit 2: it
+        // stops at its bounds. Not moving, the app scrolled it: not the sheet's.
+        let info: int = control.dil_listInfo()
+        if (info % 2) == 0 { return }
+        if d > 0 {
+            let past: real = y > 0 ? y - Math.max(y - d, 0) : 0
+            let take: real = Math.min(past, Math.max(0, control.dil_highest - control.sheetHeight))
+            if take > 0 {
+                slide.stop()
+                control.sheetHeight += take
+                control.dil_took = true
+                control.dil_shiftList(-take)
+            }
+        } else if y < 0 {
+            // Only a finger lowers it: a fling running into the top stops
+            // there, rather than carrying the sheet down (or shut).
+            let finger: bool = Math.floor(info / 2) % 2 == 1
+            let floor: real = control.dismissible ? 0 : control.dil_lowest
+            let take: real = finger ? Math.min(-y, Math.max(0, control.sheetHeight - floor)) : 0
+            if take > 0 {
+                slide.stop()
+                control.sheetHeight -= take
+                control.dil_took = true
+                control.dil_shiftList(take)
+            }
+            // A list that stops at its bounds went past its top only for the
+            // sheet (nested_pull_top), and only under a finger: what the
+            // sheet did not take goes back. An OvershootBounds list's fling
+            // keeps its bounce (review 2026-11-23b).
+            let rest: real = -y - take
+            if rest > 0 && finger && Math.floor(info / 4) % 2 == 1 { control.dil_shiftList(rest) }
+        }
+    }
+    onDil_lmovingChanged: {
+        if !control.dil_lmoving && control.dil_took {
+            control.dil_took = false
+            control.dil_settle(0)
+        }
+    }
+
+    // What the runtime calls (D59, D62: DIL's hands it lambdas): a view was
+    // made somewhere, the list it holds went, its popup was dismissed.
+    function dil_bornTick() { dil_born = dil_born + 1 }
+    function dil_listGone() native {
+        self.set_dil_has_list_(false);
+        self.set_dil_list_(None);
+    }
+    function dil_askDismiss() { dil_dismissAsked = true }
+
+    function dil_shiftList(by: real) native {
+        let Some(it) = self.dil_list_() else { return };
+        let s = self.c().scale;
+        self.cx().tree.shift_y(it, by as f32 * s);
+        let last = self.dil_last_y_() + by;
+        self.set_dil_last_y_(last);
+    }
+
+    function dil_listInfo() -> int native {
+        let Some(f) = self.dil_list_().and_then(|it| self.cx().tree.flickable(it)) else { return 0 };
+        let stops = matches!(f.bounds_behavior, rdil_ui::flick::Bounds::StopAtBounds | rdil_ui::flick::Bounds::OvershootBounds);
+        return i32::from(f.moving_v()) + 2 * i32::from(f.dragging_v()) + 4 * i32::from(stops);
+    }
+
+    // The first Flickable in the content -- looked for again on each open and
+    // drag, so one that comes later is found. The sheet hears when it goes
+    // (Flickable::on_gone) and lets go of it, rather than reading freed memory.
+    function dil_findList() native {
+        fn find(t: &rdil_ui::item::Tree, it: ItemId) -> Option<ItemId> {
+            if t.flickable(it).is_some() {
+                return Some(it);
+            }
+            (0..t.child_count(it)).filter_map(|i| t.child_at(it, i)).find_map(|k| find(t, k))
+        }
+        let (me, holder, gone) = (self.dil_root_item(), self.content_holder_item(), self.fire_dil_list_gone_());
+        let s = self.c().scale;
+        let now = find(&self.cx().tree, holder);
+        let was = self.dil_list_().filter(|&w| self.cx().tree.flickable(w).is_some());
+        if was == now {
+            return;
+        }
+        let t = &mut self.cx().tree;
+        if let Some(old) = was {
+            t.flick_forget_gone(old, me);
+            if let Some(f) = t.flickable_mut(old) {
+                f.nested_pull_top -= 1;
+            }
+        }
+        let mut last = None;
+        if let Some(new) = now {
+            t.flick_on_gone(new, me, gone);
+            if let Some(f) = t.flickable_mut(new) {
+                f.nested_pull_top += 1;
+                last = Some(f64::from(f.content_y() / s));
+            }
+        }
+        if let Some(y) = last {
+            self.set_dil_last_y_(y);
+        }
+        self.set_dil_list_(now);
+        self.set_dil_has_list_(now.is_some());
+    }
+
+    // ---- the overlay layer, as a Drawer keeps one -------------------------
+
+    function dil_hold() native {
+        let (me, at, modal, dismissible) = (self.dil_root_item(), self.overlay_parent(), self.modal(), self.dismissible());
+        let asked = self.fire_dil_ask_dismiss_();
+        let p = rdil_ui::popup::popup_of(self.cx(), me);
+        p.content = Some(me);
+        p.anchor = None;
+        p.origin = at;
+        p.place = rdil_ui::popup::Place::Fill;
+        p.modal = modal;
+        p.takes_keys = modal;
+        p.dismiss_on_press = false; // the scrim takes that press itself
+        p.close_on_escape = modal && dismissible;
+        p.on_dismiss = Some(asked);
+        let id = rdil_ui::popup::popup_for(self.cx(), me);
+        rdil_ui::popup::open(self.cx(), id);
+    }
+    function dil_drop() native {
+        let me = self.dil_root_item();
+        self.with_dispatch(|cx, d| {
+            let id = rdil_ui::popup::popup_for(cx, me);
+            rdil_ui::popup::close(cx, d, id);
+        });
+    }
+
+    property bool dil_dismissAsked: false
+    onDil_dismissAskedChanged: {
+        if control.dil_dismissAsked {
+            control.dil_dismissAsked = false
+            control.close()
+        }
+    }
+
+    property bool dil_wasOpen: false
+    onSheetHeightChanged: {
+        if control.sheetHeight > 0.5 {
+            control.dil_hold()
+            if !control.dil_wasOpen {
+                control.dil_wasOpen = true
+                control.opened()
+            }
+        } else {
+            control.dil_checkShut()
+        }
+    }
+    function dil_checkShut() {
+        if control.sheetHeight > 0.5 || slide.running || control.dil_dragging { return }
+        if control.dil_wasOpen {
+            control.dil_wasOpen = false
+            control.dil_at = -1
+            if control.currentDetent != -1 { control.currentDetent = -1 }
+            control.closed()
+        }
+        control.dil_drop()
+    }
+
+    function dil_listenBorn() native {
+        let (me, born) = (self.dil_root_item(), self.fire_dil_born_tick_());
+        self.cx().tree.flick_on_born(me, born);
+    }
+    Component.onCompleted: {
+        control.dil_listenBorn()
+        control.dil_findList()
+        if control.currentDetent >= 0 || !control.modal {
+            let n: int = control.currentDetent >= 0 ? control.currentDetent : 0
+            control.dil_at = n
+            control.currentDetent = n
+            control.sheetHeight = control.detentHeight(n)
+            control.dil_hold()
+        }
+    }
+    Component.onDestruction: native {
+        let (me, list) = (self.dil_root_item(), self.dil_list_());
+        let t = &mut self.cx().tree;
+        t.flick_forget_born(me);
+        if let Some(old) = list.filter(|&w| t.flickable(w).is_some()) {
+            t.flick_forget_gone(old, me);
+            if let Some(f) = t.flickable_mut(old) {
+                f.nested_pull_top -= 1;
+            }
+        }
+        rdil_ui::popup::popup_drop(self.cx(), me);
+    }
+}

@@ -1,0 +1,16 @@
+[
+  {
+    "context": "Workspace",
+    "bindings": {
+      "ctrl-k r c": ["task::Spawn", { "task_name": "rdil: check this file" }],
+      "ctrl-k r a": ["task::Spawn", { "task_name": "rdil: check whole app" }],
+      "ctrl-k r p": ["task::Spawn", { "task_name": "rdil: desktop preview (hot reload on save)" }],
+      "ctrl-k r s": ["task::Spawn", { "task_name": "rdil: preview screenshot" }],
+      "ctrl-k r b": ["task::Spawn", { "task_name": "rdil: build APK (this app)" }],
+      "ctrl-k r i": ["task::Spawn", { "task_name": "rdil: build + install on phone" }],
+      "ctrl-k r l": ["task::Spawn", { "task_name": "rdil: phone log (this app)" }],
+      "ctrl-k r k": ["task::Spawn", { "task_name": "rdil: phone log (all apps)" }],
+      "ctrl-k r d": ["task::Spawn", { "task_name": "rdil: debugger (this app)" }]
+    }
+  }
+]

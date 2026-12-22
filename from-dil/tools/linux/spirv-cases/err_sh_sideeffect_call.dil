@@ -1,0 +1,19 @@
+// expect: which writes `counter`
+// SH-10: a call that writes a global behind `?:` (D3D runs both arms).
+Case : Item {
+    Rectangle {
+        width: 40; height: 40
+        ShaderEffect {
+            u0: 0.5
+            fragment {
+                float counter = 0.0;
+                float bump(float x) { counter += 1.0; return x; }
+                void main()
+                {
+                    float a = u0 > 0.5 ? bump(1.0) : 0.0;
+                    fColor = vec4(a, counter, 0.0, 1.0);
+                }
+            }
+        }
+    }
+}

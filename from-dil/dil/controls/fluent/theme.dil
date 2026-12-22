@@ -1,0 +1,859 @@
+// Theme -- the Fluent style: Windows 11's look (WinUI 3's Fluent Design), read
+// by every control.
+//
+// Every style declares the same properties (see dil/controls/material/theme.dil
+// for what each one means to a control), so a screen that reads Theme compiles
+// under any style. What this style adds on top is WinUI's own vocabulary -- the
+// colour tokens of its theme resources (ControlFillColorDefault becomes
+// `controlFill`, AccentFillColorDefault `accentFill` and so on) and the shades of
+// the accent -- which its parts draw with.
+//
+// Three things follow the system rather than a fixed value:
+//
+// - `dark` follows Screen.darkMode -- Windows' "Choose your app mode",
+//   Android's dark theme -- while `followSystemDark` is on.
+// - The accent is the one the person chose in Windows' Settings, with the
+//   shades Windows made of it (Light1..3, Dark1..3: Screen.accent and the
+//   registry's AccentPalette). Where there is none -- a phone, the preview --
+//   it is Windows' default blue, #0078D4. An app's own colour (Material.accent
+//   or Material.primary on its ApplicationWindow, or accentLight/accentDark
+//   written here) wins, and its shades are worked out.
+// - `compact` is on in a Windows build: WinUI's own metrics, 32 dp buttons and
+//   text boxes and 40 dp list rows, for a mouse. On Android and in the preview
+//   it is off, and the same controls grow to touch targets.
+//
+// A Windows build also draws its text in Segoe UI Variable, with Segoe UI
+// Semibold for Fluent's 600 weight; elsewhere the platform's own face stays.
+// There is no Mica or acrylic: surfaces are the solid colours WinUI falls back
+// to when those are off.
+
+native {
+#include "dil/runtime/dil_screen.h"
+#if defined(_WIN32) && !defined(DIL_PREVIEW)
+#include "dil/support/dil_desktop.h"
+namespace {
+const bool dil_fluent_faces_ = (dil::desktop::use_fluent_faces(true), true);
+}
+#endif
+}
+
+native {
+#include "dil/render/dil_font.h"
+}
+
+// Toast.show()'s toasts (dil/runtime/dil_toast.h) in this style's toast*
+// knobs, as a ToastManager draws its own: asked at each toast frame, so a
+// dark/light flip shows at once.
+native {
+#include "dil/runtime/dil_toast.h"
+#ifndef DIL_PREVIEW_PANEL   // the preview's panel copy: no ui::Theme
+namespace {
+const bool dil_toast_look_ = dil::toast::set_look_source(+[](dil::toast::Look& l_) {
+    l_.fill    = ui::Theme::toastColor().u32();
+    l_.ink     = ui::Theme::toastTextColor().u32();
+    l_.text_dp = (float)ui::Theme::toastFontSize();
+    l_.radius  = (float)ui::Theme::toastRadius();
+    l_.min_h   = (float)ui::Theme::toastMinHeight();
+    l_.pad_h   = (float)ui::Theme::toastPaddingX();
+    l_.pad_v   = (float)ui::Theme::toastPaddingY();
+    l_.bottom  = (float)ui::Theme::toastMargin();
+});
+}
+#endif
+}
+
+// Pull to refresh's look (dil/runtime/dil_flick.h dil::pull): the pull* knobs,
+// asked at each use, so a dark/light flip shows at once.
+native {
+#include "dil/runtime/dil_flick.h"
+#ifndef DIL_PREVIEW_PANEL   // the preview's panel copy: no ui::Theme
+namespace {
+const bool dil_pull_look_ = dil::pull::set_look_source(+[](dil::pull::Look& l_) {
+    l_.mode      = (int)ui::Theme::pullMode();
+    l_.threshold = (float)ui::Theme::pullThreshold();
+    l_.max       = (float)ui::Theme::pullMax();
+    l_.size      = (float)ui::Theme::pullSize();
+    l_.stroke    = (float)ui::Theme::pullStroke();
+    l_.spinner   = (float)ui::Theme::pullSpinner();
+    l_.disc      = ui::Theme::pullDiscColor().u32();
+    l_.arc       = ui::Theme::pullArcColor().u32();
+});
+}
+#endif
+}
+
+// Menu.cascade's default and the menu delay (Theme.menuCascade,
+// Theme.menuShowDelay below).
+native {
+#include "dil/runtime/dil_popup.h"
+#include "dil/runtime/dil_screen.h"
+}
+
+global Theme {
+    // ---- set -----------------------------------------------------------------
+
+    property bool  dark: false
+    // Whether `dark` follows the system's dark mode while the app runs: the
+    // root ApplicationWindow writes Screen.darkMode into it at start and on
+    // every change. A screen that wants its own says followSystemDark = false.
+    property bool  followSystemDark: true
+
+    // How big a dp is on a Windows display, as a share of 1/96 in; the Windows
+    // scale factor multiplies it (and the text-size setting multiplies text on
+    // top). WinUI's own sizes are 1.0; 0.95 draws this style a touch tighter.
+    // Read by the Windows host every frame, so a screen may change it while
+    // running. No effect on Android or in the preview.
+    property real  desktopScale: 0.95
+
+    // WinUI's metrics (true) or the same look sized for a finger (false).
+    property bool  compact: platformCompact()
+
+    // The accent every shade below is made from: the app's, else the system's,
+    // else Windows' default blue.
+    property color systemAccent: Screen.accent
+    property color accentBase: customAccent ? accentColor
+                             : customPrimary ? primaryColor
+                             : systemAccent.a > 0 ? systemAccent : "#0078d4"
+
+    // What the accent is drawn in: Windows fills with Dark1 in the light theme
+    // and Light2 in the dark one. An app with a brand colour may set both.
+    property color accentLight: accentShade(accentBase, -1)
+    property color accentDark:  accentShade(accentBase, 2)
+    property color onAccentLight: "#ffffff"
+    property color onAccentDark:  "#000000"
+
+    // Material.primary and Material.accent, as an app's ApplicationWindow
+    // writes them (application_window.dil), with `customPrimary` and
+    // `customAccent` set: until it does, the accent above is the system's.
+    property color primaryColor:  "#00000000"
+    property color accentColor:   "#00000000"
+    property bool  customPrimary: false
+    property bool  customAccent:  false
+
+    // ---- the accent's shades -------------------------------------------------
+    //
+    // Windows' SystemAccentColorLight1..3 and Dark1..3.
+
+    function accentShade(base: color, step: int) -> color reads() native {
+        return dil::Color(dil::screen::accent_shade(base.v, step));
+    }
+
+    function platformCompact() -> bool reads() native {
+#if defined(_WIN32) && !defined(DIL_PREVIEW)
+        return true;
+#else
+        return false;
+#endif
+    }
+
+    property color accentLight1: accentShade(accentBase, 1)
+    property color accentLight2: accentShade(accentBase, 2)
+    property color accentLight3: accentShade(accentBase, 3)
+    property color accentDark1:  accentShade(accentBase, -1)
+    property color accentDark2:  accentShade(accentBase, -2)
+    property color accentDark3:  accentShade(accentBase, -3)
+
+    // ---- WinUI's colour tokens -----------------------------------------------
+    //
+    // From WinUI 3's Common_themeresources_any.xaml, light then dark. The fills
+    // and strokes are translucent there and here, so a control looks right on a
+    // card as well as on the window; the text colours are made opaque over the
+    // window so that a screen may use them as plain colours.
+
+    // Surfaces: SolidBackgroundFillColorBase (the window, Mica's fallback),
+    // LayerFillColorDefault, CardBackgroundFillColorDefault, and the acrylic
+    // fallback flyouts, menus and tooltips use.
+    property color windowFill:  dark ? "#202020" : "#f3f3f3"
+    property color layerFill:   dark ? "#282828" : "#f9f9f9"
+    property color cardFill:    dark ? "#2b2b2b" : "#fbfbfb"
+    property color cardStroke:  dark ? "#00000019" : "#0000000f"
+    property color flyoutFill:  dark ? "#2c2c2c" : "#f9f9f9"
+    property color flyoutStroke: dark ? "#00000033" : "#0000000f"
+
+    // Text: TextFillColorPrimary .. Disabled, and on the accent.
+    property color textPrimary:   dark ? "#ffffff" : "#1b1b1b"
+    property color textSecondary: dark ? "#cccccc" : "#5c5c5c"
+    property color textTertiary:  dark ? "#999999" : "#868686"
+    property color textDisabled:  dark ? "#717171" : "#9b9b9b"
+    property color textOnAccent:  dark ? onAccentDark : onAccentLight
+    property color textOnAccentDisabled: dark ? "#ffffff87" : "#ffffff"
+    property color accentText:    dark ? accentLight3 : accentDark2
+
+    // Controls: ControlFillColorDefault, Secondary (hovered), Tertiary
+    // (pressed), Disabled, InputActive (a focused text box).
+    property color controlFill:          dark ? "#ffffff0f" : "#ffffffb3"
+    property color controlFillSecondary: dark ? "#ffffff15" : "#f9f9f980"
+    property color controlFillTertiary:  dark ? "#ffffff08" : "#f9f9f94d"
+    property color controlFillDisabled:  dark ? "#ffffff0b" : "#f9f9f94d"
+    property color controlFillInputActive: dark ? "#1e1e1eb3" : "#ffffff"
+    // ControlSolidFillColorDefault: a slider's thumb.
+    property color controlSolidFill:     dark ? "#454545" : "#ffffff"
+    // ControlAltFillColorSecondary .. Quarternary: an unchecked box's inside.
+    property color controlAltFill:          dark ? "#0000001a" : "#00000006"
+    property color controlAltFillTertiary:  dark ? "#ffffff0b" : "#0000000f"
+    property color controlAltFillQuarternary: dark ? "#ffffff12" : "#00000018"
+    // ControlStrongFillColorDefault / Disabled: a slider's track, an off thumb.
+    property color controlStrongFill:         dark ? "#ffffff8b" : "#00000072"
+    property color controlStrongFillDisabled: dark ? "#ffffff3f" : "#00000051"
+    // SubtleFillColorSecondary / Tertiary: a list row or a flat button under
+    // the pointer, and pressed.
+    property color subtleFillSecondary: dark ? "#ffffff0f" : "#00000009"
+    property color subtleFillTertiary:  dark ? "#ffffff0a" : "#00000006"
+
+    // Strokes: ControlStrokeColorDefault, Secondary (the darker bottom edge that
+    // lifts a button), ControlStrongStrokeColorDefault / Disabled (a check box's
+    // rim, a text box's bottom line), on the accent, and the divider.
+    property color controlStroke:          dark ? "#ffffff12" : "#0000000f"
+    property color controlStrokeSecondary: dark ? "#ffffff18" : "#00000029"
+    property color controlStrongStroke:    dark ? "#ffffff8b" : "#00000072"
+    property color controlStrongStrokeDisabled: dark ? "#ffffff28" : "#00000037"
+    property color controlOnAccentStroke:          "#ffffff14"
+    property color controlOnAccentStrokeSecondary: dark ? "#00000024" : "#00000066"
+    property color dividerStroke:          dark ? "#ffffff15" : "#0000000f"
+
+    // AccentFillColorDefault, Secondary (hovered: 90%), Tertiary (pressed:
+    // 80%), Disabled.
+    property color accentFill:          dark ? accentDark : accentLight
+    property color accentFillSecondary: Dil.alpha(accentFill, 0.9)
+    property color accentFillTertiary:  Dil.alpha(accentFill, 0.8)
+    property color accentFillDisabled:  dark ? "#ffffff28" : "#00000037"
+
+    // The keyboard focus ring: FocusStrokeColorOuter, 2 dp, and Inner, 1 dp.
+    property color focusStrokeOuter: dark ? "#ffffff" : "#000000e4"
+    property color focusStrokeInner: dark ? "#000000b3" : "#ffffffb3"
+    property real  focusRingMargin:  3       // how far outside the control it runs
+
+    // SystemFillColorCritical, and SmokeFillColorDefault under a dialog.
+    property color systemCritical: dark ? "#ff99a4" : "#c42b1c"
+
+    // ControlCornerRadius and OverlayCornerRadius.
+    property real  controlRadius: 4
+    property real  overlayRadius: 8
+
+    // ---- palette roles, Material 3 names -------------------------------------
+
+    property color primary:            accentFill
+    property color onPrimary:          textOnAccent
+    property color primaryContainer:   Dil.alpha(accentFill, 0.16)
+    property color onPrimaryContainer: accentText
+    property color secondary:          textSecondary
+    property color onSecondary:        windowFill
+    property color secondaryContainer: subtleFillSecondary
+    property color onSecondaryContainer: textPrimary
+    property color tertiary:           accentText
+    property color error:              systemCritical
+    property color onError:            dark ? "#000000" : "#ffffff"
+    property color surface:            windowFill
+    property color onSurface:          textPrimary
+    property color surfaceVariant:     dark ? "#3a3a3a" : "#e6e6e6"
+    property color onSurfaceVariant:   textSecondary
+    property color surfaceContainerLow:     layerFill
+    property color surfaceContainer:        cardFill
+    property color surfaceContainerHigh:    flyoutFill
+    property color surfaceContainerHighest: dark ? "#2d2d2d" : "#ffffff"
+    property color inverseSurface:     dark ? "#f3f3f3" : "#202020"
+    property color inverseOnSurface:   dark ? "#1b1b1b" : "#ffffff"
+    property color outline:            dark ? "#9a9a9a" : "#868686"
+    property color outlineVariant:     dark ? "#323232" : "#e4e4e4"
+    property color scrim:              "#000000"
+    property color shadow:             "#000000"
+
+    // ---- palette roles, usual names ------------------------------------------
+
+    property color accent:          accentFill
+    property color onAccent:        textOnAccent   // what is written on the accent
+    property color window:          windowFill
+    property color windowText:      textPrimary
+    property color base:            controlFillInputActive
+    property color alternateBase:   layerFill
+    property color text:            textPrimary
+    property color button:          controlFill
+    property color buttonText:      textPrimary
+    property color brightText:      "#ffffff"
+    property color highlight:       accentFill
+    property color highlightedText: textOnAccent
+    property color placeholderText: textSecondary
+    property color toolTipBase:     flyoutFill
+    property color toolTipText:     textPrimary
+    property color link:            accentText
+    property color mid:             outline
+    property color midlight:        outlineVariant
+
+    property color disabledText:      textDisabled
+    property color disabledContainer: controlFillDisabled
+
+    // Hover and press as a veil of the content colour, where a part has no
+    // WinUI fill of its own for them. Focus shows as the ring, not a veil.
+    property real hoveredOpacity: dark ? 0.06 : 0.037
+    property real focusedOpacity: 0
+    property real pressedOpacity: dark ? 0.04 : 0.024
+
+    // ---- palette roles, material names ----------------------------------
+
+    // The read-only Material palette -- `Material.foreground`,
+    // `Material.hintTextColor` and the rest compile to Theme's property of the
+    // same name -- laid on this style's roles, so a screen written for
+    // material2 compiles and matches under this style too.
+    property color background:                  surface
+    property color foreground:                  onSurface
+    property color primaryTextColor:            onSurface
+    property color primaryHighlightedTextColor: onPrimary
+    property color secondaryTextColor:          onSurfaceVariant
+    property color hintTextColor:               placeholderText
+    property color textSelectionColor:          Dil.alpha(accent, 0.4)
+    property color dividerColor:                outlineVariant
+    property color frameColor:                  outline
+    property color iconColor:                   onSurfaceVariant
+    property color iconDisabledColor:           disabledText
+    property color dialogColor:                 surfaceContainerHigh
+    property color tooltipColor:                toolTipBase
+    property color toolTextColor:               toolBarTextColor
+    property color rippleColor:                 Dil.alpha(onSurface, pressedOpacity)
+    property color highlightedRippleColor:      Dil.alpha(accent, pressedOpacity)
+    property color listHighlightColor:          Dil.alpha(onSurface, 0.12)
+    property color backgroundDimColor:          Dil.alpha(scrim, 0.32)
+    property color dropShadowColor:             Dil.alpha(shadow, 0.25)
+    property color raisedButtonColor:           buttonColor
+    property color raisedButtonDisabledColor:   disabledContainer
+
+    // ---- sizes, in dp --------------------------------------------------------
+
+    property real spacing:       8
+    property real padding:       compact ? 12 : 14
+    property real radius:        overlayRadius   // cards, panes, dialogs
+    property real smallRadius:   controlRadius   // text fields, menus
+    property real controlHeight: compact ? 32 : 40
+    property real touchTarget:   compact ? 32 : 44
+
+    // A text size as this style measures it, the height of the line. With an
+    // app built with FONT_SIZES em every size is the em, and this
+    // gives the em that draws the style's face at the same glyphs, so the
+    // controls look as they always have (dil::font::style_px).
+    function textSize(px: real) -> real reads() native {
+        return dil::font::style_px((float)px);
+    }
+
+    // ---- type, in sp ---------------------------------------------------------
+    //
+    // Fluent's type ramp (Caption 12, Body 14, Body Large 18, Subtitle 20,
+    // Title 28) one step up, every size times 16/14: WinUI's own sizes read
+    // small on the desktop, so Body is 16 and the rest keep their proportion.
+
+    property real fontSize:         textSize(16sp)
+    property real smallFontSize:    textSize(12sp * 8 / 7)
+    property real largeFontSize:    textSize(18sp * 8 / 7)
+    // ComboBox, TextBox and NumberBox: WinUI draws its inputs at Body, the
+    // same size as the buttons beside them, not Body Large.
+    property real inputFontSize:    fontSize
+    property real labelFontSize:    textSize(16sp)
+    property real titleFontSize:    textSize(20sp * 8 / 7)
+    property real headlineFontSize: textSize(32sp)
+
+    // ---- Button --------------------------------------------------------------
+    //
+    // A Button is WinUI's standard one: the control fill with a rim and a darker
+    // bottom edge. Highlighted is the accent button; flat is the subtle one,
+    // which only shows a fill under the pointer.
+
+    property color buttonColor:                 controlFill
+    property color buttonTextColor:             textPrimary
+    property color highlightedButtonColor:      accentFill
+    property color highlightedButtonTextColor:  textOnAccent
+    property color flatButtonColor:             "#00000000"
+    property color flatHighlightedButtonColor:     flatButtonColor
+    property color toolButtonHighlightedColor:     subtleFillSecondary
+    property color flatHighlightedButtonTextColor: accentText
+    // A checked flat Button or ToolButton -- a toolbar toggle (bold, mute) --
+    // shows it: WinUI's checked AppBarToggleButton: the subtle fill under an accent
+    // label.
+    property color flatCheckedButtonColor:      subtleFillSecondary
+    property color flatCheckedButtonTextColor:  accentText
+    property color flatButtonTextColor:         textPrimary
+    property color checkedButtonColor:          accentFill
+    property color checkedButtonTextColor:      textOnAccent
+    property color disabledButtonColor:         controlFillDisabled
+    property color disabledButtonTextColor:     textDisabled
+    // A checked button that is also highlighted (a highlighted toggle): its
+    // own fill, where the checked one is the highlighted one already, or the
+    // two looked the same on and off (review 2026-11-24d #11).
+    property color highlightedCheckedButtonColor: Dil.darker(highlightedButtonColor, 1.25)
+    // A checked button that is disabled: a faded trace of the checked fill
+    // (and, where that fill is the unchecked one, a faded checked label), so
+    // a toggle that is on but may not change now reads as on beside an off
+    // one (review 2026-11-24d #11).
+    property color checkedDisabledButtonColor:  Dil.alpha(checkedButtonColor, checkedButtonColor.a * 0.38)
+    property color checkedDisabledButtonTextColor: disabledButtonTextColor
+    // The rim is the part's own (ButtonBackground), so the Button draws none.
+    property color buttonOutline:               "#00000000"
+    property real  buttonOutlineWidth:          0
+    property real  buttonRadius:                controlRadius
+    // Whether a Button rounds to a pill whatever its height (material2's
+    // FullScale, M3's filled button): the radius is half the background's
+    // height. Off, buttonRadius as it is.
+    property bool  buttonFullRound:             false
+    // A ToolButton's corners.
+    property real  toolButtonRadius:            smallRadius
+    property real  toolButtonMinHeight:         0       // hugs what it holds
+    property real  toolButtonMinWidth:          0
+    // A ToolButton's room round its label, across and down (material2: 6).
+    property real  toolButtonPadding:           padding
+    property real  toolButtonVerticalPadding:   buttonPadding
+    // An icon-only ToolButton's state as a disc in its middle, inset this
+    // share of its height (material2: 0.1464); 0 is the whole box.
+    property real  toolButtonRoundInset:        0
+    // Icon-to-label spacing of a ToolButton, RoundButton and TabButton
+    // (material2: 6; a Button keeps `spacing`).
+    property real  toolButtonSpacing:           spacing
+    // DelayButton: no bar of its own here -- the progress runs across the button.
+    property real  delayButtonRadius:           buttonRadius
+    property real  delayBarHeight:              0
+    property real  delayButtonHPadding:         -1      // -1: a Button's own
+    property color delayTrackColor:             trackColor
+    property color delayBarColor:               trackActiveColor
+    property real  buttonPadding:               5
+    property real  buttonHorizontalPadding:     compact ? 12 : 16
+    property real  buttonFlatPadding:           buttonHorizontalPadding
+    property real  buttonIconPadding:           compact ? 8 : 12
+    property real  buttonHeight:                compact ? 32 : 40
+    property real  buttonInset:                 0
+    property real  roundButtonSize:             compact ? 32 : 48
+    // A RoundButton's room round its label (material2's 12): one whose
+    // label or icon is wider than the circle grows into a pill.
+    property real  roundButtonPadding:          8
+    property real  buttonMinWidth:              compact ? 32 : 48
+    property real  buttonFontSize:              labelFontSize
+    property int   buttonFontWeight:            0
+    property real  delegateFontSize:            fontSize
+    property int   delegateFontWeight:          0
+    // A CheckDelegate's and a SwipeDelegate's type: both read the ListView
+    // font (Material: 16 regular) where ItemDelegate reads ItemView's (14 medium).
+    property real  listFontSize:                delegateFontSize
+    property int   listFontWeight:              delegateFontWeight
+    property real  delegateSpacing:             compact ? 12 : 16
+    // A list row's room at its ends (ItemDelegate, CheckDelegate,
+    // SwipeDelegate; material2 16).
+    property real  delegatePadding:             padding
+    // ---- CheckBox, RadioButton, Switch ---------------------------------------
+
+    property real  indicatorSize:        20      // the box and the radio's outer ring
+    // The radio ring's box (material2 and M3: 20; the check box's 18).
+    property real  radioIndicatorSize:   indicatorSize
+    property real  indicatorStroke:      1
+    property real  indicatorRadius:      controlRadius
+    property real  indicatorSpacing:     8       // between the indicator and the label
+    // A CheckBox's or RadioButton's indicator this far in from the leading
+    // edge (centred in a touch target; material2 pads 8), and the room at
+    // the far end.
+    property real  indicatorPadding:     (touchTarget - indicatorSize) * 0.5
+    property real  indicatorEndPadding:  0
+    property color indicatorColor:       controlStrongStroke
+    property color checkedIndicatorColor: accentFill
+    property color indicatorTickColor:   textOnAccent
+    property color disabledIndicatorColor: controlStrongStrokeDisabled
+
+    // ToggleSwitch: a 40 x 20 pill, a 12 dp thumb that grows to 14 under the
+    // pointer.
+    property real  switchWidth:          40
+    property real  switchHeight:         20
+    property real  switchPad:            0       // beside the indicator
+    property real  switchBareGap:        0       // a switch with no text keeps this much beside it
+    property real  switchMinHeight:      touchTarget
+    property real  switchThumbSize:      12
+    // The thumb while off (M3: 16, on it is switchThumbSize's 24).
+    property real  switchThumbOffSize:   switchThumbSize
+    property color switchTrackColor:     controlAltFill
+    property color switchTrackOnColor:   accentFill
+    property color switchThumbColor:     textSecondary
+    property color switchThumbOnColor:   textOnAccent
+    property color switchTrackOutline:   controlStrongStroke
+
+    // ---- Slider, Dial, SpinBox, ProgressBar, BusyIndicator -------------------
+
+    property real  trackThickness:       4
+    property real  handleSize:           20
+    property real  sliderLength:         touchTarget * 4
+    // How far in from either end a slider's handle travel begins (as
+    // Material's padding, 6).
+    property real  sliderPadding:        0
+    property color trackColor:           controlStrongFill
+    property color trackActiveColor:     accentFill
+    property color handleColor:          accentFill
+    property real  dialSize:             compact ? 64 : 72
+    property real  dialStroke:           4
+    property real  progressHeight:       3
+    // A ProgressBar's track behind its fill (material2: the accent at 0.25).
+    property color progressTrackColor:   trackColor
+    property real  busySize:             32
+    property real  busyPad:              0       // around the ring
+    property real  busyStroke:           4
+    // What ProgressBar.wavy, BusyIndicator.wavy and LoadingIndicator read:
+    // a wave is the Material You style's; here the bar and ring stay plain.
+    property bool  progressWavy:         false
+    property real  progressAmplitude:    3
+    property real  progressWavelength:   40
+    property bool  busyWavy:             false
+    property color loadingColor:          trackActiveColor
+    property color loadingContainedColor: trackActiveColor
+    property color loadingContainerColor: progressTrackColor
+
+    // Skeleton: loading stand-ins. `skeletonAnimation`
+    // is "pulse", "shimmer" or "none"; the periods are one breath and one sweep.
+    property color  skeletonColor:          dark ? "#ffffff12" : "#0000000f"
+    property color  skeletonHighlightColor: dark ? "#ffffff14" : "#ffffffb3"
+    property string skeletonAnimation:      "shimmer"
+    property real   skeletonRadius:         4
+    property real   skeletonLineHeight:     12
+    property real   skeletonLineSpacing:    8
+    property real   skeletonPulsePeriod:    1600
+    property real   skeletonShimmerPeriod:  1600
+
+    // NavigationBar / NavigationRail / NavigationSuite.
+    // navIndicatorStyle: "pill" behind the icon (Material 3), "line" (Fluent:
+    // under the item in a bar, at its start in a rail) or "none". Label
+    // visibility: "always", "selected" or "never".
+    property real   navBarHeight:              56
+    property color  navBarColor:               surfaceContainer
+    property color  navBarDivider:             outlineVariant
+    property real   navRailWidth:              48
+    property color  navRailColor:              surfaceContainer
+    property color  navRailDivider:            outlineVariant
+    property real   navItemIconSize:           20
+    property string navIndicatorStyle:         "line"
+    property real   navIndicatorWidth:         16
+    property real   navRailIndicatorWidth:     16
+    property real   navIndicatorHeight:        3
+    property real   navIndicatorRadius:        1.5
+    property color  navIndicatorColor:         accent
+    property color  navIconColor:              onSurface
+    property color  navIconSelectedColor:      onSurface
+    property color  navLabelColor:             onSurfaceVariant
+    property color  navLabelSelectedColor:     onSurface
+    property real   navLabelFontSize:          12
+    property real   navLabelSelectedFontSize:  12
+    property int    navLabelWeight:            400
+    property int    navLabelSelectedWeight:    600
+    property real   navLabelGap:               2
+    property string navBarLabelVisibility:     "always"
+    property string navRailLabelVisibility:    "never"
+    property real   navRailItemHeight:         40
+    property real   navRailSpacing:            4
+    property real   navRailTopPadding:         8
+    property color  navBadgeColor:             "#c42b1c"
+    property color  navBadgeTextColor:         "#ffffff"
+    property real   navBadgeSize:              16
+    property real   navBadgeDotSize:           6
+    property real   navBadgeFontSize:          11
+    property real   navSuiteBreakpoint:        600
+
+    // LargeTopAppBar: the bar collapses from appBarLargeHeight
+    // (or appBarMediumHeight) to appBarCollapsedHeight as its list scrolls. The
+    // colour and divider move to their scrolled values once content is under it;
+    // appBarTitleCentered puts the small title in the middle (iOS), and
+    // appBarLargeTitleFades fades the big title as it goes (Material) rather than
+    // letting it slide under the bar (iOS).
+    property real   appBarCollapsedHeight:     48
+    property real   appBarMediumHeight:        96
+    property real   appBarLargeHeight:         120
+    property color  appBarColor:               window
+    property color  appBarScrolledColor:       surfaceContainer
+    property color  appBarDivider:             "#00000000"
+    property color  appBarScrolledDivider:     outlineVariant
+    property color  appBarTitleColor:          onSurface
+    property real   appBarSmallTitleSize:      20
+    property int    appBarSmallTitleWeight:    600
+    property real   appBarMediumTitleSize:     24
+    property real   appBarLargeTitleSize:      28
+    property int    appBarLargeTitleWeight:    600
+    property bool   appBarTitleCentered:       false
+    property bool   appBarLargeTitleFades:     true
+    property real   appBarSideMargin:          16
+    property real   appBarLargeTitleBottom:    16
+
+    // Pull to refresh: pullMode 0 is Material's (a disc
+    // comes down over the content, which stays), 1 iOS's (the content is pulled
+    // down and a spinner shows in the gap). Sizes in dp; the threshold is how far
+    // a pull must go to refresh. The runtime reads these through the look
+    // registered at the top of this file.
+    property int    pullMode:                  1
+    property real   pullThreshold:             72
+    property real   pullMax:                   140
+    property real   pullSize:                  40
+    property real   pullStroke:                2.5
+    property real   pullSpinner:               24
+    property color  pullDiscColor:             "#00000000"
+    property color  pullArcColor:              accent
+
+    // BottomSheet: its card, how wide it may get and how
+    // far below the top it stops when fully up; the drag handle and the strip it
+    // sits in at the top of the sheet.
+    property color  sheetColor:                popupColor
+    property real   sheetRadius:               8
+    property real   sheetElevation:            8
+    property real   sheetMaxWidth:             640
+    property real   sheetTopInset:             48
+    property real   sheetHandleWidth:          40
+    property real   sheetHandleHeight:         4
+    property color  sheetHandleColor:          outlineVariant
+    property real   sheetHandleArea:           24
+    property real   sheetPadding:              16
+
+    // ---- Frame, GroupBox, Pane, Label ---------------------------------------
+    //
+    // A Pane or a Frame is a card: CardBackgroundFillColorDefault with its rim.
+
+    property color paneColor:            cardFill
+    property color frameOutline:         dark ? "#ffffff12" : "#00000014"
+    property real  frameOutlineWidth:    1
+    property real  framePadding:         16
+    // Between a GroupBox's title and its frame (material2: 6).
+    property real  groupBoxSpacing:      spacing * 0.5
+    property color labelColor:           textPrimary
+    property color titleColor:           textSecondary
+
+    // ---- icons ---------------------------------------------------------------
+
+    property real  iconSize:             16
+
+    // ---- Popup, Dialog, Drawer, Menu, ToolTip --------------------------------
+    //
+    // Flyouts and menus: the acrylic fallback, 8 dp corners, a rim and a soft
+    // shadow (PopupBackground). ContentDialog: 24 dp all round, Subtitle title.
+
+    property color popupColor:           flyoutFill
+    property real  popupRadius:          overlayRadius
+    property real  popupPadding:         16
+    property real  popupMargin:          12
+    property real  scrimOpacity:         0.3
+    property real  dialogPadding:        24
+    property real  dialogTopPadding:     24
+    property real  dialogHeaderPadding:  24     // the title's, on three sides
+    property real  dialogHeaderGap:      12     // between the title and what is under it
+    property real  dialogFooterPadding:  24     // the buttons', at either end
+    property real  dialogFooterHeight:   compact ? 80 : 88
+    property real  dialogRadius:         overlayRadius
+    property real  dialogTitleFontSize:  titleFontSize
+    property bool  dialogModal:          true
+    property color dialogButtonColor:    accentText
+    property real  menuWidth:            compact ? 180 : 220
+    property bool  menuFixedWidth:       false   // at least menuWidth, growing to the items
+    // Menu.cascade for every Menu that does not say: submenus open beside
+    // their row on a desktop, the menu staying up, and in place of their menu
+    // on a phone, as the default is. An app may set it once for every menu.
+    property bool  menuCascade:          platformMenuCascade()
+    property real  menuOverlap:          4       // Menu.overlap: dp over the menu it cascades from
+    // How long the pointer rests on a row before its submenu opens, or another
+    // row's closes, in ms: the system's (Windows' MenuShowDelay), else 400.
+    property int   menuShowDelay:        platformMenuShowDelay()
+    function platformMenuCascade() -> bool reads() native { return dil::platform::is_desktop(); }
+    function platformMenuShowDelay() -> int reads() native { return dil::menu_show_delay_ms(); }
+    property color menuColor:            flyoutFill
+    property real  menuRadius:           overlayRadius
+    property real  menuPadding:          4
+    // How close to the screen's edges a Menu may come (material2: 0).
+    property real  menuMargin:           popupMargin
+    property real  menuItemRadius:       0       // the corners of a row's highlight
+    property real  menuSidePadding:      menuPadding   // at the row ends, apart from the top and bottom
+    property real  menuFontSize:         fontSize
+    property real  menuItemPadding:      compact ? 11 : 14
+    property real  menuItemHeight:       compact ? 34 : 44
+    // A menu row's room above and below its label (material2's
+    // menuItemVerticalPadding, 12): the list row's here.
+    property real  menuItemVerticalPadding: delegateVerticalPadding
+    property bool  menuCheckLeading:     true
+    property color drawerColor:          flyoutFill
+    property real  drawerWidth:          320
+    property real  drawerPadding:        8
+    property real  drawerSpacing:        4
+    property real  drawerRadius:         0
+    // The strip along a Drawer's edge (and its open panel's inner edge) that
+    // takes a drag, in dp.
+    property real  drawerDragMargin:     20
+    property color toolTipColor:         flyoutFill
+    property color toolTipTextColor:     textPrimary
+    property real  toolTipRadius:        controlRadius
+    property real  toolTipPadding:       8
+    // How a Popup, Dialog, Menu and ComboBox list come and go (the enter
+    // and exit transitions), in ms, and the scale they open from: WinUI's fast fade (83 ms), in and out.
+    // 0 is at once. A ToolTip fades by toolTipFadeDuration.
+    property real  popupEnterDuration:   83
+    property real  popupExitDuration:    83
+    property real  popupEnterScale:      1
+    property real  toolTipFadeDuration:  83
+    property real  toolTipDelay:         500     // ms of hover before it shows
+    property real  toolTipTimeout:       5000    // ms it stays
+    // Between the tip and the item it is about (it opens above it), the room
+    // at its ends, and the least it is tall (material2: 24, 16, 32).
+    property real  toolTipGap:           4
+    property real  toolTipHorizontalPadding: toolTipPadding
+    property real  toolTipMinHeight:     0
+    // The tip's type (material2: 14 medium; M3: body small).
+    property real  toolTipFontSize:      smallFontSize
+    property int   toolTipFontWeight:    0
+
+    // ---- ToastManager ---------------------------------------------------------
+    // an inverse bubble with the overlays' corners.
+    property color toastColor:           inverseSurface
+    property color toastTextColor:       inverseOnSurface
+    property real  toastFontSize:        fontSize
+    property real  toastRadius:          overlayRadius
+    property real  toastMinHeight:       48
+    property real  toastPaddingX:        16
+    property real  toastPaddingY:        12
+    // How far above the bottom inset (navigation bar, keyboard) it floats.
+    property real  toastMargin:          24
+
+    // ---- ApplicationWindow, Page, ToolBar, TabBar, SwipeView, SplitView -----
+
+    property color pageColor:            windowFill
+    property color toolBarColor:         windowFill
+    property color toolBarTextColor:     textPrimary
+    property real  toolBarHeight:        compact ? 48 : 56
+    property real  toolBarPadding:       4
+    property color tabBarColor:          windowFill
+    property real  tabHeight:            compact ? 40 : 48
+    property color tabTextColor:         textSecondary
+    property color tabSelectedTextColor: textPrimary
+    property color tabIndicatorColor:    accentFill
+    property real  tabIndicatorHeight:   3
+    // Between a TabBar's tabs (material2: 1).
+    property real  tabSpacing:           0
+    // A TabButton's room at its ends (material2: 12).
+    property real  tabButtonPadding:     12
+    property real  pageIndicatorSize:    6
+    property real  pageIndicatorSpacing: 8
+    property color pageIndicatorColor:        controlStrongStrokeDisabled
+    property color pageIndicatorCurrentColor: controlStrongFill
+    // The dot under a finger, and the row's padding (material2: 6).
+    property color pageIndicatorPressedColor: Dil.alpha(pageIndicatorCurrentColor, 0.5)
+    property real  pageIndicatorPadding: pageIndicatorSpacing * 0.5
+    property real  splitHandleWidth:     compact ? 4 : 8
+    property color splitHandleColor:     dividerStroke
+    property color splitHandleHoverColor:   controlStrongStroke
+    property color splitHandlePressedColor: accentFill
+    // No grip on the handle (gripLength 0).
+    property color splitGripColor:            "#00000000"
+    property real  splitGripLength:           0
+    property real  splitGripThickness:        0
+    property real  splitGripPressedLength:    0
+    property real  splitGripPressedThickness: 0
+    property real  transitionDuration:   250     // ms a pushed page takes to slide in
+
+    // ---- scroll bars ---------------------------------------------------------
+    //
+    // The bar is the runtime's, not a control written in DIL; a screen that
+    // does not colour one gets these.
+
+    property color scrollBarColor:        controlStrongFill
+    property color scrollBarPressedColor: textSecondary
+    property color scrollBarTrackColor:   "#00000000"
+
+    // ---- defaults the style decides ("the style decides") --
+
+    // A TextField is WinUI's TextBox: the placeholder stays inside it.
+    property bool  textFieldFloatingLabel: false
+    property real  textFieldPaddingX:      compact ? 10 : 12
+    property real  textFieldPaddingY:      compact ? 5 : 8
+    property real  textFieldMinHeight:     compact ? 32 : 44
+    // A SpinBox is WinUI's NumberBox: the number in a text box, the - and +
+    // at its ends.
+    property bool  spinBoxOutlined:        true
+    // The box a SpinBox's number and its -/+ are written on.
+    property color spinBoxColor:           buttonColor
+    // The corners of an outlined SpinBox's -/+ squares' state layer (2).
+    property real  spinBoxIndicatorRadius: controlRadius
+    // A Tumbler's row (material2: 40, five rows in 200) and its type.
+    property real  tumblerRowHeight:       touchTarget
+    property real  tumblerFontSize:        largeFontSize
+
+    property bool  comboBoxFillsWidth: true
+    property bool  comboTriangle:      false   // a chevron, as WinUI draws it
+    // A highlighted list row: WinUI's selected ListViewItem, the subtle fill
+    // with the text as it was (and the accent pill: DelegateBackground).
+    property color delegateHighlight:     subtleFillSecondary
+    property color delegateHighlightText: textPrimary
+    // The open list: WinUI opens it over the box, a flyout of inset rounded
+    // rows.
+    property bool  comboPopupOverBox:  true
+    property real  comboPopupElevation: 16
+    property color comboPopupColor:    flyoutFill
+    property real  comboPopupRadius:   overlayRadius
+    property real  comboPopupPadding:  4
+    property real  comboRowInset:      4
+    property real  comboRowRadius:     controlRadius
+    property color comboRowHighlight:  subtleFillSecondary
+    // What is written on that fill: the current row's text.
+    property color comboRowHighlightText: onSecondaryContainer
+    property bool  comboRowsAccent:      false
+    // How the open list marks the current row: its fill stays on it (the
+    // pointer and the keys get the hover look), and / or a check at its start.
+    property bool  comboCurrentFill:   false
+    // Fluent's own: the grey pill on the open list's current row while the
+    // accent pill is on another (DelegateBackground).
+    property color comboCurrentPill:   dark ? "#8a8a8a" : "#bdbdbd"
+    property bool  comboCurrentCheck:  false
+    property real  comboBoxMinWidth:   0
+    // How many rows the open list shows before it scrolls; 0 shows every row
+    // the screen has room for.
+    property real  comboPopupMaxRows:  5
+
+    // ---- elevation -----------------------------------------------------------
+    //
+    // How far a surface is raised, in dp of shadow: Fluent's flyouts at 16 and
+    // dialogs at 64 (PopupBackground throws it; nothing else raises).
+
+    property real buttonElevation:     0
+    property real buttonDownElevation: 0
+    property real paneElevation:       0
+    property real toolBarElevation:    0
+    property real popupElevation:      16
+    property real dialogElevation:     64
+    property real menuElevation:       16
+    // None for the drawer: parked off the edge while closed, a shadow would
+    // still show along it.
+    property real drawerElevation:     0
+
+    // How much room a list row leaves above and below its label: WinUI's rows
+    // are 40 dp tall.
+    property real delegateVerticalPadding: compact ? 10 : 0
+    // ---- TimePicker ----------------------------------------------
+    //
+    // The dial, the hand and the mark at its end, the two boxes above it and
+    // the AM/PM toggles; the numbers' sizes.
+
+    property real  timePickerDialSize:           256
+    property color timePickerDialColor:          surfaceContainerHighest
+    property color timePickerHandColor:          primary
+    property color timePickerOnHandColor:        onPrimary
+    property color timePickerNumberColor:        onSurface
+    property color timePickerInnerNumberColor:   onSurfaceVariant
+    property color timePickerBoxColor:           surfaceContainerHighest
+    property color timePickerOnBoxColor:         onSurface
+    property color timePickerSelectedBoxColor:   primaryContainer
+    property color timePickerOnSelectedBoxColor: onPrimaryContainer
+    property color timePickerPeriodColor:        secondaryContainer
+    property color timePickerOnPeriodColor:      onSecondaryContainer
+    property real  timePickerBoxRadius:          12
+    property real  timePickerDisplayFontSize:    52
+    property real  timePickerNumberFontSize:     18
+
+    // DatePicker / DatePickerDialog (date_picker.dil): a day's square, the
+    // day's text, the large date over the dialog; `datePickerCircle` marks a
+    // day with a disc (else a rounded box `datePickerCellRadius` round).
+    property real  datePickerCellSize:          40
+    property real  datePickerFontSize:          14
+    property real  datePickerHeadlineFontSize:  24
+    property bool  datePickerCircle:            false
+    property real  datePickerCellRadius:        4
+    property color datePickerSelectedColor:     accent
+    property color datePickerOnSelectedColor:   onAccent
+    property color datePickerTodayColor:        accent
+    property color datePickerDayColor:          onSurface
+    property color datePickerOtherMonthColor:   Dil.alpha(onSurfaceVariant, 0.7)
+    property color datePickerDisabledColor:     Dil.alpha(onSurface, 0.38)
+    property color datePickerWeekdayColor:      onSurfaceVariant
+    property color datePickerHeaderColor:       onSurface
+    property color datePickerRangeColor:        Dil.alpha(accent, 0.16)
+    property color datePickerOnRangeColor:      onSurface
+    property color datePickerErrorColor:        error
+
+}

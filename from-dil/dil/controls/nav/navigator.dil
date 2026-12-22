@@ -1,0 +1,70 @@
+// Navigator -- serves the routes a .nav declares.
+//
+//     // app.nav
+//     routes Nav
+//     route settings()      -> SettingsScreen
+//     route book(id: int)   -> BookDetailPage   path "book/{id}"
+//
+//     AppShell : Item {
+//         StackView { id: stack; Page { id: home } SettingsScreen { id: settings } }
+//         Navigator { routes: Nav; stack: stack }
+//     }
+//
+//     Button { text: "Open"; onClicked: Nav.book(42) }
+//
+// What is written here is only the part every app shares: it hears every
+// StackView change and keeps the back stack true (dil/runtime/dil_navigator.h).
+// The rest -- one handler per route that writes the arguments into the page,
+// creates the page when nobody wrote one, and pushes it -- is generated into
+// the component that writes `Navigator { }` (dilc's nav_lower()), since only
+// there are the pages and the stacks named.
+//
+// It draws nothing and takes no room: its root is never shown, so no layout
+// counts it. Opt-in, as controls/inbound is: dilc looks in controls/nav only
+// when it is given --routes, and only an app with ROUTES compiles this file.
+
+native {
+#include "dil/runtime/dil_navigator.h"
+}
+
+Navigator : Item {
+    id: control
+    visible: false
+
+    // The stack a route goes on unless `function placeOf(route: Nav.Route) ->
+    // element` written inside says another. Read by dilc where it is written.
+    property element stack
+
+    // The back stack kept across a kill: Android's saved state (a task the
+    // system killed comes back, one the user swiped away does not), the
+    // settings file elsewhere. Read by dilc where it is written.
+    property bool persist: false
+
+    // Opening a held page that is already up: false pops back to it and
+    // rewrites its arguments; true pops it too, at once, and pushes it again
+    // with the slide, as a new page would come in. A route's `reload` or
+    // `keep` in the .nav overrides it. Read by dilc where it is written.
+    property bool reload: false
+
+    // Moved by the runtime whenever any StackView changes; the handler keeps
+    // the back stack true, inside the frame.
+    property int dil_heard: 0
+    onDil_heardChanged: { control.dil_changed() }
+
+    function dil_changed() native {
+        dil::navigator_changed(&self);
+    }
+
+    function dil_start() native {
+        dil::navigator_watch(&self, +[](void* p_) {
+            auto* s_ = static_cast<decltype(&self)>(p_);
+            s_->set_dil_heard(s_->dil_heard() + 1);
+        });
+    }
+
+    Component.onCompleted: { control.dil_start() }
+
+    Component.onDestruction: native {
+        dil::navigator_drop(&self);
+    }
+}

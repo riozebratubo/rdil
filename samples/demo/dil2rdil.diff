@@ -1,0 +1,961 @@
+--- converted/app.rs
++++ hand/app.rs
+@@ -1,370 +1,285 @@
+-//! The C++ namespace `app` of demo, converted by dil2rdil (D77): what it could not
+-//! translate is `rdil::todo_cxx!` with the C++ above it, and dil2rdil-report.md lists it.
+-
+-#![allow(dead_code, unused_imports, unused_parens, unused_assignments, non_snake_case, non_upper_case_globals, clippy::all)]
+-
+-/// C++: `app::State` (dil2rdil)
+-#[derive(Clone)]
++//! The demo's state and its address books (DIL's app_state.h and contacts.cpp), finished by
++//! hand from dil2rdil's conversion: DIL's `dil::Model` subclasses are the context's own row
++//! models here (D78), so each function takes the context.
++
++use crate::main_screen::{City, Contact};
++use rdil_ui::Cx;
++use rdil_ui::model::{AppModelSlot, AppRows, ModelId, app_model};
++use std::cell::{Cell, RefCell};
++
++#[derive(Clone, Default)]
+ pub struct State {
+     pub frames: i32,
+ }
+ 
+-#[allow(unreachable_code)]
+-impl Default for State {
+-    fn default() -> Self {
+-        State {
+-            frames: 0,
++thread_local! {
++    pub static STATE: RefCell<State> = RefCell::new(State::default());
++}
++
++// ---- the address book behind the models page ----
++
++thread_local! {
++    static BOOK: AppModelSlot<Contact> = const { Cell::new(None) };
++    /// numbers the contacts `add` makes
++    static MADE: Cell<i32> = const { Cell::new(0) };
++}
++
++fn person(name: &str, phone: &str, star: bool) -> Contact {
++    Contact { name: name.to_string(), phone: phone.to_string(), star }
++}
++
++fn seed() -> Vec<Contact> {
++    vec![
++        person("Ada Lovelace", "+44 20 7946 0101", true),
++        person("Alan Turing", "+44 20 7946 0102", false),
++        person("Grace Hopper", "+1 202 555 0103", false),
++        person("Edsger Dijkstra", "+31 20 555 0104", true),
++        person("Barbara Liskov", "+1 617 555 0105", false),
++    ]
++}
++
++/// Made, and seeded, on first use.
++fn book(cx: &mut Cx) -> AppRows<'_, Contact> {
++    let first = BOOK.with(|b| b.get().is_none());
++    let mut b = app_model(cx, &BOOK);
++    if first {
++        b.assign(seed());
++    }
++    b
++}
++
++pub fn contacts(cx: &mut Cx) -> Option<ModelId<Contact>> {
++    book(cx).id()
++}
++
++/// A new contact at the top.
++pub fn contacts_add(cx: &mut Cx) {
++    let made = MADE.with(|m| {
++        m.set(m.get() + 1);
++        m.get()
++    });
++    book(cx).insert(0, person(&format!("New contact {made}"), &format!("+1 555 01{:02}", made % 100), false));
++}
++
++/// The second contact goes.
++pub fn contacts_remove(cx: &mut Cx) {
++    let mut b = book(cx);
++    if b.count() < 2 {
++        return;
++    }
++    b.remove(1, 1);
++}
++
++/// The third contact's name changes.
++pub fn contacts_rename(cx: &mut Cx) {
++    let mut b = book(cx);
++    if b.count() < 3 {
++        return;
++    }
++    b.edit_row(2, Contact::F_name, |c| {
++        // (as the C++: a name holding " (renamed)" loses its last ten bytes)
++        c.name = if c.name.contains(" (renamed)") { c.name[..c.name.len() - 10].to_string() } else { format!("{} (renamed)", c.name) };
++    });
++}
++
++/// The last contact moves to the top.
++pub fn contacts_rotate(cx: &mut Cx) {
++    let mut b = book(cx);
++    if b.count() < 2 {
++        return;
++    }
++    let last = b.count() - 1;
++    b.move_rows(last, 0, 1);
++}
++
++/// A contact's star is toggled.
++pub fn contacts_star(cx: &mut Cx, row: i32) {
++    let mut b = book(cx);
++    if row < 0 || row >= b.count() {
++        return;
++    }
++    b.edit_row(row, Contact::F_star, |c| c.star = !c.star);
++}
++
++/// Back to the first five.
++pub fn contacts_reset(cx: &mut Cx) {
++    MADE.with(|m| m.set(0));
++    book(cx).assign(seed());
++}
++
++// ---- 2000 cities ----
++
++thread_local! {
++    static ATLAS: AppModelSlot<City> = const { Cell::new(None) };
++}
++
++pub fn cities(cx: &mut Cx) -> Option<ModelId<City>> {
++    let first = ATLAS.with(|a| a.get().is_none());
++    let mut a = app_model(cx, &ATLAS);
++    if first {
++        let n = 2000;
++        a.assign(
++            (0..n)
++                .map(|i| {
++                    let country = i * 26 / n;
++                    City { name: format!("City {:04}", i + 1), country: format!("Country {}", (b'A' + country as u8) as char), people: 1000 + (i * 7919) % 90000 }
++                })
++                .collect(),
++        );
++    }
++    a.id()
++}
++
++// ---- the scale page's 10,000 contacts ----
++
++thread_local! {
++    static CROWD: AppModelSlot<Contact> = const { Cell::new(None) };
++    static INSERTS: Cell<i32> = const { Cell::new(0) };
++    static REMOVES: Cell<i32> = const { Cell::new(0) };
++    static STEP: Cell<i32> = const { Cell::new(0) };
++}
++
++fn crowd_rows() -> Vec<Contact> {
++    const FIRST: [&str; 52] = [
++        "Ada", "Alan", "Beatrix", "Boris", "Clara", "Cyrus", "Dora", "Dmitri", "Edith", "Emil", "Flora", "Felix", "Greta", "Gustav", "Hilda", "Hugo", "Ines", "Igor", "Joan", "Jonas", "Kira", "Kurt", "Lena", "Lucas", "Mara", "Milo", "Nora", "Nils", "Olga", "Otto", "Paula", "Pavel", "Quinn",
++        "Quentin", "Rosa", "Rafael", "Sofia", "Stefan", "Tara", "Tomas", "Uma", "Ulrich", "Vera", "Victor", "Wanda", "Walter", "Xenia", "Xavier", "Yara", "Yusuf", "Zoe", "Zeno",
++    ];
++    const LAST: [&str; 26] = [
++        "Abbott", "Barros", "Castell", "Dunmore", "Eriksen", "Fontaine", "Garrido", "Holm", "Iversen", "Jansen", "Kowalski", "Lindqvist", "Moreau", "Novak", "Okafor", "Petrov", "Quiroga", "Rossi", "Sato", "Tanaka", "Ueda", "Vargas", "Weber", "Xu", "Yilmaz", "Zapata",
++    ];
++    let mut seed: u32 = 20260917;
++    let mut rnd = |n: u32| {
++        seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
++        ((seed >> 8) % n) as usize
++    };
++    let mut rows: Vec<Contact> = (0..10000)
++        .map(|_| {
++            // (the C++ draws these inside snprintf's arguments, whose order C++ leaves to the
++            // compiler: clang, which builds DIL for Android, goes left to right, MSVC often
++            // the other way. rdil takes them left to right, written out.)
++            let first = FIRST[rnd(FIRST.len() as u32)];
++            let initial = (b'A' + rnd(26) as u8) as char;
++            let last = LAST[rnd(LAST.len() as u32)];
++            let (a, b) = (rnd(1000), rnd(10000));
++            let star = rnd(9) == 0;
++            Contact { name: format!("{first} {initial}. {last}"), phone: format!("+1 555 {a:03} {b:04}"), star }
++        })
++        .collect();
++    rows.sort_by(|a, b| a.name.as_bytes().cmp(b.name.as_bytes()));
++    rows
++}
++
++fn crowd(cx: &mut Cx) -> AppRows<'_, Contact> {
++    let first = CROWD.with(|c| c.get().is_none());
++    let mut c = app_model(cx, &CROWD);
++    if first {
++        c.assign(crowd_rows());
++    }
++    c
++}
++
++pub fn scale_contacts(cx: &mut Cx) -> Option<ModelId<Contact>> {
++    crowd(cx).id()
++}
++
++pub fn scale_insert(cx: &mut Cx, row: i32) {
++    let mut c = crowd(cx);
++    if c.count() == 0 {
++        return;
++    }
++    let row = row.clamp(0, c.count() - 1);
++    let Some(mut n) = c.row(row).cloned() else { return };
++    n.name += " +"; // sorts right after the row it copies
++    n.star = !n.star;
++    c.insert(row + 1, n);
++    INSERTS.with(|i| i.set(i.get() + 1));
++}
++
++pub fn scale_remove(cx: &mut Cx, row: i32) {
++    let mut c = crowd(cx);
++    if c.count() <= 1 {
++        return;
++    }
++    let row = row.clamp(0, c.count() - 1);
++    c.remove(row, 1);
++    REMOVES.with(|r| r.set(r.get() + 1));
++}
++
++/// Insert, remove, insert three, remove three: the count stays near 10,000.
++pub fn scale_step(cx: &mut Cx, row: i32) {
++    let phase = STEP.with(|s| {
++        let p = s.get() % 4;
++        s.set(s.get() + 1);
++        p
++    });
++    let times = if phase < 2 { 1 } else { 3 };
++    for _ in 0..times {
++        if phase % 2 == 0 {
++            scale_insert(cx, row);
++        } else {
++            scale_remove(cx, row);
+         }
+     }
+ }
+ 
+-// C++: the global `app::state` (dil2rdil). Borrowed for one expression at a time:
+-// `crate::app::STATE.with_borrow_mut(|state| ..)`.
+-thread_local! {
+-    pub static STATE: std::cell::RefCell<crate::app::State> = std::cell::RefCell::new(crate::app::State::default());
+-}
+-
+-/// C++: `app::::Book` (dil2rdil)
+-pub struct Book {
+-    pub rows: Vec<crate::main_screen::Contact>,
+-    pub made: i32,
+-}
+-
+-#[allow(unreachable_code)]
+-impl Default for Book {
+-    fn default() -> Self {
+-        Book {
+-            rows: Default::default(),
+-            made: 0,
+-        }
+-    }
+-}
+-
+-impl Book {
+-    #[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-    pub fn count(&self) -> i32 {
+-        return (self.rows.len()) as i32;
+-    }
+-
+-// dil2rdil: `app::::Book::row` not translated (its signature).
+-}
+-
+-/// C++: `app::::person` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn person(mut name: &str, mut phone: &str, mut star: bool) -> crate::main_screen::Contact {
+-    let mut c = crate::main_screen::Contact::default();
+-    c.name = name.to_string();
+-    c.phone = phone.to_string();
+-    c.star = star;
+-    return c.clone();
+-}
+-
+-// dil2rdil: `app::::seed` not translated: its signature has a type with no Rust here.
+-// void seed(Book& b)
+-// {
+-//     b.rows = {
+-//         person("Ada Lovelace", "+44 20 7946 0101", true),
+-//         person("Alan Turing", "+44 20 7946 0102", false),
+-//         person("Grace Hopper", "+1 202 555 0103", false),
+-//         person("Edsger Dijkstra", "+31 20 555 0104", true),
+-//         person("Barbara Liskov", "+1 617 555 0105", false),
+-//     };
+-// }
+-
+-// dil2rdil: `app::::book` not translated: its signature has a type with no Rust here.
+-// Book& book()
+-// {
+-//     // Constructed on first use: a screen built during static initialisation
+-//     // must not find it half-made.
+-//     static Book b;
+-//     static bool seeded = false;
+-//     if (!seeded)
+-//     {
+-//         seeded = true;
+-//         seed(b);
+-//     }
+-//     return b;
+-// }
+-
+-/// C++: `app::contacts` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn contacts() -> Option<rdil_ui::model::ModelId<crate::main_screen::Contact>> {
+-    // C++:     return &book();
+-    rdil::todo_cxx!("contacts.cpp:72: a call to `app::::book`");
+-}
+-
+-/// C++: `app::contacts_add` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn contacts_add() {
+-    // C++:     Book& b = book();
+-    rdil::todo_cxx!("contacts.cpp:77: a call to `app::::book`");
+-    let mut name: String = String::new();
+-    let mut phone: String = String::new();
+-    // C++:     ++b.made;
+-    rdil::todo_cxx!("contacts.cpp:80: the variable `app::contacts_add::b`");
+-    // C++:     snprintf(name, sizeof(name), "New contact %d", b.made);
+-    rdil::todo_cxx!("contacts.cpp:81: the variable `app::contacts_add::b`");
+-    // C++:     snprintf(phone, sizeof(phone), "+1 555 01%02d", b.made % 100);
+-    rdil::todo_cxx!("contacts.cpp:82: the variable `app::contacts_add::b`");
+-    // C++:     b.rows.insert(b.rows.begin(), person(name, phone, false));
+-    rdil::todo_cxx!("contacts.cpp:83: the variable `app::contacts_add::b`");
+-    // C++:     b.inserted(0, 0);
+-    rdil::todo_cxx!("contacts.cpp:84: the variable `app::contacts_add::b`");
+-}
+-
+-/// C++: `app::contacts_remove` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn contacts_remove() {
+-    // C++:     Book& b = book();
+-    rdil::todo_cxx!("contacts.cpp:89: a call to `app::::book`");
+-    // C++:     if (b.rows.size() < 2)
+-    // C++:         return;
+-    rdil::todo_cxx!("contacts.cpp:90: the variable `app::contacts_remove::b`");
+-    // C++:     b.rows.erase(b.rows.begin() + 1);
+-    rdil::todo_cxx!("contacts.cpp:92: the variable `app::contacts_remove::b`");
+-    // C++:     b.removed(1, 1);
+-    rdil::todo_cxx!("contacts.cpp:93: the variable `app::contacts_remove::b`");
+-}
+-
+-/// C++: `app::contacts_rename` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn contacts_rename() {
+-    // C++:     Book& b = book();
+-    rdil::todo_cxx!("contacts.cpp:98: a call to `app::::book`");
+-    // C++:     if (b.rows.size() < 3)
+-    // C++:         return;
+-    rdil::todo_cxx!("contacts.cpp:99: the variable `app::contacts_rename::b`");
+-    // C++:     ui::Contact& c = b.rows[2];
+-    rdil::todo_cxx!("contacts.cpp:101: the variable `app::contacts_rename::b`");
+-    // C++:     c.name = (c.name.find(" (renamed)") == std::string::npos) ? c.name + " (renamed)"
+-    // C++:                                                                : c.name.substr(0, c.name.size() - 10);
+-    rdil::todo_cxx!("contacts.cpp:102: the variable `app::contacts_rename::c`");
+-    // C++:     b.changed(2, 2, ui::Contact::F_name);
+-    rdil::todo_cxx!("contacts.cpp:104: the variable `app::contacts_rename::b`");
+-}
+-
+-/// C++: `app::contacts_rotate` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn contacts_rotate() {
+-    // C++:     Book& b = book();
+-    rdil::todo_cxx!("contacts.cpp:109: a call to `app::::book`");
+-    // C++:     if (b.rows.size() < 2)
+-    // C++:         return;
+-    rdil::todo_cxx!("contacts.cpp:110: the variable `app::contacts_rotate::b`");
+-    // C++:     const int last = (int)b.rows.size() - 1;
+-    rdil::todo_cxx!("contacts.cpp:112: the variable `app::contacts_rotate::b`");
+-    // C++:     ui::Contact c  = b.rows.back();
+-    rdil::todo_cxx!("contacts.cpp:113: the variable `app::contacts_rotate::b`");
+-    // C++:     b.rows.pop_back();
+-    rdil::todo_cxx!("contacts.cpp:114: the variable `app::contacts_rotate::b`");
+-    // C++:     b.rows.insert(b.rows.begin(), c);
+-    rdil::todo_cxx!("contacts.cpp:115: the variable `app::contacts_rotate::b`");
+-    // C++:     b.moved(last, last, 0);
+-    rdil::todo_cxx!("contacts.cpp:116: the variable `app::contacts_rotate::b`");
+-}
+-
+-/// C++: `app::contacts_star` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn contacts_star(mut row: i32) {
+-    // C++:     Book& b = book();
+-    rdil::todo_cxx!("contacts.cpp:121: a call to `app::::book`");
+-    // C++:     if (row < 0 || row >= b.count())
+-    // C++:         return;
+-    rdil::todo_cxx!("contacts.cpp:122: the variable `app::contacts_star::b`");
+-    // C++:     b.rows[(size_t)row].star = !b.rows[(size_t)row].star;
+-    rdil::todo_cxx!("contacts.cpp:124: the variable `app::contacts_star::b`");
+-    // C++:     b.changed(row, row, ui::Contact::F_star);
+-    rdil::todo_cxx!("contacts.cpp:125: the variable `app::contacts_star::b`");
+-}
+-
+-/// C++: `app::contacts_reset` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn contacts_reset() {
+-    // C++:     Book& b = book();
+-    rdil::todo_cxx!("contacts.cpp:130: a call to `app::::book`");
+-    // C++:     b.made = 0;
+-    rdil::todo_cxx!("contacts.cpp:131: the variable `app::contacts_reset::b`");
+-    // C++:     seed(b);
+-    rdil::todo_cxx!("contacts.cpp:132: a call to `app::::seed`");
+-    // C++:     b.reset();
+-    rdil::todo_cxx!("contacts.cpp:133: the variable `app::contacts_reset::b`");
+-}
+-
+-/// C++: `app::::Atlas` (dil2rdil)
+-pub struct Atlas {
+-    pub rows: Vec<crate::main_screen::City>,
+-}
+-
+-#[allow(unreachable_code)]
+-impl Default for Atlas {
+-    fn default() -> Self {
+-        Atlas {
+-            rows: Default::default(),
+-        }
+-    }
+-}
+-
+-impl Atlas {
+-    #[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-    pub fn count(&self) -> i32 {
+-        return (self.rows.len()) as i32;
+-    }
+-
+-// dil2rdil: `app::::Atlas::row` not translated (its signature).
+-}
+-
+-/// C++: `app::cities` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn cities() -> Option<rdil_ui::model::ModelId<crate::main_screen::City>> {
+-    // C++:     static Atlas a;
+-    rdil::todo_cxx!("contacts.cpp:167: the static `a` of the C++ type `app::(anonymous namespace)::Atlas`");
+-    // C++:     return &a;
+-    rdil::todo_cxx!("contacts.cpp:168: the variable `app::cities::a`");
+-}
+-
+-/// C++: `app::::Crowd` (dil2rdil)
+-pub struct Crowd {
+-    pub rows: Vec<crate::main_screen::Contact>,
+-    pub inserts: i32,
+-    pub removes: i32,
+-    pub step: i32,
+-}
+-
+-#[allow(unreachable_code)]
+-impl Default for Crowd {
+-    fn default() -> Self {
+-        Crowd {
+-            rows: Default::default(),
+-            inserts: 0,
+-            removes: 0,
+-            step: 0,
+-        }
+-    }
+-}
+-
+-impl Crowd {
+-    #[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-    pub fn count(&self) -> i32 {
+-        return (self.rows.len()) as i32;
+-    }
+-
+-// dil2rdil: `app::::Crowd::row` not translated (its signature).
+-}
+-
+-// dil2rdil: `app::::crowd` not translated: its signature has a type with no Rust here.
+-// Crowd& crowd()
+-// {
+-//     static Crowd c;
+-//     return c;
+-// }
+-
+-/// C++: `app::scale_contacts` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn scale_contacts() -> Option<rdil_ui::model::ModelId<crate::main_screen::Contact>> {
+-    // C++:     return &crowd();
+-    rdil::todo_cxx!("contacts.cpp:229: a call to `app::::crowd`");
+-}
+-
+-/// C++: `app::scale_insert` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn scale_insert(mut row: i32) {
+-    // C++:     Crowd& c = crowd();
+-    rdil::todo_cxx!("contacts.cpp:234: a call to `app::::crowd`");
+-    // C++:     if (c.rows.empty())
+-    // C++:         return;
+-    rdil::todo_cxx!("contacts.cpp:235: the variable `app::scale_insert::c`");
+-    // C++:     row = row < 0 ? 0 : (row >= c.count() ? c.count() - 1 : row);
+-    rdil::todo_cxx!("contacts.cpp:237: the variable `app::scale_insert::c`");
+-    // C++:     ui::Contact n = c.rows[(size_t)row];
+-    rdil::todo_cxx!("contacts.cpp:238: the variable `app::scale_insert::c`");
+-    // C++:     n.name += " +";   // sorts right after the row it copies
+-    rdil::todo_cxx!("contacts.cpp:239: the variable `app::scale_insert::n`");
+-    // C++:     n.star = !n.star;
+-    rdil::todo_cxx!("contacts.cpp:240: the variable `app::scale_insert::n`");
+-    // C++:     c.rows.insert(c.rows.begin() + row + 1, n);
+-    rdil::todo_cxx!("contacts.cpp:241: the variable `app::scale_insert::c`");
+-    // C++:     c.inserted(row + 1, row + 1);
+-    rdil::todo_cxx!("contacts.cpp:242: the variable `app::scale_insert::c`");
+-    // C++:     ++c.inserts;
+-    rdil::todo_cxx!("contacts.cpp:243: the variable `app::scale_insert::c`");
+-}
+-
+-/// C++: `app::scale_remove` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn scale_remove(mut row: i32) {
+-    // C++:     Crowd& c = crowd();
+-    rdil::todo_cxx!("contacts.cpp:248: a call to `app::::crowd`");
+-    // C++:     if (c.rows.size() <= 1)
+-    // C++:         return;
+-    rdil::todo_cxx!("contacts.cpp:249: the variable `app::scale_remove::c`");
+-    // C++:     row = row < 0 ? 0 : (row >= c.count() ? c.count() - 1 : row);
+-    rdil::todo_cxx!("contacts.cpp:251: the variable `app::scale_remove::c`");
+-    // C++:     c.rows.erase(c.rows.begin() + row);
+-    rdil::todo_cxx!("contacts.cpp:252: the variable `app::scale_remove::c`");
+-    // C++:     c.removed(row, row);
+-    rdil::todo_cxx!("contacts.cpp:253: the variable `app::scale_remove::c`");
+-    // C++:     ++c.removes;
+-    rdil::todo_cxx!("contacts.cpp:254: the variable `app::scale_remove::c`");
+-}
+-
+-/// C++: `app::scale_step` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn scale_step(mut row: i32) {
+-    // C++:     const int phase = crowd().step++ % 4;
+-    rdil::todo_cxx!("contacts.cpp:260: a call to `app::::crowd`");
+-    // C++:     const int times = phase < 2 ? 1 : 3;
+-    rdil::todo_cxx!("contacts.cpp:261: the variable `app::scale_step::phase`");
+-    // C++:     for (int i = 0; i < times; ++i)
+-    // C++:     {
+-    // C++:         if (phase % 2 == 0)
+-    // C++:             scale_insert(row);
+-    // C++:         else
+-    // C++:             scale_remove(row);
+-    // C++:     }
+-    rdil::todo_cxx!("contacts.cpp:262: the variable `app::scale_step::times`");
+-}
+-
+-/// C++: `app::scale_counted` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn scale_counted(mut live: i32, mut pooled: i32, mut dying: i32, mut labels: i32, mut rows: i32, mut top_px: i32, mut stress: bool) {
+-    { let _ = live; };
+-    { let _ = pooled; };
+-    { let _ = dying; };
+-    { let _ = labels; };
+-    { let _ = rows; };
+-    { let _ = top_px; };
+-    { let _ = stress; };
+-}
+-
+-/// C++: `app::stage5_counted` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn stage5_counted(mut current: i32, mut offset100: i32, mut cards: i32, mut cells: i32, mut pooled: i32, mut top_row: i32, mut key: &str, mut up: bool, mut first: &str) {
+-    { let _ = current; };
+-    { let _ = offset100; };
+-    { let _ = cards; };
+-    { let _ = cells; };
+-    { let _ = pooled; };
+-    { let _ = top_row; };
+-    { let _ = key; };
+-    { let _ = up; };
+-    { let _ = first; };
+-}
+-
+-/// C++: `app::views_counted` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn views_counted(mut live: i32, mut pooled: i32, mut labels: i32, mut top_dp: i32, mut section: &str) {
+-    { let _ = live; };
+-    { let _ = pooled; };
+-    { let _ = labels; };
+-    { let _ = top_dp; };
+-    { let _ = section; };
+-}
+-
+-/// C++: `app::notes_counted` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn notes_counted(mut shown: i32, mut made: i32, mut dropped: i32, mut allocated: i32) {
+-    { let _ = shown; };
+-    { let _ = made; };
+-    { let _ = dropped; };
+-    { let _ = allocated; };
+-}
++// ---- what the device checks log (Android's log only, as DIL's) ----
++
++#[cfg(target_os = "android")]
++fn device_log(tag: &str, line: &str) {
++    rdil_core::log::info(tag, line);
++}
++
++#[cfg(not(target_os = "android"))]
++fn device_log(_tag: &str, _line: &str) {}
++
++/// DIL logs the native heap too (mallinfo); rdil has no such count to log.
++pub fn scale_counted(live: i32, pooled: i32, dying: i32, labels: i32, rows: i32, top_px: i32, stress: bool) {
++    let (inserts, removes) = (INSERTS.with(Cell::get), REMOVES.with(Cell::get));
++    device_log("dilscale", &format!("live {live} pooled {pooled} dying {dying} labels {labels} rows {rows} top {top_px} stress {} inserts {inserts} removes {removes}", stress as i32));
++}
++
++#[allow(clippy::too_many_arguments)]
++pub fn stage5_counted(current: i32, offset100: i32, cards: i32, cells: i32, pooled: i32, top_row: i32, key: &str, up: bool, first: &str) {
++    device_log("dilstage5", &format!("current {current} offset {offset100} cards {cards} cells {cells} pooled {pooled} top {top_row} key {key} up {} first {first}", up as i32));
++}
++
++pub fn views_counted(live: i32, pooled: i32, labels: i32, top_dp: i32, section: &str) {
++    device_log("dilviews", &format!("live {live} pooled {pooled} labels {labels} top {top_dp} section {section}"));
++}
++
++pub fn notes_counted(shown: i32, made: i64, dropped: i64, allocated: i64) {
++    device_log("dilnotes", &format!("shown {shown} live {} made {made} dropped {dropped} allocated {allocated}", made - dropped));
++}
++
++// ---- what the device checks read of a list (DIL's ListView accessors) ----
++
++pub struct ListCounts {
++    pub live: i32,
++    pub pooled: i32,
++    pub dying: i32,
++    pub sections: i32,
++    pub rows: i32,
++    pub content_y: f32,
++}
++
++pub fn list_counts(cx: &mut Cx, id: rdil_ui::ItemId) -> ListCounts {
++    let tree = &cx.tree;
++    let content_y = tree.flickable(id).map_or(0.0, |f| f.content_y());
++    match tree.list_view(id) {
++        Some(v) => ListCounts { live: v.live_count(), pooled: v.pooled_count(), dying: v.dying_count(), sections: v.section_count(), rows: v.count(), content_y },
++        None => ListCounts { live: 0, pooled: 0, dying: 0, sections: 0, rows: 0, content_y },
++    }
++}
++
++/// The row at (`x`, the view's top + `y_in_view`), in the content's px (DIL's
++/// `index_at(x, content_y() + y)`).
++pub fn list_index_at(cx: &mut Cx, id: rdil_ui::ItemId, x: f32, y_in_view: f32) -> i32 {
++    let top = cx.tree.flickable(id).map_or(0.0, |f| f.content_y());
++    cx.tree.list_index_at(id, x, top + y_in_view)
++}
++
++/// The row in the middle of the view: where the scale page inserts and removes.
++pub fn middle_row(cx: &mut Cx, id: rdil_ui::ItemId) -> i32 {
++    let h = cx.tree.flickable(id).map_or(0.0, |f| f.viewport().h);
++    list_index_at(cx, id, 1.0, h * 0.5)
++}
+--- converted/cxx.rs
++++ hand/cxx.rs
+@@ -1,59 +1,31 @@
+-//! The C++ namespace `cxx` of demo, converted by dil2rdil (D77): what it could not
+-//! translate is `rdil::todo_cxx!` with the C++ above it, and dil2rdil-report.md lists it.
++//! The demo's image provider (DIL's demo.cpp, its anonymous namespace), finished by hand.
++//!
++//! `source: "image://swatch/6fbf5f"` asks the app for a picture rather than naming a file.
++//! What comes back here is a flat colour with a lighter band across it, which is enough to
++//! show that the pixels came from code; a real one would be a chart, a QR code, or a
++//! thumbnail out of a database.
+ 
+-#![allow(dead_code, unused_imports, unused_parens, unused_assignments, non_snake_case, non_upper_case_globals, clippy::all)]
+-
+-/// C++: `swatch_provider` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn swatch_provider(mut id: &str, rgba: &mut Vec<u8>, width: &mut i32, height: &mut i32) -> bool {
+-    // C++:     auto hex = [](char c) -> int {
+-    // C++:         if (c >= '0' && c <= '9') return c - '0';
+-    // C++:         if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+-    // C++:         if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+-    // C++:         return -1;
+-    // C++:     };
+-    rdil::todo_cxx!("demo.cpp:29: a lambda where no callback is wanted");
+-    // C++:     uint8_t rgb[3] = { 128, 128, 128 };
+-    rdil::todo_cxx!("demo.cpp:36: a braced list");
+-    // C++:     if (id && strlen(id) >= 6)
+-    // C++:         for (int i = 0; i < 3; ++i)
+-    // C++:         {
+-    // C++:             const int a = hex(id[i * 2]), b = hex(id[i * 2 + 1]);
+-    // C++:             if (a < 0 || b < 0)
+-    // C++:                 return false;
+-    // C++:             rgb[i] = (uint8_t)(a * 16 + b);
+-    // C++:         }
+-    rdil::todo_cxx!("demo.cpp:37: &str where bool is wanted");
+-    *width = 32;
+-    *height = 32;
+-    // C++:     rgba.assign((size_t)width * height * 4, 255);
+-    rdil::todo_cxx!("demo.cpp:48: std::vector::assign");
+-    {
+-        let mut y: i32 = 0;
+-        while y < (*height) {
+-            {
+-                let mut x: i32 = 0;
+-                while x < (*width) {
+-                    // C++:             uint8_t* p = &rgba[((size_t)y * width + x) * 4];
+-                    rdil::todo_cxx!("demo.cpp:52: &mut i32 where usize is wanted");
+-                    let mut lift: i32 = if ((y > 10) && (y < 16)) { 60 } else { 0 };
+-                    {
+-                        let mut k: i32 = 0;
+-                        while k < 3 {
+-                            // C++:                 const int v = rgb[k] + lift;
+-                            rdil::todo_cxx!("demo.cpp:56: the variable `::swatch_provider::rgb`");
+-                            // C++:                 p[k] = (uint8_t)(v > 255 ? 255 : v);
+-                            rdil::todo_cxx!("demo.cpp:57: the variable `::swatch_provider::p`");
+-                            k += 1;
+-                        }
+-                    }
+-                    // C++:             p[3] = 255;
+-                    rdil::todo_cxx!("demo.cpp:59: the variable `::swatch_provider::p`");
+-                    x += 1;
+-                }
+-            }
+-            y += 1;
++pub fn swatch_provider(id: &str) -> Option<(Vec<u8>, i32, i32)> {
++    let hex = |c: u8| (c as char).to_digit(16).map(|v| v as i32);
++    let mut rgb = [128u8; 3];
++    let b = id.as_bytes();
++    if b.len() >= 6 {
++        for (i, v) in rgb.iter_mut().enumerate() {
++            let (Some(a), Some(c)) = (hex(b[i * 2]), hex(b[i * 2 + 1])) else { return None };
++            *v = (a * 16 + c) as u8;
+         }
+     }
+-    return true;
++    let (width, height) = (32, 32);
++    let mut rgba = vec![255u8; (width * height * 4) as usize];
++    for y in 0..height {
++        for x in 0..width {
++            let p = &mut rgba[((y * width + x) * 4) as usize..][..4];
++            let lift = if y > 10 && y < 16 { 60 } else { 0 };
++            for k in 0..3 {
++                p[k] = (rgb[k] as i32 + lift).min(255) as u8;
++            }
++            p[3] = 255;
++        }
++    }
++    Some((rgba, width, height))
+ }
+--- converted/demo.rs
++++ hand/demo.rs
+@@ -1,11 +1,5 @@
+-//! The C++ namespace `demo` of demo, converted by dil2rdil (D77): what it could not
+-//! translate is `rdil::todo_cxx!` with the C++ above it, and dil2rdil-report.md lists it.
++//! What demo.h promises main.rs (DIL's demo.cpp, namespace `demo`).
+ 
+-#![allow(dead_code, unused_imports, unused_parens, unused_assignments, non_snake_case, non_upper_case_globals, clippy::all)]
+-
+-/// C++: `demo::install_image_providers` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+ pub fn install_image_providers() {
+-    // C++:     dil::add_image_provider("swatch", &swatch_provider);
+-    rdil::todo_cxx!("demo.cpp:70: `::swatch_provider` used as a value");
++    rdil_ui::pictures::add_image_provider("swatch", crate::cxx::swatch_provider);
+ }
+--- converted/dil2rdil-report.md
++++ hand/dil2rdil-report.md
+@@ -1,6 +1,6 @@
+ # dil2rdil report: ../dil/samples/demo
+ 
+-Converted to `build\dil2rdil\demo`.
++Converted to `build/dil2rdil/demo`.
+ 
+ | | count |
+ |---|---|
+--- converted/main_screen.dil
++++ hand/main_screen.dil
+@@ -92,13 +92,6 @@
+ import "controls_gallery.dil"
+ import "platform_page.dil"
+ 
+-native {
+-// (dil2rdil: this block's C++ was)
+-// C++: #include "app_state.h"
+-// C++: #include "contacts.h"
+-
+-}
+-
+ // Types, declared at file scope and shared by every component in the file.
+ enum Mood { Calm, Busy = 4 }
+ 
+@@ -248,22 +241,22 @@
+ 
+     // What the models page asks of the app, which owns the address book.
+     function contactsAdd() native {
+-        crate::app::contacts_add();
++        crate::app::contacts_add(self.cx());
+     }
+     function contactsRemove() native {
+-        crate::app::contacts_remove();
++        crate::app::contacts_remove(self.cx());
+     }
+     function contactsRename() native {
+-        crate::app::contacts_rename();
++        crate::app::contacts_rename(self.cx());
+     }
+     function contactsRotate() native {
+-        crate::app::contacts_rotate();
++        crate::app::contacts_rotate(self.cx());
+     }
+     function contactsReset() native {
+-        crate::app::contacts_reset();
++        crate::app::contacts_reset(self.cx());
+     }
+     function contactsStar(row: int) native {
+-        crate::app::contacts_star(row);
++        crate::app::contacts_star(self.cx(), row);
+     }
+ 
+     // A note on the board, whose close button destroys it.
+@@ -401,11 +394,11 @@
+     property bool   leadShown: true
+     // The app's address book, handed over by C++, and what the
+     // models page repeats besides.
+-    property model<Contact> contacts bind "(crate::app::contacts())"
+-    property model<City>    cities bind "(crate::app::cities())"
++    property model<Contact> contacts bind "(crate::app::contacts(cx))"
++    property model<City>    cities bind "(crate::app::cities(cx))"
+ 
+     // 10,000 contacts, and whether the page keeps changing them.
+-    property model<Contact> crowd bind "(crate::app::scale_contacts())"
++    property model<Contact> crowd bind "(crate::app::scale_contacts(cx))"
+     property bool           stress: false
+ 
+     // The table's order, which its header's titles set.
+@@ -425,11 +418,9 @@
+     property int            notesMade: 0
+     property int            notesShown: noteBoard.count
+     onNotesShownChanged: native {
+-        // C++:         const dil::Pool<NoteCard>& pool = dil::pool_of<NoteCard>();
+-        rdil::todo_cxx!("main_screen.dil:415: dil::pool_of (no rdil twin found)");
+-        // C++:         app::notes_counted(self.notesShown(), (long)pool.made(), (long)pool.dropped(),
+-        // C++:                            (long)pool.allocated());
+-        rdil::todo_cxx!("main_screen.dil:416: the variable `ui::MainScreen::h3_::pool`");
++        // (rdil keeps a repeated block's copies in the tree's arenas: there is no per-type
++        // pool to count, so the log has the count shown only)
++        crate::app::notes_counted(self.notes_shown(), 0, 0, 0);
+     }
+ 
+     property bool faded:     false
+@@ -506,8 +497,8 @@
+                 // A native handler: `self`, `c` and every element by its id.
+                 onClicked: native {
+                     self.set_taps(0);
+-                    // C++:                     list.set_offset(0.0f);
+-                    rdil::todo_cxx!("main_screen.dil:494: the variable `ui::MainScreen::h8_::list`");
++                    let id = self.list_item();
++                    self.cx().tree.set_scroll_offset(id, 0.0);
+                 }
+             }
+             Text {
+@@ -947,8 +938,8 @@
+                     let mut s = self.stats().clone();
+                     s.moods.push(self.mood());
+                     self.set_stats(s.clone());
+-                    // C++:                     self.set_mood(self.mood() == Mood::Calm ? Mood::Busy : Mood::Calm);
+-                    rdil::todo_cxx!("main_screen.dil:934: the enumerator ui::Mood::Calm");
++                    let next = if self.mood() == crate::main_screen::Mood::Calm { crate::main_screen::Mood::Busy } else { crate::main_screen::Mood::Calm };
++                    self.set_mood(next);
+                 }
+             }
+ 
+@@ -3862,12 +3853,11 @@
+                 repeat: true
+                 running: root.page == 9
+                 onTriggered: native {
+-                    // C++:                     const std::string held = cityList.section_of(cityList.index_at(0.0f, cityList.content_y()));
+-                    rdil::todo_cxx!("main_screen.dil:3848: the variable `ui::MainScreen::h109_::cityList`");
+-                    // C++:                     app::views_counted(cityList.live_count(), cityList.pooled_count(),
+-                    // C++:                                        cityList.section_count(), (int)(cityList.content_y() / 2.75f),
+-                    // C++:                                        held.c_str());
+-                    rdil::todo_cxx!("main_screen.dil:3849: the variable `ui::MainScreen::h109_::cityList`");
++                    let id = self.city_list_item();
++                    let top = crate::app::list_index_at(self.cx(), id, 0.0, 0.0);
++let held = self.with_dispatch(|cx, d| rdil_ui::listview::section_of(cx, d, id, top));
++                    let v = crate::app::list_counts(self.cx(), id);
++                    crate::app::views_counted(v.live, v.pooled, v.sections, (v.content_y / 2.75) as i32, &held);
+                 }
+             }
+         }
+@@ -3986,21 +3976,15 @@
+                 repeat: true
+                 running: root.page == 10
+                 onTriggered: native {
+-                    let mut col: i32 = -1;
+-                    let mut row: i32 = -1;
+-                    // C++:                     cityTable.cell_at_position(1.0f, 1.0f, col, row);
+-                    rdil::todo_cxx!("main_screen.dil:3971: the variable `ui::MainScreen::h112_::cityTable`");
+-                    // C++:                     dil::Item* first = cityTable.item_at_cell(0, row < 0 ? 0 : row);
+-                    rdil::todo_cxx!("main_screen.dil:3972: the variable `ui::MainScreen::h112_::cityTable`");
+-                    let mut name: String = String::new();
+-                    // C++:                     if (first && first->child_list() && !first->child_list()->empty())
+-                    // C++:                         name = static_cast<dil::Text*>(first->child_list()->front())->text;
+-                    rdil::todo_cxx!("main_screen.dil:3975: the variable `ui::MainScreen::h112_::first`");
+-                    // C++:                     app::stage5_counted(carousel.current_index(), (int)(carousel.offset() * 100.0f),
+-                    // C++:                                         carousel.live_count(), cityTable.live_count(),
+-                    // C++:                                         cityTable.pooled_count(), row, self.sortKey().c_str(),
+-                    // C++:                                         self.sortUp(), name.c_str());
+-                    rdil::todo_cxx!("main_screen.dil:3977: the variable `ui::MainScreen::h112_::carousel`");
++                    let (table, path) = (self.city_table_item(), self.carousel_item());
++                    let tree = &self.cx().tree;
++                    let row = tree.table_cell_at_position(table, 1.0, 1.0).map_or(-1, |(_, r)| r);
++                    let first = tree.table_view(table).and_then(|t| t.item_at_cell(0, row.max(0)));
++                    let name = first.and_then(|f| tree.child_at(f, 0)).and_then(|t| tree.text(t)).map_or(String::new(), |t| t.text.clone());
++                    let (current, offset, cards) = tree.path_view(path).map_or((0, 0.0, 0), |p| (p.current_index(), p.offset(), p.live_count()));
++                    let (cells, pooled) = tree.table_view(table).map_or((0, 0), |t| (t.live_count(), t.pooled_count()));
++                    let (key, up) = (self.sort_key().to_string(), self.sort_up());
++                    crate::app::stage5_counted(current, (offset * 100.0) as i32, cards, cells, pooled, row, &key, up, &name);
+                 }
+             }
+         }
+@@ -4019,16 +4003,18 @@
+                     width: 84
+                     text: "insert"
+                     onClicked: native {
+-                        // C++:                         app::scale_insert(scaleList.index_at(1.0f, scaleList.content_y() + scaleList.viewport().h * 0.5f));
+-                        rdil::todo_cxx!("main_screen.dil:3999: the variable `ui::MainScreen::h113_::scaleList`");
++                        let id = self.scale_list_item();
++                        let row = crate::app::middle_row(self.cx(), id);
++                        crate::app::scale_insert(self.cx(), row);
+                     }
+                 }
+                 Button {
+                     width: 84
+                     text: "remove"
+                     onClicked: native {
+-                        // C++:                         app::scale_remove(scaleList.index_at(1.0f, scaleList.content_y() + scaleList.viewport().h * 0.5f));
+-                        rdil::todo_cxx!("main_screen.dil:4006: the variable `ui::MainScreen::h114_::scaleList`");
++                        let id = self.scale_list_item();
++                        let row = crate::app::middle_row(self.cx(), id);
++                        crate::app::scale_remove(self.cx(), row);
+                     }
+                 }
+                 Button {
+@@ -4109,8 +4095,9 @@
+                 repeat: true
+                 running: root.page == 11 && root.stress
+                 onTriggered: native {
+-                    // C++:                     app::scale_step(scaleList.index_at(1.0f, scaleList.content_y() + scaleList.viewport().h * 0.5f));
+-                    rdil::todo_cxx!("main_screen.dil:4087: the variable `ui::MainScreen::h116_::scaleList`");
++                    let id = self.scale_list_item();
++                    let row = crate::app::middle_row(self.cx(), id);
++                    crate::app::scale_step(self.cx(), row);
+                 }
+             }
+ 
+@@ -4120,10 +4107,10 @@
+                 repeat: true
+                 running: root.page == 11
+                 onTriggered: native {
+-                    // C++:                     app::scale_counted(scaleList.live_count(), scaleList.pooled_count(), scaleList.dying_count(),
+-                    // C++:                                        scaleList.section_count(), scaleList.rows, (int)scaleList.content_y(),
+-                    // C++:                                        self.stress());
+-                    rdil::todo_cxx!("main_screen.dil:4097: the variable `ui::MainScreen::h117_::scaleList`");
++                    let id = self.scale_list_item();
++                    let v = crate::app::list_counts(self.cx(), id);
++                    let stress = self.stress();
++                    crate::app::scale_counted(v.live, v.pooled, v.dying, v.sections, v.rows, v.content_y as i32, stress);
+                 }
+             }
+         }

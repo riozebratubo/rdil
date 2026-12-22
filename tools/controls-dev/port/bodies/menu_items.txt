@@ -1,0 +1,95 @@
+@@ common/menu_item.dil :: function dil_locked() -> bool native {
+        let me = self.dil_root_item();
+        return rdil_ui::checkgroup::check_locked(self.cx(), me);
+@@ common/menu_item.dil :: function dil_clicked() native {
+        let me = self.dil_root_item();
+        self.with_dispatch(|cx, d| rdil_ui::checkgroup::check_clicked(cx, d, me));
+@@ common/menu_item.dil :: function dil_joinGroup() native {
+        let (me, set) = (self.dil_root_item(), self.fire_dil_set_checked_());
+        let (checked, exclusive, group) = (self.checked(), self.auto_exclusive(), self.group());
+        self.with_dispatch(|cx, d| rdil_ui::checkgroup::check_sync(cx, d, me, set, checked, exclusive, group));
+@@ common/menu_item.dil :: function dil_dismiss() native {
+        let me = self.dil_root_item();
+        self.with_dispatch(|cx, d| rdil_ui::popup::close_chain(cx, d, me));
+@@ common/menu_item.dil :: function dil_joinMenu() native {
+        // (D59: DIL's hands the registry three lambdas)
+        let me = self.dil_root_item();
+        let (lit, click, submenu) = (self.fire_dil_set_highlighted_(), self.fire_click(), self.fire_dil_has_submenu_());
+        rdil_ui::nav::menu_item_join(self.cx(), me, me, lit, click, submenu);
+@@ common/menu_item.dil :: function dil_hover() native {
+        let me = self.dil_root_item();
+        self.with_dispatch(|cx, d| rdil_ui::nav::menu_item_hovered(cx, d, me));
+@@ common/menu_item.dil :: function dil_joinBar() native {
+        // (D59: DIL's fills menubar::Hooks with lambdas)
+        let me = self.dil_root_item();
+        let hooks = rdil_ui::menubar::Hooks {
+            text: Some(self.fire_dil_bar_text_()),
+            checkable: Some(self.fire_dil_bar_checkable_()),
+            checked: Some(self.fire_dil_bar_checked_()),
+            submenu: Some(self.fire_dil_has_submenu_()),
+            trigger: Some(self.fire_dil_bar_trigger_()),
+            ..Default::default()
+        };
+        rdil_ui::menubar::join(self.cx(), rdil_ui::menubar::Kind::Item, me, hooks, None);
+@@ common/menu_item.dil :: Component.onDestruction: native {
+        let me = self.dil_root_item();
+        self.with_dispatch(|cx, d| {
+            rdil_ui::checkgroup::check_leave(cx, d, me);
+            rdil_ui::nav::menu_item_leave(cx, d, me);
+        });
+        rdil_ui::menubar::leave(self.cx(), me);
+@@ common/menu_separator.dil :: function dil_joinBar() native {
+        let me = self.dil_root_item();
+        rdil_ui::menubar::join(self.cx(), rdil_ui::menubar::Kind::Separator, me, Default::default(), None);
+@@ common/menu_separator.dil :: Component.onDestruction: native {
+        let me = self.dil_root_item();
+        rdil_ui::menubar::leave(self.cx(), me);
+@@ common/menu_bar.dil :: function dil_native() -> bool reads() native {
+        return rdil_ui::menubar::native(self.cx());
+@@ common/menu_bar.dil :: function dil_joinBar() native {
+        let me = self.dil_root_item();
+        rdil_ui::menubar::join(self.cx(), rdil_ui::menubar::Kind::Bar, me, Default::default(), None);
+@@ common/menu_bar.dil :: Component.onDestruction: native {
+        let me = self.dil_root_item();
+        rdil_ui::menubar::leave(self.cx(), me);
+@@ common/menu_bar.dil :: function dil_listen() native {
+        rdil_ui::menubar::listen_for_alt(self.cx());
+@@ common/menu_bar.dil :: function dil_toggleKeys() native {
+        let mut top = self.dil_root_item();
+        while let Some(p) = self.cx().tree.get(top).and_then(|n| n.parent) {
+            top = p;
+        }
+        self.with_dispatch(|cx, d| rdil_ui::menubar::toggle_keys(cx, d, top));
+@@ common/menu_bar_item.dil :: function dil_joinBar() native {
+        // (D59: DIL's fills menubar::Hooks with lambdas)
+        let me = self.dil_root_item();
+        let hooks = rdil_ui::menubar::Hooks {
+            text: Some(self.fire_dil_bar_text_()),
+            focus: Some(self.fire_dil_bar_focus_()),
+            has_focus: Some(self.fire_dil_bar_has_focus_()),
+            ..Default::default()
+        };
+        rdil_ui::menubar::join(self.cx(), rdil_ui::menubar::Kind::BarItem, me, hooks, None);
+@@ common/menu_bar_item.dil :: override function dil_clicked() native {
+        let (me, first) = (self.dil_root_item(), self.visual_focus());
+        self.with_dispatch(|cx, d| {
+            rdil_ui::checkgroup::check_clicked(cx, d, me);
+            rdil_ui::menubar::open_item(cx, d, me, first);
+        });
+@@ common/menu_bar_item.dil :: function dil_openMenu(firstRow: bool) native {
+        let me = self.dil_root_item();
+        self.with_dispatch(|cx, d| rdil_ui::menubar::open_item(cx, d, me, firstRow));
+@@ common/menu_bar_item.dil :: function dil_hovered() native {
+        let me = self.dil_root_item();
+        self.with_dispatch(|cx, d| rdil_ui::menubar::hovered(cx, d, me));
+@@ common/menu_bar_item.dil :: function dil_step(dir: int) native {
+        let me = self.dil_root_item();
+        self.with_dispatch(|cx, d| rdil_ui::menubar::step_focus(cx, d, me, dir));
+@@ common/menu_bar_item.dil :: function dil_keysOn() -> bool native {
+        return rdil_ui::menubar::keys_on(self.cx());
+@@ common/menu_bar_item.dil :: function dil_leaveKeys() native {
+        rdil_ui::menubar::leave_keys(self.cx());
+@@ common/menu_bar_item.dil :: override function dil_leave() native {
+        let me = self.dil_root_item();
+        self.with_dispatch(|cx, d| rdil_ui::checkgroup::check_leave(cx, d, me));
+        rdil_ui::menubar::leave(self.cx(), me);

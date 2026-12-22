@@ -1,0 +1,7 @@
+// A base for usesbase.dil. Its findings are its own, said when THIS file is
+// linted -- never again, at these line numbers, in a file that derives from
+// it (dilc review pass 2, 2026-10-18).
+
+BaseW : Item {
+    MouseArea { onReleased: {} }   // expect empty-handler
+}

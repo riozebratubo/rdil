@@ -1,0 +1,152 @@
+// PullToRefresh -- pull a list down from its top to refresh it: a spinner
+// comes down (Material) or shows in the gap the list is pulled open by (iOS,
+// Fluent), and holding past the threshold and letting go says `refresh()`.
+//
+//     PullToRefresh {
+//         anchors.fill: parent
+//         refreshing: vm.loading
+//         onRefresh: { vm.reload() }
+//         ListView { model: vm.rows; ... }
+//     }
+//
+// It finds the Flickable inside it -- a ListView, a GridView, a ScrollView,
+// a Flickable, however deep, also one that comes later (an `if`, a Loader)
+// -- and turns its pull on. The same pull can be
+// written on the view itself, without this around it:
+//
+//     ListView {
+//         pullToRefresh: true
+//         refreshing: vm.loading
+//         onRefresh: { vm.reload() }
+//     }
+//
+// Either way the style draws the indicator (Theme.pull*). Give this one an
+// `indicator:` to draw your own: it is put at the top in the middle, and
+// moved down with the pull; read `progress` (0 at rest, 1 at the threshold)
+// and `refreshing` to draw it.
+//
+// `refreshing` is the app's: true while the refresh runs, which holds the
+// indicator out; false puts it away. A pull let go past the threshold while
+// it is already refreshing asks nothing more.
+
+native {
+#include "dil/runtime/dil_flick.h"
+}
+
+PullToRefresh : Item {
+    id: control
+
+    default property alias content: holder.children
+
+    property bool refreshing: false
+
+    // How far the pull has gone, in dp, and as a share of the threshold.
+    readonly property real pullDistance: control.dil_target.pullDistance
+    readonly property real progress: Theme.pullThreshold > 0 ? control.pullDistance / Theme.pullThreshold : 0
+
+    callback refresh()
+
+    slot indicator: indicatorHolder
+
+    width: fill
+    height: fill
+
+    // The view inside, once found.
+    property element dil_target
+
+    Item {
+        id: holder
+        anchors.fill: parent
+    }
+
+    // A custom indicator, at the top in the middle: coming down with the pull
+    // (Material) or in the middle of the gap (iOS).
+    StackLayout {
+        id: indicatorHolder
+        width: content
+        height: content
+        clip: false
+        x: (control.width - width) * 0.5
+        y: Theme.pullMode == 1 ? (control.pullDistance - height) * 0.5
+                               : control.pullDistance - height
+        visible: control.pullDistance > 0.5 || control.refreshing
+    }
+
+    readonly property int dil_count: control.dil_target.refreshCount
+    property int dil_seen: 0
+    onDil_countChanged: {
+        if control.dil_count > control.dil_seen {
+            control.dil_seen = control.dil_count
+            control.refresh()
+        }
+    }
+    onRefreshingChanged: { control.dil_apply() }
+    onEnabledChanged: { control.dil_apply() }
+
+    // A view that comes later (in an `if`, a Loader) or takes the place of
+    // one that went: looked for when any Flickable is made
+    // (Flickable::on_born), once it is in its tree -- not polled (review
+    // 2026-11-23b: one with no view woke the app 4 times a second).
+    property bool dil_hasTarget: false
+    property int  dil_born: 0
+    onDil_bornChanged: { if !control.dil_hasTarget { Dil.callLater(dil_find) } }
+    function dil_listenBorn() native {
+        dil::Flickable::on_born(+[](void* s_) {
+            auto* d_ = static_cast<decltype(&self)>(s_);
+            d_->set_dil_born(d_->dil_born() + 1);
+        }, &self);
+    }
+
+    // The first Flickable under the holder, turned on to pull; drawn by the
+    // runtime unless an indicator was given here. It hears when the view goes
+    // (Flickable::on_gone) and lets go of it, rather than reading freed memory.
+    function dil_find() native {
+        struct Walk_ {
+            static dil::Flickable* find(dil::Item& it)
+            {
+                if (dil::Flickable* f = it.as_flickable())
+                    return f;
+                if (const std::vector<dil::Item*>* k = it.child_list())
+                    for (dil::Item* ch : *k)
+                        if (ch)
+                            if (dil::Flickable* f = find(*ch))
+                                return f;
+                return nullptr;
+            }
+        };
+        dil::Flickable* f_ = Walk_::find(holder);
+        dil::Item* was_ = const_cast<dil::Item*>(static_cast<const dil::Item*>(self.dil_target()));
+        dil::Flickable* old_ = was_ ? was_->as_flickable() : nullptr;
+        if (old_ == f_) return;
+        if (old_) { old_->forget_gone(&self); old_->pull_refresh = false; }
+        if (f_)
+            f_->on_gone(+[](void* s_) {
+                auto* d_ = static_cast<decltype(&self)>(s_);
+                d_->set_dil_hasTarget(false);
+                d_->set_dil_target(nullptr);
+            }, &self);
+        self.set_dil_target(f_);
+        self.set_dil_hasTarget(f_ != nullptr);
+        if (f_)
+            self.set_dil_seen((int)f_->refresh_count());
+        self.fn_dil_apply(c);
+    }
+    function dil_apply() native {
+        dil::Item* it_ = const_cast<dil::Item*>(static_cast<const dil::Item*>(self.dil_target()));
+        dil::Flickable* f_ = it_ ? it_->as_flickable() : nullptr;
+        if (!f_) return;
+        f_->pull_refresh = self.root().enabled;
+        f_->refreshing   = self.refreshing();
+        const std::vector<dil::Item*>* k_ = indicatorHolder.child_list();
+        f_->pull_paints  = !(k_ && !k_->empty());
+        dil::want_next_frame();
+    }
+
+    Component.onCompleted: { control.dil_listenBorn(); control.dil_find() }
+    Component.onDestruction: native {
+        dil::Flickable::forget_born(&self);
+        dil::Item* it_ = const_cast<dil::Item*>(static_cast<const dil::Item*>(self.dil_target()));
+        if (dil::Flickable* f_ = it_ ? it_->as_flickable() : nullptr)
+            f_->forget_gone(&self);
+    }
+}

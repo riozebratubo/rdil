@@ -1,0 +1,60 @@
+// Moving what was created between containers, onDestruction, and a Loader's item.
+Chip : Rectangle {
+    id: chip
+    property int n: 0
+    width: 30 + n * 8
+    height: 10
+    color: "#30d0a0"
+    signal dropped(int count)
+    Component.onDestruction: { dropped(n) }
+}
+
+Screen : VerticalLayout {
+    id: root
+    property Chip last
+    property Item shown
+    property int made: 0
+    property bool wide: false
+    spacing: 4
+
+    Component { id: small; Rectangle { width: 40; height: 12; color: "#7a5af0" } }
+    Component { id: big; Rectangle { width: 90; height: 12; color: "#d03060" } }
+
+    Rectangle {
+        width: 60
+        height: 20
+        color: "#2040ff"
+        onClicked: {
+            made += 1
+            last = Chip.create(left, { n: made }, 0)
+        }
+    }
+    Rectangle {
+        width: 60
+        height: 20
+        color: "#ff8800"
+        onClicked: { last.parent = right }
+    }
+    Rectangle {
+        width: 60
+        height: 20
+        color: "#101010"
+        onClicked: {
+            if right.count > 0 { right.children[0].destroy() }
+        }
+    }
+    Rectangle {
+        width: 60
+        height: 20
+        color: "#909090"
+        onClicked: {
+            wide = !wide
+            shown = pick.item
+        }
+    }
+
+    Column { id: left; spacing: 2 }
+    Column { id: right; spacing: 2 }
+    Loader { id: pick; sourceComponent: root.wide ? big : small }
+    Text { text: "{left.count} {right.count} {root.made}" }
+}

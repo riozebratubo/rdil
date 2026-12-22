@@ -1,0 +1,4 @@
+// expect: reaches outside the screen
+Screen : Item {
+    readonly property int id: Notification.show("Title", "Body")
+}

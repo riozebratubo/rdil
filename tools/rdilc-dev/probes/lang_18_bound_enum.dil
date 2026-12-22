@@ -1,0 +1,8 @@
+// aim: an enum worked out while running
+Screen : VerticalLayout {
+    id: root
+    property int n: 0
+    Row {
+        Rectangle { width: 10; height: 10; transformOrigin: root.n > 0 ? Item.Top : Item.Center }
+    }
+}

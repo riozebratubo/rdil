@@ -1,0 +1,156 @@
+// v10 stage 5's screen, for tests\controls-core\nav-test.cpp: an ApplicationWindow
+// with a ToolBar header, a TabBar footer and a StackView of pages in it, a
+// SwipeView with a PageIndicator under it, and a SplitView of two panes.
+//
+//   tests\controls-core\screen-test.ps1 -Name nav-test [-Style simple]
+//
+// Everything is given a height, so the checks can name exact rectangles in a
+// 400 x 1000 region.
+
+NavTest : Item {
+    id: root
+
+    // What the handlers below record, so a check can see that one ran.
+    property int  pushes: 0
+    property int  dotTaps: -1
+    property int  tabTaps: 0
+
+    // StackView attached signals, on the detail page.
+    property int  detailActivated: 0
+    property int  detailDeactivated: 0
+    property int  detailRemoved: 0
+    property int  homeActivated: 0
+    property int  detailAtSide: -2
+    property int  detailAtStack: -2
+
+    VerticalLayout {
+        anchors.fill: parent
+        spacing: 0
+        clip: false
+
+        // ---- the window: a menu bar, a header, a footer and a stack --------
+        ApplicationWindow {
+            id: win
+            height: 380
+
+            header: ToolBar {
+                id: topBar
+                ToolButton { id: menuButton; text: "Menu" }
+                Label { id: topTitle; text: "Nav"; stretch: 1; fontSize: Theme.titleFontSize }
+            }
+
+            footer: TabBar {
+                id: bar
+                TabButton { id: tabAll;    text: "All";    onClicked: { root.tabTaps += 1 } }
+                TabButton { id: tabUnread; text: "Unread"; onClicked: { root.tabTaps += 1 } }
+                TabButton { id: tabDone;   text: "Done";   onClicked: { root.tabTaps += 1 } }
+            }
+
+            StackView {
+                id: stack
+                initialItem: home
+
+                Page {
+                    id: home
+                    StackView.onActivated: { root.homeActivated += 1 }
+                    header: ToolBar { id: homeBar; Label { text: "Home" } }
+                    VerticalLayout {
+                        width: fill
+                        height: fill
+                        spacing: Theme.spacing
+                        clip: false
+
+                        Button {
+                            id: toDetail
+                            text: "Detail"
+                            onClicked: {
+                                stack.push(detail)
+                                root.pushes += 1
+                            }
+                        }
+                    }
+                }
+
+                Page {
+                    id: detail
+                    StackView.onActivated: { root.detailActivated += 1 }
+                    StackView.onDeactivated: { root.detailDeactivated += 1 }
+                    StackView.onRemoved: { root.detailRemoved += 1 }
+                    VerticalLayout {
+                        width: fill
+                        height: fill
+                        spacing: Theme.spacing
+                        clip: false
+
+                        Button { id: backButton; text: "Back"; onClicked: { stack.pop() } }
+                        Button { id: swapButton; text: "Swap"; onClicked: { stack.replace(other) } }
+                        // Moving a live page between two stacks (Q23).
+                        Button {
+                            id: moveButton
+                            text: "Move"
+                            onClicked: {
+                                side.pushImmediate(detail)
+                                root.detailAtSide = side.indexOf(detail)
+                                root.detailAtStack = stack.indexOf(detail)
+                            }
+                        }
+                        Button { id: moveBackButton; text: "Back home"; onClicked: { stack.pushImmediate(detail) } }
+                    }
+                }
+
+                Page {
+                    id: other
+                    Label { id: otherLabel; text: "Other" }
+                }
+            }
+        }
+
+        // ---- a pager and its dots ------------------------------------------
+        SwipeView {
+            id: pager
+            height: 160
+            currentIndex: 0
+
+            Page { id: p0; Label { text: "First" } }
+            Page { id: p1; Label { text: "Second" } }
+            Page { id: p2; Label { text: "Third" } }
+        }
+
+        PageIndicator {
+            id: dots
+            count: pager.count
+            currentIndex: pager.currentIndex
+            interactive: true
+            onTapped: {
+                pager.setCurrentIndex(index)
+                root.dotTaps = index
+            }
+        }
+
+        // ---- two panes and the handle between them -------------------------
+        SplitView {
+            id: split
+            height: 200
+            orientation: Dil.Horizontal
+
+            Pane {
+                id: left
+                implicitWidth: 120
+                minWidth: 60
+                Label { text: "Left" }
+            }
+
+            Pane {
+                id: right
+                Label { text: "Right" }
+            }
+        }
+
+        // ---- a second stack, which a page of the first moves to ------------
+        StackView {
+            id: side
+            height: 200
+            Page { id: sideHome; Label { text: "Side" } }
+        }
+    }
+}

@@ -1,0 +1,104 @@
+// Effects -- every layer effect and every ShaderEffect DIL ships, on one still
+// screen (nothing moves), so the same picture can be taken with OpenGL and with
+// Direct3D 11 and compared (tools\windows\win-shots.ps1).
+//
+// Row 1: the built-in layer effects over flat swatches -- blur, shadow,
+// colorize, brightness, contrast. Row 2: the three ShaderEffects DIL's own
+// controls and the demo carry -- Checkers, the ColorDialog's picker square, and
+// a shader that swaps two channels.
+
+Effects : Item {
+    id: root
+
+    Rectangle {
+        anchors.fill: parent
+        color: "#f4f0e8"
+
+        Column {
+            x: 16
+            y: 16
+            spacing: 16
+
+            Row {
+                spacing: 16
+
+                Rectangle {
+                    width: 120; height: 80
+                    color: "#7a5af0"
+                    radius: 10
+                    layer.enabled: true
+                    layer.effect: Layer.Blur
+                    layer.radius: 5
+                    Text { x: 10; y: 30; text: "blur"; color: "#ffffff"; pixelSize: 16 }
+                }
+
+                Rectangle {
+                    width: 120; height: 80
+                    color: "#2f7fd6"
+                    radius: 10
+                    layer.enabled: true
+                    layer.effect: Layer.Shadow
+                    layer.radius: 7
+                    layer.offsetX: 7
+                    layer.offsetY: 8
+                    layer.color: "#f0c05acc"
+                    Text { x: 10; y: 30; text: "shadow"; color: "#eaf2ff"; pixelSize: 16 }
+                }
+
+                Rectangle {
+                    width: 120; height: 80
+                    color: "#808080"
+                    layer.enabled: true
+                    layer.effect: Layer.Colorize
+                    layer.color: "#2bd6c0"
+                    layer.amount: 1
+                }
+
+                Rectangle {
+                    width: 120; height: 80
+                    color: "#808080"
+                    layer.enabled: true
+                    layer.effect: Layer.Brightness
+                    layer.amount: 0.4
+                }
+
+                Rectangle {
+                    width: 120; height: 80
+                    color: "#666666"
+                    layer.enabled: true
+                    layer.effect: Layer.Contrast
+                    layer.amount: 0.5
+                }
+            }
+
+            Row {
+                spacing: 16
+
+                Checkers { width: 160; height: 120 }
+
+                SaturationLightnessPicker {
+                    width: 200; height: 160
+                    hue: 0.62
+                    saturation: 0.5
+                    lightness: 0.5
+                    color: "#4060c0"
+                }
+
+                Rectangle {
+                    width: 120; height: 80
+                    color: "#f0c05a"
+                    ShaderEffect {
+                        u0: 0.5
+                        fragment {
+                            void main()
+                            {
+                                lowp vec4 t = texture(source, dil_TexCoord0);
+                                fColor = vec4(t.r * (1.0 - u0), t.g, t.b * u0, t.a);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

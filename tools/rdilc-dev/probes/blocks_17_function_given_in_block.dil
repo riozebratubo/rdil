@@ -1,0 +1,14 @@
+// aim: a function given to an instance in a repeated block
+Chip : Text {
+    id: chip
+    function label() -> string { return "own" }
+    text: chip.label()
+}
+Screen : VerticalLayout {
+    id: root
+    for i in 0..2 {
+        Chip {
+            function label() -> string { return "given {i}" }
+        }
+    }
+}

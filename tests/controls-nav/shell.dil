@@ -1,0 +1,64 @@
+// navtest's shell: one stack, held and created pages.
+import "pages.dil"
+
+Shell : Item {
+    id: shell
+    width: 400
+    height: 600
+
+    // What a rail or a bottom bar would bind to.
+    property bool onBook: Nav.current == Nav.Route.book
+    property bool onArticle: Nav.current == Nav.Route.article
+    property int  navDepth: Nav.depth
+    property bool canGoBack: Nav.canGoBack
+
+    // What the suite reads back.
+    property int  stackDepth: stack.depth
+    property int  bookShown: bookPage.bookId
+    property bool topIsBook: stack.currentItem == bookPage
+    property bool topIsSettings: stack.currentItem == settingsPage
+    property bool topIsHome: stack.currentItem == home
+    property int  settingsActivations: settingsPage.activations
+    property int  bookBackAsked: bookPage.backAsked
+    property int  bookRouted: bookPage.routedCount
+    property int  bookRoutedWith: bookPage.routedWith
+    property int  chapterShown: chapterPage.n
+    property int  chapterRouted: chapterPage.routedCount
+    property int  chapterRemovals: chapterPage.removals
+    property int  chapterRemovalsAtRouted: chapterPage.removalsAtRouted
+    property bool topIsChapter: stack.currentItem == chapterPage
+    property real stackSlide: stack.slide
+
+    StackView {
+        id: stack
+        anchors.fill: parent
+        initialItem: home
+        Page { id: home; Text { text: "home" } }
+        SettingsPage { id: settingsPage }
+        BookPage { id: bookPage }
+        HeavyPage { id: heavyPage }
+        ChapterPage { id: chapterPage }
+    }
+
+    Navigator { id: nav; routes: Nav; stack: stack }
+
+    // Route calls as a handler writes them: compiled and type-checked here.
+    function openBook(n: int) { Nav.book(n) }
+    function openFreshBook(n: int) { Nav.book.push(n) }
+    function openSettings() { Nav.settings() }
+    function openArticle(s: string, k: string) { Nav.article(s, k) }
+    function openLogs() { Nav.logs([1, 2, 3]) }
+    function goBack() -> bool { return Nav.back() }
+    function openUrl(u: string) -> bool { return Nav.open(u) }
+    function bookLink(n: int) -> string { return Nav.bookUrl(n) }
+    function routeIs(r: Nav.Route) -> bool { return Nav.current == r }
+    function openSorted() { Nav.sorted(Sort.ByDate) }
+    function openSearch(q: string) { Nav.search(q) }
+    function openSearchAll(q: string, p: int) { Nav.search(q, p, Sort.ByDate, Filter { from: 7, tags: ["x", "y"] }) }
+    function searchLink(q: string) -> string { return Nav.searchUrl(q, 3, Sort.ByDate, Filter { from: 2024, tags: ["a b", "c"] }) }
+    function openConfirm(n: int) { Nav.confirm(n) }
+
+    // The app moving the stack itself.
+    function popStack() { stack.pop() }
+    function keepBack(on: bool) { bookPage.keepBack = on }
+}

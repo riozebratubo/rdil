@@ -1,0 +1,351 @@
+# mask | raw | cursor 0, middle, end: text@cursor or refused | lenient | complete
+000.000.000.000 |  | @0 @0 @0 |  | 1
+000.000.000.000 | 1 | 1@0 1@0 1@1 | 1 | 1
+000.000.000.000 | 192.168.1.1 | 192.168.1.1@0 192.168.1.1@5 192.168.1.1@11 | 192.168.1.1 | 1
+000.000.000.000 | 192168001001 | 192.168.001.001@0 192.168.001.001@7 192.168.001.001@15 | 192.168.001.001 | 1
+000.000.000.000 | 1.2.3.4 | 1.2.3.4@0 1.2.3.4@3 1.2.3.4@7 | 1.2.3.4 | 1
+000.000.000.000 | 1..2 | 1.2@0 1.2@2 1.2@3 | 1.2 | 1
+000.000.000.000 | 19910203 | 199.102.03@0 199.102.03@5 199.102.03@10 | 199.102.03 | 1
+000.000.000.000 | 1991-02-03 | refused refused refused | 199.102.03 | 1
+000.000.000.000 | 1991--02 | refused refused refused | 199.102 | 1
+000.000.000.000 | 1991-2-3 | refused refused refused | 199.123 | 1
+000.000.000.000 | - | refused refused refused |  | 1
+000.000.000.000 | -- | refused refused refused |  | 1
+000.000.000.000 | ab12 | refused refused refused | 12 | 1
+000.000.000.000 | ab-12 | refused refused refused | 12 | 1
+000.000.000.000 | a1b2 | refused refused refused | 12 | 1
+000.000.000.000 | AbCdEf | refused refused refused |  | 1
+000.000.000.000 | 5551234567 | 555.123.456.7@0 555.123.456.7@6 555.123.456.7@13 | 555.123.456.7 | 1
+000.000.000.000 | (555) 123-4567 | refused refused refused | 555.123.456.7 | 1
+000.000.000.000 | 555)123 | refused refused refused | 555.123 | 1
+000.000.000.000 | ( 5 | refused refused refused | 5 | 1
+000.000.000.000 | 0a0b | refused refused refused | 00 | 1
+000.000.000.000 | de:ad | refused refused refused |  | 1
+000.000.000.000 | de::ad | refused refused refused |  | 1
+000.000.000.000 | Joao | refused refused refused |  | 1
+000.000.000.000 | 1+2-ab | refused refused refused | 12 | 1
+000.000.000.000 | A12xy | refused refused refused | 12 | 1
+000.000.000.000 | _ | refused refused refused |  | 1
+000.000.000.000 | ab__ | refused refused refused |  | 1
+000.000.000.000 | 1 2 | 12@0 12@1 12@2 | 12 | 1
+000.000.000.000 | 12345678901234567890 | refused refused refused | 123.456.789.012 | 1
+000.000.000.000 | . | .@0 .@0 .@1 | . | 1
+000.000.000.000 | ..1 | .1@0 .1@1 .1@2 | .1 | 1
+000.000.000.000 | 1. | 1.@0 1.@1 1.@2 | 1. | 1
+000.000.000.000 | 1.- | refused refused refused | 1. | 1
+000.000.000.000 | x.y | refused refused refused | . | 1
+9999-99-99 |  | @0 @0 @0 |  | 0
+9999-99-99 | 1 | 1@0 1@0 1@1 | 1 | 0
+9999-99-99 | 192.168.1.1 | refused refused refused | 1921-68-11 | 1
+9999-99-99 | 192168001001 | refused refused refused | 1921-68-00 | 1
+9999-99-99 | 1.2.3.4 | refused refused refused | 1234 | 0
+9999-99-99 | 1..2 | refused refused refused | 12 | 0
+9999-99-99 | 19910203 | 1991-02-03@0 1991-02-03@4 1991-02-03@10 | 1991-02-03 | 1
+9999-99-99 | 1991-02-03 | 1991-02-03@0 1991-02-03@5 1991-02-03@10 | 1991-02-03 | 1
+9999-99-99 | 1991--02 | 1991-02@0 1991-02@4 1991-02@7 | 1991-02 | 0
+9999-99-99 | 1991-2-3 | 1991-2-3@0 1991-2-3@4 1991-2-3@8 | 1991-2-3 | 0
+9999-99-99 | - | -@0 -@0 -@1 | - | 0
+9999-99-99 | -- | -@0 -@1 -@1 | - | 0
+9999-99-99 | ab12 | refused refused refused | 12 | 0
+9999-99-99 | ab-12 | refused refused refused | -12 | 0
+9999-99-99 | a1b2 | refused refused refused | 12 | 0
+9999-99-99 | AbCdEf | refused refused refused |  | 0
+9999-99-99 | 5551234567 | refused refused refused | 5551-23-45 | 1
+9999-99-99 | (555) 123-4567 | refused refused refused | 5551-23-45 | 1
+9999-99-99 | 555)123 | refused refused refused | 5551-23 | 0
+9999-99-99 | ( 5 | refused refused refused | 5 | 0
+9999-99-99 | 0a0b | refused refused refused | 00 | 0
+9999-99-99 | de:ad | refused refused refused |  | 0
+9999-99-99 | de::ad | refused refused refused |  | 0
+9999-99-99 | Joao | refused refused refused |  | 0
+9999-99-99 | 1+2-ab | refused refused refused | 12- | 0
+9999-99-99 | A12xy | refused refused refused | 12 | 0
+9999-99-99 | _ | refused refused refused |  | 0
+9999-99-99 | ab__ | refused refused refused |  | 0
+9999-99-99 | 1 2 | 12@0 12@1 12@2 | 12 | 0
+9999-99-99 | 12345678901234567890 | refused refused refused | 1234-56-78 | 1
+9999-99-99 | . | refused refused refused |  | 0
+9999-99-99 | ..1 | refused refused refused | 1 | 0
+9999-99-99 | 1. | refused refused refused | 1 | 0
+9999-99-99 | 1.- | refused refused refused | 1- | 0
+9999-99-99 | x.y | refused refused refused |  | 0
+AA-99;_ |  | @0 @0 @0 |  | 0
+AA-99;_ | 1 | -1@0 -1@0 -1@2 | -1 | 0
+AA-99;_ | 192.168.1.1 | refused refused refused | -19 | 0
+AA-99;_ | 192168001001 | refused refused refused | -19 | 0
+AA-99;_ | 1.2.3.4 | refused refused refused | -12 | 0
+AA-99;_ | 1..2 | refused refused refused | -12 | 0
+AA-99;_ | 19910203 | refused refused refused | -19 | 0
+AA-99;_ | 1991-02-03 | refused refused refused | -19 | 0
+AA-99;_ | 1991--02 | refused refused refused | -19 | 0
+AA-99;_ | 1991-2-3 | refused refused refused | -19 | 0
+AA-99;_ | - | -@0 -@0 -@1 | - | 0
+AA-99;_ | -- | -@0 -@1 -@1 | - | 0
+AA-99;_ | ab12 | ab-12@0 ab-12@2 ab-12@5 | ab-12 | 1
+AA-99;_ | ab-12 | ab-12@0 ab-12@2 ab-12@5 | ab-12 | 1
+AA-99;_ | a1b2 | refused refused refused | a-12 | 0
+AA-99;_ | AbCdEf | refused refused refused | Ab- | 0
+AA-99;_ | 5551234567 | refused refused refused | -55 | 0
+AA-99;_ | (555) 123-4567 | refused refused refused | -55 | 0
+AA-99;_ | 555)123 | refused refused refused | -55 | 0
+AA-99;_ | ( 5 | refused refused refused | -5 | 0
+AA-99;_ | 0a0b | refused refused refused | -00 | 0
+AA-99;_ | de:ad | refused refused refused | de- | 0
+AA-99;_ | de::ad | refused refused refused | de- | 0
+AA-99;_ | Joao | refused refused refused | Jo- | 0
+AA-99;_ | 1+2-ab | refused refused refused | -12 | 0
+AA-99;_ | A12xy | refused refused refused | A-12 | 0
+AA-99;_ | _ | @0 @0 @0 |  | 0
+AA-99;_ | ab__ | ab-@0 ab-@2 ab-@3 | ab- | 0
+AA-99;_ | 1 2 | refused refused refused | -12 | 0
+AA-99;_ | 12345678901234567890 | refused refused refused | -12 | 0
+AA-99;_ | . | refused refused refused |  | 0
+AA-99;_ | ..1 | refused refused refused | -1 | 0
+AA-99;_ | 1. | refused refused refused | -1 | 0
+AA-99;_ | 1.- | refused refused refused | -1 | 0
+AA-99;_ | x.y | refused refused refused | xy | 0
+>AAA<aaa |  | @0 @0 @0 |  | 0
+>AAA<aaa | 1 | refused refused refused |  | 0
+>AAA<aaa | 192.168.1.1 | refused refused refused |  | 0
+>AAA<aaa | 192168001001 | refused refused refused |  | 0
+>AAA<aaa | 1.2.3.4 | refused refused refused |  | 0
+>AAA<aaa | 1..2 | refused refused refused |  | 0
+>AAA<aaa | 19910203 | refused refused refused |  | 0
+>AAA<aaa | 1991-02-03 | refused refused refused |  | 0
+>AAA<aaa | 1991--02 | refused refused refused |  | 0
+>AAA<aaa | 1991-2-3 | refused refused refused |  | 0
+>AAA<aaa | - | refused refused refused |  | 0
+>AAA<aaa | -- | refused refused refused |  | 0
+>AAA<aaa | ab12 | refused refused refused | AB | 0
+>AAA<aaa | ab-12 | refused refused refused | AB | 0
+>AAA<aaa | a1b2 | refused refused refused | AB | 0
+>AAA<aaa | AbCdEf | ABCdef@0 ABCdef@3 ABCdef@6 | ABCdef | 1
+>AAA<aaa | 5551234567 | refused refused refused |  | 0
+>AAA<aaa | (555) 123-4567 | refused refused refused |  | 0
+>AAA<aaa | 555)123 | refused refused refused |  | 0
+>AAA<aaa | ( 5 | refused refused refused |  | 0
+>AAA<aaa | 0a0b | refused refused refused | AB | 0
+>AAA<aaa | de:ad | refused refused refused | DEAd | 1
+>AAA<aaa | de::ad | refused refused refused | DEAd | 1
+>AAA<aaa | Joao | JOAo@0 JOAo@2 JOAo@4 | JOAo | 1
+>AAA<aaa | 1+2-ab | refused refused refused | AB | 0
+>AAA<aaa | A12xy | refused refused refused | AXY | 1
+>AAA<aaa | _ | refused refused refused |  | 0
+>AAA<aaa | ab__ | refused refused refused | AB | 0
+>AAA<aaa | 1 2 | refused refused refused |  | 0
+>AAA<aaa | 12345678901234567890 | refused refused refused |  | 0
+>AAA<aaa | . | refused refused refused |  | 0
+>AAA<aaa | ..1 | refused refused refused |  | 0
+>AAA<aaa | 1. | refused refused refused |  | 0
+>AAA<aaa | 1.- | refused refused refused |  | 0
+>AAA<aaa | x.y | refused refused refused | XY | 0
+(999) 999-9999;0 |  | @0 @0 @0 |  | 0
+(999) 999-9999;0 | 1 | (1@0 (1@0 (1@2 | (1 | 0
+(999) 999-9999;0 | 192.168.1.1 | refused refused refused | (192) 168-11 | 0
+(999) 999-9999;0 | 192168001001 | refused refused refused | (192) 168-0010 | 1
+(999) 999-9999;0 | 1.2.3.4 | refused refused refused | (123) 4 | 0
+(999) 999-9999;0 | 1..2 | refused refused refused | (12 | 0
+(999) 999-9999;0 | 19910203 | (199) 102-03@0 (199) 102-03@7 (199) 102-03@12 | (199) 102-03 | 0
+(999) 999-9999;0 | 1991-02-03 | (199) 1-0203@0 (199) 1-0203@8 (199) 1-0203@12 | (199) 1-0203 | 0
+(999) 999-9999;0 | 1991--02 | (199) 1-02@0 (199) 1-02@7 (199) 1-02@10 | (199) 1-02 | 0
+(999) 999-9999;0 | 1991-2-3 | (199) 1-23@0 (199) 1-23@7 (199) 1-23@10 | (199) 1-23 | 0
+(999) 999-9999;0 | - | () -@0 () -@0 () -@4 | () - | 0
+(999) 999-9999;0 | -- | () -@0 () -@4 () -@4 | () - | 0
+(999) 999-9999;0 | ab12 | refused refused refused | (12 | 0
+(999) 999-9999;0 | ab-12 | refused refused refused | () -12 | 0
+(999) 999-9999;0 | a1b2 | refused refused refused | (12 | 0
+(999) 999-9999;0 | AbCdEf | refused refused refused | ( | 0
+(999) 999-9999;0 | 5551234567 | (555) 123-4567@0 (555) 123-4567@8 (555) 123-4567@14 | (555) 123-4567 | 1
+(999) 999-9999;0 | (555) 123-4567 | (555) 123-4567@0 (555) 123-4567@7 (555) 123-4567@14 | (555) 123-4567 | 1
+(999) 999-9999;0 | 555)123 | (555) 123@0 (555) 123@4 (555) 123@9 | (555) 123 | 0
+(999) 999-9999;0 | ( 5 | () 5@0 () 5@1 () 5@4 | () 5 | 0
+(999) 999-9999;0 | 0a0b | refused refused refused | (00 | 0
+(999) 999-9999;0 | de:ad | refused refused refused | ( | 0
+(999) 999-9999;0 | de::ad | refused refused refused | ( | 0
+(999) 999-9999;0 | Joao | refused refused refused | ( | 0
+(999) 999-9999;0 | 1+2-ab | refused refused refused | (12) - | 0
+(999) 999-9999;0 | A12xy | refused refused refused | (12 | 0
+(999) 999-9999;0 | _ | refused refused refused | ( | 0
+(999) 999-9999;0 | ab__ | refused refused refused | ( | 0
+(999) 999-9999;0 | 1 2 | (1) 2@0 (1) 2@2 (1) 2@5 | (1) 2 | 0
+(999) 999-9999;0 | 12345678901234567890 | refused refused refused | (123) 456-7890 | 1
+(999) 999-9999;0 | . | refused refused refused | ( | 0
+(999) 999-9999;0 | ..1 | refused refused refused | (1 | 0
+(999) 999-9999;0 | 1. | refused refused refused | (1 | 0
+(999) 999-9999;0 | 1.- | refused refused refused | (1) - | 0
+(999) 999-9999;0 | x.y | refused refused refused | ( | 0
+HH:HH |  | @0 @0 @0 |  | 0
+HH:HH | 1 | 1@0 1@0 1@1 | 1 | 0
+HH:HH | 192.168.1.1 | refused refused refused | 19:21 | 1
+HH:HH | 192168001001 | refused refused refused | 19:21 | 1
+HH:HH | 1.2.3.4 | refused refused refused | 12:34 | 1
+HH:HH | 1..2 | refused refused refused | 12 | 0
+HH:HH | 19910203 | refused refused refused | 19:91 | 1
+HH:HH | 1991-02-03 | refused refused refused | 19:91 | 1
+HH:HH | 1991--02 | refused refused refused | 19:91 | 1
+HH:HH | 1991-2-3 | refused refused refused | 19:91 | 1
+HH:HH | - | refused refused refused |  | 0
+HH:HH | -- | refused refused refused |  | 0
+HH:HH | ab12 | ab:12@0 ab:12@2 ab:12@5 | ab:12 | 1
+HH:HH | ab-12 | refused refused refused | ab:12 | 1
+HH:HH | a1b2 | a1:b2@0 a1:b2@2 a1:b2@5 | a1:b2 | 1
+HH:HH | AbCdEf | refused refused refused | Ab:Cd | 1
+HH:HH | 5551234567 | refused refused refused | 55:51 | 1
+HH:HH | (555) 123-4567 | refused refused refused | 55:51 | 1
+HH:HH | 555)123 | refused refused refused | 55:51 | 1
+HH:HH | ( 5 | refused refused refused | 5 | 0
+HH:HH | 0a0b | 0a:0b@0 0a:0b@2 0a:0b@5 | 0a:0b | 1
+HH:HH | de:ad | de:ad@0 de:ad@2 de:ad@5 | de:ad | 1
+HH:HH | de::ad | de:ad@0 de:ad@3 de:ad@5 | de:ad | 1
+HH:HH | Joao | refused refused refused | a | 0
+HH:HH | 1+2-ab | refused refused refused | 12:ab | 1
+HH:HH | A12xy | refused refused refused | A1:2 | 0
+HH:HH | _ | refused refused refused |  | 0
+HH:HH | ab__ | refused refused refused | ab: | 0
+HH:HH | 1 2 | 12@0 12@1 12@2 | 12 | 0
+HH:HH | 12345678901234567890 | refused refused refused | 12:34 | 1
+HH:HH | . | refused refused refused |  | 0
+HH:HH | ..1 | refused refused refused | 1 | 0
+HH:HH | 1. | refused refused refused | 1 | 0
+HH:HH | 1.- | refused refused refused | 1 | 0
+HH:HH | x.y | refused refused refused |  | 0
+Aaaaaaa |  | @0 @0 @0 |  | 0
+Aaaaaaa | 1 | refused refused refused |  | 0
+Aaaaaaa | 192.168.1.1 | refused refused refused |  | 0
+Aaaaaaa | 192168001001 | refused refused refused |  | 0
+Aaaaaaa | 1.2.3.4 | refused refused refused |  | 0
+Aaaaaaa | 1..2 | refused refused refused |  | 0
+Aaaaaaa | 19910203 | refused refused refused |  | 0
+Aaaaaaa | 1991-02-03 | refused refused refused |  | 0
+Aaaaaaa | 1991--02 | refused refused refused |  | 0
+Aaaaaaa | 1991-2-3 | refused refused refused |  | 0
+Aaaaaaa | - | refused refused refused |  | 0
+Aaaaaaa | -- | refused refused refused |  | 0
+Aaaaaaa | ab12 | refused refused refused | ab | 1
+Aaaaaaa | ab-12 | refused refused refused | ab | 1
+Aaaaaaa | a1b2 | refused refused refused | ab | 1
+Aaaaaaa | AbCdEf | AbCdEf@0 AbCdEf@3 AbCdEf@6 | AbCdEf | 1
+Aaaaaaa | 5551234567 | refused refused refused |  | 0
+Aaaaaaa | (555) 123-4567 | refused refused refused |  | 0
+Aaaaaaa | 555)123 | refused refused refused |  | 0
+Aaaaaaa | ( 5 | refused refused refused |  | 0
+Aaaaaaa | 0a0b | refused refused refused | ab | 1
+Aaaaaaa | de:ad | refused refused refused | dead | 1
+Aaaaaaa | de::ad | refused refused refused | dead | 1
+Aaaaaaa | Joao | Joao@0 Joao@2 Joao@4 | Joao | 1
+Aaaaaaa | 1+2-ab | refused refused refused | ab | 1
+Aaaaaaa | A12xy | refused refused refused | Axy | 1
+Aaaaaaa | _ | refused refused refused |  | 0
+Aaaaaaa | ab__ | refused refused refused | ab | 1
+Aaaaaaa | 1 2 | refused refused refused |  | 0
+Aaaaaaa | 12345678901234567890 | refused refused refused |  | 0
+Aaaaaaa | . | refused refused refused |  | 0
+Aaaaaaa | ..1 | refused refused refused |  | 0
+Aaaaaaa | 1. | refused refused refused |  | 0
+Aaaaaaa | 1.- | refused refused refused |  | 0
+Aaaaaaa | x.y | refused refused refused | xy | 1
+9#D-XX |  | @0 @0 @0 |  | 0
+9#D-XX | 1 | 1@0 1@0 1@1 | 1 | 0
+9#D-XX | 192.168.1.1 | refused refused refused | 192-.1 | 1
+9#D-XX | 192168001001 | refused refused refused | 192-16 | 1
+9#D-XX | 1.2.3.4 | refused refused refused | 1-.2 | 0
+9#D-XX | 1..2 | refused refused refused | 1-.. | 0
+9#D-XX | 19910203 | refused refused refused | 199-10 | 1
+9#D-XX | 1991-02-03 | refused refused refused | 199-1- | 1
+9#D-XX | 1991--02 | refused refused refused | 199-1- | 1
+9#D-XX | 1991-2-3 | refused refused refused | 199-1- | 1
+9#D-XX | - | -@0 -@0 -@1 | - | 0
+9#D-XX | -- | --@0 --@1 --@2 | -- | 0
+9#D-XX | ab12 | refused refused refused | -ab | 0
+9#D-XX | ab-12 | refused refused refused | -ab | 0
+9#D-XX | a1b2 | refused refused refused | -a1 | 0
+9#D-XX | AbCdEf | refused refused refused | -Ab | 0
+9#D-XX | 5551234567 | refused refused refused | 555-12 | 1
+9#D-XX | (555) 123-4567 | refused refused refused | -(5 | 0
+9#D-XX | 555)123 | refused refused refused | 555-)1 | 1
+9#D-XX | ( 5 | -(5@0 -(5@2 -(5@3 | -(5 | 0
+9#D-XX | 0a0b | refused refused refused | 0-a0 | 0
+9#D-XX | de:ad | refused refused refused | -de | 0
+9#D-XX | de::ad | refused refused refused | -de | 0
+9#D-XX | Joao | refused refused refused | -Jo | 0
+9#D-XX | 1+2-ab | 1+2-ab@0 1+2-ab@3 1+2-ab@6 | 1+2-ab | 1
+9#D-XX | A12xy | refused refused refused | -A1 | 0
+9#D-XX | _ | -_@0 -_@0 -_@2 | -_ | 0
+9#D-XX | ab__ | refused refused refused | -ab | 0
+9#D-XX | 1 2 | 12@0 12@1 12@2 | 12 | 0
+9#D-XX | 12345678901234567890 | refused refused refused | 123-45 | 1
+9#D-XX | . | -.@0 -.@0 -.@2 | -. | 0
+9#D-XX | ..1 | refused refused refused | -.. | 0
+9#D-XX | 1. | 1-.@0 1-.@1 1-.@3 | 1-. | 0
+9#D-XX | 1.- | 1-.-@0 1-.-@1 1-.-@4 | 1-.- | 0
+9#D-XX | x.y | refused refused refused | -x. | 0
+\A99-!nn |  | @0 @0 @0 |  | 0
+\A99-!nn | 1 | A1@0 A1@0 A1@2 | A1 | 0
+\A99-!nn | 192.168.1.1 | refused refused refused | A19-21 | 1
+\A99-!nn | 192168001001 | refused refused refused | A19-21 | 1
+\A99-!nn | 1.2.3.4 | refused refused refused | A12-34 | 1
+\A99-!nn | 1..2 | refused refused refused | A12 | 1
+\A99-!nn | 19910203 | refused refused refused | A19-91 | 1
+\A99-!nn | 1991-02-03 | refused refused refused | A19-91 | 1
+\A99-!nn | 1991--02 | refused refused refused | A19-91 | 1
+\A99-!nn | 1991-2-3 | refused refused refused | A19-91 | 1
+\A99-!nn | - | A-@0 A-@0 A-@2 | A- | 0
+\A99-!nn | -- | A-@0 A-@2 A-@2 | A- | 0
+\A99-!nn | ab12 | refused refused refused | A-ab | 0
+\A99-!nn | ab-12 | refused refused refused | A-ab | 0
+\A99-!nn | a1b2 | refused refused refused | A-a1 | 0
+\A99-!nn | AbCdEf | refused refused refused | A-bC | 0
+\A99-!nn | 5551234567 | refused refused refused | A55-51 | 1
+\A99-!nn | (555) 123-4567 | refused refused refused | A55-51 | 1
+\A99-!nn | 555)123 | refused refused refused | A55-51 | 1
+\A99-!nn | ( 5 | refused refused refused | A5 | 0
+\A99-!nn | 0a0b | refused refused refused | A0-a0 | 0
+\A99-!nn | de:ad | refused refused refused | A-de | 0
+\A99-!nn | de::ad | refused refused refused | A-de | 0
+\A99-!nn | Joao | refused refused refused | A-Jo | 0
+\A99-!nn | 1+2-ab | refused refused refused | A12-ab | 1
+\A99-!nn | A12xy | A12-xy@0 A12-xy@2 A12-xy@6 | A12-xy | 1
+\A99-!nn | _ | refused refused refused | A | 0
+\A99-!nn | ab__ | refused refused refused | A-ab | 0
+\A99-!nn | 1 2 | A12@0 A12@2 A12@3 | A12 | 1
+\A99-!nn | 12345678901234567890 | refused refused refused | A12-34 | 1
+\A99-!nn | . | refused refused refused | A | 0
+\A99-!nn | ..1 | refused refused refused | A1 | 0
+\A99-!nn | 1. | refused refused refused | A1 | 0
+\A99-!nn | 1.- | refused refused refused | A1- | 0
+\A99-!nn | x.y | refused refused refused | A-xy | 0
+[AA]-{99} |  | @0 @0 @0 |  | 0
+[AA]-{99} | 1 | -1@0 -1@0 -1@2 | -1 | 0
+[AA]-{99} | 192.168.1.1 | refused refused refused | -19 | 0
+[AA]-{99} | 192168001001 | refused refused refused | -19 | 0
+[AA]-{99} | 1.2.3.4 | refused refused refused | -12 | 0
+[AA]-{99} | 1..2 | refused refused refused | -12 | 0
+[AA]-{99} | 19910203 | refused refused refused | -19 | 0
+[AA]-{99} | 1991-02-03 | refused refused refused | -19 | 0
+[AA]-{99} | 1991--02 | refused refused refused | -19 | 0
+[AA]-{99} | 1991-2-3 | refused refused refused | -19 | 0
+[AA]-{99} | - | -@0 -@0 -@1 | - | 0
+[AA]-{99} | -- | -@0 -@1 -@1 | - | 0
+[AA]-{99} | ab12 | ab-12@0 ab-12@2 ab-12@5 | ab-12 | 1
+[AA]-{99} | ab-12 | ab-12@0 ab-12@2 ab-12@5 | ab-12 | 1
+[AA]-{99} | a1b2 | refused refused refused | a-12 | 0
+[AA]-{99} | AbCdEf | refused refused refused | Ab- | 0
+[AA]-{99} | 5551234567 | refused refused refused | -55 | 0
+[AA]-{99} | (555) 123-4567 | refused refused refused | -55 | 0
+[AA]-{99} | 555)123 | refused refused refused | -55 | 0
+[AA]-{99} | ( 5 | refused refused refused | -5 | 0
+[AA]-{99} | 0a0b | refused refused refused | -00 | 0
+[AA]-{99} | de:ad | refused refused refused | de- | 0
+[AA]-{99} | de::ad | refused refused refused | de- | 0
+[AA]-{99} | Joao | refused refused refused | Jo- | 0
+[AA]-{99} | 1+2-ab | refused refused refused | -12 | 0
+[AA]-{99} | A12xy | refused refused refused | A-12 | 0
+[AA]-{99} | _ | refused refused refused |  | 0
+[AA]-{99} | ab__ | refused refused refused | ab- | 0
+[AA]-{99} | 1 2 | -12@0 -12@2 -12@3 | -12 | 0
+[AA]-{99} | 12345678901234567890 | refused refused refused | -12 | 0
+[AA]-{99} | . | refused refused refused |  | 0
+[AA]-{99} | ..1 | refused refused refused | -1 | 0
+[AA]-{99} | 1. | refused refused refused | -1 | 0
+[AA]-{99} | 1.- | refused refused refused | -1 | 0
+[AA]-{99} | x.y | refused refused refused | xy | 0

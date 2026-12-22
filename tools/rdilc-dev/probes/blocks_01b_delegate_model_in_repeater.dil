@@ -1,0 +1,7 @@
+// aim: a block over this kind of model
+Screen : VerticalLayout {
+    id: root
+    property list<string> words: ["a", "b"]
+    DelegateModel { id: dm; model: root.words; delegate: Text { text: modelData } }
+    Repeater { model: dm }
+}

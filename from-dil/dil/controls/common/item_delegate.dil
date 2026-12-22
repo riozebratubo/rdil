@@ -1,0 +1,161 @@
+// ItemDelegate: one row of a list, or of a menu.
+//
+//     ListView {
+//         model: contacts
+//         delegate: ItemDelegate { text: model.name; onClicked: { open(index) } }
+//     }
+//
+// A row that fills the width it is given, is as tall as a touch target, and
+// shows the state layer under a finger. `highlighted` is what a view's current
+// row sets.
+
+import "button_base.dil"
+import "icon_label.dil"
+import "button_group.dil"
+
+// What a press, a hold, Space and a tap do, the states, and being one of a
+// set are ButtonBase's (button_base.dil), with text, checkable, checked,
+// autoExclusive, group, hoverEnabled, pressX and pressY. Its press area lies
+// UNDER the content: a control a screen puts in its own contentItem (a clear
+// button on a row) takes its own taps, and a tap anywhere else
+// falls through to the row.
+ItemDelegate : ButtonBase {
+    id: control
+
+    property bool   highlighted: false
+    // DIL's own, set by a ComboBox's list: `dil_current` marks the box's
+    // current row (the style's art may draw it apart -- Fluent's grey pill),
+    // and `dil_lit` the row under the arrow keys, drawn as a hovered row is
+    // so the pointer and the keys mark a row alike.
+    property bool   dil_current: false
+    property bool   dil_lit: false
+    // ItemDelegate is an AbstractButton: a checkable row turns `checked`
+    // over on a tap (or Space) and says `toggled`; the style draws a checked
+    // row as a highlighted one, as Material does. One of a set, too:
+    // exclusive among its checkable siblings (`autoExclusive`, a single-choice
+    // list), or among the members of the ButtonGroup it is given.
+    // Whether the label is cut short to the row's width (below). Off for a
+    // delegate that is as wide as its label -- one in a horizontal ListView --
+    // where the width it had is no limit: taken as one, a label that grew (bold
+    // when it became current) was elided to its old size and stayed there. It
+    // never elides such a row either; DIL's own name.
+    property bool   elideText: true
+    // A row a screen reader can name and press: a list's, a combo box's list's,
+    // a Menu's item.
+    Accessible.role: Accessible.Button
+    Accessible.name: control.text
+    Accessible.checkable: control.checkable
+    Accessible.checked: control.checked
+
+    property color background: control.highlighted || control.checked ? Theme.delegateHighlight : "#00000000"
+
+    // Material.foreground: what the label is drawn in when nothing more
+    // specific applies. A checked row sits on the highlight fill (above), so
+    // it takes the highlight's ink too, as a highlighted row does.
+    property color Material.foreground: control.highlighted || control.checked ? Theme.delegateHighlightText : Theme.onSurface
+    textColor: !control.enabled ? Theme.disabledText : control.Material_foreground
+    fontSize: Theme.delegateFontSize
+
+    // The long spellings of the text's face: the size follows `fontSize` until a
+    // screen sets it.
+    font.weight: Theme.delegateFontWeight
+    // bold is the weight read as a yes or no: bold past Medium (see
+    // Button); set, it moves the drawn weight to Bold or back to Normal.
+
+    // padding (ControlBase's): each side follows its pair and each pair
+    // `padding`. The style's own is not one number -- Material gives a
+    // row 16 at its ends and 8 above and below -- so the vertical pair is the
+    // style's while `padding` is, and follows it once it is written.
+    padding: Theme.delegatePadding
+    verticalPadding: control.padding != Theme.delegatePadding ? control.padding : Theme.delegateVerticalPadding
+    spacing: Theme.delegateSpacing
+    property real  cornerRadius: 0
+
+    width: fill
+    height: content
+    minHeight: Theme.touchTarget
+
+    slot background: backgroundHolder
+    slot contentItem: labelHolder
+
+    StackLayout {
+        id: backgroundHolder
+        anchors.fill: parent
+        DelegateBackground {
+            fill: control.background
+            ink: control.textColor
+            // A checked row is drawn as a highlighted one all the way: a style
+            // that draws its highlight as a shape of its own (fluent's inset
+            // patch and accent pill) draws it for a checked row too.
+            highlighted: control.highlighted || control.checked
+            current: control.dil_current
+            cornerRadius: control.cornerRadius
+            pressed: control.down
+            hovered: control.hovered || control.dil_lit
+            focused: control.visualFocus
+            active: control.enabled
+            pressX: control.pressX
+            pressY: control.pressY
+        }
+    }
+
+    // The label sits at the left, as a row's does, rather than in the middle:
+    // a row layout puts its children at the start, where a StackLayout would
+    // centre them. The paddings are the layout's, so a `contentItem` of a
+    // screen's own sits inside them too, and the row is as tall as its content
+    // plus them, centred in a row that is taller.
+    HorizontalLayout {
+        id: labelHolder
+        width: fill
+        height: content
+        anchors.verticalCenter: parent.verticalCenter
+        leftPadding: control.leftPadding
+        rightPadding: control.rightPadding
+        topPadding: control.topPadding
+        bottomPadding: control.bottomPadding
+        spacing: control.spacing
+        clip: false
+        IconLabel {
+            id: label
+            // Material ItemDelegate centres an icon-only or text-under-icon
+            // label in the row (a tab-like button: a bottom navigation bar) and
+            // starts any other at the left: the label takes the row's whole
+            // width then, and `alignment: "center"` puts it in the middle.
+            Layout.fillWidth: control.display == Display.IconOnly || control.display == Display.TextUnderIcon
+            // No wider than the row: a long label is elided at its end (
+            // ItemDelegate and MenuItem), not run past the row's edge. Until
+            // the row has a width, the text takes what it wants.
+            maxTextWidth: (!control.elideText || control.width <= 0) ? 0
+                        : Math.max(1, control.width - control.leftPadding - control.rightPadding
+                                      - (control.display == Display.TextBesideIcon && (control.icon_source != "" || control.icon_glyph != "")
+                                         ? control.icon_width + control.spacing : 0))
+            alignment: "center"
+            text: control.text
+            iconSource: control.icon_source
+            iconGlyph: control.icon_glyph
+            iconFamily: control.icon_family
+            iconColor: control.icon_color
+            iconSize: control.icon_width
+            iconHeight: control.icon_height
+            display: control.display
+            color: control.textColor
+            fontSize: control.font_pixelSize
+            fontFamily: control.font_family
+            fontWeight: control.dil_shownWeight
+            fontItalic: control.font_italic
+            fontUnderline: control.font_underline
+            fontStrikeout: control.font_strikeout
+            fontCapitalization: control.font_capitalization
+            fontLetterSpacing: control.font_letterSpacing
+            spacing: control.spacing
+        }
+    }
+
+    // What a screen writes inside it -- a divider along its bottom, a badge --
+    // over the row, as a control's children are (Button's overlay).
+    default property alias data: overlay.children
+    Item {
+        id: overlay
+        anchors.fill: parent
+    }
+}

@@ -1,0 +1,15 @@
+// The state guide's routes: a page per recipe, and the pages a recipe opens.
+// A route's parameters are the only thing a page is given; everything else it
+// reads from the globals.
+routes Nav
+
+route where()              -> WherePage
+route twoway()             -> TwoWayPage
+route lists()              -> ListsPage
+route detail(itemId: int)  -> ItemDetailPage
+route edit(itemId: int)    -> ItemFormPage
+route presets(qty: int)    -> PresetsPage
+route loading()            -> LoadingPage
+route undo()               -> UndoPage
+route settings()           -> SettingsPage
+route watch()              -> WatchPage

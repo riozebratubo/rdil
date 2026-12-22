@@ -1,0 +1,8 @@
+// expect: a MonthGrid needs a delegate
+// A MonthGrid is drawn by its delegate: without one there is nothing to show.
+Empty : VerticalLayout {
+    MonthGrid {
+        month: 8
+        year: 2026
+    }
+}

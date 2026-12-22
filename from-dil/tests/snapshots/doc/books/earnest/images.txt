@@ -1,0 +1,4 @@
+logo-2x.png 342 218
+logo.png 220 140
+titlepage-2x.png 2800 880
+titlepage.png 1400 440

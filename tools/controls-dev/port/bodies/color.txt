@@ -1,0 +1,158 @@
+@@ common/color_inputs.dil :: native {
+// The colour as HSV: the HSV last typed (t_s < 0: none) while it still makes
+// this colour, otherwise worked out from the HSL.
+fn dil_color_inputs_hsv(cur: rdil_ui::colorpick::Hsl, t_h: f32, t_s: f32, t_v: f32) -> rdil_ui::colorpick::Hsv {
+    use rdil_ui::colorpick::{Hsv, to_hsl, to_hsv, to_rgba};
+    if t_s >= 0.0 {
+        let t = Hsv { h: t_h, s: t_s, v: t_v, a: cur.a };
+        let a = to_rgba(to_hsl(t));
+        let b = to_rgba(cur);
+        if a.r == b.r && a.g == b.g && a.b == b.b && (t_h - cur.h).abs() < 0.002 {
+            return t;
+        }
+    }
+    to_hsv(cur)
+}
+@@ common/color_inputs.dil :: function refresh() native {
+        use rdil_ui::colorpick::{Hsl, degrees_text, hex_argb_text, hex_text, int_text, percent_text, to_rgba};
+        let cur = Hsl { h: self.hue() as f32, s: self.saturation() as f32, l: self.lightness() as f32, a: self.alpha() as f32 };
+        let rgb = to_rgba(cur);
+        let hsv = dil_color_inputs_hsv(cur, self.dil_typed_h_() as f32, self.dil_typed_s_() as f32, self.dil_typed_v_() as f32);
+        let mut t: [String; 4] = Default::default();
+        match self.mode() {
+            0 => t[0] = if self.show_alpha() { hex_argb_text(rgb) } else { hex_text(rgb) },
+            1 => {
+                t[0] = int_text(rgb.r);
+                t[1] = int_text(rgb.g);
+                t[2] = int_text(rgb.b);
+            }
+            2 => {
+                t[0] = degrees_text(hsv.h);
+                t[1] = percent_text(hsv.s);
+                t[2] = percent_text(hsv.v);
+            }
+            _ => {
+                t[0] = degrees_text(cur.h);
+                t[1] = percent_text(cur.s);
+                t[2] = percent_text(cur.l);
+            }
+        }
+        t[3] = percent_text(cur.a);
+        let [t0, t1, t2, t3] = t;
+        self.f0_with(|k, cx, c| k.set_text(cx, c, t0));
+        self.f1_with(|k, cx, c| k.set_text(cx, c, t1));
+        self.f2_with(|k, cx, c| k.set_text(cx, c, t2));
+        self.f3_with(|k, cx, c| k.set_text(cx, c, t3));
+@@ common/color_inputs.dil :: function apply(i: int, typed: string) native {
+        use rdil_ui::colorpick::{Hsl, from_rgba, parse_hex, parse_number, to_hsl, to_rgba};
+        let cur = Hsl { h: self.hue() as f32, s: self.saturation() as f32, l: self.lightness() as f32, a: self.alpha() as f32 };
+        let rgb = to_rgba(cur);
+        let hsv = dil_color_inputs_hsv(cur, self.dil_typed_h_() as f32, self.dil_typed_s_() as f32, self.dil_typed_v_() as f32);
+        let mode = self.mode();
+        let mut out = cur;
+        let mut ok = false;
+
+        if i == 3 && mode != 0 {
+            // The alpha, which every mode but Hex writes as a percent.
+            if let Some(n) = parse_number(&typed, "%", 100) {
+                ok = true;
+                out.a = n as f32 / 100.0;
+            }
+        } else if mode == 0 {
+            // Only what the field shows is read: the alpha digits while the
+            // alpha shows, else the colour alone, its alpha kept.
+            if let Some((p, has_alpha)) = parse_hex(&typed) {
+                ok = true;
+                out = from_rgba(p, cur.h);
+                if !has_alpha || !self.show_alpha() {
+                    out.a = cur.a;
+                }
+            }
+        } else if mode == 1 {
+            if let Some(n) = parse_number(&typed, "", 255) {
+                ok = true;
+                let mut p = rgb;
+                match i {
+                    0 => p.r = n,
+                    1 => p.g = n,
+                    _ => p.b = n,
+                }
+                out = from_rgba(p, cur.h);
+                out.a = cur.a;
+            }
+        } else if mode == 2 {
+            let mut p = hsv;
+            let read = if i == 0 { parse_number(&typed, "\u{b0}", 360) } else { parse_number(&typed, "%", 100) };
+            if let Some(n) = read {
+                ok = true;
+                match i {
+                    0 => p.h = n as f32 / 360.0,
+                    1 => p.s = n as f32 / 100.0,
+                    _ => p.v = n as f32 / 100.0,
+                }
+                out = to_hsl(p);
+                self.set_dil_typed_h_(f64::from(p.h));
+                self.set_dil_typed_s_(f64::from(p.s));
+                self.set_dil_typed_v_(f64::from(p.v));
+            }
+        } else {
+            let read = if i == 0 { parse_number(&typed, "\u{b0}", 360) } else { parse_number(&typed, "%", 100) };
+            if let Some(n) = read {
+                ok = true;
+                match i {
+                    0 => out.h = n as f32 / 360.0,
+                    1 => out.s = n as f32 / 100.0,
+                    _ => out.l = n as f32 / 100.0,
+                }
+            }
+        }
+
+        if ok {
+            self.emit_color_modified(f64::from(out.h), f64::from(out.s), f64::from(out.l), f64::from(out.a));
+        }
+        // Either way the fields say what the colour is now.
+        self.refresh();
+@@ common/color_picker.dil :: function dil_rgbaOf(h: real, s: real, l: real, a: real) -> color native {
+        let r = rdil_ui::colorpick::to_rgba(rdil_ui::colorpick::Hsl { h: h as f32, s: s as f32, l: l as f32, a: a as f32 });
+        return Color::rgba(r.r as u8, r.g as u8, r.b as u8, r.a as u8);
+@@ common/color_picker.dil :: function dil_same(h: real, s: real, l: real, a: real, k: color) -> bool native {
+        let r = rdil_ui::colorpick::to_rgba(rdil_ui::colorpick::Hsl { h: h as f32, s: s as f32, l: l as f32, a: a as f32 });
+        return Color::rgba(r.r as u8, r.g as u8, r.b as u8, r.a as u8) == k;
+@@ common/color_picker.dil :: function dil_hslOf(k: color, keep: real, which: int) -> real native {
+        let u = k.u32();
+        let c = rdil_ui::colorpick::Rgba { r: (u & 0xFF) as i32, g: ((u >> 8) & 0xFF) as i32, b: ((u >> 16) & 0xFF) as i32, a: ((u >> 24) & 0xFF) as i32 };
+        let n = rdil_ui::colorpick::from_rgba(c, keep as f32);
+        return f64::from(match which {
+            0 => n.h,
+            1 => n.s,
+            2 => n.l,
+            _ => n.a,
+        });
+@@ common/color_picker_palette.dil :: function dil_present() native {
+        let (me, menu) = (self.dil_root_item(), self.menu_item());
+        let dismissed = self.fire_dil_dismissed_();
+        let p = rdil_ui::popup::popup_of(self.cx(), me);
+        p.content = Some(menu);
+        p.anchor = Some(me);
+        p.gap = 4.0;
+        p.hug = true;
+        // A press on the button closes the menu and does nothing else.
+        p.swallow_anchor_press = true;
+        // Goes when the app loses the foreground, as a native menu does.
+        p.menu_like = true;
+        // On the monitor its button is on, not the one most of its window is on.
+        p.own_monitor = true;
+        p.on_dismiss = Some(dismissed);
+        let id = rdil_ui::popup::popup_for(self.cx(), me);
+        rdil_ui::popup::open(self.cx(), id);
+        self.set_opened(true);
+@@ common/color_picker_palette.dil :: function close() native {
+        let me = self.dil_root_item();
+        self.with_dispatch(|cx, d| {
+            let id = rdil_ui::popup::popup_for(cx, me);
+            rdil_ui::popup::close(cx, d, id);
+        });
+        self.set_opened(false);
+@@ common/color_picker_palette.dil :: Component.onDestruction: native {
+        let me = self.dil_root_item();
+        rdil_ui::popup::popup_drop(self.cx(), me);

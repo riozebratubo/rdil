@@ -1,0 +1,53 @@
+// Canvas: onPaint with the context's state, paths, fills, strokes, a gradient and text, and
+// requestPaint() from a handler.
+Screen : VerticalLayout {
+    id: root
+    property int n: 3
+    property int painted: 0
+    spacing: 4
+
+    Canvas {
+        id: board
+        width: 200
+        height: 120
+        onPaint: {
+            let ctx = getContext("2d")
+            ctx.reset()
+            let g = ctx.createLinearGradient(0, 0, 200, 0)
+            g.addColorStop(0, "red")
+            g.addColorStop(1, "blue")
+            ctx.fillStyle = g
+            ctx.fillRect(4, 4, 120, 20)
+            ctx.fillStyle = "#30d0a0"
+            ctx.strokeStyle = "#101010"
+            ctx.lineWidth = 2
+            for i in 0..root.n {
+                ctx.save()
+                ctx.translate(10 + i * 30, 40)
+                ctx.beginPath()
+                ctx.moveTo(0, 0)
+                ctx.lineTo(20, 0)
+                ctx.arc(10, 20, 10, 0, 3.14159)
+                ctx.closePath()
+                ctx.fill()
+                ctx.stroke()
+                ctx.restore()
+            }
+            ctx.setLineDash([4, 2])
+            ctx.strokeRect(4, 80, 150, 24)
+            ctx.clearRect(60, 84, 20, 16)
+            ctx.font = "14px sans-serif"
+            ctx.fillStyle = "#000000"
+            ctx.fillText("n {root.n}", 8, 118)
+        }
+        onPainted: { root.painted += 1 }
+    }
+
+    Rectangle {
+        width: 60
+        height: 20
+        color: "#7a5af0"
+        onClicked: { root.n += 1; board.requestPaint() }
+    }
+    Text { text: "{root.n} {root.painted}" }
+}

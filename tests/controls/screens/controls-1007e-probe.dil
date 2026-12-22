@@ -1,0 +1,41 @@
+// Controls review PASS 10 (2026-10-07): two suspected findings, probed.
+// Each check states the expected behaviour; the dtest asserts it, so a failure is a
+// finding, not a regression.
+//
+//   rsb   RangeSlider: it clamps the WRITTEN value against the other handle
+//         (second.value set below first.value comes back to first.value, and
+//         first stays). DIL's dil_bound is suspected of dragging `first`
+//         down to the written `second` instead.
+//   qrip  (material2) the Button ripple grows from the finger. The
+//         background art sits inside the button's insets (6 dp top and
+//         bottom in material2), so the press point handed to the state
+//         layer must be mapped into the inset box; unmapped, the ripple's
+//         centre is drawn topInset below the finger.
+
+ControlsProbe1007e : Item {
+    id: root
+
+    // The handles are driven through bindings, as a screen's are: dilc only
+    // lets a component assign its own properties from a function.
+    property real rsbLo: 20
+    property real rsbHi: 80
+    RangeSlider {
+        id: rsb
+        x: 10; y: 10
+        width: 300
+        from: 0; to: 100
+        first.value: root.rsbLo
+        second.value: root.rsbHi
+    }
+    readonly property real rsbFirst: rsb.first.value
+    readonly property real rsbSecond: rsb.second.value
+    function rsbWriteSecondLow() { root.rsbHi = 10 }
+    function rsbWriteFirstHigh() { root.rsbLo = 95 }
+
+    // 64 wide (material2's buttonMinWidth), no label: the ripple is the only
+    // thing moving inside the pill while it is pressed, beside the uniform
+    // hover/press veil.
+    Button { id: qrip; x: 10; y: 100; text: "" }
+    readonly property real qripTopInset: qrip.topInset
+    readonly property real qripBottomInset: qrip.bottomInset
+}

@@ -1,0 +1,105 @@
+// Compatibility review (2026-10-10): behaviours a ported screen relies on,
+// probed at run time. Each check states what is expected;
+// a failure is a finding (see findings.md).
+//
+//   siz   an explicit width/height on a control is the size it gets, even
+//         under its implicit/minimum size (it never clamps a written size).
+//   mir   LayoutMirroring.enabled + childrenInherit mirrors a control: its
+//         `mirrored` is true (expected: effectiveLayoutMirror).
+//   rdx   a RadioButton with autoExclusive: false and no group is unchecked
+//         by a click (findCheckedButton returns null; nextCheckState flips).
+//   drw   a Drawer's `width` is the drawer's width (the panel), as in every
+//         Drawer example (`width: 0.66 * window.width`).
+//   mnw   a Menu's `width` is the menu's width.
+//   tip   ToolTip.delay defaults to 0 and ToolTip.timeout to -1.
+//   pop   a Popup with no x/y opens at its parent's top-left (x = y = 0).
+//   rsl   Tab reaches a RangeSlider's second handle (each handle is a focus
+//         stop) and the arrow keys then move it.
+//   tab   tabs that overflow the bar keep their implicit width (TabBar
+//         becomes flickable) rather than being squeezed to equal shares.
+
+CompatProbe1010 : Item {
+    id: root
+
+    Rectangle { anchors.fill: parent; color: Theme.surface }
+
+    // ---- siz -------------------------------------------------------------------
+    Button   { id: bsm; x: 10;  y: 10; width: 30; height: 20; text: "x" }
+    CheckBox { id: csm; x: 60;  y: 10; height: 20; text: "c" }
+    Switch   { id: ssm; x: 160; y: 10; height: 20 }
+
+    // ---- mir -------------------------------------------------------------------
+    Item {
+        x: 10; y: 60; width: 300; height: 60
+        LayoutMirroring.enabled: true
+        LayoutMirroring.childrenInherit: true
+        CheckBox { id: cbm; width: 300; text: "Mirrored" }
+    }
+    readonly property bool cbmMirrored: cbm.mirrored
+
+    // ---- rdx -------------------------------------------------------------------
+    RadioButton { id: rnx; x: 10; y: 130; text: "Lone"; autoExclusive: false; checked: true }
+    readonly property bool rnxChecked: rnx.checked
+
+    // ---- drw -------------------------------------------------------------------
+    Drawer {
+        id: dw
+        width: 123
+        height: root.height
+        Rectangle { id: dwr; anchors.fill: parent; color: "red" }
+    }
+    function openDrawer() { dw.open() }
+    function closeDrawer() { dw.close() }
+
+    // ---- mnw -------------------------------------------------------------------
+    Item {
+        id: mnHost
+        x: 10; y: 190; width: 40; height: 40
+        Menu {
+            id: mw
+            width: 380
+            MenuItem { id: mwi; text: "Wide" }
+        }
+    }
+    function openMenu() { mw.open() }
+    function closeMenu() { mw.close() }
+
+    // ---- tip -------------------------------------------------------------------
+    ToolTip { id: tip; text: "t" }
+    readonly property real tipDelay: tip.delay
+    readonly property real tipTimeout: tip.timeout
+
+    // ---- pop -------------------------------------------------------------------
+    Item {
+        id: popHost
+        x: 200; y: 300; width: 100; height: 40
+        Popup {
+            id: pd
+            padding: 0
+            Rectangle { id: pdr; width: 50; height: 50; color: "blue" }
+        }
+    }
+    function openPopup() { pd.open() }
+    function closePopup() { pd.close() }
+
+    // ---- rsl -------------------------------------------------------------------
+    RangeSlider { id: rs; x: 10; y: 400; width: 300; from: 0; to: 10; stepSize: 1; first.value: 2; second.value: 8 }
+    Button { id: after; x: 10; y: 460; text: "after" }
+    function focusRange() { rs.forceActiveFocus() }
+    readonly property real rsFirst: rs.first.value
+    readonly property real rsSecond: rs.second.value
+    readonly property bool rsFocused: rs.activeFocus
+    readonly property bool afterFocused: after.activeFocus
+
+    // ---- tab -------------------------------------------------------------------
+    TabBar {
+        id: tbo
+        x: 10; y: 520; width: 300
+        TabButton { id: to1; text: "Overview" }
+        TabButton { text: "Statistics" }
+        TabButton { text: "Settings" }
+        TabButton { text: "Notifications" }
+        TabButton { text: "Accounts" }
+        TabButton { text: "Advanced" }
+    }
+}

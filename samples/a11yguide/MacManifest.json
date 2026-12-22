@@ -1,0 +1,16 @@
+{
+  "name": "A11y Guide",
+  "id": "org.dil.a11yguide",
+  "bundle_id": "org.dil.a11yguide",
+  "description": "A11y Guide",
+  "category": "public.app-category.utilities",
+  "copyright": "© DIL",
+  "min_size": [
+    320,
+    400
+  ],
+  "default_size": [
+    800,
+    600
+  ]
+}

@@ -1,0 +1,22 @@
+// A screen holding a Video element: what video_element_test drives headless.
+
+VideoElement : Rectangle {
+    id: root
+    width: 200
+    height: 200
+    color: "#FF000000"
+
+    property string src: ""
+    property bool play: true
+    property bool loop: true
+    property bool stretch: false
+
+    Video {
+        id: v
+        anchors.fill: parent
+        source: root.src
+        playing: root.play
+        loops: root.loop
+        fillMode: root.stretch ? Image.Stretch : Image.PreserveAspectFit
+    }
+}

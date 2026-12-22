@@ -1,0 +1,130 @@
+// Step 1 of docs/ACCESSIBILITY.md -- the "before" picture.
+//
+// A small music player drawn by hand from Rectangles, Images, Texts and
+// MouseAreas. It looks fine and works with a finger, and it is close to
+// useless to anyone who cannot see it, cannot hit a 28 dp target, reads with
+// large text, or uses a keyboard:
+//
+//  - no element says what it is, so a screen reader finds nothing to read;
+//  - a plain Text is not in the accessibility tree at all;
+//  - the favourite star says "on" only by its colour;
+//  - the buttons are 28 dp squares, below the 48 dp a finger needs;
+//  - the font sizes are in dp, so the phone's text-size setting does nothing;
+//  - the colours are fixed, pale grey on white, and ignore dark mode;
+//  - nothing can be reached with Tab, and no key does anything.
+//
+// Every later step fixes some of it.
+
+Step1Bare : Item {
+    id: root
+
+    property bool  playing:   false
+    property bool  favourite: false
+    property real  volume:    0.6
+    property int   track:     0
+
+    property list<string> titles:  ["Blue in Green", "So What", "Flamenco Sketches"]
+    property list<string> artists: ["Miles Davis", "Miles Davis", "Miles Davis"]
+
+    width: fill
+    height: fill
+
+    Rectangle {
+        anchors.fill: parent
+        color: "#ffffff"
+    }
+
+    Column {
+        width: fill
+        padding: 16
+        spacing: 12
+
+        // The cover: a coloured square.
+        Rectangle {
+            width: 120
+            height: 120
+            radius: 8
+            color: "#5b6ee1"
+        }
+
+        Text {
+            text: root.titles[root.track]
+            font.pixelSize: 16
+            color: "#222222"
+        }
+        Text {
+            text: root.artists[root.track]
+            font.pixelSize: 11
+            color: "#b0b0b0"
+        }
+
+        Row {
+            spacing: 6
+
+            Rectangle {
+                width: 28; height: 28; radius: 14
+                color: "#eeeeee"
+                Image { anchors.centerIn: parent; width: 18; height: 18; source: "icons/skip_prev.svg" }
+                MouseArea { anchors.fill: parent; onClicked: { root.track = (root.track + 2) % 3 } }
+            }
+            Rectangle {
+                width: 28; height: 28; radius: 14
+                color: "#5b6ee1"
+                Image {
+                    anchors.centerIn: parent; width: 18; height: 18
+                    source: root.playing ? "icons/pause.svg" : "icons/play.svg"
+                    tint: "#ffffff"
+                }
+                MouseArea { anchors.fill: parent; onClicked: { root.playing = !root.playing } }
+            }
+            Rectangle {
+                width: 28; height: 28; radius: 14
+                color: "#eeeeee"
+                Image { anchors.centerIn: parent; width: 18; height: 18; source: "icons/skip_next.svg" }
+                MouseArea { anchors.fill: parent; onClicked: { root.track = (root.track + 1) % 3 } }
+            }
+            Rectangle {
+                width: 28; height: 28; radius: 14
+                color: "#eeeeee"
+                // Favourite: the only difference between on and off is the colour.
+                Image {
+                    anchors.centerIn: parent; width: 18; height: 18
+                    source: "icons/star.svg"
+                    tint: root.favourite ? "#e0b000" : "#c8c8c8"
+                }
+                MouseArea { anchors.fill: parent; onClicked: { root.favourite = !root.favourite } }
+            }
+        }
+
+        // The volume: a bar you drag along.
+        Rectangle {
+            id: volumeBar
+            width: 200; height: 6; radius: 3
+            color: "#e4e4e4"
+            Rectangle {
+                width: volumeBar.width * root.volume; height: volumeBar.height; radius: 3
+                color: "#5b6ee1"
+            }
+            MouseArea {
+                anchors.fill: parent
+                onPressed:         { root.volume = Math.max(0, Math.min(1, x / volumeBar.width)) }
+                onPositionChanged: { root.volume = Math.max(0, Math.min(1, x / volumeBar.width)) }
+            }
+        }
+
+        // Up next.
+        for t[i] in root.titles {
+            Rectangle {
+                width: 280; height: 36
+                color: i == root.track ? "#f0f2ff" : "#ffffff"
+                Text {
+                    x: 8; anchors.verticalCenter: parent.verticalCenter
+                    text: t
+                    font.pixelSize: 12
+                    color: "#444444"
+                }
+                MouseArea { anchors.fill: parent; onClicked: { root.track = i; root.playing = true } }
+            }
+        }
+    }
+}

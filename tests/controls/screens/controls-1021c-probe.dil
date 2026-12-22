@@ -1,0 +1,127 @@
+// Controls review PASS 20 (2026-10-21): the third look the same day, at the
+// controls the earlier passes hardly read (ColorInputs, ButtonGroup, CodeView,
+// PickerSlider, PianoKeyboard, FileDialog, WebSocket, Process). Each check
+// states the control's own documented contract (or the expected behaviour); the dtest
+// asserts it. A failure is a finding.
+//
+//   cih   ColorInputs: a six-digit hex typed over a half-transparent colour
+//         keeps its alpha (the RGB fields keep it; hex has no alpha digits).
+//   bgs   ButtonGroup: writing checkState Dil.Checked / Dil.Unchecked checks or
+//         unchecks a non-exclusive group's buttons (the documented
+//         rule; the "select all" pattern of CheckBox docs needs it).
+//   cvs   CodeView: with a line longer than the view, the vertical
+//         ScrollBar is still inside the view.
+
+ControlsProbe1021c : Item {
+    id: root
+
+    Rectangle { anchors.fill: parent; color: Theme.surface }
+
+    // ---- cih -----------------------------------------------------------------------
+    property real ciAlpha: 0.5
+    ColorInputs {
+        id: ci
+        x: 10; y: 10; width: 380
+        hue: 0.5; saturation: 1; lightness: 0.5; alpha: root.ciAlpha
+        showAlpha: true
+        onColorModified: { root.ciAlpha = a }
+    }
+    function ciTypeHex() { ci.apply(0, "#ff0000") }
+
+    // ---- bgs -----------------------------------------------------------------------
+    ButtonGroup { id: grp; exclusive: false }
+    CheckBox { id: c1; x: 10; y: 100; text: "One"; ButtonGroup.group: grp }
+    CheckBox { id: c2; x: 10; y: 150; text: "Two"; ButtonGroup.group: grp }
+    readonly property int  grpState: grp.checkState
+    readonly property bool c1On: c1.checked
+    readonly property bool c2On: c2.checked
+    function grpAll()  { grp.checkState = Dil.Checked }
+    function grpNone() { grp.checkState = Dil.Unchecked }
+
+    // ---- cvs -----------------------------------------------------------------------
+    CodeView {
+        id: cv
+        x: 10; y: 220; width: 300; height: 200
+        lines: [
+            CodeLine { text: "int main(): return a_very_long_name_that_runs_far_past_the_right_edge_of_the_view_and_on + 1;"; spans: [] },
+            CodeLine { text: "a"; spans: [] }, CodeLine { text: "b"; spans: [] }, CodeLine { text: "c"; spans: [] },
+            CodeLine { text: "d"; spans: [] }, CodeLine { text: "e"; spans: [] }, CodeLine { text: "f"; spans: [] },
+            CodeLine { text: "g"; spans: [] }, CodeLine { text: "h"; spans: [] }, CodeLine { text: "i"; spans: [] },
+            CodeLine { text: "j"; spans: [] }, CodeLine { text: "k"; spans: [] }, CodeLine { text: "l"; spans: [] },
+            CodeLine { text: "m"; spans: [] }, CodeLine { text: "n"; spans: [] }, CodeLine { text: "o"; spans: [] }
+        ]
+    }
+}
+
+// ---- the fixes' own checks (2026-10-21, after the review) -----------------------
+//   sel   ButtonGroup docs pattern, as DIL writes it: a parent CheckBox
+//         bound to a non-exclusive group's checkState, writing it on a click. Tapping the parent checks the
+//         children; one child unchecked makes the parent partial; tapping the
+//         partial parent checks them all again.
+ControlsProbe1021cFix : Item {
+    id: root
+    Rectangle { anchors.fill: parent; color: Theme.surface }
+
+    // dilc rejects the two bindings as a cycle: the parent binds to the
+    // group, and its click writes the group (button_group.dil's header).
+    ButtonGroup { id: kids; exclusive: false }
+    CheckBox {
+        id: parentBox; x: 10; y: 10; text: "Parent"
+        checkState: kids.checkState
+        onClicked: { kids.checkState = parentBox.checkState }
+    }
+    CheckBox { id: k1; x: 40; y: 60;  text: "Child one"; ButtonGroup.group: kids }
+    CheckBox { id: k2; x: 40; y: 110; text: "Child two"; ButtonGroup.group: kids }
+    readonly property int  parentState: parentBox.checkState
+    readonly property bool k1On: k1.checked
+    readonly property bool k2On: k2.checked
+
+    //   rsk   RangeSlider: Tab moves the keys from the first handle to the
+    //         second before leaving; a screen reader adjusts each handle's node.
+    RangeSlider { id: rs; x: 10; y: 170; width: 300; from: 0; to: 10; stepSize: 1; first.value: 2; second.value: 8 }
+    CheckBox { id: after; x: 10; y: 230; text: "After" }
+    readonly property real rsFirst: rs.first.value
+    readonly property real rsSecond: rs.second.value
+    readonly property bool afterFocused: after.activeFocus
+    function rsFocus() { rs.forceActiveFocus() }
+
+    //   slp   SaturationLightnessPicker: a node each for saturation and
+    //         lightness; PickerSlider still steps (its keys now say whether
+    //         they moved it).
+    property real slS: 0.5
+    property real slL: 0.5
+    SaturationLightnessPicker {
+        id: slp; x: 10; y: 290; width: 100; height: 100
+        saturation: root.slS; lightness: root.slL
+        onPicked: { root.slS = sat; root.slL = light }
+    }
+    property real psPos: 1
+    PickerSlider { id: ps; x: 130; y: 290; width: 200; position: root.psPos; onPicked: { root.psPos = value } }
+    function psFocus() { ps.forceActiveFocus() }
+
+    //   cvp   CodeView: overlapping spans draw each character once.
+    CodeView { id: cvp; x: 10; y: 410; width: 300; height: 60; lines: [] }
+    function cvpText() -> string {
+        var out = ""
+        for p in cvp.pieces(CodeLine { text: "abcdef", spans: [
+                CodeSpan { start: 0, length: 4, color: "#ff0000" },
+                CodeSpan { start: 2, length: 3, color: "#00ff00" },
+                CodeSpan { start: 5, length: 9, color: "#0000ff" } ] }) {
+            out = out + p.text
+        }
+        return out
+    }
+
+    //   pk0   PianoKeyboard with no octaves: noteAt says -1.
+    PianoKeyboard { id: pk; x: 10; y: 480; width: 200; height: 60; octaves: 0 }
+    function pkNote() -> int { return pk.noteAt(50, 50) }
+
+    //   ci9   ColorInputs without showAlpha: alpha digits in the hex are not read.
+    property real ci9Alpha: 0.5
+    ColorInputs {
+        id: ci9; x: 10; y: 550; width: 380
+        hue: 0.5; saturation: 1; lightness: 0.5; alpha: root.ci9Alpha
+        onColorModified: { root.ci9Alpha = a }
+    }
+    function ci9Type() { ci9.apply(0, "#ffff0000") }
+}

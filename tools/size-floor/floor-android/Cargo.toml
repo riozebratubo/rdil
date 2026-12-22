@@ -1,0 +1,10 @@
+[package]
+name = "floor-android"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lib]
+name = "main"
+crate-type = ["cdylib"]
+path = "lib.rs"

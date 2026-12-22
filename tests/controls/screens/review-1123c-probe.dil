@@ -1,0 +1,74 @@
+// Controls review 2026-11-23c (tests/regress/controls-1123c/findings.md):
+// views swapped under PullToRefresh / BottomSheet, AutocompleteField's
+// highlight, DatePicker's swipe; driven by review_1123c_probe_dtest.cpp.
+
+Review1123cProbe : Item {
+    id: root
+    width: 1000
+    height: 760
+
+    Rectangle { anchors.fill: parent; color: Theme.window }
+
+    property list<string> names: []
+    Component.onCompleted: {
+        let n: list<string> = []
+        for i in 0..40 { n.append(i < 10 ? "Row 0{i}" : "Row {i}") }
+        root.names = n
+    }
+
+    // A view swapped for another: the new one is made while the old is still there.
+    property bool useA: true
+    PullToRefresh {
+        id: ptr
+        x: 16
+        y: 16
+        width: 200
+        height: 200
+        if root.useA {
+            ListView { id: lvA; anchors.fill: parent; model: 30; delegate: Label { text: "a{index}"; height: 40 } }
+        } else {
+            ListView { id: lvB; anchors.fill: parent; model: 30; delegate: Label { text: "b{index}"; height: 40 } }
+        }
+    }
+    readonly property bool ptrHas: ptr.dil_hasTarget
+
+    property bool sheetA: true
+    BottomSheet {
+        id: sheet
+        detents: [0.5]
+        if root.sheetA {
+            ListView { anchors.fill: parent; model: 30; delegate: Label { text: "s{index}"; height: 40 } }
+        } else {
+            ListView { anchors.fill: parent; model: 20; delegate: Label { text: "t{index}"; height: 40 } }
+        }
+    }
+    readonly property bool sheetHas: sheet.dil_hasList
+    function openSheet() { sheet.open() }
+
+    AutocompleteField {
+        id: ac
+        objectName: "ac"
+        x: 420
+        y: 16
+        width: 240
+        model: root.names
+    }
+    readonly property int    autoHi: ac.highlightedIndex
+    readonly property bool   autoOpen: ac.opened
+    readonly property string autoText: ac.text
+
+    // Given room for full time boxes: the cells are wider than 48.
+    DatePicker {
+        id: wide
+        objectName: "wide"
+        x: 16
+        y: 260
+        width: 470
+        showTime: true
+        is24Hour: true
+        selectedDate: Date.ymd(2026, 10, 23, 14, 5, 0)
+    }
+    readonly property real   wideCellW: wide.dil_cellW
+    readonly property int    wideMonth: wide.shownMonth
+    readonly property string wideText: Dil.formatDate(wide.selectedDate, "yyyy-MM-dd")
+}

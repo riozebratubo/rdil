@@ -1,0 +1,39 @@
+// An EditableToolBar: pieces, a group, a divider, a pinned end item and the ☰ menu; the
+// bar made narrow so pieces go into ⋯; arranged (startEdit) with pieces dragged, a piece
+// deleted, saved, discarded and reset; an order given from outside.
+Screen : VerticalLayout {
+    id: root
+    property int go: 0
+    property real room: 360
+    property int saved: 0
+    property list<string> order: []
+    property list<string> known: []
+    spacing: 6
+
+    onGoChanged: {
+        if go == 1 { bar.startEdit() }
+        if go == 2 { bar.save() }
+        if go == 3 { bar.discard() }
+        if go == 4 { bar.reset() }
+        if go == 5 { root.order = ["copy", "div", "back", "find"]; root.known = ["back", "up", "copy", "paste", "find"] }
+        if go == 6 { root.room = 140 }
+        if go == 7 { root.room = 360 }
+    }
+
+    EditableToolBar {
+        id: bar
+        width: root.room
+        menuButton: true
+        order: root.order
+        known: root.known
+        onSaved: (o, k) => { root.saved += 1 }
+        ToolButton { EditableToolBar.key: "back"; text: "Back" }
+        ToolButton { EditableToolBar.key: "up"; text: "Up" }
+        EditableToolBarDivider {}
+        ToolButton { EditableToolBar.key: "copy"; EditableToolBar.groupText: "Clipboard"; text: "Copy" }
+        ToolButton { EditableToolBar.key: "copy"; text: "Paste" }
+        ToolButton { EditableToolBar.key: "find"; EditableToolBar.deletable: false; text: "Find" }
+        ToolButton { EditableToolBar.pinned: true; text: "End" }
+    }
+    Label { text: "{bar.keys.join(',')} | {bar.overflowActions.join(',')} | {bar.editing} {root.saved}" }
+}

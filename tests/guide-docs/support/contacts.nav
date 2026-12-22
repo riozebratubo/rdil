@@ -1,0 +1,5 @@
+// The route table of docs/dil_controls/08-navigation.md, for check_examples.py.
+routes Nav
+
+route contact(contactId: int) -> ContactPage   path "contact/{contactId}"
+route settings()              -> SettingsPage

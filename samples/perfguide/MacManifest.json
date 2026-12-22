@@ -1,0 +1,16 @@
+{
+  "name": "Perf guide",
+  "id": "org.dil.perfguide",
+  "bundle_id": "org.dil.perfguide",
+  "description": "Perf guide",
+  "category": "public.app-category.utilities",
+  "copyright": "© Perf guide",
+  "min_size": [
+    320,
+    400
+  ],
+  "default_size": [
+    800,
+    600
+  ]
+}

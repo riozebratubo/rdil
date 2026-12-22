@@ -1,0 +1,354 @@
+// SwipeView: pages side by side, one at a time, moved by
+// dragging across them.
+//
+//     SwipeView {
+//         id: view
+//         Page { Label { text: "Welcome" } }
+//         Page { Label { text: "Sign in" } }
+//     }
+//     PageIndicator { count: view.count; currentIndex: view.currentIndex }
+//
+// The pages are written inside and each is given the whole view. A drag
+// follows the finger and letting go settles on the nearest page, or on the
+// next one when the finger was going fast enough -- a Flickable underneath,
+// so a drag that begins on a control inside a page still swipes once it has
+// moved far enough, which is the usual way.
+//
+// `currentIndex` is which page is shown: a tap on a TabBar or a
+// PageIndicator writes it and the view slides there.
+//
+// Right to left the pages run the other way, as a mirrored ListView and
+// Android's ViewPager lay them out: the first page is shown first and the
+// next one is to its left, reached by a swipe to the right.
+//
+// `orientation: Dil.Vertical`  stacks the pages down instead: each
+// is the view's height, and a swipe up brings the next one. A vertical view
+// is never mirrored.
+
+native {
+#include "dil/runtime/dil_nav.h"
+#include "dil/runtime/dil_i18n.h"
+}
+
+SwipeView : Item {
+    id: control
+
+    default property alias content: row.children
+
+    property int  currentIndex: 0
+    property bool interactive: true
+    property int  orientation: Dil.Horizontal
+    // `horizontal` and `vertical`.
+    readonly property bool vertical: control.orientation == Dil.Vertical
+    readonly property bool horizontal: !control.vertical
+
+    // How many pages there are, counted from what was written inside.
+    property int count: 0
+
+    property real transitionDuration: Theme.transitionDuration
+
+    // Where the view is, in pages: 1.5 is halfway between the second and the
+    // third. A finger moves it without the animation, and letting go animates
+    // it onto a page.
+    property real position: 0
+    Behavior on position {
+        enabled: !control.moving
+        NumberAnimation { duration: control.transitionDuration; easing.type: Easing.OutCubic }
+    }
+
+    // Whether a finger is moving it, which is when `position` follows rather
+    // than leads. Not the Flickable's own fling after it: that coasted along
+    // Android's curve for as far as the throw carried -- two or three pages on
+    // a quick swipe -- before the view settled on whichever page it had got
+    // to. The view settles as the finger lifts instead, one page at most, as
+    // SwipeView and Android's ViewPager do.
+    readonly property bool moving: flick.dragging
+
+    readonly property real pageWidth: control.width
+    // A page's length along the view's axis.
+    readonly property real pageSize: control.vertical ? control.height : control.width
+
+    // `mirrored`. The row of pages is told the same, so the arithmetic
+    // below and the row agree whatever an ancestor's LayoutMirroring says.
+    readonly property bool mirrored: !control.vertical && control.LayoutMirroring.enabled
+
+    // Where the content goes to show `pos` (in pages), and back: mirrored,
+    // page i sits count - 1 - i pages from the row's left edge.
+    function dil_cx(pos: real) -> real {
+        if mirrored { return (count - 1 - pos) * pageSize }
+        return pos * pageSize
+    }
+
+    // The content put at `at` along the view's axis.
+    function dil_put(at: real) {
+        if vertical { flick.contentY = at } else { flick.contentX = at }
+    }
+
+    width: fill
+    height: fill
+
+    Flickable {
+        id: flick
+        anchors.fill: parent
+        clip: true
+        interactive: control.interactive
+        // Down instead for a vertical view: dil_size() turns it with the row.
+        flickableDirection: Flickable.HorizontalFlick
+        boundsBehavior: Flickable.StopAtBounds
+        // Arithmetic, not `row.width`: the row's own width is a page wider
+        // exactly when dil_size() has just given a new page its width, and a
+        // geometry read of it is a pass behind that -- so it would keep the
+        // view a page short of its own content until a second resize forced
+        // another pass. `count` and `pageWidth` are already settled by the
+        // time this is read, whatever moved them.
+        contentWidth: control.vertical ? control.width : control.count * control.pageWidth
+        contentHeight: control.vertical ? control.count * control.height : control.height
+
+        // While a finger or a flick moves it, `position` follows (unanimated:
+        // its Behavior is off while moving). Left behind at the page the drag
+        // started on, settling would animate from there and play the swipe a
+        // second time.
+        onContentXChanged: {
+            if control.moving && !control.vertical {
+                control.position = control.at()
+            }
+        }
+        onContentYChanged: {
+            if control.moving && control.vertical {
+                control.position = control.at()
+            }
+        }
+
+        // A vertical wheel that nothing inside the page took -- a list too
+        // short to scroll, an empty part of the page -- stops here. Left to the
+        // Flickable, which turns a plain wheel sideways for content that only
+        // runs sideways, it pushed the pages part of the way across and left
+        // them there, between two pages, with nothing to settle them.
+        //
+        // A wheel along the view's own axis -- a sideways wheel or a
+        // touchpad's swipe across a view of pages, the plain wheel down a
+        // vertical one -- turns a page for each whole notch, as SwipeView
+        // (a ListView that snaps one item) ends a wheel on a page. Left to the
+        // Flickable, a sideways one moved the content a notch and nothing
+        // settled it, so the view stopped between two pages (review
+        // 2026-11-22b #1).
+        //
+        // A view across a page that scrolls up and down lets the plain wheel
+        // go on to that page (the Flickable leaves it alone then too): taking
+        // every notch, it stopped the page wherever the pointer found the view
+        // (review 2026-11-25 #2). `accepts` is read once onWheel returns.
+        WheelHandler {
+            id: plainWheel
+            orientation: Dil.Vertical
+            onWheel: {
+                if control.vertical {
+                    plainWheel.accepts = true
+                    control.dil_wheel(-deltaY)
+                } else {
+                    plainWheel.accepts = !control.dil_outerScrollsDown()
+                }
+            }
+        }
+        WheelHandler {
+            orientation: Dil.Horizontal
+            enabled: !control.vertical
+            // Right is the content's way on; mirrored, that is a page back.
+            onWheel: { control.dil_wheel(control.mirrored ? -deltaX : deltaX) }
+        }
+
+        HorizontalLayout {
+            id: row
+            width: content
+            height: fill
+            LayoutMirroring.enabled: control.mirrored
+            spacing: 0
+            clip: false
+        }
+    }
+
+    // The view's own size, watched: the pages are as wide as it is, so they
+    // are measured again whenever it changes. A page's width is set in pixels,
+    // so a change of scale -- the phone's display-size setting -- is one too,
+    // though the view's size in dp stays what it was.
+    property real boxWidth: control.width
+    property real boxHeight: control.height
+    property real boxScale: Screen.devicePixelRatio
+
+    onBoxWidthChanged:  { control.dil_resize() }
+    onBoxHeightChanged: { control.dil_resize() }
+    onBoxScaleChanged:  { control.dil_resize() }
+    // Mirrored or not is the layout's to say (LayoutMirroring above the view, or
+    // the language), and it says so once the view has been arranged: the page
+    // shown is at the other end of the row then, so the content goes there.
+    onMirroredChanged:  { control.dil_resize() }
+    // Turned at run time: the row runs the other way, the pages are sized
+    // along the new axis and the content is put back on the page shown.
+    onVerticalChanged: {
+        control.dil_resize()
+        if control.vertical { flick.contentX = 0 } else { flick.contentY = 0 }
+    }
+
+    // The pages are resized, and the content put back on the page it shows:
+    // a Flickable's contentX is in pixels, so a new width or a new scale left
+    // it pointing where that page used to be, and every page after the first
+    // showed shifted by the difference.
+    function dil_resize() {
+        control.dil_size()
+        if !control.moving {
+            control.dil_put(control.dil_cx(control.position))
+        }
+    }
+
+    // While a finger has it, the view says where it is; once it is let go it
+    // settles onto a page.
+    onMovingChanged: {
+        if control.moving {
+            control.position = control.at()
+        } else {
+            control.settle()
+        }
+    }
+
+    // What the animation moves is `position`; the content follows it. A
+    // Flickable's contentX is assigned, never bound: a finger writes it too.
+    // Not while a finger or a flick has it: then position follows the content
+    // (above), and writing back a frame-old value would fight the finger.
+    onPositionChanged: {
+        if !control.moving {
+            control.dil_put(control.dil_cx(control.position))
+        }
+    }
+
+    // A tap somewhere else -- a tab, a page indicator -- moves it there.
+    onCurrentIndexChanged: {
+        if !control.moving { control.position = control.currentIndex }
+    }
+
+    // Where the content is now, in pages.
+    function at() -> real {
+        if pageSize <= 0 { return 0 }
+        if vertical { return flick.contentY / pageSize }
+        if mirrored { return count - 1 - flick.contentX / pageSize }
+        return flick.contentX / pageSize
+    }
+
+    // The nearest page, or one away from the page it started on -- never
+    // more than one, however far the drag itself got -- when the finger was
+    // thrown rather than let go: ViewPager's rule, at least 400 dp a second
+    // and after at least 25 dp of drag (300 dp a second and no distance
+    // turned the page on a finger that only meant to scroll the list inside
+    // it). A drag that lands exactly on a page (the common case against
+    // StopAtBounds, at either end) makes `here` a whole number, which is why
+    // this counts from where it started rather than from `here`: counting
+    // from `here` would read that as "not there yet" and overshoot by a page.
+    // The content is held where it is -- which stops the Flickable's own
+    // fling -- and `position` animates it from there.
+    function settle() {
+        if count <= 0 { return }   // nothing to settle onto
+        let here: real = at()
+        // In pages' terms: mirrored, the next page is the content moving left.
+        let v: real = vertical ? flick.verticalVelocity
+                    : mirrored ? -flick.horizontalVelocity : flick.horizontalVelocity
+        let went: real = (here - currentIndex) * pageSize
+        let to: int = Math.round(here)
+        if v > 400 && went > 25 { to = currentIndex + 1 }
+        else if v < -400 && went < -25 { to = currentIndex - 1 }
+        if to < 0 { to = 0 }
+        if to > count - 1 { to = count - 1 }
+        dil_put(dil_cx(here))
+        currentIndex = to
+        position = to
+    }
+
+    function setCurrentIndex(i: int) {
+        if i >= 0 && i < count {
+            currentIndex = i
+            position = i
+        }
+    }
+
+    // A wheel's notches, in pages on (negative: back). A touchpad's come as
+    // small parts of a notch, many a second: they are gathered until they make
+    // a whole one, and a turn the other way starts over (as Tumbler's).
+    property real dil_wheelAcc: 0
+    function dil_wheel(notches: real) {
+        if !control.interactive || control.count <= 0 || notches == 0 || control.moving { return }
+        if (control.dil_wheelAcc > 0) != (notches > 0) { control.dil_wheelAcc = 0 }
+        control.dil_wheelAcc += notches
+        let n: int = control.dil_wheelAcc > 0 ? Math.floor(control.dil_wheelAcc + 0.0001)
+                                              : Math.ceil(control.dil_wheelAcc - 0.0001)
+        control.dil_wheelAcc -= n
+        if n == 0 { return }
+        let to: int = control.currentIndex + n
+        if to < 0 { to = 0 }
+        if to > control.count - 1 { to = control.count - 1 }
+        control.setCurrentIndex(to)
+    }
+
+    // Container: one page on, one page back, stopping at the ends.
+    function incrementCurrentIndex() {
+        if currentIndex < count - 1 {
+            currentIndex = currentIndex + 1
+        }
+    }
+    function decrementCurrentIndex() {
+        if currentIndex > 0 {
+            currentIndex = currentIndex - 1
+        }
+    }
+
+    // Something around the view scrolls up and down (Flickable's own test).
+    function dil_outerScrollsDown() -> bool native { return flick.ancestor_scrolls(true); }
+
+    function dil_size() native {
+        // The width now, from dp and the scale: the frame may still hold the
+        // width of the last scale (see dil_nav.h).
+        // Down or across first: the row's axis follows `orientation`.
+        const bool v_ = self.vertical();
+        dil::pager_axis(row, v_);
+        flick.flickable_direction = v_ ? dil::Flickable::Direction::Vertical
+                                       : dil::Flickable::Direction::Horizontal;
+        self.set_count(dil::pager_size_pages(self.root(), row,
+                                             (float)(v_ ? self.boxHeight() : self.boxWidth()) * c.scale, v_));
+        // Each page's size was just written directly; nothing declared here
+        // depends on that, so nothing else would tell the layout to look at
+        // the pages again.
+        self.layout_dirty_ = true;
+    }
+
+    // How many pages the row holds, as the frame watch last counted them:
+    // a Repeater's page gone (its model 0) or back is a new number here, and
+    // the pages are sized again -- the way to take a page out of a SwipeView,
+    // which left an empty page in its place when only a resize counted them.
+    property int pageKids: 0
+    // Bumped by every recount, whether or not the number moved: a repeater's
+    // list reassigned (an app's screen order) makes all-new pages at the same
+    // count, and they need sizing just the same.
+    property int pageRev: 0
+    onPageRevChanged: {
+        control.dil_resize()
+        if control.currentIndex > control.count - 1 && control.count > 0 {
+            control.currentIndex = control.count - 1
+            control.position = control.currentIndex
+            control.dil_put(control.dil_cx(control.position))
+        }
+    }
+
+    function dil_watch() native {
+        dil::pager_watch(&self, row, +[](void* p_, int n) {
+            auto* v_ = static_cast<decltype(&self)>(p_);
+            v_->set_pageKids(n);
+            v_->set_pageRev(v_->pageRev() + 1);
+        });
+    }
+
+    Component.onCompleted: {
+        control.dil_size()
+        control.position = control.currentIndex
+        // Set outright: a position that did not change (0) moves nothing,
+        // and mirrored, page 0 is not at contentX 0.
+        control.dil_put(control.dil_cx(control.position))
+        control.dil_watch()
+    }
+    Component.onDestruction: native { dil::pager_forget(&self); }
+}

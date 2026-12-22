@@ -1,0 +1,38 @@
+// expect: ok
+// style: both
+// A Menu, written in the button that opens it, and one opened at a point.
+Screen : VerticalLayout {
+    id: root
+    property int copies: 0
+    property bool wrap: false
+
+    ToolButton {
+        text: "More"
+        onClicked: { more.open() }
+
+        Menu {
+            id: more
+            MenuItem { text: "Copy"; onTriggered: { root.copies += 1 } }
+            MenuSeparator { }
+            MenuItem {
+                text: "Wrap lines"
+                checkable: true
+                checked: root.wrap
+                onToggled: { root.wrap = !root.wrap }
+            }
+        }
+    }
+
+    MouseArea {
+        width: fill
+        height: 200
+        onPressAndHold: { context.popup(50, 200) }
+    }
+
+    Menu {
+        id: context
+        MenuItem { text: "Paste"; onTriggered: { root.copies += 1 } }
+    }
+
+    Text { text: "{root.copies} {more.opened} {context.opened}" }
+}

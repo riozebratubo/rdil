@@ -1,0 +1,47 @@
+// Dialogs: one with standard buttons and one with DIL's two named buttons and a field
+// (MessageDialog waits for an emitter gap: dialog2); opened by a button or from outside, accepted, rejected, closed by a
+// press outside and by Escape, and walked with the keyboard.
+Screen : VerticalLayout {
+    id: root
+    property int said: 0
+    property int go: 0
+    property int buttons: Dialog.Ok | Dialog.Cancel
+    spacing: 6
+
+    onGoChanged: {
+        if go == 1 { ask.open() }
+        if go == 2 { ask.accept() }
+        if go == 3 { named.open() }
+        if go == 4 { named.reject() }
+        if go == 6 { root.buttons = Dialog.Save | Dialog.Discard | Dialog.Help | Dialog.Cancel }
+    }
+
+    HorizontalLayout {
+        spacing: 6
+        Button { text: "Ask"; onClicked: { ask.open() } }
+        Button { text: "Named"; onClicked: { named.open() } }
+    }
+    Label { text: "{root.said} {ask.opened} {named.opened}" }
+    Label { text: "{named.modal} {named.dim} {ask.dim}" }
+
+    Dialog {
+        id: ask
+        title: "Delete it?"
+        standardButtons: root.buttons
+        onAccepted: { root.said += 1 }
+        onRejected: { root.said += 10 }
+        onDiscarded: { root.said += 100 }
+        onHelpRequested: { root.said += 1000 }
+        Label { text: "This cannot be undone." }
+    }
+    Dialog {
+        id: named
+        title: "Name"
+        acceptText: "&Rename"
+        rejectText: "Not now"
+        modal: true
+        onAccepted: { root.said += 10000 }
+        onRejected: { root.said += 100000 }
+        TextField { width: 200; placeholderText: "New name" }
+    }
+}

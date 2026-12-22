@@ -1,0 +1,64 @@
+// Controls review 2026-11-24d (pass 42, tests/regress/controls-1124d/findings.md):
+// driven by review_1124d_probe_dtest.cpp.
+// - A ComboBox held down, a Dial under the pointer or held, and a SwipeDelegate
+//   under the pointer each change what is drawn.
+// - TextField, ComboBox and TextArea put one line of text on the same rows.
+// - The keyboard's focus shows clearly on a checked CheckBox, a Slider and an
+//   ItemDelegate, and a CheckBox's ring keeps off its label.
+// - A press on a flat Button shows in the dark theme.
+// - A Button with no text is as tall as one with text.
+// - The touch selection handles take the field's selectionColor, and the
+//   Cut/Copy/Paste bar the field's own ink.
+// - A checked disabled Button / DelayButton looks unlike an unchecked disabled
+//   one, and a highlighted checkable Button unlike itself unchecked.
+
+Review1124d : Item {
+    id: root
+    width: 600
+    height: 520
+
+    // Capitals only: a descender below the line is a matter of each box's clip.
+    property string t: "HEH"
+    property string t2: "Check"
+
+    property int cmd: 0
+    onCmdChanged: { root.run(root.cmd) }
+    function run(n: int) {
+        if n == 1 { chk.forceActiveFocus() }
+        if n == 2 { sl.forceActiveFocus() }
+        if n == 3 { del.forceActiveFocus() }
+    }
+
+    Rectangle { anchors.fill: parent; color: Theme.window }
+
+    ComboBox      { id: cb;   x: 20;  y: 20;  width: 160; model: ["One", "Two"] }
+    Dial          { id: dial; x: 220; y: 20;  width: 60; height: 60; value: 0.5 }
+    SwipeDelegate { id: sw;   x: 320; y: 20;  width: 160; text: "Swipe" }
+
+    TextField { id: tf;  x: 20;  y: 110; width: 160; text: root.t }
+    ComboBox  { id: tcb; x: 200; y: 110; width: 160; model: ["a"]; displayText: root.t }
+    TextArea  { id: ta;  x: 380; y: 110; width: 160; text: root.t }
+
+    CheckBox     { id: chk; x: 20;  y: 200; text: root.t2; checked: true }
+    Slider       { id: sl;  x: 220; y: 200; width: 140; value: 0.5 }
+    ItemDelegate { id: del; x: 380; y: 200; width: 160; text: "Item" }
+
+    Button { id: bEmpty; x: 20;  y: 290; text: "" }
+    Button { id: bText;  x: 120; y: 290; text: "Button" }
+    Button { id: flat;   x: 260; y: 290; text: "Flat"; flat: true }
+
+    Button      { id: tgOffDis; x: 20;  y: 440; text: "T"; checkable: true; enabled: false }
+    Button      { id: tgOnDis;  x: 110; y: 440; text: "T"; checkable: true; checked: true; enabled: false }
+    Button      { id: hiOff;    x: 200; y: 440; text: "T"; checkable: true; highlighted: true }
+    Button      { id: hiOn;     x: 290; y: 440; text: "T"; checkable: true; highlighted: true; checked: true }
+    DelayButton { id: dlOffDis; x: 380; y: 440; text: "D"; enabled: false }
+    DelayButton { id: dlOnDis;  x: 470; y: 440; text: "D"; checked: true; enabled: false }
+
+    TextInput {
+        id: ti
+        x: 20; y: 380; width: 240; height: 30
+        selectionColor: "#20c040"
+        color: "#202020"
+        text: "hello wide world"
+    }
+}

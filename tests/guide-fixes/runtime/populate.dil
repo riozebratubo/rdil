@@ -1,0 +1,88 @@
+// Probe for the populate-opacity bug (docs/ANIMATION.md "Known gaps"): every
+// row of a populate that fades should be faded at the same moment, and a row
+// still waiting in its PauseAnimation should be invisible.
+
+PopFade : Item {
+    width: 300; height: 600
+    Column {
+        width: 300
+        spacing: 10
+        populate: Transition {
+            NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 400 }
+        }
+        for i in 0..6 { Rectangle { width: 300; height: 64; color: "#ff0000" } }
+    }
+}
+
+// A move during the populate: the first row grows, the others are pushed down
+// and take the move transition -- and must keep fading in.
+PopMoved : Item {
+    width: 300; height: 700
+    property real firstHeight: 64
+    Column {
+        width: 300
+        spacing: 10
+        populate: Transition {
+            NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 400 }
+        }
+        move: Transition {
+            NumberAnimation { properties: "y"; duration: 100 }
+        }
+        Rectangle { width: 300; height: firstHeight; color: "#ff0000" }
+        for i in 0..5 { Rectangle { width: 300; height: 64; color: "#ff0000" } }
+    }
+}
+
+// Durations that read ViewTransition.index, as the guide's do.
+PopIndexed : Item {
+    width: 300; height: 600
+    Column {
+        width: 300
+        spacing: 10
+        populate: Transition {
+            NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 250 + ViewTransition.index * 60 }
+        }
+        for i in 0..6 { Rectangle { width: 300; height: 64; color: "#ff0000" } }
+    }
+}
+
+// The guide's shape: rows with text, in a clipped Flickable.
+PopFlick : Item {
+    width: 300; height: 600
+    Flickable {
+        id: flick
+        width: 300; height: 600
+        clip: true
+        contentHeight: col.height
+        Column {
+            id: col
+            width: 300
+            spacing: 10
+            populate: Transition {
+                NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 400 }
+            }
+            for i in 0..6 {
+                Rectangle {
+                    width: 300; height: 64; color: "#ff0000"; radius: 14
+                    Text { x: 16; y: 20; text: "Run {i + 1}"; color: "#ff0000"; font.pixelSize: 17 }
+                }
+            }
+        }
+    }
+}
+
+PopStagger : Item {
+    width: 300; height: 600
+    Column {
+        width: 300
+        spacing: 10
+        populate: Transition {
+            SequentialAnimation {
+                PropertyAction { property: "opacity"; value: 0 }
+                PauseAnimation { duration: ViewTransition.index * 200 }
+                NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 100 }
+            }
+        }
+        for i in 0..6 { Rectangle { width: 300; height: 64; color: "#ff0000" } }
+    }
+}

@@ -1,0 +1,41 @@
+// StateLayer -- the brand mini-style's: how every control shows it is being
+// used. It declares exactly the properties the style's own StateLayer does
+// (dil/controls/simple/state_layer.dil), because the controls and the other
+// art set them; what it draws is the app's.
+//
+// A veil of the ink, stronger than Simple's, and a focus ring of the brand
+// colour drawn just outside the control instead of a veil.
+
+import "../brand.dil"
+
+StateLayer : Item {
+    id: layer
+
+    property color ink: Theme.onSurface
+    property real  cornerRadius: 0
+    property bool  pressed: false
+    property bool  hovered: false
+    property bool  focused: false
+    property bool  active: true
+    property real  pressX: 0
+    property real  pressY: 0
+
+    Rectangle {
+        anchors.fill: parent
+        radius: layer.cornerRadius
+        color: !layer.active ? "#00000000"
+             : layer.pressed ? Dil.alpha(layer.ink, 0.22)
+             : layer.hovered ? Dil.alpha(layer.ink, 0.10)
+             : "#00000000"
+    }
+
+    Rectangle {
+        visible: layer.focused && layer.active
+        anchors.fill: parent
+        anchors.margins: -3
+        radius: layer.cornerRadius + 3
+        color: "#00000000"
+        border.width: 2
+        border.color: Brand.seed
+    }
+}

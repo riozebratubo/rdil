@@ -1,0 +1,36 @@
+[package]
+name = "rdilc"
+description = "rdil's compiler: .dil, .req, .qry and .nav to Rust (DIL's dilc, re-created)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+# A host tool: it runs on the developer's machine and ships nothing, so it may use
+# std freely (core::fmt included), as dilc uses the full C++ library.
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "rdilc"
+path = "src/main.rs"
+
+# What dilc links of DIL's runtime (key names and sequences, Unicode case), here rdil's own.
+[dependencies]
+rdil-core = { path = "../crates/rdil-core" }
+# an app's WindowsManifest.json, read by its build script (build_windows.rs)
+rdil-json = { path = "../crates/rdil-json" }
+rdil-text = { path = "../crates/rdil-text" }
+# an Image's literal source is read and decoded when it is checked, as dilc does
+rdil-image = { path = "../crates/rdil-image" }
+# a regex literal is parsed when it is checked, \p{...} included, as dilc parses one
+rdil-regex = { path = "../crates/rdil-regex", features = ["props"] }
+# a .qry's queries are prepared against SQLite: the bundled engine, or Android 9's
+# (--sqlite android), as dilc links both (DECISIONS.md D14)
+rdil-sqlite = { path = "../crates/rdil-sqlite", features = ["bundled", "android322", "column-metadata"] }
+# the shader variants' GLSL, translated by --spirv-builtins / --msl-builtins (D15)
+rdil-shaders = { path = "../crates/rdil-shaders" }
+
+[lints]
+workspace = true

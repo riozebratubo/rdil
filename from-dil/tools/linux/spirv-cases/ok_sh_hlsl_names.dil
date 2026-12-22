@@ -1,0 +1,22 @@
+// expect: ok
+// SH-23: names fxc refuses that GLSL takes (renamed on the way).
+Case : Item {
+    Rectangle {
+        width: 40; height: 40
+        ShaderEffect {
+            u0: 0.5; u1: 0.5; u2: 0.5
+            fragment {
+                float pixelshader(float x) { return x; }
+                void main()
+                {
+                    float Buffer = u0;
+                    float stateblock = u1;
+                    float NULL = 0.25;
+                    float float4 = 0.5;
+                    float lineadj = pixelshader(Buffer);
+                    fColor = vec4(Buffer, stateblock, NULL + float4, lineadj);
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,158 @@
+// The guide's second part: customising a control DIL ships, from one
+// property to a component of the app's own based on Button.
+
+// A button for what cannot be undone. Based on Button, so it is a Button in
+// every other way; only the colours it defaults to are its own, and a screen
+// may still give it others.
+DangerButton : Button {
+    id: control
+    highlighted: true
+    background: control.down ? Dil.darker(Theme.error, 1.2) : Theme.error
+    textColor: Theme.onError
+}
+
+// A button whose artwork is the app's own: a gradient pill that sinks a
+// little under the finger. Based on AbstractButton -- every button's
+// behaviour, nothing drawn -- with both slots filled. (Based on Button, a
+// `background:` element written on the component's root is not drawn yet:
+// see tools/docs-guides/custom-controls/steps/derived_slot_bug.dil. On a
+// Button *instance* it is.)
+GradientButton : AbstractButton {
+    id: control
+
+    property color from: "#7a5af0"
+    property color to: "#2bd6c0"
+
+    horizontalPadding: 24
+    verticalPadding: 10
+    minHeight: 40
+    font.pixelSize: Theme.buttonFontSize
+
+    contentItem: Text {
+        text: control.text
+        color: "#ffffff"
+        opacity: control.enabled ? 1 : 0.6
+        font.pixelSize: control.font.pixelSize
+        font.weight: 500
+        horizontalAlignment: Text.AlignHCenter
+        verticalAlignment: Text.AlignVCenter
+    }
+    background: Rectangle {
+        radius: height / 2
+        scale: control.down ? 0.97 : 1
+        opacity: control.enabled ? 1 : 0.38
+        gradient: Gradient {
+            angle: 90
+            GradientStop { position: 0; color: control.from }
+            GradientStop { position: 1; color: control.to }
+        }
+        border.width: control.visualFocus ? 2 : 0
+        border.color: Theme.onSurface
+        Behavior on scale { NumberAnimation { duration: 90 } }
+    }
+}
+
+// A ToolButton with a count over its corner. What is written inside a Button
+// goes over its label (its `default property`), placed with anchors.
+BadgeToolButton : ToolButton {
+    id: control
+
+    property int count: 0
+
+    Rectangle {
+        visible: control.count > 0
+        anchors.top: parent.top
+        anchors.right: parent.right
+        anchors.topMargin: 4
+        anchors.rightMargin: 2
+        width: Math.max(18, badgeText.implicitWidth + 8)
+        height: 18
+        radius: 9
+        color: Theme.error
+        Text {
+            id: badgeText
+            anchors.centerIn: parent
+            text: control.count > 99 ? "99+" : "{control.count}"
+            color: Theme.onError
+            font.pixelSize: 11
+            font.weight: 600
+        }
+    }
+}
+
+ButtonsPage : Flickable {
+    id: page
+
+    property int saves: 0
+    property int inbox: 3
+
+    contentHeight: col.height + 32
+
+    Column {
+        id: col
+        x: 16
+        y: 16
+        width: page.width - 32
+        spacing: 14
+
+        Label { text: "1. Properties"; fontSize: Theme.titleFontSize }
+        Row {
+            spacing: 8
+            Button { text: "Plain" }
+            Button { text: "Green"; background: "#2e7d32"; textColor: "#ffffff" }
+            Button { text: "Square"; cornerRadius: 4 }
+            Button { text: "Big"; fontSize: 18; contentPadding: 14 }
+        }
+
+        Label { text: "2. Slots"; fontSize: Theme.titleFontSize }
+        Row {
+            spacing: 8
+            Button {
+                id: own
+                text: "Own art"
+                background: Rectangle {
+                    radius: 4
+                    color: own.down ? "#333333" : "#555555"
+                    border.width: own.visualFocus ? 2 : 0
+                    border.color: "#ffffff"
+                }
+                contentItem: Text {
+                    text: own.text.toUpperCase()
+                    color: "#ffffff"
+                    font.pixelSize: 13
+                    font.weight: 600
+                    verticalAlignment: Text.AlignVCenter
+                }
+            }
+            CheckBox {
+                id: star
+                text: "Starred"
+                contentItem: Text {
+                    leftPadding: star.indicator.width + star.spacing
+                    text: star.checked ? "★ " + star.text : "☆ " + star.text
+                    color: Theme.onSurface
+                    font.pixelSize: Theme.fontSize
+                    verticalAlignment: Text.AlignVCenter
+                }
+            }
+        }
+
+        Label { text: "3. Components of your own"; fontSize: Theme.titleFontSize }
+        Row {
+            spacing: 8
+            DangerButton { text: "Delete" }
+            GradientButton { text: "Save {page.saves}"; onClicked: { page.saves += 1 } }
+            GradientButton { text: "Off"; enabled: false }
+        }
+        Row {
+            spacing: 8
+            BadgeToolButton {
+                icon.source: "icons/history.svg"
+                count: page.inbox
+                onClicked: { page.inbox += 1 }
+            }
+            BadgeToolButton { icon.source: "icons/tune.svg"; count: 120 }
+            ToolButton { text: "Clear"; onClicked: { page.inbox = 0 } }
+        }
+    }
+}

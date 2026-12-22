@@ -1,0 +1,27 @@
+// Dial's startAngle/endAngle, driven by dial_angles_probe_dtest.cpp:
+// five dials, each turned by the drags were recorded on the plain
+// Dial (see the test for the numbers).
+
+DialAnglesProbe : Item {
+    id: root
+    width: 1100
+    height: 220
+
+    Dial { id: def;  x: 0;   y: 0; width: 200; height: 200; value: 0.5 }
+    Dial { id: defw; x: 220; y: 0; width: 200; height: 200; value: 0.5; wrap: true; onWrapped: { root.wraps = root.wraps + 1 } }
+    Dial { id: full; x: 440; y: 0; width: 200; height: 200; value: 0.5; startAngle: 0; endAngle: 360 }
+    Dial { id: half; x: 660; y: 0; width: 200; height: 200; value: 0.5; startAngle: -90; endAngle: 90 }
+    Dial { id: r270; x: 880; y: 0; width: 200; height: 200; value: 0.25; startAngle: -135; endAngle: 135 }
+
+    readonly property real a0: def.angle
+    readonly property real a1: defw.angle
+    readonly property real a2: full.angle
+    readonly property real a3: half.angle
+    readonly property real a4: r270.angle
+    readonly property real v0: def.value
+    readonly property real v1: defw.value
+    readonly property real v2: full.value
+    readonly property real v3: half.value
+    readonly property real v4: r270.value
+    property int wraps: 0
+}

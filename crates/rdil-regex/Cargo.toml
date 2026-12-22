@@ -1,0 +1,34 @@
+[package]
+name = "rdil-regex"
+description = "rdil's regular expressions (DIL's dil_regex): JavaScript's syntax, one backtracking machine over code points, shared by rdilc and the runtime"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+rdil-text = { path = "../rdil-text" }
+
+[features]
+default = []
+# \p{...} and \P{...}: Unicode's property sets (about 40 KB of tables). rdilc turns it
+# on; an app does through rdil's `regex_unicode`. Without it the parser refuses \p.
+props = []
+
+[dev-dependencies]
+rdil-test = { path = "../rdil-test" }
+
+[lints]
+workspace = true
+
+# DIL's tests/text-strings/regex-test.ps1: every corpus pattern against node's answers
+# (tests/data/regex_expected.rs, written by tools/regex/regex_expected.js).
+[[test]]
+name = "regex_corpus"
+path = "tests/regex_corpus.rs"
+harness = false
+required-features = ["props"]

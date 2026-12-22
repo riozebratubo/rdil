@@ -1,0 +1,30 @@
+[package]
+name = "rdil-test-qry-legacy"
+description = "DIL's tests/qry-legacy: migrate() with an app-owned counter, `ensure column` and a Baseline"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+build = "build.rs"
+
+[lib]
+path = "lib.rs"
+
+[dependencies]
+rdil-sql = { path = "../../crates/rdil-sql" }
+rdil-ui = { path = "../../crates/rdil-ui" }
+
+[build-dependencies]
+rdilc = { path = "../../rdilc" }
+
+[dev-dependencies]
+rdil-test = { path = "../../crates/rdil-test" }
+
+[[test]]
+name = "qry_legacy"
+path = "qry_legacy.rs"
+harness = false
+
+[lints]
+workspace = true

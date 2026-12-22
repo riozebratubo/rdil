@@ -1,0 +1,15 @@
+// dilc review 2026-10-28: the operators the lexer learned (**, %=, **=, &&=,
+// ||=, ??=) are spaced like the others, and two colons written apart stay
+// apart -- put together, `x: : 10` came back `x:: 10`, then `x::10`.
+Probe : Item {
+    property real r: 2 ** 3 ** 2
+    x: : 10
+    function f() {
+        n %= 3
+        r **= 2
+        b &&= c
+        b ||= d
+        h ??= k
+        xs[nx()]++
+    }
+}

@@ -1,0 +1,66 @@
+// Indentation: blocks, continuation, braceless bodies, switch, states.
+native {
+#include "app.h"
+  int keep_this_as_written;
+}
+
+struct Stats {
+    best: int
+    moods: list<Mood>
+  spot: point
+}
+
+Panel : Item {
+    id: root
+    property bool   flat: false
+    property bool   highlighted: false
+    property color  ink: "#000"
+    property real   width2: 0          // aligned comments
+    property int    count: 0           // stay aligned
+
+    property real total: root.count
+                         + root.width2
+                         - 4
+    readonly property bool row:
+        root.flat
+        && root.highlighted
+
+    function pick(k: int) -> int {
+        if (k > 0)
+            return k
+        else
+            return -k
+    }
+
+    function name(b: int) -> string {
+        switch (b) {
+        case 1:
+            return "one"
+        default:
+            return "many"
+        }
+    }
+
+    onClicked:
+    {
+        root.count = root.count + 1
+    }
+
+    Rectangle { height: 40
+        SequentialAnimation {
+            NumberAnimation { to: 0 }
+        }
+    }
+
+    animate width { duration: 200ms; easing: ease-in-out }
+
+    states [
+        open : { root.flat: true }
+        closed when root.count > 3 : { root.flat: false }
+    ]
+
+    Text { color: "#1c1b1f";
+        width: fill
+        text: "x"
+    }
+}

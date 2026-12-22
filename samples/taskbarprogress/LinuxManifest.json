@@ -1,0 +1,9 @@
+{
+  "name": "TaskbarProgress",
+  "id": "org.dil.taskbarprogress",
+  "desktop_id": "org.dil.taskbarprogress",
+  "description": "TaskbarProgress",
+  "categories": "Utility;",
+  "min_size": [320, 300],
+  "default_size": [560, 360]
+}

@@ -1,0 +1,22 @@
+[package]
+name = "rdil-test-runtime-threads"
+description = "DIL's tests/runtime-threads: rdil_core::worker's SerialWorker"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+rdil-core = { path = "../../crates/rdil-core" }
+
+[dev-dependencies]
+rdil-test = { path = "../../crates/rdil-test" }
+
+[[test]]
+name = "worker_test"
+path = "worker_test.rs"
+harness = false
+
+[lints]
+workspace = true

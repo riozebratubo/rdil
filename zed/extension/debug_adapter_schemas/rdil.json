@@ -1,0 +1,14 @@
+{
+  "type": "object",
+  "description": "An rdil app under rdil-dap: lldb-dap's launch and attach fields, plus where the .dilmap files are.",
+  "properties": {
+    "request": { "type": "string", "enum": ["launch", "attach"] },
+    "program": { "type": "string", "description": "The app built with debug info (cargo build -p <app> --profile rdbg)" },
+    "cwd": { "type": "string" },
+    "args": { "type": "array", "items": { "type": "string" } },
+    "pid": { "type": "integer", "description": "attach: the process" },
+    "stopOnEntry": { "type": "boolean" },
+    "dilmaps": { "type": "array", "items": { "type": "string" }, "description": "Folders with the .dilmap files; by default the program's target/<profile>/build" }
+  },
+  "required": ["request"]
+}

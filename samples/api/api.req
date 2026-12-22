@@ -1,0 +1,89 @@
+// api.req -- every request the api sample makes, declared.
+//
+// JSONPlaceholder (https://jsonplaceholder.typicode.com) is a public fake REST
+// API: users, their posts, and a POST that answers as if it had stored one.
+// Nothing here is called from C++. api.dil names each block by its id in a
+// `Request { }` element; dilc checks the id, the field names and their types
+// when it compiles the screen, and writes the class each block becomes.
+
+native {
+// (dil2rdil: the types this file names are the crate's own Rust; the C++ was)
+// C++: // app::User, app::Post and the two models the arrays below are merged into.
+// C++: #include "api_types.h"
+}
+
+// What every request shares. No url of its own, so it cannot be sent: it is
+// only ever reused.
+Common {
+    id: common
+
+    base    "https://jsonplaceholder.typicode.com/"
+    header  string "Accept": "application/json"
+    timeout connect 15000 read 30000
+    retry   1
+}
+
+// GET /users -- an array at the document's root, merged into app::users() by
+// id. A refresh that brings back the same users keeps every row in place, so
+// a delegate keeps what it was showing; a user who left is removed and a new
+// one inserted where the answer puts them.
+ListUsers {
+    id: users
+
+    use request Common
+    url "users"
+
+    result json array path "" into model "app::users()" key "id" {
+        type native "app::User"
+        member int    "id"
+        member string "name"
+        member string "username"
+        member string "email"
+        member string "phone": ""
+        member string "website": ""
+        member string "city"    path "/address/city": ""
+        member string "company" path "/company/name": ""
+    }
+}
+
+// GET /posts?userId=3 -- one user's posts. `userId` is a query parameter the
+// screen sets on the element, typed: dilc refuses a string there.
+ListPosts {
+    id: posts
+
+    use request Common
+    url "posts"
+
+    param get int "userId"           // required: no default
+
+    result json array path "" into model "app::posts()" {
+        type native "app::Post"
+        member int    "id"
+        member int    "userId"
+        member string "title"
+        member string "body"
+    }
+}
+
+// POST /posts with a JSON body. JSONPlaceholder answers 201 with what it was
+// sent plus the id it would have given the post; the screen reads the id and
+// the title back through `result`.
+CreatePost {
+    id: newpost
+
+    use request Common
+    url  "posts"
+    verb post
+
+    param post int    "userId"
+    param post string "title"
+    param post string "body": ""
+
+    body json                        // {"userId": 3, "title": "...", "body": "..."}
+
+    result json object {
+        type "Created"               // no `native`: dilc writes the struct
+        member int    "id"
+        member string "title": ""
+    }
+}

@@ -1,0 +1,32 @@
+// expect: ok
+// Repro (2026-10-19, found writing docs/CUSTOM_CONTROLS_AND_STYLES.md):
+// `background: <element>` written on the ROOT of a component based on Button
+// is not drawn. The same element given on a Button INSTANCE is.
+//
+// Cause (dil/compiler/dil_inherit.cpp, fill_slot): the slot's holder in
+// button.dil is a StackLayout (backgroundHolder) whose default child,
+// `backgroundArtTurn`, has an id. fill_slot keeps id'd children (the base's
+// code still reads backgroundArt), hides them with visible: false, and appends
+// the given element AFTER them. The StackLayout shows its first child -- the
+// hidden art -- so the element at index 1 never shows. AbstractButton's holder
+// starts empty, so a component based on AbstractButton is not affected.
+//
+// Seen in the preview (samples/customstyleguide, material): ProbeA and ProbeC
+// draw only their white labels on the page; the instance "B" draws its pill.
+
+ProbeA : Button {
+    id: control
+    textColor: "#ffffff"
+    background: Rectangle { radius: 6; color: "#7a5af0" }
+}
+
+DerivedSlotBug : Row {
+    spacing: 8
+    ProbeA { text: "A: not drawn" }
+    Button {
+        id: b
+        text: "B: drawn"
+        textColor: "#ffffff"
+        background: Rectangle { radius: 6; color: "#7a5af0" }
+    }
+}

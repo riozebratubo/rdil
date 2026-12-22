@@ -1,0 +1,12 @@
+{
+  "name": "WinProbe",
+  "id": "org.dil.winprobe",
+  "default_size": [
+    500,
+    400
+  ],
+  "min_size": [
+    360,
+    300
+  ]
+}

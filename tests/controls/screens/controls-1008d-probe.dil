@@ -1,0 +1,141 @@
+// Controls review PASS 16 (2026-10-08): orthogonality of sizes and UX, probed.
+// Each check states the expected behaviour (Material sources) or the rule
+// every style should keep; the dtest asserts it. A failure is a finding.
+//
+//   dly   a DelayButton stands as tall as a Button with the same label: the
+//         DelayButton is a Button with a track (implicitHeight = max(
+//         background + insets, content + paddings), the same formula).
+//   chk   a checkable ToolButton (and a checkable flat Button) LOOKS checked:
+//         material2 tints its label with the accent; M3's selected icon
+//         button is filled; WinUI's checked ToggleButton is the accent.
+//   big   a text box given a large font grows with it, as every box does
+//         (implicitHeight = max(textFieldHeight, contentHeight + paddings)):
+//         TextField, ComboBox and SpinBox alike. A TextArea already does.
+//   swk   a SwipeDelegate is an AbstractButton: Tab reaches it and Space clicks
+//         it, as it does an ItemDelegate or a CheckDelegate.
+//   cme   the editable ComboBox: Return on text no row has makes
+//         currentIndex -1 and keeps the typed text (acceptInput).
+//   mbi   a MenuBarItem's type is the menu's (MenuBar font is
+//         menuItemFont: 16 regular in Material).
+//   cdl   (material2) CheckDelegate and SwipeDelegate read the ListView
+//         font (16 regular), not ItemDelegate's ItemView font (14 medium).
+//   tbw   a TabButton written with a width keeps it in a TabBar (the
+//         updateLayout shares the rest among the tabs without one).
+//   row   a ComboBox's list rows are MenuItem tall (the delegate IS a
+//         MenuItem), so a combo list and a menu read as one.
+
+ControlsProbe1008d : Item {
+    id: root
+
+    Rectangle { anchors.fill: parent; color: Theme.surface }
+
+    // ---- dly: a Button and a DelayButton with the same label ------------------
+    Button      { id: bt; x: 10;  y: 10; text: "Erase" }
+    DelayButton { id: db; x: 130; y: 10; text: "Erase" }
+    RoundButton { id: rbt; x: 260; y: 10; text: "+" }
+
+    // ---- chk: checkable tool and flat buttons ---------------------------------
+    ToolButton { id: tbc; x: 10;  y: 80; text: "Bold"; checkable: true }
+    Button     { id: fbc; x: 120; y: 80; text: "Flat"; flat: true; checkable: true }
+    // ...and a raised one, whose checked fill every style draws: the control.
+    Button     { id: nbc; x: 230; y: 80; text: "Norm"; checkable: true }
+    function checkBoth() { tbc.checked = true; fbc.checked = true; nbc.checked = true }
+    // Judged by the colours the controls work out, not by pixels: a headless
+    // grab draws no glyphs (found here: a Label's crop has no ink pixels), so
+    // a label's colour cannot be read off a picture.
+    readonly property bool  tbcChecked: tbc.checked
+    readonly property color tbcInk: tbc.textColor
+    readonly property color tbcFill: tbc.background
+    readonly property color fbcInk: fbc.textColor
+    readonly property color fbcFill: fbc.background
+    readonly property color nbcFill: nbc.background
+    readonly property color nbcInk: nbc.textColor
+
+    // ---- big: the text boxes given a 48 px face --------------------------------
+    TextField { id: tfl; x: 10;  y: 150; width: 200; placeholderText: "Big"; font.pixelSize: 48 }
+    ComboBox  { id: cbl; x: 220; y: 150; width: 190; model: ["A", "B"]; fontSize: 48 }
+    SpinBox   { id: sbl; x: 10;  y: 240; from: 0; to: 9; value: 3; fontSize: 48 }
+    TextArea  { id: tal; x: 220; y: 240; width: 190; placeholderText: "Area"; font.pixelSize: 48 }
+    readonly property real tflPadY: tfl.topPadding + tfl.bottomPadding
+    readonly property real cblRow: cbl.rowHeight
+
+    // ---- swk: a button, then a swipe row, then a button -----------------------
+    property int sdClicks: 0
+    Button { id: sdb; x: 10; y: 340; text: "A" }
+    SwipeDelegate {
+        id: sd
+        x: 10; y: 400; width: 200
+        text: "Row"
+        swipe.right: Label { text: "Del" }
+        onClicked: { root.sdClicks += 1 }
+    }
+    Button { id: sda; x: 300; y: 340; text: "B" }
+    function focusSdb() { sdb.forceActiveFocus() }
+    readonly property bool sdbFocused: sdb.activeFocus
+    readonly property bool sdFocused: sd.activeFocus
+    readonly property bool sdaFocused: sda.activeFocus
+
+    // ---- cme: an editable combo box ---------------------------------------------
+    property int cmeAcc: 0
+    ComboBox {
+        id: cme
+        x: 10; y: 470; width: 200
+        editable: true
+        model: ["Lisbon", "Porto", "Faro"]
+        onAccepted: { root.cmeAcc += 1 }
+    }
+    readonly property int    cmeIdx: cme.currentIndex
+    readonly property string cmeEdit: cme.editText
+    readonly property string cmeText: cme.currentText
+
+    // ---- mbi: a menu bar ----------------------------------------------------------
+    MenuBar {
+        id: mb
+        x: 10; y: 540; width: 300
+        MenuBarItem { id: mbi; text: "File" }
+    }
+    readonly property real mbiFont: mbi.fontSize
+
+    // ---- cdl: a check row and a swipe row's type ---------------------------------
+    CheckDelegate { id: cdl; x: 10; y: 600; width: 200; text: "Check" }
+    readonly property real cdlFont: cdl.fontSize
+    readonly property real sdFont: sd.fontSize
+    ItemDelegate  { id: idl; x: 220; y: 600; width: 180; text: "Item" }
+    readonly property real idlFont: idl.fontSize
+
+    // ---- tbw: a tab bar with one tab given a width ------------------------------
+    TabBar {
+        id: tbx
+        x: 10; y: 670; width: 300
+        TabButton { id: tx1; text: "A"; width: 60 }
+        TabButton { id: tx2; text: "B" }
+        TabButton { id: tx3; text: "C" }
+    }
+
+    // ---- tal: a text area's label floats (where the style floats one) ----------
+    TextArea { id: tfa; x: 10; y: 740; width: 200; placeholderText: "Notes"; text: "x" }
+    readonly property real tfaOverhang: tfa.labelOverhang
+    readonly property real tfaTopInset: tfa.topInset
+
+    // ---- bar: a short area with a long text scrolls in its box and shows a
+    //      bar while the text moves; one filling a bare ScrollView hands the
+    //      view the bar. The text is set once the screen stands, as an
+    //      editor's is.
+    TextArea { id: tao; x: 220; y: 740; width: 190; height: 90 }
+    ScrollView {
+        id: svb
+        x: 10; y: 850; width: 200; height: 100
+        TextArea { id: tab2 }
+    }
+    readonly property real svbOffset: svb.offset
+    readonly property real tab2TopInset: tab2.topInset
+    readonly property real tab2Overhang: tab2.labelOverhang
+    function fillAreas() {
+        let s: string = ""
+        for i in 0..40 {
+            s += "line " + i + "\n"
+        }
+        tao.text = s
+        tab2.text = s
+    }
+}

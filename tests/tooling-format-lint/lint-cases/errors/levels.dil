@@ -1,0 +1,16 @@
+// Lint cases: levels from .dillint. empty-handler is an error here, so the run
+// fails; unused-local is off.
+
+LevelsScreen : Item {
+    id: root
+    property int count: 0
+    function go() {
+        let a = 1
+        root.count = 1
+    }
+    MouseArea {   // expect a11y-no-name
+        Accessible.name: "x"
+        onClicked: { }   // expect empty-handler
+        onPressed: { root.go() }
+    }
+}

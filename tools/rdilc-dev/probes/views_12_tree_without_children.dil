@@ -1,0 +1,7 @@
+// aim: a tree over this list
+struct Row { name: string; n: int }
+Screen : VerticalLayout {
+    id: root
+    property list<Row> rows: [Row { name: "a" }]
+    TreeView { height: 50; model: root.rows; delegate: Text { text: model.name } }
+}

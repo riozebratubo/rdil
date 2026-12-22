@@ -1,0 +1,7 @@
+// aim: a capitalization worked out while running
+Screen : VerticalLayout {
+    id: root
+    property int n: 0
+    TextMetrics { id: tm; text: "a"; font.capitalization: root.n > 0 ? Font.AllUppercase : Font.MixedCase }
+    Text { text: "{tm.width}" }
+}

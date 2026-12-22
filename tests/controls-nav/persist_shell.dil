@@ -1,0 +1,25 @@
+// navtest: the back stack kept across a restart.
+import "pages.dil"
+
+PersistShell : Item {
+    width: 400
+    height: 600
+
+    property int  stackDepth: stack.depth
+    property int  bookShown: bookPage.bookId
+    property bool topIsHome: stack.currentItem == home
+    property bool topIsBook: stack.currentItem == bookPage
+
+    StackView {
+        id: stack
+        anchors.fill: parent
+        initialItem: home
+        Page { id: home }
+        BookPage { id: bookPage }
+    }
+
+    Navigator { routes: Nav; stack: stack; persist: true }
+
+    // dilc review 2026-10-19 RN-19: a fresh copy over the held page.
+    function openFreshBook(n: int) { Nav.book.push(n) }
+}

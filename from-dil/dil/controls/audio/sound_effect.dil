@@ -1,0 +1,33 @@
+// SoundEffect { } -- an element: a short sound decoded once, kept,
+// and played with low latency; each play() is a voice of its own, so presses
+// in quick succession overlap rather than restart. Needs
+// dil_app(... AUDIO).
+//
+//     SoundEffect { id: click; source: "sounds/click.wav" }
+//     Button { onClicked: click.play() }
+//
+// loops: SoundEffect.Infinite (-2) plays until stop().
+
+native object SoundEffect class "dil::SoundEffectObject" header "dil/audio/dil_audio_objects.h"
+{
+    enum Status { Null, Loading, Ready, Error }
+    enum Loops { Infinite = -2 }
+
+    property string source read getSource write setSource
+    property real volume read getVolume write setVolume
+    property bool muted read getMuted write setMuted
+    property int loops read getLoops write setLoops
+
+    readonly property bool playing read getPlaying
+    readonly property int status read getStatus
+    readonly property bool loaded read getLoaded
+    readonly property string errorString read getErrorString
+
+    function play()
+    function stop()
+    function isLoaded() -> bool
+
+    signal playingChanged()
+    signal statusChanged()
+    signal loadedChanged()
+}

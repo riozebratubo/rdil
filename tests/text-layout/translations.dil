@@ -1,0 +1,14 @@
+// TRANSLATIONS through rdilc's build glue: dTr and dTranslate against the catalog
+// i18n/pt_BR.po compiles to, the language switched at run time.
+
+Translations : Rectangle {
+    id: root
+    width: 200
+    height: 100
+
+    function hello() -> string { return dTr("Hello") }
+    function menu() -> string { return dTranslate("Menu", "Open") }
+    function files(n: int) -> string { return dTr("%n file(s)", "", n) }
+
+    Text { id: label; text: dTr("Hello") }
+}

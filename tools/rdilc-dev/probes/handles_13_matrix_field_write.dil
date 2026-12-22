@@ -1,0 +1,6 @@
+// aim: writing a matrix4x4's field
+Screen : VerticalLayout {
+    id: root
+    property matrix4x4 m: Dil.matrix4x4()
+    Text { text: "x"; onClicked: { m.m14 = 5 } }
+}

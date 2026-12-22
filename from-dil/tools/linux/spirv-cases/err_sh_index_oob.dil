@@ -1,0 +1,13 @@
+// expect: is out of range for a vec3
+// SH-11: a constant index out of range (GL compile error, fxc X3504).
+Case : Item {
+    Rectangle {
+        width: 40; height: 40
+        ShaderEffect {
+            u0: 0.5
+            fragment {
+                void main() { vec3 v = vec3(u0); fColor = vec4(v[3]); }
+            }
+        }
+    }
+}

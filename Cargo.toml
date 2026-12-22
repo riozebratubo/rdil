@@ -1,0 +1,172 @@
+# rdil's workspace (DECISIONS.md).
+#
+# The version here is build metadata only (D12): rdil_version.txt holds the real,
+# four-part version, and tools/check-version.ps1 keeps the two (and dil_version.h) in step.
+[workspace]
+resolver = "3"
+members = [
+    "crates/rdil",
+    "crates/rdil-core",
+    "crates/rdil-json",
+    "crates/rdil-net",
+    "crates/rdil-sql",
+    "crates/rdil-zip",
+    "crates/rdil-xml",
+    "crates/rdil-wav",
+    "crates/rdil-qr",
+    "crates/rdil-doc",
+    "crates/rdil-pdfium",
+    "crates/rdil-crypto",
+    "crates/rdil-secret",
+    "crates/rdil-notify",
+    "crates/rdil-work",
+    "crates/rdil-alarm",
+    "crates/rdil-push",
+    "crates/rdil-keepalive",
+    "crates/rdil-autostart",
+    "crates/rdil-volume",
+    "crates/rdil-sysstats",
+    "crates/rdil-nowplaying",
+    "crates/rdil-files",
+    "crates/rdil-process",
+    "crates/rdil-tray",
+    "crates/rdil-audio",
+    "crates/rdil-ocr",
+    "crates/rdil-media",
+    "crates/rdil-video",
+    "crates/rdil-bt",
+    "crates/rdil-dyn",
+    "crates/rdil-test",
+    "crates/rdil-host-headless",
+    "crates/rdil-host-windows",
+    "crates/rdil-host-android",
+    "crates/rdil-host-linux",
+    "crates/rdil-host-macos",
+    "crates/rdil-dbus",
+    "crates/rdil-text",
+    "crates/rdil-color",
+    "crates/rdil-regex",
+    "crates/rdil-image",
+    "crates/rdil-sys",
+    "crates/rdil-harfbuzz",
+    "crates/rdil-dav1d",
+    "crates/rdil-sqlite",
+    "crates/rdil-shaders",
+    "crates/rdil-render",
+    "crates/rdil-ui",
+    "rdilc",
+    "tests/proof",
+    "tests/controls",
+    "tests/android-bench",
+    "tests/android-host",
+    "tests/android-device",
+    "tests/runtime-windows",
+    "tests/net-core",
+    "tests/net-http",
+    "tests/net-req",
+    "tests/req-element",
+    "tests/me-later",
+    "tests/runtime-models-views",
+    "tests/req-live",
+    "tests/qry-core",
+    "tests/qry-element",
+    "tests/doc-page",
+    "tests/runtime-crypto",
+    "tests/text-strings-regex",
+    "tests/runtime-dyn",
+    "tests/runtime-signals",
+    "tests/runtime-threads",
+    "tests/lang-global-controller",
+    "tests/lang-global-reflect",
+    "tests/runtime-tips",
+    "tests/runtime-fast-frames",
+    "tests/guide-fixes",
+    "tests/apps-calculatortheme",
+    "tests/controls-nav",
+    "tests/runtime-notify",
+    "tests/desktop-system",
+    "tests/media-audio",
+    "tests/media-video",
+    "tests/text-layout",
+    "tests/qry-entities",
+    "tests/qry-legacy",
+    "tests/qry-sqlite-system",
+    "tests/media-zip",
+    "tests/text-markdown",
+    "tests/debugger-lines",
+    "debugger/dap",
+    "debugger",
+    "samples/blank",
+    "samples/openprobe",
+    "samples/multiwin",
+    "tools/linux/probe",
+    "tools/r20/sheetprobe",
+    "tools/r20/menuanim",
+    "tools/doc/doc-dump",
+    "tools/doc/epub-dump",
+    "tools/linux/winprobe",
+    "tools/macos/probe",
+    "tools/macos/menuprobe",
+    "tools/macos/sysprobe",
+    "tools/rdil-install",
+    "dil2rdil",
+    "preview/abi",
+    "preview/world",
+    "preview/shell",
+]
+# Projects with workspaces of their own (their own profiles or targets).
+exclude = [
+    "tools/size-floor",
+]
+
+# Build-time helpers copied into third_party (D6, D14): crates.io's names point at the
+# pinned copies, so nothing is fetched.
+[patch.crates-io]
+cc = { path = "third_party/cc" }
+find-msvc-tools = { path = "third_party/find-msvc-tools" }
+shlex = { path = "third_party/shlex" }
+
+[workspace.package]
+version = "1.0.0+7"
+edition = "2024"
+license = "MIT"
+publish = false
+rust-version = "1.102"
+
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+missing_debug_implementations = "allow"
+
+[workspace.lints.clippy]
+undocumented_unsafe_blocks = "deny"
+
+# Release: the smallest binaries (D5). The build scripts add -Zbuild-std and the
+# panic/fmt flags (tools/size-floor/RESULTS.md shows what they save).
+[profile.release]
+opt-level = "z"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
+debug = false
+incremental = false
+
+# Development: Rust's default unwinding, so a test that panics is one failure the
+# runner reports (as DIL Test reports an exception) rather than the end of the run.
+# rdil's own code never catches a panic; only rdil-test's runner does.
+[profile.dev]
+opt-level = 1
+
+# What the debugger runs (debugger, R15): no optimisation, full debug info, so every
+# statement is a line the program stops on and every local is there to read. The .dilmap
+# is written by itself in a build with debug info.
+[profile.rdbg]
+inherits = "dev"
+opt-level = 0
+debug = 2
+
+# Release with symbols, for the debugger and the size report.
+[profile.release-sym]
+inherits = "release"
+strip = false
+debug = "line-tables-only"

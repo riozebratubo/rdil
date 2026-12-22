@@ -1,0 +1,84 @@
+// Screen parity: onClicked handlers and the statements they hold.
+
+Tile : Rectangle {
+    property int taps: 0
+    property real grow: 0
+    width: 60 + grow
+    height: 40
+    color: taps % 2 == 0 ? "#335577" : "#775533"
+    onClicked: {
+        taps = taps + 1
+        if (taps > 3) {
+            grow = grow + 6
+        }
+    }
+}
+
+Screen : ColumnLayout {
+    id: root
+    property int count: 0
+    property real gap: 4
+    property bool wide: false
+    property string label: "none"
+    spacing: gap
+
+    Rectangle {
+        id: top
+        height: 60
+        color: root.wide ? "#224466" : "#446622"
+        onClicked: {
+            root.count = root.count + 1
+            let n = root.count * 2
+            if (n > 6) {
+                root.wide = !root.wide
+                root.label = "wide {n}"
+            } else if (n == 4) {
+                root.label = "four"
+            } else {
+                root.gap = root.gap + 1.5
+            }
+        }
+        Rectangle {
+            id: inner
+            x: 10
+            y: 10
+            width: 80
+            height: 30
+            color: "#aa3344"
+            opacity: 1
+            onClicked: {
+                let i = 0
+                let sum = 0
+                while (i < root.count) {
+                    i = i + 1
+                    if (i == 2) {
+                        continue
+                    }
+                    sum = sum + i
+                }
+                for k in 0..3 {
+                    sum = sum + k
+                }
+                root.gap = sum
+                inner.opacity = inner.opacity > 0.5 ? 0.4 : 1
+            }
+        }
+    }
+
+    RowLayout {
+        spacing: 6
+        Tile { id: a }
+        Tile { id: b; grow: root.gap }
+        Rectangle {
+            width: 50
+            height: 40
+            color: "#888888"
+            onClicked: {
+                a.grow = a.grow + 10
+                root.count = 0
+            }
+        }
+    }
+
+    Text { text: "{root.label} {root.count} {a.taps} {b.taps}"; color: "#ffffff"; pixelSize: 14 }
+}

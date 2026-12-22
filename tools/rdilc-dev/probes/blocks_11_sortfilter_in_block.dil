@@ -1,0 +1,11 @@
+// aim: a SortFilterModel in a repeated block
+Screen : VerticalLayout {
+    id: root
+    property list<string> words: ["b", "a"]
+    for i in 0..2 {
+        VerticalLayout {
+            SortFilterModel { id: m; model: root.words }
+            Repeater { model: m; Text { text: modelData } }
+        }
+    }
+}

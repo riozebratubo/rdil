@@ -1,0 +1,16 @@
+// expect: ok
+Case : Item {
+    Rectangle {
+        width: 40; height: 40
+        ShaderEffect {
+            u0: 0.5
+            fragment {
+float helper(float x);
+vec3 shade(vec3 c, float k);
+float helper(float x) { return x * 0.5; }
+vec3 shade(vec3 c, float k) { return c * helper(k); }
+void main() { fColor = vec4(shade(vec3(1.0), u0), 1.0); }
+            }
+        }
+    }
+}

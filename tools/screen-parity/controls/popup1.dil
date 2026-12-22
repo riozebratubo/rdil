@@ -1,0 +1,35 @@
+// A Popup opened and closed by buttons, by a press outside and by Escape; modal or not,
+// placed or centred; and what it says as it comes and goes.
+Screen : VerticalLayout {
+    id: root
+    property bool modal: false
+    property real pad: 12
+    property int said: 0
+    spacing: 6
+
+    Button { text: "Open"; onClicked: { sheet.open() } }
+    Button { text: "Open at"; onClicked: { placed.open() } }
+    Label { text: "{sheet.opened} {placed.opened} {root.said}" }
+
+    Popup {
+        id: sheet
+        modal: root.modal
+        padding: root.pad
+        onAboutToShow: { root.said += 1 }
+        onAboutToHide: { root.said += 10 }
+        onOpened: { root.said += 100 }
+        onClosed: { root.said += 1000 }
+        ColumnLayout {
+            Label { text: "Saved" }
+            Button { text: "Close"; onClicked: { sheet.close() } }
+        }
+    }
+    Popup {
+        id: placed
+        x: 40
+        y: 90
+        width: 160
+        closePolicy: Popup.CloseOnEscape
+        Label { text: "placed {root.pad}" }
+    }
+}

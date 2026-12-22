@@ -1,0 +1,44 @@
+[package]
+name = "rdil-test-net-core"
+description = "DIL's tests/net-core: the net core against the fake backend (net_unit), JSON (json_unit), downloads"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[lib]
+path = "lib.rs"
+
+[dependencies]
+rdil-net = { path = "../../crates/rdil-net", features = ["fake"] }
+rdil-ui = { path = "../../crates/rdil-ui" }
+rdil-core = { path = "../../crates/rdil-core" }
+rdil-json = { path = "../../crates/rdil-json" }
+
+[dev-dependencies]
+rdil-test = { path = "../../crates/rdil-test" }
+
+[[test]]
+name = "net_unit"
+path = "net_unit.rs"
+harness = false
+
+
+[[test]]
+name = "json_unit"
+path = "json_unit.rs"
+harness = false
+
+[lints]
+workspace = true
+
+[[test]]
+name = "json_stream"
+path = "json_stream.rs"
+harness = false
+
+[[test]]
+name = "tcp"
+path = "tcp.rs"
+harness = false

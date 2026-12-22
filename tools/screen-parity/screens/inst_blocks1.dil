@@ -1,0 +1,33 @@
+// A repeated block written inside an instance: the copies go into the component's content
+// beside what the component put there itself, which stays.
+Shelf : Rectangle {
+    default property alias content: box.children
+    width: 120
+    height: 110
+    color: "#305070"
+    VerticalLayout {
+        id: box
+        spacing: 2
+        Rectangle { width: 40; height: 6; color: "#d0a030" }
+    }
+}
+
+Screen : VerticalLayout {
+    id: root
+    property int n: 2
+    spacing: 3
+
+    Shelf {
+        Rectangle { width: 20; height: 8; color: "#30d0a0" }
+        for i in root.n {
+            Rectangle { width: 10 + i * 9; height: 8; color: "#7a5af0" }
+        }
+        Rectangle { width: 30; height: 8; color: "#703050" }
+    }
+    Rectangle {
+        width: 30
+        height: 10
+        color: "#7a5af0"
+        onClicked: { root.n = (root.n + 1) % 5 }
+    }
+}

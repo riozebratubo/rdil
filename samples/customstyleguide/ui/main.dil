@@ -1,0 +1,103 @@
+// Custom Style Guide -- the sample behind docs/CUSTOM_CONTROLS_AND_STYLES.md.
+//
+// Four pages, one per part of the guide: chips (a component of the app's own),
+// buttons (customising a shipped control), theme (Theme, dark mode, the
+// accent, the app's own tokens) and controls (the stock controls in whatever
+// style the build picked). `page` picks one, so a screenshot can ask for it:
+//
+//     .\tools\preview.ps1 -App samples\customstyleguide --set page=2 --shot theme.bmp
+
+import "brand.dil"
+import "tag_chip.dil"
+import "buttons.dil"
+import "theme_page.dil"
+import "controls_page.dil"
+
+CustomStyleGuide : Item {
+    id: app
+
+    property int page: 0
+    // A handle on the Theme's dark mode for the preview's panel and
+    // `--set dark=true`, which set the screen's properties.
+    property bool dark: false
+    onDarkChanged: { Theme.dark = app.dark }
+
+    property list<Tag> tags: [
+        { name: "work", on: true }, { name: "home", on: false },
+        { name: "errands", on: false }, { name: "reading", on: true },
+        { name: "music", on: false }, { name: "garden", on: false },
+        { name: "travel", on: false }
+    ]
+    property list<string> people: ["Ana", "Bruno", "Chen", "Dara"]
+    property bool urgent: true
+
+    ApplicationWindow {
+        anchors.fill: parent
+
+        // The brand into the style. The accent colours the
+        // controls and the primary the tool bar (material2) and the tonal
+        // button's text (material, simple); materialyou makes its scheme
+        // from either. One brand colour for everything: both.
+        // Brand.seed follows Theme.dark, so the window writes it again when
+        // the mode changes.
+        Material.primary: Brand.seed
+        Material.accent: Brand.seed
+
+        header: TabBar {
+            currentIndex <=> app.page
+            TabButton { text: "Chips" }
+            TabButton { text: "Buttons" }
+            TabButton { text: "Theme" }
+            TabButton { text: "Controls" }
+        }
+
+        StackLayout {
+            width: fill
+            height: fill
+            currentIndex: app.page
+
+            Flickable {
+                id: chips
+                contentHeight: chipCol.height + 32
+                Column {
+                    id: chipCol
+                    x: 16
+                    y: 16
+                    width: chips.width - 32
+                    spacing: 14
+
+                    Label { text: "Filter chips"; fontSize: Theme.titleFontSize }
+                    Row {
+                        spacing: 8
+                        TagChip { text: "urgent"; tint: Theme.error; tintInk: Theme.onError
+                                  checked <=> app.urgent }
+                        TagChip { text: "starred"; checked: true }
+                        TagChip { text: "archived"; enabled: false }
+                    }
+
+                    Label { text: "A cloud of {app.tags.length} tags" ; fontSize: Theme.titleFontSize }
+                    TagCloud { id: cloud; width: parent.width; tags <=> app.tags }
+                    Label { text: "{cloud.picked} picked"; color: Theme.onSurfaceVariant }
+
+                    Label { text: "Input chips"; fontSize: Theme.titleFontSize }
+                    Flow {
+                        width: parent.width
+                        spacing: 8
+                        for p[i] in app.people {
+                            InputChip { text: p; onRemoved: { app.people.removeAt(i) } }
+                        }
+                    }
+                    Button {
+                        text: "Reset people"
+                        flat: true
+                        onClicked: { app.people = ["Ana", "Bruno", "Chen", "Dara"] }
+                    }
+                }
+            }
+
+            ButtonsPage { }
+            ThemePage { }
+            ControlsPage { }
+        }
+    }
+}

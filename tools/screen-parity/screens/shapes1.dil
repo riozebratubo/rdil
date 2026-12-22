@@ -1,0 +1,62 @@
+// Shape and ShapePath: the path elements, bound and written by handlers, a dashed stroke,
+// a fill gradient, and containsMode.
+Screen : VerticalLayout {
+    id: root
+    property real w: 80
+    property int taps: 0
+    spacing: 4
+
+    Shape {
+        width: 160
+        height: 70
+        containsMode: Shape.FillContains
+
+        ShapePath {
+            id: box
+            fillColor: "#30d0a0"
+            strokeColor: "#101010"
+            strokeWidth: 2
+            joinStyle: ShapePath.RoundJoin
+            startX: 4
+            startY: 4
+            PathLine { x: root.w; y: 4 }
+            PathQuad { x: root.w; y: 60; controlX: root.w + 30; controlY: 30 }
+            PathLine { x: 4; y: 60 }
+            PathLine { x: 4; y: 4 }
+        }
+
+        TapHandler { onTapped: { root.taps += 1; root.w = root.w + 10; box.strokeWidth = 4 } }
+    }
+
+    Shape {
+        width: 160
+        height: 80
+
+        ShapePath {
+            strokeColor: "#7a5af0"
+            strokeWidth: 3
+            capStyle: ShapePath.RoundCap
+            strokeStyle: ShapePath.DashLine
+            dashPattern: [3, 2]
+            dashOffset: root.taps
+            fillGradient: LinearGradient {
+                x1: 0
+                y1: 0
+                x2: root.w
+                y2: 0
+                GradientStop { position: 0; color: "#ff8800" }
+                GradientStop { position: 1; color: "#2040ff" }
+            }
+            PathRectangle { x: 4; y: 4; width: root.w; height: 40; radius: 8 }
+            PathMove { x: 110; y: 20 }
+            PathArc { x: 150; y: 60; radiusX: 30; radiusY: 30 }
+        }
+        ShapePath {
+            fillColor: "transparent"
+            strokeColor: "#d03060"
+            PathSvg { path: "M 4 50 C 30 80 60 40 90 70" }
+        }
+    }
+
+    Text { text: "{root.taps} {root.w}" }
+}

@@ -1,0 +1,16 @@
+{
+  "name": "Material You",
+  "id": "org.dil.materialyou",
+  "bundle_id": "org.dil.materialyou",
+  "description": "Material You",
+  "category": "public.app-category.utilities",
+  "copyright": "© Material You",
+  "min_size": [
+    320,
+    400
+  ],
+  "default_size": [
+    480,
+    860
+  ]
+}

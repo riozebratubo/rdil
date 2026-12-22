@@ -1,0 +1,10 @@
+node_modules/
+.grammar-repo/
+bin/
+extension/target/
+extension/Cargo.lock
+extension/extension.toml
+*/.corpus-files.txt
+
+# a parser built for a check
+tree-sitter-*/parser.lib

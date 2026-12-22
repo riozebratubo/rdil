@@ -1,0 +1,9 @@
+{
+  "name": "Controls Gallery",
+  "id": "org.dil.controlsgallery",
+  "bundle_id": "org.dil.controlsgallery",
+  "description": "Controls Gallery",
+  "category": "public.app-category.utilities",
+  "copyright": "© Controls Gallery",
+  "devices": "both"
+}

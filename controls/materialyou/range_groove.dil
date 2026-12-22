@@ -1,0 +1,155 @@
+// RangeGroove -- what a RangeSlider draws, in the Material You style.
+//
+// Material 3 Expressive's range slider: the Slider's 16 dp track cut by two
+// 4 dp bar handles, each with a 6 dp gap on both sides; primary between them,
+// secondary container outside them with a stop dot at each end. The handle
+// the finger holds narrows to 2 dp (the other keeps its width, as M3 draws
+// only the dragged handle pressed). Vertical, the track stands up and `first`
+// is the bottom end, as the RangeSlider maps a touch. Replaces
+// common/range_groove.dil, with the same properties.
+
+import "focus_ring.dil"
+
+RangeGroove : Item {
+    id: art
+
+    property real first: 0
+    property real second: 1
+    property bool vertical: false
+    property bool pressed: false
+    property bool firstPressed: false
+    property bool secondPressed: false
+    property bool hovered: false
+    property bool firstHovered: false
+    property bool secondHovered: false
+    property bool focused: false
+    // Keyboard focus is the FocusRing round the handle the keys move.
+    property bool firstFocused: false
+    property bool secondFocused: false
+    property bool active: true
+    property real handleSize: Theme.handleSize
+    property real groove: Theme.trackThickness
+    // Step marks (RangeSlider.ticks): M3's range slider shows its stop dots
+    // only; the steps are not drawn here.
+    property int  ticks: 0
+
+    // Along the way it runs and across it; c1 and c2 are the handles'
+    // centres, measured from the start -- the left, or a vertical one's
+    // bottom, so a vertical y is `len` less the centre.
+    readonly property real len: art.vertical ? art.height : art.width
+    readonly property real thick: art.vertical ? art.width : art.height
+    readonly property real room: Math.max(0, art.len - art.handleSize)
+    readonly property real c1: art.handleSize * 0.5 + art.room * art.first
+    readonly property real c2: art.handleSize * 0.5 + art.room * art.second
+    readonly property real g: Math.min(art.groove, art.thick)
+    readonly property real across: (art.thick - art.g) * 0.5
+    readonly property real outer: art.g * 0.5
+    readonly property real inner: 2
+
+    // Each handle's width: narrowed while it is the one held.
+    property real barWidth1: art.firstPressed && art.active ? 2 : Theme.handleWidth
+    property real barWidth2: art.secondPressed && art.active ? 2 : Theme.handleWidth
+    Behavior on barWidth1 {
+        NumberAnimation { duration: Theme.motionFastSpatial; easing.type: Easing.OutBack; easing.overshoot: 1.7 }
+    }
+    Behavior on barWidth2 {
+        NumberAnimation { duration: Theme.motionFastSpatial; easing.type: Easing.OutBack; easing.overshoot: 1.7 }
+    }
+    readonly property real cut1: art.barWidth1 * 0.5 + Theme.handleGap
+    readonly property real cut2: art.barWidth2 * 0.5 + Theme.handleGap
+    readonly property real barLength: Math.min(Theme.handleHeight, art.thick)
+
+    readonly property color fill: art.active ? Theme.trackActiveColor : Dil.alpha(Theme.onSurface, 0.38)
+    readonly property color track: art.active ? Theme.trackColor : Dil.alpha(Theme.onSurface, 0.12)
+    readonly property color bar: art.active ? Theme.handleColor : Dil.alpha(Theme.onSurface, 0.38)
+
+    // Before the first handle (the bottom piece, stood up).
+    Rectangle {
+        id: beforeBar
+        // Not at the end: a held bar (2 dp) left a 1 dp sliver there (review 24).
+        visible: art.first > 0 && art.c1 - art.cut1 > 0.5
+        x: art.vertical ? art.across : 0
+        y: art.vertical ? art.len - (art.c1 - art.cut1) : art.across
+        width: art.vertical ? art.g : art.c1 - art.cut1
+        height: art.vertical ? art.c1 - art.cut1 : art.g
+        color: art.track
+        topLeftRadius: art.vertical ? art.inner : art.outer
+        bottomLeftRadius: art.outer
+        topRightRadius: art.inner
+        bottomRightRadius: art.vertical ? art.outer : art.inner
+    }
+    // Between them.
+    Rectangle {
+        visible: art.c2 - art.c1 - art.cut1 - art.cut2 > 0.5
+        x: art.vertical ? art.across : art.c1 + art.cut1
+        y: art.vertical ? art.len - (art.c2 - art.cut2) : art.across
+        width: art.vertical ? art.g : art.c2 - art.c1 - art.cut1 - art.cut2
+        height: art.vertical ? art.c2 - art.c1 - art.cut1 - art.cut2 : art.g
+        color: art.fill
+        radius: art.inner
+    }
+    // After the second (the top piece, stood up).
+    Rectangle {
+        id: afterBar
+        visible: art.second < 1 && art.len - art.c2 - art.cut2 > 0.5
+        x: art.vertical ? art.across : art.c2 + art.cut2
+        y: art.vertical ? 0 : art.across
+        width: art.vertical ? art.g : art.len - art.c2 - art.cut2
+        height: art.vertical ? art.len - art.c2 - art.cut2 : art.g
+        color: art.track
+        topLeftRadius: art.vertical ? art.outer : art.inner
+        bottomLeftRadius: art.inner
+        topRightRadius: art.outer
+        bottomRightRadius: art.vertical ? art.inner : art.outer
+    }
+
+    // The stop dots, while the track reaches them.
+    Rectangle {
+        visible: art.c1 - art.cut1 > art.outer + 2
+        x: art.vertical ? (art.thick - 4) * 0.5 : art.outer - 2
+        y: art.vertical ? art.len - art.outer - 2 : (art.thick - 4) * 0.5
+        width: 4
+        height: 4
+        radius: 2
+        color: art.active ? Theme.trackStopColor : Dil.alpha(Theme.onSurface, 0.38)
+    }
+    Rectangle {
+        visible: art.c2 + art.cut2 < art.len - art.outer - 2
+        x: art.vertical ? (art.thick - 4) * 0.5 : art.len - art.outer - 2
+        y: art.vertical ? art.outer - 2 : (art.thick - 4) * 0.5
+        width: 4
+        height: 4
+        radius: 2
+        color: art.active ? Theme.trackStopColor : Dil.alpha(Theme.onSurface, 0.38)
+    }
+
+    // The handles: bars across the track; the keys' handle wears the FocusRing.
+    Rectangle {
+        id: bar1
+        x: art.vertical ? (art.thick - art.barLength) * 0.5 : art.c1 - art.barWidth1 * 0.5
+        y: art.vertical ? art.len - art.c1 - art.barWidth1 * 0.5 : (art.thick - art.barLength) * 0.5
+        width: art.vertical ? art.barLength : art.barWidth1
+        height: art.vertical ? art.barWidth1 : art.barLength
+        radius: art.barWidth1 * 0.5
+        color: art.bar
+    }
+    Rectangle {
+        id: bar2
+        x: art.vertical ? (art.thick - art.barLength) * 0.5 : art.c2 - art.barWidth2 * 0.5
+        y: art.vertical ? art.len - art.c2 - art.barWidth2 * 0.5 : (art.thick - art.barLength) * 0.5
+        width: art.vertical ? art.barLength : art.barWidth2
+        height: art.vertical ? art.barWidth2 : art.barLength
+        radius: art.barWidth2 * 0.5
+        color: art.bar
+    }
+    FocusRing {
+        x: bar1.x; y: bar1.y; width: bar1.width; height: bar1.height
+        shown: art.firstFocused && art.active
+        cornerRadius: art.barWidth1 * 0.5
+    }
+    FocusRing {
+        x: bar2.x; y: bar2.y; width: bar2.width; height: bar2.height
+        shown: art.secondFocused && art.active
+        cornerRadius: art.barWidth2 * 0.5
+    }
+}

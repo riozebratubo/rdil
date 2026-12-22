@@ -1,0 +1,218 @@
+// Api -- requests declared in a .req, sent from a screen, with no C++ in
+// between.
+//
+// Three requests (api.req), three Request elements, two models:
+//
+//   users     GET /users, its array merged into app::users() by id; the list
+//             below is that model, so a refresh moves nothing that did not
+//             change
+//   posts     GET /posts?userId=N for the user tapped, into app::posts()
+//   newpost   POST /posts with a JSON body; the answer's id and title are read
+//             back member by member through `result`
+//
+// What the screen writes is only what to ask for and what to show. The
+// request's url, headers, timeouts, retry, body encoding and the walk from the
+// JSON into each row were all compiled from api.req; a misspelled field here
+// (`userID:`) is a build error with a "did you mean".
+
+native struct User class "crate::app::User" header "api_types.h" {
+    id:       int
+    name:     string
+    username: string
+    email:    string
+    phone:    string
+    website:  string
+    city:     string
+    company:  string
+}
+
+native struct Post class "crate::app::Post" header "api_types.h" {
+    id:     int
+    userId: int
+    title:  string
+    body:   string
+}
+
+Api : Item {
+    id: app
+
+    property model<User> users bind "(crate::app::user_rows(cx))"
+    property model<Post> posts bind "(crate::app::post_rows(cx))"
+
+    // The user whose posts are showing; 0 is the list of users.
+    property int    pickedId:   0
+    property string pickedName: ""
+
+    property string line:       ""     // what the last request said
+    property string draftTitle: ""
+    property string draftBody:  ""
+
+    // GET /users. Sent once when the screen starts and again from the toolbar.
+    Request {
+        id: usersReq
+        request: "users"
+        onFinished: { app.line = dTr("%1 users in %2 after %n attempt(s)", "", attempt).arg(result.count).arg(status) }
+        onFailed:   { app.line = dTr("Users: %1 %2 %3").arg(failure).arg(status).arg(message) }
+    }
+
+    // GET /posts?userId=… -- the field follows `pickedId`, so what is sent is
+    // whichever user was picked when send() is called.
+    Request {
+        id: postsReq
+        request: "posts"
+        userId: app.pickedId
+        onFinished: { app.line = dTr("%1 posts by %2").arg(result.count).arg(app.pickedName) }
+        onFailed:   { app.line = dTr("Posts: %1 %2 %3").arg(failure).arg(status).arg(message) }
+    }
+
+    // POST /posts. `result.id` and `result.title` are the generated Created
+    // struct's members, typed: `result.id` is an int.
+    Request {
+        id: createReq
+        request: "newpost"
+        userId: app.pickedId
+        title: app.draftTitle
+        body: app.draftBody
+        onFinished: {
+            app.line = dTr("Created post %1: \"%2\" (%3)").arg(result.id).arg(result.title).arg(status)
+            app.draftTitle = ""
+            app.draftBody = ""
+        }
+        onFailed: { app.line = dTr("Create: %1 %2 %3").arg(failure).arg(status).arg(message) }
+    }
+
+    Component.onCompleted: { usersReq.send() }
+
+    function openUser(id: int, name: string) {
+        app.pickedId = id
+        app.pickedName = name
+        app.posts_clear()
+        postsReq.send()
+    }
+
+    function back() {
+        postsReq.cancel()
+        app.pickedId = 0
+    }
+
+    function posts_clear() native {
+        crate::app::posts(self.cx()).clear();
+    }
+
+    onBackPressed: {
+        if app.pickedId != 0 {
+            app.back()
+            return true
+        }
+    }
+
+    ApplicationWindow {
+        anchors.fill: parent
+
+        header: ToolBar {
+            ToolButton {
+                visible: app.pickedId != 0
+                text: dTr("Back")
+                onClicked: { app.back() }
+            }
+            Label {
+                stretch: 1
+                elide: "right"
+                text: app.pickedId == 0 ? dTr("Users") : app.pickedName
+            }
+            ToolButton {
+                enabled: !usersReq.busy && !postsReq.busy
+                text: dTr("Refresh")
+                onClicked: { if app.pickedId == 0 { usersReq.send() } else { postsReq.send() } }
+            }
+        }
+
+        footer: Pane {
+            Label {
+                width: fill
+                wrapMode: "Wrap"
+                color: (usersReq.failure != ReqFailure.None && !usersReq.success) ? Theme.error : Theme.onSurfaceVariant
+                text: usersReq.busy || postsReq.busy || createReq.busy ? dTr("Asking...") : app.line
+            }
+        }
+
+        StackLayout {
+            width: fill
+            height: fill
+            currentIndex: app.pickedId == 0 ? 0 : 1
+
+            // ---- the users ------------------------------------------------
+            Item {
+                ListView {
+                    id: userList
+                    anchors.fill: parent
+                    clip: true
+                    model: app.users
+                    delegate: ItemDelegate {
+                        width: ListView.view.width
+                        onClicked: { app.openUser(model.id, model.name) }
+                        contentItem: VerticalLayout {
+                            spacing: 2
+                            Label { text: model.name; font.bold: true }
+                            Label {
+                                text: "@{model.username} - {model.email}"
+                                color: Theme.onSurfaceVariant
+                                fontSize: 13
+                            }
+                            Label {
+                                text: "{model.company}, {model.city}"
+                                color: Theme.onSurfaceVariant
+                                fontSize: 13
+                            }
+                        }
+                    }
+                }
+                BusyIndicator {
+                    anchors.centerIn: parent
+                    running: usersReq.busy && userList.count == 0
+                    visible: running
+                }
+            }
+
+            // ---- one user's posts, and a new one -------------------------
+            VerticalLayout {
+                padding: 12
+                spacing: 8
+
+                TextField {
+                    width: fill
+                    placeholderText: dTr("Title of a new post")
+                    text: app.draftTitle
+                    onTextEdited: { app.draftTitle = text }
+                }
+                TextField {
+                    width: fill
+                    placeholderText: dTr("Body")
+                    text: app.draftBody
+                    onTextEdited: { app.draftBody = text }
+                }
+                Button {
+                    highlighted: true
+                    enabled: app.draftTitle != "" && !createReq.busy
+                    text: createReq.busy ? dTr("Posting...") : dTr("Post as %1").arg(app.pickedName)
+                    onClicked: { createReq.send() }
+                }
+
+                ListView {
+                    id: postList
+                    width: fill
+                    stretch: 1
+                    clip: true
+                    model: app.posts
+                    delegate: VerticalLayout {
+                        width: ListView.view.width
+                        padding: 8
+                        spacing: 2
+                        Label { width: fill; text: model.title; font.bold: true; wrapMode: "Wrap" }
+                        Label { width: fill; text: model.body; color: Theme.onSurfaceVariant; fontSize: 13; wrapMode: "Wrap" }
+                    }
+                }
+            }
+        }
+    }
+}

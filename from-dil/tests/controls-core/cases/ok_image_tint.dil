@@ -1,0 +1,8 @@
+// expect: ok
+// A picture drawn in one colour, which is what tints an icon.
+Screen : VerticalLayout {
+    id: root
+    property bool hot: false
+    property string dot: "images/dot_on.png"
+    Image { source: root.dot; tint: root.hot ? "#ff0000" : "#00000000" }
+}

@@ -1,0 +1,8 @@
+// aim: a property of this type
+struct Row { name: string; n: int }
+Screen : VerticalLayout {
+    id: root
+    property table<Row> sheet
+    property tree<Row> t
+    Text { text: "x" }
+}

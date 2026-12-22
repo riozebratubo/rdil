@@ -1,0 +1,78 @@
+// The tone generator: a sine rendered on the audio thread by a Rust voice
+// (src/studio.cpp's ToneVoice), its pitch and level written from sliders, and
+// what the device granted read back -- rate, callback size, latency,
+// underruns -- with a switch between the Normal and Low latency classes.
+
+import "studio.dil"
+
+TonePage : VerticalLayout {
+    id: page
+
+    property string device: ""
+
+    width: fill
+    height: content
+    padding: 16
+    spacing: 12
+
+    // Granted numbers are not reactive (they live in Rust): look again twice a
+    // second while the page is up.
+    Timer {
+        interval: 500
+        running: true
+        repeat: true
+        triggeredOnStart: true
+        onTriggered: { page.device = Studio.deviceLine() }
+    }
+
+    HorizontalLayout {
+        width: fill
+        height: content
+        spacing: 8
+        Button {
+            text: Studio.toneOn ? dTr("Stop") : dTr("Start")
+            highlighted: true
+            onClicked: {
+                if Studio.toneOn {
+                    Studio.toneStop()
+                } else {
+                    Studio.toneStart(pitch.value, level.value)
+                }
+            }
+        }
+        Label { text: Math.round(pitch.value) + " Hz" }
+    }
+
+    Label { text: dTr("Pitch") }
+    Slider {
+        id: pitch
+        width: fill
+        from: 110
+        to: 1760
+        value: 440
+        onMoved: { Studio.toneSet(pitch.value, level.value) }
+    }
+
+    Label { text: dTr("Level") }
+    Slider {
+        id: level
+        width: fill
+        from: 0
+        to: 0.5
+        value: 0.2
+        onMoved: { Studio.toneSet(pitch.value, level.value) }
+    }
+
+    Switch {
+        text: dTr("Low latency")
+        onToggled: { Studio.setLowLatency(checked) }
+    }
+
+    Text {
+        width: fill
+        wrapMode: Text.Wrap
+        color: Theme.onSurfaceVariant
+        pixelSize: Theme.smallFontSize
+        text: page.device
+    }
+}

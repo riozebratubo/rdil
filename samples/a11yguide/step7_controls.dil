@@ -1,0 +1,181 @@
+// Step 7 of docs/ACCESSIBILITY.md -- the same player from the shipped
+// controls.
+//
+// Almost everything steps 2 to 6 wrote by hand comes with a control: a
+// ToolButton is a button to a screen reader and in the tab chain with a focus
+// ring, a Slider is a slider that steps with the arrow keys, an ItemDelegate
+// is a tappable row, a Switch a switch, a Dialog a modal pane that takes
+// accessibility focus and gives it back. What is left to the screen:
+//
+//  - a name for every button that shows only an icon (dilc --lint's
+//    a11y-no-name says which);
+//  - a name for the Slider (it says its value by itself, not what it is);
+//  - grouping, order and wording, which no control can guess.
+
+Step7Controls : FocusScope {
+    id: root
+
+    property bool  playing:   false
+    property bool  favourite: false
+    property real  volume:    60
+    property int   track:     0
+    property int   sleepMinutes: 0
+
+    property list<string> titles:  ["Blue in Green", "So What", "Flamenco Sketches"]
+    property list<string> artists: ["Miles Davis", "Miles Davis", "Miles Davis"]
+
+    function previous() { track = (track + 2) % 3 }
+    function next()     { track = (track + 1) % 3 }
+    function openSleep() { sleep.open() }
+
+    width: fill
+    height: fill
+
+    Shortcut { sequence: "Ctrl+P";     onActivated: { root.playing = !root.playing } }
+    Shortcut { sequence: "Ctrl+Left";  onActivated: { root.previous() } }
+    Shortcut { sequence: "Ctrl+Right"; onActivated: { root.next() } }
+    Shortcut { sequence: "Ctrl+D";     onActivated: { root.favourite = !root.favourite } }
+
+    Rectangle {
+        anchors.fill: parent
+        color: Theme.surface
+    }
+
+    ScrollView {
+        width: fill
+        height: fill
+
+        VerticalLayout {
+            width: fill
+            padding: 16
+            spacing: 12
+
+            Rectangle {
+                width: 120
+                height: 120
+                alignment: "start"          // a VerticalLayout stretches a child across unless told
+                radius: 8
+                color: Theme.primary
+                Accessible.ignored: true
+            }
+
+            // A Label is static text to a screen reader already; the pair is
+            // still better read as one sentence.
+            VerticalLayout {
+                id: nowPlaying
+                width: fill
+                spacing: 2
+                Accessible.role: Accessible.StaticText
+                Accessible.name: dTr("%1, by %2").arg(root.titles[root.track]).arg(root.artists[root.track])
+                Label {
+                    width: fill
+                    text: root.titles[root.track]
+                    fontSize: Theme.titleFontSize
+                    wrapMode: "Wrap"
+                    Accessible.ignored: true
+                }
+                Label {
+                    width: fill
+                    text: root.artists[root.track]
+                    color: Theme.onSurfaceVariant
+                    wrapMode: "Wrap"
+                    Accessible.ignored: true
+                }
+            }
+
+            HorizontalLayout {
+                spacing: 4
+
+                ToolButton {
+                    id: prevButton
+                    icon.source: "icons/skip_prev.svg"
+                    Accessible.name: dTr("Previous track")
+                    onClicked: { root.previous() }
+                }
+                ToolButton {
+                    id: playButton
+                    icon.source: root.playing ? "icons/pause.svg" : "icons/play.svg"
+                    highlighted: true
+                    Accessible.name: root.playing ? dTr("Pause") : dTr("Play")
+                    onClicked: { root.playing = !root.playing }
+                }
+                ToolButton {
+                    id: nextButton
+                    icon.source: "icons/skip_next.svg"
+                    Accessible.name: dTr("Next track")
+                    onClicked: { root.next() }
+                }
+                ToolButton {
+                    id: favButton
+                    icon.source: root.favourite ? "icons/star_filled.svg" : "icons/star.svg"
+                    checkable: true
+                    checked: root.favourite
+                    // checkable: the control says "CheckBox" and its state itself.
+                    Accessible.name: dTr("Favourite")
+                    onToggled: { root.favourite = checked }
+                }
+            }
+
+            Slider {
+                id: volumeSlider
+                width: fill
+                from: 0
+                to: 100
+                stepSize: 5
+                value: root.volume
+                // Writing any Accessible.* on an instance currently drops a
+                // role the control wrote as a constant (see "Known gaps" in
+                // the guide), so the role is said again here.
+                Accessible.role: Accessible.Slider
+                Accessible.name: dTr("Volume")
+                onMoved: { root.volume = value }
+            }
+
+            Button {
+                id: sleepButton
+                text: root.sleepMinutes == 0 ? dTr("Sleep timer: off")
+                                             : dTr("Sleep timer: %1 min").arg(root.sleepMinutes)
+                onClicked: { sleep.open() }
+            }
+
+            Label {
+                text: dTr("Up next")
+                font.bold: true
+                Accessible.role: Accessible.Header
+            }
+
+            for t[i] in root.titles {
+                ItemDelegate {
+                    width: fill
+                    text: t
+                    highlighted: i == root.track
+                    // The row's text is only the title: say the rest. The role
+                    // again, for the same reason as the Slider's.
+                    Accessible.role: Accessible.Button
+                    Accessible.name: dTr("%1, by %2").arg(t).arg(root.artists[i])
+                    Accessible.description: i == root.track ? dTr("Track %1 of %2, now playing").arg(i + 1).arg(root.titles.length)
+                                                            : dTr("Track %1 of %2").arg(i + 1).arg(root.titles.length)
+                    onClicked: { root.track = i; root.playing = true }
+                }
+            }
+        }
+    }
+
+    // Modal: while it is up a screen reader reaches only what is in it, and
+    // when it closes focus goes back to the button that opened it.
+    Dialog {
+        id: sleep
+        title: dTr("Sleep timer")
+        modal: true
+        standardButtons: Dialog.Ok | Dialog.Cancel
+        property int choice: root.sleepMinutes
+        onAccepted: { root.sleepMinutes = choice }
+
+        VerticalLayout {
+            RadioButton { text: dTr("Off");        checked: sleep.choice == 0;  onClicked: { sleep.choice = 0 } }
+            RadioButton { text: dTr("15 minutes"); checked: sleep.choice == 15; onClicked: { sleep.choice = 15 } }
+            RadioButton { text: dTr("30 minutes"); checked: sleep.choice == 30; onClicked: { sleep.choice = 30 } }
+            RadioButton { text: dTr("1 hour");     checked: sleep.choice == 60; onClicked: { sleep.choice = 60 } }
+        }
+    }
+}

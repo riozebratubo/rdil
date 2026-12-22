@@ -1,0 +1,213 @@
+--- converted/Cargo.toml
++++ hand/Cargo.toml
+@@ -34,6 +34,7 @@
+ rdil-ui = "1"
+ rdil-core = "1"
+ rdil-render = "1"
++rdil-text = "1"
+ 
+ [build-dependencies]
+ rdilc = "1"
+--- converted/calculatortheme.dil
++++ hand/calculatortheme.dil
+@@ -16,12 +16,6 @@
+ //   The history is a Drawer: tap a row to put its expression back on the
+ //   line, swipe it aside to delete it (SwipeDelegate's onOpened). Settings is a Dialog with the text size.
+ 
+-native {
+-// (dil2rdil: this block's C++ was)
+-// C++: #include "calc_engine.h"
+-
+-}
+-
+ // One scale for the app's own text: the Text size setting (0.8 to 1.5),
+ // persisted by the screen. Every size of the app's own is a Theme size times
+ // `k`; the controls' own text stays the style's.
+@@ -68,96 +62,68 @@
+     // ---------------------------------------------------- the engine ----
+ 
+     function glyphsOf(t: list<string>) -> list<string> reads() native {
+-        // C++:     function glyphsOf(t: list<string>) -> list<string> reads() native { return calc::glyphs(t); }
+-        rdil::todo_cxx!("calculatortheme.dil:68: a call to `calc::glyphs`");
++        return crate::calc::glyphs(&t);
+     }
+     function suffixesOf(t: list<string>) -> list<string> reads() native {
+-        // C++:     function suffixesOf(t: list<string>) -> list<string> reads() native { return calc::suffixes(t); }
+-        rdil::todo_cxx!("calculatortheme.dil:69: a call to `calc::suffixes`");
++        return crate::calc::suffixes(&t);
+     }
+     function prettyOf(spaced: string) -> string reads() native {
+-        // C++:     function prettyOf(spaced: string) -> string reads() native { return calc::pretty(calc::split(spaced)); }
+-        rdil::todo_cxx!("calculatortheme.dil:70: a call to `calc::pretty`");
++        return crate::calc::pretty(&crate::calc::split(&spaced));
+     }
+     function formatRaw(raw: string) -> string reads() native {
+-        // C++:     function formatRaw(raw: string) -> string reads() native { return calc::format(calc::value_of(raw)); }
+-        rdil::todo_cxx!("calculatortheme.dil:71: a call to `calc::format`");
++        return crate::calc::format(crate::calc::value_of(&raw));
+     }
+ 
+     function previewOf(t: list<string>, degrees: bool, last: string) -> string reads() native {
+-        // C++:         if (!calc::has_operation(t))
+-        // C++:             return std::string();
+-        rdil::todo_cxx!("calculatortheme.dil:74: a call to `calc::has_operation`");
+-        // C++:         const calc::Result r = calc::preview(t, degrees, calc::value_of(last));
+-        rdil::todo_cxx!("calculatortheme.dil:76: a call to `calc::preview`");
+-        // C++:         if (r.err != calc::Err::None)
+-        // C++:             return std::string();
+-        rdil::todo_cxx!("calculatortheme.dil:77: the variable `ui::CalculatorTheme::fn_previewOf::r`");
+-        // C++:         return calc::format(r.value);
+-        rdil::todo_cxx!("calculatortheme.dil:79: a call to `calc::format`");
++        if !crate::calc::has_operation(&t) {
++            return String::new();
++        }
++        let mut r = crate::calc::preview(t.clone(), degrees, crate::calc::value_of(&last));
++        if r.err.clone() != crate::calc::Err::None {
++            return String::new();
++        }
++        return crate::calc::format(r.value);
+     }
+ 
+     // A key into the engine: what it did, as calc::Outcome -- 0 edited,
+     // 1 evaluated, 2 evaluated a fun number, 3 an error, 4 ignored.
+     function apply(id: string) -> int native {
+-        // C++:         calc::State s;
+-        rdil::todo_cxx!("calculatortheme.dil:85: a /* calc::State */ () made");
+-        // C++:         s.tokens = self.tokens();
+-        rdil::todo_cxx!("calculatortheme.dil:86: the variable `ui::CalculatorTheme::fn_apply::s`");
+-        // C++:         s.just   = self.justEvaluated();
+-        rdil::todo_cxx!("calculatortheme.dil:87: the variable `ui::CalculatorTheme::fn_apply::s`");
+-        // C++:         s.deg    = self.deg();
+-        rdil::todo_cxx!("calculatortheme.dil:88: the variable `ui::CalculatorTheme::fn_apply::s`");
+-        // C++:         s.ans    = self.ans();
+-        rdil::todo_cxx!("calculatortheme.dil:89: the variable `ui::CalculatorTheme::fn_apply::s`");
+-        // C++:         s.mem    = self.memory();
+-        rdil::todo_cxx!("calculatortheme.dil:90: the variable `ui::CalculatorTheme::fn_apply::s`");
+-        // C++:         const calc::Report r = calc::press(s, id);
+-        rdil::todo_cxx!("calculatortheme.dil:91: a call to `calc::press`");
+-        // C++:         self.set_tokens(s.tokens);
+-        rdil::todo_cxx!("calculatortheme.dil:92: the variable `ui::CalculatorTheme::fn_apply::s`");
+-        // C++:         self.set_justEvaluated(s.just);
+-        rdil::todo_cxx!("calculatortheme.dil:93: the variable `ui::CalculatorTheme::fn_apply::s`");
+-        // C++:         self.set_deg(s.deg);
+-        rdil::todo_cxx!("calculatortheme.dil:94: the variable `ui::CalculatorTheme::fn_apply::s`");
+-        // C++:         self.set_ans(s.ans);
+-        rdil::todo_cxx!("calculatortheme.dil:95: the variable `ui::CalculatorTheme::fn_apply::s`");
+-        // C++:         self.set_memory(s.mem);
+-        rdil::todo_cxx!("calculatortheme.dil:96: the variable `ui::CalculatorTheme::fn_apply::s`");
+-        // C++:         self.set_errorText(r.error);
+-        rdil::todo_cxx!("calculatortheme.dil:97: the variable `ui::CalculatorTheme::fn_apply::r`");
+-        // C++:         if (r.outcome == calc::Outcome::Evaluated || r.outcome == calc::Outcome::Fun)
+-        // C++:         {
+-        // C++:             self.set_lastExprTokens(r.expr);
+-        // C++:             self.set_lastRaw(r.raw);
+-        // C++:         }
+-        rdil::todo_cxx!("calculatortheme.dil:98: the variable `ui::CalculatorTheme::fn_apply::r`");
+-        // C++:         return (int)r.outcome;
+-        rdil::todo_cxx!("calculatortheme.dil:103: the variable `ui::CalculatorTheme::fn_apply::r`");
++        let mut s = crate::calc::State::default();
++        s.tokens = self.tokens().clone();
++        s.just = self.just_evaluated();
++        s.deg = self.deg();
++        s.ans = self.ans().to_string();
++        s.mem = self.memory().to_string();
++        let mut r = crate::calc::press(&mut s, &id);
++        self.set_tokens(s.tokens.clone());
++        self.set_just_evaluated(s.just);
++        self.set_deg(s.deg);
++        self.set_ans(s.ans.clone());
++        self.set_memory(s.mem.clone());
++        self.set_error_text(r.error.clone());
++        if (r.outcome.clone() == crate::calc::Outcome::Evaluated) || (r.outcome.clone() == crate::calc::Outcome::Fun) {
++            self.set_last_expr_tokens(r.expr.clone());
++            self.set_last_raw(r.raw.clone());
++        }
++        return (r.outcome) as i32;
+     }
+ 
+     // An expression from the history, back on the line to be edited.
+     function setExpr(spaced: string) native {
+-        // C++:         self.set_tokens(calc::split(spaced));
+-        rdil::todo_cxx!("calculatortheme.dil:108: a call to `calc::split`");
++        self.set_tokens(crate::calc::split(&spaced));
+         self.set_just_evaluated(false);
+         self.set_error_text(String::new());
+     }
+ 
+     function pasteText(text: string) -> bool native {
+-        // C++:         calc::State s;
+-        rdil::todo_cxx!("calculatortheme.dil:114: a /* calc::State */ () made");
+-        // C++:         s.tokens = self.tokens();
+-        rdil::todo_cxx!("calculatortheme.dil:115: the variable `ui::CalculatorTheme::fn_pasteText::s`");
+-        // C++:         s.just   = self.justEvaluated();
+-        rdil::todo_cxx!("calculatortheme.dil:116: the variable `ui::CalculatorTheme::fn_pasteText::s`");
+-        // C++:         if (!calc::paste(s, text))
+-        // C++:             return false;
+-        rdil::todo_cxx!("calculatortheme.dil:117: a call to `calc::paste`");
+-        // C++:         self.set_tokens(s.tokens);
+-        rdil::todo_cxx!("calculatortheme.dil:119: the variable `ui::CalculatorTheme::fn_pasteText::s`");
+-        // C++:         self.set_justEvaluated(s.just);
+-        rdil::todo_cxx!("calculatortheme.dil:120: the variable `ui::CalculatorTheme::fn_pasteText::s`");
++        let mut s = crate::calc::State::default();
++        s.tokens = self.tokens().clone();
++        s.just = self.just_evaluated();
++        if !(crate::calc::paste(&mut s, &text)) {
++            return false;
++        }
++        self.set_tokens(s.tokens.clone());
++        self.set_just_evaluated(s.just);
+         self.set_error_text(String::new());
+         return true;
+     }
+--- converted/dil2rdil-report.md
++++ hand/dil2rdil-report.md
+@@ -1,6 +1,6 @@
+ # dil2rdil report: ../dil/samples/calculatortheme
+ 
+-Converted to `build\dil2rdil\calculatortheme`.
++Converted to `build/dil2rdil/calculatortheme`.
+ 
+ | | count |
+ |---|---|
+@@ -69,22 +69,3 @@
+ - IosManifest.json
+ - README.md
+ - icons
+-- icon-256.png
+-- icon-ios.png
+-- icon.png
+-- res/mipmap-anydpi-v26/ic_launcher.xml
+-- res/mipmap-hdpi/ic_launcher.webp
+-- res/mipmap-hdpi/ic_launcher_adaptive_back.webp
+-- res/mipmap-hdpi/ic_launcher_adaptive_fore.webp
+-- res/mipmap-mdpi/ic_launcher.webp
+-- res/mipmap-mdpi/ic_launcher_adaptive_back.webp
+-- res/mipmap-mdpi/ic_launcher_adaptive_fore.webp
+-- res/mipmap-xhdpi/ic_launcher.webp
+-- res/mipmap-xhdpi/ic_launcher_adaptive_back.webp
+-- res/mipmap-xhdpi/ic_launcher_adaptive_fore.webp
+-- res/mipmap-xxhdpi/ic_launcher.webp
+-- res/mipmap-xxhdpi/ic_launcher_adaptive_back.webp
+-- res/mipmap-xxhdpi/ic_launcher_adaptive_fore.webp
+-- res/mipmap-xxxhdpi/ic_launcher.webp
+-- res/mipmap-xxxhdpi/ic_launcher_adaptive_back.webp
+-- res/mipmap-xxxhdpi/ic_launcher_adaptive_fore.webp
+--- converted/main.rs
++++ hand/main.rs
+@@ -6,12 +6,14 @@
+ include!(concat!(env!("OUT_DIR"), "/dil_app.rs"));
+ include!(concat!(env!("OUT_DIR"), "/dil_host_app.rs"));
+ 
++// the calculator sample's engine (DIL's INCLUDES ../calculator)
++#[path = "../calculator/calc.rs"]
++mod calc;
+ 
+ #[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+ fn main() -> std::process::ExitCode {
+     dil_start(|app| {
+-        // C++:     std::srand((unsigned)std::time(nullptr));      // the rand key
+-        rdil::todo_cxx!("main.cpp:13: a call to `srand` (1 arguments)");
++        // (the rand key's generator seeds itself from the clock: calc.rs, as main.cpp's srand)
+         app.run::<calculatortheme::CalculatorTheme>()
+     })
+ }

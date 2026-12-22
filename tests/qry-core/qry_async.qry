@@ -1,0 +1,142 @@
+// qry_async.qry -- a worked example: threads and models.
+//
+// Two Databases over the same little schema. `store` is the layer's: it says
+// `connection: per_thread`, so its queries run with no connection handed in
+// (one for each thread, opened on first use) and on the database worker. `plain`
+// leaves the connection to the app -- run(db) -- and run_async(db, ...) opens
+// the worker's own to the same file.
+
+// (DIL's file includes qry_async_entities.h in a native block: the Rust types are lib.rs's
+// `asynch::app`.)
+
+Database {
+    id: store
+    connection: per_thread
+    Migration {
+        version: 1
+        sql: "CREATE TABLE notes(
+                  id    INTEGER PRIMARY KEY,
+                  title TEXT NOT NULL,
+                  stars INTEGER NOT NULL DEFAULT 0
+              )"
+    }
+}
+
+Database {
+    id: plain
+    Migration {
+        version: 1
+        sql: "CREATE TABLE notes(
+                  id    INTEGER PRIMARY KEY,
+                  title TEXT NOT NULL,
+                  stars INTEGER NOT NULL DEFAULT 0
+              )"
+    }
+}
+
+Store {
+    database: store
+    table:    "notes"
+
+    // The rows of a list go into a model, merged by the key: a row that is still
+    // there keeps its place.
+    AllNotes {
+        kind: select
+        order: "id"
+        entity: native "app::Note"
+        into model "app::notes()" key "id"
+    }
+
+    // ...or replace every row (no key).
+    ReplaceNotes {
+        kind: select
+        order: "id"
+        entity: native "app::Note"
+        into model "app::notes()"
+    }
+
+    // A getter is a key too.
+    AllNotesCls {
+        kind: select
+        order: "id"
+        entity: native "app::NoteCls"
+        into model "app::notes_cls()" key "id"
+    }
+
+    // A failure before the statement leaves the model as it was.
+    NotesWithStars {
+        kind: select
+        property int stars
+        require stars >= 0 "stars cannot be negative"
+        where "stars >= {stars}"
+        order: "id"
+        entity: native "app::Note"
+        into model "app::notes()" key "id"
+    }
+
+    // No model: the rows come back in the Result.
+    PlainNotes {
+        kind: select
+        order: "id"
+    }
+
+    NoteById {
+        kind: select
+        property int id
+        where "id = {id}"
+        returns: one
+    }
+
+    AddNote {
+        kind: insert
+        property string title
+        property int    stars: 0
+    }
+
+    AddNoteRow {
+        kind: insert
+        entity: native "app::Note"
+        instance: note
+    }
+
+    AddNoteRows {
+        kind: insert
+        entity: native "app::Note"
+        instances: notes
+    }
+
+    // A statement that takes as long as it is told to: what cancel() interrupts.
+    Slow {
+        query: "WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM c WHERE x < {n})
+                SELECT count(*) FROM c"
+        property int n
+        returns: scalar int
+    }
+
+    CountNotes {
+        query: "SELECT count(*) FROM notes"
+        returns: scalar int
+    }
+}
+
+Plain {
+    database: plain
+    table:    "notes"
+
+    PlainAll {
+        kind: select
+        order: "id"
+        entity: native "app::Note"
+        into model "app::notes()" key "id"
+    }
+
+    PlainAdd {
+        kind: insert
+        property string title
+    }
+
+    PlainCount {
+        query: "SELECT count(*) FROM notes"
+        returns: scalar int
+    }
+}

@@ -1,0 +1,4132 @@
+// The DIL demo screen: most of what DIL can do, a page at a time. The buttons
+// under the header switch a StackLayout between the pages; the one shown is
+// `persist`, so the app reopens where it was left.
+//
+// The first page is the language itself:
+//
+//   Bindings that read other elements -- resolved geometry (parent.width,
+//   grid.height, list.y), declared properties (band.color), content size
+//   (label.implicitWidth) and a scroll position (list.offset) -- and an
+//   element's own properties unqualified (radius: height / 2). A C++ `bind`,
+//   derived properties, a callback, interpolation, px and dp.
+//
+//   Typed statements: functions with locals, if/else, a for loop, `%` and
+//   Math.round; a function that reads component state, so the binding that
+//   calls it depends on what it reads; a function that writes state, which only
+//   a handler may call; and handlers that assign element properties, one of
+//   them replacing a binding. Native C++: a native function with reads(...)
+//   called from a binding, and a native handler.
+//
+//   Types: an enum, a struct holding a list and a value type, and a list, all
+//   declared at file scope; list methods and a field write in a function only
+//   handlers call; a loop over a list; and a native handler that sets the enum
+//   and the struct from C++.
+//
+//   Builtins, grouped and attached properties, and a global: Math and string
+//   functions, Dil.rgba and Dil.darker, toFixed, dTr and Dil.callLater; a
+//   Rectangle's border written as a group; Layout.* on a grid's children; and a
+//   `global DemoTheme` two things read.
+//
+//   Composition and repetition: two StatCard instances, imported from
+//   ui/stat_card.dil, with their properties set from this screen's state and
+//   their geometry read back; and a list built by `for i in 0..rowCount`, whose
+//   count is live.
+//
+//   Pictures and Button: an Image whose source is a literal, decoded by dilc
+//   and carried in the binary; one small enough that its pixels go in directly;
+//   one whose source is worked out while running and read from the app's
+//   assets. Then three Buttons -- written in DIL, in dil/controls, and reached
+//   without an import -- on a row that has a background of its own.
+//
+//   Animation, states and transitions: the band's colour animates whenever
+//   `warm` flips it; a Button assigns the `open` state, which opens a drawer
+//   with one curve and closes it with another; `ringing` follows `alarm` (tap
+//   the grid's alarm cell), and because it has a `when` it outranks `open`.
+//
+//   HorizontalLayout, GridLayout, ScrollView and affine sizes run through all
+//   of it.
+//
+// Positioning: a Rectangle holding children at x and y with a badge over its
+// corner, three squares stacked by z against the order they are written in, an
+// Item as big as its children, and a Rectangle given an implicit width; a
+// profile card laid out entirely with anchors; and, at the top, a tag cloud in
+// a Flow, a Row laid out right to left, and a Grid.
+//
+// Layouts: a settings form laid out with Layout.* and a row showing fill,
+// preferred and maximum, and a button that mirrors the whole screen.
+//
+// Input: pointer handlers, a MouseArea, drag and drop, keys and focus, and a
+// TextInput and a TextEdit typed into with the phone's own keyboard.
+//
+// Visuals: transforms, gradients, rich text, pictures, shapes, and layers
+// with effects.
+//
+// Animation elements: a track of dots, each moved by a value source along a
+// different curve; a pulse -- a looping SequentialAnimation of parallel moves,
+// a pause, a ScriptAction and a PropertyAction -- started and stopped by
+// tapping its stage; Behaviors on a spring, smoothed and eased; and a
+// StateGroup whose reversible transition runs its sequence last to first on
+// the way back. Layout animation, a page of its own: a Row's add and move
+// transitions, an AnchorAnimation, and a ParentAnimation that takes its item
+// through `via`.
+//
+// Models: a C++ address book the app changes and announces row by row; a
+// ListModel its handlers change; a list property and an int, each repeated;
+// blocks inside blocks, an if, a Loader choosing between two Components, and an
+// Instantiator's Timers. Notes: a board of NoteCards, each created while
+// running and destroyed by its own close button. Views: 2,000 cities from C++
+// in a ListView with sections held at the top, a highlight and reused copies,
+// and a GridView flowing sideways. Then a PathView carousel and a TableView,
+// and a page of 10,000 contacts to show what scale costs.
+//
+// Controls: the controls gallery (ui/controls_gallery.dil) -- every control DIL
+// ships with, in the app's style (Material), on the style's Theme, which the
+// screen switches to dark as it starts. The page buttons are Material Buttons,
+// highlighted for the page shown.
+//
+// Platform: the phone as a .dil sees it (ui/platform_page.dil) -- Screen.*,
+// the lifecycle, the clipboard, links, `persist`, and the back-key chain.
+
+import "stat_card.dil"
+import "note_card.dil"
+import "controls_gallery.dil"
+import "platform_page.dil"
+
+// Types, declared at file scope and shared by every component in the file.
+enum Mood { Calm, Busy = 4 }
+
+struct Stats {
+    best: int
+    moods: list<Mood>
+    spot: point
+}
+
+// One row of the app's address book, which C++ fills.
+struct Contact {
+    name: string
+    phone: string
+    star: bool
+}
+
+// One row of the views page's list, which C++ fills.
+struct City {
+    name: string
+    country: string
+    people: int
+}
+
+// One static instance, read by anything in the UI and settable from C++ as
+// ui::DemoTheme::set_accent(). The controls have a Theme of their own, the
+// style's, which this screen reads too; this one is the demo's.
+global DemoTheme {
+    property color accent: "#7a5af0"
+    property real  radius: 10
+}
+
+MainScreen : VerticalLayout {
+    id: root
+
+    // Pulled from C++ once per frame; the setter only fires on a real change.
+    property int    frames: 0 bind "crate::app::STATE.with_borrow_mut(|state| (state.frames))"
+    property string title: "Declarative Interface Library"
+    property int    taps:  0
+
+    // Typed state: an enum, a struct holding a list and a value type, a list.
+    property Mood      mood:    Mood.Calm
+    property Stats     stats:   Stats { spot: point { x: 12, y: 34 } }
+    property list<int> history: [3, 1, 4]
+
+    // How many rows the repeated list below has.
+    property int rowCount: 20
+
+    // Which page shows, in the order of the buttons: 0 is the first page, 1
+    // positioning, 2 layouts.
+    // Persisted, so the app reopens on the tab it was left on.
+    persist property int page: 0
+
+    // The screen's own stop in the back-key chain. A popup and a
+    // StackView's pushed page close first; then Back returns to the first tab;
+    // only on the first tab does it reach the app, which leaves.
+    onBackPressed: {
+        if (page != 0) {
+            page = 0
+            return true
+        }
+        return false
+    }
+
+    // Whether the screen is mirrored.
+    property bool flipped: false
+
+    // What the input page counts, and whether its front card and gate are on.
+    property int  cardTaps:    0
+    property int  cardDoubles: 0
+    property int  cardLongs:   0
+    property int  areaClicks:  0
+    property int  areaDoubles: 0
+    property int  areaHolds:   0
+    property real areaNotches: 0
+    property int  dropped:     0
+    property int  backTaps:     0
+    property int  frontTaps:    0
+    property bool frontEnabled: true
+    property int  gatedTaps:    0
+    property int  pickedRow:    -1
+
+    // What the keys card counts, and whether it keeps Back and
+    // the volume keys from the phone.
+    property int  keyPresses: 0
+    property int  caughtKeys: 0
+    property int  lastKey:    0
+    property bool catchKeys:  false
+
+    // How often a text field's input was accepted.
+    property int  textAccepts: 0
+
+    // The tag cloud's words.
+    property list<string> tags: ["Item", "x and y", "z", "anchors", "margins", "baseline",
+                                 "Row", "Column", "Flow", "Grid", "wraps", "when", "the",
+                                 "phone", "turns"]
+
+    // This component decides `peak`, so there is no C++ setter and
+    // nothing outside can set it; its own handler below does.
+    readonly property int    peak:   0
+    property string lastPicked: "none"
+
+    // Counted by the Timer below, and the condition a Binding watches.
+    property int  seconds: 0
+    property bool alarm:   false
+
+    // Derived: dilc works out what each depends on. `accent` reads the global,
+    // so setting DemoTheme.accent from C++ recolours everything bound to it.
+    property bool  warm:   taps > 0
+    property color accent: warm ? DemoTheme.accent : "#39394a"
+
+    // Every frame's work, rounded: a number's own toFixed.
+    property real  load:   0
+
+    callback tapped(int)
+
+    // A body that is one expression still returns it.
+    function readable(on: bool) -> color {
+        on ? "#f2f2f7" : "#8e8e99"
+    }
+
+    function plural(n: int) -> string {
+        if n == 0 {
+            return "no taps"
+        } else if n == 1 {
+            return "1 tap"
+        }
+        return "{n} taps"
+    }
+
+    // Reads `taps` and `frames`, so the label's binding below depends on exactly
+    // those two, as if it had named them itself.
+    function status() -> string {
+        return "{plural(taps)}  |  {frames} frames"
+    }
+
+    // Writes state, so only a handler may call it. Wraps back to 0 at 10.
+    function bump() {
+        taps = (taps + 1) % 10
+        history.append(taps)
+        if history.length > 5 {
+            history.removeAt(0)
+        }
+        if taps > stats.best {
+            stats.best = taps
+        }
+    }
+
+    // What the models page asks of the app, which owns the address book.
+    function contactsAdd() native {
+        crate::app::contacts_add(self.cx());
+    }
+    function contactsRemove() native {
+        crate::app::contacts_remove(self.cx());
+    }
+    function contactsRename() native {
+        crate::app::contacts_rename(self.cx());
+    }
+    function contactsRotate() native {
+        crate::app::contacts_rotate(self.cx());
+    }
+    function contactsReset() native {
+        crate::app::contacts_reset(self.cx());
+    }
+    function contactsStar(row: int) native {
+        crate::app::contacts_star(self.cx(), row);
+    }
+
+    // A note on the board, whose close button destroys it.
+    function addNote() {
+        notesMade += 1
+        let note = NoteCard.create(noteBoard, {
+            serial: notesMade,
+            tint: notesMade % 3 == 0 ? "#2f4a5a" : notesMade % 3 == 1 ? "#3a2f5a" : "#4a3a2f"
+        })
+        note.closed.connect(noteClosed)
+    }
+
+    function noteClosed(sender: NoteCard) {
+        sender.destroy()
+    }
+
+    // A loop over a list.
+    function total() -> int {
+        let sum = 0
+        for h in history {
+            sum += h
+        }
+        return sum
+    }
+
+    // Builtins: Math, the string functions, and a number's toFixed.
+    function summary() -> string {
+        let name  = dTr("  Declarative  ").trim()
+        let shout = name.toUpperCase().slice(0, 6)
+        let pct   = load.toFixed(1)
+        return "{shout} {name.length} {Math.max(taps, stats.best)} {pct}%"
+    }
+
+    // Scheduled with Dil.callLater, so it runs once at the end of the frame that
+    // asked for it however many times it was asked.
+    function settle() {
+        load = Math.round(taps * 12.5) / 10
+    }
+
+    // A ten-step meter: [###.......]
+    function meter(n: int) -> string {
+        let s = "["
+        for i in 0..10 {
+            if i < n {
+                s = "{s}#"
+                continue
+            }
+            s = "{s}."
+        }
+        return "{s}]"
+    }
+
+    // C++ where C++ is the right tool. reads(title) is everything it reads
+    // besides its parameters, so the binding that calls it recomputes when the
+    // title changes and at no other time. It is const: a write through `self`
+    // would not compile.
+    function titleHash() -> int reads(title) native {
+        let mut h: u32 = 2166136261;
+        for ch in self.title().bytes() {
+            h ^= ((ch) as u8) as u32;
+            h = h.wrapping_mul(16777619);
+        }
+        return ((h & 0x7fffffff)) as i32;
+    }
+
+    // Runs in the frame `taps` actually changed, after the recompute that
+    // changed it, and what it writes is recomputed in that same frame.
+    onTapsChanged: {
+        if taps > peak {
+            peak = taps
+        }
+    }
+
+    // Once, in the first frame, after everything has been computed once.
+    // The demo is dark, so the controls' Theme is too.
+    Component.onCompleted: {
+        history.clear()
+        history.append(0)
+        Theme.dark = true
+    }
+
+    spacing: 12
+    padding: 16
+
+    // Mirroring, from the root, handed down to everything on the
+    // screen. Rows run from their right edge, grids start at the right, anchors
+    // swap sides; what is placed by x stays put.
+    LayoutMirroring.enabled: root.flipped
+    LayoutMirroring.childrenInherit: true
+
+    // Time, in the element tree: it takes no room, paints nothing, and does not
+    // even take a share of the spacing around it.
+    // The states, and a component property that follows them.
+    states [
+        open : {
+            drawer.height: 72
+            drawer.color: "#221d38"
+            in  { animate drawer.height, drawer.color { duration: 350ms; easing: ease-out } }
+            out { animate drawer.height, drawer.color { duration: 200ms; easing: ease-in } }
+        }
+        ringing when root.alarm : {
+            pulse.width: 120
+            pulse.color: "#e05a5a"
+        }
+    ]
+
+    property real glow: state == open ? 1 : 0
+    animate glow { duration: 500ms; easing: ease-in-out }
+
+    // None of these is geometry: they turn, grow and fade what is
+    // painted, so setting one never starts a layout pass -- which is what lets
+    // `spin` change every frame for nothing.
+    property string longLine:  "Declarative Interface Library, compiled"
+    property string paragraph: "A paragraph long enough to need three lines at this width, so that clamping it to two has something to leave out."
+    property real spin:      0
+    property int  turnTaps:  0
+    property bool bigWanted: false
+    property int  ringPct:   (seconds * 5) % 101
+    // 0 to 12 and back, so a blur can be seen changing without a slider.
+    property real blurRadius: seconds % 24 > 11 ? 23 - (seconds % 24) : seconds % 24
+    property bool grown:     false
+
+    // What the animation page counts.
+    property int    pulses:    0
+    property string pulseNote: "tap the stage"
+
+    // What the physics card's bindings follow.
+    property bool   springOn:  false
+
+    // How many times the shelf's "wide" state was entered.
+    property int    widened:   0
+
+    // The row on the layout page.
+    property int    slides:    3
+    property bool   leadShown: true
+    // The app's address book, handed over by C++, and what the
+    // models page repeats besides.
+    property model<Contact> contacts bind "(crate::app::contacts(cx))"
+    property model<City>    cities bind "(crate::app::cities(cx))"
+
+    // 10,000 contacts, and whether the page keeps changing them.
+    property model<Contact> crowd bind "(crate::app::scale_contacts(cx))"
+    property bool           stress: false
+
+    // The table's order, which its header's titles set.
+    property string         sortKey: "name"
+    property bool           sortUp:  true
+    property list<string>   v9tags: ["red", "green"]
+    property int            v9made: 0
+    property int            v9dots: 3
+
+    // Which card the Loader shows, and the Instantiator's beats.
+    property bool           v9long:  false
+    property bool           v9beat:  false
+    property int            v9beats: 0
+
+    // How many notes the board has made, which numbers the next,
+    // and how many it holds, reported to the app each time that changes.
+    property int            notesMade: 0
+    property int            notesShown: noteBoard.count
+    onNotesShownChanged: native {
+        // (rdil keeps a repeated block's copies in the tree's arenas: there is no per-type
+        // pool to count, so the log has the count shown only)
+        crate::app::notes_counted(self.notes_shown(), 0, 0, 0);
+    }
+
+    property bool faded:     false
+    property real cardScale: grown ? 1.35 : 1
+    property real cardFade:  faded ? 0.25 : 1
+    animate cardScale, cardFade { duration: 400ms; easing: ease-in-out }
+
+    // Only while a page that shows it is up. `seconds` feeds the
+    // stat card on the first page and the ring and blur on the visuals page;
+    // anywhere else, a clock nobody can read would wake the app once a second
+    // for nothing.
+    Timer {
+        id: clock
+        interval: 1000
+        repeat: true
+        running: root.page == 0 || root.page == 4
+        onTriggered: seconds = (seconds + 1) % 60
+    }
+
+    // The big picture is asked for three seconds in rather than at startup, so
+    // that it is decoded while the app is settled and drawing every frame --
+    // which is where a decode on the frame thread would show.
+    Timer {
+        id: bigLater
+        interval: 3000
+        repeat: false
+        running: true
+        onTriggered: bigWanted = true
+    }
+
+    // Two degrees a frame while the visuals page is up, and stopped otherwise:
+    // proof that a rotation costs nothing but paint.
+    Timer {
+        id: spinner
+        interval: 16
+        repeat: true
+        running: root.page == 4
+        onTriggered: spin = (spin + 2) % 360
+    }
+
+    // A header row: a tappable square with a column of text beside it.
+    HorizontalLayout {
+        height: 64
+        spacing: 12
+
+        Rectangle {
+            id: band
+            width: 64
+            color: root.accent
+            animate color { duration: 300ms; easing: ease-out }
+            radius: 10
+
+            // A border written as a group, and a colour computed by a builtin.
+            border.width: 1px
+            border.color: Dil.darker(root.accent, 1.6)
+
+            onClicked: {
+                bump()
+                tapped(taps)
+                Dil.callLater(settle)
+            }
+        }
+
+        VerticalLayout {
+            stretch: 1
+            spacing: 4
+            alignment: "center"
+
+            Text {
+                text: root.title
+                color: root.readable(root.warm)
+                pixelSize: 18
+
+                // A native handler: `self`, `c` and every element by its id.
+                onClicked: native {
+                    self.set_taps(0);
+                    let id = self.list_item();
+                    self.cx().tree.set_scroll_offset(id, 0.0);
+                }
+            }
+            Text {
+                id: label
+                text: root.status()
+                color: "#9a9aa5"
+                pixelSize: 13
+            }
+
+            // Hugs the label above as its text changes: content size, which
+            // needs no layout pass. Its colour is another element's property.
+            Rectangle {
+                width: label.implicitWidth
+                height: 2px
+                alignment: "start"
+                color: band.color
+            }
+        }
+    }
+
+    // The pages, switched from the row below the header.
+    // A Flow rather than a row: five tabs do not fit across a phone, so the
+    // last one wraps rather than running off the edge.
+    Flow {
+        spacing: 8
+
+        Button {
+            height: 32
+            text: "v2 to v4"
+            horizontalPadding: 12
+            highlighted: root.page == 0
+            onClicked: { root.page = 0 }
+        }
+        Button {
+            height: 32
+            text: "v5 positioning"
+            horizontalPadding: 12
+            highlighted: root.page == 1
+            onClicked: { root.page = 1 }
+        }
+        Button {
+            height: 32
+            text: "v5 layouts"
+            horizontalPadding: 12
+            highlighted: root.page == 2
+            onClicked: { root.page = 2 }
+        }
+        Button {
+            height: 32
+            text: "v6 input"
+            horizontalPadding: 12
+            highlighted: root.page == 3
+            onClicked: { root.page = 3 }
+        }
+        Button {
+            height: 32
+            text: "v7 visuals"
+            horizontalPadding: 12
+            highlighted: root.page == 4
+            onClicked: { root.page = 4 }
+        }
+        Button {
+            height: 32
+            text: "v8 animation"
+            horizontalPadding: 12
+            highlighted: root.page == 5
+            onClicked: { root.page = 5 }
+        }
+        Button {
+            height: 32
+            text: "v8 layout"
+            horizontalPadding: 12
+            highlighted: root.page == 6
+            onClicked: { root.page = 6 }
+        }
+        Button {
+            height: 32
+            text: "v9 models"
+            horizontalPadding: 12
+            highlighted: root.page == 7
+            onClicked: { root.page = 7 }
+        }
+        Button {
+            height: 32
+            text: "v9 notes"
+            horizontalPadding: 12
+            highlighted: root.page == 8
+            onClicked: { root.page = 8 }
+        }
+        Button {
+            height: 32
+            text: "v9 views"
+            horizontalPadding: 12
+            highlighted: root.page == 9
+            onClicked: { root.page = 9 }
+        }
+        Button {
+            height: 32
+            text: "v9 stage 5"
+            horizontalPadding: 12
+            highlighted: root.page == 10
+            onClicked: { root.page = 10 }
+        }
+        Button {
+            height: 32
+            text: "v9 scale"
+            horizontalPadding: 12
+            highlighted: root.page == 11
+            onClicked: { root.page = 11 }
+        }
+        Button {
+            height: 32
+            text: "v10 controls"
+            horizontalPadding: 12
+            highlighted: root.page == 12
+            onClicked: { root.page = 12 }
+        }
+        Button {
+            height: 32
+            text: "v11 platform"
+            horizontalPadding: 12
+            highlighted: root.page == 13
+            onClicked: { root.page = 13 }
+        }
+    }
+
+    // The cities in the table's order.
+    SortFilterModel {
+        id: citySorted
+        model: root.cities
+        sortBy: root.sortKey
+        ascending: root.sortUp
+    }
+
+    function cityColumn(column: int) -> real {
+        return column == 0 ? 120 : (column == 1 ? 112 : 96)
+    }
+
+    // The pages are a StackLayout, switched by the buttons above.
+    // Every page is laid out in the same rect; only the one at currentIndex is
+    // painted and takes taps.
+    StackLayout {
+        id: pages
+        currentIndex: root.page
+        stretch: 1
+
+        // And no taller than the room it has. Some pages are longer than
+        // the screen, and a layout gives a child its content height unless it
+        // says otherwise, which pushed the line below off the bottom -- and
+        // with it the end of any page that scrolls, since a ScrollView's
+        // viewport is this box.
+        Layout.fillHeight: true
+        clip: false
+
+        VerticalLayout {
+            id: classic
+            spacing: 12
+
+            // Pictures. The banner's source is a literal, so dilc read the file
+            // and the binary carries it -- its pixels are 76 KB against 2 KB of PNG, so
+            // what went in is the PNG, decoded once when it is first drawn. The chevron
+            // is small enough that its pixels went in directly and nothing is decoded
+            // on the device at all. The dot's source is worked out while running, and
+            // is read from the app's assets -- from ui/ in the preview, from inside the
+            // APK on the phone.
+            //
+            // An image's pixel size is read as dp, so `implicitWidth` below comes back
+            // as 24 for a 24x24 chevron whatever the display density is.
+            HorizontalLayout {
+                height: 40
+                spacing: 10
+                alignment: "center"
+
+                // `alignment: "center"` on each: an Image stretches to the box it is
+                // given like anything else, and the default in a row is to fill the
+                // row's height.
+                Image { source: "images/logo.png"; width: 120; height: 40; alignment: "center" }
+
+                Image {
+                    id: chev
+                    source: "images/chevron.png"
+                    alignment: "center"
+                }
+
+                Image {
+                    source: root.warm ? "images/dot_on.png" : "images/dot_off.png"
+                    width: 12
+                    height: 12
+                    alignment: "center"
+                }
+
+                Text {
+                    stretch: 1
+                    text: "chevron {Math.round(chev.implicitWidth)} dp"
+                    color: "#8e8e99"
+                    pixelSize: 12
+                }
+            }
+
+            // Two instances of a component imported from ui/stat_card.dil. Their
+            // properties are set from this screen's state; `pad` can change a card's
+            // size, so dilc counts it as geometry, and `label` cannot.
+            HorizontalLayout {
+                height: 44
+                spacing: 12
+
+                StatCard {
+                    id: taps_card
+                    label:  "taps"
+                    value:  "{root.taps}"
+                    accent: root.accent
+                    pad:    6
+
+                    // A signal of the component, handled here with its parameter in
+                    // scope, exactly as written.
+                    onPicked: {
+                        root.lastPicked = which
+                    }
+                }
+                StatCard {
+                    id: best_card
+                    label:  "best"
+                    value:  "{root.stats.best}"
+                    accent: DemoTheme.accent
+                    pad:    6
+
+                    // Written inside an instance: it belongs to this screen and reads
+                    // this screen's state, but it is placed inside the card.
+                    Text {
+                        text: "{root.seconds}s"
+                        color: "#6a6a76"
+                        pixelSize: 10
+                    }
+                }
+
+                // The same signal, gathered here instead of written on the instance.
+                Connections {
+                    target: best_card
+                    onPicked: { root.lastPicked = which }
+                }
+                // Reads an instance's declared property and an alias to the geometry
+                // this screen gave it: both are ordinary reads.
+                Text {
+                    text: "peak {root.peak}, picked {root.lastPicked}, card {Math.round(best_card.cardWidth)} dp"
+                    color: "#7d7d88"
+                    pixelSize: 12
+                    stretch: 1
+                    alignment: "center"
+                }
+            }
+
+            // Button, which is written in DIL and arrives without an import --
+            // dilc read dil/controls/button.dil because this file wrote the name. The
+            // second one is disabled by a binding, so its tap never reaches here; the
+            // third is the same control with different colours, which is all a
+            // theme does.
+            //
+            // Behind them, the row itself has a colour: a container paints a
+            // Rectangle's background before its children, which is what makes a button
+            // -- a label on a filled, rounded box -- expressible at all.
+            HorizontalLayout {
+                spacing: 8
+                padding: 8
+                color: "#15151c"
+                radius: 10
+
+                Button {
+                    text: "Tap"
+                    onClicked: {
+                        bump()
+                        tapped(taps)
+                    }
+                }
+
+                Button {
+                    text: "Reset"
+                    enabled: root.warm
+                    background: "#2a8a5a"
+                    onClicked: { taps = 0 }
+                }
+
+                Button {
+                    id: ghost
+                    text: "Ghost"
+                    background: "#00000000"
+                    textColor: root.accent
+                    outline: root.accent
+                    outlineWidth: 1px
+                    cornerRadius: 18
+                    onClicked: { root.lastPicked = "ghost" }
+                }
+
+                Text {
+                    stretch: 1
+                    text: "button {Math.round(ghost.height)} dp"
+                    color: "#7d7d88"
+                    pixelSize: 12
+                    alignment: "center"
+                    horizontalAlignment: "end"
+                }
+            }
+
+            // The Button assigns a state; the pulse follows `alarm`.
+            HorizontalLayout {
+                height: 36
+                spacing: 8
+
+                Button {
+                    text: state == open ? "Close" : "Open"
+                    onClicked: {
+                        if state == open {
+                            state = base
+                        } else {
+                            state = open
+                        }
+                    }
+                }
+
+                Rectangle {
+                    id: pulse
+                    width: 40
+                    height: 12
+                    radius: 6
+                    color: "#3a3a48"
+                    alignment: "center"
+                    animate width, color { duration: 600ms; easing: ease-in-out }
+                }
+
+                Text {
+                    stretch: 1
+                    text: "{state}  glow {Math.round(root.glow * 100)}%"
+                    color: "#7d7d88"
+                    pixelSize: 12
+                    alignment: "center"
+                    horizontalAlignment: "end"
+                }
+            }
+
+            VerticalLayout {
+                id: drawer
+                height: 0
+                clip: true
+                color: "#15151c"
+                radius: 10
+                padding: 10
+
+                Text {
+                    text: "A drawer: in with one curve, out with another."
+                    color: "#b8b8c4"
+                    pixelSize: 12
+                }
+            }
+
+            // Two pills a third of the row wide, rounded by their own height, and a
+            // label that reads the row's resolved width.
+            HorizontalLayout {
+                height: 28
+                spacing: 8
+
+                Rectangle { width: parent.width / 3; radius: height / 2; color: root.accent }
+                Rectangle { width: parent.width / 3; radius: height / 2; color: "#2a2a34" }
+                Text {
+                    text: "{parent.width} dp row"
+                    color: "#7d7d88"
+                    pixelSize: 12
+                    alignment: "center"
+                }
+            }
+
+            GridLayout {
+                id: grid
+                columns: 3
+                spacing: 8
+
+                Rectangle { height: 36; color: "#2a2a34"; radius: 6 }
+                Rectangle { height: 36; color: "#2a2a34"; radius: 6 }
+                Rectangle { height: 36; color: "#2a2a34"; radius: 6 }
+                // A tap replaces this colour's binding: from then on the cell ignores
+                // root.accent, as it would after an assignment anywhere.
+                // Attached properties: the same fields, written the usual way.
+                Rectangle {
+                    height: 36; color: root.accent; radius: 6
+                    Layout.columnSpan: 2
+                    Layout.minimumWidth: 40
+                    onClicked: color = "#e0a030"
+                }
+
+                // While `alarm` holds, this cell is red; when it stops, the value the
+                // cell states for itself takes over again, in the same frame.
+                Binding {
+                    on:    alarm_cell.color
+                    value: "#ff3030"
+                    when:  root.alarm
+                }
+                // A colour with no binding, toggled by reading and writing it. Tapping
+                // it also turns the alarm on and off, which the Binding below watches.
+                Rectangle {
+                    height: 36; color: "#2a2a34"; radius: 6
+                    onClicked: {
+                        color = color == "#2a2a34" ? "#4a4a5a" : "#2a2a34"
+                        alarm = !alarm
+                    }
+                }
+
+                // Its own colour, which is what the Binding goes back to.
+                Rectangle {
+                    id: alarm_cell
+                    height: 36
+                    radius: 6
+                    color: Dil.darker(root.accent, 2)
+                }
+            }
+
+            // Resolved geometry read into text: one layout pass, then this.
+            Text {
+                text: "grid {Math.round(grid.width)} x {Math.round(grid.height)} dp  |  list at y {Math.round(list.y)}"
+                color: "#7d7d88"
+                pixelSize: 13
+            }
+
+            // A native function in a binding: recomputed when `title` changes, and
+            // only then.
+            Text {
+                text: "title hash {root.titleHash()}"
+                color: "#7d7d88"
+                pixelSize: 13
+            }
+
+            // Typed state in text: an enum prints its name; a list's length, an indexed
+            // element and a loop's total; fields of a struct and of a value type.
+            // Tapping it sets the enum and the struct from C++.
+            Text {
+                text: "{root.mood} | last {root.history[root.history.length - 1]} of {root.history.length}, sum {root.total()} | best {root.stats.best}, {root.stats.moods.length} moods | at {root.stats.spot.x},{root.stats.spot.y}"
+                color: "#7d7d88"
+                pixelSize: 13
+                onClicked: native {
+                    let mut s = self.stats().clone();
+                    s.moods.push(self.mood());
+                    self.set_stats(s.clone());
+                    let next = if self.mood() == crate::main_screen::Mood::Calm { crate::main_screen::Mood::Busy } else { crate::main_screen::Mood::Calm };
+                    self.set_mood(next);
+                }
+            }
+
+            HorizontalLayout {
+                height: 20
+                spacing: 12
+
+                Text {
+                    text: "ScrollView. Drag it; flick for inertia."
+                    color: "#7d7d88"
+                    pixelSize: 13
+                    stretch: 1
+                    alignment: "center"
+                }
+
+                // Assigning a scroll position from a handler.
+                Text {
+                    text: "back to top"
+                    color: "#c8c8d0"
+                    pixelSize: 13
+                    alignment: "center"
+                    onClicked: list.offset = 0
+                }
+            }
+
+            // Scroll progress. A geometry binding fed by the list's scroll position,
+            // content height and resolved height, so it is laid out one pass after the
+            // list is.
+            Rectangle {
+                width: list.contentHeight > list.height
+                     ? list.width * list.offset / (list.contentHeight - list.height)
+                     : 0
+                height: 3
+                radius: 1.5
+                alignment: "start"
+                color: root.accent
+            }
+
+            // A ScrollView has no height of its own, so it is given the leftovers.
+            ScrollView {
+                id: list
+                stretch: 1
+
+                VerticalLayout {
+                    spacing: 2
+
+                    // Twenty rows, built by a repeated block rather than written out.
+                    // The count is live: change rowCount and the run grows or shrinks.
+                    for i in 0..root.rowCount {
+                        HorizontalLayout {
+                            height: 44
+                            spacing: 12
+                            Rectangle { width: 4; color: root.accent; radius: 2 }
+                            Text {
+                                text: "Row {i + 1}"
+                                color: i == root.taps ? "#ffffff" : "#c8c8d0"
+                                pixelSize: 15
+                                alignment: "center"
+                                onClicked: root.taps = i
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Positioning.
+        VerticalLayout {
+            id: positioning
+            clip: false   // the badge over the card's corner reaches past it
+            spacing: 12
+
+            // Stage 3: positioners, which keep every child at its own size. A tag
+            // cloud in a Flow, wrapping at the page's width -- turn the phone and it
+            // wraps again -- each tag a Row with padding and a background. Then a
+            // Row laid out right to left, and a Grid of three columns with its
+            // children centred in their cells.
+            Flow {
+                id: cloud
+                spacing: 6
+                for i in 0..root.tags.length {
+                    Row {
+                        leftPadding: 10
+                        rightPadding: 10
+                        topPadding: 5
+                        bottomPadding: 5
+                        color: "#2a2a34"
+                        radius: 12
+                        Text { text: root.tags[i]; color: "#c8c8d0"; pixelSize: 12 }
+                    }
+                }
+            }
+
+            HorizontalLayout {
+                height: 44
+                spacing: 16
+
+                Row {
+                    id: backwards
+                    spacing: 6
+                    layoutDirection: Dil.RightToLeft
+                    alignment: "center"
+                    Rectangle { width: 24; height: 24; radius: 6; color: "#3a7bd5" }
+                    Rectangle { width: 24; height: 24; radius: 6; color: "#2a8a5a" }
+                    Rectangle { width: 24; height: 24; radius: 6; color: "#e0a030" }
+                }
+
+                Grid {
+                    id: cells
+                    columns: 3
+                    spacing: 4
+                    horizontalItemAlignment: Grid.AlignHCenter
+                    verticalItemAlignment: Grid.AlignVCenter
+                    alignment: "center"
+                    Rectangle { width: 30; height: 16; radius: 3; color: "#7a5af0" }
+                    Rectangle { width: 16; height: 16; radius: 3; color: "#b39cff" }
+                    Rectangle { width: 22; height: 8;  radius: 3; color: "#5ac8e0" }
+                    Rectangle { width: 12; height: 20; radius: 3; color: "#e05a5a" }
+                    Rectangle { width: 30; height: 10; radius: 3; color: "#7a5af0" }
+                }
+
+                Text {
+                    stretch: 1
+                    alignment: "center"
+                    text: "cloud {Math.round(cloud.height)} dp, row {Math.round(backwards.width)}, grid {Math.round(cells.width)} x {Math.round(cells.height)}"
+                    color: "#7d7d88"
+                    pixelSize: 12
+                }
+            }
+
+            // Stage 1: a Rectangle holding children placed by x and y, with a badge
+            // over its corner. A Rectangle is an Item that draws,, and
+            // neither clips unless it is told to.
+            Rectangle {
+                id: card
+                height: 72
+                color: "#1d1d26"
+                radius: 12
+
+                Text { x: 16; y: 14; text: "A card"; color: "#e8e8f0"; pixelSize: 16 }
+                Text { x: 16; y: 40; text: "text at x 16, y 14 and y 40"; color: "#8e8e99"; pixelSize: 12 }
+
+                // Half outside the corner, placed from the card's own width.
+                Rectangle {
+                    id: badge
+                    x: card.width - 16
+                    y: -8
+                    width: 24
+                    height: 24
+                    radius: 12
+                    color: "#e05a5a"
+                    Text { x: 8; y: 4; text: "{root.taps % 10}"; color: "#ffffff"; pixelSize: 12 }
+                }
+            }
+
+            // z: written blue, green, amber, and stacked the other way round.
+            Item {
+                height: 64
+                Rectangle { x: 0;  y: 0;  width: 48; height: 48; radius: 6; color: "#3a7bd5"; z: 2 }
+                Rectangle { x: 24; y: 8;  width: 48; height: 48; radius: 6; color: "#2a8a5a"; z: 1 }
+                Rectangle { x: 48; y: 16; width: 48; height: 48; radius: 6; color: "#e0a030" }
+                Text { x: 112; y: 26; text: "z 2 over z 1 over z 0"; color: "#8e8e99"; pixelSize: 12 }
+            }
+
+            // An Item as big as what it holds, and a Rectangle told its implicit
+            // width, which `width: content` then takes.
+            HorizontalLayout {
+                height: 40
+                spacing: 12
+
+                Item {
+                    id: hug
+                    alignment: "start"
+                    Rectangle { width: 40; height: 40; radius: 6; color: "#7a5af0" }
+                    Rectangle { x: 30; y: 10; width: 40; height: 20; radius: 4; color: "#b39cff" }
+                }
+                Rectangle {
+                    id: told
+                    implicitWidth: 64
+                    width: content
+                    height: 12
+                    radius: 6
+                    alignment: "center"
+                    color: "#5ac8e0"
+                }
+                Text {
+                    stretch: 1
+                    alignment: "center"
+                    text: "hug {Math.round(hug.implicitWidth)} x {Math.round(hug.implicitHeight)}, told {Math.round(told.width)}, badge x {Math.round(badge.x)}"
+                    color: "#7d7d88"
+                    pixelSize: 12
+                }
+            }
+
+            // Stage 2: anchors. An avatar on the card's left edge, centred on it; a
+            // name and a line under it following the avatar's right edge; a year on
+            // the name's baseline; a pill in the top-right corner, off both edges by
+            // its margins; and a bar whose width is the two edges it follows.
+            Rectangle {
+                id: profile
+                height: 88
+                color: "#1d1d26"
+                radius: 12
+
+                Rectangle {
+                    id: avatar
+                    width: 48
+                    height: 48
+                    radius: 24
+                    color: "#5ac8e0"
+                    anchors.left: parent.left
+                    anchors.leftMargin: 16
+                    anchors.verticalCenter: parent.verticalCenter
+                }
+                Text {
+                    id: person
+                    text: "Ada Lovelace"
+                    color: "#e8e8f0"
+                    pixelSize: 16
+                    anchors.left: avatar.right
+                    anchors.leftMargin: 12
+                    anchors.top: avatar.top
+                }
+                Text {
+                    text: "b. 1815"
+                    color: "#8e8e99"
+                    pixelSize: 11
+                    anchors.left: person.right
+                    anchors.leftMargin: 6
+                    anchors.baseline: person.baseline
+                }
+                Text {
+                    text: "anchored to the avatar's right edge"
+                    color: "#8e8e99"
+                    pixelSize: 12
+                    anchors.left: person.left
+                    anchors.top: person.bottom
+                    anchors.topMargin: 2
+                }
+                Rectangle {
+                    id: pill
+                    width: 44
+                    height: 20
+                    radius: 10
+                    color: "#e0a030"
+                    anchors.top: parent.top
+                    anchors.right: parent.right
+                    anchors.margins: 8
+                }
+                Rectangle {
+                    id: bar
+                    height: 4
+                    radius: 2
+                    color: "#3a7bd5"
+                    anchors.left: avatar.right
+                    anchors.leftMargin: 12
+                    anchors.right: parent.right
+                    anchors.rightMargin: 16
+                    anchors.bottom: avatar.bottom
+                }
+            }
+
+            Text {
+                text: "avatar at {Math.round(avatar.x)},{Math.round(avatar.y)}, pill at {Math.round(pill.x)},{Math.round(pill.y)}, bar {Math.round(bar.width)} dp"
+                color: "#7d7d88"
+                pixelSize: 12
+            }
+        }
+
+        // Stage 4: Layout.*. A settings form in a GridLayout -- labels to the
+        // right of their cells and centred on their rows, fields that fill the
+        // width, a level bar held at its preferred width, and a note put in a
+        // cell by Layout.row and Layout.column -- and a row showing how a layout shares
+        // room: a fixed width, a filler, a filler held by its maximum, and a box
+        // inside its margins.
+        ColumnLayout {
+            id: layouts
+            spacing: 12
+
+            GridLayout {
+                id: form
+                columns: 2
+                spacing: 10
+                padding: 12
+                color: "#15151c"
+                radius: 12
+
+                Text {
+                    text: "Name"
+                    color: "#8e8e99"
+                    pixelSize: 13
+                    Layout.alignment: Dil.AlignRight | Dil.AlignVCenter
+                }
+                Rectangle {
+                    id: nameField
+                    height: 32
+                    radius: 6
+                    color: "#1d1d26"
+                    Layout.fillWidth: true
+                    Text { x: 10; y: 8; text: "Ada Lovelace"; color: "#e8e8f0"; pixelSize: 13 }
+                }
+
+                Text {
+                    text: "Level"
+                    color: "#8e8e99"
+                    pixelSize: 13
+                    Layout.alignment: Dil.AlignRight | Dil.AlignVCenter
+                }
+                Rectangle {
+                    id: level
+                    height: 10
+                    radius: 5
+                    color: "#3a7bd5"
+                    Layout.fillWidth: false
+                    Layout.preferredWidth: 120
+                    Layout.fillHeight: false
+                    Layout.alignment: Dil.AlignLeft | Dil.AlignVCenter
+                }
+
+                Text {
+                    text: "Theme"
+                    color: "#8e8e99"
+                    pixelSize: 13
+                    Layout.alignment: Dil.AlignRight | Dil.AlignVCenter
+                }
+                RowLayout {
+                    spacing: 8
+                    Layout.fillWidth: true
+                    Button { text: "Dark"; Layout.fillWidth: true }
+                    Button { text: "Light"; background: "#2a2a34"; Layout.fillWidth: true }
+                }
+
+                Text {
+                    text: "saved"
+                    color: "#5ac8e0"
+                    pixelSize: 12
+                    Layout.row: 3
+                    Layout.column: 1
+                    Layout.alignment: Dil.AlignRight
+                }
+            }
+
+            RowLayout {
+                id: sharing
+                height: 32
+                spacing: 8
+
+                Rectangle { id: fixedBox; radius: 4; color: "#7a5af0"; Layout.preferredWidth: 60 }
+                Rectangle { id: filler; radius: 4; color: "#b39cff"; Layout.fillWidth: true; Layout.preferredWidth: 40 }
+                Rectangle { id: capped; radius: 4; color: "#5ac8e0"; Layout.fillWidth: true; Layout.maximumWidth: 80 }
+                Rectangle { id: inset; radius: 4; color: "#e0a030"; Layout.preferredWidth: 50; Layout.margins: 4 }
+            }
+
+            Text {
+                text: "fixed {Math.round(fixedBox.width)}, filler {Math.round(filler.width)}, capped {Math.round(capped.width)}, inset {Math.round(inset.width)} x {Math.round(inset.height)}, level {Math.round(level.width)} dp"
+                color: "#7d7d88"
+                pixelSize: 12
+            }
+
+            // Stage 5: the whole screen mirrored from its root.
+            RowLayout {
+                spacing: 12
+                Button {
+                    id: mirrorButton
+                    text: root.flipped ? "Unmirror" : "Mirror the screen"
+                    onClicked: { root.flipped = !root.flipped }
+                }
+                Text {
+                    text: root.flipped ? "mirrored: right to left" : "left to right"
+                    color: "#7d7d88"
+                    pixelSize: 12
+                    Layout.fillWidth: true
+                    Layout.alignment: Dil.AlignVCenter
+                }
+            }
+        }
+
+        // Input. Every pointer is routed with grabs: a press goes to
+        // the topmost item that takes it, a ScrollView takes a drag over from
+        // what it holds once the drag passes 8 dp, and the innermost one that
+        // can still move that way keeps it. `enabled: false` keeps pointers out
+        // of a whole subtree, and reads as false everywhere inside it.
+        VerticalLayout {
+            id: inputPage
+            spacing: 10
+
+            Text {
+                text: "outer {Math.round(outer.offset)}, inner {Math.round(inner.offset)}, strip {Math.round(strip.offset)} dp, row {root.pickedRow}"
+                color: "#7d7d88"
+                pixelSize: 12
+            }
+
+            // Stage 1: two cards stacked by z. A tap where they overlap is the
+            // front card's; disable it and the same tap reaches the back one.
+            Item {
+                height: 92
+                Rectangle {
+                    id: backCard
+                    x: 0
+                    y: 0
+                    width: 200
+                    height: 88
+                    radius: 10
+                    color: "#2a2a34"
+                    onClicked: { root.backTaps += 1 }
+                    Text { x: 12; y: 10; text: "back {root.backTaps}"; color: "#c8c8d0"; pixelSize: 13 }
+                }
+                Rectangle {
+                    id: frontCard
+                    x: 110
+                    y: 24
+                    z: 1
+                    width: 200
+                    height: 64
+                    radius: 10
+                    enabled: root.frontEnabled
+                    color: enabled ? "#7a5af0" : "#3a3a48"
+                    onClicked: { root.frontTaps += 1 }
+                    Text { x: 12; y: 10; text: "front {root.frontTaps}"; color: "#ffffff"; pixelSize: 13 }
+                }
+            }
+
+            // A Button inside a disabled row reads as disabled -- its colour
+            // follows the row it sits in -- and hears nothing.
+            RowLayout {
+                spacing: 8
+                Button {
+                    text: root.frontEnabled ? "Disable" : "Enable"
+                    onClicked: { root.frontEnabled = !root.frontEnabled }
+                }
+                RowLayout {
+                    id: gate
+                    enabled: root.frontEnabled
+                    Button { text: "Gated"; onClicked: { root.gatedTaps += 1 } }
+                }
+                Text {
+                    text: "gated {root.gatedTaps}, gate {gate.enabled}"
+                    color: "#7d7d88"
+                    pixelSize: 12
+                    Layout.fillWidth: true
+                    Layout.alignment: Dil.AlignVCenter
+                }
+            }
+
+            // Stage 4: focus and keys. Three cells in a FocusScope, with
+            // KeyNavigation between them and each in the tab chain: the arrows and
+            // Tab move focus, and a tap gives it. The scope hears what the cells do
+            // not take: it counts Space and Return, and with "catch" on it accepts
+            // Back and the volume keys, so the phone does nothing with them --
+            // The rule. Off, they go on to the phone as they always did.
+            RowLayout {
+                spacing: 8
+
+                FocusScope {
+                    id: keyScope
+                    width: 184
+                    height: 44
+                    focus: true
+
+                    Keys.onPressed: {
+                        root.lastKey = key
+                        if (key == Dil.Key_Space || key == Dil.Key_Return || key == Dil.Key_Enter) {
+                            root.keyPresses += 1
+                            accepted = true
+                        }
+                        if (key == Dil.Key_Back || key == Dil.Key_VolumeUp || key == Dil.Key_VolumeDown) {
+                            accepted = root.catchKeys
+                            if (root.catchKeys) {
+                                root.caughtKeys += 1
+                            }
+                        }
+                    }
+
+                    Row {
+                        spacing: 6
+                        Rectangle {
+                            id: keyA
+                            width: 56
+                            height: 44
+                            radius: 8
+                            focus: true
+                            activeFocusOnTab: true
+                            color: activeFocus ? "#7a5af0" : "#2a2a34"
+                            KeyNavigation.right: keyB
+                            onClicked: { forceActiveFocus() }
+                            Text { x: 23; y: 13; text: "A"; color: "#ffffff"; pixelSize: 14 }
+                        }
+                        Rectangle {
+                            id: keyB
+                            width: 56
+                            height: 44
+                            radius: 8
+                            activeFocusOnTab: true
+                            color: activeFocus ? "#7a5af0" : "#2a2a34"
+                            KeyNavigation.left: keyA
+                            KeyNavigation.right: keyC
+                            onClicked: { forceActiveFocus() }
+                            Text { x: 23; y: 13; text: "B"; color: "#ffffff"; pixelSize: 14 }
+                        }
+                        Rectangle {
+                            id: keyC
+                            width: 56
+                            height: 44
+                            radius: 8
+                            activeFocusOnTab: true
+                            color: activeFocus ? "#7a5af0" : "#2a2a34"
+                            KeyNavigation.left: keyB
+                            onClicked: { forceActiveFocus() }
+                            Text { x: 23; y: 13; text: "C"; color: "#ffffff"; pixelSize: 14 }
+                        }
+                    }
+                }
+
+                Button {
+                    text: root.catchKeys ? "Catch: on" : "Catch: off"
+                    onClicked: { root.catchKeys = !root.catchKeys }
+                }
+            }
+
+            Text {
+                text: "keys {root.keyPresses}, caught {root.caughtKeys}, last key {root.lastKey}, scope {keyScope.activeFocus}"
+                color: "#7d7d88"
+                pixelSize: 12
+            }
+
+            // From a keyboard, Ctrl+R starts the counts again wherever focus is.
+            Shortcut {
+                sequence: "Ctrl+R"
+                onActivated: { root.keyPresses = 0; root.caughtKeys = 0 }
+            }
+
+            // Nested scrolling: an outer list holding a horizontal strip and an
+            // inner list. A drag inside the inner list moves only it; at its end,
+            // a drag further that way moves the outer one. A drag up or down
+            // across the strip is the outer list's; one along it is the strip's.
+            ScrollView {
+                id: outer
+                stretch: 1
+                color: "#15151c"
+                radius: 10
+
+                VerticalLayout {
+                    spacing: 8
+                    padding: 8
+
+                    Text { text: "the outer list"; color: "#8e8e99"; pixelSize: 12 }
+
+                    // Stage 5: text. A tap gives a field focus and brings up the input
+                    // method. The digits field takes 0 to 9999, the code field the
+                    // pattern dilc compiled, and the password field shows dots.
+                    Text {
+                        text: "typed {textName.text} ({textName.length}), pin {textPin.acceptableInput}, code {textCode.acceptableInput}, accepted {root.textAccepts}, notes {textNotes.lineCount} lines"
+                        color: "#7d7d88"
+                        pixelSize: 12
+                        wrap: true
+                    }
+                    RowLayout {
+                        spacing: 8
+                        Rectangle {
+                            Layout.fillWidth: true
+                            height: 40
+                            radius: 6
+                            color: textName.activeFocus ? "#2f2a4a" : "#24242e"
+                            TextInput {
+                                id: textName
+                                anchors.fill: parent
+                                anchors.leftMargin: 10
+                                anchors.rightMargin: 10
+                                anchors.topMargin: 11
+                                pixelSize: 16
+                                clip: true
+                                color: "#e8e8f0"
+                                placeholderText: "Type here"
+                                onAccepted: { root.textAccepts += 1 }
+                            }
+                        }
+                        Rectangle {
+                            width: 110
+                            height: 40
+                            radius: 6
+                            color: textPin.activeFocus ? "#2f2a4a" : "#24242e"
+                            TextInput {
+                                id: textPin
+                                anchors.fill: parent
+                                anchors.leftMargin: 10
+                                anchors.rightMargin: 10
+                                anchors.topMargin: 11
+                                pixelSize: 16
+                                clip: true
+                                color: acceptableInput ? "#e8e8f0" : "#e0a030"
+                                placeholderText: "0-9999"
+                                inputMethodHints: Dil.ImhDigitsOnly
+                                validator: IntValidator { bottom: 0; top: 9999 }
+                                onAccepted: { root.textAccepts += 1 }
+                            }
+                        }
+                    }
+                    RowLayout {
+                        spacing: 8
+                        Rectangle {
+                            Layout.fillWidth: true
+                            height: 40
+                            radius: 6
+                            color: textCode.activeFocus ? "#2f2a4a" : "#24242e"
+                            TextInput {
+                                id: textCode
+                                anchors.fill: parent
+                                anchors.leftMargin: 10
+                                anchors.rightMargin: 10
+                                anchors.topMargin: 11
+                                pixelSize: 16
+                                clip: true
+                                color: acceptableInput ? "#e8e8f0" : "#e0a030"
+                                placeholderText: "AB-123"
+                                inputMethodHints: Dil.ImhPreferUppercase | Dil.ImhNoPredictiveText
+                                validator: RegularExpressionValidator { regularExpression: /[A-Z]{2}-\d{3}/ }
+                                onAccepted: { root.textAccepts += 1 }
+                            }
+                        }
+                        Rectangle {
+                            width: 140
+                            height: 40
+                            radius: 6
+                            color: textPass.activeFocus ? "#2f2a4a" : "#24242e"
+                            TextInput {
+                                id: textPass
+                                anchors.fill: parent
+                                anchors.leftMargin: 10
+                                anchors.rightMargin: 10
+                                anchors.topMargin: 11
+                                pixelSize: 16
+                                clip: true
+                                color: "#e8e8f0"
+                                placeholderText: "Password"
+                                echoMode: TextInput.Password
+                                onAccepted: { root.textAccepts += 1 }
+                            }
+                        }
+                    }
+
+
+                    Rectangle {
+                        height: 96
+                        radius: 6
+                        color: textNotes.activeFocus ? "#2f2a4a" : "#24242e"
+                        TextEdit {
+                            id: textNotes
+                            anchors.fill: parent
+                            anchors.margins: 10
+                            pixelSize: 15
+                            color: "#e8e8f0"
+                            wrapMode: TextEdit.WordWrap
+                            placeholderText: "Notes, on as many lines as it takes"
+                            clip: true
+                        }
+                    }
+
+                    // Stage 3: a Flickable. Pulled past either end it follows at
+                    // half speed and springs back; thrown past one it is braked and
+                    // springs back. Flickable does not hand a drag on at its
+                    // ends as a ScrollView does, so a drag inside it stays inside it.
+                    RowLayout {
+                        spacing: 8
+                        Text {
+                            id: flickStatus
+                            text: "flick {Math.round(panel.contentY)} of {Math.round(panel.contentHeight)} dp, top {panel.atYBeginning}, end {panel.atYEnd}, moving {panel.moving}"
+                            color: "#7d7d88"
+                            pixelSize: 12
+                            Layout.fillWidth: true
+                            Layout.alignment: Dil.AlignVCenter
+                        }
+                        Button {
+                            text: "Top"
+                            onClicked: { panel.contentY = 0 }
+                        }
+                    }
+
+                    Flickable {
+                        id: panel
+                        height: 180
+                        clip: true
+                        color: "#1d1d26"
+                        radius: 8
+
+                        ScrollBar.vertical: ScrollBar {
+                            policy: ScrollBar.AlwaysOn
+                            width: 4
+                        }
+
+                        VerticalLayout {
+                            spacing: 4
+                            padding: 6
+                            for i in 0..20 {
+                                Rectangle {
+                                    height: 40
+                                    radius: 6
+                                    color: i % 2 == 0 ? "#2f2a4a" : "#262233"
+                                    Text { x: 12; y: 12; text: "flick row {i}"; color: "#e8e8f0"; pixelSize: 13 }
+                                }
+                            }
+                        }
+                    }
+
+                    Flickable {
+                        id: swatches
+                        height: 64
+                        clip: true
+                        flickableDirection: Flickable.HorizontalFlick
+
+                        ScrollIndicator.horizontal: ScrollIndicator {
+                            policy: ScrollBar.AlwaysOn
+                        }
+
+                        Row {
+                            spacing: 8
+                            for i in 0..10 {
+                                Rectangle {
+                                    width: 96
+                                    height: 56
+                                    radius: 8
+                                    color: i % 3 == 0 ? "#3a7bd5" : (i % 3 == 1 ? "#2a8a5a" : "#b0702a")
+                                    Text { x: 10; y: 20; text: "swatch {i}"; color: "#ffffff"; pixelSize: 12 }
+                                }
+                            }
+                        }
+                    }
+
+                    // Stage 2: a TapHandler written inside the card it watches.
+                    // It reports `pressed` and `timeHeld` while the finger is
+                    // down, and emits a tap, a double tap and a long press.
+                    Rectangle {
+                        height: 92
+                        radius: 10
+                        color: tapCard.pressed ? "#4a3a8a" : "#24242e"
+
+                        TapHandler {
+                            id: tapCard
+                            longPressThreshold: 500
+                            onTapped:       { root.cardTaps += 1 }
+                            onDoubleTapped: { root.cardDoubles += 1 }
+                            onLongPressed:  { root.cardLongs += 1 }
+                        }
+
+                        Text {
+                            x: 12; y: 10
+                            text: "tap me, twice, or hold"
+                            color: "#e8e8f0"
+                            pixelSize: 13
+                        }
+                        Text {
+                            x: 12; y: 34
+                            text: "{root.cardTaps} taps, {root.cardDoubles} doubles, {root.cardLongs} holds"
+                            color: "#8e8e99"
+                            pixelSize: 12
+                        }
+                        Text {
+                            x: 12; y: 58
+                            text: tapCard.pressed ? "held {Math.round(tapCard.timeHeld * 10) / 10}s" : "let go"
+                            color: "#7d7d88"
+                            pixelSize: 12
+                        }
+                    }
+
+                    // A chip that follows a drag, and a box the size of a pinch.
+                    // Neither handler moves anything itself: the geometry is bound
+                    // to what it reports, which is how DIL says it.
+                    Item {
+                        height: 124
+
+                        Rectangle {
+                            id: chip
+                            z: 1
+                            x: 4 + chipDrag.translation.x
+                            y: 4 + chipDrag.translation.y
+                            width: 92
+                            height: 40
+                            radius: 20
+                            color: chipDrag.active ? "#e0a030" : "#3a7bd5"
+
+                            // What it carries while it is dragged, and where it
+                            // is held: its middle.
+                            Drag.keys: ["fruit"]
+                            Drag.hotSpot.x: 46
+                            Drag.hotSpot.y: 20
+                            Drag.active: chipDrag.active
+
+                            DragHandler {
+                                id: chipDrag
+                                target: null   // x and y are bound to its translation
+
+                                // The rule: letting go is only a drop if the
+                                // drag says so.
+                                onActiveChanged: {
+                                    if !chipDrag.active {
+                                        chip.Drag.drop()
+                                    }
+                                }
+                            }
+
+                            Text { x: 16; y: 12; text: "drag me"; color: "#ffffff"; pixelSize: 12 }
+                        }
+
+                        DropArea {
+                            id: basket
+                            x: 120
+                            y: 4
+                            width: 110
+                            height: 84
+                            keys: ["fruit"]
+
+                            onDropped: { root.dropped += 1 }
+
+                            Rectangle {
+                                anchors.fill: parent
+                                radius: 10
+                                color: basket.containsDrag ? "#2a8a5a" : "#1d1d26"
+                                border.width: 1px
+                                border.color: "#3a3a48"
+
+                                Text {
+                                    x: 12; y: 12
+                                    text: basket.containsDrag ? "let go" : "drop here"
+                                    color: "#c8c8d0"
+                                    pixelSize: 12
+                                }
+                                Text {
+                                    x: 12; y: 34
+                                    text: "{root.dropped} dropped"
+                                    color: "#8e8e99"
+                                    pixelSize: 12
+                                }
+                            }
+                        }
+
+                        Rectangle {
+                            id: pinchBox
+                            x: 250
+                            y: 4
+                            width: 80 * zoom.scale
+                            height: 80 * zoom.scale
+                            radius: 10
+                            color: zoom.active ? "#2a8a5a" : "#2a2a34"
+
+                            PinchHandler {
+                                id: zoom
+                                target: null   // the size is bound to its scale
+                                minimumScale: 0.6
+                                maximumScale: 2.5
+                            }
+
+                            Text { x: 10; y: 10; text: "pinch"; color: "#ffffff"; pixelSize: 12 }
+                        }
+
+                        Text {
+                            x: 0
+                            y: 100
+                            text: "chip at {Math.round(chipDrag.translation.x)},{Math.round(chipDrag.translation.y)} dp  |  pinch {Math.round(zoom.scale * 100)}%, {Math.round(zoom.rotation)} deg"
+                            color: "#7d7d88"
+                            pixelSize: 12
+                        }
+                    }
+
+                    // A MouseArea is an Item: it is placed and sized like one and
+                    // holds children like one. Its signals carry where the pointer
+                    // was, in its own pixels.
+                    MouseArea {
+                        id: pad
+                        height: 68
+                        hoverEnabled: true
+                        acceptedButtons: Dil.LeftButton | Dil.RightButton
+                        pressAndHoldInterval: 500
+
+                        onClicked:       { root.areaClicks += 1 }
+                        onDoubleClicked: { root.areaDoubles += 1 }
+                        onPressAndHold:  { root.areaHolds += 1 }
+                        onWheel:         { root.areaNotches += deltaY }
+
+                        Rectangle {
+                            anchors.fill: parent
+                            radius: 10
+                            color: pad.pressed ? "#7a5af0"
+                                 : pad.containsMouse ? "#3a3a48" : "#24242e"
+
+                            Text {
+                                x: 12; y: 10
+                                text: "MouseArea: click, double-click, hold, wheel"
+                                color: "#e8e8f0"
+                                pixelSize: 12
+                            }
+                            Text {
+                                x: 12; y: 34
+                                text: "{root.areaClicks} clicks, {root.areaDoubles} doubles, {root.areaHolds} holds, {Math.round(root.areaNotches)} notches at {Math.round(pad.mouseX)},{Math.round(pad.mouseY)}"
+                                color: "#8e8e99"
+                                pixelSize: 11
+                            }
+                        }
+                    }
+
+                    // Hovering and the wheel, which a touch screen never produces:
+                    // on a phone this strip simply stays as it is, and in the
+                    // preview it lights up under the cursor.
+                    Rectangle {
+                        height: 44
+                        radius: 8
+                        color: hoverStrip.hovered ? "#2a8a5a" : "#24242e"
+
+                        HoverHandler { id: hoverStrip }
+                        WheelHandler { id: dial; orientation: Dil.Vertical }
+
+                        Text {
+                            x: 12
+                            y: 14
+                            text: hoverStrip.hovered
+                                ? "hovered at {Math.round(hoverStrip.point.x)},{Math.round(hoverStrip.point.y)} -- wheel: {Math.round(dial.rotation)} deg"
+                                : "hover me (a mouse or a stylus, not a finger)"
+                            color: "#c8c8d0"
+                            pixelSize: 12
+                        }
+                    }
+
+                    ScrollView {
+                        id: strip
+                        orientation: "horizontal"
+                        height: 56
+                        HorizontalLayout {
+                            spacing: 8
+                            for i in 0..12 {
+                                Rectangle {
+                                    width: 72
+                                    radius: 8
+                                    color: i % 2 == 0 ? "#3a7bd5" : "#2a8a5a"
+                                    onClicked: { root.pickedRow = 100 + i }
+                                    Text { x: 10; y: 18; text: "strip {i}"; color: "#ffffff"; pixelSize: 13 }
+                                }
+                            }
+                        }
+                    }
+
+                    ScrollView {
+                        id: inner
+                        height: 180
+                        color: "#1d1d26"
+                        radius: 8
+                        VerticalLayout {
+                            spacing: 4
+                            padding: 6
+                            for i in 0..16 {
+                                Rectangle {
+                                    height: 36
+                                    radius: 6
+                                    color: i == root.pickedRow ? "#7a5af0" : "#2a2a34"
+                                    onClicked: { root.pickedRow = i }
+                                    Text { x: 12; y: 10; text: "inner row {i}"; color: "#e8e8f0"; pixelSize: 13 }
+                                }
+                            }
+                        }
+                    }
+
+                    for i in 0..10 {
+                        Rectangle {
+                            height: 44
+                            radius: 6
+                            color: "#24242e"
+                            Text { x: 12; y: 13; text: "outer row {i}"; color: "#c8c8d0"; pixelSize: 13 }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Visuals. `opacity`, `rotation`, `scale` and `transformOrigin` are
+        // paint-only -- an item keeps the frame layout gave it, and these change
+        // what comes out of the draw list and where a pointer has to be to be on
+        // it. Nothing here ever runs the box model again.
+        ScrollView {
+            id: visualsScroll
+
+            VerticalLayout {
+                id: visualsPage
+                spacing: 10
+
+                // Deliberately without the spin in it: a text that changed every
+                // frame would re-measure every frame, and the point of this page is
+                // that a rotation changing every frame lays nothing out at all.
+                Text {
+                    text: "scale {root.cardScale.toFixed(2)}, opacity {root.cardFade.toFixed(2)}, turns tapped {root.turnTaps}, spinning {spinner.running}"
+                    color: "#7d7d88"
+                    pixelSize: 12
+                }
+
+                // A card turned 30 degrees and left there, so a screenshot can be
+                // measured: 120 x 80 dp about its centre comes out 143.9 x 129.3 dp
+                // wide and tall. Tapping it counts only where it is drawn.
+                Item {
+                    height: 150
+                    Rectangle {
+                        id: turnCard
+                        x: 24
+                        y: 10
+                        width: 120
+                        height: 80
+                        radius: 8
+                        color: "#e0533a"
+                        rotation: 30
+                        transformOrigin: Item.Center
+
+                        onClicked: { root.turnTaps = root.turnTaps + 1 }
+
+                        Text {
+                            x: 12
+                            y: 30
+                            text: "30 deg"
+                            color: "#20141a"
+                            pixelSize: 15
+                        }
+                    }
+
+                    // The same card unturned, behind it and half faded, so what the
+                    // rotation moved is visible in one picture.
+                    Rectangle {
+                        x: 24
+                        y: 10
+                        z: -1
+                        width: 120
+                        height: 80
+                        radius: 8
+                        color: "#2f2f3c"
+                        opacity: 0.55
+                    }
+
+                    // Turned the other way about a corner rather than the centre.
+                    Rectangle {
+                        x: 210
+                        y: 20
+                        width: 90
+                        height: 60
+                        radius: 6
+                        color: "#3fa7d6"
+                        rotation: -20
+                        transformOrigin: Item.TopLeft
+                        Text { x: 8; y: 20; text: "corner"; color: "#0d2430"; pixelSize: 13 }
+                    }
+
+                    // A `transform:` list, applied in the order written: the
+                    // Translate comes after the Rotation, so it moves along the
+                    // parent's axes rather than along the turned ones.
+
+                    Rectangle {
+                        id: listCard
+                        x: 210
+                        y: 90
+                        width: 70
+                        height: 40
+                        radius: 4
+                        color: "#6fbf5f"
+                        transform: [
+                            Rotation { angle: 15; origin.x: 35; origin.y: 20 },
+                            Translate { x: 30; y: 0 }
+
+                        ]
+                        Text { x: 6; y: 12; text: "list"; color: "#13260f"; pixelSize: 12 }
+                    }
+                }
+
+                // Turning, growing and fading all at once, with the content inside
+                // fading with it: opacity multiplies down the tree.
+                Item {
+                    height: 140
+
+                    Rectangle {
+                        id: spinCard
+                        x: 60
+                        y: 20
+                        width: 140
+                        height: 96
+                        radius: 14
+                        color: "#4b3fa0"
+                        border.width: 1px
+                        border.color: "#9d8cff"
+
+                        rotation: root.spin
+                        scale: root.cardScale
+                        opacity: root.cardFade
+                        transformOrigin: Item.Center
+
+                        clip: true
+
+                        VerticalLayout {
+                            x: 10
+                            y: 14
+                            width: 120
+                            spacing: 6
+
+                            Text { text: "spinning"; color: "#ffffff"; pixelSize: 15 }
+                            Text { text: "clipped, faded"; color: "#cfc6ff"; pixelSize: 12 }
+                            Rectangle { height: 6; radius: 3; color: "#9d8cff" }
+                        }
+                    }
+                }
+
+                // Faces, wrapping, clamping and elision. NotoSerif is on the phone
+                // in four files, so the weight and the slant come from real faces;
+                // the default family ships as one, and a bold or an italic there is
+                // thickened and slanted instead.
+                FontMetrics {
+                    id: serifMetrics
+                    font.family: "serif"
+                    font.pixelSize: 14
+                }
+
+                TextMetrics {
+                    id: titleMetrics
+                    font.family: "serif"
+                    font.pixelSize: 15
+                    text: root.longLine
+                    elide: Text.ElideRight
+                    elideWidth: 150
+                }
+
+                Rectangle {
+                    height: 128
+                    radius: 8
+                    color: "#1c1c24"
+
+                    VerticalLayout {
+                        padding: 10
+                        spacing: 4
+
+                        Text {
+                            text: "serif regular, and bold, and italic"
+                            font.family: "serif"
+                            pixelSize: 14
+                            color: "#d8d8e2"
+                        }
+                        Text {
+                            text: "serif bold"
+                            font.family: "serif"
+                            font.bold: true
+                            pixelSize: 14
+                            color: "#d8d8e2"
+                        }
+                        Text {
+                            text: "serif italic, and monospace below"
+                            font.family: "serif"
+                            font.italic: true
+                            pixelSize: 14
+                            color: "#d8d8e2"
+                        }
+                        Text {
+                            text: "monospace 0O1lI"
+                            font.family: "monospace"
+                            pixelSize: 14
+                            color: "#9ad8b0"
+                        }
+                        Text {
+                            text: "serif 14dp: ascent {serifMetrics.ascent.toFixed(1)}, descent {serifMetrics.descent.toFixed(1)}, x {serifMetrics.averageCharacterWidth.toFixed(1)}, line {serifMetrics.lineSpacing.toFixed(1)} dp"
+                            pixelSize: 11
+                            color: "#7d7d88"
+                        }
+                    }
+                }
+
+                // Eliding, three ways, all against the same 150 dp.
+                Rectangle {
+                    height: 108
+                    radius: 8
+                    color: "#1c1c24"
+
+                    VerticalLayout {
+                        padding: 10
+                        spacing: 4
+
+                        Text {
+                            id: elideRight
+                            width: 150
+                            alignment: "start"
+                            text: root.longLine
+                            elide: Text.ElideRight
+                            pixelSize: 13
+                            color: "#d8d8e2"
+                        }
+                        Text {
+                            width: 150
+                            alignment: "start"
+                            text: root.longLine
+                            elide: Text.ElideMiddle
+                            pixelSize: 13
+                            color: "#d8d8e2"
+                        }
+                        Text {
+                            width: 150
+                            alignment: "start"
+                            text: root.longLine
+                            elide: Text.ElideLeft
+                            pixelSize: 13
+                            color: "#d8d8e2"
+                        }
+                        Text {
+                            text: "TextMetrics: {titleMetrics.advanceWidth.toFixed(1)} dp wide, truncated {titleMetrics.truncated}"
+                            pixelSize: 11
+                            color: "#7d7d88"
+                        }
+                    }
+                }
+
+                // Wrapping and clamping: the same paragraph, two lines of it.
+                Rectangle {
+                    height: 96
+                    radius: 8
+                    color: "#1c1c24"
+
+                    VerticalLayout {
+                        padding: 10
+                        spacing: 4
+
+                        Text {
+                            id: clamped
+                            width: 200
+                            alignment: "start"
+                            text: root.paragraph
+                            wrapMode: Text.WordWrap
+                            maximumLineCount: 2
+                            elide: Text.ElideRight
+                            lineHeight: 1.25
+                            pixelSize: 13
+                            color: "#d8d8e2"
+                        }
+                        Text {
+                            text: "wrapped to 200 dp, {clamped.lineCount} lines shown, truncated {clamped.truncated}, line height 1.25"
+                            pixelSize: 11
+                            color: "#7d7d88"
+                        }
+                    }
+                }
+
+            // Pictures. A JPEG, a GIF played frame by frame, and a PNG cut
+            // into nine pieces so its corners keep their shape at any size --
+            // all three decoded by DIL, none of them by a library.
+            Text {
+                text: "photo {shot.naturalWidth} x {shot.naturalHeight} px decoded, painted {shot.paintedWidth.toFixed(0)} x {shot.paintedHeight.toFixed(0)} dp, status {shot.status}; spin frame {spinner9.currentFrame} of {spinner9.frameCount}"
+                wrapMode: Text.WordWrap
+                pixelSize: 11
+                color: "#7d7d88"
+            }
+
+            HorizontalLayout {
+                height: 96
+                spacing: 8
+
+                Image {
+                    id: shot
+                    source: "images/photo.jpg"
+                    fillMode: Image.PreserveAspectCrop
+                    sourceSize.width: 240
+                    sourceSize.height: 160
+                    Layout.fillWidth: true
+                }
+                Image {
+                    source: "images/photo.jpg"
+                    fillMode: Image.PreserveAspectFit
+                    sourceSize.width: 120
+                    sourceSize.height: 80
+                    Layout.preferredWidth: 90
+                    Layout.maximumWidth: 90
+                }
+                Image {
+                    source: "images/photo.jpg"
+                    fillMode: Image.Tile
+                    sourceSize.width: 60
+                    sourceSize.height: 40
+                    Layout.preferredWidth: 80
+                    Layout.maximumWidth: 80
+                }
+            }
+
+            HorizontalLayout {
+                height: 84
+                spacing: 8
+
+                AnimatedImage {
+                    id: spinner9
+                    source: "images/spin.gif"
+                    fillMode: Image.PreserveAspectFit
+                    playing: root.page == 4
+                    Layout.preferredWidth: 72
+                    Layout.maximumWidth: 72
+                }
+
+                Item {
+                    BorderImage {
+                        anchors.fill: parent
+                        source: "images/panel9.png"
+                        border.left: 16
+                        border.top: 16
+                        border.right: 16
+                        border.bottom: 16
+                    }
+                    Text {
+                        x: 14
+                        y: 30
+                        text: "nine-slice, any size"
+                        color: "#d8d8e2"
+                        pixelSize: 12
+                    }
+                }
+
+                Item {
+                    Layout.preferredWidth: 56
+                    Layout.maximumWidth: 56
+                    Image {
+                        anchors.fill: parent
+                        source: "image://swatch/6fbf5f"
+                        fillMode: Image.Stretch
+                    }
+                    Text { x: 4; y: 32; text: "C++"; color: "#0d2410"; pixelSize: 12 }
+                }
+            }
+
+            // 1600 x 1200 of JPEG, asked for three seconds in. Decoding that
+            // where the frame is drawn would cost several frames, so
+            // `asynchronous` hands it to a worker: the item is 0 x 0 and Loading
+            // until the pixels arrive, and the layout runs again by itself when
+            // they do.
+            Text {
+                text: "big {huge.naturalWidth} x {huge.naturalHeight} px, status {huge.status} (2 loading, 1 ready), decoded off the frame thread"
+                wrapMode: Text.WordWrap
+                pixelSize: 11
+                color: "#7d7d88"
+            }
+
+            Image {
+                id: huge
+                source: root.bigWanted ? "images/big.jpg" : ""
+                asynchronous: true
+                fillMode: Image.PreserveAspectCrop
+                height: 72
+            }
+
+            // Markup. The first is a literal, which dilc parsed at build time
+            // into a plain string and its runs; the second is built while it
+            // runs, so it is a RichText and reads the tags itself.
+            Rectangle {
+                    height: 86
+                    radius: 8
+                    color: "#1c1c24"
+
+                    VerticalLayout {
+                        padding: 10
+                        spacing: 4
+
+                        Text {
+                            textFormat: Text.RichText
+                            text: "plain, <b>bold</b>, <i>italic</i>, <b><i>both</i></b>,<br><font color=\"#f0c05a\">coloured</font> and <font size=\"18\">bigger</font>"
+                            wrapMode: Text.WordWrap
+                            pixelSize: 13
+                            color: "#d8d8e2"
+                        }
+                        Text {
+                            textFormat: Text.RichText
+                            text: "built at run time: <b>{root.taps}</b> taps &amp; <font color=\"#6fbf5f\">{root.turnTaps}</font> turns"
+                            pixelSize: 12
+                            color: "#9a9aa5"
+                        }
+                    }
+                }
+
+                // Gradients, a radius per corner and a width per side.
+                HorizontalLayout {
+                    height: 76
+                    spacing: 10
+
+                    Rectangle {
+                        id: gradCard
+                        radius: 10
+                        gradient: Gradient {
+                            angle: 115
+                            GradientStop { position: 0;    color: "#7a5af0" }
+                            GradientStop { position: 0.55; color: "#2bd6c0" }
+                            GradientStop { position: 1;    color: "#f0c05a" }
+                        }
+                        Text { x: 10; y: 28; text: "gradient 115 deg"; color: "#10121a"; pixelSize: 13 }
+                    }
+
+                    Rectangle {
+                        id: cornerCard
+                        Layout.preferredWidth: 96
+                        color: "#2f7fd6"
+                        topLeftRadius: 24
+                        bottomRightRadius: 24
+                        topRightRadius: 0
+                        bottomLeftRadius: 0
+                        Text { x: 12; y: 28; text: "corners"; color: "#0d2430"; pixelSize: 13 }
+                    }
+
+                    Rectangle {
+                        id: sideCard
+                        Layout.preferredWidth: 96
+                        color: "#23232d"
+                        borderColor: "#f05a7a"
+                        border.left: 6
+                        border.bottom: 3
+                        border.top: 1
+                        Text { x: 14; y: 28; text: "sides"; color: "#c8c8d0"; pixelSize: 13 }
+                    }
+                }
+
+
+                // Shapes. A progress ring swept by the same counter
+                // the rest of the page uses, a concave star to show the
+                // tessellator, a heart written as an SVG path, and the three
+                // joins side by side.
+                Text {
+                    text: "shapes: ring {root.ringPct}%, a concave star, odd-even overlap, an SVG heart, and miter / round / bevel"
+                    wrapMode: Text.WordWrap
+                    pixelSize: 11
+                    color: "#7d7d88"
+                }
+
+                HorizontalLayout {
+                    height: 96
+                    spacing: 8
+
+                    // The ring. Two arcs: the track all the way round, and the
+                    // sweep on top of it, both stroked and neither filled.
+                    Shape {
+                        Layout.preferredWidth: 84
+                        Layout.maximumWidth: 84
+
+                        ShapePath {
+                            strokeColor: "#2a2a34"
+                            strokeWidth: 10
+                            fillColor: "#00000000"
+                            capStyle: ShapePath.RoundCap
+                            startX: 42; startY: 10
+                            PathArc { x: 42; y: 86; radiusX: 38; radiusY: 38; clockwise: true }
+                            PathArc { x: 42; y: 10; radiusX: 38; radiusY: 38; clockwise: true }
+                        }
+
+                        ShapePath {
+                            strokeColor: "#7a5af0"
+                            strokeWidth: 10
+                            fillColor: "#00000000"
+                            capStyle: ShapePath.RoundCap
+                            startX: 42; startY: 10
+                            PathArc {
+                                x: 42 + 38 * Math.sin(root.ringPct * 0.062831853)
+                                y: 48 - 38 * Math.cos(root.ringPct * 0.062831853)
+                                radiusX: 38
+                                radiusY: 38
+                                useLargeArc: root.ringPct > 50
+                                clockwise: true
+                            }
+                        }
+                    }
+
+                    // A ten-point star: concave, so a fan over its outline
+                    // would fill in every notch and the tessellator has to cut
+                    // it properly.
+                    Shape {
+                        Layout.preferredWidth: 84
+                        Layout.maximumWidth: 84
+
+                        ShapePath {
+                            fillColor: "#f0c05a"
+                            strokeColor: "#f05a7a"
+                            strokeWidth: 2
+                            joinStyle: ShapePath.RoundJoin
+                            startX: 42; startY: 12
+                            PathLine { x: 50.8; y: 35.9 }
+                            PathLine { x: 76.2; y: 36.9 }
+                            PathLine { x: 56.3; y: 52.6 }
+                            PathLine { x: 63.2; y: 77.1 }
+                            PathLine { x: 42.0; y: 63.0 }
+                            PathLine { x: 20.8; y: 77.1 }
+                            PathLine { x: 27.7; y: 52.6 }
+                            PathLine { x: 7.8;  y: 36.9 }
+                            PathLine { x: 33.2; y: 35.9 }
+                            PathLine { x: 42.0; y: 12.0 }
+                        }
+                    }
+
+                    // The two fill rules, on the same two overlapping squares
+                    // wound the same way: odd-even leaves the overlap out, and
+                    // the winding rule fills it.
+                    Shape {
+                        Layout.preferredWidth: 84
+                        Layout.maximumWidth: 84
+
+                        ShapePath {
+                            fillColor: "#2bd6c0"
+                            strokeColor: "#00000000"
+                            fillRule: ShapePath.OddEvenFill
+                            startX: 6; startY: 10
+                            PathLine { x: 46; y: 10 }
+                            PathLine { x: 46; y: 50 }
+                            PathLine { x: 6;  y: 50 }
+                            PathLine { x: 6;  y: 10 }
+                            PathMove { x: 26; y: 30 }
+                            PathLine { x: 66; y: 30 }
+                            PathLine { x: 66; y: 70 }
+                            PathLine { x: 26; y: 70 }
+                            PathLine { x: 26; y: 30 }
+                        }
+                    }
+
+                    // A heart, as an SVG path string: two cubics and a close.
+                    Shape {
+                        Layout.preferredWidth: 84
+                        Layout.maximumWidth: 84
+
+                        ShapePath {
+                            fillColor: "#f05a7a"
+                            strokeColor: "#00000000"
+                            startX: 0; startY: 0
+                            PathSvg {
+                                path: "M 42 78 C 0 45 12 12 42 30 C 72 12 84 45 42 78 Z"
+                            }
+                        }
+                    }
+                }
+
+                // The three joins on the same corner, and the three caps on the
+                // same line: what a screenshot can be measured against.
+                Shape {
+                    height: 64
+
+                    ShapePath {
+                        strokeColor: "#2bd6c0"
+                        strokeWidth: 12
+                        fillColor: "#00000000"
+                        joinStyle: ShapePath.MiterJoin
+                        startX: 10; startY: 52
+                        PathLine { x: 34; y: 14 }
+                        PathLine { x: 58; y: 52 }
+                    }
+                    ShapePath {
+                        strokeColor: "#2bd6c0"
+                        strokeWidth: 12
+                        fillColor: "#00000000"
+                        joinStyle: ShapePath.RoundJoin
+                        startX: 78; startY: 52
+                        PathLine { x: 102; y: 14 }
+                        PathLine { x: 126; y: 52 }
+                    }
+                    ShapePath {
+                        strokeColor: "#2bd6c0"
+                        strokeWidth: 12
+                        fillColor: "#00000000"
+                        joinStyle: ShapePath.BevelJoin
+                        startX: 146; startY: 52
+                        PathLine { x: 170; y: 14 }
+                        PathLine { x: 194; y: 52 }
+                    }
+
+                    ShapePath {
+                        strokeColor: "#f0c05a"
+                        strokeWidth: 10
+                        fillColor: "#00000000"
+                        capStyle: ShapePath.FlatCap
+                        startX: 214; startY: 18
+                        PathLine { x: 264; y: 18 }
+                    }
+                    ShapePath {
+                        strokeColor: "#f0c05a"
+                        strokeWidth: 10
+                        fillColor: "#00000000"
+                        capStyle: ShapePath.SquareCap
+                        startX: 214; startY: 34
+                        PathLine { x: 264; y: 34 }
+                    }
+                    ShapePath {
+                        strokeColor: "#f0c05a"
+                        strokeWidth: 10
+                        fillColor: "#00000000"
+                        capStyle: ShapePath.RoundCap
+                        startX: 214; startY: 50
+                        PathLine { x: 264; y: 50 }
+                    }
+                }
+
+
+                // Layers and effects. Everything below is drawn
+                // into a texture of its own and then put back through a shader.
+                Text {
+                    text: "layers: group opacity, blur {root.blurRadius.toFixed(0)}, drop shadow, colorize, brightness, contrast, and a shader of our own"
+                    wrapMode: Text.WordWrap
+                    pixelSize: 11
+                    color: "#7d7d88"
+                }
+
+                HorizontalLayout {
+                    height: 64
+                    spacing: 8
+
+                    // Two overlapping squares at half opacity. Without a layer
+                    // each is half transparent on its own and they show through
+                    // each other; with one the pair is half transparent
+                    // together, which is what is meant by group opacity.
+                    Item {
+                        Layout.preferredWidth: 110
+                        Layout.maximumWidth: 110
+                        opacity: 0.5
+                        Rectangle { x: 6;  y: 8; width: 56; height: 44; color: "#f0c05a" }
+                        Rectangle { x: 40; y: 8; width: 56; height: 44; color: "#2bd6c0" }
+                        Text { x: 8; y: 52; text: "no layer"; color: "#7d7d88"; pixelSize: 10 }
+                    }
+
+                    Item {
+                        Layout.preferredWidth: 110
+                        Layout.maximumWidth: 110
+                        opacity: 0.5
+                        layer.enabled: true
+                        Rectangle { x: 6;  y: 8; width: 56; height: 44; color: "#f0c05a" }
+                        Rectangle { x: 40; y: 8; width: 56; height: 44; color: "#2bd6c0" }
+                    }
+
+                    // A blur whose radius the slider below drives.
+                    Rectangle {
+                        color: "#7a5af0"
+                        radius: 10
+                        layer.enabled: true
+                        layer.effect: Layer.Blur
+                        layer.radius: root.blurRadius
+                        Text { x: 10; y: 22; text: "blur"; color: "#ffffff"; pixelSize: 14 }
+                    }
+                }
+
+                // The shadow gets a row to itself: a sibling drawn after it
+                // would simply be drawn over it, which is what a shadow falling
+                // outside its own item means.
+                HorizontalLayout {
+                    height: 92
+                    spacing: 12
+
+                    // A drop shadow: the card's own alpha, blurred, moved to
+                    // where the shadow falls and drawn in one colour, with the
+                    // card itself over it. Coloured rather than black, because
+                    // a black shadow on a near-black page is a shadow nobody
+                    // can see.
+                    Rectangle {
+                        Layout.preferredWidth: 96
+                        Layout.maximumWidth: 96
+                        color: "#2f7fd6"
+                        radius: 10
+                        layer.enabled: true
+                        layer.effect: Layer.Shadow
+                        layer.radius: 7
+                        layer.offsetX: 7
+                        layer.offsetY: 8
+                        layer.color: "#f0c05acc"
+                        Layout.maximumHeight: 64
+                        Text { x: 10; y: 22; text: "shadow"; color: "#eaf2ff"; pixelSize: 13 }
+                    }
+
+                    Item { }
+                }
+
+                // Turned 20 degrees: the same card without a layer, with one,
+                // and with one and a child wider than itself that it clips.
+                // With a layer the card is drawn upright and then turned as a
+                // picture, so the first two should look alike, and the third
+                // clips along its turned edges -- which a scissor alone cannot
+                // do. The first two are 176 dp apart, a whole number of pixels
+                // on a 2.75 display, so tests\runtime-visuals\effect-measure.py can lay
+                // one over the other; the third has a row of its own.
+                HorizontalLayout {
+                    height: 100
+                    spacing: 26
+
+                    Item {
+                        Layout.preferredWidth: 150
+                        Layout.maximumWidth: 150
+                        Rectangle {
+                            x: 25; y: 20; width: 100; height: 60
+                            color: "#7a5af0"
+                            radius: 8
+                            rotation: 20
+                            Text { x: 14; y: 20; text: "turned"; color: "#ffffff"; pixelSize: 14 }
+                        }
+                    }
+                    Item {
+                        Layout.preferredWidth: 150
+                        Layout.maximumWidth: 150
+                        Rectangle {
+                            x: 25; y: 20; width: 100; height: 60
+                            color: "#7a5af0"
+                            radius: 8
+                            rotation: 20
+                            layer.enabled: true
+                            Text { x: 14; y: 20; text: "turned"; color: "#ffffff"; pixelSize: 14 }
+                        }
+                    }
+                }
+
+                HorizontalLayout {
+                    height: 100
+
+                    Item {
+                        Layout.preferredWidth: 150
+                        Layout.maximumWidth: 150
+                        Rectangle {
+                            x: 25; y: 20; width: 100; height: 60
+                            color: "#7a5af0"
+                            rotation: 20
+                            clip: true
+                            layer.enabled: true
+                            Rectangle { x: -30; y: 22; width: 160; height: 16; color: "#f0c05a" }
+                        }
+                    }
+                    Item { }
+                }
+
+                // Which way up each kind of layer comes back. Every tile is
+                // amber across its top quarter and teal below, and goes
+                // through a path that should change nothing: a plain layer, a
+                // blur of radius 0, a shadow with no colour, a colorize of 0
+                // and a shader that returns what it reads. A layer drawn back
+                // the wrong way up shows its amber at the bottom.
+                HorizontalLayout {
+                    height: 40
+                    spacing: 8
+
+                    Rectangle {
+                        color: "#2bd6c0"
+                        Layout.fillWidth: true
+                        layer.enabled: true
+                        Rectangle { anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; height: 10; color: "#f0c05a" }
+                    }
+                    Rectangle {
+                        color: "#2bd6c0"
+                        Layout.fillWidth: true
+                        layer.enabled: true
+                        layer.effect: Layer.Blur
+                        layer.radius: 0
+                        Rectangle { anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; height: 10; color: "#f0c05a" }
+                    }
+                    Rectangle {
+                        color: "#2bd6c0"
+                        Layout.fillWidth: true
+                        layer.enabled: true
+                        layer.effect: Layer.Shadow
+                        layer.radius: 0
+                        layer.color: "#00000000"
+                        Rectangle { anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; height: 10; color: "#f0c05a" }
+                    }
+                    Rectangle {
+                        color: "#2bd6c0"
+                        Layout.fillWidth: true
+                        layer.enabled: true
+                        layer.effect: Layer.Colorize
+                        layer.amount: 0
+                        Rectangle { anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; height: 10; color: "#f0c05a" }
+                    }
+                    Rectangle {
+                        color: "#2bd6c0"
+                        Layout.fillWidth: true
+                        Rectangle { anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; height: 10; color: "#f0c05a" }
+                        ShaderEffect {
+                            fragment
+                            {
+                                void main() { fColor = texture(source, dil_TexCoord0); }
+                            }
+                        }
+                    }
+                }
+
+                // The colour effects, over flat swatches rather than over a
+                // photograph: what each one should come to is then arithmetic,
+                // and tests\runtime-visuals\effect-measure.py reads it back out of a
+                // screenshot. Mid grey in, and:
+                //
+                //   colorize   #808080 tinted #2bd6c0 at 1   -> #2bd6c0
+                //   brightness #808080 towards white by 0.4  -> #b3b3b3
+                //   contrast   #666666 and #999999 at 0.5    -> #4d4d4d, #b3b3b3
+                //   shader     #f0c05a with u0 = 0.5         -> #78c02d
+                HorizontalLayout {
+                    height: 48
+                    spacing: 8
+
+                    Rectangle {
+                        color: "#808080"
+                        Layout.fillWidth: true
+                        layer.enabled: true
+                        layer.effect: Layer.Colorize
+                        layer.color: "#2bd6c0"
+                        layer.amount: 1
+                    }
+
+                    Rectangle {
+                        color: "#808080"
+                        Layout.fillWidth: true
+                        layer.enabled: true
+                        layer.effect: Layer.Brightness
+                        layer.amount: 0.4
+                    }
+
+                    Rectangle {
+                        color: "#666666"
+                        Layout.fillWidth: true
+                        layer.enabled: true
+                        layer.effect: Layer.Contrast
+                        layer.amount: 0.5
+                    }
+
+                    Rectangle {
+                        color: "#999999"
+                        Layout.fillWidth: true
+                        layer.enabled: true
+                        layer.effect: Layer.Contrast
+                        layer.amount: 0.5
+                    }
+
+                    // A shader of the screen's own: the red channel turned down
+                    // and the blue up by however far u0 has gone.
+                    Rectangle {
+                        color: "#f0c05a"
+                        Layout.fillWidth: true
+                        ShaderEffect {
+                            u0: 0.5
+                            fragment {
+                                void main()
+                                {
+                                    lowp vec4 t = texture(source, dil_TexCoord0);
+                                    fColor = vec4(t.r * (1.0 - u0), t.g, t.b * u0, t.a);
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // The same three over a photograph, which is what they are for.
+                HorizontalLayout {
+                    height: 56
+                    spacing: 12
+
+                    Image {
+                        source: "images/photo.jpg"
+                        sourceSize.width: 120
+                        sourceSize.height: 80
+                        fillMode: Image.PreserveAspectCrop
+                        layer.enabled: true
+                        layer.effect: Layer.Colorize
+                        layer.color: "#2bd6c0"
+                        layer.amount: 1
+                    }
+
+                    Image {
+                        source: "images/photo.jpg"
+                        sourceSize.width: 120
+                        sourceSize.height: 80
+                        fillMode: Image.PreserveAspectCrop
+                        layer.enabled: true
+                        layer.effect: Layer.Brightness
+                        layer.amount: 0.45
+                    }
+
+                    Image {
+                        source: "images/photo.jpg"
+                        sourceSize.width: 120
+                        sourceSize.height: 80
+                        fillMode: Image.PreserveAspectCrop
+                        layer.enabled: true
+                        layer.effect: Layer.Contrast
+                        layer.amount: 0.6
+                    }
+                }
+
+                // The same shader over the picture, with u0 driven by the
+                // clock rather than fixed.
+                Image {
+                    height: 56
+                    source: "images/photo.jpg"
+                    sourceSize.width: 240
+                    sourceSize.height: 160
+                    fillMode: Image.PreserveAspectCrop
+
+                    ShaderEffect {
+                        u0: root.ringPct / 100
+                        fragment {
+                            void main()
+                            {
+                                lowp vec4 t = texture(source, dil_TexCoord0);
+                                fColor = vec4(t.r * (1.0 - u0), t.g, t.b * u0, t.a);
+                            }
+                        }
+                    }
+                }
+
+                HorizontalLayout {
+                    height: 34
+                    spacing: 8
+
+                    Button {
+                        text: root.grown ? "Shrink" : "Grow"
+                        onClicked: { root.grown = !root.grown }
+                    }
+                    Button {
+                        text: root.faded ? "Opaque" : "Fade"
+                        onClicked: { root.faded = !root.faded }
+                    }
+                    Button {
+                        text: "Stop"
+                        background: spinner.running ? "#2a2a34" : "#7a5af0"
+                        onClicked: { spinner.running = !spinner.running }
+                    }
+                }
+            }
+        }
+
+        // Animation elements. None of them is an item: each is a member of
+        // the screen, ticked at the top of every frame, and what it moves was
+        // resolved by dilc -- a property that does not exist is a build error.
+        ScrollView {
+            id: animScroll
+
+            VerticalLayout {
+                id: animPage
+                spacing: 10
+
+                Text {
+                    text: "{root.pulses} pulses, {root.pulseNote}; beat running {beat.running}, paused {beat.paused}"
+                    color: "#7d7d88"
+                    pixelSize: 12
+                }
+
+                // One dot per curve, 0 to 240 dp in a second, over and over
+                // while this page shows. Red is linear, which is what a
+                // screenshot is timed by; the rest are the easing curves.
+                Rectangle {
+                    id: track
+                    height: 170
+                    color: "#1c1c24"
+                    radius: 8
+
+                    Rectangle {
+                        id: linDot
+                        y: 10
+                        width: 20
+                        height: 20
+                        radius: 10
+                        color: "#e05a5a"
+                        NumberAnimation on x {
+                            from: 0; to: 240; duration: 1000
+                            loops: Animation.Infinite
+                            running: root.page == 5
+                        }
+                    }
+                    Rectangle {
+                        id: quadDot
+                        y: 40
+                        width: 20
+                        height: 20
+                        radius: 10
+                        color: "#5ae0a0"
+                        NumberAnimation on x {
+                            from: 0; to: 240; duration: 1s
+                            easing.type: Easing.InOutQuad
+                            loops: Animation.Infinite
+                            running: root.page == 5
+                        }
+                    }
+                    Rectangle {
+                        id: bounceDot
+                        y: 70
+                        width: 20
+                        height: 20
+                        radius: 10
+                        color: "#5a9ae0"
+                        NumberAnimation on x {
+                            from: 0; to: 240; duration: 1000ms
+                            easing.type: Easing.OutBounce
+                            loops: Animation.Infinite
+                            running: root.page == 5
+                        }
+                    }
+                    Rectangle {
+                        id: backDot
+                        y: 100
+                        width: 20
+                        height: 20
+                        radius: 10
+                        color: "#e0c05a"
+                        NumberAnimation on x {
+                            from: 30; to: 270; duration: 1000
+                            easing { type: Easing.InOutBack; overshoot: 1.2 }
+                            loops: Animation.Infinite
+                            running: root.page == 5
+                        }
+                    }
+                    Rectangle {
+                        id: bezierDot
+                        y: 130
+                        width: 20
+                        height: 20
+                        radius: 10
+                        color: "#c05ae0"
+                        NumberAnimation on x {
+                            from: 0; to: 240; duration: 1000
+                            easing.type: Easing.Bezier
+                            easing.bezierCurve: [0.4, 0.0, 0.2, 1.0, 1.0, 1.0]
+                            loops: Animation.Infinite
+                            running: root.page == 5
+                        }
+                    }
+                }
+
+                // The beat's stage. Tapping it starts or stops the beat.
+                Rectangle {
+                    id: stage
+                    height: 120
+                    color: "#1c1c24"
+                    radius: 8
+                    onClicked: {
+                        if beat.running { beat.stop() } else { beat.start() }
+                    }
+
+                    Rectangle {
+                        id: pulseSq
+                        x: 16
+                        y: 30
+                        width: 60
+                        height: 60
+                        radius: 8
+                        color: "#7a5af0"
+                    }
+                    Rectangle {
+                        id: beatBadge
+                        x: 290
+                        y: 8
+                        width: 14
+                        height: 14
+                        radius: 7
+                        color: "#5ae0a0"
+                        visible: false
+                    }
+                }
+
+                HorizontalLayout {
+                    height: 34
+                    spacing: 8
+
+                    Button {
+                        text: beat.running ? "Stop" : "Start"
+                        onClicked: { if beat.running { beat.stop() } else { beat.start() } }
+                    }
+                    Button {
+                        text: beat.paused ? "Resume" : "Pause"
+                        onClicked: { if beat.paused { beat.resume() } else { beat.pause() } }
+                    }
+                    Button {
+                        text: "Complete"
+                        onClicked: { beat.complete() }
+                    }
+                }
+
+                // Behavior. Every width, x and colour below is a
+                // plain binding on `springOn`; the Behaviors make each change
+                // move instead of jump -- on a spring, smoothed, along a curve --
+                // and the dot's opacity blinks through `animate`'s delay,
+                // iteration-count and direction.
+                Rectangle {
+                    id: physics
+                    height: 120
+                    color: "#1c1c24"
+                    radius: 8
+
+                    Rectangle {
+                        id: springBall
+                        x: root.springOn ? 250 : 30
+                        y: 10
+                        width: 24
+                        height: 24
+                        radius: 12
+                        color: "#f08a3c"
+                        Behavior on x { SpringAnimation { spring: 2; damping: 0.2; epsilon: 0.25 } }
+                    }
+                    Rectangle {
+                        id: smoothBar
+                        x: 10
+                        y: 48
+                        width: root.springOn ? 280 : 30
+                        height: 16
+                        radius: 8
+                        color: "#5a9ae0"
+                        Behavior on width { SmoothedAnimation { velocity: 300; maximumEasingTime: 300 } }
+                    }
+                    Rectangle {
+                        id: curveBar
+                        x: 10
+                        y: 80
+                        width: root.springOn ? 260 : 30
+                        height: 16
+                        radius: 8
+                        color: root.springOn ? "#e05a5a" : "#5ae0a0"
+                        Behavior on width { NumberAnimation { duration: 600; easing.type: Easing.OutElastic } }
+                        Behavior on color { ColorAnimation { duration: 600 } }
+                    }
+                    Rectangle {
+                        id: blinker
+                        x: 300
+                        y: 76
+                        width: 24
+                        height: 24
+                        radius: 12
+                        color: "#c05ae0"
+                        opacity: root.springOn ? 1 : 0.2
+                        animate opacity {
+                            duration: 250ms; delay: 150ms; iteration-count: 3
+                            direction: alternate; easing: ease-in-out-sine
+                        }
+                    }
+                }
+
+                Button {
+                    height: 34
+                    text: root.springOn ? "Back" : "Spring"
+                    onClicked: { root.springOn = !root.springOn }
+                }
+
+                // States as elements. The screen's own states are
+                // the DIL block, so these belong to a StateGroup, `shelf`. Going
+                // to "wide", the slab widens along InCubic, then turns red, then
+                // goes opaque; coming back runs the same transition reversed --
+                // opacity first, then the colour, then the width, along
+                // 1 - InCubic(1 - t). The marker swaps its anchor and the token
+                // moves to the other box at once, since this transition has no
+                // AnchorAnimation or ParentAnimation to move them.
+                Text {
+                    text: "shelf {shelf.state}; wide {root.widened} times; round trip running {roundTrip.running}"
+                    color: "#7d7d88"
+                    pixelSize: 12
+                }
+
+                Rectangle {
+                    id: shelfCard
+                    height: 150
+                    color: "#1c1c24"
+                    radius: 8
+
+                    Rectangle {
+                        id: shSlab
+                        x: 10
+                        y: 10
+                        width: 60
+                        height: 24
+                        radius: 6
+                        color: "#5a9ae0"
+                        opacity: 0.5
+                    }
+                    Rectangle {
+                        id: shMarker
+                        y: 44
+                        width: 24
+                        height: 24
+                        radius: 12
+                        color: "#e0c05a"
+                        anchors.left: parent.left
+                        anchors.margins: 10
+                    }
+                    Rectangle {
+                        id: shHome
+                        x: 10
+                        y: 76
+                        width: 64
+                        height: 64
+                        radius: 6
+                        color: "#2a2a34"
+
+                        Rectangle {
+                            id: shToken
+                            x: 20
+                            y: 20
+                            width: 24
+                            height: 24
+                            radius: 4
+                            color: "#5ae0a0"
+                        }
+                    }
+                    Rectangle {
+                        id: shAway
+                        x: 236
+                        y: 76
+                        width: 64
+                        height: 64
+                        radius: 6
+                        color: "#2a2a34"
+                    }
+                }
+
+                StateGroup {
+                    id: shelf
+                    states: [
+                        State {
+                            name: "tinted"
+                            PropertyChanges { target: shSlab; color: "#e05a5a"; opacity: 1 }
+                        },
+                        State {
+                            name: "wide"
+                            extend: "tinted"
+                            PropertyChanges { target: shSlab; width: 290 }
+                            AnchorChanges {
+                                target: shMarker
+                                anchors.left: undefined
+                                anchors.right: parent.right
+                            }
+                            ParentChange { target: shToken; parent: shAway; x: 20; y: 20 }
+                            StateChangeScript { name: "tally"; script: { root.widened += 1 } }
+                        }
+                    ]
+                    transitions: [
+                        Transition {
+                            from: "*"
+                            to: "wide"
+                            reversible: true
+                            SequentialAnimation {
+                                NumberAnimation {
+                                    properties: "width"; duration: 600
+                                    easing.type: Easing.InCubic
+                                }
+                                ColorAnimation { duration: 400 }
+                                NumberAnimation { properties: "opacity"; duration: 400 }
+                                ScriptAction { scriptName: "tally" }
+                            }
+                        }
+                    ]
+                }
+
+                HorizontalLayout {
+                    height: 34
+                    spacing: 8
+
+                    Button {
+                        text: shelf.state == "wide" ? "Narrow" : "Wide"
+                        onClicked: {
+                            if shelf.state == "wide" { shelf.state = "" } else { shelf.state = "wide" }
+                        }
+                    }
+                    Button {
+                        text: "Tint"
+                        onClicked: { shelf.state = "tinted" }
+                    }
+                    Button {
+                        text: "Round trip"
+                        onClicked: { roundTrip.start() }
+                    }
+                }
+
+                // Wide, a pause, and back: the same transition both ways.
+                SequentialAnimation {
+                    id: roundTrip
+                    ScriptAction { script: { shelf.state = "wide" } }
+                    PauseAnimation { duration: 2000 }
+                    ScriptAction { script: { shelf.state = "" } }
+                }
+
+                SequentialAnimation {
+                    id: beat
+                    loops: Animation.Infinite
+                    onStarted: { root.pulseNote = "started" }
+                    onStopped: { root.pulseNote = "stopped" }
+                    onFinished: { root.pulseNote = "completed" }
+
+                    ParallelAnimation {
+                        NumberAnimation {
+                            target: pulseSq; property: "x"; to: 250; duration: 700
+                            easing.type: Easing.InOutCubic
+                        }
+                        NumberAnimation { target: pulseSq; property: "rotation"; to: 180; duration: 700 }
+                        ColorAnimation { target: pulseSq; property: "color"; to: "#e05a5a"; duration: 700 }
+                    }
+                    PauseAnimation { duration: 200 }
+                    ScriptAction { script: { root.pulses += 1 } }
+                    PropertyAction { target: beatBadge; property: "visible"; value: root.pulses % 2 == 1 }
+                    ParallelAnimation {
+                        NumberAnimation {
+                            target: pulseSq; property: "x"; to: 16; duration: 900
+                            easing.type: Easing.OutBounce
+                        }
+                        RotationAnimation {
+                            target: pulseSq; property: "rotation"; to: 0; duration: 900
+                            direction: RotationAnimation.Counterclockwise
+                        }
+                        ColorAnimation { target: pulseSq; property: "color"; to: "#7a5af0"; duration: 900 }
+                    }
+                    PauseAnimation { duration: 200 }
+                }
+            }
+        }
+
+        // Layout-aware animation. The row's items drop in and
+        // slide aside through its add and move transitions, which the row plays
+        // for each item it places, laid out where they are shown. The puck
+        // follows its new anchors along AnchorAnimation's curve; the coin
+        // crosses to the other slot above everything, held by the card -- the
+        // ParentAnimation's `via` -- until it lands.
+        VerticalLayout {
+            id: layoutPage
+            spacing: 10
+
+            Text {
+                text: "{root.slides} in the row; board {board.state}"
+                color: "#7d7d88"
+                pixelSize: 12
+            }
+
+            Rectangle {
+                id: slideCard
+                height: 110
+                color: "#1c1c24"
+                radius: 8
+
+                Row {
+                    id: slideRow
+                    x: 12
+                    y: 40
+                    spacing: 8
+                    add: Transition {
+                        NumberAnimation { properties: "y"; from: -30; duration: 450; easing.type: Easing.OutBack }
+                        NumberAnimation { property: "opacity"; from: 0; duration: 450 }
+                    }
+                    move: Transition {
+                        NumberAnimation { properties: "x"; duration: 450; easing.type: Easing.OutCubic }
+                    }
+
+                    Rectangle {
+                        id: lead
+                        width: 36
+                        height: 36
+                        radius: 6
+                        color: "#e05a5a"
+                        visible: root.leadShown
+                    }
+                    for i in 0..root.slides {
+                        Rectangle {
+                            width: 36
+                            height: 36
+                            radius: 6
+                            color: i % 2 == 0 ? "#5a9ae0" : "#5ae0a0"
+                        }
+                    }
+                }
+            }
+
+            Rectangle {
+                id: boardCard
+                height: 132
+                color: "#1c1c24"
+                radius: 8
+
+                Rectangle {
+                    id: puck
+                    y: 12
+                    width: 28
+                    height: 28
+                    radius: 14
+                    color: "#f08a3c"
+                    anchors.left: parent.left
+                    anchors.margins: 12
+                }
+                Rectangle {
+                    id: laneA
+                    x: 12
+                    y: 56
+                    width: 64
+                    height: 64
+                    radius: 6
+                    color: "#2a2a34"
+
+                    Rectangle {
+                        id: coin
+                        x: 16
+                        y: 16
+                        width: 32
+                        height: 32
+                        radius: 16
+                        color: "#c05ae0"
+                    }
+                }
+                Rectangle {
+                    id: laneB
+                    x: 240
+                    y: 56
+                    width: 64
+                    height: 64
+                    radius: 6
+                    color: "#2a2a34"
+                }
+            }
+
+            StateGroup {
+                id: board
+                states: [
+                    State {
+                        name: "across"
+                        AnchorChanges {
+                            target: puck
+                            anchors.left: undefined
+                            anchors.right: parent.right
+                        }
+                        ParentChange { target: coin; parent: laneB; x: 16; y: 16 }
+                    }
+                ]
+                transitions: [
+                    Transition {
+                        AnchorAnimation { duration: 600; easing.type: Easing.OutCubic }
+                        ParentAnimation {
+                            via: boardCard
+                            NumberAnimation { properties: "x,y"; duration: 600; easing.type: Easing.InOutQuad }
+                        }
+                    }
+                ]
+            }
+
+            HorizontalLayout {
+                height: 34
+                spacing: 8
+
+                Button {
+                    text: "Add"
+                    onClicked: { if root.slides < 6 { root.slides += 1 } else { root.slides = 1 } }
+                }
+                Button {
+                    text: root.leadShown ? "Hide lead" : "Show lead"
+                    onClicked: { root.leadShown = !root.leadShown }
+                }
+                Button {
+                    text: board.state == "across" ? "Back" : "Across"
+                    onClicked: {
+                        if board.state == "across" { board.state = "" } else { board.state = "across" }
+                    }
+                }
+            }
+        }
+
+        // Models. The address book is the app's: its buttons call
+        // C++, which changes the rows and says which, so a row that is added,
+        // removed or moved is the only one made, dropped or moved here, and a
+        // star toggled redraws that star. The basket is a ListModel its own
+        // handlers change -- a row's tap takes it out, its square adds one.
+        ScrollView {
+            id: modelsScroll
+
+            VerticalLayout {
+                id: modelsPage
+                spacing: 10
+
+                Text {
+                    text: "{root.contacts.count} contacts; the first is {root.contacts.get(0).name}"
+                    color: "#7d7d88"
+                    pixelSize: 12
+                }
+
+                Flow {
+                    spacing: 6
+                    Button { height: 32; text: "Add"; onClicked: root.contactsAdd() }
+                    Button { height: 32; text: "Remove 2nd"; onClicked: root.contactsRemove() }
+                    Button { height: 32; text: "Rename 3rd"; onClicked: root.contactsRename() }
+                    Button { height: 32; text: "Last to top"; onClicked: root.contactsRotate() }
+                    Button { height: 32; text: "Reset"; onClicked: root.contactsReset() }
+                }
+
+                Column {
+                    id: contactList
+                    spacing: 4
+
+                    for c[i] in root.contacts {
+                        Rectangle {
+                            width: modelsPage.width
+                            height: 44
+                            radius: 6
+                            color: i % 2 == 0 ? "#262630" : "#212129"
+
+                            Text {
+                                x: 10
+                                y: 5
+                                text: "{i + 1}. {c.name}"
+                                color: "#e8e8ee"
+                                pixelSize: 14
+                            }
+                            Text {
+                                x: 10
+                                y: 25
+                                text: c.phone
+                                color: "#8e8e99"
+                                pixelSize: 11
+                            }
+                            Rectangle {
+                                anchors.right: parent.right
+                                anchors.rightMargin: 12
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: 22
+                                height: 22
+                                radius: 11
+                                color: c.star ? "#f0c040" : "#00000000"
+                                border.width: 2
+                                border.color: "#f0c040"
+                                onClicked: root.contactsStar(i)
+                            }
+                        }
+                    }
+                }
+
+                ListModel {
+                    id: fruitBasket
+                    ListElement { name: "Apples"; amount: 3; tint: "#e05a5a" }
+                    ListElement { name: "Kiwis"; amount: 5; tint: "#5ae07a" }
+                    ListElement { name: "Plums"; amount: 2; tint: "#9a5ae0" }
+                }
+
+                Text {
+                    text: "{fruitBasket.count} kinds in the basket; tap one to take it out, its square to add one"
+                    color: "#7d7d88"
+                    pixelSize: 12
+                    wrapMode: Text.WordWrap
+                }
+
+                Column {
+                    id: basketList
+                    spacing: 4
+
+                    Repeater {
+                        model: fruitBasket
+                        delegate: Rectangle {
+                            width: modelsPage.width
+                            height: 36
+                            radius: 6
+                            color: "#1c1c24"
+                            onClicked: fruitBasket.remove(index)
+
+                            Rectangle {
+                                x: 8
+                                y: 6
+                                width: 24
+                                height: 24
+                                radius: 4
+                                color: model.tint
+                                onClicked: fruitBasket.setProperty(index, "amount", model.amount + 1)
+                            }
+                            Text {
+                                x: 42
+                                y: 9
+                                text: "{model.name} x {model.amount}"
+                                color: "#e8e8ee"
+                                pixelSize: 14
+                            }
+                        }
+                    }
+                }
+
+                HorizontalLayout {
+                    height: 34
+                    spacing: 8
+                    Button {
+                        text: "Add figs"
+                        onClicked: fruitBasket.append({ name: "Figs", amount: 1, tint: "#e0a05a" })
+                    }
+                    Button {
+                        text: "First to last"
+                        onClicked: {
+                            if fruitBasket.count > 1 {
+                                fruitBasket.move(0, fruitBasket.count - 1, 1)
+                            }
+                        }
+                    }
+                    Button { text: "Clear"; onClicked: fruitBasket.clear() }
+                }
+
+                Text {
+                    text: "{root.v9tags.length} tags and {root.v9dots} dots"
+                    color: "#7d7d88"
+                    pixelSize: 12
+                }
+
+                Flow {
+                    spacing: 6
+                    for t[k] in root.v9tags {
+                        Rectangle {
+                            width: 84
+                            height: 26
+                            radius: 13
+                            color: k % 2 == 0 ? "#3a3a48" : "#303040"
+                            Text {
+                                anchors.centerIn: parent
+                                text: t
+                                color: "#e8e8ee"
+                                pixelSize: 12
+                            }
+                        }
+                    }
+                }
+
+                Row {
+                    spacing: 6
+                    Repeater {
+                        model: root.v9dots
+                        Rectangle {
+                            width: 14
+                            height: 14
+                            radius: 7
+                            color: index == 0 ? "#7a5af0" : "#5a5a66"
+                        }
+                    }
+                }
+
+                HorizontalLayout {
+                    height: 34
+                    spacing: 8
+                    Button {
+                        text: "Tag"
+                        onClicked: {
+                            root.v9made += 1
+                            root.v9tags.append("tag {root.v9made}")
+                        }
+                    }
+                    Button {
+                        text: "Drop tag"
+                        onClicked: {
+                            if root.v9tags.length > 0 {
+                                root.v9tags.removeAt(0)
+                            }
+                        }
+                    }
+                    Button { text: "Dot"; onClicked: { root.v9dots += 1 } }
+                    Button {
+                        text: "No dot"
+                        onClicked: {
+                            if root.v9dots > 0 {
+                                root.v9dots -= 1
+                            }
+                        }
+                    }
+                }
+
+                // The basket again, each kind a row of one dot a
+                // piece -- a block inside a block, whose count is the row's --
+                // and "plenty" past four, an if inside the same copy.
+                Text {
+                    text: "The basket as dots: one a piece"
+                    color: "#7d7d88"
+                    pixelSize: 12
+                }
+
+                Column {
+                    id: dotRows
+                    spacing: 4
+                    for f[fi] in fruitBasket {
+                        Row {
+                            spacing: 4
+                            Text {
+                                width: 64
+                                text: f.name
+                                color: "#e8e8ee"
+                                pixelSize: 12
+                            }
+                            for k in 0..f.amount {
+                                Rectangle {
+                                    width: 12
+                                    height: 12
+                                    radius: 6
+                                    color: f.tint
+                                }
+                            }
+                            if f.amount > 4 {
+                                Text {
+                                    text: "plenty"
+                                    color: "#7d7d88"
+                                    pixelSize: 11
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // A Loader choosing between two Components, and an
+                // Instantiator whose Timers are nobody's children.
+                HorizontalLayout {
+                    height: 34
+                    spacing: 8
+                    Button {
+                        text: root.v9long ? "Short card" : "Long card"
+                        onClicked: { root.v9long = !root.v9long }
+                    }
+                    Button {
+                        text: root.v9beat ? "Stop beats" : "Beats"
+                        onClicked: { root.v9beat = !root.v9beat }
+                    }
+                }
+
+                Component {
+                    id: shortCard
+                    Rectangle {
+                        width: 200
+                        height: 36
+                        radius: 6
+                        color: "#2a2a34"
+                        Text {
+                            x: 10
+                            y: 9
+                            text: root.contacts.get(0).name
+                            color: "#e8e8ee"
+                            pixelSize: 14
+                        }
+                    }
+                }
+                Component {
+                    id: longCard
+                    Rectangle {
+                        property int opened: 0
+                        width: modelsPage.width
+                        height: 64
+                        radius: 6
+                        color: "#3a2f5a"
+                        onClicked: opened += 1
+                        Text {
+                            x: 10
+                            y: 8
+                            text: "{root.contacts.get(0).name}, tapped {opened}"
+                            color: "#e8e8ee"
+                            pixelSize: 14
+                        }
+                        Text {
+                            x: 10
+                            y: 34
+                            text: root.contacts.get(0).phone
+                            color: "#b8b0d8"
+                            pixelSize: 12
+                        }
+                    }
+                }
+
+                Loader {
+                    id: cardLoader
+                    sourceComponent: root.v9long ? longCard : shortCard
+                }
+
+                Text {
+                    text: "{root.v9beats} beats"
+                    color: "#7d7d88"
+                    pixelSize: 12
+                }
+
+                Instantiator {
+                    model: 3
+                    active: root.v9beat
+                    delegate: Timer {
+                        interval: 400 + index * 150
+                        running: true
+                        repeat: true
+                        onTriggered: root.v9beats += 1
+                    }
+                }
+            }
+        }
+
+        // The notes board. "+" creates a NoteCard into the board
+        // and connects to its closed signal; its close button destroys it at the
+        // end of that frame. The label binds to the board's count, a source
+        // slot polled once a frame, and "clear" destroys every child through
+        // the board's children.
+        VerticalLayout {
+            spacing: 10
+
+            HorizontalLayout {
+                height: 40
+                spacing: 8
+                Button {
+                    id: notePlus
+                    width: 64
+                    text: "+"
+                    onClicked: root.addNote()
+                }
+                Button {
+                    width: 64
+                    text: "+10"
+                    onClicked: {
+                        for i in 0..10 {
+                            root.addNote()
+                        }
+                    }
+                }
+                Button {
+                    text: "clear"
+                    background: "#2a2a34"
+                    onClicked: {
+                        for n in noteBoard.children {
+                            n.destroy()
+                        }
+                    }
+                }
+                Text {
+                    id: noteCount
+                    alignment: "center"
+                    text: "{noteBoard.count} notes"
+                    color: "#e8e8ee"
+                    font.pixelSize: 16
+                }
+            }
+
+            ScrollView {
+                id: noteScroll
+                stretch: 1
+                Flow {
+                    id: noteBoard
+                    spacing: 6
+                }
+            }
+        }
+
+        // Views. The list has a copy only for the rows within 80 dp
+        // of what shows, and reuses those that scroll away; each country's
+        // label is held at the top until the next one pushes it off. Tapping a
+        // row makes it current, and the highlight slides to it.
+        VerticalLayout {
+            spacing: 8
+
+            HorizontalLayout {
+                height: 40
+                spacing: 8
+                Button {
+                    width: 64
+                    text: "top"
+                    onClicked: cityList.positionViewAtBeginning()
+                }
+                Button {
+                    width: 88
+                    text: "middle"
+                    onClicked: cityList.positionViewAtIndex(1000, ListView.Center)
+                }
+                Button {
+                    width: 64
+                    text: "end"
+                    onClicked: cityList.positionViewAtEnd()
+                }
+                Text {
+                    alignment: "center"
+                    text: "{cityList.count} cities, #{cityList.currentIndex + 1}"
+                    color: "#e8e8ee"
+                    font.pixelSize: 14
+                }
+            }
+
+            ListView {
+                id: cityList
+                stretch: 1
+                clip: true
+                cacheBuffer: 80
+                reuseItems: true
+                currentIndex: 0
+                highlightMoveDuration: 200
+                model: root.cities
+                section.property: "country"
+                section.labelPositioning: ViewSection.InlineLabels | ViewSection.CurrentLabelAtStart
+                section.delegate: Rectangle {
+                    height: 28
+                    color: "#3a2f5a"
+                    Text {
+                        x: 12
+                        y: 6
+                        text: section
+                        color: "#e8e8ee"
+                        font.pixelSize: 14
+                    }
+                }
+                highlight: Rectangle { color: "#2f2f3c" }
+                delegate: Item {
+                    height: 44
+                    Text {
+                        x: 12
+                        y: 12
+                        text: model.name
+                        color: ListView.isCurrentItem ? "#f0c040" : "#e8e8ee"
+                        font.pixelSize: 15
+                    }
+                    Text {
+                        x: 200
+                        y: 13
+                        text: "{model.people} people"
+                        color: "#7d7d88"
+                        font.pixelSize: 13
+                    }
+                    onClicked: cityList.currentIndex = index
+                }
+            }
+
+            GridView {
+                id: cityGrid
+                height: 84
+                clip: true
+                flow: GridView.FlowTopToBottom
+                cellWidth: 64
+                cellHeight: 42
+                model: 60
+                delegate: Rectangle {
+                    width: 60
+                    height: 38
+                    radius: 6
+                    color: Dil.hsla(index / 60, 0.45, 0.35, 1)
+                    Text {
+                        x: 8
+                        y: 10
+                        text: "{index}"
+                        color: "#e8e8ee"
+                        font.pixelSize: 13
+                    }
+                }
+            }
+
+            // What the list holds, for the device check.
+            Timer {
+                interval: 250
+                repeat: true
+                running: root.page == 9
+                onTriggered: native {
+                    let id = self.city_list_item();
+                    let top = crate::app::list_index_at(self.cx(), id, 0.0, 0.0);
+let held = self.with_dispatch(|cx, d| rdil_ui::listview::section_of(cx, d, id, top));
+                    let v = crate::app::list_counts(self.cx(), id);
+                    crate::app::views_counted(v.live, v.pooled, v.sections, (v.content_y / 2.75) as i32, &held);
+                }
+            }
+        }
+
+        // A carousel and a sortable table. The carousel's cards
+        // ride two curves, largest, brightest and on top in the middle; drag
+        // them, or tap one to bring it there. The table shows the cities
+        // sorted by the column whose title was tapped last -- tapped again, the
+        // other way -- with only the cells in view made, and reused as it
+        // scrolls.
+        VerticalLayout {
+            spacing: 8
+
+            PathView {
+                id: carousel
+                height: 200
+                clip: true
+                model: 12
+                pathItemCount: 7
+                preferredHighlightBegin: 0.5
+                preferredHighlightEnd: 0.5
+                path: Path {
+                    startX: 0
+                    startY: 120
+                    PathAttribute { name: "itemScale"; value: 0.55 }
+                    PathAttribute { name: "itemFade"; value: 0.4 }
+                    PathAttribute { name: "itemZ"; value: 0 }
+                    PathQuad { x: carousel.width / 2; y: 96; controlX: carousel.width / 4; controlY: 90 }
+                    PathAttribute { name: "itemScale"; value: 1.0 }
+                    PathAttribute { name: "itemFade"; value: 1.0 }
+                    PathAttribute { name: "itemZ"; value: 10 }
+                    PathQuad { x: carousel.width; y: 120; controlX: carousel.width * 0.75; controlY: 90 }
+                    PathAttribute { name: "itemScale"; value: 0.55 }
+                    PathAttribute { name: "itemFade"; value: 0.4 }
+                    PathAttribute { name: "itemZ"; value: 0 }
+                }
+                delegate: Rectangle {
+                    width: 110
+                    height: 150
+                    radius: 14
+                    color: Dil.hsla(index / 12, 0.55, 0.42, 1)
+                    border.width: PathView.isCurrentItem ? 3 : 0
+                    border.color: "#f0c040"
+                    scale: PathView.itemScale
+                    opacity: PathView.itemFade
+                    z: PathView.itemZ
+                    Text {
+                        x: 14
+                        y: 12
+                        text: "{index + 1}"
+                        color: "#ffffff"
+                        font.pixelSize: 30
+                    }
+                    onClicked: carousel.currentIndex = index
+                }
+            }
+
+            Text {
+                text: "card {carousel.currentIndex + 1} of {carousel.count}, sorted by {root.sortKey}"
+                color: "#e8e8ee"
+                font.pixelSize: 14
+            }
+
+            HorizontalHeaderView {
+                id: cityHeader
+                height: 34
+                clip: true
+                syncView: cityTable
+                delegate: Rectangle {
+                    property string arrow: root.sortKey == display ? (root.sortUp ? " ^" : " v") : ""
+                    implicitHeight: 34
+                    color: root.sortKey == display ? "#4a3f7a" : "#2a2a34"
+                    Text {
+                        x: 8
+                        y: 8
+                        text: "{display}{arrow}"
+                        color: "#e8e8ee"
+                        font.pixelSize: 14
+                    }
+                    onClicked: {
+                        if (root.sortKey == display) {
+                            root.sortUp = !root.sortUp
+                        } else {
+                            root.sortKey = display
+                            root.sortUp = true
+                        }
+                    }
+                }
+            }
+
+            TableView {
+                id: cityTable
+                stretch: 1
+                clip: true
+                columnSpacing: 1
+                rowSpacing: 1
+                model: citySorted
+                columns: ["name", "country", "people"]
+                columnWidthProvider: cityColumn
+                delegate: Rectangle {
+                    implicitHeight: 32
+                    color: row % 2 == 0 ? "#24242e" : "#1c1c24"
+                    Text {
+                        x: 8
+                        y: 7
+                        text: display
+                        color: column == 2 ? "#9ad0a0" : "#e8e8ee"
+                        font.pixelSize: 14
+                    }
+                }
+            }
+
+            // What the carousel and the table hold, for the device check.
+            Timer {
+                interval: 250
+                repeat: true
+                running: root.page == 10
+                onTriggered: native {
+                    let (table, path) = (self.city_table_item(), self.carousel_item());
+                    let tree = &self.cx().tree;
+                    let row = tree.table_cell_at_position(table, 1.0, 1.0).map_or(-1, |(_, r)| r);
+                    let first = tree.table_view(table).and_then(|t| t.item_at_cell(0, row.max(0)));
+                    let name = first.and_then(|f| tree.child_at(f, 0)).and_then(|t| tree.text(t)).map_or(String::new(), |t| t.text.clone());
+                    let (current, offset, cards) = tree.path_view(path).map_or((0, 0.0, 0), |p| (p.current_index(), p.offset(), p.live_count()));
+                    let (cells, pooled) = tree.table_view(table).map_or((0, 0), |t| (t.live_count(), t.pooled_count()));
+                    let (key, up) = (self.sort_key().to_string(), self.sort_up());
+                    crate::app::stage5_counted(current, (offset * 100.0) as i32, cards, cells, pooled, row, &key, up, &name);
+                }
+            }
+        }
+
+        // Scale. 10,000 contacts, a copy only for the rows in view
+        // and 120 dp around them, reused as they scroll. "insert" and "remove"
+        // change the row in the middle of the view, which fades in or out while
+        // the rows below slide; "stress" keeps doing both while you fling.
+        VerticalLayout {
+            spacing: 8
+
+            HorizontalLayout {
+                height: 40
+                spacing: 8
+                Button {
+                    width: 84
+                    text: "insert"
+                    onClicked: native {
+                        let id = self.scale_list_item();
+                        let row = crate::app::middle_row(self.cx(), id);
+                        crate::app::scale_insert(self.cx(), row);
+                    }
+                }
+                Button {
+                    width: 84
+                    text: "remove"
+                    onClicked: native {
+                        let id = self.scale_list_item();
+                        let row = crate::app::middle_row(self.cx(), id);
+                        crate::app::scale_remove(self.cx(), row);
+                    }
+                }
+                Button {
+                    width: 96
+                    text: root.stress ? "stop" : "stress"
+                    background: root.stress ? "#7a5af0" : "#2a2a34"
+                    onClicked: { root.stress = !root.stress }
+                }
+                Text {
+                    alignment: "center"
+                    text: "{scaleList.count}"
+                    color: "#e8e8ee"
+                    font.pixelSize: 14
+                }
+            }
+
+            ListView {
+                id: scaleList
+                stretch: 1
+                clip: true
+                cacheBuffer: 120
+                reuseItems: true
+                model: root.crowd
+                section.property: "name"
+                section.criteria: ViewSection.FirstCharacter
+                section.labelPositioning: ViewSection.InlineLabels | ViewSection.CurrentLabelAtStart
+                section.delegate: Rectangle {
+                    height: 28
+                    color: "#3a2f5a"
+                    Text {
+                        x: 16
+                        y: 6
+                        text: section
+                        color: "#e8e8ee"
+                        font.pixelSize: 14
+                    }
+                }
+                add: Transition {
+                    NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 180 }
+                }
+                remove: Transition {
+                    NumberAnimation { property: "opacity"; to: 0; duration: 180 }
+                }
+                displaced: Transition {
+                    NumberAnimation { properties: "x,y"; duration: 180 }
+                }
+                delegate: Item {
+                    height: 56
+                    Rectangle {
+                        x: 12
+                        y: 10
+                        width: 36
+                        height: 36
+                        radius: 18
+                        color: model.star ? "#f0c040" : "#4a3f7a"
+                    }
+                    Text {
+                        x: 60
+                        y: 8
+                        text: model.name
+                        color: "#e8e8ee"
+                        font.pixelSize: 15
+                    }
+                    Text {
+                        x: 60
+                        y: 30
+                        text: model.phone
+                        color: "#7d7d88"
+                        font.pixelSize: 12
+                    }
+                }
+            }
+
+            // Stress: a row inserted or removed in the middle of the view,
+            // eleven times a second.
+            Timer {
+                interval: 90
+                repeat: true
+                running: root.page == 11 && root.stress
+                onTriggered: native {
+                    let id = self.scale_list_item();
+                    let row = crate::app::middle_row(self.cx(), id);
+                    crate::app::scale_step(self.cx(), row);
+                }
+            }
+
+            // What the list holds, and the native heap, for the device check.
+            Timer {
+                interval: 250
+                repeat: true
+                running: root.page == 11
+                onTriggered: native {
+                    let id = self.scale_list_item();
+                    let v = crate::app::list_counts(self.cx(), id);
+                    let stress = self.stress();
+                    crate::app::scale_counted(v.live, v.pooled, v.dying, v.sections, v.rows, v.content_y as i32, stress);
+                }
+            }
+        }
+
+        // The controls gallery, in ui/controls_gallery.dil.
+        ControlsGallery { }
+
+        // Screen.*, sp, persist, lifecycle, clipboard, links, Back;
+        // in ui/platform_page.dil.
+        PlatformPage { }
+    }
+
+    Text {
+        text: "{root.summary()}  |  {root.meter(root.taps)}   tap the square"
+        color: Dil.rgba(0.42, 0.42, 0.46, 1)
+        font.pixelSize: 12
+        horizontalAlignment: "center"
+    }
+}

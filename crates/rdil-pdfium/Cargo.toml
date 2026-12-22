@@ -1,0 +1,16 @@
+[package]
+name = "rdil-pdfium"
+description = "rdil's PDFium (DIL's PDFIUM keyword): the prebuilt library fetched and linked, its C API, and a thin safe layer over the part a reader uses"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+build = "build.rs"
+links = "pdfium"
+
+[lib]
+path = "src/lib.rs"
+
+[lints]
+workspace = true

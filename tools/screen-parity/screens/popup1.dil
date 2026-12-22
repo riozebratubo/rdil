@@ -1,0 +1,27 @@
+// `overlay: true`: an element its parent neither places nor paints. With nothing that
+// opens it, the layout it is written in is as if it were not there.
+Screen : VerticalLayout {
+    id: root
+    property int n: 1
+    spacing: 4
+
+    Rectangle {
+        height: 12
+        width: 30 + root.n * 10
+        color: "#30d0a0"
+        onClicked: { root.n += 1 }
+    }
+    Rectangle {
+        id: over
+        overlay: true
+        width: 100
+        height: 40 + root.n
+        color: "#d04040"
+        Text { text: "over {root.n}" }
+    }
+    Rectangle {
+        height: 12
+        width: 60
+        color: "#7a5af0"
+    }
+}

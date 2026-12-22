@@ -1,0 +1,34 @@
+// A DelegateModelGroup's onChanged: rows joining and leaving from buttons.
+Screen : VerticalLayout {
+    id: root
+    property list<string> words: ["a", "b", "c"]
+    property int hits: 0
+    property int came: 0
+    property int went: 0
+    spacing: 3
+
+    DelegateModel {
+        id: dm
+        model: root.words
+        groups: [
+            DelegateModelGroup {
+                id: picked
+                name: "picked"
+                onChanged: {
+                    root.hits += 1
+                    root.came += inserted.length
+                    root.went += removed.length
+                }
+            }
+        ]
+        delegate: Text { text: modelData }
+    }
+
+    Text { text: "{root.hits} {root.came} {root.went} {picked.count}" }
+    Text { text: "pick"; onClicked: { dm.items.addGroups(0, 2, "picked") } }
+    Text { text: "drop"; onClicked: { picked.remove(0, 1) } }
+    Text { text: "append"; onClicked: { root.words.append("d") } }
+    Text { text: "cut"; onClicked: { root.words.removeAt(0) } }
+
+    ListView { height: 80; model: dm }
+}

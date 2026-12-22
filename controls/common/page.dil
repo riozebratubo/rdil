@@ -1,0 +1,97 @@
+// Page: what is shown, with a bar above it and one below.
+//
+//     Page {
+//         header: ToolBar { Label { text: "Inbox" } }
+//         footer: TabBar { TabButton { text: "All" } }
+//
+//         Label { text: "Nothing here yet" }
+//     }
+//
+// What is written inside goes into the contentItem between the two -- a
+// plain Item whose children say where they go, as in a Pane; `header` and
+// `footer` are slots, so an instance hands each one an element of its own, and
+// a page with neither has neither in it and pays for neither.
+//
+// A Page fills what holds it -- a StackView, a SwipeView, an
+// ApplicationWindow -- and its content is given the room the bars leave, so a
+// page longer than the screen is the content's to scroll, not something that
+// pushes the footer off the bottom.
+
+Page : ControlBase {
+    id: control
+
+    default property alias content: column.children
+
+    // Page.title: nothing draws it; a header reads it
+    // (`text: stack.currentItem.title`).
+    property string title: ""
+    property color background: Theme.pageColor
+    // `padding` and its family are ControlBase's: none, unless a screen gives
+    // some. So is `spacing` -- the room between a shown header and
+    // the content, and between the content and a shown footer
+    // (a relayout). 0, as a Control's, unless a screen
+    // sets it.
+
+    width: fill
+    height: fill
+
+    slot background: backgroundHolder
+    slot header: headerHolder
+    slot footer: footerHolder
+
+    StackLayout {
+        id: backgroundHolder
+        anchors.fill: parent
+        clip: false
+        Rectangle { color: control.background }
+    }
+
+    VerticalLayout {
+        anchors.fill: parent
+        clip: false
+
+        StackLayout {
+            id: headerHolder
+            width: fill
+            clip: false
+        }
+        Item {
+            width: 1
+            height: headerHolder.height > 0 ? control.spacing : 0
+        }
+
+        // The room the bars leave, and no more: `Layout.fillHeight` is what
+        // makes a content column taller than the page shrink to what is there
+        // rather than push the footer out of sight.
+        VerticalLayout {
+            width: fill
+            stretch: 1
+            Layout.fillHeight: true
+            leftPadding: control.leftPadding
+            rightPadding: control.rightPadding
+            topPadding: control.topPadding
+            bottomPadding: control.bottomPadding
+            clip: false
+            spacing: 0
+
+            // contentItem: a plain Item filling the padding. Its children
+            // say where they go -- x, y, anchors -- and one child alone sizes it.
+            Item {
+                id: column
+                width: fill
+                height: fill
+                Layout.fillHeight: true
+            }
+        }
+
+        Item {
+            width: 1
+            height: footerHolder.height > 0 ? control.spacing : 0
+        }
+        StackLayout {
+            id: footerHolder
+            width: fill
+            clip: false
+        }
+    }
+}

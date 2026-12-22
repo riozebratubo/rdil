@@ -1,0 +1,23 @@
+// Dil.taskbarProgress, every call, with and without a Window (DIL's
+// tests/regress/taskbar-1122/taskbar_probe.dil, as functions the suite calls).
+TaskbarScreen : Item {
+    readonly property bool here: Dil.taskbarProgress.available()
+
+    Window {
+        id: tool
+        title: "Tool"
+    }
+
+    function go() {
+        Dil.taskbarProgress.start()
+        Dil.taskbarProgress.set(40)
+        Dil.taskbarProgress.set(40)
+        Dil.taskbarProgress.pause()
+        Dil.taskbarProgress.error()
+        Dil.taskbarProgress.set(250)
+        Dil.taskbarProgress.end()
+        Dil.taskbarProgress.pause()
+        Dil.taskbarProgress.start(tool)
+        Dil.taskbarProgress.set(30, tool)
+    }
+}

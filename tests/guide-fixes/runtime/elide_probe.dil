@@ -1,0 +1,14 @@
+// Probe (fixes 2026-10-19, runtime item 9): the box of a CheckDelegate whose
+// label is elided must line up with the box of one whose label is short.
+
+ElideProbe : Item {
+    width: 360; height: 400
+    Column {
+        width: 360
+        CheckDelegate { id: shortRow; text: "Milk" }
+        CheckDelegate {
+            id: longRow
+            text: "A very long label that cannot possibly fit on this row and is elided"
+        }
+    }
+}

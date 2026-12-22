@@ -1,0 +1,57 @@
+@@ common/windows.dil :: function dil_listen() native {
+        // (a plain function, as DIL's: a global has no dispatch a Fire could reach)
+        rdil_ui::window::set_listener(cx, Some(|cx: &mut Cx, r: u32| {
+            let n = rdil_ui::window::count(cx);
+            Windows::set_count(cx, n);
+            Windows::set_revision(cx, r as i32);
+        }));
+@@ common/windows.dil :: function all() -> list<Window> reads(revision) native {
+        return rdil_ui::window::all(cx).into_iter().map(Some).collect();
+@@ common/windows.dil :: function shown() -> list<Window> reads(revision) native {
+        return rdil_ui::window::shown(cx).into_iter().map(Some).collect();
+@@ common/windows.dil :: function find(title: string) -> Window reads(revision) native {
+        return rdil_ui::window::find(cx, &title);
+@@ common/windows.dil :: function active() -> Window reads(revision) native {
+        return rdil_ui::window::active(cx);
+@@ common/windows.dil :: function appActive() -> bool reads(revision) native {
+        return rdil_ui::window::app_active(cx);
+@@ common/windows.dil :: function isActive(w: Window) -> bool reads(revision) native {
+        return w.is_some() && rdil_ui::window::app_active(cx) && rdil_ui::window::active(cx) == w;
+@@ common/windows.dil :: function isShown(w: Window) -> bool reads(revision) native {
+        return rdil_ui::window::state_of(cx, w).and_then(|id| rdil_ui::window::state(cx, id)).is_some_and(|s| s.visible);
+@@ common/windows.dil :: function titleOf(w: Window) -> string reads(revision) native {
+        return rdil_ui::window::state_of(cx, w).and_then(|id| rdil_ui::window::state(cx, id)).map_or_else(String::new, |s| s.title.clone());
+@@ common/windows.dil :: function owner(w: Window) -> Window reads(revision) native {
+        return rdil_ui::window::owner(cx, w);
+@@ common/windows.dil :: function isIndependent(w: Window) -> bool reads(revision) native {
+        return rdil_ui::window::independent(cx, w);
+@@ common/windows.dil :: function isModal(w: Window) -> bool reads(revision) native {
+        return rdil_ui::window::state_of(cx, w).and_then(|id| rdil_ui::window::state(cx, id)).is_some_and(|s| s.visible && s.modality != 0);
+@@ common/windows.dil :: function isBlocked(w: Window) -> bool reads(revision) native {
+        // (one that names no Window: the app's own)
+        let id = rdil_ui::window::state_of(cx, w).unwrap_or(rdil_ui::window::WindowId::MAIN);
+        return rdil_ui::window::blocked(cx, id);
+@@ common/windows.dil :: function show(w: Window) native {
+        rdil_ui::window::ask(cx, w, rdil_ui::window::Ask::SHOW);
+@@ common/windows.dil :: function showMaximized(w: Window) native {
+        rdil_ui::window::ask(cx, w, rdil_ui::window::Ask::SHOW_MAXIMIZED);
+@@ common/windows.dil :: function showMinimized(w: Window) native {
+        rdil_ui::window::ask(cx, w, rdil_ui::window::Ask::SHOW_MINIMIZED);
+@@ common/windows.dil :: function showFullScreen(w: Window) native {
+        rdil_ui::window::ask(cx, w, rdil_ui::window::Ask::SHOW_FULL_SCREEN);
+@@ common/windows.dil :: function hide(w: Window) native {
+        rdil_ui::window::ask(cx, w, rdil_ui::window::Ask::HIDE);
+@@ common/windows.dil :: function close(w: Window) native {
+        rdil_ui::window::ask(cx, w, rdil_ui::window::Ask::CLOSE);
+@@ common/windows.dil :: function closeAll() native {
+        rdil_ui::window::close_all(cx);
+@@ common/windows.dil :: function hideAll() native {
+        rdil_ui::window::hide_all(cx);
+@@ common/windows.dil :: function raise(w: Window) native {
+        rdil_ui::window::raise(cx, w);
+@@ common/windows.dil :: function activate(w: Window) native {
+        rdil_ui::window::activate(cx, w);
+@@ common/windows.dil :: function lower(w: Window) native {
+        rdil_ui::window::lower(cx, w);
+@@ common/windows.dil :: function cascade(step: int) native {
+        rdil_ui::window::cascade(cx, step);

@@ -1,0 +1,23 @@
+[package]
+name = "rdil-test-runtime-crypto"
+description = "DIL's tests/runtime-crypto: rdil-crypto's known answers (RFC/NIST and OpenSSL-made vectors)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[lib]
+path = "lib.rs"
+
+[dev-dependencies]
+rdil-crypto = { path = "../../crates/rdil-crypto" }
+rdil-test = { path = "../../crates/rdil-test" }
+
+[[test]]
+name = "crypto_vectors"
+path = "crypto_vectors.rs"
+harness = false
+
+[lints]
+workspace = true

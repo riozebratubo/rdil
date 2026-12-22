@@ -1,0 +1,5 @@
+// expect: 'Rectangle' has no slot 'art' to put a Text in
+Screen : VerticalLayout {
+    id: root
+    Rectangle { height: 10; art: Text { text: "x"; font.pixelSize: 3 } }
+}

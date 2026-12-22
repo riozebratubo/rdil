@@ -1,0 +1,108 @@
+// Recipe 7: what survives a restart. `persist property` keeps a value the
+// component owns under "<Component>.<property>"; a list or a struct is kept
+// as JSON. A persisted property in a repeated block is kept per row, under
+// the key the row gives. Settings element groups values under a
+// category of its own.
+
+import "globals.dil"
+import "common.dil"
+
+struct Section
+{
+    key: string
+    title: string
+}
+
+SettingsPage : Page {
+    id: page
+
+    persist property bool         compact: false
+    persist property int          sortOrder: 0
+    persist property string       nickname: ""
+    persist property list<string> recent: []
+
+    readonly property list<Section> sections: [
+        { key: "general", title: "General" },
+        { key: "sync",    title: "Sync" }
+    ]
+
+    // Remember the last five things typed, newest first.
+    function remember(s: string) {
+        if s == "" {
+            return
+        }
+        var r: list<string> = [s]
+        for old in page.recent {
+            if old != s && r.length < 5 {
+                r.append(old)
+            }
+        }
+        page.recent = r                 // assigned whole: one write, one save
+    }
+
+    Settings {
+        id: look
+        category: "look"
+        property real  fontScale: 1.0
+        property color accent: "#7a5af0"
+    }
+
+    Component.onCompleted: { nickField.text = page.nickname }
+
+    header: PageBar { title: dTr("Settings and persist") }
+
+    ScrollView {
+        anchors.fill: parent
+        Column {
+            width: page.width
+            padding: 16
+            spacing: 12
+
+            Switch {
+                text: dTr("Compact rows")
+                checked: page.compact
+                onToggled: { page.compact = checked }
+            }
+            ComboBox {
+                model: [dTr("By name"), dTr("By date"), dTr("By quantity")]
+                currentIndex: page.sortOrder
+                onActivated: { page.sortOrder = currentIndex }
+            }
+            TextField {
+                id: nickField
+                width: page.width - 32
+                placeholderText: dTr("Nickname")
+                onEditingFinished: {
+                    page.nickname = text
+                    page.remember(text)
+                }
+            }
+            Label { text: "Recent: {page.recent.join(\", \")}" }
+
+            Label { text: "Text size {Math.round(look.fontScale * 100)} %" }
+            Slider {
+                width: page.width - 32
+                from: 0.8
+                to: 1.4
+                value: look.fontScale
+                onMoved: { look.fontScale = value }
+            }
+
+            for s in page.sections {
+                Rectangle {
+                    persist(key: s.key) property bool expanded: false
+                    width: page.width - 32
+                    height: expanded ? 80 : 40
+                    radius: 6
+                    color: Theme.buttonColor
+                    Label {
+                        x: 12
+                        y: 10
+                        text: "{s.title} {expanded ? \"(open)\" : \"\"}"
+                    }
+                    TapHandler { onTapped: { expanded = !expanded } }
+                }
+            }
+        }
+    }
+}

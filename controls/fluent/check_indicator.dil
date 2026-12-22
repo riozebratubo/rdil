@@ -1,0 +1,81 @@
+// CheckIndicator -- the box a CheckBox shows, in the Fluent style.
+//
+// WinUI's CheckBox: a 20 dp box with 4 dp corners. Off, the faint alt fill in
+// a strong 1 dp rim, a shade deeper under the pointer and pressed; on, filled
+// with the accent (90% under the pointer, 80% pressed) and ticked in the
+// on-accent colour. Keyboard focus is the FocusRing round the box.
+
+import "focus_ring.dil"
+
+CheckIndicator : Item {
+    id: art
+
+    property bool checked: false
+    // A tristate box's middle state (Dil.PartiallyChecked): drawn as on, with
+    // a dash for the tick. The CheckBox sets `checked` too while it is partial.
+    property bool partial: false
+    property bool pressed: false
+    property bool hovered: false
+    property bool focused: false
+    property bool active: true
+    property real pressX: 0
+    property real pressY: 0
+
+    readonly property real box: Theme.indicatorSize
+
+    readonly property color boxFill:
+        art.checked ? (!art.active ? Theme.accentFillDisabled
+                       : art.pressed ? Theme.accentFillTertiary
+                       : art.hovered ? Theme.accentFillSecondary
+                       : Theme.accentFill)
+                    : (!art.active ? "#00000000"
+                       : art.pressed ? Theme.controlAltFillQuarternary
+                       : art.hovered ? Theme.controlAltFillTertiary
+                       : Theme.controlAltFill)
+    readonly property color rimColor: !art.active || art.pressed ? Theme.controlStrongStrokeDisabled
+                                                                 : Theme.controlStrongStroke
+
+    width: art.box
+    height: art.box
+
+    Rectangle {
+        anchors.fill: parent
+        radius: Theme.indicatorRadius
+        color: art.boxFill
+        border.width: art.checked ? 0 : Theme.indicatorStroke
+        border.color: art.rimColor
+    }
+
+    // The tick: two strokes, drawn only when it is on.
+    Shape {
+        anchors.fill: parent
+        visible: art.checked && !art.partial
+        ShapePath {
+            strokeColor: art.active ? Theme.textOnAccent : Theme.textOnAccentDisabled
+            strokeWidth: 1.5
+            fillColor: "#00000000"
+            capStyle: ShapePath.RoundCap
+            joinStyle: ShapePath.RoundJoin
+            startX: art.box * 0.27
+            startY: art.box * 0.52
+            PathLine { x: art.box * 0.43; y: art.box * 0.67 }
+            PathLine { x: art.box * 0.74; y: art.box * 0.34 }
+        }
+    }
+
+    FocusRing {
+        anchors.fill: parent
+        shown: art.focused && art.active
+        cornerRadius: Theme.indicatorRadius
+    }
+
+    // Partly on: a dash across the middle, in the tick's ink.
+    Rectangle {
+        visible: art.checked && art.partial
+        anchors.centerIn: parent
+        width: Math.round(art.box * 0.5)
+        height: 1.5
+        radius: 1.5 * 0.5
+        color: art.active ? Theme.textOnAccent : Theme.textOnAccentDisabled
+    }
+}

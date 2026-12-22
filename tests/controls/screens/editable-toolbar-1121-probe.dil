@@ -1,0 +1,276 @@
+// EditableToolBar (2026-11-21): the written order as
+// the default, the user's order, ⋯ for what has no room, the divider rule,
+// groups, pinned end items, edit mode and what save() hands back. Driven by
+// editable_toolbar_1121_probe_dtest.cpp; rdil's copy, its native bodies in Rust
+// (tests/controls/editable_toolbar_test.rs), probe_join a `.join(",")`.
+EditableToolbar1121 : Item {
+    id: root
+    width: 400
+    height: 320
+    property list<string> savedOrder: []
+    property list<string> savedKnown: []
+    property int    saves: 0
+    property string lastAction: ""
+    property bool   showB: true
+    property real   barW: 400
+
+    EditableToolBar {
+        id: bar
+        x: 0
+        y: 0
+        width: root.barW
+        padding: 0
+        spacing: 0
+        barHeight: 40
+        order: root.savedOrder
+        known: root.savedKnown
+        onSaved: (o, k) => {
+            root.savedOrder = o
+            root.savedKnown = k
+            root.saves = root.saves + 1
+        }
+        onTriggered: (a) => { root.lastAction = a }
+
+        Rectangle { id: pa; EditableToolBar.key: "a"; EditableToolBar.text: "Ay"; width: 40; height: 30 }
+        Rectangle { id: pb; visible: root.showB; EditableToolBar.key: "b"; width: 40; height: 30 }
+        EditableToolBarDivider {}
+        Rectangle { id: pc; EditableToolBar.key: "c"; EditableToolBar.deletable: false; width: 40; height: 30 }
+        Rectangle { id: pd1; EditableToolBar.key: "d"; EditableToolBar.action: "d1"; width: 40; height: 30; color: "#ff0000" }
+        Rectangle { id: pd2; EditableToolBar.key: "d"; EditableToolBar.action: "d2"; width: 40; height: 30 }
+        Rectangle { id: pe; EditableToolBar.pinned: true; width: 40; height: 30 }
+    }
+
+    // An app Repeater among the pieces: its refill must keep the bar's own
+    // items and the order (the content refill, dil_clear_content_).
+    property int reps: 2
+    property list<string> order2: []
+    EditableToolBar {
+        id: bar2
+        x: 0
+        y: 40
+        width: 300
+        padding: 0
+        spacing: 0
+        barHeight: 40
+        order: root.order2
+        Rectangle { id: qx; EditableToolBar.key: "x"; width: 30; height: 30 }
+        Repeater {
+            model: root.reps
+            delegate: Rectangle { EditableToolBar.key: "r" + index; width: 20; height: 30 }
+        }
+        Rectangle { id: qy; EditableToolBar.key: "y"; width: 30; height: 30 }
+    }
+
+    // The model variant: rows, a group, a default divider.
+    property string clicked3: ""
+    property bool   copyOff: false
+    EditableToolBarModel {
+        id: bar3
+        x: 0
+        y: 80
+        width: 400
+        padding: 0
+        spacing: 0
+        barHeight: 40
+        onTriggered: (a) => { root.clicked3 = a }
+        model: [
+            { key: "back", text: "Back" },
+            { key: "div" },
+            { key: "copy", text: "Copy", disabled: root.copyOff },
+            { key: "zoomIn", text: "In", group: "zoom", groupText: "Zoom" },
+            { key: "zoomOut", text: "Out", group: "zoom", fixed: true },
+        ]
+    }
+
+    // The model variant with a delegate of the screen's own.
+    EditableToolBarModel {
+        id: bar4
+        x: 0
+        y: 120
+        width: 400
+        padding: 0
+        spacing: 0
+        barHeight: 40
+        onTriggered: (a) => { root.clicked3 = a }
+        model: [
+            { key: "one", text: "One" },
+            { key: "two", text: "Two" },
+        ]
+        delegate: Button { text: "x" + index; flat: true }
+    }
+    function defaults4() -> string native { return self.bar4_with(|k, _, _| k.default_order().join(",")).unwrap_or_default(); }
+
+    function edit() { bar.startEdit() }
+    function save() { bar.save() }
+    function discard() { bar.discard() }
+    function reset() { bar.reset() }
+    function move(from: int, to: int) { bar.dil_editKeys = bar.dil_moved(bar.dil_editKeys, from, to) }
+    function remove(at: int) { bar.dil_editKeys = bar.dil_removed(bar.dil_editKeys, at) }
+    function insert(at: int, key: string) { bar.dil_editKeys = bar.dil_inserted(bar.dil_editKeys, at, key) }
+    function setOrder(o: string, k: string) native {
+        let split = |s: &str| s.split(',').filter(|p| !p.is_empty()).map(str::to_string).collect::<Vec<String>>();
+        self.set_saved_order(split(&o));
+        self.set_saved_known(split(&k));
+    }
+    function editing() -> bool { return bar.editing }
+
+    function keysText() -> string native { return self.bar_with(|k, _, _| k.keys().join(",")).unwrap_or_default(); }
+    function defaultsText() -> string native { return self.bar_with(|k, _, _| k.default_order().join(",")).unwrap_or_default(); }
+    function cutText() -> string native { return self.bar_with(|k, _, _| k.overflow_actions().join(",")).unwrap_or_default(); }
+    function deletedText() -> string native { return self.bar_with(|k, _, _| k.deleted_keys().join(",")).unwrap_or_default(); }
+    function savedText() -> string native { return format!("{}|{}", self.saved_order().join(","), self.saved_known().join(",")); }
+    function textA() -> string { return bar.pieceText("a") }
+
+    // Where a piece is (-1: not shown), by its id's letter.
+    function at(which: string) -> real native {
+        let it = match which.as_str() {
+            "a" => self.pa_item(),
+            "b" => self.pb_item(),
+            "c" => self.pc_item(),
+            "d1" => self.pd1_item(),
+            "d2" => self.pd2_item(),
+            _ => self.pe_item(),
+        };
+        let owner = self.bar_item();
+        let Some(row) = rdil_ui::toolbar::row(self.cx(), owner) else { return -1.0 };
+        let t = &self.cx().tree;
+        if !t.get(it).is_some_and(|n| n.laid_out()) || !t.shows(row, it) {
+            return -1.0;
+        }
+        return f64::from(t.frame(it).x);
+    }
+    // How many of the bar's dividers are shown.
+    function divs() -> int native { let owner = self.bar_item(); return rdil_ui::toolbar::dividers_shown(self.cx(), owner); }
+    function keys2() -> string native { return self.bar2_with(|k, _, _| k.keys().join(",")).unwrap_or_default(); }
+    function x2(which: string) -> real native {
+        let it = if which == "x" { self.qx_item() } else { self.qy_item() };
+        let owner = self.bar2_item();
+        let t = &self.cx().tree;
+        return f64::from(t.frame(it).x - t.frame(owner).x);
+    }
+    function kids2() -> int native {
+        let owner = self.bar2_item();
+        let Some(row) = rdil_ui::toolbar::row(self.cx(), owner) else { return 0 };
+        return (0..).take_while(|&i| self.cx().tree.child_at(row, i).is_some()).count() as i32;
+    }
+    function defaults3() -> string native { return self.bar3_with(|k, _, _| k.default_order().join(",")).unwrap_or_default(); }
+    function fixed3() -> string native { let owner = self.bar3_item(); return rdil_ui::toolbar::fixed(self.cx(), owner).join(","); }
+    function text3(k: string) -> string { return bar3.pieceText(k) }
+    function enabled3(a: string) -> bool native { let owner = self.bar3_item(); return rdil_ui::toolbar::enabled_of(self.cx(), owner, &a); }
+    function editRight() -> real { return bar.dil_editRight }
+    function moreShown() -> bool native {
+        let owner = self.bar_item();
+        let Some(row) = rdil_ui::toolbar::row(self.cx(), owner) else { return false };
+        let t = &self.cx().tree;
+        for k in (0..).map_while(|i| t.child_at(row, i)) {
+            if t.toolbar_piece(k).is_some_and(|p| p.role == rdil_ui::toolbar::ROLE_MORE) {
+                return t.get(k).is_some_and(|n| n.laid_out()) && t.shows(row, k);
+            }
+        }
+        return false;
+    }
+
+    // ---- review 2026-11-21c ------------------------------------------------------
+    // A piece that stretches counts at its least when choosing what goes into
+    // ⋯; a group whose items give no action is one ⋯ row, named by its items.
+    property real bar5W: 200
+    EditableToolBar {
+        id: bar5
+        x: 0
+        y: 160
+        width: root.bar5W
+        padding: 0
+        spacing: 0
+        barHeight: 40
+        Rectangle { EditableToolBar.key: "a"; width: 40; height: 30 }
+        Rectangle { id: ps5; EditableToolBar.key: "s"; Layout.fillWidth: true; Layout.minimumWidth: 40; Layout.preferredWidth: 200; height: 30 }
+        Rectangle { EditableToolBar.key: "g"; EditableToolBar.text: "G one"; width: 40; height: 30 }
+        Rectangle { EditableToolBar.key: "g"; EditableToolBar.text: "G two"; width: 40; height: 30 }
+    }
+    function cut5() -> string native { return self.bar5_with(|k, _, _| k.overflow_actions().join(",")).unwrap_or_default(); }
+    function text5(k: string) -> string { return bar5.pieceText(k) }
+    function w5() -> real native { let it = self.ps5_item(); return f64::from(self.cx().tree.frame(it).w); }
+    function text3g() -> string { return bar3.pieceText("zoom") }
+
+    // Spacing 10, two pinned end items: the slot a menu inserts at, and with
+    // overflow off in a short bar, the end items pinned at the end, the row
+    // clipped and a press between them nobody's.
+    property real bar6W: 400
+    property bool over6: true
+    property int  hits6: 0
+    EditableToolBar {
+        id: bar6
+        x: 0
+        y: 200
+        width: root.bar6W
+        overflow: root.over6
+        padding: 0
+        spacing: 10
+        barHeight: 40
+        Rectangle { EditableToolBar.key: "p1"; width: 40; height: 30; MouseArea { anchors.fill: parent; onClicked: { root.hits6 = root.hits6 + 1 } } }
+        Rectangle { EditableToolBar.key: "p2"; width: 40; height: 30; MouseArea { anchors.fill: parent; onClicked: { root.hits6 = root.hits6 + 1 } } }
+        Rectangle { EditableToolBar.key: "p3"; width: 40; height: 30; MouseArea { anchors.fill: parent; onClicked: { root.hits6 = root.hits6 + 1 } } }
+        Rectangle { id: e61; EditableToolBar.pinned: true; width: 40; height: 30 }
+        Rectangle { id: e62; EditableToolBar.pinned: true; width: 40; height: 30 }
+    }
+    function edit6() { bar6.startEdit() }
+    function discard6() { bar6.discard() }
+    function slot6(x: real) -> int native {
+        let (owner, s) = (self.bar6_item(), self.scale());
+        let at = self.cx().tree.frame(owner).x + x as f32 * s;
+        return rdil_ui::toolbar::slot_at(self.cx(), owner, at);
+    }
+    function clip6() -> bool native {
+        let owner = self.bar6_item();
+        return rdil_ui::toolbar::row(self.cx(), owner).is_some_and(|row| self.cx().tree.clips(row));
+    }
+    function x6(which: string) -> real native {
+        let it = if which == "e61" { self.e61_item() } else { self.e62_item() };
+        let owner = self.bar6_item();
+        let t = &self.cx().tree;
+        return f64::from(t.frame(it).x - t.frame(owner).x);
+    }
+
+    // Right to left: the end item at the left-hand end, the pieces from the
+    // right; arranged and short, the pieces' part of the bar is right of it.
+    property real bar7W: 400
+    EditableToolBar {
+        id: bar7
+        x: 0
+        y: 240
+        width: root.bar7W
+        padding: 0
+        spacing: 0
+        barHeight: 40
+        LayoutMirroring.enabled: true
+        LayoutMirroring.childrenInherit: true
+        Rectangle { id: r7a; EditableToolBar.key: "a"; width: 40; height: 30 }
+        Rectangle { id: r7b; EditableToolBar.key: "b"; width: 40; height: 30 }
+        Rectangle { id: r7c; EditableToolBar.key: "c"; width: 40; height: 30 }
+        Rectangle { id: r7e; EditableToolBar.pinned: true; width: 40; height: 30 }
+    }
+    function edit7() { bar7.startEdit() }
+    function editRight7() -> real { return bar7.dil_editRight }
+    function rtl7() -> bool { return bar7.dil_editRtl }
+    function x7(which: string) -> real native {
+        let it = match which.as_str() {
+            "a" => self.r7a_item(),
+            "b" => self.r7b_item(),
+            "c" => self.r7c_item(),
+            _ => self.r7e_item(),
+        };
+        let owner = self.bar7_item();
+        let t = &self.cx().tree;
+        return f64::from(t.frame(it).x - t.frame(owner).x);
+    }
+
+    // The main bar's pieces' opacity (the drag's faint look).
+    function opacityOf(which: string) -> real native {
+        let it = match which.as_str() {
+            "a" => self.pa_item(),
+            "b" => self.pb_item(),
+            _ => self.pc_item(),
+        };
+        return self.cx().tree.get(it).map_or(1.0, |n| f64::from(n.opacity));
+    }
+}

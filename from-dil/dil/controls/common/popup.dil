@@ -1,0 +1,213 @@
+// Popup: something drawn over the screen, with what is under it
+// dimmed when it is modal.
+//
+//     Popup {
+//         id: sheet
+//         modal: true
+//         ColumnLayout {
+//             Label { text: "Saved" }
+//             Button { text: "Close"; onClicked: { sheet.close() } }
+//         }
+//     }
+//
+// What is written inside is placed as in a Pane: contentItem.
+//     Button { text: "Save"; onClicked: { sheet.open() } }
+//
+// It is written where it belongs in the screen -- inside the page it goes with
+// -- and drawn over everything, because its root says `overlay: true`: no
+// parent places or paints it, so the layout it sits in is as if it were not
+// there, and nothing it sits inside can clip it.
+//
+// `closePolicy` is `Popup.CloseOnEscape | Popup.CloseOnPressOutside`, which
+// is its default, or `Popup.NoAutoClose`. The press variants that name the parent
+// (`...OutsideParent`) and the release ones close as a press outside does. DIL's
+// own `closeOnPressOutside` and `closeOnEscape` are still there, both on; either
+// one off keeps that way of closing off whatever `closePolicy` says.
+// `opened` says whether it is up; `onOpenedChanged` is where `opened()`
+// and `closed()` go. `onAboutToShow` and `onAboutToHide` are the usual ones, and run
+// before it goes up and before it goes away, by a press outside as well.
+
+native {
+#include "dil/runtime/dil_popup.h"
+}
+
+Popup : ControlBase {
+    id: control
+
+    // How it comes and goes: DIL's form of `enter` and `exit`
+    // transitions (Popup::enter_ms in dil_popup.h) -- in ms, 0 at once, and
+    // the scale it grows from as it opens. Each style's are its Theme's.
+    property real enterDuration: Theme.popupEnterDuration
+    property real exitDuration: Theme.popupExitDuration
+    property real enterScale: Theme.popupEnterScale
+    overlay: true
+
+    enum ClosePolicy {
+        NoAutoClose                 = 0
+        CloseOnPressOutside         = 1
+        CloseOnPressOutsideParent   = 2
+        CloseOnReleaseOutside       = 4
+        CloseOnReleaseOutsideParent = 8
+        CloseOnEscape               = 16
+    }
+
+    // What is written inside goes in a column, as a Pane's does.
+    default property alias content: column.children
+
+    property bool modal: false
+    property bool dim: control.modal
+    property int  closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+    property bool closeOnPressOutside: true
+    property bool closeOnEscape: true
+
+    // The padding set (ControlBase's): each side follows horizontal/vertical,
+    // which follow padding, so a menu-like popup can drop only its sides.
+    padding: Theme.popupPadding
+    spacing: Theme.spacing
+    property real margin: Theme.popupMargin
+    property color color: Theme.popupColor
+    property real cornerRadius: Theme.popupRadius
+    // How far it is raised, which is how big a shadow Material style gives it.
+    property real Material.elevation: Theme.popupElevation
+
+    // What the scrim is drawn in: how dark what is under a modal popup goes.
+    property real scrimOpacity: Theme.scrimOpacity
+    property color scrimColor: Theme.scrim
+
+    // x and y: where it opens, in dp from the element it is written in.
+    // dilc gives them these names (an instance's own x and y would place its
+    // root, which nothing lays out); without them it opens centred.
+    property real dil_popupX: 0
+    property real dil_popupY: 0
+    property bool dil_placed: false
+
+    // Whether it is up. Set by open() and close(), and by a press outside.
+    property bool opened: false
+
+    callback aboutToShow()
+    callback aboutToHide()
+
+    // opened() and closed(): `onOpened` and `onClosed` on an instance.
+    callback opened()
+    callback closed()
+    onOpenedChanged: {
+        if control.opened {
+            control.opened()
+        } else {
+            control.closed()
+        }
+    }
+
+    // As wide and as tall as what is in it unless it is given a width, as
+    // Its (its implicitWidth is the content's and the padding): a tools
+    // popup of a few switches under a button is that wide, not the screen.
+    width: content
+    height: content
+
+    slot background: backgroundHolder
+    slot contentItem: column
+
+    StackLayout {
+        id: backgroundHolder
+        anchors.fill: parent
+        clip: false
+        PopupBackground {
+            fill: control.color
+            cornerRadius: control.cornerRadius
+            elevation: control.Material_elevation
+        }
+    }
+
+    VerticalLayout {
+        width: fill
+        leftPadding: control.leftPadding
+        rightPadding: control.rightPadding
+        topPadding: control.topPadding
+        bottomPadding: control.bottomPadding
+        clip: false
+        spacing: 0
+
+        // contentItem: a plain Item filling the padding. Its children
+        // say where they go -- x, y, anchors -- and one child alone sizes it.
+        Item {
+            id: column
+            width: fill
+            height: fill
+            Layout.fillHeight: true
+        }
+    }
+
+    // aboutToShow and aboutToHide come before it goes up and before it goes
+    // away.
+    function open() {
+        if !control.opened {
+            aboutToShow()
+        }
+        control.present()
+    }
+
+    function close() {
+        if control.opened {
+            aboutToHide()
+        }
+        control.dismiss()
+    }
+
+    // The dim follows live: a dark/light flip (material2's dim colour differs), or
+    // a new scrimColor, scrimOpacity, dim or modal, shows while it is up.
+    // present() only read them as it opened (review 2026-11-24).
+    onScrimColorChanged: { control.dil_rescrim() }
+    onScrimOpacityChanged: { control.dil_rescrim() }
+    onDimChanged: { control.dil_rescrim() }
+    onModalChanged: { control.dil_rescrim() }
+    function dil_rescrim() native {
+        if (!self.opened())
+            return;
+        dil::Popup& p_ = dil::popup_for(&self);
+        p_.modal = self.modal();
+        p_.scrim = dil::scrim_color(self.scrimColor(), self.scrimOpacity(), self.dim());
+        dil::want_next_frame();
+    }
+
+    function present() native {
+        dil::Popup& p_ = dil::popup_for(&self);
+        p_.content = &self.root();
+        p_.enter_ms    = (float)self.enterDuration();
+        p_.exit_ms     = (float)self.exitDuration();
+        p_.enter_scale = (float)self.enterScale();
+        column.popup_content = true;
+        p_.anchor  = nullptr;
+        p_.origin  = self.dil_overlay_parent_;
+        p_.place   = dil::Popup::Place::Center;
+        if (self.dil_placed())
+        {
+            // From the element it is written in, or the screen's corner.
+            const dil::Item* at_ = self.dil_overlay_parent_;
+            const float s_ = c.scale > 0.0f ? c.scale : 1.0f;
+            p_.place = dil::Popup::Place::Point;
+            p_.x = (at_ ? (at_->frame.x - c.bounds.x) / s_ : 0.0f) + (float)self.dil_popupX();
+            p_.y = (at_ ? (at_->frame.y - c.bounds.y) / s_ : 0.0f) + (float)self.dil_popupY();
+        }
+        p_.margin  = (float)self.margin();
+        p_.modal   = self.modal();
+        p_.scrim   = dil::scrim_color(self.scrimColor(), self.scrimOpacity(), self.dim());
+        p_.dismiss_on_press = self.closeOnPressOutside() && (self.closePolicy() & 15) != 0;
+        p_.close_on_escape  = self.closeOnEscape() && (self.closePolicy() & 16) != 0;
+        // A press outside, or Back: it is going, and says so before it does.
+        p_.on_dismiss = +[](void* s_) {
+            auto* d_ = static_cast<decltype(&self)>(s_);
+            d_->emit_aboutToHide();
+            d_->set_opened(false);
+        };
+        p_.ctx = &self;
+        p_.open();
+        self.set_opened(true);
+    }
+
+    function dismiss() native {
+        dil::popup_for(&self).close();
+        self.set_opened(false);
+    }
+
+    Component.onDestruction: native { dil::popup_drop(&self); }
+}

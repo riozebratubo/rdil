@@ -1,0 +1,94 @@
+// LoadingIndicator -- Material 3 Expressive's loading indicator: a shape that
+// morphs through seven (a soft burst, a nine-sided cookie, a pentagon, a pill,
+// a sunny, a four-sided cookie, an oval) as it turns, for a wait too short to
+// show progress for.
+//
+//     LoadingIndicator { running: loading }
+//     LoadingIndicator { running: loading; contained: true }   // in a round container
+//
+// 48 dp, the shape 38 dp across. Every style has it; Material You colours it
+// from its scheme (primary, or on-primary-container in a primary-container
+// circle), the others from their accent. Stopped, it is not drawn and asks for
+// no frames.
+
+native {
+#include "dil/runtime/dil_expressive.h"
+}
+
+LoadingIndicator : Item {
+    id: control
+
+    property bool running: true
+    property bool contained: false
+    property color color: control.contained ? Theme.loadingContainedColor : Theme.loadingColor
+    property color containerColor: Theme.loadingContainerColor
+
+    width: 48
+    height: 48
+
+    Accessible.role: Accessible.ProgressBar
+    Accessible.name: dTr("Loading")
+    // Stopped, it draws nothing, and says nothing either.
+    Accessible.ignored: !control.running
+
+    // A shape every 650 ms, over and over while anyone sees it: the outline
+    // morphs from `dil_shape` to the next in the first 390 ms (`dil_morph` 0
+    // to 1) and then holds, while the whole turns steadily. The steady turn is
+    // a RotationAnimator, so while a shape holds nothing the screen is built
+    // from changes and those frames are fast frames; one animation of a `t`
+    // the outline was worked out from rebuilt the screen every frame (review
+    // 2026-11-22e).
+    property int  dil_shape: 0
+    property real dil_morph: 0
+    readonly property bool dil_spinning: control.running && control.visible
+
+    Timer {
+        interval: 650
+        repeat: true
+        triggeredOnStart: true
+        running: control.dil_spinning
+        onTriggered: {
+            if control.dil_morph >= 1 { control.dil_shape = (control.dil_shape + 1) % 7 }
+            control.dil_morph = 0
+            morphAnim.restart()
+        }
+    }
+    NumberAnimation {
+        id: morphAnim
+        target: control
+        property: "dil_morph"
+        from: 0
+        to: 1
+        duration: 390
+        easing.type: Easing.Linear
+    }
+
+    Rectangle {
+        visible: control.contained && control.running
+        anchors.fill: parent
+        radius: Math.min(width, height) * 0.5
+        color: control.containerColor
+    }
+
+    Shape {
+        anchors.fill: parent
+        visible: control.running
+        // 0.35 rad every 650 ms, as the turn was beside the morph's own.
+        RotationAnimator on rotation {
+            running: control.dil_spinning
+            loops: Animation.Infinite
+            from: 0
+            to: 360
+            duration: 11667
+        }
+        ShapePath {
+            strokeColor: "#00000000"
+            fillColor: control.color
+            PathPolyline { path: control.dil_points(control.dil_shape, control.dil_morph, control.width, control.height) }
+        }
+    }
+
+    function dil_points(shape: int, morph: real, w: real, h: real) -> list<point> reads() native {
+        return dil::expressive::loading_morph_points((int)shape, (float)morph, (float)w, (float)h, 38.0f / 48.0f);
+    }
+}

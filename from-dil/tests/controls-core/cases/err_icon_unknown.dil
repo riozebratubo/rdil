@@ -1,0 +1,4 @@
+// expect: 'Button' has no property 'icon.size'
+Screen : VerticalLayout {
+    Button { text: "x"; icon.size: 20 }
+}

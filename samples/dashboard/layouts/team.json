@@ -1,0 +1,38 @@
+{
+  "type": "Column",
+  "id": "team",
+  "spacing": 8,
+  "children": [
+    { "type": "Text", "text": "The team", "color": "#3366ff", "font": { "pixelSize": 20, "bold": true } },
+    {
+      "repeat": "@people",
+      "template": {
+        "type": "Rectangle",
+        "width": "fill",
+        "height": 56,
+        "radius": 8,
+        "color": "#1f808080",
+        "children": [
+          {
+            "type": "Row",
+            "x": 12,
+            "y": 8,
+            "spacing": 12,
+            "children": [
+              { "type": "Text", "text": "@.name", "color": "#3366ff", "font": { "pixelSize": 18 } },
+              { "type": "Text", "text": "{@.role} -- {@.tasks} tasks", "color": "#808080" }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "Row",
+      "spacing": 8,
+      "children": [
+        { "type": "Button", "id": "add", "text": "Add someone", "onClicked": "addPerson" },
+        { "type": "Button", "id": "remove", "text": "Remove the last", "onClicked": "removePerson" }
+      ]
+    }
+  ]
+}

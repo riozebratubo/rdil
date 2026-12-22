@@ -1,0 +1,142 @@
+// One window of each kind a Window element asks the window manager for. The buttons are a
+// column at the left; every tap and key is logged, so a test can tell who took it.
+Winprobe : Item {
+    id: probe
+    property int taps: 0
+    // the screen the app's window is on, and the room all screens give together
+    property string on: Screen.name
+    property real room: Screen.desktopAvailableWidth
+    onOnChanged: { console.log("probe: app on " + probe.on + " x " + Screen.virtualX) }
+    onRoomChanged: { console.log("probe: desktop " + probe.room) }
+    Component.onCompleted: {
+        console.log("probe: app on " + probe.on + " x " + Screen.virtualX)
+        console.log("probe: desktop " + probe.room)
+        // every screen, by index (Dil.application.screens)
+        var all = Dil.application.screens
+        for (var i = 0; i < all.length; i++)
+            console.log("probe: screen " + i + " " + all[i].name + " " + all[i].virtualX + "," + all[i].virtualY + " " + all[i].width + "x" + all[i].height)
+    }
+
+    Rectangle { anchors.fill: parent; color: "#1d1d26" }
+    Shortcut {
+        sequence: "Ctrl+J"
+        onActivated: { console.log("probe: main shortcut") }
+    }
+
+    Column {
+        x: 20
+        y: 20
+        spacing: 10
+        Button { width: 160; height: 40; text: "limits"; onClicked: { limits.show() } }
+        Button { width: 160; height: 40; text: "frameless"; onClicked: { bare.show() } }
+        Button { width: 160; height: 40; text: "dialog"; onClicked: { dialog.show() } }
+        Button { width: 160; height: 40; text: "modal"; onClicked: { modal.show() } }
+        Button { width: 160; height: 40; text: "tap"; onClicked: { taps += 1; console.log("probe: tap " + taps) } }
+    }
+
+    // the desktop's services (tools/linux/portal-test.sh)
+    Column {
+        x: 220
+        y: 20
+        spacing: 10
+        Button { width: 160; height: 40; text: "save"; onClicked: { saveDialog.open() } }
+        Button { width: 160; height: 40; text: "folder"; onClicked: { folderDialog.open() } }
+        Button { width: 160; height: 40; text: "awake"; onClicked: { Platform.setKeepAwake(true) } }
+        Button { width: 160; height: 40; text: "rest"; onClicked: { Platform.setKeepAwake(false) } }
+        Button {
+            width: 160; height: 40; text: "link"
+            onClicked: { console.log("probe: opened " + Dil.openUrlExternally("rdiltest:hello")) }
+        }
+    }
+
+    // for the pointer's shape (tools/linux/cursor-test.sh)
+    Rectangle {
+        x: 20; y: 270; width: 160; height: 25; color: "#506070"
+        MouseArea { anchors.fill: parent; cursorShape: Dil.PointingHandCursor }
+    }
+
+    // for the fingers (tools/linux/touch-test.sh)
+    Rectangle {
+        x: 20; y: 300; width: 360; height: 180
+        color: "#30363f"
+        PinchHandler {
+            id: pinch
+            target: null
+            property real before: 1
+            onActiveChanged: {
+                if pinch.active {
+                    before = pinch.scale
+                    console.log("probe: pinch started")
+                } else {
+                    console.log("probe: pinch " + (pinch.scale > before * 1.2 ? "out" : pinch.scale < before * 0.8 ? "in" : "flat"))
+                }
+            }
+        }
+    }
+    Flickable {
+        id: list
+        x: 400; y: 20; width: 180; height: 460; clip: true
+        contentHeight: 2000
+        onContentYChanged: { if list.contentY > 100 { console.log("probe: flicked") } }
+        Rectangle { width: 180; height: 2000; color: "#444455" }
+    }
+
+    FileDialog {
+        id: saveDialog
+        fileMode: FileDialog.SaveFile
+        onAccepted: { console.log("probe: save as " + saveDialog.selectedFile) }
+        onRejected: { console.log("probe: save rejected") }
+    }
+
+    FolderDialog {
+        id: folderDialog
+        onAccepted: { console.log("probe: folder " + folderDialog.selectedFolder) }
+        onRejected: { console.log("probe: folder rejected") }
+    }
+
+    Window {
+        id: limits
+        width: 300
+        height: 220
+        minimumWidth: 240
+        minimumHeight: 180
+        maximumWidth: 400
+        maximumHeight: 300
+        title: "Limits"
+        onScreenChanged: { console.log("probe: Limits on " + limits.screen.name) }
+        Rectangle { anchors.fill: parent; color: "#203040" }
+    }
+
+    Window {
+        id: bare
+        width: 260
+        height: 160
+        title: "Bare"
+        flags: Dil.Window | Dil.FramelessWindowHint
+        // a screen picked from the list (the first, so single-screen runs are unchanged)
+        screen: Dil.application.screens[0]
+        Rectangle { anchors.fill: parent; color: "#403020" }
+        Button { anchors.centerIn: parent; text: "close"; onClicked: { bare.close() } }
+    }
+
+    Window {
+        id: dialog
+        width: 260
+        height: 160
+        title: "Dialog"
+        flags: Dil.Dialog
+        Rectangle { anchors.fill: parent; color: "#304030" }
+        Button { anchors.centerIn: parent; text: "close"; onClicked: { dialog.close() } }
+    }
+
+    Window {
+        id: modal
+        width: 260
+        height: 160
+        title: "Modal"
+        flags: Dil.Dialog
+        modality: Dil.ApplicationModal
+        Rectangle { anchors.fill: parent; color: "#403040" }
+        Button { anchors.centerIn: parent; text: "close"; onClicked: { modal.close() } }
+    }
+}

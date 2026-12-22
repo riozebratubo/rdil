@@ -1,0 +1,6 @@
+{
+    "name": "rdbg",
+    "id": "org.dil.rdbg",
+    "description": "The debugger for rdil apps",
+    "default_size": [1400, 900]
+}

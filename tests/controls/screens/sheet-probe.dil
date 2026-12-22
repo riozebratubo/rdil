@@ -1,0 +1,44 @@
+// BottomSheet, driven by sheet_dtest.cpp.
+
+SheetProbe : Item {
+    id: root
+    width: 400
+    height: 800
+
+    Rectangle { anchors.fill: parent; color: Theme.window }
+
+    property int taps: 0
+    // Under the sheets: counts taps that reach the screen.
+    MouseArea {
+        anchors.fill: parent
+        onClicked: { root.taps = root.taps + 1 }
+    }
+
+    property int closes: 0
+    BottomSheet {
+        id: modalSheet
+        detents: [0.5, 1.0]
+        onClosed: { root.closes = root.closes + 1 }
+        ListView {
+            anchors.fill: parent
+            model: 60
+            delegate: Rectangle { width: 360; height: 48; color: index % 2 == 0 ? "#e0e0f0" : "#c8c8e0" }
+        }
+    }
+
+    BottomSheet {
+        id: persistent
+        modal: false
+        detents: [96, 300]
+        Rectangle { anchors.fill: parent; color: "#40808080" }
+    }
+
+    readonly property real modalH: modalSheet.sheetHeight
+    readonly property int  modalDetent: modalSheet.currentDetent
+    readonly property real persistentH: persistent.sheetHeight
+    readonly property int  persistentDetent: persistent.currentDetent
+
+    function openModal() { modalSheet.open() }
+    function closeModal() { modalSheet.close() }
+    function persistentTo(i: int) { persistent.snapTo(i) }
+}

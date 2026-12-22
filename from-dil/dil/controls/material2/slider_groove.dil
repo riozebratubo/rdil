@@ -1,0 +1,104 @@
+// SliderGroove -- the groove and handle of a Slider, in the Material style.
+//
+// A track with the part behind the handle filled in the accent, and a round
+// handle with the state layer around it.
+
+import "state_layer.dil"
+
+SliderGroove : Item {
+    id: art
+
+    property real position: 0
+    property bool vertical: false
+    property bool pressed: false
+    property bool hovered: false
+    property bool focused: false
+    property bool active: true
+    property real handleSize: Theme.handleSize
+    property real groove: Theme.trackThickness
+    // Step marks: `ticks` dots along a discrete Slider's track (0 when it is
+    // not discrete -- see Slider.ticks), light on the filled part, accent on the
+    // rest.
+    property int  ticks: 0
+
+    readonly property real room: (art.vertical ? art.height : art.width) - art.handleSize
+    readonly property real along: art.room * art.position
+    // The track reaches 2 dp past the handle's travel at either end while
+    // the slider is discrete, so the end dots sit inside its rounded ends.
+    readonly property real ext: art.ticks > 0 ? 2 : 0
+    // The state layer round the handle: a 22 x 22 ripple draws its halo
+    // as a circle of its diagonal, 22 * sqrt 2, about 31.
+    readonly property real halo: 31
+    // A slider on a coloured bar (a toolbar's accent) gives its own ink: when
+    // `tinted`, the track, fill and handle are `tint` (the track at a third of
+    // it) instead of the theme's accent, which would vanish against the bar.
+    property bool  tinted: false
+    property color tint: "#FFFFFFFF"
+    readonly property color track: art.active ? (art.tinted ? Dil.alpha(art.tint, 0.33) : Theme.trackColor) : Theme.disabledContainer
+    readonly property color unusedTrack: art.active ? Theme.trackColor : Theme.disabledContainer
+    readonly property color fill: art.active ? (art.tinted ? art.tint : Theme.trackActiveColor) : Theme.disabledIndicatorColor
+
+    // The groove, across the middle.
+    Rectangle {
+        x: art.vertical ? (art.width - art.groove) * 0.5 : art.handleSize * 0.5 - art.ext
+        y: art.vertical ? art.handleSize * 0.5 - art.ext : (art.height - art.groove) * 0.5
+        width: art.vertical ? art.groove : art.room + art.ext * 2
+        height: art.vertical ? art.room + art.ext * 2 : art.groove
+        radius: art.groove * 0.5
+        color: art.track
+    }
+
+    // ...and the part of it behind the handle: `position` of the (extended)
+    // track, filled that way.
+    Rectangle {
+        x: art.vertical ? (art.width - art.groove) * 0.5 : art.handleSize * 0.5 - art.ext
+        y: art.vertical ? art.handleSize * 0.5 - art.ext + (art.room + art.ext * 2) * (1 - art.position)
+                        : (art.height - art.groove) * 0.5
+        width: art.vertical ? art.groove : (art.room + art.ext * 2) * art.position
+        height: art.vertical ? (art.room + art.ext * 2) * art.position : art.groove
+        radius: art.groove * 0.5
+        color: art.fill
+    }
+
+    // Material Slider: 2 x 2 dots, the first and the last at
+    // the ends of the handle's travel, inside the track's 2 dp extension.
+    for i in 0..art.ticks {
+        Rectangle {
+            readonly property real at: art.ticks > 1 ? i / (art.ticks - 1) : 0
+            x: art.vertical ? (art.width - 2) * 0.5
+                            : art.handleSize * 0.5 - 1 + (art.width - art.handleSize) * at
+            y: art.vertical ? art.handleSize * 0.5 - 1 + (art.height - art.handleSize) * (1 - at)
+                            : (art.height - 2) * 0.5
+            width: 2
+            height: 2
+            radius: 1
+            color: art.position > at ? Theme.indicatorTickColor : art.fill
+        }
+    }
+
+    StateLayer {
+        x: art.vertical ? (art.width - art.halo) * 0.5
+                        : art.along + art.handleSize * 0.5 - art.halo * 0.5
+        y: art.vertical ? (art.room - art.along) + art.handleSize * 0.5 - art.halo * 0.5
+                        : (art.height - art.halo) * 0.5
+        width: art.halo
+        height: art.halo
+        cornerRadius: art.halo * 0.5
+        highlighted: true
+        pressed: art.pressed
+        hovered: art.hovered
+        focused: art.focused
+        active: art.active
+        pressX: art.halo * 0.5
+        pressY: art.halo * 0.5
+    }
+
+    Rectangle {
+        x: art.vertical ? (art.width - art.handleSize) * 0.5 : art.along
+        y: art.vertical ? (art.room - art.along) : (art.height - art.handleSize) * 0.5
+        width: art.handleSize
+        height: art.handleSize
+        radius: art.handleSize * 0.5
+        color: art.active ? (art.tinted ? art.tint : Theme.handleColor) : Theme.disabledIndicatorColor
+    }
+}

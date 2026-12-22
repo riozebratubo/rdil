@@ -1,0 +1,131 @@
+// ProgressTrack -- what a ProgressBar draws, in the Material You style.
+//
+// Material 3 Expressive's linear progress indicator: a 4 dp bar, primary up to
+// the progress and secondary container after it, with a 4 dp gap between the
+// two and a 4 dp stop dot at the far end. Indeterminate, a primary segment
+// runs along the track with the same gap on either side of it -- a looping
+// animation, which stops while the bar cannot be seen. Replaces
+// common/progress_track.dil, with the same properties.
+//
+// `wavy`: the indicator is a wave, Theme.progressAmplitude
+// high, a crest every Theme.progressWavelength (half that indeterminate),
+// moving along a wavelength a second; determinate, its height ramps in and out
+// over the first and last wavelength. The track stays flat.
+
+native {
+#include "dil/runtime/dil_expressive.h"
+}
+
+ProgressTrack : Item {
+    id: art
+
+    property real position: 0
+    property bool indeterminate: false
+    property bool active: true
+    property bool wavy: false
+
+    implicitHeight: art.wavy ? art.bar + Theme.progressAmplitude * 2 : art.bar
+
+    property real sweep: 0
+    NumberAnimation on sweep {
+        running: art.indeterminate && art.visible
+        loops: Animation.Infinite
+        from: 0
+        to: 1
+        duration: 1600
+        easing.type: Easing.InOutCubic
+    }
+
+    // The wave's travel: a wavelength a second, while it is drawn and moving.
+    property real phase: 0
+    NumberAnimation on phase {
+        running: art.wavy && art.visible && (art.indeterminate || (art.position > 0 && art.position < 1))
+        loops: Animation.Infinite
+        from: 0
+        to: 1
+        duration: 1000
+    }
+
+    readonly property real bar: Theme.progressHeight
+    readonly property real gap: Theme.progressGap
+    readonly property real top: (art.height - art.bar) * 0.5
+    readonly property color track: art.active ? Theme.progressTrackColor : Dil.alpha(Theme.onSurface, 0.12)
+    readonly property color fill: art.active ? Theme.trackActiveColor : Dil.alpha(Theme.onSurface, 0.38)
+
+    // The indicator, from `from` to `to` along the width.
+    readonly property real segW: art.width * 0.35
+    readonly property real from: art.indeterminate ? Math.max(0, (art.width + art.segW) * art.sweep - art.segW) : 0
+    readonly property real to: art.indeterminate ? Math.min(art.width, (art.width + art.segW) * art.sweep)
+                                                 : art.width * Math.max(0, Math.min(1, art.position))
+
+    // The track before the indicator (indeterminate only).
+    Rectangle {
+        visible: art.from - art.gap > 0.5
+        x: 0
+        y: art.top
+        width: art.from - art.gap
+        height: art.bar
+        radius: art.bar * 0.5
+        color: art.track
+    }
+
+    // Flat, or too short to wave (a bar's width or less: the wave below needs
+    // more), so a low value shows its stub instead of a bare gap before the
+    // track (controls review 24).
+    Rectangle {
+        id: flatFill
+        visible: (!art.wavy || art.to - art.from <= art.bar) && art.to - art.from > 0.5
+        x: art.from
+        y: art.top
+        width: art.to - art.from
+        height: art.bar
+        radius: art.bar * 0.5
+        color: art.fill
+    }
+
+    // The wave, stroked with round ends half a bar inside its span.
+    Shape {
+        anchors.fill: parent
+        visible: art.wavy && art.to - art.from > art.bar
+        ShapePath {
+            strokeColor: art.fill
+            strokeWidth: art.bar
+            fillColor: "#00000000"
+            capStyle: ShapePath.RoundCap
+            joinStyle: ShapePath.RoundJoin
+            PathPolyline {
+                path: art.dil_wave(art.from + art.bar * 0.5, art.to - art.bar * 0.5, art.height * 0.5,
+                                   art.indeterminate ? Theme.progressWavelength * 0.5 : Theme.progressWavelength,
+                                   art.phase, !art.indeterminate)
+            }
+        }
+    }
+
+    // The track after it.
+    Rectangle {
+        visible: art.width - art.to - (art.to > 0.5 ? art.gap : 0) > 0.5
+        x: art.to > 0.5 ? art.to + art.gap : 0
+        y: art.top
+        width: art.width - art.to - (art.to > 0.5 ? art.gap : 0)
+        height: art.bar
+        radius: art.bar * 0.5
+        color: art.track
+    }
+
+    // The stop dot, while determinate and short of the end.
+    Rectangle {
+        visible: !art.indeterminate && art.to < art.width - art.bar - art.gap
+        x: art.width - art.bar
+        y: art.top
+        width: art.bar
+        height: art.bar
+        radius: art.bar * 0.5
+        color: art.fill
+    }
+
+    function dil_wave(x0: real, x1: real, y: real, wavelength: real, phase: real, ramp: bool) -> list<point>
+        reads() native {
+        return dil::expressive::wave_line((float)x0, (float)x1, (float)y, (float)Theme::progressAmplitude(),
+                                          (float)wavelength, (float)phase, ramp);
+    }
+}

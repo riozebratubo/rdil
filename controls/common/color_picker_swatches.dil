@@ -1,0 +1,173 @@
+// ColorPickerSwatches -- the grid of swatches a ColorPickerPalette shows, in
+// place (`inline: true`) or in its menu. Only drawn: which colours, which is
+// ticked and where the keyboard is all come from the palette, and a tap says
+// `tapped` with the swatch's index -- `count` for the custom "+" one.
+//
+// `shown` are the colours and `names` what a screen reader calls each; a last
+// "+" swatch follows them while `allowCustom` is on, filled with `customColor`
+// while `hasCustom`. `currentIndex` is ticked (-1: none) and `keyIndex` has the
+// keyboard's ring while `showKey` is on. `perRow` swatches a row (at least 1),
+// `swatchSize` big and `spacing` apart, `shape` "circle" or "square".
+
+ColorPickerSwatches : Item {
+    id: control
+
+    property list<color> shown
+    property list<string> names
+    property bool allowCustom: false
+    property bool hasCustom: false
+    property color customColor: "#00000000"
+    property int currentIndex: -1
+    property int keyIndex: -1
+    property bool showKey: false
+    property int perRow: 1
+    property string shape: "circle"
+    property real swatchSize: 32
+    property real spacing: 8
+    // A swatch under the mouse is veiled, as a button is (review 2026-11-21).
+    property bool hoverEnabled: true
+
+    callback tapped(index: int)
+
+    readonly property int count: control.shown.length
+    readonly property int cells: control.count + (control.allowCustom ? 1 : 0)
+    readonly property int cols: Math.max(1, control.perRow)
+    readonly property int rows: control.cells > 0 ? Math.ceil(control.cells / control.cols) : 0
+    readonly property real step: control.swatchSize + control.spacing
+    readonly property bool mirrored: control.LayoutMirroring.enabled
+    readonly property real cornerRadius: control.shape == "square" ? Math.round(control.swatchSize * 0.2)
+                                         : control.swatchSize * 0.5
+
+    width: content
+    height: content
+    implicitWidth: Math.max(0, Math.min(control.cells, control.cols) * control.step - control.spacing)
+    implicitHeight: Math.max(0, control.rows * control.step - control.spacing)
+    clip: false
+
+    function hex2(v: real) -> string {
+        let n: int = Math.round(Math.min(1, Math.max(0, v)) * 255)
+        return (n < 16 ? "0" : "") + n.toString(16).toUpperCase()
+    }
+
+    // With the alpha first (#AARRGGBB), as ColorInputs writes it and a
+    // DIL colour reads it.
+    function hexOf(c: color) -> string {
+        let s: string = control.hex2(c.r) + control.hex2(c.g) + control.hex2(c.b)
+        return c.a < 1 ? "#" + control.hex2(c.a) + s : "#" + s
+    }
+
+    // A tick that reads on the swatch: dark on a light colour, white on a dark one.
+    function inkOn(c: color) -> color {
+        let y: real = 0.299 * c.r + 0.587 * c.g + 0.114 * c.b
+        return c.a < 0.5 || y > 0.6 ? "#000000" : "#ffffff"
+    }
+
+    for i in 0..control.cells {
+        Item {
+            readonly property bool isCustom: i == control.count
+            readonly property bool filled: !isCustom || control.hasCustom
+            readonly property color fill: isCustom ? control.customColor : control.shown[i]
+            readonly property bool ticked: control.currentIndex == i
+            readonly property bool keyed: control.showKey && control.keyIndex == i
+            readonly property int col: i % control.cols
+            readonly property real r: control.cornerRadius
+
+            x: control.mirrored ? control.width - control.swatchSize - col * control.step : col * control.step
+            y: Math.floor(i / control.cols) * control.step
+            width: control.swatchSize
+            height: control.swatchSize
+            clip: false
+
+            Accessible.role: "RadioButton"
+            Accessible.name: isCustom ? dTr("Custom color") : control.names[i]
+            Accessible.description: filled ? control.hexOf(fill) : ""
+            Accessible.checkable: true
+            Accessible.checked: ticked
+
+            MouseArea {
+                id: hit
+                anchors.fill: parent
+                z: 2
+                hoverEnabled: control.hoverEnabled
+                cursorShape: Dil.PointingHandCursor
+                onClicked: { control.tapped(i) }
+            }
+
+            // One ring, 4 dp out with a gap from the swatch: the picked one's
+            // in onSurface, the keyboard's in the accent (on the picked swatch
+            // the accent's, the check mark saying it is picked). Two rings 4
+            // and 7 dp out overlapped a neighbour's at the 8 dp spacing
+            // (review 2026-11-21).
+            Rectangle {
+                visible: ticked || keyed
+                x: -4
+                y: -4
+                width: control.swatchSize + 8
+                height: control.swatchSize + 8
+                radius: r + 4
+                color: "#00000000"
+                border.width: 2
+                border.color: keyed ? Theme.accent : Theme.onSurface
+            }
+            // Hovered or pressed: a veil over the colour (the state layer's
+            // weights, in the ink the tick would have).
+            Rectangle {
+                anchors.fill: parent
+                z: 1
+                radius: r
+                visible: hit.containsMouse || hit.pressed
+                // The empty custom swatch is see-through: its veil is in the
+                // surface's ink, as its "+" is (black was lost on a dark one).
+                color: Dil.alpha(filled ? control.inkOn(fill) : Theme.onSurface, hit.pressed ? 0.16 : 0.08)
+            }
+
+            // A colour that is not solid shows the squares through it.
+            Checkers {
+                anchors.fill: parent
+                radius: r
+                visible: filled && fill.a < 1
+            }
+            Rectangle {
+                anchors.fill: parent
+                radius: r
+                color: filled ? fill : "#00000000"
+                border.width: 1
+                border.color: filled ? Dil.rgba(0, 0, 0, 0.14) : Theme.outlineVariant
+            }
+
+            // The custom swatch, empty: a "+".
+            Rectangle {
+                visible: !filled
+                anchors.centerIn: parent
+                width: Math.round(control.swatchSize * 0.45)
+                height: 2
+                radius: 1
+                color: Theme.onSurface
+            }
+            Rectangle {
+                visible: !filled
+                anchors.centerIn: parent
+                width: 2
+                height: Math.round(control.swatchSize * 0.45)
+                radius: 1
+                color: Theme.onSurface
+            }
+
+            Shape {
+                anchors.fill: parent
+                visible: ticked
+                ShapePath {
+                    strokeColor: control.inkOn(fill)
+                    strokeWidth: 2.5
+                    fillColor: "#00000000"
+                    capStyle: ShapePath.RoundCap
+                    joinStyle: ShapePath.RoundJoin
+                    startX: control.swatchSize * 0.3
+                    startY: control.swatchSize * 0.52
+                    PathLine { x: control.swatchSize * 0.44; y: control.swatchSize * 0.66 }
+                    PathLine { x: control.swatchSize * 0.72; y: control.swatchSize * 0.36 }
+                }
+            }
+        }
+    }
+}

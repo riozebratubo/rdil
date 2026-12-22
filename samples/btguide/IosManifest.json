@@ -1,0 +1,12 @@
+{
+  "name": "Pulse",
+  "id": "org.dil.btguide",
+  "bundle_id": "org.dil.btguide",
+  "description": "Pulse",
+  "category": "public.app-category.utilities",
+  "copyright": "© Pulse",
+  "devices": "both",
+  "usage": {
+    "bluetooth": "Connects to Bluetooth devices the app works with."
+  }
+}

@@ -1,0 +1,8 @@
+// aim: a sort/filter slot of this kind
+struct Node { label: string; kids: list<Node> }
+Screen : VerticalLayout {
+    id: root
+    property tree<Node> t
+    SortFilterModel { id: sf; model: root.t; filter: model.label != "" }
+    TreeView { height: 50; model: sf; delegate: Text { text: model.label } }
+}

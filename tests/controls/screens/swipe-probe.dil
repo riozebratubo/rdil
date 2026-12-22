@@ -1,0 +1,13 @@
+SwipeProbe : Item {
+    id: root
+    width: 400
+    height: 160
+
+    SwipeView {
+        id: view
+        anchors.fill: parent
+        Rectangle { color: "#ff0000" }
+        Rectangle { color: "#00ff00" }
+        Rectangle { color: "#0000ff" }
+    }
+}

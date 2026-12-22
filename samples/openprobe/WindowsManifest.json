@@ -1,0 +1,12 @@
+{
+  "name": "OpenProbe",
+  "id": "openprobe",
+  "publisher": "",
+  "description": "OpenProbe",
+  "single_instance": true,
+  "min_size": [320, 400],
+  "default_size": [640, 400],
+  "file_associations": [
+    { "extension": ".dilnote", "name": "DIL note", "mime": "application/x-dilnote" }
+  ]
+}

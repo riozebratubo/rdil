@@ -1,0 +1,77 @@
+// Controls review 32 (2026-11-22) fixes, driven by controls_1122f_dtest.cpp:
+// PianoKeyboard's dead zone beside an undrawn black key (#1), its black keys
+// on whole dp (#2), and the indexed check-group registry (#3): a big group
+// built and checked all at once, and autoExclusive siblings.
+
+Controls1122fProbe : Item {
+    id: root
+    width: 1200
+    height: 900
+
+    // ---- 1. From C9 (120): G9 (127) is the last note, G#9 is not drawn ----------
+    // 14 white keys of 20 dp.
+    PianoKeyboard { id: high; x: 0; y: 0; width: 280; height: 100; octaves: 2; baseOctave: 9 }
+    function highNoteAt(x: real, y: real) -> int { return high.noteAt(x, y) }
+
+    // ---- 2. A width that does not divide: white keys of 23.79 dp ----------------
+    PianoKeyboard { id: odd; x: 0; y: 120; width: 333; height: 100; octaves: 2; baseOctave: 4 }
+    function oddNoteAt(x: real, y: real) -> int { return odd.noteAt(x, y) }
+    function oddWhiteX(i: int) -> real { return odd.whiteX(i) }
+    readonly property real oddHalf: odd.blackHalf
+
+    // ---- 3. A group of 3000 that is not exclusive -----------------------------
+    property int bigCount: 3000
+    ButtonGroup {
+        id: big
+        exclusive: false
+        onCheckStateChanged: { root.bigStateChanges = root.bigStateChanges + 1 }
+    }
+    property int bigStateChanges: 0
+    readonly property int bigState: big.checkState
+    Flow {
+        x: 0
+        y: 240
+        width: 1200
+        Repeater {
+            model: root.bigCount
+            delegate: CheckBox { text: "{index}"; ButtonGroup.group: big }
+        }
+    }
+    function bigCheckAll() { big.checkAll() }
+    function bigUncheckAll() { big.uncheckAll() }
+    function resetBigChanges() { root.bigStateChanges = 0 }
+
+    // An exclusive group: the last checked wins; the button it shows follows.
+    ButtonGroup { id: ex }
+    Row {
+        x: 0
+        y: 800
+        RadioButton { id: ex1; text: "a"; ButtonGroup.group: ex; checked: true }
+        RadioButton { id: ex2; text: "b"; ButtonGroup.group: ex }
+        RadioButton { id: ex3; text: "c"; ButtonGroup.group: ex }
+    }
+    readonly property bool ex1On: ex1.checked
+    readonly property bool ex2On: ex2.checked
+    readonly property bool ex3On: ex3.checked
+    readonly property bool exShows3: ex.checkedButton == ex3
+    function exPick3() { ex3.checked = true }
+
+    // ---- 3b. autoExclusive siblings with no group, two sets side by side --------
+    Row {
+        x: 400
+        y: 800
+        RadioButton { id: a1; text: "a"; checked: true }
+        RadioButton { id: a2; text: "b" }
+    }
+    Row {
+        x: 700
+        y: 800
+        RadioButton { id: b1; text: "a"; checked: true }
+        RadioButton { id: b2; text: "b" }
+    }
+    readonly property bool a1On: a1.checked
+    readonly property bool a2On: a2.checked
+    readonly property bool b1On: b1.checked
+    readonly property bool b2On: b2.checked
+    function pickA2() { a2.checked = true }
+}

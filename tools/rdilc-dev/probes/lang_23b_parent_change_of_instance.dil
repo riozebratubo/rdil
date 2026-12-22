@@ -1,0 +1,11 @@
+// aim: a state's parent of an instance or a copy
+Chip : Rectangle { width: 10; height: 10 }
+Screen : Item {
+    id: root
+    width: 200
+    height: 200
+    Rectangle { id: a; width: 40; height: 40 }
+    Chip { id: c }
+    states: [ State { name: "in"; ParentChange { target: c; parent: a } } ]
+    Text { y: 60; text: "x"; onClicked: { root.state = "in" } }
+}

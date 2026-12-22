@@ -1,0 +1,24 @@
+// expect: ok
+// style: both
+// A Dialog: a Popup with a title and the two buttons under what it holds.
+Screen : VerticalLayout {
+    id: root
+    property int removed: 0
+    property int kept: 0
+
+    Button { text: "Delete"; onClicked: { ask.open() } }
+
+    Dialog {
+        id: ask
+        title: "Delete this?"
+        acceptText: "Delete"
+        rejectText: "Cancel"
+        modal: true
+        onAccepted: { root.removed += 1 }
+        onRejected: { root.kept += 1 }
+
+        Label { text: "It cannot be brought back." }
+    }
+
+    Text { text: "{root.removed} {root.kept} {ask.opened}" }
+}

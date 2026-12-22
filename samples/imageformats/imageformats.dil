@@ -1,0 +1,115 @@
+// ImageFormats -- every picture format DIL reads, side by side.
+//
+// PNG, JPEG and GIF come with every app; WebP, AVIF and HEIC are opt-in, and
+// this app asks for all three (CMakeLists.txt: IMAGE_WEBP IMAGE_AVIF
+// IMAGE_HEIC). The same spinner plays as a GIF, an animated WebP and an AVIF
+// sequence, each read a frame at a time. The pictures are made by
+// tests/media-image-formats/make-sample-images.py.
+
+ImageFormats : Item {
+    id: app
+
+    property bool playing: true
+
+    ApplicationWindow {
+        anchors.fill: parent
+
+        header: ToolBar {
+            Label {
+                stretch: 1
+                text: dTr("Image formats")
+            }
+            Button {
+                flat: true
+                text: app.playing ? dTr("Pause") : dTr("Play")
+                onClicked: { app.playing = !app.playing }
+            }
+        }
+
+        ScrollView {
+            width: fill
+            height: fill
+
+            VerticalLayout {
+                width: fill
+                padding: 12
+                spacing: 12
+
+                Label { text: dTr("Stills"); fontSize: Theme.titleFontSize }
+
+                Flow {
+                    width: fill
+                    spacing: 12
+
+                    VerticalLayout {
+                        width: 190
+                        spacing: 4
+                        Image { id: png; source: "images/sunset.png"; width: 180; height: 110; fillMode: Image.PreserveAspectFit }
+                        Text { color: Theme.onSurface; text: "PNG {png.status == Image.Ready ? \"ready\" : \"error\"}" }
+                    }
+                    VerticalLayout {
+                        width: 190
+                        spacing: 4
+                        Image { id: webp; source: "images/sunset.webp"; width: 180; height: 110; fillMode: Image.PreserveAspectFit }
+                        Text { color: Theme.onSurface; text: "WebP {webp.status == Image.Ready ? \"ready\" : \"error\"}" }
+                    }
+                    VerticalLayout {
+                        width: 190
+                        spacing: 4
+                        Image { id: avif; source: "images/sunset.avif"; width: 180; height: 110; fillMode: Image.PreserveAspectFit }
+                        Text { color: Theme.onSurface; text: "AVIF {avif.status == Image.Ready ? \"ready\" : \"error\"}" }
+                    }
+                    VerticalLayout {
+                        width: 190
+                        spacing: 4
+                        Image { id: heic; source: "images/sunset.heic"; width: 180; height: 110; fillMode: Image.PreserveAspectFit; asynchronous: true }
+                        Text { color: Theme.onSurface; text: "HEIC {heic.status == Image.Ready ? \"ready\" : heic.status == Image.Loading ? \"loading\" : \"error\"}" }
+                    }
+                }
+
+                Label { text: dTr("Alpha"); fontSize: Theme.titleFontSize }
+
+                Flow {
+                    width: fill
+                    spacing: 12
+
+                    Rectangle {
+                        width: 200
+                        height: 100
+                        radius: Theme.radius
+                        color: "#203040"
+                        Image { source: "images/badge.webp"; x: 12; y: 10; width: 80; height: 80 }
+                        Image { source: "images/badge.avif"; x: 108; y: 10; width: 80; height: 80 }
+                    }
+                    Text { color: Theme.onSurface; text: dTr("WebP (lossless) and AVIF, over a dark panel") }
+                }
+
+                Label { text: dTr("Animations"); fontSize: Theme.titleFontSize }
+
+                Flow {
+                    width: fill
+                    spacing: 12
+
+                    VerticalLayout {
+                        width: 190
+                        spacing: 4
+                        AnimatedImage { id: gif; source: "images/spinner.gif"; width: 96; height: 96; fillMode: Image.PreserveAspectFit; playing: app.playing }
+                        Text { color: Theme.onSurface; text: "GIF {gif.currentFrame + 1}/{gif.frameCount}" }
+                    }
+                    VerticalLayout {
+                        width: 190
+                        spacing: 4
+                        AnimatedImage { id: awebp; source: "images/spinner.webp"; width: 96; height: 96; fillMode: Image.PreserveAspectFit; playing: app.playing }
+                        Text { color: Theme.onSurface; text: "WebP {awebp.currentFrame + 1}/{awebp.frameCount}" }
+                    }
+                    VerticalLayout {
+                        width: 190
+                        spacing: 4
+                        AnimatedImage { id: aavif; source: "images/spinner.avif"; width: 96; height: 96; fillMode: Image.PreserveAspectFit; playing: app.playing }
+                        Text { color: Theme.onSurface; text: "AVIF {aavif.currentFrame + 1}/{aavif.frameCount}" }
+                    }
+                }
+            }
+        }
+    }
+}

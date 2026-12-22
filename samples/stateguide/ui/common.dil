@@ -1,0 +1,19 @@
+// A page's title bar with a back button: a component based on ToolBar, so
+// whatever an instance writes inside it goes after the title (ToolBar's
+// default property is its row's children).
+
+PageBar : ToolBar {
+    id: bar
+    property string title: ""
+
+    ToolButton {
+        text: dTr("Back")
+        onClicked: { Nav.back() }
+    }
+    Label {
+        stretch: 1
+        text: bar.title
+        fontSize: Theme.titleFontSize
+        elide: Text.ElideRight
+    }
+}

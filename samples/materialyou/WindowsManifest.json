@@ -1,0 +1,14 @@
+{
+  "name": "Material You",
+  "id": "materialyou",
+  "publisher": "",
+  "description": "Material You",
+  "min_size": [
+    320,
+    400
+  ],
+  "default_size": [
+    480,
+    860
+  ]
+}

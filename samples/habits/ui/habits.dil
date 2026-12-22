@@ -1,0 +1,230 @@
+// Habits: the shell. The home page is the stack's first page; the
+// habit page and the settings are routes (routes.nav) opened over it.
+
+import "globals.dil"
+import "habit_row.dil"
+import "habit_page.dil"
+import "settings_page.dil"
+
+HabitsApp : Item {
+    id: app
+
+    persist property bool hideDone: false
+
+    // The last quote that came, kept so a phone offline still shows one.
+    persist property string quote: ""
+    persist property string quoteAuthor: ""
+
+    property model<HabitInfo> rows bind "(crate::app::bridge::rows(cx))"
+
+    // The theme follows the settings page's choice, and the system's dark mode
+    // while it says so: Screen.darkMode is reactive, so this recomputes when the
+    // phone switches.
+    readonly property bool dark: settingsPage.themeMode == 0 ? Screen.darkMode
+                               : settingsPage.themeMode == 2
+    onDarkChanged: { Theme.dark = app.dark }
+
+    function shown(h: HabitInfo) -> bool {
+        return !app.hideDone || !h.doneToday
+    }
+
+    SortFilterModel {
+        id: visibleHabits
+        model: app.rows
+        filter: shown
+    }
+
+    function add(name: string) {
+        if Tracker.add(name) != 0 {
+            Toast.show(dTr("Added"))
+        }
+    }
+
+    Component.onCompleted: {
+        Theme.dark = app.dark
+        Tracker.start()
+        quoteReq.send()
+    }
+    onActivated: { Tracker.activated() }
+
+    // GET the quote. The request's url, headers, timeouts and the walk into
+    // `result` were compiled from src/quotes.req; this only says when to send
+    // it and what to do with the answer. Its handlers run on the frame thread.
+    Request {
+        id: quoteReq
+        request: "quote"
+        onFinished: {
+            if result.quote != "" {
+                app.quote = result.quote
+                app.quoteAuthor = result.author
+            }
+        }
+        onFailed: { console.log("quote: {failure} {status} {message}") }
+    }
+
+    // What Rust says, heard where the screen can show it.
+    Connections {
+        target: Tracker
+        function onExported(path: string) {
+            if path == "" {
+                Toast.show(dTr("Could not write the export"), Toast.Long)
+            } else {
+                Toast.show(dTr("Saved to %1").arg(path), Toast.Long)
+            }
+        }
+    }
+
+    ApplicationWindow {
+        anchors.fill: parent
+
+        StackView {
+            id: stack
+            anchors.fill: parent
+            initialItem: home
+
+            Page {
+                id: home
+
+                header: ToolBar {
+                    Label {
+                        stretch: 1
+                        leftPadding: 16
+                        text: dTr("Habits")
+                        fontSize: Theme.titleFontSize
+                    }
+                    ToolButton {
+                        text: app.hideDone ? dTr("Show all") : dTr("Hide done")
+                        onClicked: { app.hideDone = !app.hideDone }
+                    }
+                    ToolButton {
+                        id: moreButton
+                        text: dTr("More")
+                        onClicked: { more.open() }
+
+                        Menu {
+                            id: more
+                            MenuItem {
+                                text: dTr("Share progress")
+                                onTriggered: {
+                                    if !Tracker.shareProgress() {
+                                        Toast.show(dTr("Nothing to share with here"))
+                                    }
+                                }
+                            }
+                            MenuItem {
+                                text: Tracker.exporting ? dTr("Exporting...") : dTr("Export as CSV")
+                                enabled: !Tracker.exporting
+                                onTriggered: { Tracker.exportCsv() }
+                            }
+                            MenuSeparator {}
+                            MenuItem {
+                                text: dTr("Settings")
+                                onTriggered: { Nav.settings() }
+                            }
+                        }
+                    }
+                }
+
+                footer: ToolBar {
+                    Label {
+                        stretch: 1
+                        leftPadding: 16
+                        text: dTr("%1 of %2 done today").arg(Tracker.doneToday).arg(Tracker.total)
+                    }
+                    Button {
+                        text: dTr("New habit")
+                        highlighted: true
+                        onClicked: { nameField.text = ""; editor.open() }
+                    }
+                    Item { width: 8 }
+                }
+
+                Item {
+                    anchors.fill: parent
+
+                    ListView {
+                        id: list
+                        anchors.fill: parent
+                        model: visibleHabits
+
+                        // An `if` block: the card exists while there is a quote,
+                        // and the header, sized to its content, is empty without it.
+                        header: VerticalLayout {
+                            width: list.width
+                            height: content
+
+                            if app.quote != "" {
+                                Pane {
+                                    width: fill
+
+                                    VerticalLayout {
+                                        width: fill
+                                        height: content
+                                        spacing: 4
+                                        Label {
+                                            width: fill
+                                            text: "“{app.quote}”"
+                                            wrapMode: Text.Wrap
+                                            font.italic: true
+                                        }
+                                        Label {
+                                            width: fill
+                                            horizontalAlignment: Text.AlignRight
+                                            text: app.quoteAuthor
+                                            color: Theme.onSurfaceVariant
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        delegate: HabitRow {
+                            width: ListView.view.width
+                            onCheck: { Tracker.toggleToday(model.id) }
+                            onOpen: { Nav.habit(model.id) }
+                            onRemove: { Tracker.remove(model.id) }
+                        }
+                    }
+
+                    Label {
+                        anchors.centerIn: parent
+                        width: parent.width - 32
+                        horizontalAlignment: Text.AlignHCenter
+                        wrapMode: Text.Wrap
+                        visible: visibleHabits.count == 0 || Tracker.problem != ""
+                        color: Tracker.problem != "" ? Theme.error : Theme.onSurfaceVariant
+                        text: Tracker.problem != "" ? dTr("Could not open the habits: %1").arg(Tracker.problem)
+                            : Tracker.total == 0    ? dTr("No habits yet")
+                                                    : dTr("All done for today")
+                    }
+                }
+            }
+
+            // Held: written here, so it is built with the app and its settings
+            // are read back at start, before anyone opens it.
+            SettingsPage { id: settingsPage }
+
+            // HabitPage is written nowhere: the route makes one when it opens.
+        }
+
+        Navigator {
+            routes: Nav
+            stack: stack
+        }
+    }
+
+    Dialog {
+        id: editor
+        modal: true
+        title: dTr("New habit")
+        acceptText: dTr("Add")
+        rejectText: dTr("Cancel")
+        onAccepted: { app.add(nameField.text) }
+
+        TextField {
+            id: nameField
+            width: fill
+            placeholderText: dTr("What do you want to do every day?")
+            onAccepted: { editor.accept() }
+        }
+    }
+}

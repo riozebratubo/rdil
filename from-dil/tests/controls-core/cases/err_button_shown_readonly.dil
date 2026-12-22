@@ -1,0 +1,5 @@
+// expect: 'shownBackground' is readonly: Button decides it
+Screen : VerticalLayout {
+    id: root
+    Button { text: "x"; shownBackground: "#000000" }
+}

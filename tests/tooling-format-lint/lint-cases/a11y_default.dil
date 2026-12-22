@@ -1,0 +1,17 @@
+// lint-flags: no-accessibility (dilc review 2026-10-18): the default build,
+// where the loader strips Accessible.* before the linter runs. A written name
+// still counts -- the author must not be told to add what they wrote -- and a
+// nameless tap target is still found.
+
+A11yDefault : Item {
+    id: root
+    property int taps: 0
+    Rectangle {
+        Accessible.role: Accessible.Button
+        Accessible.name: "Go"
+        MouseArea { onClicked: { root.taps = root.taps + 1 } }
+    }
+    Rectangle {
+        MouseArea { onClicked: { root.taps = root.taps + 1 } } // expect a11y-no-name
+    }
+}

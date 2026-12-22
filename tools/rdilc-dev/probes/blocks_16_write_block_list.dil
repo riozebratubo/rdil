@@ -1,0 +1,12 @@
+// aim: a write into a list or a struct of a global, an instance or a block
+Screen : VerticalLayout {
+    id: root
+    for i in 0..2 {
+        Text {
+            id: cell
+            property list<int> hits: [1]
+            text: "{hits.length}"
+            onClicked: { cell.hits.append(i) }
+        }
+    }
+}

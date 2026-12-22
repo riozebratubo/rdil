@@ -1,0 +1,28 @@
+// expect: ok
+Case : Item {
+    Rectangle {
+        width: 40; height: 40
+        ShaderEffect {
+            u0: 0.5
+            fragment {
+void main()
+{
+    vec4 v = vec4(0.0);
+    v.x = 1.0;
+    v.yz = vec2(0.25, 0.5);
+    v.wx = vec2(u0, 1.0 - u0);
+    v.rg += vec2(0.1);
+    v.z++;
+    --v.w;
+    v.xy.y = 0.75;
+    vec3 w = v.zyx;
+    w.b *= 2.0;
+    float t = v.xyzw.wzyx.x;
+    int i = 2;
+    float pick = v[i];
+    fColor = vec4(w, t + pick);
+}
+            }
+        }
+    }
+}

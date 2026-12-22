@@ -1,0 +1,53 @@
+// The shape of the app's screen: a header, a StackLayout of pages that takes
+// what is left, and a line under it. One page is taller than the screen, which
+// is what the app's pages are, and another is a ScrollView, which is what the
+// controls gallery is.
+StackProbe : VerticalLayout {
+    id: root
+    spacing: 10
+
+    property int page: 1
+
+    Rectangle {
+        id: header
+        width: fill
+        height: 300
+        color: "#222222"
+    }
+
+    StackLayout {
+        id: pages
+        currentIndex: root.page
+        stretch: 1
+        Layout.fillHeight: true
+        clip: true
+
+        // A page taller than the screen, as several of the app's are.
+        Rectangle {
+            id: tall
+            width: fill
+            height: 4000
+            color: "#333333"
+        }
+
+        // The controls gallery's shape: a ScrollView of a long column.
+        ScrollView {
+            id: view
+            VerticalLayout {
+                width: fill
+                Rectangle {
+                    id: body
+                    width: fill
+                    height: 6000
+                    color: "#444444"
+                }
+            }
+        }
+    }
+
+    Text {
+        id: tail
+        text: "the line under the pages"
+        color: "#ffffff"
+    }
+}

@@ -1,0 +1,69 @@
+// layer.* and clipRadius, a Rectangle's shadow drawn with no layer, MultiEffect both ways,
+// and RectangularShadow.
+Screen : VerticalLayout {
+    id: root
+    property real r: 4
+    property bool on: true
+    spacing: 8
+
+    Rectangle {
+        width: 100
+        height: 30
+        color: "#30d0a0"
+        layer.enabled: root.on
+        layer.effect: Layer.Shadow
+        layer.radius: root.r
+        layer.offsetY: 3
+        layer.color: "#80000000"
+        onClicked: { root.r = root.r + 2; root.on = !root.on }
+    }
+
+    Rectangle {
+        width: 100
+        height: 30
+        color: "#7a5af0"
+        clipRadius: root.r + 4
+        opacity: 0.8
+        Rectangle { width: 40; height: 30; color: "#ff8800" }
+    }
+
+    Rectangle {
+        width: 100
+        height: 30
+        color: "#d03060"
+        layer.enabled: true
+        layer.effect: MultiEffect {
+            brightness: 0.2
+            saturation: -0.5
+            shadowEnabled: true
+            shadowColor: "#101010"
+            shadowVerticalOffset: root.r
+        }
+    }
+
+    Rectangle {
+        id: hidden
+        width: 100
+        height: 30
+        color: "#2040ff"
+        visible: false
+    }
+    MultiEffect {
+        width: 100
+        height: 30
+        source: hidden
+        blurEnabled: root.on
+        blur: 0.5
+    }
+
+    RectangularShadow {
+        width: 100
+        height: 20
+        radius: 6
+        blur: root.r
+        offset.y: 2
+        color: "#000000"
+    }
+
+    Text { text: "{root.r} {root.on}" }
+}

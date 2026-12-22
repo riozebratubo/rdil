@@ -1,0 +1,36 @@
+<html><head>
+<style>p{margin:0}</style>
+<style>@media screen { .s1 {margin-left:11px} }</style>
+<style>@media all { .s2 {margin-left:12px} }</style>
+<style>@media screen { .s3 {margin-left:13px} .s4 {margin-left:14px} .s5 {margin-left:15px} }</style>
+<style>@media print { .m1 {margin-left:16px} } .m2 {margin-left:17px} .m3 {margin-left:18px}</style>
+<style>.a {margin-left:19px !important} .a.b {margin-left:20px}</style>
+<style>.c {margin-left:21px !important}</style>
+<style>.d {margin-left:22px ! important} .d {margin-left:23px}</style>
+<style>.e {color:red !important} .e {color:blue}</style>
+<style>[data-h] {margin-left:24px}</style>
+<style>[data-i=""] {margin-left:25px}</style>
+<style><!-- .f {margin-left:26px} .g {margin-left:27px} --></style>
+<style>
+.u1{margin-left:30px}.u2{margin-left:30pt}.u3{margin-left:1in}.u4{margin-left:3cm}.u5{margin-left:30mm}.u6{margin-left:3pc}.u7{margin-left:3rem}.u8{margin-left:3em}.u9{margin-left:3ex}.u10{margin-left:30%}.u11{margin-left:30}
+.v1{margin-left:2em;font-size:24px}.v2{font-size:24px;margin-left:2em}
+.z1{font-size:2em}.z2{font-size:200%}.z3{font-size:1.5em}.z4{font-size:smaller}.z5{font-size:larger}.z6{font-size:24px}.z7{font-size:18pt}.z8{font-size:x-large}
+.sh1{margin:1px 2px 3px 31px}.sh2{margin:1px 32px}.sh3{margin:33px}.sh4{margin:1px 34px 3px}
+.f1{font:bold 20px serif}.f2{font:italic 24px/2 serif}
+.q1{margin-left:35px}.q1{margin-left:2foo}.q2{MARGIN-left:36Px}
+.ti{text-indent:2em}.lh{line-height:200%}.lh2{line-height:2}
+</style></head><body>
+<p class="s1">screen alone</p><p class="s2">all alone</p><p class="s3">screen first</p><p class="s4">screen second</p><p class="s5">screen third</p>
+<p class="m1">print</p><p class="m2">after print one</p><p class="m3">after print two</p>
+<p class="a b">important vs two classes</p><p class="c" style="margin-left:50px">important vs inline</p><p class="d">spaced important</p><p class="e">important colour</p>
+<p data-h="1">attr with value</p><p data-h="">attr empty</p><p data-i="">attr equals empty</p>
+<p class="f">cdo first</p><p class="g">cdo second</p>
+<p class="u1">px</p><p class="u2">pt</p><p class="u3">in</p><p class="u4">cm</p><p class="u5">mm</p><p class="u6">pc</p><p class="u7">rem</p><p class="u8">em</p><p class="u9">ex</p><p class="u10">percent</p><p class="u11">bare</p>
+<p class="v1">em margin, size after</p><p class="v2">em margin, size before</p>
+<p class="z1">size two em</p><p class="z2">size two hundred percent</p><p class="z3">size one and a half em</p><p class="z4">size smaller</p><p class="z5">size larger</p><p class="z6">size 24 px</p><p class="z7">size 18 pt</p><p class="z8">size x-large</p>
+<p><span class="z1">span two em</span></p><p><span class="z2">span percent</span></p><p><span class="z6">span 24 px</span></p>
+<p class="sh1">four</p><p class="sh2">two</p><p class="sh3">one</p><p class="sh4">three</p>
+<p class="f1">font shorthand</p><p class="f2">font shorthand with line height</p>
+<p class="q1">bad unit after good</p><p class="q2">upper unit</p>
+<p class="ti">indent two em</p><p class="lh">line height percent</p><p class="lh2">line height number</p>
+</body></html>

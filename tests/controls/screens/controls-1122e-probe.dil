@@ -1,0 +1,93 @@
+// Controls review 31 (2026-11-22) fixes, driven by controls_1122e_dtest.cpp:
+// ToolBar's padding in its height (#1), SplitView's last pane filling and
+// limits kept (#2), the Alt tap's window (#3), the swatches' hover and hex
+// (#4, #5) and LoadingIndicator's outline holding between morphs (#6).
+
+Controls1122eProbe : Item {
+    id: root
+    width: 1200
+    height: 900
+
+    property real svW: 500
+    property real sv2W: 600
+
+    // What the checks read.
+    readonly property real tbH: tb.height
+    readonly property real tbBtnY: tbBtn.y
+    readonly property real tbBtnH: tbBtn.height
+    readonly property real paW: pa.width
+    readonly property real pbW: pb.width
+    readonly property real qaW: qa.width
+    readonly property real qbW: qb.width
+    readonly property real qcW: qc.width
+    readonly property bool fileFocus: fileItem.visualFocus
+    readonly property int  liShape: li.dil_shape
+    readonly property real liMorph: li.dil_morph
+
+    function setSvW(w: real) { root.svW = w }
+    function setSv2W(w: real) { root.sv2W = w }
+    function swHex(c: color) -> string { return sw.hexOf(c) }
+
+    // ---- 1. a padded ToolBar -------------------------------------------------
+    ToolBar {
+        id: tb
+        x: 0
+        y: 0
+        width: 400
+        padding: 12
+        Button { id: tbBtn; text: "Go" }
+    }
+
+    // ---- 2. a SplitView with no fill pane, and one whose fill pane stops ----
+    SplitView {
+        id: sv
+        x: 0
+        y: 120
+        width: root.svW
+        height: 100
+        Pane { id: pa; SplitView.preferredWidth: 200; SplitView.maximumWidth: 250 }
+        Pane { id: pb; SplitView.preferredWidth: 300 }
+    }
+
+    SplitView {
+        id: sv2
+        x: 0
+        y: 240
+        width: root.sv2W
+        height: 100
+        Pane { id: qa; SplitView.preferredWidth: 100; SplitView.maximumWidth: 300 }
+        Pane { id: qb; SplitView.fillWidth: true; SplitView.maximumWidth: 400 }
+        Pane { id: qc; SplitView.preferredWidth: 100 }
+    }
+
+    // ---- 3. a menu bar ---------------------------------------------------------
+    MenuBar {
+        id: bar
+        x: 0
+        y: 360
+        width: 400
+        MenuBarItem {
+            id: fileItem
+            text: "File"
+            Menu { id: fileMenu; MenuItem { text: "Open" } }
+        }
+    }
+
+    // ---- 4, 5. swatches --------------------------------------------------------
+    ColorPickerSwatches {
+        id: sw
+        x: 0
+        y: 440
+        shown: ["#80ff0000", "#00ff00"]
+        names: ["Red", "Green"]
+        allowCustom: true
+        perRow: 3
+    }
+
+    // ---- 6. a loading indicator -------------------------------------------------
+    LoadingIndicator {
+        id: li
+        x: 0
+        y: 520
+    }
+}

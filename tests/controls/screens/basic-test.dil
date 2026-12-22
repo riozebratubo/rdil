@@ -1,0 +1,66 @@
+// v10 stage 2: the basic controls, driven by basic-test.cpp.
+//
+// Children, in order: 0 CheckBox, 1 tristate-ish CheckBox (disabled),
+// 2 RadioButton A, 3 RadioButton B (siblings: exclusive by themselves),
+// 4 Switch, 5 Slider, 6 Slider (stepped), 7 RangeSlider, 8 Dial, 9 SpinBox,
+// 10 ProgressBar, 11 BusyIndicator, 12 ToolButton, 13 RoundButton,
+// 14 DelayButton, 15 Label, 16 Pane, 17 Frame, 18 GroupBox, 19 the group's
+// row (two CheckBoxes in a ButtonGroup), 20 a Text reporting the group.
+BasicTest : VerticalLayout {
+    id: root
+    spacing: 6
+    padding: 10
+
+    property int checks: 0
+    property int radios: 0
+    property int switches: 0
+    property int moves: 0
+    property int spins: 0
+    property int delays: 0
+    property int toolClicks: 0
+    property int roundClicks: 0
+
+    CheckBox { id: box; text: "Wrap"; onToggled: { root.checks += 1 } }
+    CheckBox { id: deadBox; text: "Off"; enabled: false }
+
+    RadioButton { id: radioA; text: "A"; checked: true; onToggled: { root.radios += 1 } }
+    RadioButton { id: radioB; text: "B"; onToggled: { root.radios += 1 } }
+
+    Switch { id: flip; text: "Wi-Fi"; onToggled: { root.switches += 1 } }
+
+    Slider { id: slide; from: 0; to: 100; value: 50; width: 220; onMoved: { root.moves += 1 } }
+    Slider { id: stepped; from: 0; to: 10; stepSize: 2; snapAlways: true; value: 4; width: 220 }
+    RangeSlider { id: range; from: 0; to: 100; first.value: 20; second.value: 80; width: 220 }
+    Dial { id: dial; from: 0; to: 100; value: 0 }
+    SpinBox { id: spin; from: 0; to: 10; value: 3; onValueModified: { root.spins += 1 } }
+    ProgressBar { id: bar; from: 0; to: 1; value: 0.25; width: 200 }
+    BusyIndicator { id: busy; running: true }
+
+    ToolButton { id: tool; text: "Tool"; onClicked: { root.toolClicks += 1 } }
+    RoundButton { id: round; alignment: "start"; text: "+"; onClicked: { root.roundClicks += 1 } }
+    DelayButton { id: delay; text: "Hold"; delay: 200; onActivated: { root.delays += 1 } }
+
+    Label { id: caption; text: "Volume" }
+
+    Pane {
+        id: pane
+        Label { text: "in a pane" }
+    }
+    Frame {
+        id: frame
+        Label { text: "in a frame" }
+    }
+    GroupBox {
+        id: groupBox
+        title: "Network"
+        Label { text: "in a group box" }
+    }
+
+    ButtonGroup { id: sizes }
+    Row {
+        spacing: 8
+        CheckBox { id: small; text: "S"; ButtonGroup.group: sizes }
+        CheckBox { id: large; text: "L"; group: sizes }
+    }
+    Text { id: report; text: "{sizes.checkState}"; color: "#ffffff" }
+}

@@ -1,0 +1,16 @@
+[package]
+name = "rdil-qr"
+description = "rdil's QR codes (DIL's dil_qr): text to a matrix of modules, and that matrix as RGBA"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+
+[lints]
+workspace = true

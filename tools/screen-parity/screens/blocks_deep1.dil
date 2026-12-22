@@ -1,0 +1,69 @@
+// Per-copy paths several levels down: a component holding blocks of components, itself held
+// by the copies of a nested block; signals, watches and polls from the innermost copy.
+Dot : Rectangle {
+    id: dot
+    property int n: 0
+    property int hits: 0
+    signal hit(v: int)
+    width: 10 + hits * 4
+    height: 10
+    color: "#30d0a0"
+    onClicked: {
+        dot.hits += 1
+        hit(dot.n)
+    }
+}
+
+Strip : Rectangle {
+    id: strip
+    property int count: 1
+    property int heard: 0
+    width: 150
+    height: 12
+    color: "#202830"
+    HorizontalLayout {
+        spacing: 2
+        for k in strip.count {
+            Dot {
+                n: k + 1
+                onHit: (v) => { strip.heard += v }
+            }
+        }
+    }
+    Text { x: 110; text: "{strip.heard}" }
+}
+
+Screen : VerticalLayout {
+    id: root
+    property int groups: 2
+    property int per: 2
+    property int changes: 0
+    spacing: 3
+
+    for g in root.groups {
+        VerticalLayout {
+            spacing: 1
+            for r in 2 {
+                Strip { count: root.per }
+            }
+            for s in root.per {
+                Rectangle {
+                    width: 20 + s * 6
+                    height: 6
+                    color: root.per > 2 ? "#703050" : "#7a5af0"
+                    onColorChanged: { root.changes += 1 }
+                }
+            }
+        }
+    }
+    Rectangle {
+        width: 30
+        height: 10
+        color: "#d0a030"
+        onClicked: {
+            root.per = root.per % 4 + 1
+            root.groups = 3 - root.groups % 3
+        }
+    }
+    Text { text: "{root.changes}" }
+}

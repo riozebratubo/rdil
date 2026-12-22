@@ -1,0 +1,37 @@
+// blocks_object1.dil for dilc: the class is native_counter.h's.
+native object Tally class "app::Counter" header "tools/screen-parity/native_counter.h" {
+    property int count read count write set_count
+    signal bumped(int now)
+    function bump(by: int)
+}
+
+Screen : VerticalLayout {
+    id: root
+    property int heard: 0
+    property int rows: 2
+    spacing: 4
+
+    for i in 0..root.rows {
+        VerticalLayout {
+            Tally {
+                id: tally
+                count: i * 100
+                onBumped: (now) => { root.heard = now }
+            }
+            Rectangle {
+                width: 60
+                height: 14
+                color: "#7a5af0"
+                onClicked: { tally.bump(3) }
+            }
+            Text { text: "{tally.count}" }
+        }
+    }
+    Rectangle {
+        width: 60
+        height: 14
+        color: "#30d0a0"
+        onClicked: { root.rows = root.rows % 3 + 1 }
+    }
+    Text { text: "{root.heard}" }
+}

@@ -1,0 +1,42 @@
+// bills.qry -- every statement Splitter runs. dilc builds the schema in its own
+// SQLite and prepares each query against it, so a wrong column is a build
+// error; docs/TESTING.md tests the rest (the requires, the numbers) on
+// ":memory:".
+
+Database {
+    id: bills
+
+    Migration {
+        version: 1
+        sql: "CREATE TABLE bill(
+                  id     INTEGER PRIMARY KEY,
+                  cents  INTEGER NOT NULL,
+                  people INTEGER NOT NULL,
+                  tip    INTEGER NOT NULL
+              )"
+    }
+}
+
+Bills {
+    database: bills
+    table:    "bill"
+
+    AddBill {
+        kind: insert
+        property int cents
+        property int people
+        property int tip: 0
+        require cents > 0   "a bill needs an amount"
+        require people >= 1 "a bill needs someone to pay it"
+    }
+
+    CountBills {
+        query: "SELECT count(*) FROM {{table}}"
+        returns: scalar int
+    }
+
+    TotalCents {
+        query: "SELECT coalesce(sum(cents), 0) FROM {{table}}"
+        returns: scalar int
+    }
+}

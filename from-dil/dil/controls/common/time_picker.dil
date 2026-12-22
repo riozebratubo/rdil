@@ -1,0 +1,475 @@
+// TimePicker -- Material's time picker: the hour, then the minute, picked by
+// pointing on a clock face, with the two numbers above it as the buttons
+// that switch between the two, AM/PM beside them in 12-hour mode, and a
+// keyboard mode (two spin boxes) for typing.
+//
+//     TimePicker { id: picker; hour: 7; minute: 30; onEdited: { save(picker.hour, picker.minute) } }
+//     Button { text: "Type it"; onClicked: { picker.inputMode = "keyboard" } }
+//
+// `hour` is 0..23 whatever the mode; `is24Hour` follows the system's setting
+// unless written (Dil.locale().timeFormat(Locale.ShortFormat) has no AM/PM
+// marker). A press on the dial picks at once and a drag follows the finger;
+// letting go in hour mode moves on to the minute, as Material does. In
+// 24-hour mode the dial has an inner ring, 00 and 13 to 23. `edited` says a
+// person changed the time -- once per change, not per pointer move; writing
+// `hour` or `minute` from outside does not (out of range, they are clamped).
+// From the keyboard the hour, minute, AM and PM boxes are Tab stops: Up and
+// Down step the hour or minute, Space or Return picks a mode or a period.
+// AM and PM are dTr("AM") / dTr("PM"), for the app's catalog to translate.
+// Every colour and size is the style's (Theme.timePicker*).
+
+TimePicker : Item {
+    id: control
+
+    property int    hour: 7
+    property int    minute: 0
+    property bool   is24Hour: !Dil.locale().timeFormat(Locale.ShortFormat).includes("AP")
+    property string mode: "hour"          // "hour" | "minute"
+    property string inputMode: "dial"     // "dial" | "keyboard"
+    property real   dialSize: Theme.timePickerDialSize
+
+    callback edited()
+
+    readonly property real cx: control.dialSize / 2
+    readonly property real cy: control.dialSize / 2
+    // Every size on the dial is a 256 dp dial's scaled to this one: fixed
+    // insets took the inner ring's radius below 0 under a 152 dp dial, and it
+    // was drawn turned through the centre (review 2026-11-22d #6).
+    readonly property real dil_k: control.dialSize > 0 ? control.dialSize / 256 : 1
+    readonly property real outerR: control.dialSize / 2 - 30 * control.dil_k
+    readonly property real innerR: control.dialSize / 2 - 76 * control.dil_k
+    readonly property real dil_disc: 48 * control.dil_k
+    readonly property real dil_cell: 40 * control.dil_k
+    readonly property bool pm: control.hour >= 12
+    readonly property int  hour12: control.hour % 12 == 0 ? 12 : control.hour % 12
+    readonly property bool innerHour: control.is24Hour && (control.hour == 0 || control.hour > 12)
+
+    // Where the hand points.
+    readonly property real selAngle: control.mode == "hour" ? (control.hour % 12) * 30 : control.minute * 6
+    readonly property real selR: control.mode == "hour" && control.innerHour ? control.innerR : control.outerR
+    readonly property real selX: control.cx + control.selR * Math.sin(control.selAngle * Math.PI / 180)
+    readonly property real selY: control.cy - control.selR * Math.cos(control.selAngle * Math.PI / 180)
+    readonly property bool onLabel: control.mode == "hour" || control.minute % 5 == 0
+
+    readonly property list<int> twelve: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+
+    // A press that began on the dial's face (not in the square's corners).
+    property bool dil_dialDown: false
+
+    width: content
+    height: content
+    // What it draws: the dial, or the header when that is wider (12-hour
+    // mode's two boxes, the colon and the AM/PM column outrun a 256 dial).
+    implicitWidth: body.width
+    implicitHeight: body.height
+
+    Accessible.role: Accessible.Slider
+    Accessible.description: "{control.shownHour()}:{control.pad(control.minute)}"
+    // A screen reader's adjust on the picker as a whole (it offers Plus and
+    // Minus first, dil::a11y::adjust_item) steps what the dial shows: the hour
+    // or the minute. The boxes above take their own Up and Down.
+    Keys.onPressed: {
+        if key == Dil.Key_Plus || key == Dil.Key_Minus {
+            let by: int = key == Dil.Key_Plus ? 1 : -1
+            if control.mode == "hour" { control.stepHour(by) } else { control.stepMinute(by) }
+            accepted = true
+        }
+    }
+
+    function pad(n: int) -> string {
+        return n < 10 ? "0{n}" : "{n}"
+    }
+
+    function shownHour() -> string {
+        return control.is24Hour ? control.pad(control.hour) : control.pad(control.hour12)
+    }
+
+    // A point on the dial, in its own coordinates, picked.
+    function pick(x: real, y: real) {
+        let dx = x - control.cx
+        let dy = y - control.cy
+        let ang = Math.atan2(dx, -dy) * 180 / Math.PI
+        if ang < 0 {
+            ang = ang + 360
+        }
+        let r = Math.sqrt(dx * dx + dy * dy)
+        if control.mode == "hour" {
+            let h = Math.round(ang / 30) % 12
+            if control.is24Hour {
+                let inner = r < (control.outerR + control.innerR) / 2
+                if inner {
+                    control.dil_set(h == 0 ? 0 : h + 12, control.minute)
+                } else {
+                    control.dil_set(h == 0 ? 12 : h, control.minute)
+                }
+            } else {
+                control.dil_set(h + (control.pm ? 12 : 0), control.minute)
+            }
+        } else {
+            control.dil_set(control.hour, Math.round(ang / 6) % 60)
+        }
+    }
+
+    // The time a person picked: `edited` only when it changed, so a finger
+    // resting on one minute (every move re-picks it) says nothing more.
+    function dil_set(h: int, m: int) {
+        if h != control.hour || m != control.minute {
+            control.hour = h
+            control.minute = m
+            control.edited()
+        }
+    }
+
+    function setPm(on: bool) {
+        if on && control.hour < 12 {
+            control.dil_set(control.hour + 12, control.minute)
+        } else if !on && control.hour >= 12 {
+            control.dil_set(control.hour - 12, control.minute)
+        }
+    }
+
+    // The keys' steps: the hour round the clock in use -- 12-hour mode keeps
+    // the period, as Material's does (11 AM up is 12 AM's slot, 12, then 1)
+    // -- and the minute round the hour, the hour left alone.
+    function stepHour(by: int) {
+        if control.is24Hour {
+            control.dil_set(((control.hour + by) % 24 + 24) % 24, control.minute)
+        } else {
+            let base: int = control.pm ? 12 : 0
+            control.dil_set(base + ((control.hour % 12 + by) % 12 + 12) % 12, control.minute)
+        }
+    }
+    function stepMinute(by: int) {
+        control.dil_set(control.hour, ((control.minute + by) % 60 + 60) % 60)
+    }
+
+    // Written from outside out of range: brought back into it, as a Slider's
+    // value is (an hour of 25 drew no hand and an empty box).
+    onHourChanged:   { if control.hour < 0 { control.hour = 0 } else if control.hour > 23 { control.hour = 23 } }
+    onMinuteChanged: { if control.minute < 0 { control.minute = 0 } else if control.minute > 59 { control.minute = 59 } }
+    Component.onCompleted: {
+        if control.hour < 0 { control.hour = 0 } else if control.hour > 23 { control.hour = 23 }
+        if control.minute < 0 { control.minute = 0 } else if control.minute > 59 { control.minute = 59 }
+    }
+
+    Column {
+        id: body
+        spacing: 20
+
+        // ---- the time, as the two buttons ----------------------------------------
+        Row {
+            anchors.horizontalCenter: parent.horizontalCenter
+            spacing: 6
+
+            // The four boxes are Tab stops, as Material's are: Up and Down step
+            // the hour or the minute, Space or Return on one picks its mode,
+            // and on AM or PM picks the period.
+            //
+            // Hour, colon, minute: left to right in every language, as a
+            // time is written (review 2026-11-25 #3); the AM/PM column may
+            // still go to the other side.
+            Row {
+                LayoutMirroring.enabled: false
+                spacing: 6
+                Rectangle {
+                    id: hourBox
+                    width: 96
+                    height: 80
+                    radius: Theme.timePickerBoxRadius
+                    color: control.mode == "hour" ? Theme.timePickerSelectedBoxColor : Theme.timePickerBoxColor
+                    activeFocusOnTab: true
+                    StateLayer {
+                        anchors.fill: parent
+                        cornerRadius: Theme.timePickerBoxRadius
+                        ink: control.mode == "hour" ? Theme.timePickerOnSelectedBoxColor : Theme.timePickerOnBoxColor
+                        focused: hourBox.activeFocus
+                    }
+                    Text {
+                        anchors.centerIn: parent
+                        text: control.shownHour()
+                        pixelSize: Theme.timePickerDisplayFontSize
+                        color: control.mode == "hour" ? Theme.timePickerOnSelectedBoxColor : Theme.timePickerOnBoxColor
+                    }
+                    Accessible.role: "Slider"
+                    Accessible.name: dTr("Hour")
+                    Accessible.description: control.shownHour()
+                    Keys.onUpPressed:     { control.stepHour(1);  accepted = true }
+                    Keys.onDownPressed:   { control.stepHour(-1); accepted = true }
+                    Keys.onSpacePressed:  { control.mode = "hour"; accepted = true }
+                    Keys.onReturnPressed: { control.mode = "hour"; accepted = true }
+                    Keys.onEnterPressed:  { control.mode = "hour"; accepted = true }
+                    onClicked: { control.mode = "hour" }
+                }
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: ":"
+                    pixelSize: Theme.timePickerDisplayFontSize
+                    color: Theme.timePickerOnBoxColor
+                }
+                Rectangle {
+                    id: minuteBox
+                    width: 96
+                    height: 80
+                    radius: Theme.timePickerBoxRadius
+                    color: control.mode == "minute" ? Theme.timePickerSelectedBoxColor : Theme.timePickerBoxColor
+                    activeFocusOnTab: true
+                    StateLayer {
+                        anchors.fill: parent
+                        cornerRadius: Theme.timePickerBoxRadius
+                        ink: control.mode == "minute" ? Theme.timePickerOnSelectedBoxColor : Theme.timePickerOnBoxColor
+                        focused: minuteBox.activeFocus
+                    }
+                    Text {
+                        anchors.centerIn: parent
+                        text: control.pad(control.minute)
+                        pixelSize: Theme.timePickerDisplayFontSize
+                        color: control.mode == "minute" ? Theme.timePickerOnSelectedBoxColor : Theme.timePickerOnBoxColor
+                    }
+                    Accessible.role: "Slider"
+                    Accessible.name: dTr("Minute")
+                    Accessible.description: control.pad(control.minute)
+                    Keys.onUpPressed:     { control.stepMinute(1);  accepted = true }
+                    Keys.onDownPressed:   { control.stepMinute(-1); accepted = true }
+                    Keys.onSpacePressed:  { control.mode = "minute"; accepted = true }
+                    Keys.onReturnPressed: { control.mode = "minute"; accepted = true }
+                    Keys.onEnterPressed:  { control.mode = "minute"; accepted = true }
+                    onClicked: { control.mode = "minute" }
+                }
+            }
+            Column {
+                visible: !control.is24Hour
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 2
+                Rectangle {
+                    id: amBox
+                    width: 52
+                    height: 38
+                    radius: Theme.timePickerBoxRadius * 0.67
+                    color: !control.pm ? Theme.timePickerPeriodColor : Theme.timePickerBoxColor
+                    border.width: 1
+                    border.color: Theme.outlineVariant
+                    activeFocusOnTab: !control.is24Hour
+                    StateLayer {
+                        anchors.fill: parent
+                        cornerRadius: Theme.timePickerBoxRadius * 0.67
+                        ink: !control.pm ? Theme.timePickerOnPeriodColor : Theme.timePickerOnBoxColor
+                        focused: amBox.activeFocus
+                    }
+                    Label {
+                        anchors.centerIn: parent
+                        text: dTr("AM")
+                        color: !control.pm ? Theme.timePickerOnPeriodColor : Theme.timePickerOnBoxColor
+                    }
+                    Accessible.role: "RadioButton"
+                    Accessible.name: dTr("AM")
+                    Accessible.checkable: true
+                    Accessible.checked: !control.pm
+                    Keys.onSpacePressed:  { control.setPm(false); accepted = true }
+                    Keys.onReturnPressed: { control.setPm(false); accepted = true }
+                    Keys.onEnterPressed:  { control.setPm(false); accepted = true }
+                    onClicked: { control.setPm(false) }
+                }
+                Rectangle {
+                    id: pmBox
+                    width: 52
+                    height: 38
+                    radius: Theme.timePickerBoxRadius * 0.67
+                    color: control.pm ? Theme.timePickerPeriodColor : Theme.timePickerBoxColor
+                    border.width: 1
+                    border.color: Theme.outlineVariant
+                    activeFocusOnTab: !control.is24Hour
+                    StateLayer {
+                        anchors.fill: parent
+                        cornerRadius: Theme.timePickerBoxRadius * 0.67
+                        ink: control.pm ? Theme.timePickerOnPeriodColor : Theme.timePickerOnBoxColor
+                        focused: pmBox.activeFocus
+                    }
+                    Label {
+                        anchors.centerIn: parent
+                        text: dTr("PM")
+                        color: control.pm ? Theme.timePickerOnPeriodColor : Theme.timePickerOnBoxColor
+                    }
+                    Accessible.role: "RadioButton"
+                    Accessible.name: dTr("PM")
+                    Accessible.checkable: true
+                    Accessible.checked: control.pm
+                    Keys.onSpacePressed:  { control.setPm(true); accepted = true }
+                    Keys.onReturnPressed: { control.setPm(true); accepted = true }
+                    Keys.onEnterPressed:  { control.setPm(true); accepted = true }
+                    onClicked: { control.setPm(true) }
+                }
+            }
+        }
+
+        // ---- the dial -------------------------------------------------------------
+        // Only the input mode in use is built: the dial is ~200 items, the
+        // keyboard two SpinBoxes, and either sat whole behind a visible:
+        // false before (controls audit 2026-10-18).
+        if control.inputMode == "dial" {
+        Item {
+            id: dial
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: control.dialSize
+            height: control.dialSize
+
+            Rectangle {
+                anchors.fill: parent
+                radius: control.dialSize / 2
+                color: Theme.timePickerDialColor
+            }
+
+            // The hand, the centre, and the selected mark at its end.
+            Shape {
+                anchors.fill: parent
+                ShapePath {
+                    strokeColor: Theme.timePickerHandColor
+                    strokeWidth: 2
+                    fillColor: "#00000000"
+                    startX: control.cx
+                    startY: control.cy
+                    PathLine { x: control.selX; y: control.selY }
+                }
+            }
+            Rectangle {
+                x: control.cx - 4 * control.dil_k
+                y: control.cy - 4 * control.dil_k
+                width: 8 * control.dil_k
+                height: 8 * control.dil_k
+                radius: 4 * control.dil_k
+                color: Theme.timePickerHandColor
+            }
+            Rectangle {
+                x: control.selX - control.dil_disc * 0.5
+                y: control.selY - control.dil_disc * 0.5
+                width: control.dil_disc
+                height: control.dil_disc
+                radius: control.dil_disc * 0.5
+                color: Theme.timePickerHandColor
+                // Between two minute labels: a small dot where the hand ends.
+                Rectangle {
+                    visible: !control.onLabel
+                    anchors.centerIn: parent
+                    width: 6 * control.dil_k
+                    height: 6 * control.dil_k
+                    radius: 3 * control.dil_k
+                    color: Theme.timePickerOnHandColor
+                }
+            }
+
+            // The outer numbers: 12, 1 .. 11 for the hour, 00, 05 .. 55 for the
+            // minute. A fixed box, centred on its point: reading the text's own
+            // size for its place would be a layout cycle.
+            Repeater {
+                model: control.twelve
+                delegate: Text {
+                    readonly property real a: modelData * 30 * Math.PI / 180
+                    readonly property bool picked: control.onLabel &&
+                        (control.mode == "hour" ? (!control.innerHour && control.hour % 12 == modelData)
+                                                : control.minute == modelData * 5)
+                    x: control.cx + control.outerR * Math.sin(a) - control.dil_cell * 0.5
+                    y: control.cy - control.outerR * Math.cos(a) - control.dil_cell * 0.5
+                    width: control.dil_cell
+                    height: control.dil_cell
+                    horizontalAlignment: Text.AlignHCenter
+                    verticalAlignment: Text.AlignVCenter
+                    text: control.mode == "hour" ? (modelData == 0 ? "12" : "{modelData}") : control.pad(modelData * 5)
+                    pixelSize: Theme.timePickerNumberFontSize * control.dil_k
+                    color: picked ? Theme.timePickerOnHandColor : Theme.timePickerNumberColor
+                }
+            }
+            // 24-hour: the inner ring, 00, 13 .. 23.
+            Repeater {
+                model: control.twelve
+                delegate: Text {
+                    readonly property real a: modelData * 30 * Math.PI / 180
+                    readonly property int  h: modelData == 0 ? 0 : modelData + 12
+                    readonly property bool picked: control.innerHour && control.hour == h
+                    visible: control.is24Hour && control.mode == "hour"
+                    x: control.cx + control.innerR * Math.sin(a) - control.dil_cell * 0.5
+                    y: control.cy - control.innerR * Math.cos(a) - control.dil_cell * 0.5
+                    width: control.dil_cell
+                    height: control.dil_cell
+                    horizontalAlignment: Text.AlignHCenter
+                    verticalAlignment: Text.AlignVCenter
+                    text: control.pad(h)
+                    pixelSize: Theme.timePickerNumberFontSize * 0.85 * control.dil_k
+                    color: picked ? Theme.timePickerOnHandColor : Theme.timePickerInnerNumberColor
+                }
+            }
+
+            // The dial keeps its drag: a page that scrolls must not take a
+            // finger turning the hand.
+            // Only a press on the face itself picks: the square's corners
+            // outside the circle did, and flipped hour mode to minutes on the
+            // way up (review 2026-11-21). Once down, a drag past the edge
+            // still turns the hand.
+            MouseArea {
+                anchors.fill: parent
+                preventStealing: true
+                onPressed: {
+                    let dx: real = x - control.cx
+                    let dy: real = y - control.cy
+                    control.dil_dialDown = dx * dx + dy * dy <= control.cx * control.cx
+                    if control.dil_dialDown {
+                        control.pick(x, y)
+                    }
+                }
+                onPositionChanged: {
+                    if pressed && control.dil_dialDown {
+                        control.pick(x, y)
+                    }
+                }
+                onReleased: {
+                    if control.dil_dialDown && control.mode == "hour" {
+                        control.mode = "minute"
+                    }
+                    control.dil_dialDown = false
+                }
+                onCanceled: { control.dil_dialDown = false }
+            }
+        }
+        }
+
+        // ---- the keyboard ---------------------------------------------------------
+        if control.inputMode == "keyboard" {
+        Row {
+            anchors.horizontalCenter: parent.horizontalCenter
+            spacing: 12
+            // The hour first in every language, as the boxes above.
+            LayoutMirroring.enabled: false
+            SpinBox {
+                from: control.is24Hour ? 0 : 1
+                to: control.is24Hour ? 23 : 12
+                value: control.is24Hour ? control.hour : control.hour12
+                editable: true
+                // Round the clock, as Up and Down on the boxes above go: 12 up
+                // is 1, and 59 minutes up is 00 (it stopped at either end).
+                wrap: true
+                // Two digits, as the boxes above write the hour (review 2026-11-21).
+                textFromValue: function(value, locale) { return control.pad(value) }
+                onValueModified: {
+                    if control.is24Hour {
+                        control.dil_set(value, control.minute)
+                    } else {
+                        control.dil_set((value % 12) + (control.pm ? 12 : 0), control.minute)
+                    }
+                }
+            }
+            Label {
+                anchors.verticalCenter: parent.verticalCenter
+                text: ":"
+                fontSize: Theme.titleFontSize
+            }
+            SpinBox {
+                from: 0
+                to: 59
+                value: control.minute
+                editable: true
+                wrap: true
+                textFromValue: function(value, locale) { return control.pad(value) }
+                onValueModified: { control.dil_set(control.hour, value) }
+            }
+        }
+        }
+    }
+}

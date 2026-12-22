@@ -1,0 +1,9 @@
+// expect: takes the id as the int Work.download() answers
+// A download's id kept in a real (a float) comes back as another number.
+Screen : Item {
+    property real dl: 0
+    function go() {
+        dl = Work.download("https://example.com/a.bin", "a.bin")
+        Work.cancelDownload(dl)
+    }
+}

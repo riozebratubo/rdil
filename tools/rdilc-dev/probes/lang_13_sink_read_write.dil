@@ -1,0 +1,8 @@
+// aim: a read of / a binding of / the property <name> (<sink>)
+Screen : VerticalLayout {
+    id: root
+    property int n: 0
+    Text { id: t; text: "x"; wrapMode: root.n > 0 ? Text.WordWrap : Text.NoWrap }
+    Image { id: im; width: 10; height: 10 }
+    Text { text: "{t.lineCount} {im.status} {t.truncated}" }
+}

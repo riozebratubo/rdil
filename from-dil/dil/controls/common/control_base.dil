@@ -1,0 +1,46 @@
+// ControlBase -- what every control with something inside it has: the room
+// round its content, and the gap between its parts.
+//
+//     Pane : ControlBase { padding: Theme.framePadding; ... }
+//
+// It draws nothing and is not written on a screen. ButtonBase is based on it
+// (so every button is), and so are the controls that hold content: Pane,
+// Frame, GroupBox, Page, ToolBar, MenuBar, Popup, Dialog, Menu, Drawer,
+// ToolTip, Label, TextField, TextArea, ComboBox, SpinBox.
+//
+// padding, the same on all of them: each side follows its pair, and
+// each pair follows `padding`, until it is given a value of its own.
+//
+//     padding
+//       horizontalPadding            verticalPadding
+//         leftPadding  rightPadding    topPadding  bottomPadding
+//
+// So `padding: 0` takes all the room away, on any control, and
+// `leftPadding: 24` moves one side.
+//
+// A style often gives the sides different room at rest, which one `padding`
+// cannot say. Two ways, by what the control's `padding` already meant:
+//
+//   - where it had a value screens read (a Dialog's 24, a row's 16, a text
+//     field's 16), it keeps it, and the part the style sets apart (a row's 8
+//     above and below, a dialog's top) follows its pair as soon as the pair
+//     is anything but that value;
+//   - where it had none worth reading (a Button's was taken and ignored; a
+//     CheckBox had none), it starts at -1, "the style's", and the sides are
+//     the style's until `padding` or a pair is written.
+ControlBase : Item {
+    id: control
+
+    property real padding: 0
+    property real horizontalPadding: control.padding
+    property real verticalPadding: control.padding
+    property real leftPadding: control.horizontalPadding
+    property real rightPadding: control.horizontalPadding
+    property real topPadding: control.verticalPadding
+    property real bottomPadding: control.verticalPadding
+
+    // spacing: between the parts of what it holds -- an icon and its
+    // label, an indicator and its text, a pane's children when it lays them
+    // out.
+    property real spacing: 0
+}

@@ -1,0 +1,64 @@
+// ToolButton: a button for a tool bar.
+//
+//     ToolButton { icon.source: "icons/menu.png"; onClicked: { drawer.open() } }
+//
+// A Button set up the way a tool bar wants one -- flat, tight, square-ish
+// corners -- and so everything a Button is: the same properties, signals and
+// slots, `contentItem:` and `background:` included, which is how a screen
+// draws its own content in one, as hamburger menus do:
+//
+//     ToolButton {
+//         onClicked: { menu.open() }
+//         contentItem: Item { implicitWidth: 24; implicitHeight: 18; ... }
+//     }
+//
+// It hugs what it holds, bar the least the style asks for: Material You's and
+// material2's 48 dp touch target (Material ToolButton pads 6 round the
+// label on a ripple that is 48 x 48 at least); Material's and Simple's none.
+//
+// A "square" one -- no wider than it is tall: an icon, a glyph, a short
+// label -- in Material style shows its state as a CIRCLE half the
+// button's height, unclipped; the ripple's halo is that circle's diagonal, a
+// disc 0.71 of the button's height in its middle, which is what
+// Theme.toolButtonRoundInset draws: the background is inset to that disc and
+// rounded to it. A wider one is the whole box.
+
+import "button.dil"   // which brings IconLabel and ButtonGroup with it
+
+ToolButton : Button {
+    id: control
+
+    flat: true
+    // The style's own room, until `padding` is written (a Button's -1).
+    horizontalPadding: control.padding >= 0 ? control.padding : Theme.toolButtonPadding
+    verticalPadding: control.padding >= 0 ? control.padding : Theme.toolButtonVerticalPadding
+    spacing: Theme.toolButtonSpacing
+    // Checked -- a toolbar toggle -- it shows it as a flat Button does (material
+    // Material: the accent label, no fill; M3: the secondary container).
+    background: control.checked ? Theme.flatCheckedButtonColor
+              : control.highlighted ? Theme.toolButtonHighlightedColor : Theme.flatButtonColor
+    minWidth: Theme.toolButtonMinWidth
+    minHeight: Theme.toolButtonMinHeight
+
+    // A "square" tool button: `contentItem.width <= contentItem.height`
+    // -- and a control sizes a control's content item to the whole room inside the
+    // padding, so that is the button itself no wider than it is tall: an
+    // icon, a glyph, a hamburger drawn as a `contentItem:` of the screen's
+    // own, a label short enough for the 48 dp floor. Its state layer is a
+    // disc in the middle (see the top); a wider one is the whole box,
+    // rounded by toolButtonRadius.
+    readonly property bool dil_square: control.width - control.leftPadding - control.rightPadding
+                                       <= control.height - control.topPadding - control.bottomPadding
+    readonly property real dil_discInset: control.dil_square ? control.height * Theme.toolButtonRoundInset : 0
+    cornerRadius: control.dil_discInset > 0 ? (control.height - control.dil_discInset * 2) * 0.5
+                                            : Theme.toolButtonRadius
+
+    // No insets, whatever the style gives a Button: Material ToolButton
+    // has none -- its ripple spans the whole control -- where its Button
+    // keeps 6 dp above and below for the shadow it may throw. The disc of an
+    // icon-only one is the one inset, centred.
+    topInset: control.dil_discInset
+    bottomInset: control.dil_discInset
+    leftInset: control.dil_discInset > 0 ? (control.width - (control.height - control.dil_discInset * 2)) * 0.5 : 0
+    rightInset: control.dil_discInset > 0 ? (control.width - (control.height - control.dil_discInset * 2)) * 0.5 : 0
+}

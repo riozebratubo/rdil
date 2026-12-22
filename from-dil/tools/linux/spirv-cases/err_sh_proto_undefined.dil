@@ -1,0 +1,14 @@
+// expect: is called but never defined
+// SH-5: a prototype called and never defined (GL link failure on the device).
+Case : Item {
+    Rectangle {
+        width: 40; height: 40
+        ShaderEffect {
+            u0: 0.5
+            fragment {
+                float helper(float x);
+                void main() { fColor = vec4(helper(u0)); }
+            }
+        }
+    }
+}

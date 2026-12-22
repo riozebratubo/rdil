@@ -1,0 +1,180 @@
+--- converted/cxx.rs
++++ /dev/null
+@@ -1,35 +0,0 @@
+-//! The C++ namespace `cxx` of perfguide, converted by dil2rdil (D77): what it could not
+-//! translate is `rdil::todo_cxx!` with the C++ above it, and dil2rdil-report.md lists it.
+-
+-#![allow(dead_code, unused_imports, unused_parens, unused_assignments, non_snake_case, non_upper_case_globals, clippy::all)]
+-
+-/// C++: `score_all` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn score_all(mut query: &str, mut rows: i32) -> i64 {
+-    let mut total: i64 = 0;
+-    {
+-        let mut r: i32 = 0;
+-        while r < rows {
+-            let mut h: u32 = 2166136261 ^ ((r) as u32);
+-            {
+-                let mut round: i32 = 0;
+-                while round < 10000 {
+-                    for ch in query.bytes() {
+-                        h ^= ((ch) as u8) as u32;
+-                        h = h.wrapping_mul(16777619);
+-                    }
+-                    round += 1;
+-                }
+-            }
+-            total += (h & 0xff) as i64;
+-            r += 1;
+-        }
+-    }
+-    return total;
+-}
+-
+-// dil2rdil: `::ms_since` not translated: its signature has a type with no Rust here.
+-// double ms_since(Clock::time_point t0)
+-// {
+-//     return std::chrono::duration<double, std::milli>(Clock::now() - t0).count();
+-// }
+--- converted/dil2rdil-report.md
++++ hand/dil2rdil-report.md
+@@ -1,6 +1,6 @@
+ # dil2rdil report: ../dil/samples/perfguide
+ 
+-Converted to `build\dil2rdil\perfguide`.
++Converted to `build/dil2rdil/perfguide`.
+ 
+ | | count |
+ |---|---|
+--- converted/main.rs
++++ hand/main.rs
+@@ -6,7 +6,6 @@
+ include!(concat!(env!("OUT_DIR"), "/dil_app.rs"));
+ include!(concat!(env!("OUT_DIR"), "/dil_host_app.rs"));
+ 
+-mod cxx;
+ mod work;
+ 
+ #[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+--- converted/perfguide.dil
++++ hand/perfguide.dil
+@@ -12,15 +12,10 @@
+ //   5  step 4 plus the slow "rank" job, on the frame thread or on a thread of
+ //      its own (`threaded`)
+ 
+-native {
+-// (dil2rdil: this block's C++ was)
+-// C++: #include "src/work.h"
+-
+-}
+ 
+ struct Contact { name: string, phone: string, favourite: bool }
+ 
+-// What the C++ job reports (src/work.cpp writes it).
++// What the Rust job reports (work.rs writes it).
+ global Work
+ {
+     property int  score: 0
+@@ -55,11 +50,13 @@
+     }
+ 
+     function rankOnFrameThread() native {
+-        { let dil_a1 = &"contact".to_string(); let dil_a2 = self.rows(); crate::work::rank_blocking(self.cx(), dil_a1, dil_a2) };
++        let rows = self.rows();
++        crate::work::rank_blocking(self.cx(), "contact", rows);
+     }
+ 
+     function rankOnThread() native {
+-        { let dil_a1 = &"contact".to_string(); let dil_a2 = self.rows(); crate::work::rank_async(self.cx(), dil_a1, dil_a2) };
++        let rows = self.rows();
++        crate::work::rank_async(self.cx(), "contact", rows);
+     }
+ 
+     // ---- step 1: everything made, every row ticking -------------------------
+--- converted/work.rs
++++ hand/work.rs
+@@ -1,36 +1,55 @@
+-//! The C++ namespace `work` of perfguide, converted by dil2rdil (D77): what it could not
+-//! translate is `rdil::todo_cxx!` with the C++ above it, and dil2rdil-report.md lists it.
++//! The slow "rank" job of step 5 (DIL's src/work.h and work.cpp): the same work on the
++//! frame thread, and on a thread of its own. What it reports goes into the `Work` global
++//! (perfguide.dil).
+ 
+-#![allow(dead_code, unused_imports, unused_parens, unused_assignments, non_snake_case, non_upper_case_globals, clippy::all)]
++use crate::perfguide::Work;
++use rdil_ui::Cx;
++use std::time::Instant;
+ 
+-/// C++: `work::rank_blocking` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn rank_blocking(cx: &mut rdil_ui::Cx, mut query: &str, mut rows: i32) {
+-    // C++:     const auto    t0    = Clock::now();
+-    rdil::todo_cxx!("work.cpp:44: std::chrono::steady_clock::now with 0 arguments");
+-    let mut score: i64 = crate::cxx::score_all(query, rows);
+-    { let dil_v = (score) as i32; crate::perfguide::Work::set_score(cx, dil_v) };
+-    // C++:     ui::Work::set_ms(ms_since(t0));
+-    rdil::todo_cxx!("work.cpp:47: a call to `ms_since` (1 arguments)");
++// Deliberately expensive: ten thousand rounds of hashing per row, a few hundred
++// milliseconds for 2000 rows on a desktop.
++pub fn score_all(query: &str, rows: i32) -> i64 {
++    let mut total: i64 = 0;
++    for r in 0..rows {
++        let mut h: u32 = 2166136261 ^ r as u32;
++        for _ in 0..10000 {
++            for ch in query.bytes() {
++                h ^= u32::from(ch);
++                h = h.wrapping_mul(16777619);
++            }
++        }
++        total += i64::from(h & 0xff);
++    }
++    total
+ }
+ 
+-/// C++: `work::rank_async` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn rank_async(cx: &mut rdil_ui::Cx, mut query: &str, mut rows: i32) {
+-    if crate::perfguide::Work::busy(&*cx) {
++fn ms_since(t0: Instant) -> f64 {
++    t0.elapsed().as_secs_f64() * 1000.0
++}
++
++pub fn rank_blocking(cx: &mut Cx, query: &str, rows: i32) {
++    let t0 = Instant::now();
++    let score = score_all(query, rows);
++    Work::set_score(cx, score as i32);
++    Work::set_ms(cx, ms_since(t0));
++}
++
++pub fn rank_async(cx: &mut Cx, query: &str, rows: i32) {
++    if Work::busy(cx) {
+         return;
+     }
+-    { let dil_v = true; crate::perfguide::Work::set_busy(cx, dil_v) };
+-    // C++:     std::thread([query, rows] {
+-    // C++:         const auto    t0    = Clock::now();
+-    // C++:         const int64_t score = score_all(query, rows);
+-    // C++:         const double  ms    = ms_since(t0);
+-    // C++:         // Back on the frame thread, at the top of the next frame.
+-    // C++:         dil::post([score, ms] {
+-    // C++:             ui::Work::set_score((int)score);
+-    // C++:             ui::Work::set_ms(ms);
+-    // C++:             ui::Work::set_busy(false);
+-    // C++:         });
+-    // C++:     }).detach();
+-    rdil::todo_cxx!("work.cpp:55: a cast to /* std::thread */ ()");
++    Work::set_busy(cx, true);
++    let poster = rdil_core::PostHost::posted(cx).poster();
++    let query = query.to_string();
++    std::thread::spawn(move || {
++        let t0 = Instant::now();
++        let score = score_all(&query, rows);
++        let ms = ms_since(t0);
++        // Back on the frame thread, at the top of the next frame.
++        poster.post(move |cx: &mut Cx| {
++            Work::set_score(cx, score as i32);
++            Work::set_ms(cx, ms);
++            Work::set_busy(cx, false);
++        });
++    });
+ }

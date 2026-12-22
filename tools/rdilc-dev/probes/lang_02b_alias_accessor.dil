@@ -1,0 +1,10 @@
+// aim: an alias of `<name>` (Accessor)
+Card : VerticalLayout {
+    property alias on: t.running
+    Timer { id: t; interval: 100 }
+}
+Screen : VerticalLayout {
+    id: root
+    Card { id: c }
+    Text { text: "{c.on}" }
+}

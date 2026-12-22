@@ -1,0 +1,12 @@
+// aim: a SortFilterModel in a repeated block
+struct Person { name: string }
+Screen : VerticalLayout {
+    id: root
+    property model<Person> people
+    for i in 0..2 {
+        VerticalLayout {
+            SortFilterModel { id: sorted; model: root.people; sortBy: "name" }
+            ListView { height: 40; model: sorted; delegate: Text { text: model.name } }
+        }
+    }
+}

@@ -1,0 +1,301 @@
+// Controls review 2026-11-23d (tests/regress/controls-1123d/findings.md):
+// controls destroyed while active, rows and children going while in use, and
+// what a control is given changing under a press; driven by
+// review_1123d_probe_dtest.cpp.
+
+Review1123dLife : Item {
+    id: root
+    width: 1000
+    height: 760
+
+    Rectangle { anchors.fill: parent; color: Theme.window }
+
+    property int  taps: 0
+    Button { id: after; objectName: "after"; x: 900; y: 700; text: "After"; onClicked: { root.taps = root.taps + 1 } }
+
+    property bool showCombo: true
+    property bool showMenu: true
+    property bool showDialog: true
+    property bool showDrawer: true
+    property bool showPopup: true
+    property bool showTip: true
+    property bool showPalette: true
+    property bool showDelay: true
+    property bool showSpin: true
+    property bool showSlider: true
+    property bool showSwipe: true
+    property bool showSplit: true
+    property bool showDlgCombo: true
+    property bool showStack: true
+
+    if root.showCombo {
+        ComboBox { id: combo; objectName: "combo"; x: 16; y: 16; width: 160; model: ["One", "Two", "Three", "Four"]; readonly property int t: root.tCombo; onTChanged: { combo.open() } }
+    }
+    property int tCombo: 0
+    function openCombo() { root.tCombo = root.tCombo + 1 }
+
+    if root.showMenu {
+        Item {
+            x: 200; y: 16; width: 100; height: 40
+            Menu {
+                id: menu
+                readonly property int t: root.tMenu
+                onTChanged: { menu.open() }
+                MenuItem { text: "First" }
+                Menu {
+                    id: sub
+                    title: "More"
+                    MenuItem { text: "Inner" }
+                }
+            }
+        }
+    }
+    property int tMenu: 0
+    function openMenu() { root.tMenu = root.tMenu + 1 }
+
+    if root.showDialog {
+        Dialog { id: dlg; readonly property int t: root.tDlg; onTChanged: { dlg.open() }; title: "Dialog"; standardButtons: Dialog.Ok | Dialog.Cancel; Label { text: "Body" } }
+    }
+    property int tDlg: 0
+    function openDialog() { root.tDlg = root.tDlg + 1 }
+
+    if root.showDrawer {
+        Drawer { id: drawer; readonly property int t: root.tDrawer; onTChanged: { drawer.open() }; width: 240; height: root.height; Label { text: "Drawer" } }
+    }
+    property int tDrawer: 0
+    function openDrawer() { root.tDrawer = root.tDrawer + 1 }
+
+    if root.showPopup {
+        Popup { id: pop; readonly property int t: root.tPop; onTChanged: { pop.open() }; modal: true; width: 200; height: 120; Label { text: "Popup" } }
+    }
+    property int tPop: 0
+    function openPopup() { root.tPop = root.tPop + 1 }
+
+    if root.showTip {
+        Button { id: tipped; objectName: "tipped"; x: 320; y: 16; text: "Tip"; ToolTip.visible: tipped.hovered; ToolTip.text: "Hello"; ToolTip.delay: 0 }
+    }
+    ToolTip { shared: true }
+
+    if root.showPalette {
+        ColorPickerPalette { id: palette; objectName: "palette"; x: 420; y: 16; readonly property int t: root.tPal; onTChanged: { palette.open() } }
+    }
+    property int tPal: 0
+    function openPalette() { root.tPal = root.tPal + 1 }
+
+    property int activated: 0
+    if root.showDelay {
+        DelayButton { id: delay; objectName: "delay"; x: 16; y: 120; text: "Hold"; delay: 400; onActivated: { root.activated = root.activated + 1 } }
+    }
+
+    property int spinValue: 0
+    if root.showSpin {
+        SpinBox { id: spin; objectName: "spin"; x: 16; y: 200; from: 0; to: 1000; onValueChanged: { root.spinValue = spin.value } }
+    }
+
+    if root.showSlider {
+        Slider { id: slider; objectName: "slider"; x: 16; y: 280; width: 300 }
+    }
+
+    if root.showSwipe {
+        SwipeView {
+            id: swipe; objectName: "swipe"; x: 360; y: 120; width: 300; height: 150
+            Rectangle { color: "#ff0000" }
+            Rectangle { color: "#00ff00" }
+            Rectangle { color: "#0000ff" }
+        }
+    }
+
+    if root.showSplit {
+        SplitView {
+            id: split; objectName: "split"; x: 360; y: 300; width: 400; height: 120
+            Rectangle { SplitView.preferredWidth: 150; color: "#cccccc" }
+            Rectangle { SplitView.fillWidth: true; color: "#999999" }
+        }
+    }
+
+    if root.showDlgCombo {
+        Dialog {
+            id: dlg2
+            readonly property int t: root.tDlg2
+            onTChanged: { dlg2.open() }
+            title: "With a combo"
+            ComboBox { id: combo2; width: 160; model: ["A", "B", "C"]; readonly property int t: root.tCombo2; onTChanged: { combo2.open() } }
+        }
+    }
+    property int tDlg2: 0
+    function openDlgCombo() { root.tDlg2 = root.tDlg2 + 1 }
+    property int tCombo2: 0
+    function openCombo2() { root.tCombo2 = root.tCombo2 + 1 }
+
+}
+
+Review1123dShrink : Item {
+    id: root
+    width: 1000
+    height: 760
+
+    Rectangle { anchors.fill: parent; color: Theme.window }
+
+    property int taps: 0
+    Button { objectName: "after"; x: 900; y: 700; text: "After"; onClicked: { root.taps = root.taps + 1 } }
+
+    // ---- a menu whose rows go while the last is highlighted --------------
+    property list<string> menuRows: ["A", "B", "C", "D", "E"]
+    property string menuPicked: ""
+    Item {
+        x: 16; y: 16; width: 100; height: 40
+        Menu {
+            id: menu
+            Instantiator {
+                model: root.menuRows
+                delegate: MenuItem { text: modelData; onTriggered: { root.menuPicked = modelData } }
+            }
+        }
+    }
+    function openMenu() { menu.open() }
+    readonly property int menuIndex: menu.currentIndex
+    readonly property bool menuOpen: menu.opened
+
+    // ---- tabs that go while the last is current and focused ---------------
+    property int nTabs: 5
+    TabBar {
+        id: bar
+        x: 16; y: 120; width: 500
+        for i in 0..root.nTabs {
+            TabButton { text: "Tab {i}" }
+        }
+    }
+    readonly property int barIndex: bar.currentIndex
+    readonly property int barCount: bar.count
+    function lastTab() { bar.currentIndex = root.nTabs - 1; bar.forceActiveFocus() }
+
+    // ---- pages that go while the last is shown -----------------------------
+    property int nPages: 4
+    SwipeView {
+        id: swipe
+        objectName: "swipe"
+        x: 16; y: 200; width: 300; height: 150
+        for i in 0..root.nPages {
+            Rectangle { color: i % 2 == 0 ? "#ff0000" : "#0000ff" }
+        }
+    }
+    readonly property int swipeIndex: swipe.currentIndex
+    readonly property int swipeCount: swipe.count
+    function lastPage() { swipe.setCurrentIndex(root.nPages - 1) }
+
+    // ---- a pane that goes while its handle is dragged ---------------------
+    property bool thirdPane: true
+    SplitView {
+        id: split
+        objectName: "split"
+        x: 360; y: 200; width: 450; height: 150
+        Rectangle { SplitView.preferredWidth: 120; color: "#cccccc" }
+        Rectangle { SplitView.preferredWidth: 120; color: "#aaaaaa" }
+        if root.thirdPane {
+            Rectangle { SplitView.fillWidth: true; color: "#888888" }
+        }
+    }
+
+    // ---- a toolbar row that goes while it is dragged ------------------------
+    property list<EditableToolBarItem> barRows: [
+        { key: "a", text: "Alpha" }, { key: "b", text: "Beta" }, { key: "c", text: "Gamma" }, { key: "d", text: "Delta" }
+    ]
+    property list<string> savedOrder: []
+    EditableToolBarModel {
+        id: tools
+        objectName: "tools"
+        x: 16; y: 400; width: 600
+        model: root.barRows
+        onSaved: (order, known) => { root.savedOrder = order }
+    }
+    function editTools() { tools.startEdit() }
+    function saveTools() { tools.save() }
+    readonly property int toolKeys: tools.keys.length
+
+    // ---- radio buttons that go while the checked one is focused -------------
+    property int nRadios: 4
+    property int radioPicked: -1
+    ButtonGroup { id: grp }
+    function grpHas() -> bool { return grp.checkedButton.valid }
+    readonly property int grpState: grp.checkState
+    Column {
+        x: 700; y: 16
+        for i in 0..root.nRadios {
+            RadioButton { text: "R{i}"; ButtonGroup.group: grp; onClicked: { root.radioPicked = i } }
+        }
+    }
+
+    // ---- a combo whose rows go while the last is highlighted ---------------
+    property list<string> comboRows: ["One", "Two", "Three", "Four", "Five"]
+    ComboBox { id: combo; objectName: "combo"; x: 16; y: 500; width: 160; model: root.comboRows }
+    function openCombo() { combo.open() }
+    readonly property int comboIndex: combo.currentIndex
+    readonly property int comboHi: combo.highlightedIndex
+    readonly property string comboText: combo.currentText
+
+    // ---- a Tumbler whose values shrink while it is spun to the end ---------
+    property list<string> tumblerRows: ["0", "1", "2", "3", "4", "5", "6", "7"]
+    Tumbler { id: tumbler; objectName: "tumbler"; x: 300; y: 450; model: root.tumblerRows }
+    function tumblerLast() { tumbler.currentIndex = 7 }
+    readonly property int tumblerIndex: tumbler.currentIndex
+    readonly property string tumblerText: tumbler.currentText
+}
+
+Review1123dChange : Item {
+    id: root
+    width: 1000
+    height: 760
+
+    Rectangle { anchors.fill: parent; color: Theme.window }
+
+    property int spinTo: 1000
+    property int spinValue: 0
+    SpinBox { id: spin; objectName: "spin"; x: 16; y: 16; from: 0; to: root.spinTo; value: 95; onValueChanged: { root.spinValue = spin.value } }
+    readonly property int spinNow: spin.value
+
+    property real sliderTo: 100
+    Slider { id: slider; objectName: "slider"; x: 16; y: 100; width: 400; from: 0; to: root.sliderTo; value: 50 }
+    readonly property real sliderValue: slider.value
+    readonly property real sliderPos: slider.position
+
+    property real rangeTo: 100
+    RangeSlider { id: range; objectName: "range"; x: 16; y: 180; width: 400; from: 0; to: root.rangeTo; first.value: 20; second.value: 80 }
+    readonly property real rangeFirst: range.first.value
+    readonly property real rangeSecond: range.second.value
+
+    property int dlgButtons: Dialog.Ok | Dialog.Cancel
+    property int dlgAccepted: 0
+    property int dlgRejected: 0
+    Dialog {
+        id: dlg
+        title: "Buttons"
+        standardButtons: root.dlgButtons
+        onAccepted: { root.dlgAccepted = root.dlgAccepted + 1 }
+        onRejected: { root.dlgRejected = root.dlgRejected + 1 }
+        Label { text: "Body" }
+    }
+    function openDialog() { dlg.open() }
+    readonly property bool dlgOpen: dlg.opened
+
+    property int pageCount: 8
+    property int pageCurrent: 0
+    PageIndicator {
+        id: pager
+        objectName: "pager"
+        x: 16; y: 300
+        interactive: true
+        count: root.pageCount
+        currentIndex: root.pageCurrent
+        onTapped: { root.pageCurrent = index }
+    }
+    readonly property int pagerPressed: pager.pressedIndex
+
+    property int dialTo: 100
+    Dial { id: dial; objectName: "dial"; x: 500; y: 16; from: 0; to: root.dialTo; value: 90 }
+    readonly property real dialValue: dial.value
+
+    property int tumblerRows: 5
+    Tumbler { id: tumbler; objectName: "tumbler"; x: 500; y: 300; model: ["a", "b", "c", "d", "e", "f", "g"]; visibleItemCount: root.tumblerRows }
+    function tumblerTo(i: int) { tumbler.currentIndex = i }
+    readonly property int tumblerIndex: tumbler.currentIndex
+}

@@ -1,0 +1,42 @@
+// The soundboard: a pad per sound, a master volume, a mute switch, and a
+// count of presses -- each press its own voice, so fast presses overlap.
+
+import "pad.dil"
+
+PadsPage : VerticalLayout {
+    id: page
+
+    property int presses: 0
+
+    width: fill
+    height: content
+    padding: 16
+    spacing: 12
+
+    Flow {
+        width: fill
+        spacing: 12
+
+        Repeater {
+            model: ["click", "pop", "tick", "tock"]
+            delegate: Pad {
+                label: modelData
+                sound: "sounds/" + modelData + ".wav"
+                volume: master.value
+                muted: mute.checked
+                onPlayed: { page.presses = page.presses + 1 }
+            }
+        }
+    }
+
+    HorizontalLayout {
+        width: fill
+        height: content
+        spacing: 8
+        Label { text: dTr("Volume") }
+        Slider { id: master; stretch: 1; from: 0; to: 1; value: 0.8 }
+        Switch { id: mute; text: dTr("Mute") }
+    }
+
+    Label { text: dTr("%1 presses").arg(page.presses) }
+}

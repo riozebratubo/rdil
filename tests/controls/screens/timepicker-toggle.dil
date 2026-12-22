@@ -1,0 +1,57 @@
+// An app's alarm editor, reduced: a TimePicker in a Column inside a ScrollView,
+// a row under it and the days row after that. Toggling the picker's input
+// mode dial -> keyboard -> dial must move what follows it each time
+// (2026-10-21: back on the dial, the dial was drawn under the days row on
+// Android and Windows).
+
+TimePickerToggle : Rectangle {
+    id: root
+    width: 420
+    height: 900
+    color: "white"
+
+    property string im: "dial"
+
+    ScrollView {
+        anchors.fill: parent
+
+        Item {
+            width: root.width
+            height: form.height + 32
+
+            Column {
+                id: form
+                x: 16
+                y: 16
+                width: root.width - 32
+                spacing: 20
+
+                TimePicker {
+                    id: picker
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    inputMode: root.im
+                }
+                Row {
+                    width: parent.width
+                    ToolButton {
+                        id: toggle
+                        text: "T"
+                        onClicked: { root.im = root.im == "dial" ? "keyboard" : "dial" }
+                    }
+                }
+                Rectangle {
+                    id: days
+                    width: parent.width
+                    height: 40
+                    color: "#ff0000"
+                }
+                Rectangle {
+                    id: after
+                    width: parent.width
+                    height: 40
+                    color: "#00ff00"
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,13 @@
+// expect: ok
+// A control's icon: a picture tinted like its label unless a colour is given.
+Screen : VerticalLayout {
+    id: root
+    // A path worked out while running: a case has no pictures beside it.
+    property string dot: "images/dot_on.png"
+    Button { text: "Save"; icon.source: root.dot }
+    Button { icon.source: root.dot; display: Display.IconOnly }
+    Button { text: "Under"; icon.source: root.dot; display: Display.TextUnderIcon
+             icon.color: "#ff0000"; icon.width: 24 }
+    ToolButton { icon.source: root.dot }
+    Text { text: "no icon" }
+}

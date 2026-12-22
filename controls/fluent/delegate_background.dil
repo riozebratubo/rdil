@@ -1,0 +1,94 @@
+// DelegateBackground -- what a row of a list draws behind its label, in the
+// Fluent style.
+//
+// WinUI's ListViewItem: the row's own colour across it, and inside it, inset
+// 4 dp at the sides and 2 dp above and below, a rounded patch of the subtle
+// fill under the pointer (a lighter one pressed). A highlighted -- selected --
+// row keeps that patch and adds the accent pill at its left: 3 dp wide, 16 tall,
+// 10 while pressed. Keyboard focus is the FocusRing round the patch. A combo
+// box's current row (`current`) that is not the highlighted one keeps a grey
+// pill of the same shape.
+
+import "focus_ring.dil"
+
+DelegateBackground : Item {
+    id: art
+
+    property color fill: "#00000000"
+    property color ink: "#000000"
+    property real  cornerRadius: 0
+    property color outline: "#00000000"
+    property real  outlineWidth: 0
+    property bool  flat: false
+    property bool  highlighted: false
+    // A combo box's current row (ItemDelegate.dil_current); only Fluent draws it.
+    property bool  current: false
+    property bool  pressed: false
+    property bool  hovered: false
+    property bool  focused: false
+    property bool  active: true
+    property real  pressX: 0
+    property real  pressY: 0
+
+    // A highlighted row's fill is the theme's highlight, which is the patch:
+    // drawn inset rather than across the row.
+    readonly property bool patchFill: art.highlighted && art.fill == Theme.delegateHighlight
+    readonly property color patch: !art.active ? (art.patchFill ? art.fill : "#00000000")
+                                 : art.pressed ? Theme.subtleFillTertiary
+                                 : art.hovered ? (art.highlighted ? Theme.subtleFillTertiary : Theme.subtleFillSecondary)
+                                 : art.patchFill ? art.fill
+                                 : "#00000000"
+    readonly property real r: Math.max(art.cornerRadius, Theme.controlRadius)
+    readonly property bool mirrored: art.LayoutMirroring.enabled
+
+    Rectangle {
+        anchors.fill: parent
+        visible: !art.patchFill
+        color: art.fill
+        radius: art.cornerRadius
+        border.width: art.outlineWidth
+        border.color: art.outline
+    }
+
+    Item {
+        id: inner
+        x: 4
+        y: 2
+        width: Math.max(0, art.width - 8)
+        height: Math.max(0, art.height - 4)
+
+        Rectangle {
+            anchors.fill: parent
+            radius: art.r
+            color: art.patch
+        }
+        // At the row's start: the right-hand end right to left, as WinUI
+        // mirrors it (review 2026-11-22d #2).
+        Rectangle {
+            visible: art.highlighted
+            x: art.mirrored ? inner.width - width : 0
+            y: (inner.height - height) * 0.5
+            width: 3
+            height: art.pressed ? 10 : 16
+            radius: 1.5
+            color: art.active ? Theme.accentFill : Theme.accentFillDisabled
+        }
+        // A combo box's current row, while the pointer or the keys are on
+        // another: the same pill in a mid grey, so the list still says which
+        // one is picked (the accent pill follows the pointer).
+        Rectangle {
+            visible: art.current && !art.highlighted
+            x: art.mirrored ? inner.width - width : 0
+            y: (inner.height - height) * 0.5
+            width: 3
+            height: 16
+            radius: 1.5
+            color: art.active ? Theme.comboCurrentPill : Theme.accentFillDisabled
+        }
+        FocusRing {
+            anchors.fill: parent
+            shown: art.focused && art.active
+            cornerRadius: art.r
+        }
+    }
+}

@@ -1,0 +1,104 @@
+// SliderGroove -- the groove and handle of a Slider, in the Fluent style.
+//
+// WinUI's Slider: a 4 dp track in the strong fill, the part behind the thumb in
+// the accent. The thumb is a 20 dp disc of the solid control fill with a thin
+// rim, and an accent dot inside it -- 12 dp, 14 under the pointer, 10 pressed.
+// A discrete slider shows a tick under the track for each step. Keyboard focus
+// is the FocusRing round the thumb.
+
+import "focus_ring.dil"
+
+SliderGroove : Item {
+    id: art
+
+    property real position: 0
+    property bool vertical: false
+    // Step marks, one per step when the Slider is discrete (Slider.ticks).
+    property int  ticks: 0
+    property bool pressed: false
+    property bool hovered: false
+    property bool focused: false
+    property bool active: true
+    property real handleSize: Theme.handleSize
+    property real groove: Theme.trackThickness
+
+    readonly property real room: (art.vertical ? art.height : art.width) - art.handleSize
+    readonly property real along: art.room * art.position
+    // A slider on a coloured bar gives its own ink: when `tinted`, the fill and
+    // the dot are `tint` (the track a third of it) instead of the accent.
+    property bool  tinted: false
+    property color tint: "#FFFFFFFF"
+    readonly property color track: art.active ? (art.tinted ? Dil.alpha(art.tint, 0.33) : Theme.trackColor)
+                                              : Theme.controlStrongFillDisabled
+    readonly property color fill: art.active ? (art.tinted ? art.tint : Theme.trackActiveColor)
+                                             : Theme.accentFillDisabled
+
+    property real dot: art.handleSize * (!art.active ? 0.6 : art.pressed ? 0.5 : art.hovered ? 0.7 : 0.6)
+    Behavior on dot { NumberAnimation { duration: 83; easing.type: Easing.OutQuad } }
+
+    // The groove, across the middle.
+    Rectangle {
+        x: art.vertical ? (art.width - art.groove) * 0.5 : art.handleSize * 0.5
+        y: art.vertical ? art.handleSize * 0.5 : (art.height - art.groove) * 0.5
+        width: art.vertical ? art.groove : art.width - art.handleSize
+        height: art.vertical ? art.height - art.handleSize : art.groove
+        radius: art.groove * 0.5
+        color: art.track
+    }
+
+    // ...and the part of it behind the handle.
+    Rectangle {
+        x: art.vertical ? (art.width - art.groove) * 0.5 : art.handleSize * 0.5
+        y: art.vertical ? art.handleSize * 0.5 + (art.room - art.along) : (art.height - art.groove) * 0.5
+        width: art.vertical ? art.groove : art.along
+        height: art.vertical ? art.along : art.groove
+        radius: art.groove * 0.5
+        color: art.fill
+    }
+
+    // The ticks, 4 dp long, beyond the groove on the side away from the label:
+    // `ticks` marks, one per step, both ends counted (see Slider.ticks), so
+    // the k-th sits at k/(ticks-1) -- on its step's snap position.
+    Repeater {
+        model: art.ticks > 1 ? art.ticks : 0
+        Rectangle {
+            x: art.vertical ? (art.width + art.handleSize) * 0.5 + 2
+                            : art.handleSize * 0.5 + art.room * index / (art.ticks - 1) - 0.5
+            y: art.vertical ? art.handleSize * 0.5 + art.room * index / (art.ticks - 1) - 0.5
+                            : (art.height + art.handleSize) * 0.5 + 2
+            width: art.vertical ? 4 : 1
+            height: art.vertical ? 1 : 4
+            color: Theme.controlStrongFill
+        }
+    }
+
+    Item {
+        x: art.vertical ? (art.width - art.handleSize) * 0.5 : art.along
+        y: art.vertical ? (art.room - art.along) : (art.height - art.handleSize) * 0.5
+        width: art.handleSize
+        height: art.handleSize
+
+        Rectangle {
+            anchors.fill: parent
+            radius: art.handleSize * 0.5
+            color: Theme.controlSolidFill
+            border.width: 1
+            border.color: Theme.controlStroke
+        }
+        Rectangle {
+            x: (art.handleSize - art.dot) * 0.5
+            y: (art.handleSize - art.dot) * 0.5
+            width: art.dot
+            height: art.dot
+            radius: art.dot * 0.5
+            color: art.active && !art.tinted && art.pressed ? Theme.accentFillTertiary
+                 : art.active && !art.tinted && art.hovered ? Theme.accentFillSecondary
+                 : art.fill
+        }
+        FocusRing {
+            anchors.fill: parent
+            shown: art.focused && art.active
+            cornerRadius: art.handleSize * 0.5
+        }
+    }
+}

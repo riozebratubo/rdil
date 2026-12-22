@@ -1,0 +1,8 @@
+// aim: a reflected or routes global
+global Cfg reflect {
+    property int n: 1
+}
+Screen : VerticalLayout {
+    id: root
+    Text { text: "{Cfg.n}" }
+}

@@ -1,0 +1,42 @@
+// An element's own properties: in a block each copy has its own (written by its
+// handlers, given by a binding, read by what the copy holds), and on an element in no
+// block the screen keeps it.
+Screen : VerticalLayout {
+    id: root
+    property int n: 3
+    property int picked: -1
+    spacing: 2
+
+    Rectangle {
+        id: head
+        property bool lit: false
+        property int  hits: 0
+        property string title: "{hits} hits {lit}"
+        height: lit ? 24 : 14
+        color: lit ? "#f0c040" : "#2a2a34"
+        onClicked: { lit = !lit; hits += 1 }
+        Text { text: head.title; color: "#101018" }
+    }
+
+    for i in n {
+        Rectangle {
+            id: card
+            property bool open: false
+            property int  taps: 0
+            property real grow: taps * 4
+            property string label: "{i}: {taps} {open}"
+            height: (open ? 30 : 16) + grow
+            width: 120
+            color: open ? "#30d0a0" : "#7a5af0"
+            onClicked: {
+                open = !open
+                taps += 1
+                card.taps = card.taps + 1
+                root.picked = i
+            }
+            Text { text: "{card.label} {root.picked}"; color: open ? "#101018" : "#f0f0f0" }
+        }
+    }
+
+    Text { text: "{root.n} {root.picked} {head.hits}"; onClicked: { root.n = root.n > 4 ? 1 : root.n + 1; head.hits = 0 } }
+}

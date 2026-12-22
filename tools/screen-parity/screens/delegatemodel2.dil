@@ -1,0 +1,22 @@
+// A DelegateModel over a tree, its rootIndex moved from buttons.
+struct Node { label: string, kids: list<Node> }
+
+Screen : VerticalLayout {
+    id: root
+    property tree<Node> t
+    property list<int> at: []
+    spacing: 3
+
+    DelegateModel {
+        id: dm
+        model: root.t
+        rootIndex: root.at
+        delegate: Text { text: model.label }
+    }
+
+    Text { text: "{dm.count}" }
+    Text { text: "under"; onClicked: { root.at = [0] } }
+    Text { text: "all"; onClicked: { root.at = [] } }
+
+    ListView { height: 80; model: dm }
+}

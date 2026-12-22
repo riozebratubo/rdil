@@ -1,0 +1,23 @@
+// date values: made, read, moved, compared and formatted; Calendar.days() and weekdays().
+Screen : VerticalLayout {
+    id: root
+    property date start: Date.fromString("2026-03-15T10:30:00")
+    property date other: Date.fromString("2026-03-15T10:30:00")
+    property int n: 0
+    spacing: 2
+
+    Text { text: "{root.start.getFullYear()} {root.start.getMonth()} {root.start.getDate()} {root.start.getDay()} {root.start.getHours()}" }
+    Text { text: "{Dil.formatDate(root.start, \"yyyy-MM-dd\")} {root.start == root.other} {root.other < root.start} {root.n}" }
+    Text { text: "{root.start.daysTo(root.other)} {Dil.formatDateTime(root.other, \"dd/MM hh:mm\")}" }
+
+    Rectangle {
+        width: 60
+        height: 20
+        color: "#7a5af0"
+        onClicked: {
+            root.n += 1
+            root.other = root.other.addDays(root.n * 3)
+            if root.other > root.start { root.start = root.start.addMonths(1) }
+        }
+    }
+}

@@ -1,0 +1,11 @@
+// expect: ok
+// A PinchHandler moves the item it names.
+Pinching : Item {
+    id: root
+    Rectangle {
+        id: box
+        width: 20
+        height: 20
+    }
+    PinchHandler { target: box }
+}

@@ -1,0 +1,8 @@
+// aim: creating an inline Component, or pushing a page
+Screen : VerticalLayout {
+    id: root
+    Column { id: board }
+    Component { id: made; Text { property string t: "m"; text: t } }
+    Loader { id: l }
+    Text { text: "x"; onClicked: { let a = made.createObject(board, { t: "y" }) } }
+}

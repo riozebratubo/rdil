@@ -1,0 +1,335 @@
+# One document a line: name, a tab, the markup (\n \t \r and \\ are escapes).
+# What each is for: how the old engine counted character positions.
+empty	
+text	abc
+p	<p>abc</p>
+pp	<p>abc</p><p>de</p>
+ws-between	<p>abc</p>\n   \n<p>de</p>
+ws-inside	<p>  ab   cd\n\t ef  </p>
+ws-spans	<p>a <b> b </b> c</p>
+ws-span-edges	<p><span> </span>a<span> </span></p>
+ws-inline-only	<b>a</b> <i>b</i>
+nbsp	<p>&nbsp;a&nbsp;&nbsp;b&nbsp;</p>
+nbsp-space	<p>a &nbsp; b</p>
+crlf	<p>a\r\nb\rc</p>
+emoji	<p>a\U0001F600b</p><p>z</p>
+combining	<p>e\u0301x</p>
+shy-zwsp	<p>a&shy;b&#8203;c</p>
+div-mixed	text<div>in</div>tail
+div-nested	<div><div><div>a</div></div></div><p>z</p>
+div-empty	<p>a</p><div></div><div> </div><p>z</p>
+div-around-p	<div><p>a</p></div>
+p-empty	<p>a</p><p></p><p>z</p>
+p-space	<p>a</p><p> </p><p>z</p>
+p-nbsp	<p>a</p><p>&nbsp;</p><p>z</p>
+p-br	<p>a</p><p><br></p><p>z</p>
+p-empty-only	<p></p>
+p-empty-first	<p></p><p>a</p>
+p-empty-last	<p>a</p><p></p>
+p-empty-span	<p>a</p><p><span></span></p><p>z</p>
+p-empty-anchor	<p>a</p><p><a id="k"></a></p><p>z</p>
+br-mid	<p>a<br>b</p>
+br-end	<p>a<br></p><p>z</p>
+br-two-end	<p>a<br><br></p><p>z</p>
+br-start	<p><br>a</p>
+br-between	<p>a</p><br><p>z</p>
+br-spaces	<p>a <br> b</p>
+br-after-div	<div>a</div><br>b
+br-only	<br>
+pre	<pre>ab\ncd\n\nef</pre>
+pre-lead-nl	<pre>\nab\n</pre>
+pre-lead-two	<pre>\n\nab\n\n</pre>
+pre-tabs	<pre>a\tb  c</pre>
+pre-br	<pre>a<br>b</pre>
+pre-span	<pre><span>a\n</span>b</pre>
+pre-empty	<p>a</p><pre></pre><p>z</p>
+pre-wrap	<div style="white-space:pre-wrap">  ab  \n  cd  </div>
+pre-line	<div style="white-space:pre-line">  ab  \n  cd  </div>
+nowrap	<p style="white-space:nowrap">a   b\nc</p>
+hr	<p>a</p><hr><p>z</p>
+hr-text	a<hr>z
+hr-first	<hr><p>z</p>
+hr-last	<p>a</p><hr>
+hr-only	<hr>
+hr-two	<hr><hr>
+img-alone	<img src="small.png">
+img-text	<p>a<img src="small.png">b</p>
+img-space	<p>a <img src="small.png"> b</p>
+img-between	<p>a</p><img src="small.png"><p>z</p>
+img-missing	<p>a<img src="none.png">b</p>
+img-missing-sized	<p>a<img src="none.png" width="10" height="10">b</p>
+img-nosrc	<p>a<img>b</p>
+img-alt	<p>a<img alt="words here">b</p>
+h	<h1>ab</h1><h6>cd</h6>
+quote	a<blockquote>q</blockquote>z
+center	<center>c</center>z
+dl	<dl><dt>t</dt><dd>d</dd></dl>
+ul	<ul><li>a</li><li>bc</li></ul><p>z</p>
+ul-ws	<ul>\n  <li>a</li>\n  <li>bc</li>\n</ul>
+ul-first	<ul><li>a</li></ul>
+ul-empty	<p>a</p><ul></ul><p>z</p>
+ul-empty-li	<ul><li></li><li> </li><li>c</li></ul>
+ul-only-empty-li	<p>a</p><ul><li></li></ul><p>z</p>
+ul-nested	<ul><li>a<ul><li>b</li></ul></li><li>c</li></ul>
+ul-nested-tail	<ul><li>a<ul><li>b</li></ul>tail</li></ul>
+ul-li-p	<ul><li><p>a</p></li><li><p>b</p><p>c</p></li></ul>
+ul-li-div	<ul><li><div>a</div></li></ul>
+ul-li-ul	<ul><li><ul><li>a</li></ul></li></ul>
+ul-ul	<ul><ul><li>a</li></ul></ul>
+ul-loose	<ul>loose<li>a</li><div>d</div></ul>
+li-orphan	<li>a</li><li>b</li>
+table	<table><tr><td>ab</td><td>c</td></tr></table>
+table-between	<p>a</p><table><tr><td>b</td></tr></table><p>z</p>
+table-first	<table><tr><td>b</td></tr></table><p>z</p>
+table-last	<p>a</p><table><tr><td>b</td></tr></table>
+table-text	a<table><tr><td>b</td></tr></table>z
+table-two	<table><tr><td>b</td></tr></table><table><tr><td>c</td></tr></table>
+table-empty	<p>a</p><table></table><p>z</p>
+table-empty-tr	<p>a</p><table><tr></tr></table><p>z</p>
+table-empty-td	<p>a</p><table><tr><td></td></tr></table><p>z</p>
+table-space-td	<table><tr><td> </td><td>&nbsp;</td></tr></table>
+table-cell-p	<table><tr><td><p>a</p></td><td><p>b</p><p>c</p></td></tr></table>
+table-cell-mixed	<table><tr><td>a<p>b</p>c</td></tr></table>
+table-cell-list	<table><tr><td><ul><li>a</li></ul></td></tr></table>
+table-cell-br	<table><tr><td>a<br>b<br></td></tr></table>
+table-nested	<table><tr><td><table><tr><td>in</td></tr></table></td><td>out</td></tr></table>
+table-nested-mid	<table><tr><td>a<table><tr><td>in</td></tr></table>b</td></tr></table>
+table-caption	<p>a</p><table><caption>cap</caption><tr><td>b</td></tr></table>
+table-caption-first	<table><caption>cap</caption><tr><td>b</td></tr></table>
+table-tfoot-first	<table><thead><tr><td>h</td></tr></thead><tfoot><tr><td>fff</td></tr></tfoot><tbody><tr><td>bb</td></tr></tbody></table>
+table-colspan	<table><tr><td colspan="2">a</td></tr><tr><td>b</td><td>c</td></tr></table>
+table-rowspan	<table><tr><td rowspan="2">a</td><td>b</td></tr><tr><td>c</td></tr></table>
+table-ragged	<table><tr><td>a</td></tr><tr><td>b</td><td>c</td><td>d</td></tr></table>
+table-col	<table><colgroup><col><col></colgroup><tr><td>a</td></tr></table>
+table-stray	<table>stray<tr><td>a</td></tr></table>
+table-li	<ul><li><table><tr><td>a</td></tr></table></li></ul>
+table-li-text	<ul><li>x<table><tr><td>a</td></tr></table>y</li></ul>
+table-quote	<blockquote><table><tr><td>a</td></tr></table></blockquote>
+table-in-div	<p>p</p><div><table><tr><td>a</td></tr></table></div><p>z</p>
+table-hr	<table><tr><td>a</td></tr></table><hr><p>z</p>
+table-br	<table><tr><td>a</td></tr></table><br><p>z</p>
+table-cell-hr	<table><tr><td><hr></td></tr></table>
+table-anchors	<table id="t"><tr id="r"><td id="c">a</td></tr></table><p id="p">z</p>
+anchor-between	<p>a</p><a id="x"></a><p>z</p>
+anchor-inline	<p>ab<a id="x"></a>cd</p>
+anchor-named	<p>ab<a name="x">cd</a></p>
+anchor-block	<div id="x"><p id="y">a</p></div><ul id="u"><li id="l">b</li></ul>
+anchor-end	<p>a</p><a id="x"></a>
+anchor-empty-p	<p>a</p><p id="x"></p><p>z</p>
+display-none	<p>a<span style="display:none">hidden</span>b</p><p style="display:none">x</p><p>z</p>
+visibility	<p>a<span style="visibility:hidden">hid</span>b</p>
+comment	<p>a<!-- no -->b</p>
+head	<html><head><title>T</title><style>p{color:red}</style></head><body><p>a</p></body></html>
+script	<p>a</p><script>var x;</script><p>z</p>
+forms	<p>a<input value="v"><button>bb</button><select><option>oo</option></select><textarea>tt</textarea>z</p>
+media-els	<p>a<iframe>if</iframe><object>ob</object><video>vi</video><canvas>ca</canvas>z</p>
+noscript	<p>a<noscript>ns</noscript>z</p>
+template	<p>a<template><p>t</p></template>z</p>
+svg	<p>a<svg width="10" height="10"><text>sv</text></svg>z</p>
+span-block	<p>a<span style="display:block">b</span>c</p>
+inline-div	a<div style="display:inline">b</div>c
+section	a<section>s</section>z
+section-p	<section><p>a</p></section><section><p>z</p></section>
+unknown	a<custom>u</custom>z
+break-empty	<p>a</p><div style="page-break-before:always"></div><p>z</p>
+upper	<p style="text-transform:uppercase">stra\u00dfe</p><p>z</p>
+tail-p	<p>x</p>tail
+gap-p	<p>x</p>\n<p>z</p>
+tail-div	<div>x</div>tail
+gap-div	<div>x</div>\n<p>z</p>
+tail-h1	<h1>x</h1>tail
+gap-h1	<h1>x</h1>\n<p>z</p>
+tail-h6	<h6>x</h6>tail
+gap-h6	<h6>x</h6>\n<p>z</p>
+tail-blockquote	<blockquote>x</blockquote>tail
+gap-blockquote	<blockquote>x</blockquote>\n<p>z</p>
+tail-pre	<pre>x</pre>tail
+gap-pre	<pre>x</pre>\n<p>z</p>
+tail-ul	<ul><li>x</li></ul>tail
+gap-ul	<ul><li>x</li></ul>\n<p>z</p>
+tail-ol	<ol><li>x</li></ol>tail
+gap-ol	<ol><li>x</li></ol>\n<p>z</p>
+tail-dl	<dl><dt>x</dt></dl>tail
+gap-dl	<dl><dt>x</dt></dl>\n<p>z</p>
+tail-center	<center>x</center>tail
+gap-center	<center>x</center>\n<p>z</p>
+tail-address	<address>x</address>tail
+gap-address	<address>x</address>\n<p>z</p>
+tail-table	<table><tr><td>x</td></tr></table>tail
+gap-table	<table><tr><td>x</td></tr></table>\n<p>z</p>
+tail-li	<ul><li>x</li>tail</ul>
+gap-li	<ul><li>x</li>\n<p>z</p></ul>
+tail-dt	<dl><dt>x</dt>tail</dl>
+gap-dt	<dl><dt>x</dt>\n<p>z</p></dl>
+tail-dd	<dl><dd>x</dd>tail</dl>
+gap-dd	<dl><dd>x</dd>\n<p>z</p></dl>
+tail-section	<section>x</section>tail
+gap-section	<section>x</section>\n<p>z</p>
+tail-custom	<custom>x</custom>tail
+gap-custom	<custom>x</custom>\n<p>z</p>
+tail-span	<span>x</span>tail
+gap-span	<span>x</span>\n<p>z</p>
+tail-b	<b>x</b>tail
+gap-b	<b>x</b>\n<p>z</p>
+tail-form	<form>x</form>tail
+gap-form	<form>x</form>\n<p>z</p>
+tail-figure	<figure>x</figure>tail
+gap-figure	<figure>x</figure>\n<p>z</p>
+tail-a	<a>x</a>tail
+gap-a	<a>x</a>\n<p>z</p>
+tail-font	<font>x</font>tail
+gap-font	<font>x</font>\n<p>z</p>
+tail-nobr	<nobr>x</nobr>tail
+gap-nobr	<nobr>x</nobr>\n<p>z</p>
+tail-menu	<menu><li>x</li></menu>tail
+gap-menu	<menu><li>x</li></menu>\n<p>z</p>
+tail-header	<header>x</header>tail
+gap-header	<header>x</header>\n<p>z</p>
+gap-end-div	<div><p>a</p>\n</div><p>z</p>
+gap-end-body	<body><p>a</p>\n</body>
+gap-end-doc	<p>a</p>\n
+gap-after-div	<div><p>a</p></div>\n<p>z</p>
+gap-two-levels	<div><div><p>a</p></div></div>\n<p>z</p>
+gap-open	<div>\n<p>a</p></div>
+gap-open-nested	<p>q</p><div>\n<p>a</p></div>
+gap-before-inline	<p>a</p>\n<b>z</b>
+gap-before-div	<p>a</p>\n<div>z</div>
+gap-before-ul	<p>a</p>\n<ul><li>z</li></ul>
+gap-before-hr	<p>a</p>\n<hr>\n<p>z</p>
+gap-before-table	<p>a</p>\n<table>\n<tr>\n<td>b</td>\n</tr>\n</table>\n<p>z</p>
+gap-cell	<table><tr><td>\n<p>a</p>\n<p>b</p>\n</td></tr></table>
+gap-trailing-space	<p>a </p>\n<p>z</p>
+gap-comment	<p>a</p>\n<!--c-->\n<p>z</p>
+gap-anchor	<p>a</p>\n<a id="k"></a>\n<p>z</p>
+gap-empty-p	<p>a</p>\n<p></p>\n<p>z</p>
+gap-empty-div	<p>a</p>\n<div></div>\n<p>z</p>
+gap-br	<p>a</p>\n<br>\n<p>z</p>
+gap-img	<p>a</p>\n<img src="small.png">\n<p>z</p>
+gap-span	<p>a</p><span> </span><p>z</p>
+gap-nbsp	<p>a</p>&nbsp;<p>z</p>
+gap-inline-ws	<b>a</b>\n<i>b</i>
+ws-after-br	<p>a<br>\nb</p>
+ws-before-br	<p>a\n<br>b</p>
+ws-after-img	<p><img src="small.png">\n</p>
+ws-li-lead	<ul><li>\n a\n </li></ul>
+ws-cell	<table><tr><td> a </td></tr></table>
+ws-u3000	<p>a\u3000\u3000b\u2003c</p>
+ws-ff	<p>a\u000cb\u200bc</p>
+anchor-before-br	<p>a<a id="k"></a><br>b</p>
+anchor-ws	<p>a</p>\n<div id="k">\n<p>z</p></div>
+anchor-heading	<p>a</p>\n<h2 id="k">z</h2>
+anchor-hr	<p>a</p><hr id="k"><p>z</p>
+anchor-img	<p>a<img id="k" src="small.png">b</p>
+anchor-section	<p>a</p><section id="k"><h2>z</h2></section>
+w-pp-sp	<p>a</p> <p>z</p>
+w-end-sp	<p>a</p> 
+w-close-sp	<div><p>a</p> </div>
+w-open-sp	<p>q</p><div> <p>a</p></div>
+w-inline-sp	<p><b>a</b> <b>z</b></p>
+w-pp-sp2	<p>a</p>  <p>z</p>
+w-end-sp2	<p>a</p>  
+w-close-sp2	<div><p>a</p>  </div>
+w-open-sp2	<p>q</p><div>  <p>a</p></div>
+w-inline-sp2	<p><b>a</b>  <b>z</b></p>
+w-pp-nl	<p>a</p>\n<p>z</p>
+w-end-nl	<p>a</p>\n
+w-close-nl	<div><p>a</p>\n</div>
+w-open-nl	<p>q</p><div>\n<p>a</p></div>
+w-inline-nl	<p><b>a</b>\n<b>z</b></p>
+w-pp-nl2	<p>a</p>\n\n<p>z</p>
+w-end-nl2	<p>a</p>\n\n
+w-close-nl2	<div><p>a</p>\n\n</div>
+w-open-nl2	<p>q</p><div>\n\n<p>a</p></div>
+w-inline-nl2	<p><b>a</b>\n\n<b>z</b></p>
+w-pp-nlsp	<p>a</p>\n <p>z</p>
+w-end-nlsp	<p>a</p>\n 
+w-close-nlsp	<div><p>a</p>\n </div>
+w-open-nlsp	<p>q</p><div>\n <p>a</p></div>
+w-inline-nlsp	<p><b>a</b>\n <b>z</b></p>
+w-pp-spnl	<p>a</p> \n<p>z</p>
+w-end-spnl	<p>a</p> \n
+w-close-spnl	<div><p>a</p> \n</div>
+w-open-spnl	<p>q</p><div> \n<p>a</p></div>
+w-inline-spnl	<p><b>a</b> \n<b>z</b></p>
+w-pp-tab	<p>a</p>\t<p>z</p>
+w-end-tab	<p>a</p>\t
+w-close-tab	<div><p>a</p>\t</div>
+w-open-tab	<p>q</p><div>\t<p>a</p></div>
+w-inline-tab	<p><b>a</b>\t<b>z</b></p>
+w-pp-crlf	<p>a</p>\r\n<p>z</p>
+w-end-crlf	<p>a</p>\r\n
+w-close-crlf	<div><p>a</p>\r\n</div>
+w-open-crlf	<p>q</p><div>\r\n<p>a</p></div>
+w-inline-crlf	<p><b>a</b>\r\n<b>z</b></p>
+w-pp-nltab	<p>a</p>\n\t<p>z</p>
+w-end-nltab	<p>a</p>\n\t
+w-close-nltab	<div><p>a</p>\n\t</div>
+w-open-nltab	<p>q</p><div>\n\t<p>a</p></div>
+w-inline-nltab	<p><b>a</b>\n\t<b>z</b></p>
+w-div-gap	<div>a</div> <div>z</div>
+w-div-tail-nl	<div>a</div>\nz
+w-p-tail-nl	<p>a</p>\nz
+w-p-tail-sp	<p>a</p> z
+w-span-before-p	<p>a</p><span></span> <p>z</p>
+w-after-open-p	<p> a</p>
+w-after-open-p-nl	<p>\na</p>
+w-before-close-p	<p>a </p>
+w-before-close-p-nl	<p>a\n</p>
+w-after-open-b	<p>x <b> a</b></p>
+w-br-nl-sp	<p>a<br>  b</p>
+w-comment-sp	<p>a</p> <!--c--> <p>z</p>
+w-two-gaps	<p>a</p> <p></p> <p>z</p>
+w-after-hr	<hr> <p>z</p>
+w-after-table	<table><tr><td>a</td></tr></table> <p>z</p>
+w-before-table	<p>a</p> <table><tr><td>b</td></tr></table>
+w-after-ul	<ul><li>a</li></ul> <p>z</p>
+w-li-close	<ul><li>a </li> <li>z</li></ul>
+w-nested-close	<div><div><p>a</p> </div> </div> <p>z</p>
+br-after-ul	<ul><li>a</li></ul><br><p>z</p>
+br-after-p	<p>a</p><br>z
+br-after-hr	<hr><br><p>z</p>
+br-after-table2	<table><tr><td>a</td></tr></table><br><br><p>z</p>
+br-after-table-text	<table><tr><td>a</td></tr></table><br>q
+img-after-div	<div>a</div><img src="small.png">
+img-after-p	<p>a</p><img src="small.png">
+hr-in-div	<div>a<hr>b</div>c
+hr-in-p	<p>a<hr>b</p>
+p-in-p	<p>a<p>b
+hr-after-div	<div>a</div><hr>
+li-value	<ol><li value="7">a</li></ol>
+empty-h	<p>a</p><h1></h1><p>z</p>
+empty-pre-between	<p>a</p><pre>\n</pre><p>z</p>
+empty-blockquote	<p>a</p><blockquote></blockquote><p>z</p>
+empty-div-end	<p>a</p><div></div>
+empty-div-tail	<p>a</p><div></div>z
+empty-p-tail	<p>a</p><p></p>z
+empty-p-hr	<p></p><hr>
+empty-p-table	<p></p><table><tr><td>a</td></tr></table>
+empty-p-ul	<p></p><ul><li>a</li></ul>
+ws-zwsp-only	<p>a</p><p>\u200b</p><p>z</p>
+ws-u3000-only	<p>a</p><p>\u3000</p><p>z</p>
+ws-u2003-only	<p>a</p><p>\u2003</p><p>z</p>
+q-empty-td-only	<table><tr><td></td></tr></table>
+q-empty-td-text	<table><tr><td></td></tr></table>q
+q-empty-td-p	<table><tr><td></td></tr></table><p>z</p>
+q-empty-2td	<p>a</p><table><tr><td></td><td></td></tr></table><p>z</p>
+q-last-empty-td	<p>a</p><table><tr><td>b</td><td></td></tr></table><p>z</p>
+q-emptyp-table	<p>a</p><p></p><table><tr><td>b</td></tr></table>
+q-table-ws-p	<table><tr><td>b</td></tr></table>\n  <p>z</p>
+q-hr-ws	<hr>\n  <p>z</p>
+q-table-ws-div-end	<div><table><tr><td>b</td></tr></table>\n  </div>\n  <p>z</p>
+q-u3000-lead	<p>\u3000\u3000a</p>
+q-u2003-lead	<p>\u2003a</p>
+q-u3000-after-br	<p>a<br>\u3000b</p>
+q-crlf-indent	<p>a</p>\r\n  <p>z</p>
+q-text-ws-p	text\n  <p>z</p>
+q-ws-p-end	<p>a</p>\n</body>\n</html>
+q-span-ws-lead	<p><span> </span><b> a</b></p>
+q-cell-ws-close	<table><tr><td><p>a</p>\n  </td></tr></table>
+q-caption-p	<table><caption><p>c</p></caption><tr><td>b</td></tr></table>
+q-li-gap	<ul>\n  <li>\n    <p>a</p>\n  </li>\n  <li>b</li>\n</ul>\n  <p>z</p>
+gap-after-br	<p>a<br></p>\n\n<p>z</p>
+gap-after-br-only	<p><br></p>\n  <p>z</p>
+gap-after-space	<p>a </p>\n  <p>z</p>
+gap-after-nbsp	<p>&nbsp;</p>\n  <p>z</p>
+gap-after-img	<p><img src="small.png"></p>\n  <p>z</p>

@@ -1,0 +1,1 @@
+{ "rules": { "empty-handler": "error", "unused-local": "off", "no-such-rule": "warn" } }

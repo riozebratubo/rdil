@@ -1,0 +1,33 @@
+// expect: ok
+// style: both
+// Pane, Frame and GroupBox hold what is written in them.
+Screen : VerticalLayout {
+    id: root
+    Pane {
+        VerticalLayout {
+            width: fill
+            height: fill
+            spacing: Theme.spacing
+            clip: false
+
+            Label { text: "one" }
+            CheckBox { text: "two" }
+        }
+    }
+    Frame {
+        padding: 20
+        Label { text: "in a frame" }
+    }
+    GroupBox {
+        title: "Network"
+        VerticalLayout {
+            width: fill
+            height: fill
+            spacing: Theme.spacing
+            clip: false
+
+            Switch { text: "Wi-Fi" }
+            Switch { text: "Bluetooth" }
+        }
+    }
+}

@@ -1,0 +1,20 @@
+// native_type1.dil for dilc.
+native type Vm class "app::Box1" header "tools/screen-parity/native_box.h"
+
+Screen : VerticalLayout {
+    id: root
+    property Vm vm
+    property int sets: 0
+    spacing: 4
+
+    Rectangle {
+        width: 60
+        height: 20
+        color: "#7a5af0"
+        onClicked: native {
+            self.set_vm(self.vm() ? nullptr : app::one_box());
+            self.set_sets(self.sets() + 1);
+        }
+    }
+    Text { text: "{root.vm ? \"held\" : \"none\"} {root.sets}" }
+}

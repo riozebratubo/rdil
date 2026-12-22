@@ -1,0 +1,159 @@
+// PullToRefresh -- pull a list down from its top to refresh it: a spinner
+// comes down (Material) or shows in the gap the list is pulled open by (iOS,
+// Fluent), and holding past the threshold and letting go says `refresh()`.
+//
+//     PullToRefresh {
+//         anchors.fill: parent
+//         refreshing: vm.loading
+//         onRefresh: { vm.reload() }
+//         ListView { model: vm.rows; ... }
+//     }
+//
+// It finds the Flickable inside it -- a ListView, a GridView, a ScrollView,
+// a Flickable, however deep, also one that comes later (an `if`, a Loader)
+// -- and turns its pull on. The same pull can be
+// written on the view itself, without this around it:
+//
+//     ListView {
+//         pullToRefresh: true
+//         refreshing: vm.loading
+//         onRefresh: { vm.reload() }
+//     }
+//
+// Either way the style draws the indicator (Theme.pull*). Give this one an
+// `indicator:` to draw your own: it is put at the top in the middle, and
+// moved down with the pull; read `progress` (0 at rest, 1 at the threshold)
+// and `refreshing` to draw it.
+//
+// `refreshing` is the app's: true while the refresh runs, which holds the
+// indicator out; false puts it away. A pull let go past the threshold while
+// it is already refreshing asks nothing more.
+
+PullToRefresh : Item {
+    id: control
+
+    default property alias content: holder.children
+
+    property bool refreshing: false
+
+    // How far the pull has gone, in dp, and as a share of the threshold.
+    readonly property real pullDistance: control.dil_target.pullDistance
+    readonly property real progress: Theme.pullThreshold > 0 ? control.pullDistance / Theme.pullThreshold : 0
+
+    callback refresh()
+
+    slot indicator: indicatorHolder
+
+    width: fill
+    height: fill
+
+    // The view inside, once found.
+    property element dil_target
+
+    Item {
+        id: holder
+        anchors.fill: parent
+    }
+
+    // A custom indicator, at the top in the middle: coming down with the pull
+    // (Material) or in the middle of the gap (iOS).
+    StackLayout {
+        id: indicatorHolder
+        width: content
+        height: content
+        clip: false
+        x: (control.width - width) * 0.5
+        y: Theme.pullMode == 1 ? (control.pullDistance - height) * 0.5
+                               : control.pullDistance - height
+        visible: control.pullDistance > 0.5 || control.refreshing
+    }
+
+    readonly property int dil_count: control.dil_target.refreshCount
+    property int dil_seen: 0
+    onDil_countChanged: {
+        if control.dil_count > control.dil_seen {
+            control.dil_seen = control.dil_count
+            control.refresh()
+        }
+    }
+    onRefreshingChanged: { control.dil_apply() }
+    onEnabledChanged: { control.dil_apply() }
+
+    // A view that comes later (in an `if`, a Loader) or takes the place of
+    // one that went: looked for when any Flickable is made
+    // (Flickable::on_born), once it is in its tree -- not polled (review
+    // 2026-11-23b: one with no view woke the app 4 times a second).
+    property bool dil_hasTarget: false
+    property int  dil_born: 0
+    onDil_bornChanged: { if !control.dil_hasTarget { Dil.callLater(dil_find) } }
+    // What the runtime calls (D59, D62: DIL's hands it lambdas): a view was
+    // made somewhere, the one it holds went.
+    function dil_bornTick() { dil_born = dil_born + 1 }
+    function dil_targetGone() native {
+        self.set_dil_has_target_(false);
+        self.set_dil_target_(None);
+    }
+
+    function dil_listenBorn() native {
+        let (me, born) = (self.dil_root_item(), self.fire_dil_born_tick_());
+        self.cx().tree.flick_on_born(me, born);
+    }
+
+    // The first Flickable under the holder, turned on to pull; drawn by the
+    // runtime unless an indicator was given here. It hears when the view goes
+    // (Flickable::on_gone) and lets go of it, rather than reading freed memory.
+    function dil_find() native {
+        fn find(t: &rdil_ui::item::Tree, it: ItemId) -> Option<ItemId> {
+            if t.flickable(it).is_some() {
+                return Some(it);
+            }
+            (0..t.child_count(it)).filter_map(|i| t.child_at(it, i)).find_map(|k| find(t, k))
+        }
+        let (me, holder, gone) = (self.dil_root_item(), self.holder_item(), self.fire_dil_target_gone_());
+        let now = find(&self.cx().tree, holder);
+        let was = self.dil_target_().filter(|&w| self.cx().tree.flickable(w).is_some());
+        if was == now {
+            return;
+        }
+        let t = &mut self.cx().tree;
+        if let Some(old) = was {
+            t.flick_forget_gone(old, me);
+            if let Some(f) = t.flickable_mut(old) {
+                f.pull_refresh = false;
+            }
+        }
+        let mut seen = None;
+        if let Some(new) = now {
+            t.flick_on_gone(new, me, gone);
+            seen = t.flickable(new).map(|f| f.refresh_count());
+        }
+        self.set_dil_target_(now);
+        self.set_dil_has_target_(now.is_some());
+        if let Some(n) = seen {
+            self.set_dil_seen_(n);
+        }
+        self.dil_apply_();
+    }
+    function dil_apply() native {
+        let Some(it) = self.dil_target_() else { return };
+        let (me, indicators, refreshing) = (self.dil_root_item(), self.indicator_holder_item(), self.refreshing());
+        let t = &mut self.cx().tree;
+        let enabled = t.get(me).is_some_and(|n| n.enabled);
+        let has_indicator = t.child_count(indicators) > 0;
+        let Some(f) = t.flickable_mut(it) else { return };
+        f.pull_refresh = enabled;
+        f.refreshing = refreshing;
+        f.pull_paints = !has_indicator;
+        t.want_next_frame();
+    }
+
+    Component.onCompleted: { control.dil_listenBorn(); control.dil_find() }
+    Component.onDestruction: native {
+        let (me, target) = (self.dil_root_item(), self.dil_target_());
+        let t = &mut self.cx().tree;
+        t.flick_forget_born(me);
+        if let Some(old) = target {
+            t.flick_forget_gone(old, me);
+        }
+    }
+}

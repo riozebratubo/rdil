@@ -1,0 +1,13 @@
+// expect: no overload of `f` takes (vec2)
+Case : Item {
+    Rectangle {
+        width: 40; height: 40
+        ShaderEffect {
+            u0: 0.5
+            fragment {
+float f(float x) { return x; }
+void main() { fColor = vec4(f(vec2(1.0))); }
+            }
+        }
+    }
+}

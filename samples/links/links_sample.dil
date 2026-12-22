@@ -1,0 +1,279 @@
+// samples/links -- what other apps hand this one, and the
+// device check for it.
+//
+//   Links    the link that started the app (launchUrl) and every one since:
+//            links:// (a custom scheme) and https://example.com/links (a
+//            verified link, inert until the site serves gen/links/*); a link
+//            that names a route (links.nav: item/42, note/hello) opens its
+//            page, made when it is opened, and a page's "Copy its link"
+//            builds the link back (Nav.itemUrl)
+//   Shared   text and files from a share sheet; an image shared is shown
+//   Drop     files and text dragged in from another app (DropArea)
+//
+// Built with dil_app(... LINKS dillinks: https://example.com/links
+// SHARE_IN text/plain image/* */*) -- see CMakeLists.txt. To try it:
+//
+//   adb shell am start -a android.intent.action.VIEW -d "dillinks://item/42"
+//   adb shell am start -a android.intent.action.VIEW -d "dillinks://note/hello%20there"
+//   adb shell am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT "hello"
+//   start dillinks://item/42                      (Windows, once the app has run)
+
+LinksSample : Item {
+    id: app
+
+    property int    tab: 0
+    property string log: ""
+    property string sharedText: ""
+    property string sharedImage: ""
+    property int    sharedFiles: 0
+    property string dropped: ""
+    property list<string> droppedFiles: []
+
+    function note(line: string) {
+        app.log = line + "\n" + app.log
+    }
+
+    Component.onCompleted: { Theme.dark = Screen.darkMode }
+
+    Inbound {
+        id: inbound
+        // A link that names a route opens its page (the link that started
+        // the app comes here too); any other is only noted.
+        onLinkOpened: {
+            const routed = Nav.open(url)
+            app.note((routed ? "opened " : "link ") + url)
+            if routed { app.tab = 0 }
+        }
+        onShared: {
+            app.sharedText = text
+            app.sharedFiles = files.length
+            app.sharedImage = ""
+            for (let i = 0; i < files.length; i++) {
+                app.note("file " + files[i] + " (" + mimeTypes[i] + ")")
+                if (mimeTypes[i].startsWith("image/"))
+                    app.sharedImage = files[i]
+            }
+            app.note("shared: " + files.length + " files, text \"" + text + "\"")
+        }
+    }
+
+    Navigator { routes: Nav; stack: linkStack }
+
+    ApplicationWindow {
+        anchors.fill: parent
+
+        header: ToolBar {
+            Label {
+                stretch: 1
+                text: dTr("Links")
+                fontSize: Theme.titleFontSize
+            }
+        }
+
+        VerticalLayout {
+            width: fill
+            height: fill
+
+            TabBar {
+                width: fill
+                currentIndex: app.tab
+                onCurrentIndexChanged: { app.tab = currentIndex }
+                TabButton { text: dTr("Links") }
+                TabButton { text: dTr("Shared") }
+                TabButton { text: dTr("Drop") }
+            }
+
+            StackLayout {
+                width: fill
+                height: content
+                currentIndex: app.tab
+
+                // ---- links: the pages a link opens go on this stack ----------------
+
+                StackView {
+                    id: linkStack
+                    width: fill
+                    height: 260
+                    initialItem: linksHome
+
+                    Page {
+                        id: linksHome
+                        VerticalLayout {
+                            width: fill
+                            height: content
+                            padding: 12
+                            spacing: 8
+
+                            Text {
+                                width: fill
+                                color: Theme.onSurface
+                                wrapMode: Text.Wrap
+                                text: dTr("Started by: %1").arg(inbound.launchUrl == "" ? dTr("(the launcher)") : inbound.launchUrl)
+                            }
+                            Text {
+                                width: fill
+                                color: Theme.onSurface
+                                wrapMode: Text.Wrap
+                                text: dTr("%n link(s); the last %1", "", inbound.linkCount).arg(inbound.lastUrl)
+                            }
+                            Flow {
+                                width: fill
+                                spacing: 8
+                                Button { text: dTr("Item 7"); onClicked: { Nav.item(7) } }
+                                Button { text: dTr("A note"); onClicked: { Nav.note("from the app") } }
+                            }
+                        }
+                    }
+                }
+
+                // ---- shared -----------------------------------------------------
+
+                VerticalLayout {
+                    width: fill
+                    height: content
+                    padding: 12
+                    spacing: 8
+
+                    Text {
+                        width: fill
+                        color: Theme.onSurface
+                        wrapMode: Text.Wrap
+                        text: dTr("%n share(s); %1 files in the last", "", inbound.shareCount).arg(app.sharedFiles)
+                    }
+                    Text {
+                        width: fill
+                        color: Theme.onSurface
+                        wrapMode: Text.Wrap
+                        text: app.sharedText
+                        visible: app.sharedText != ""
+                    }
+                    Image {
+                        width: fill
+                        height: 120
+                        fillMode: Image.PreserveAspectFit
+                        source: app.sharedImage
+                        visible: app.sharedImage != ""
+                    }
+                    Button {
+                        text: dTr("Copy it to the clipboard")
+                        visible: app.sharedImage != ""
+                        onClicked: { const r = Clipboard.setImage(app.sharedImage) ? "picture on the clipboard" : "not copied"; app.note(r); console.log(r) }
+                    }
+                }
+
+                // ---- drop, and the clipboard ------------------------------------
+
+                VerticalLayout {
+                    width: fill
+                    height: content
+                    padding: 12
+                    spacing: 8
+
+                Rectangle {
+                    width: fill
+                    height: 200
+                    radius: 12
+                    color: drop.containsDrag ? Theme.primaryContainer : Theme.surfaceVariant
+
+                    DropArea {
+                        id: drop
+                        anchors.fill: parent
+                        onDroppedFiles: {
+                            app.droppedFiles = paths
+                            app.dropped = paths.length + " files: " + paths.join(", ")
+                            app.note("dropped " + app.dropped)
+                        }
+                        onDroppedText: {
+                            app.dropped = "text: " + text
+                            app.note("dropped " + app.dropped)
+                        }
+                    }
+                    Text {
+                        anchors.centerIn: parent
+                        width: parent.width - 32
+                        horizontalAlignment: Text.AlignHCenter
+                        wrapMode: Text.Wrap
+                        color: Theme.onSurface
+                        text: app.dropped == "" ? dTr("Drag files or text here") : app.dropped
+                    }
+                }
+
+                // The clipboard beyond text: its picture shown live, saved, and put back;
+                // the files a file manager copied.
+                Flow {
+                    width: fill
+                    spacing: 8
+                    Button {
+                        text: dTr("Save picture")
+                        enabled: Clipboard.hasImage
+                        onClicked: { const r = Clipboard.saveImage("pasted.png") ? "saved pasted.png" : "no picture"; app.note(r); console.log(r) }
+                    }
+                    Button {
+                        text: dTr("Copy it back")
+                        onClicked: { const r = Clipboard.setImage("pasted.png") ? "picture copied" : "nothing saved yet"; app.note(r); console.log(r) }
+                    }
+                    Button {
+                        text: dTr("Copy dropped files")
+                        enabled: app.droppedFiles.length > 0
+                        onClicked: { app.note(Clipboard.setFiles(app.droppedFiles) ? "files copied" : "not copied") }
+                    }
+                }
+                Image {
+                    width: fill
+                    height: 120
+                    fillMode: Image.PreserveAspectFit
+                    source: Clipboard.image
+                    visible: Clipboard.hasImage
+                }
+                Text {
+                    width: fill
+                    color: Theme.onSurface
+                    wrapMode: Text.Wrap
+                    text: dTr("Clipboard files: %1").arg(Clipboard.files.length)
+                }
+                }
+            }
+
+            Text {
+                width: fill
+                padding: 12
+                color: Theme.onSurfaceVariant
+                wrapMode: Text.Wrap
+                text: app.log
+            }
+        }
+    }
+}
+
+// A page a link opens: nobody writes one, so each is made when its route is
+// opened and goes when it is popped.
+ItemPage : Page {
+    id: page
+    property int itemId: 0
+    VerticalLayout {
+        width: fill
+        padding: 12
+        spacing: 8
+        Label { text: dTr("Item %1").arg(page.itemId); fontSize: Theme.titleFontSize }
+        Flow {
+            width: fill
+            spacing: 8
+            Button { text: dTr("Next item"); onClicked: { Nav.item(page.itemId + 1) } }
+            Button { text: dTr("Copy its link"); onClicked: { Clipboard.setText(Nav.itemUrl(page.itemId)) } }
+            Button { text: dTr("Back"); onClicked: { Nav.back() } }
+        }
+        Text { text: Nav.itemUrl(page.itemId); color: Theme.onSurfaceVariant }
+    }
+}
+
+NotePage : Page {
+    id: page
+    required property string body
+    VerticalLayout {
+        width: fill
+        padding: 12
+        spacing: 8
+        Text { width: fill; wrapMode: Text.Wrap; text: page.body; color: Theme.onSurface }
+        Button { text: dTr("Back"); onClicked: { Nav.back() } }
+    }
+}

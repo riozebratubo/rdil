@@ -1,0 +1,13 @@
+// The language server's smoke test (tools/lsp-smoke.py): a component, a property, a
+// function that reads it, and a Text whose colour the function picks.
+Notes : Rectangle {
+    id: app
+    property int tab: 0
+    function shown() -> bool {
+        return app.tab == 1
+    }
+    color: shown() ? "white" : "black"
+    Text {
+        text: "tab " + app.tab
+    }
+}

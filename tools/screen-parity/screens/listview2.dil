@@ -1,0 +1,52 @@
+// ListView: count and currentIndex read and written, its methods, a horizontal one, and a
+// header, a footer and a highlight.
+Screen : VerticalLayout {
+    id: root
+    property int taps: 0
+    spacing: 4
+
+    Text {
+        text: "{list.count} rows, current {list.currentIndex}, {root.taps}"
+        onClicked: {
+            list.incrementCurrentIndex()
+            root.taps += 1
+        }
+    }
+    Text {
+        text: "end"
+        onClicked: { list.positionViewAtEnd() }
+    }
+    Text {
+        text: "mid"
+        onClicked: {
+            list.positionViewAtIndex(12, ListView.Center)
+            list.currentIndex = 12
+        }
+    }
+
+    ListView {
+        id: list
+        height: 130
+        highlight: Rectangle { color: "#606080" }
+        header: Rectangle { width: 120; height: 16; color: "#a04040" }
+        footer: Rectangle { width: 120; height: 12; color: "#40a040" }
+        for i in 30 {
+            Rectangle {
+                width: 140
+                height: 22
+                color: "#00000000"
+                Text { text: "row {i}"; color: "#f0f0f0" }
+            }
+        }
+    }
+
+    ListView {
+        height: 40
+        orientation: ListView.Horizontal
+        snapMode: ListView.SnapToItem
+        spacing: 2
+        for i in 50 {
+            Rectangle { width: 30; height: 40; color: i % 2 == 0 ? "#30d0a0" : "#7a5af0" }
+        }
+    }
+}

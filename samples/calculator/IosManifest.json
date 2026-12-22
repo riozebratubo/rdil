@@ -1,0 +1,10 @@
+{
+  "name": "Calculator",
+  "id": "org.dil.calculator",
+  "bundle_id": "org.dil.calculator",
+  "description": "Calculator",
+  "icon": "icon-ios.png",
+  "category": "public.app-category.utilities",
+  "copyright": "© Calculator",
+  "devices": "both"
+}

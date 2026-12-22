@@ -1,0 +1,12 @@
+# The screens of D92 stage 1 (rdilc writing what it refused): run.ps1 -List gap.txt -Work out\gap
+rdil/tools/screen-parity/screens/masonry1.dil
+rdil/tools/screen-parity/screens/enumreads1.dil
+rdil/tools/screen-parity/screens/fontfit1.dil
+rdil/tools/screen-parity/screens/effectcolor1.dil
+rdil/tools/screen-parity/screens/connections2.dil
+rdil/tools/screen-parity/screens/connections3.dil
+rdil/tools/screen-parity/screens/copies2.dil
+rdil/tools/screen-parity/screens/mouseevent1.dil
+rdil/tools/screen-parity/screens/names3.dil
+rdil/tools/screen-parity/screens/watch2.dil
+rdil/tools/screen-parity/screens/copyhandles1.dil

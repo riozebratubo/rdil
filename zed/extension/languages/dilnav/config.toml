@@ -1,0 +1,15 @@
+name = "DIL Routes"
+grammar = "dilnav"
+path_suffixes = ["nav"]
+line_comments = ["// "]
+block_comment = { start = "/* ", prefix = "* ", end = "*/", tab_size = 1 }
+autoclose_before = ";:.,=}])>"
+brackets = [
+    { start = "(", end = ")", close = true, newline = false },
+    { start = "{", end = "}", close = true, newline = false },
+    { start = "<", end = ">", close = false, newline = false },
+    { start = "\"", end = "\"", close = true, newline = false, not_in = ["comment"] },
+]
+tab_size = 4
+hard_tabs = false
+word_characters = ["_"]

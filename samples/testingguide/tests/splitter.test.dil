@@ -1,0 +1,86 @@
+// Step 7 of docs/TESTING.md: the same screen tested from DIL, as a TestCase.
+// It holds a Splitter like any other child, writes and reads its properties
+// by name, and taps by selector or by element -- what a UI developer would
+// write in a UI test.
+
+import "../splitter.dil"
+
+SplitterTest : TestCase {
+    id: tc
+
+    function resetDatabase() native {
+        crate::app::open(":memory:");
+    }
+
+    Splitter { id: sp; width: 400; height: 800 }
+
+    SignalSpy { id: saved; target: sp; signalName: "billSaved" }
+
+    // One instance serves every test, so init() puts
+    // back what a test may have changed.
+    function init() {
+        tc.resetDatabase()
+        sp.amount = ""
+        sp.people = 2
+        sp.tip = 10
+        sp.saved = 0
+        sp.status = ""
+        saved.clear()
+        wait(0)
+    }
+
+    function test_share_follows_the_inputs() {
+        sp.amount = "12"
+        wait(0)
+        compare(sp.share, "6.60 each")
+        sp.people = 3
+        wait(0)
+        compare(sp.share, "4.40 each")
+    }
+
+    rows test_tip {
+        row "none"    { tip: 0;  want: "6.00 each" }
+        row "ten"     { tip: 10; want: "6.60 each" }
+        row "fifteen" { tip: 15; want: "6.90 each" }
+        row "uneven"  { tip: 5;  want: "6.30 each" }
+    }
+    function test_tip(tip: int, want: string) {
+        sp.amount = "12"
+        sp.tip = tip
+        wait(0)
+        compare(sp.share, want)
+    }
+
+    function test_typing() {
+        tap(sp.amountField)
+        type("9.99")
+        compare(sp.amount, "9.99")
+        compare(sp.share, "5.50 for 1, 5.49 for 1")   // 9.99 + 1.00 tip, between two
+    }
+
+    function test_save_emits_with_the_count() {
+        sp.amount = "20"
+        wait(0)
+        tap("#sp/saveButton")
+        compare(saved.count, 1)
+        compare(saved.signalArguments[0][0], 1)
+        compare(sp.saved, 1)
+        tap(sp.saveButton)
+        compare(saved.count, 2)
+        compare(sp.saved, 2)
+    }
+
+    function test_nothing_to_save() {
+        compare(sp.share, "")      // so Save is disabled
+        tap(sp.saveButton)
+        compare(saved.count, 0)
+        verify(!saved.wait(100))   // virtual time: returns at once, false
+    }
+
+    function test_a_selector_by_type_and_text() {
+        sp.amount = "12"
+        wait(0)
+        tap(`Button{text='Save'}`)
+        compare(saved.count, 1)
+    }
+}

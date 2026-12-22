@@ -1,0 +1,120 @@
+// Voice memos: record with AudioRecorder, keep the take (the Rust encodes it
+// to Opus off the frame thread), list the memos from a Rust model, play one,
+// share one as MP3, delete one.
+
+import "studio.dil"
+
+MemosPage : VerticalLayout {
+    id: page
+
+    property model<MemoRow> memos bind "(crate::backend::memos(cx))"
+    property string playing: ""         // the file the player has
+
+    function toggleRecording() {
+        if recorder.recording {
+            recorder.stop()
+            Studio.keepTake(recorder.actualLocation)
+        } else {
+            player.stop()
+            recorder.record()           // asks for the microphone the first time
+        }
+    }
+
+    function togglePlay(file: string) {
+        if page.playing == file {
+            player.toggle()
+        } else {
+            page.playing = file
+            player.source = file
+            player.play()               // plays as soon as it has loaded
+        }
+    }
+
+    function clock(ms: int) -> string {
+        let s = Math.floor(ms / 1000)
+        let r = s % 60
+        return Math.floor(s / 60) + ":" + (r < 10 ? "0" : "") + r
+    }
+
+    width: fill
+    height: fill
+    padding: 16
+    spacing: 12
+
+    AudioRecorder {
+        id: recorder
+        outputLocation: Studio.recordPath
+        channelCount: 1
+        sampleRate: 16000               // speech; what the Opus encoder keeps anyway
+        onErrorOccurred: { Toast.show(dTr("Can't record: %1").arg(errorString)) }
+    }
+
+    Audio {
+        id: player
+        onFinished: { page.playing = "" }
+        onErrorOccurred: { Toast.show(dTr("Can't play the memo: %1").arg(message)) }
+    }
+
+    // The record button and the level meter.
+    HorizontalLayout {
+        width: fill
+        height: content
+        spacing: 12
+        RoundButton {
+            text: recorder.recording ? "■" : "●"
+            highlighted: true
+            enabled: !Studio.encoding
+            onClicked: { page.toggleRecording() }
+        }
+        VerticalLayout {
+            stretch: 1
+            height: content
+            spacing: 4
+            Label {
+                text: recorder.recording ? dTr("Recording %1").arg(page.clock(recorder.duration))
+                    : Studio.encoding ? dTr("Keeping the memo…")
+                    : dTr("%1 memos").arg(Studio.memoCount)
+            }
+            ProgressBar { width: fill; from: 0; to: 1; value: recorder.level }
+        }
+        BusyIndicator { visible: Studio.encoding; running: Studio.encoding; width: 24; height: 24 }
+    }
+
+    ListView {
+        width: fill
+        stretch: 1
+        model: page.memos
+        delegate: HorizontalLayout {
+            width: fill
+            height: 56
+            spacing: 4
+            ToolButton {
+                text: page.playing == model.file && player.playing ? "❚❚" : "▶"
+                onClicked: { page.togglePlay(model.file) }
+            }
+            VerticalLayout {
+                stretch: 1
+                height: content
+                Label { text: model.name }
+                Label {
+                    text: page.playing == model.file && player.duration > 0
+                          ? page.clock(player.position) + " / " + model.length
+                          : model.length + "  ·  " + model.date
+                    color: Theme.onSurfaceVariant
+                    fontSize: Theme.smallFontSize
+                }
+            }
+            ToolButton { text: dTr("Share"); onClicked: { Studio.shareMemo(model.file) } }
+            ToolButton {
+                text: dTr("Delete")
+                onClicked: {
+                    if page.playing == model.file {
+                        player.stop()
+                        page.playing = ""
+                    }
+                    Studio.deleteMemo(model.file)
+                }
+            }
+        }
+    }
+}

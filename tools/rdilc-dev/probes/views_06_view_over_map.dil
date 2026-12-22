@@ -1,0 +1,6 @@
+// aim: a view over this kind of model
+Screen : VerticalLayout {
+    id: root
+    property map<string, int> m
+    ListView { height: 50; model: root.m; delegate: Text { text: modelData } }
+}

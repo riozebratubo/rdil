@@ -1,0 +1,30 @@
+// expect: ok
+// A component of the app's own with grouped properties, written and read with
+// the dot, inside and out.
+Gauge : Rectangle {
+    id: gauge
+    property real  needle.value: 0
+    property color needle.color: "#ff0000"
+    property real  needle.width: 2
+    readonly property real shown: needle.value * 2
+    height: 20
+    Rectangle {
+        width: needle.width
+        height: parent.height
+        x: gauge.needle_value
+        color: needle.color
+    }
+    function nudge() {
+        needle.value = needle.value + 1
+    }
+}
+Screen : VerticalLayout {
+    id: root
+    Gauge {
+        id: g
+        needle.value: 4
+        needle { color: "#00ff00"; width: 3 }
+    }
+    Text { text: "{g.needle.value} {g.shown}" }
+    Rectangle { height: 10; onClicked: { g.nudge() } }
+}

@@ -1,0 +1,19 @@
+[package]
+name = "rdil-harfbuzz"
+description = "rdil's HarfBuzz (DECISIONS.md D19): the amalgamation in third_party/harfbuzz compiled as DIL compiles it, and hand-written FFI for the calls rdil makes -- shaping, script lookup, and (for colour glyphs) the paint API"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+build = "build.rs"
+links = "rdil_harfbuzz"
+
+[lib]
+path = "src/lib.rs"
+
+[build-dependencies]
+cc = "=1.13.0"
+
+[lints]
+workspace = true

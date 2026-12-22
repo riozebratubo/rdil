@@ -1,0 +1,19 @@
+// aim: a group's create
+Screen : VerticalLayout {
+    id: root
+    property list<string> words: ["a", "b"]
+    property int made: 0
+    DelegateModel {
+        id: dm
+        model: root.words
+        delegate: Text { text: modelData }
+    }
+    ListView { height: 50; model: dm }
+    Text {
+        text: "make"
+        onClicked: {
+            let item = dm.items.create(1)
+            root.made += 1
+        }
+    }
+}

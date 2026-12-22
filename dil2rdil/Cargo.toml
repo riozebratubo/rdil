@@ -1,0 +1,33 @@
+# dil2rdil (R17, DECISIONS.md D77): a DIL app folder converted to an rdil app folder.
+#
+#     cargo run -p dil2rdil --release -- <dil app folder> <out folder>
+#
+# The .dil/.req/.qry/.nav files are copied, their native bodies and the app's own C++
+# translated to Rust where dil2rdil knows how (libclang reads the C++), CMakeLists.txt
+# becomes Cargo.toml + build.rs, and what it could not translate is listed in
+# <out>/dil2rdil-report.md and stands as `rdil::todo_cxx!` (compiles in debug, refused in
+# release). libclang: dil2rdil/fetch-libclang.ps1, or RDIL_LIBCLANG.
+#
+# std only (a host tool, run before anything of the app is built).
+[package]
+name = "dil2rdil"
+description = "Converts a DIL app (CMake + C++) to an rdil app (Cargo + Rust)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "dil2rdil"
+path = "src/main.rs"
+
+[lib]
+path = "src/lib.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+# rdilc's own names for what it generates (snake_case of a property, a setter)
+rdilc = { path = "../rdilc" }

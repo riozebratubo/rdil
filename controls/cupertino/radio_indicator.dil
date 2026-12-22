@@ -1,0 +1,57 @@
+// RadioIndicator -- the ring a RadioButton shows, in the Cupertino style.
+//
+// The same 22 dp circle as the check mark's, so a form of both looks like one
+// hand drew it: off, a grey 1.5 dp ring; on, the ring in the tint with a 12 dp
+// dot of the tint inside it. Pressed, the dot shrinks and the ring dims.
+// Keyboard focus is the FocusRing.
+
+import "focus_ring.dil"
+
+RadioIndicator : Item {
+    id: art
+
+    property bool checked: false
+    property bool pressed: false
+    property bool hovered: false
+    property bool focused: false
+    property bool active: true
+    property real pressX: 0
+    property real pressY: 0
+
+    readonly property real box: Theme.radioIndicatorSize
+
+    readonly property color ink: !art.active ? Theme.fillPrimary
+                               : art.checked ? (art.pressed ? Dil.alpha(Theme.checkedIndicatorColor, 0.7)
+                                                            : Theme.checkedIndicatorColor)
+                               : art.hovered ? Theme.gray2
+                               : Theme.indicatorColor
+
+    property real dot: art.checked ? (art.pressed ? 8 : 12) : (art.pressed && art.active ? 6 : 0)
+    Behavior on dot { NumberAnimation { duration: 100; easing.type: Easing.OutQuad } }
+
+    width: art.box
+    height: art.box
+
+    Rectangle {
+        anchors.fill: parent
+        radius: art.box * 0.5
+        color: art.pressed && art.active && !art.checked ? Theme.fillTertiary : "#00000000"
+        border.width: art.checked ? 2 : Theme.indicatorStroke
+        border.color: art.ink
+    }
+    Rectangle {
+        visible: art.dot > 0
+        x: (art.box - art.dot) * 0.5
+        y: (art.box - art.dot) * 0.5
+        width: art.dot
+        height: art.dot
+        radius: art.dot * 0.5
+        color: art.ink
+    }
+
+    FocusRing {
+        anchors.fill: parent
+        shown: art.focused && art.active
+        cornerRadius: art.box * 0.5
+    }
+}

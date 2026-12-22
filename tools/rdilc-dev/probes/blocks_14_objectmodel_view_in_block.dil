@@ -1,0 +1,13 @@
+// aim: a view over an ObjectModel in a repeated block
+Screen : VerticalLayout {
+    id: root
+    ObjectModel {
+        id: om
+        Rectangle { width: 20; height: 10 }
+    }
+    for i in 0..1 {
+        VerticalLayout {
+            ListView { width: 100; height: 40; model: om }
+        }
+    }
+}

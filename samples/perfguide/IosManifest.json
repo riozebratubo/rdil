@@ -1,0 +1,9 @@
+{
+  "name": "Perf guide",
+  "id": "org.dil.perfguide",
+  "bundle_id": "org.dil.perfguide",
+  "description": "Perf guide",
+  "category": "public.app-category.utilities",
+  "copyright": "© Perf guide",
+  "devices": "both"
+}

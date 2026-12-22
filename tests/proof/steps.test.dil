@@ -1,0 +1,60 @@
+// Test steps beyond a tap (DIL's dil/test/proof/g1/spy.test.dil): a touch sequence,
+// keys pressed, released and in sequence, an expected warning, and code that is timed.
+import "counter.dil"
+
+StepsTest : TestCase {
+    id: tc
+
+    Column {
+        Counter { id: c }
+        TextInput { id: field; width: 200; height: 24 }
+    }
+
+    SignalSpy { id: spy; target: c; signalName: "bumped" }
+
+    function init() {
+        c.count = 0
+        spy.clear()
+    }
+
+    function test_touch_sequence() {
+        touchEvent(c.inc).press(0, c.inc, 10, 10).commit().release(0, c.inc, 10, 10).commit()
+        compare(spy.count, 1)
+    }
+
+    function test_two_fingers_in_one_commit() {
+        touchEvent(c.inc).press(0, c.inc, 10, 10).press(1, c.tall, 10, 10).commit().stationary(1).release(0, c.inc, 10, 10).commit().release(1, c.tall, 10, 10).commit()
+        compare(spy.count, 1)
+    }
+
+    function test_a_finger_moved_away_does_not_tap() {
+        touchEvent(c.inc).press(0, c.inc, 10, 10).commit().move(0, c.inc, 10, 200).commit().release(0, c.inc, 10, 200).commit()
+        compare(spy.count, 0)
+    }
+
+    function test_typing_and_keys() {
+        tap(field)
+        type("ab")
+        compare(field.text, "ab")
+        keySequence("Ctrl+A")
+        keyPress(Dil.Key_Delete)
+        keyRelease(Dil.Key_Delete)
+        compare(field.text, "")
+    }
+
+    function test_an_expected_warning() {
+        ignoreWarning("tall pressed")
+        console.warn("tall pressed")
+    }
+
+    function benchmark_tap() {
+        tap(c.inc)
+    }
+
+    function test_benchmark_block() {
+        benchmark {
+            c.count = c.count + 1
+        }
+        verify(c.count > 0)
+    }
+}

@@ -1,0 +1,19 @@
+// a messy file
+Card : Rectangle {
+    id: card
+    property int count: 0
+
+    // a comment stays
+    width: parent.width - 2 * Theme.spacing
+    onClicked: { card.count = card.count + 1 }
+    property list<string> names: ["a", "b"]
+    property real neg: -5 + (-3)
+    readonly property real textW: !card.visible ? 0
+                                  : (card.count > 0 ? Math.min(card.count, 4) : card.count)
+    Text { text: "{card.count}"; color: card.count > 3 ? "red" : "blue" }   // trailing
+    function f(a: int, b: string): int { if (a > 0) { return -a } return a % 3 }
+    property real m: 10 % 3 + a-- - -b
+    Item {}
+    property string words: `${card.count} cards`
+    property bool ok: card?.visible ?? false
+}

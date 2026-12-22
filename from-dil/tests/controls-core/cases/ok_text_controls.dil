@@ -1,0 +1,43 @@
+// expect: ok
+// style: both
+// The text controls, the combo box and the list delegates, with the
+// properties it gives them.
+Screen : VerticalLayout {
+    id: root
+    property int edits: 0
+    property int picks: 0
+    property string chosen: ""
+
+    TextField {
+        id: name
+        placeholderText: "Name"
+        text: "Ada"
+        maximumLength: 40
+        onAccepted: { root.edits += 1 }
+        onTextEdited: { root.edits += 1 }
+    }
+    TextField { id: pass; placeholderText: "Password"; maximumLength: 32 }
+    TextArea {
+        id: notes
+        height: 120
+        placeholderText: "Notes"
+    }
+    ComboBox {
+        id: sizes
+        model: ["Small", "Medium", "Large"]
+        currentIndex: 1
+        onActivated: { root.picks += 1; root.chosen = sizes.currentText }
+    }
+    Tumbler { id: hours; model: ["09", "10", "11"]; currentIndex: 1 }
+    ItemDelegate { text: "A row"; onClicked: { root.edits += 1 } }
+    CheckDelegate { id: pick; text: "A checkable row"; onToggled: { root.edits += 1 } }
+    SwipeDelegate {
+        id: row
+        text: "Swipe me"
+        onOpened: { root.edits += 1 }
+        onClosed: { root.edits += 1 }
+    }
+    Text {
+        text: "{name.displayText} {name.length} {notes.lineCount} {sizes.currentText} {hours.currentText} {pick.checked} {pass.length} {name.canUndo}"
+    }
+}

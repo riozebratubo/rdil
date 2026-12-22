@@ -1,0 +1,7 @@
+// expect: global bindings form a cycle
+global A { property real x: B.y }
+global B { property real y: A.x }
+Screen : VerticalLayout {
+    id: root
+    Rectangle { height: A.x }
+}

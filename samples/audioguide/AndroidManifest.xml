@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Tapes (docs/AUDIO.md). It names nothing of dil::audio's: AUDIO record in
+  CMakeLists.txt merges RECORD_AUDIO into a copy of this file at build time,
+  and the focus listener's Java rides inside libmain.so. hasCode="true": the
+  APK's classes.dex holds DIL's FileProvider (FILE_PROVIDER), which hands a
+  shared memo out as a content:// URI; it is declared below.
+
+  android.app.lib_name must stay "main": that is the library dil_app() builds.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.example.dil.audioguide">
+
+    <uses-feature android:glEsVersion="0x00030000" android:required="true" />
+
+    <application
+        android:label="Tapes"
+        android:hasCode="true"
+        android:extractNativeLibs="true"
+        android:allowBackup="false">
+
+        <activity
+            android:name="android.app.NativeActivity"
+            android:exported="true"
+            android:theme="@android:style/Theme.NoTitleBar.Fullscreen"
+            android:configChanges="orientation|keyboardHidden|screenSize|screenLayout|density|uiMode|fontScale">
+
+            <meta-data android:name="android.app.lib_name" android:value="main" />
+
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <provider
+            android:name="dil.DilFileProvider"
+            android:authorities="${applicationId}.dilfileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+    </application>
+</manifest>

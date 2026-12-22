@@ -1,0 +1,9 @@
+{
+  "name": "Queries",
+  "id": "org.dil.qry",
+  "bundle_id": "org.dil.qry",
+  "description": "Queries",
+  "category": "public.app-category.utilities",
+  "copyright": "© Queries",
+  "devices": "both"
+}

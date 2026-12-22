@@ -1,0 +1,61 @@
+// ListViews whose delegate is a component instance (with state of its own, a signal, and
+// pooling and reuse as it scrolls) and one element holding several.
+Chip : Rectangle {
+    id: chip
+    property int seed: 0
+    property int hits: 0
+    signal picked(n: int)
+    width: 60 + hits * 8
+    height: 20
+    color: "#30d0a0"
+    onClicked: {
+        chip.hits += 1
+        picked(chip.seed)
+    }
+    Text { text: "{chip.seed}:{chip.hits}" }
+}
+
+Screen : VerticalLayout {
+    id: root
+    property int rows: 40
+    property int sum: 0
+    property int pooled: 0
+    property int reused: 0
+    spacing: 3
+
+    Text { text: "{root.sum} p{root.pooled} r{root.reused}" }
+    Text { text: "end"; onClicked: { list.positionViewAtEnd() } }
+    Text { text: "top"; onClicked: { list.positionViewAtBeginning() } }
+    Text { text: "fewer"; onClicked: { root.rows = Math.max(0, root.rows - 7) } }
+    Text { text: "more"; onClicked: { root.rows += 5 } }
+
+    ListView {
+        id: list
+        height: 90
+        reuseItems: true
+        for i in root.rows {
+            Chip {
+                seed: i
+                onPicked: (n) => { root.sum += n }
+                ListView.onPooled: root.pooled += 1
+                ListView.onReused: root.reused += 1
+            }
+        }
+    }
+
+    ListView {
+        height: 60
+        for i in root.rows {
+            Rectangle {
+                width: 150
+                height: 22
+                color: "#404050"
+                Row {
+                    spacing: 4
+                    Chip { seed: i + 100 }
+                    Text { text: "row {i}"; color: "#f0f0f0" }
+                }
+            }
+        }
+    }
+}

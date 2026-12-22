@@ -1,0 +1,6 @@
+// expect: <text> is not supported in an icon
+// Text would need the font the icon was drawn with, so an SVG that has any is
+// refused rather than drawn wrong.
+Screen : VerticalLayout {
+    Image { source: "svgs/text.svg" }
+}

@@ -1,0 +1,108 @@
+// PickerSlider -- the strip a colour picker's hue and alpha are dragged along:
+// the Slider of ColorDialog, twenty dp tall, with a PickerHandle for a
+// handle and whatever the app draws for a track.
+//
+//     PickerSlider {
+//         position: hue
+//         onPicked: { hue = value }
+//         track: Rectangle { gradient: Gradient { ... } }
+//     }
+//
+// `position` is where the handle is, 0 to 1. The slider does not write it: it
+// says `picked` with, as `value`, where the finger or a key has put it, and the picker whose
+// colour that is decides what to do -- which is why it can be bound. The track is
+// inset by half the handle at either end, so the handle at
+// 0 and at 1 has the track's end under its middle. Right to left it runs from
+// the right, as a Slider does, its track turned over with it, so the colour
+// under the handle stays the colour its position picks.
+
+native {
+#include "dil/runtime/dil_i18n.h"
+}
+
+PickerSlider : Item {
+    id: control
+
+    property real position: 0
+    property bool hoverEnabled: true
+    readonly property bool pressed: area.pressed
+    readonly property bool visualFocus: control.activeFocus
+    readonly property bool mirrored: control.LayoutMirroring.enabled
+
+    callback picked(real value)
+
+    width: fill
+    height: 20
+    activeFocusOnTab: true
+
+    Accessible.role: Accessible.Slider
+    Accessible.description: "{Math.round(control.position * 100)}%"
+
+    slot track: trackHolder
+
+    StackLayout {
+        id: trackHolder
+        anchors.fill: parent
+        anchors.leftMargin: 9
+        anchors.rightMargin: 9
+        clip: false
+        transform: Scale { xScale: control.mirrored ? -1 : 1; origin.x: trackHolder.width * 0.5 }
+    }
+
+    PickerHandle {
+        x: (control.mirrored ? 1 - control.position : control.position) * (control.width - 18)
+        y: (control.height - 18) * 0.5
+        pressed: control.pressed
+        focused: control.visualFocus
+    }
+
+    MouseArea {
+        id: area
+        anchors.fill: parent
+        hoverEnabled: control.hoverEnabled
+        // Once pressed, the drag is the slider's: a scrolling dialog around it
+        // may not take it over.
+        preventStealing: true
+        onPressed:         { control.moveTo(x) }
+        onPositionChanged: { if area.pressed { control.moveTo(x) } }
+    }
+
+    // What Shift+arrow steps (an arrow alone, Page Up and Page Down step 0.1).
+    property real fineStep: 0.01
+
+    // Taken only while the handle can move that way: at an end the key goes
+    // on to what is around, as a Slider's does. Shift+arrow steps `fineStep`,
+    // Home and End go to the ends (review 2026-11-21).
+    Keys.onPressed: { accepted = control.dil_key(key, modifiers) }
+
+    function dil_key(key: int, modifiers: int) -> bool {
+        let fine: bool = (modifiers & Dil.ShiftModifier) != 0
+        let st: real = fine ? control.fineStep : 0.1
+        let flip: real = control.mirrored ? -1 : 1
+        if key == Dil.Key_Left { return control.nudge(-st * flip) }
+        if key == Dil.Key_Right { return control.nudge(st * flip) }
+        if key == Dil.Key_Down { return control.nudge(-st) }
+        if key == Dil.Key_Up { return control.nudge(st) }
+        if key == Dil.Key_PageDown { return control.nudge(-0.1) }
+        if key == Dil.Key_PageUp { return control.nudge(0.1) }
+        if key == Dil.Key_Home { return control.nudge(-1) }
+        if key == Dil.Key_End { return control.nudge(1) }
+        return false
+    }
+
+    function moveTo(x: real) {
+        let room: real = control.width - 18
+        if room <= 0 { return }
+        let t: real = Math.min(1, Math.max(0, (x - 9) / room))
+        control.picked(control.mirrored ? 1 - t : t)
+    }
+
+    // Whether the handle moved.
+    function nudge(by: real) -> bool {
+        let p: real = Math.min(1, Math.max(0, control.position + by))
+        if p == control.position { return false }
+        control.picked(p)
+        return true
+    }
+
+}

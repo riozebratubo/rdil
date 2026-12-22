@@ -1,0 +1,643 @@
+// SpinBox: a number with a button at each end.
+//
+//     SpinBox { from: 0; to: 10; value: 3; onValueModified: { copies = value } }
+//     SpinBox { editable: true; stepSize: 5 }
+//
+// Holding a button repeats. `editable` lets the number be typed
+// as well, whole numbers from `from` to `to` (the default validator); what
+// is typed is read when it loses focus or Return is pressed: a number out of
+// range is clamped into it, and anything that is not a
+// number goes back to what it was.
+//
+// The style says what it looks like (Theme.spinBoxOutlined). DIL's own styles
+// draw a row of buttons around the number on a filled box; material2 draws
+// the number centred in a text field's outline, with a square at each
+// end that draws its - and + as two-dp bars a third of the square long
+// (Material).
+//
+// `stacked: true` puts the + above the number and the - below it, the box as
+// narrow as the number: a compact box for a tight row (a DatePicker's time on
+// a phone). Every style draws it the same way, its buttons the outlined
+// look's two-dp bars.
+
+import "button.dil"   // which brings IconLabel and ButtonGroup with it
+
+native {
+#include "dil/runtime/dil_i18n.h"
+}
+
+SpinBox : ControlBase {
+    id: control
+
+    // `mirrored`: laid out right to left with the language. The row
+    // look mirrors by itself (a Row lays its children out from the right);
+    // the outlined squares are anchored to the ends, so they swap below, as
+    // Material SpinBox swaps its up and down indicators.
+    readonly property bool mirrored: control.LayoutMirroring.enabled
+
+    property int  from: 0
+    property int  to: 99
+    property int  value: 0
+    property int  stepSize: 1
+    property bool editable: false
+    // Wrap: stepping past `to` comes back in at `from` and the other way
+    // round -- a minutes or seconds picker. Only a step wraps; a value set
+    // from outside, or typed, is clamped as before.
+    property bool wrap: false
+
+    // `from` may be more than `to`: the range then runs backwards,
+    // and up still goes toward `to` (the effective step size).
+    readonly property int  dil_lo: Math.min(control.from, control.to)
+    readonly property int  dil_hi: Math.max(control.from, control.to)
+
+    // up.* and down.* grouped properties, as far as DIL carries them:
+    // whether each end's button is pressed or hovered (whichever look the
+    // style draws). Elsewhere `up.indicator:` replace the button's face,
+    // which DIL does not take yet -- the two looks draw their own. The
+    // buttons live in `if` blocks (only the style's look is built -- controls
+    // audit 2026-10-18), so they push their state up rather than being read
+    // by id from out here.
+    property bool dil_upPressed: false
+    property bool dil_upHovered: false
+    property bool dil_downPressed: false
+    property bool dil_downHovered: false
+    // Pressed by a finger on the button, or by the arrow key held (
+    // handleKeyPressEvent sets up/down.pressed for the key's while).
+    property bool dil_upKey: false
+    property bool dil_downKey: false
+    readonly property bool up.pressed: control.dil_upPressed || control.dil_upKey
+    readonly property bool up.hovered: control.dil_upHovered
+    readonly property bool down.pressed: control.dil_downPressed || control.dil_downKey
+    readonly property bool down.hovered: control.dil_downHovered
+    readonly property bool upEnabled: control.enabled && (control.wrap ||
+        (control.from <= control.to ? control.value < control.to : control.value > control.to))
+    readonly property bool downEnabled: control.enabled && (control.wrap ||
+        (control.from <= control.to ? control.value > control.from : control.value < control.from))
+
+    // the value changed because someone here changed it.
+    callback valueModified()
+
+    // textFromValue and valueFromText: how the value is shown and how
+    // typed text is read back. An instance gives either a body of its own,
+    // -- `textFromValue: function(value, locale) { ... }`. The
+    // locale is passed as its name; DIL formats numbers itself.
+    property function textFromValue(value: int, locale: string) -> string { return "{value}" }
+    property function valueFromText(text: string, locale: string) -> int { return control.dil_parse(text) }
+
+    // `validator: DoubleValidator { bottom; top; decimals }` (or an
+    // IntValidator) written on a SpinBox: dilc gives it to these, which the
+    // field's own validator reads, with the validator's own defaults for what
+    // it leaves out. Unset, SpinBox default: whole numbers from `from`
+    // to `to` (a "3.5" cannot be typed, rather than typed and then dropped).
+    property real dil_validatorBottom: control.dil_lo
+    property real dil_validatorTop: control.dil_hi
+    property int  dil_validatorDecimals: 0
+    readonly property string displayText: control.textFromValue(control.value, "")
+
+    property color background: Theme.spinBoxColor
+    property color textColor: control.enabled ? Theme.labelColor : Theme.disabledText
+    // Outlined, it is a text field's text, as large as a TextField's.
+    property real  fontSize: Theme.spinBoxOutlined ? Theme.inputFontSize : Theme.fontSize
+    // The long spellings of the number's face -- Label's whole set: the size
+    // follows `fontSize` until a screen sets it.
+    property real   font.pixelSize: control.fontSize
+    property string font.family: ""
+    property int    font.weight: 0
+    // bold is the weight read as a yes or no: bold past Medium (see
+    // Button); set, it moves the drawn weight to Bold or back to Normal.
+    property bool   font.bold: control.font_weight > 500
+    property bool   font.italic: false
+    property bool   font.strikeout: false
+    property bool   font.underline: false
+    // Font.MixedCase, AllUppercase, AllLowercase, Capitalize: how the
+    // text is shown; what is typed is kept as typed.
+    property string font.capitalization: "MixedCase"
+    readonly property int dil_shownWeight: control.font_bold == (control.font_weight > 500)
+                                           ? control.font_weight
+                                           : (control.font_bold ? 700 : 400)
+    property real  cornerRadius: Theme.smallRadius
+
+    // The - and +, in the outlined look: the text's colour, greyed when that
+    // end has gone as far as it can.
+    property color indicatorColor: Theme.labelColor
+
+    readonly property bool outlined: Theme.spinBoxOutlined
+
+    // The + above the number and the - below it (see the top).
+    property bool stacked: false
+    // Each of the two buttons' height in that look.
+    readonly property real dil_stackH: Math.round(Theme.touchTarget * 0.75)
+    // The side look's pieces are only there when not stacked.
+    readonly property bool dil_rowLook: !control.outlined && !control.stacked
+    readonly property bool dil_sqLook: control.outlined && !control.stacked
+
+    // As wide and tall as the row of buttons and the field, and at least a
+    // touch target: the row is centred, so it cannot be what the size is
+    // measured from without the two chasing each other. Outlined: 140
+    // wide at least, as tall as a text field, the field between two squares.
+    // Up and Down step it, from the box or from the field being typed in.
+    // ONE tab stop, as SpinBox is: the -/+ and the field below take no
+    // Tab of their own; an editable one hands its focus to the field
+    // (dil_focusSetup), so typing works from this stop.
+    activeFocusOnTab: true
+    readonly property bool visualFocus: control.activeFocus || field.activeFocus
+    // Taken only while the step can be made: at the end of a range
+    // that does not wrap, the key goes on to what is around (a list scrolls,
+    // focus moves).
+    // A Keys.on<Key>Pressed handler starts accepted: each one
+    // below that may pass its key on says `accepted = false` first, or the
+    // key it leaves alone never reaches what is around (a list, a dialog's
+    // Back, KeyNavigation).
+    Keys.onUpPressed: {
+        accepted = false
+        if control.upEnabled { control.dil_upKey = true; control.step(1); accepted = true }
+    }
+    Keys.onDownPressed: {
+        accepted = false
+        if control.downEnabled { control.dil_downKey = true; control.step(-1); accepted = true }
+    }
+    Keys.onReleased: {
+        if key == Dil.Key_Up && control.dil_upKey { control.dil_upKey = false; accepted = true }
+        if key == Dil.Key_Down && control.dil_downKey { control.dil_downKey = false; accepted = true }
+    }
+    onActiveFocusChanged: { if !control.activeFocus { control.dil_upKey = false; control.dil_downKey = false } }
+
+    Accessible.role: Accessible.Slider
+    Accessible.description: control.displayText
+
+    // hoverEnabled, handed to the buttons at the ends.
+    property bool hoverEnabled: true
+
+    // As tall as a TextField in either look -- the three text boxes stand the
+    // same height, as Material gives them one background -- and taller
+    // when the face asks for it (the field's contentHeight plus
+    // textFieldVerticalPadding above and below).
+    readonly property real dil_boxHeight: Math.max(Theme.textFieldMinHeight,
+                                                   field.implicitHeight + control.topPadding + control.bottomPadding)
+    // ControlBase's padding: the room round the number -- beside it between
+    // the two buttons, and above and below it in the box. The style's is not
+    // one number, so the vertical pair is a TextField's while `padding` is
+    // the style's, and follows it once it is written.
+    padding: Theme.padding
+    verticalPadding: control.padding != Theme.padding ? control.padding : Theme.textFieldPaddingY
+    width: content
+    height: content
+    implicitWidth: control.stacked
+                   ? Math.max(Theme.touchTarget, field.implicitWidth + control.leftPadding + control.rightPadding)
+                   : control.outlined
+                   ? Math.max(140, field.implicitWidth + Theme.textFieldMinHeight * 2)
+                   : row.implicitWidth
+    implicitHeight: control.stacked ? control.dil_boxHeight + 2 * control.dil_stackH
+                  : control.outlined ? control.dil_boxHeight : row.implicitHeight
+    minHeight: Theme.textFieldMinHeight
+
+    slot contentItem: fieldHolder
+
+    // The look's own background: only the one the style draws is built.
+    // Stacked, it is the number's box between the two buttons.
+    Item {
+        x: 0
+        y: control.stacked ? control.dil_stackH : 0
+        width: control.width
+        height: control.stacked ? control.height - 2 * control.dil_stackH : control.height
+        if !control.outlined {
+            Rectangle {
+                anchors.fill: parent
+                color: control.enabled ? control.background : Theme.disabledContainer
+                radius: control.cornerRadius
+                // The keyboard's focus shows, as on every other control: a box
+                // that is not editable has no caret to show it, and Tab
+                // landed here with nothing on the screen to say so.
+                border.width: control.visualFocus ? 2 : 0
+                border.color: Theme.accent
+            }
+        }
+        if control.outlined {
+            TextFieldBox {
+                anchors.fill: parent
+                // The box's focus, not only the field's: not editable, the focus
+                // is the box itself (the container reads control.activeFocus).
+                focused: control.visualFocus
+                hovered: false
+                active: control.enabled
+                filled: true
+            }
+        }
+    }
+
+    // The - and +, and the number between them: a layout as wide as the box,
+    // in which the number takes whatever the two leave. Left to hug its
+    // content the box is what the three ask for; given more -- a width, a
+    // stretch -- the - and + stay at its two ends. (Until the
+    // second review of 2026-11-15 this was a Row in the box's middle: a wide
+    // box drew the three together there, and its ends took no press.)
+    // Outlined, the two squares at the ends are not in it: it keeps clear of
+    // them, a box's height at either end.
+    HorizontalLayout {
+        id: row
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.verticalCenter: parent.verticalCenter
+        height: content
+        leftPadding: control.dil_sqLook ? control.height : 0
+        rightPadding: control.dil_sqLook ? control.height : 0
+        spacing: 0
+        clip: false
+
+        if control.dil_rowLook {
+            Button {
+                id: rowDown
+                // Centred on the number: the button is shorter than the box
+                // (dil_boxHeight).
+                alignment: "center"
+                text: "-"
+                Accessible.name: dTr("Decrease")
+                flat: true
+                hoverEnabled: control.hoverEnabled
+                activeFocusOnTab: false
+                autoRepeat: true
+                // SpinBox skips the step on the release once its repeat
+                // timer ran (on release), where a Button
+                // of its own would click once more.
+                dil_releaseClicksAfterRepeat: false
+                enabled: control.downEnabled
+                horizontalPadding: Theme.padding
+                onClicked: { control.step(-1) }
+                onPressedChanged: { control.dil_downPressed = rowDown.pressed }
+                onHoveredChanged: { control.dil_downHovered = rowDown.hovered }
+            }
+        }
+
+        StackLayout {
+            id: fieldHolder
+            // The room the layout has left, and in the plain look never
+            // less than the number wants.
+            stretch: 1
+            minWidth: control.outlined || control.stacked ? 0
+                    : Math.max(Theme.touchTarget, field.implicitWidth + control.leftPadding + control.rightPadding)
+            height: control.dil_sqLook ? control.height : control.dil_boxHeight
+
+            // One line, centred in the box, as SpinBox sets its text.
+            Item {
+                TextInput {
+                    id: field
+                    activeFocusOnTab: false
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: control.displayText
+                    color: control.textColor
+                    font.pixelSize: control.font_pixelSize
+                    font.family: control.font_family
+                    font.weight: control.dil_shownWeight
+                    font.italic: control.font_italic
+                    font.strikeout: control.font_strikeout
+                    font.underline: control.font_underline
+                    font.capitalization: control.font_capitalization
+                    horizontalAlignment: "center"
+                    readOnly: !control.editable
+                    // A range that can go below zero needs the minus sign,
+                    // which some phone keyboards drop from digits-only
+                    // (SpinBox picks the same way).
+                    inputMethodHints: control.from < 0 || control.to < 0
+                                      ? Dil.ImhFormattedNumbersOnly : Dil.ImhDigitsOnly
+                    validator: DoubleValidator {
+                        // Standard, not the scientific a DoubleValidator
+                        // starts with: there every number out of range may
+                        // still become one in it ("120" could go on to
+                        // "120e-2"), so nothing typed was ever refused -- a
+                        // 0..99 box took "1200" and an "e", where the
+                        // (an IntValidator) takes two digits.
+                        notation: DoubleValidator.StandardNotation
+                        bottom: control.dil_validatorBottom
+                        top: control.dil_validatorTop
+                        decimals: control.dil_validatorDecimals
+                    }
+                    // Read on Return and on losing focus, whatever the
+                    // validator makes of it: a number out of range ("5" in
+                    // 10..99), "" or a lone "-" is only Intermediate, which
+                    // never says editingFinished -- and the field kept it,
+                    // over a value that had not moved. SpinBox reads the
+                    // text on focus out the same way (updateValue).
+                    // Only while it is editable: turned off with something
+                    // typed and not yet taken, Return or losing the focus
+                    // still took it (updating the value is the editable box's).
+                    onEditingFinished: { if control.editable { control.take(field.text) } }
+                    onActiveFocusChanged: { if !field.activeFocus && control.editable { control.take(field.text) } }
+                    Keys.onReturnPressed: { accepted = false; if control.editable { control.take(field.text) } }
+                    Keys.onEnterPressed:  { accepted = false; if control.editable { control.take(field.text) } }
+                }
+            }
+        }
+
+        if control.dil_rowLook {
+            Button {
+                id: rowUp
+                alignment: "center"
+                text: "+"
+                Accessible.name: dTr("Increase")
+                flat: true
+                hoverEnabled: control.hoverEnabled
+                activeFocusOnTab: false
+                autoRepeat: true
+                dil_releaseClicksAfterRepeat: false
+                enabled: control.upEnabled
+                horizontalPadding: Theme.padding
+                onClicked: { control.step(1) }
+                onPressedChanged: { control.dil_upPressed = rowUp.pressed }
+                onHoveredChanged: { control.dil_upHovered = rowUp.hovered }
+            }
+        }
+    }
+
+    // Outlined: the two squares at the ends.
+    if control.dil_sqLook {
+        Button {
+            id: sqDown
+            // The leading end: the right-hand one in a right-to-left language,
+            // as Material SpinBox places its down indicator.
+            x: control.mirrored ? control.width - control.height : 0
+            anchors.verticalCenter: parent.verticalCenter
+            width: control.height
+            height: control.height
+            // Exactly the square: a Button's own least width (material2's 64)
+            // ran it past the control's edge.
+            minWidth: 0
+            flat: true
+            hoverEnabled: control.hoverEnabled
+            activeFocusOnTab: false
+            // The indicator ripple: inset `spacing` (6) on all four sides of the
+            // square with 2 dp corners -- not a Button's pill. The style's inset
+            // (6 above and below already) on the sides too, and the knob's corners.
+            leftInset: Theme.buttonInset
+            rightInset: Theme.buttonInset
+            cornerRadius: Theme.spinBoxIndicatorRadius
+            autoRepeat: true
+            dil_releaseClicksAfterRepeat: false
+            enabled: control.downEnabled
+            Accessible.name: dTr("Decrease")
+            contentItem: Item {
+                Rectangle {
+                    anchors.centerIn: parent
+                    width: Math.round(control.height / 3)
+                    height: 2
+                    color: control.downEnabled ? control.indicatorColor : Theme.disabledText
+                }
+            }
+            onClicked: { control.step(-1) }
+            onPressedChanged: { control.dil_downPressed = sqDown.pressed }
+            onHoveredChanged: { control.dil_downHovered = sqDown.hovered }
+        }
+    }
+
+    if control.dil_sqLook {
+        Button {
+            id: sqUp
+            // The trailing end, which mirrored is the left-hand one.
+            x: control.mirrored ? 0 : control.width - control.height
+            anchors.verticalCenter: parent.verticalCenter
+            width: control.height
+            height: control.height
+            // Exactly the square: a Button's own least width (material2's 64)
+            // ran it past the control's edge.
+            minWidth: 0
+            flat: true
+            hoverEnabled: control.hoverEnabled
+            activeFocusOnTab: false
+            // The indicator ripple: inset `spacing` (6) on all four sides of the
+            // square with 2 dp corners -- not a Button's pill. The style's inset
+            // (6 above and below already) on the sides too, and the knob's corners.
+            leftInset: Theme.buttonInset
+            rightInset: Theme.buttonInset
+            cornerRadius: Theme.spinBoxIndicatorRadius
+            autoRepeat: true
+            dil_releaseClicksAfterRepeat: false
+            enabled: control.upEnabled
+            Accessible.name: dTr("Increase")
+            contentItem: Item {
+                Rectangle {
+                    anchors.centerIn: parent
+                    width: Math.round(control.height / 3)
+                    height: 2
+                    color: control.upEnabled ? control.indicatorColor : Theme.disabledText
+                }
+                Rectangle {
+                    anchors.centerIn: parent
+                    width: 2
+                    height: Math.round(control.height / 3)
+                    color: control.upEnabled ? control.indicatorColor : Theme.disabledText
+                }
+            }
+            onClicked: { control.step(1) }
+            onPressedChanged: { control.dil_upPressed = sqUp.pressed }
+            onHoveredChanged: { control.dil_upHovered = sqUp.hovered }
+        }
+    }
+
+    // Stacked: the + across the top, the - across the foot.
+    if control.stacked {
+        Button {
+            id: stUp
+            x: 0
+            y: 0
+            width: control.width
+            height: control.dil_stackH
+            minWidth: 0
+            flat: true
+            hoverEnabled: control.hoverEnabled
+            activeFocusOnTab: false
+            cornerRadius: Theme.spinBoxIndicatorRadius
+            autoRepeat: true
+            dil_releaseClicksAfterRepeat: false
+            enabled: control.upEnabled
+            Accessible.name: dTr("Increase")
+            contentItem: Item {
+                Rectangle {
+                    anchors.centerIn: parent
+                    width: Math.round(control.dil_stackH / 3)
+                    height: 2
+                    color: control.upEnabled ? control.indicatorColor : Theme.disabledText
+                }
+                Rectangle {
+                    anchors.centerIn: parent
+                    width: 2
+                    height: Math.round(control.dil_stackH / 3)
+                    color: control.upEnabled ? control.indicatorColor : Theme.disabledText
+                }
+            }
+            onClicked: { control.step(1) }
+            onPressedChanged: { control.dil_upPressed = stUp.pressed }
+            onHoveredChanged: { control.dil_upHovered = stUp.hovered }
+        }
+    }
+    if control.stacked {
+        Button {
+            id: stDown
+            x: 0
+            y: control.height - control.dil_stackH
+            width: control.width
+            height: control.dil_stackH
+            minWidth: 0
+            flat: true
+            hoverEnabled: control.hoverEnabled
+            activeFocusOnTab: false
+            cornerRadius: Theme.spinBoxIndicatorRadius
+            autoRepeat: true
+            dil_releaseClicksAfterRepeat: false
+            enabled: control.downEnabled
+            Accessible.name: dTr("Decrease")
+            contentItem: Item {
+                Rectangle {
+                    anchors.centerIn: parent
+                    width: Math.round(control.dil_stackH / 3)
+                    height: 2
+                    color: control.downEnabled ? control.indicatorColor : Theme.disabledText
+                }
+            }
+            onClicked: { control.step(-1) }
+            onPressedChanged: { control.dil_downPressed = stDown.pressed }
+            onHoveredChanged: { control.dil_downHovered = stDown.hovered }
+        }
+    }
+
+    // What the field shows follows the value from here, not from its `text:`
+    // binding alone: take() below assigns field.text, and a handler's
+    // assignment replaces a binding for good -- without this, the - and +
+    // buttons stopped updating the shown number after the first typed edit.
+    onDisplayTextChanged: { field.text = control.displayText }
+
+    // A step's landing place: past an end it wraps to the other (
+    // boundValue with wrap: straight to the end, not modular), or is clamped.
+    function dil_stepped(by: int) -> int {
+        let n: int = control.value + (control.from <= control.to ? by : -by) * control.stepSize
+        if control.wrap {
+            if n < control.dil_lo { n = control.dil_hi } else if n > control.dil_hi { n = control.dil_lo }
+        } else {
+            if n < control.dil_lo { n = control.dil_lo }
+            if n > control.dil_hi { n = control.dil_hi }
+        }
+        return n
+    }
+
+    function step(by: int) {
+        let n: int = control.dil_stepped(by)
+        if n != control.value {
+            control.value = n
+            control.valueModified()
+        }
+    }
+
+    // increase() and decrease(): a step toward `to` or `from`, bounded
+    // (wrapped when `wrap`), and no valueModified -- the app moved it, not
+    // the person.
+    function increase() { control.dil_shift(1) }
+    function decrease() { control.dil_shift(-1) }
+    function dil_shift(by: int) {
+        control.value = control.dil_stepped(by)
+    }
+
+    // What was typed, read by valueFromText: a number is clamped into the
+    // range and taken, as writing the value does; either way the field goes back to
+    // showing the value as textFromValue writes it.
+    function take(typed: string) {
+        let n: int = control.valueFromText(typed, "")
+        if control.dil_valid(n) {
+            if n < control.dil_lo { n = control.dil_lo }
+            if n > control.dil_hi { n = control.dil_hi }
+            if n != control.value {
+                control.value = n
+                control.valueModified()
+            }
+        }
+        // From the value itself: `displayText` is a binding, still the old
+        // number inside this handler, and the field's own Return that follows
+        // (editingFinished) would read that back and undo the clamp.
+        field.text = control.textFromValue(control.value, "")
+    }
+
+    // Whether valueFromText read a number at all: dil_parse answers the lowest
+    // int for anything that is not one, and that is no one's spin-box value.
+    function dil_valid(n: int) -> bool native {
+        return n != std::numeric_limits<int>::min();
+    }
+
+    // A whole number, or the lowest int when it is not one -- which no range
+    // takes. A leading - or + is taken. C++:
+    // DIL has no string-to-number builtin, and this is a line of it.
+    function dil_parse(text: string) -> int native {
+        const std::string& s_ = text;
+        bool digits_ = !s_.empty();
+        for (size_t i_ = 0; i_ < s_.size(); ++i_)
+            digits_ = digits_ && ((s_[i_] >= '0' && s_[i_] <= '9') ||
+                                  (i_ == 0 && (s_[i_] == '-' || s_[i_] == '+') && s_.size() > 1));
+        if (!digits_)
+            return std::numeric_limits<int>::min();
+        // Past what an int holds: the nearest end, which the range then clamps
+        // (atoi's overflow is undefined, and on Android it wraps).
+        const long long v_ = strtoll(s_.c_str(), nullptr, 10);
+        if (v_ >= (long long)std::numeric_limits<int>::max())
+            return std::numeric_limits<int>::max();
+        if (v_ <= (long long)std::numeric_limits<int>::min())
+            return std::numeric_limits<int>::min() + 1;
+        return (int)v_;
+    }
+
+    // `value` written out of the range -- by the screen, or by the range
+    // moving under it -- is brought back into it, as writing the value bounds it
+    // (whichever way the range runs). A binding of the screen's on `value`
+    // stays; it is only overruled until what it reads changes.
+    onValueChanged: { control.dil_bound() }
+    onFromChanged:  { control.dil_bound() }
+    onToChanged:    { control.dil_bound() }
+    Component.onCompleted: { control.dil_bound(); control.dil_focusSetup() }
+    onEditableChanged: { control.dil_focusSetup() }
+    function dil_bound() {
+        let lo: int = Math.min(control.from, control.to)
+        let hi: int = Math.max(control.from, control.to)
+        if control.value < lo { control.value = lo } else if control.value > hi { control.value = hi }
+    }
+
+    // Editable, focus given to the control goes to the field (Item's focus
+    // proxy, as TextField's does): Tab, a tap or forceActiveFocus() lands
+    // where the typing is, and Up and Down still reach the handlers above
+    // (a one-line TextInput leaves them alone). Not editable, the control
+    // keeps its focus itself -- but a click on the number still lands in the
+    // field (it can be selected and copied), and Up and Down go on stepping
+    // from there: `box.activeFocus` says so, as SpinBox, a focus scope,
+    // does (it read false with the keys working; review 2026-11-15).
+    function dil_focusSetup() native {
+        self.root().focus_within = true;
+        self.root().set_focus_proxy(self.editable() ? &self.n_field_ : nullptr);
+    }
+
+    // wheelEnabled: whether the mouse wheel over it steps it.
+    // Off unless a screen asks: a control in a page that scrolls
+    // would otherwise take the wheel from the page as the pointer passed
+    // over it. The handler is only there while it is on.
+    property bool wheelEnabled: false
+    if control.wheelEnabled {
+        Item {
+            anchors.fill: parent
+            WheelHandler {
+                onWheel: { control.dil_wheel(deltaY != 0 ? deltaY : deltaX) }
+            }
+        }
+    }
+    function dil_wheel(notches: real) {
+        if !control.enabled || notches == 0 { return }
+        let n: int = control.dil_wheelSteps(notches)
+        if n != 0 { control.step(n) }
+    }
+    // A touchpad's wheel comes as small parts of a notch, many a second: they
+    // are gathered until they make a whole one (as TabBar gathers them),
+    // and a turn the other way starts over. Each part used to be a step.
+    property real dil_wheelAcc: 0
+    function dil_wheelSteps(notches: real) -> int {
+        if (control.dil_wheelAcc > 0) != (notches > 0) { control.dil_wheelAcc = 0 }
+        control.dil_wheelAcc += notches
+        let n: int = control.dil_wheelAcc > 0 ? Math.floor(control.dil_wheelAcc + 0.0001)
+                                              : Math.ceil(control.dil_wheelAcc - 0.0001)
+        control.dil_wheelAcc -= n
+        return n
+    }
+}

@@ -1,0 +1,14 @@
+// aim: a geometry read through an instance's content or a ParentChange
+Screen : Item {
+    id: root
+    width: 200
+    height: 200
+    Rectangle { id: a; width: 40; height: 40 }
+    Rectangle {
+        id: b
+        width: 10
+        height: 10
+    }
+    states: [ State { name: "in"; ParentChange { target: b; parent: a } } ]
+    Text { y: 60; text: "{b.x}"; onClicked: { root.state = "in" } }
+}

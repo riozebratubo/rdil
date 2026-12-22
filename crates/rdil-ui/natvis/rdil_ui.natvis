@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  rdil-ui's types, readable in Visual Studio and WinDbg (R15, DECISIONS.md D75; DIL's
+  dil/debug/dil.natvis). Embedded in the PDB by `#![debugger_visualizer]` in src/lib.rs,
+  so nothing needs setting up. debugger/lldb/rdil_lldb.py is the same for LLDB.
+  Strings, Vecs and maps are std's: Rust's own natvis (in the toolchain) shows them.
+-->
+<AutoVisualizer xmlns="http://schemas.microsoft.com/vstudio/debugger/natvis/2010">
+
+  <!-- 0xAABBGGRR, shown as DIL writes a colour: #RRGGBBAA. -->
+  <Type Name="rdil_ui::values::Color">
+    <DisplayString>#{(v &amp; 0xFF),nvoxb}{((v &gt;&gt; 8) &amp; 0xFF),nvoxb}{((v &gt;&gt; 16) &amp; 0xFF),nvoxb}{((v &gt;&gt; 24) &amp; 0xFF),nvoxb}</DisplayString>
+    <Expand>
+      <Item Name="r">(v &amp; 0xFF)</Item>
+      <Item Name="g">((v &gt;&gt; 8) &amp; 0xFF)</Item>
+      <Item Name="b">((v &gt;&gt; 16) &amp; 0xFF)</Item>
+      <Item Name="a">((v &gt;&gt; 24) &amp; 0xFF)</Item>
+      <Item Name="[packed]">v,x</Item>
+    </Expand>
+  </Type>
+
+  <Type Name="rdil_ui::values::Rect">
+    <DisplayString>{{x={x} y={y} w={w} h={h}}}</DisplayString>
+  </Type>
+
+  <Type Name="rdil_ui::values::Size">
+    <DisplayString>{w} x {h}</DisplayString>
+  </Type>
+
+  <Type Name="rdil_ui::value_types::Point">
+    <DisplayString>({x}, {y})</DisplayString>
+  </Type>
+
+  <!-- An element is an id into the context's tree: its slot. -->
+  <Type Name="rdil_ui::item::ItemId">
+    <DisplayString>item #{__0.index}</DisplayString>
+  </Type>
+
+  <!-- A component's dirty slots. -->
+  <Type Name="rdil_ui::generated::DirtyBits&lt;*&gt;">
+    <DisplayString Condition="!bits.maybe">clean</DisplayString>
+    <DisplayString>dirty</DisplayString>
+    <Expand>
+      <ExpandedItem>bits</ExpandedItem>
+    </Expand>
+  </Type>
+</AutoVisualizer>

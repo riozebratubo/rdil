@@ -1,0 +1,638 @@
+--- converted/app.rs
++++ hand/app.rs
+@@ -1,271 +1,220 @@
+-//! The C++ namespace `app` of stateguide, converted by dil2rdil (D77): what it could not
+-//! translate is `rdil::todo_cxx!` with the C++ above it, and dil2rdil-report.md lists it.
+-
+-#![allow(dead_code, unused_imports, unused_parens, unused_assignments, non_snake_case, non_upper_case_globals, clippy::all)]
+-
+-/// C++: `app::Todo` (dil2rdil)
+-#[derive(Clone)]
++//! The app's back end (DIL's src/pantry.h, pantry.cpp and todo_types.h): the pantry, which
++//! the screens see through the `Pantry` global (ui/globals.dil), and the todos the `.req`
++//! fills. Everything here runs on the frame thread; import_slowly's worker posts its result.
++
++use crate::globals::{Grocery, Pantry};
++use rdil_ui::Cx;
++use rdil_ui::model::{AppModelSlot, AppRows, ModelId, app_model};
++
++/// A todo, as stateguide.req maps it (`type native "crate::app::Todo"`).
++#[derive(Clone, Debug, Default, PartialEq)]
+ pub struct Todo {
+     pub id: i32,
+     pub title: String,
+     pub completed: bool,
+ }
+ 
+-#[allow(unreachable_code)]
+-impl Default for Todo {
+-    fn default() -> Self {
+-        Todo {
+-            id: 0,
+-            title: String::new(),
+-            completed: false,
+-        }
+-    }
+-}
+-
+-/// C++: `app::todos` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn todos(cx: &mut rdil_ui::Cx) -> rdil_ui::model::AppRows<'_, crate::app::Todo> {
++thread_local! {
++    static TODOS: AppModelSlot<Todo> = const { std::cell::Cell::new(None) };
++}
++
++/// The model the .req's `into model "crate::app::todos(cx)"` fills.
++pub fn todos(cx: &mut Cx) -> AppRows<'_, Todo> {
++    app_model(cx, &TODOS)
++}
++
++/// What the screen binds: `property model<Todo> todos bind "(crate::app::todo_rows(cx))"`.
++pub fn todo_rows(cx: &mut Cx) -> Option<ModelId<Todo>> {
++    todos(cx).id()
++}
++
++pub mod pantry {
++    use super::*;
++
++    /// The pantry's own state besides its rows.
++    struct State {
++        next_id: i32,
++        started: bool,
++        // the last row removed and where it was, for restore_last_removed (-1: none)
++        removed: Grocery,
++        removed_at: i32,
++    }
++
+     thread_local! {
+-        static M: rdil_ui::model::AppModelSlot<crate::app::Todo> = const { std::cell::Cell::new(None) };
+-    }
+-    return rdil_ui::model::app_model(cx, &M);
+-}
+-
+-/// C++: `app::todo_rows` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn todo_rows(cx: &mut rdil_ui::Cx) -> Option<rdil_ui::model::ModelId<crate::app::Todo>> {
+-    return crate::app::todos(cx).id();
+-}
+-
+-pub mod pantry {
+-
+-    // C++: the model `app::pantry::::g_rows` (dil2rdil, D78)
+-    thread_local! {
+-        pub static G_ROWS: rdil_ui::model::AppModelSlot<crate::globals::Grocery> = const { std::cell::Cell::new(None) };
+-    }
+-
+-    // C++: the global `app::pantry::::g_next_id` (dil2rdil). Borrowed for one expression at a time:
+-    // `crate::app::pantry::G_NEXT_ID.with_borrow_mut(|g_next_id| ..)`.
+-    thread_local! {
+-        pub static G_NEXT_ID: std::cell::RefCell<i32> = std::cell::RefCell::new(1);
+-    }
+-
+-    // C++: the global `app::pantry::::g_started` (dil2rdil). Borrowed for one expression at a time:
+-    // `crate::app::pantry::G_STARTED.with_borrow_mut(|g_started| ..)`.
+-    thread_local! {
+-        pub static G_STARTED: std::cell::RefCell<bool> = std::cell::RefCell::new(false);
+-    }
+-
+-    // C++: the global `app::pantry::::g_removed` (dil2rdil). Borrowed for one expression at a time:
+-    // `crate::app::pantry::G_REMOVED.with_borrow_mut(|g_removed| ..)`.
+-    thread_local! {
+-        pub static G_REMOVED: std::cell::RefCell<crate::globals::Grocery> = std::cell::RefCell::new(crate::globals::Grocery::default());
+-    }
+-
+-    // C++: the global `app::pantry::::g_removed_at` (dil2rdil). Borrowed for one expression at a time:
+-    // `crate::app::pantry::G_REMOVED_AT.with_borrow_mut(|g_removed_at| ..)`.
+-    thread_local! {
+-        pub static G_REMOVED_AT: std::cell::RefCell<i32> = std::cell::RefCell::new(-1);
+-    }
+-
+-    /// C++: `app::pantry::::index_of` (dil2rdil)
+-    #[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-    pub fn index_of(cx: &mut rdil_ui::Cx, mut id: i32) -> i32 {
+-        let mut r = &(rdil_ui::model::app_model(cx, &crate::app::pantry::G_ROWS).rows());
+-        {
+-            let mut i: usize = 0;
+-            while i < (((r.len()) as u64) as usize) {
+-                if (r[i].id) == id {
+-                    return (i) as i32;
++        static ROWS: AppModelSlot<Grocery> = const { std::cell::Cell::new(None) };
++        static STATE: std::cell::RefCell<State> = std::cell::RefCell::new(State { next_id: 1, started: false, removed: Grocery::default(), removed_at: -1 });
++    }
++
++    fn rows_of(cx: &mut Cx) -> AppRows<'_, Grocery> {
++        app_model(cx, &ROWS)
++    }
++
++    pub fn index_of(cx: &mut Cx, id: i32) -> i32 {
++        rows_of(cx).rows().iter().position(|g| g.id == id).map_or(-1, |i| i as i32)
++    }
++
++    // Everything the screens read besides the rows, in one place: called after every
++    // change, so no function can forget a count.
++    pub fn publish(cx: &mut Cx) {
++        let (count, left) = {
++            let rows = rows_of(cx);
++            (rows.count(), rows.rows().iter().filter(|g| !g.done).count() as i32)
++        };
++        Pantry::set_count(cx, count);
++        Pantry::set_left(cx, left);
++    }
++
++    pub fn changed(cx: &mut Cx, id: i32) {
++        publish(cx);
++        Pantry::item_changed(cx, id); // a global signal, raised from Rust
++    }
++
++    pub fn start(cx: &mut Cx) {
++        if STATE.with_borrow_mut(|s| std::mem::replace(&mut s.started, true)) {
++            return;
++        }
++        add(cx, "Coffee beans", 2);
++        add(cx, "Oat milk", 1);
++        add(cx, "Rice", 3);
++    }
++
++    /// What the lists page binds: `bind "(crate::app::pantry::rows(cx))"`.
++    pub fn rows(cx: &mut Cx) -> Option<ModelId<Grocery>> {
++        start(cx);
++        rows_of(cx).id()
++    }
++
++    pub fn add(cx: &mut Cx, name: &str, qty: i32) -> i32 {
++        let id = STATE.with_borrow_mut(|s| {
++            s.next_id += 1;
++            s.next_id - 1
++        });
++        let g = Grocery { id, name: name.to_string(), qty, done: false, pending: false };
++        rows_of(cx).append(g); // the model announces the insert itself
++        changed(cx, id);
++        id
++    }
++
++    pub fn save(cx: &mut Cx, id: i32, name: &str, qty: i32) {
++        let i = index_of(cx, id);
++        if i < 0 {
++            return;
++        }
++        // Only what reads `name` or `qty` in that row's delegate is recomputed.
++        rows_of(cx).edit_row(i, Grocery::F_name | Grocery::F_qty, |g| {
++            g.name = name.to_string();
++            g.qty = qty;
++        });
++        changed(cx, id);
++    }
++
++    // The optimistic update: the row flips now and says it is pending; a fake server
++    // answers 600 ms later. A failure (Pantry.failSync, a switch on the lists page) puts
++    // the old value back and says so.
++    pub fn toggle(cx: &mut Cx, id: i32) {
++        let i = index_of(cx, id);
++        if i < 0 {
++            return;
++        }
++        let was = rows_of(cx)
++            .edit_row(i, Grocery::F_done | Grocery::F_pending, |g| {
++                let was = g.done;
++                g.done = !was;
++                g.pending = true;
++                was
++            })
++            .unwrap_or(false);
++        changed(cx, id);
++
++        let fail = Pantry::fail_sync(cx);
++        rdil_core::timer::after(cx, 600.0, move |cx: &mut Cx| {
++            let j = index_of(cx, id); // the row may have moved, or gone
++            if j < 0 {
++                return;
++            }
++            let name = rows_of(cx).edit_row(j, Grocery::F_done | Grocery::F_pending, |h| {
++                if fail {
++                    h.done = was; // roll back
+                 }
+-                i += 1;
++                h.pending = false;
++                h.name.clone()
++            });
++            changed(cx, id);
++            if fail {
++                Pantry::toast(cx, format!("Could not save \"{}\": put back", name.unwrap_or_default()));
+             }
+-        }
+-        return -1;
+-    }
+-
+-    /// C++: `app::pantry::::publish` (dil2rdil)
+-    #[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-    pub fn publish(cx: &mut rdil_ui::Cx) {
+-        let mut left: i32 = 0;
+-        for g in (rdil_ui::model::app_model(cx, &crate::app::pantry::G_ROWS).rows()).iter() {
+-            if !g.done {
+-                left += 1;
++        });
++    }
++
++    pub fn remove(cx: &mut Cx, id: i32) {
++        let i = index_of(cx, id);
++        if i < 0 {
++            return;
++        }
++        let row = rows_of(cx).rows()[i as usize].clone();
++        STATE.with_borrow_mut(|s| {
++            s.removed = row;
++            s.removed_at = i;
++        });
++        rows_of(cx).remove(i, 1);
++        changed(cx, id);
++        Pantry::set_can_restore(cx, true);
++    }
++
++    pub fn restore_last_removed(cx: &mut Cx) {
++        let Some((at, row)) = STATE.with_borrow_mut(|s| (s.removed_at >= 0).then(|| (std::mem::replace(&mut s.removed_at, -1), s.removed.clone()))) else {
++            return;
++        };
++        let id = row.id;
++        rows_of(cx).insert(at, row);
++        Pantry::set_can_restore(cx, false);
++        changed(cx, id);
++    }
++
++    // For the Pantry global's functions: what an item is right now.
++    fn row(cx: &mut Cx, id: i32) -> Option<Grocery> {
++        let i = index_of(cx, id);
++        (i >= 0).then(|| rows_of(cx).rows()[i as usize].clone())
++    }
++
++    pub fn name_of(cx: &mut Cx, id: i32) -> String {
++        row(cx, id).map(|g| g.name).unwrap_or_default()
++    }
++
++    pub fn qty_of(cx: &mut Cx, id: i32) -> i32 {
++        row(cx, id).map_or(0, |g| g.qty)
++    }
++
++    pub fn done_of(cx: &mut Cx, id: i32) -> bool {
++        row(cx, id).is_some_and(|g| g.done)
++    }
++
++    pub fn exists(cx: &mut Cx, id: i32) -> bool {
++        index_of(cx, id) >= 0
++    }
++
++    // A thread of the app's own. It builds plain values and touches nothing shared; the
++    // poster carries them to the frame thread, where the model and the global may be
++    // written.
++    pub fn import_slowly(cx: &mut Cx, n: i32) {
++        if Pantry::importing(cx) {
++            return;
++        }
++        Pantry::set_importing(cx, true);
++        let poster = rdil_core::PostHost::posted(cx).poster();
++        std::thread::spawn(move || {
++            let mut names: Vec<String> = Vec::new();
++            for k in 0..n {
++                std::thread::sleep(std::time::Duration::from_millis(150)); // "slow work"
++                names.push(format!("Imported {}", k + 1));
+             }
+-        }
+-        { let dil_v = rdil_ui::model::app_model(cx, &crate::app::pantry::G_ROWS).count(); crate::globals::Pantry::set_count(cx, dil_v) };
+-        { let dil_v = left; crate::globals::Pantry::set_left(cx, dil_v) };
+-    }
+-
+-    /// C++: `app::pantry::::changed` (dil2rdil)
+-    #[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-    pub fn changed(cx: &mut rdil_ui::Cx, mut id: i32) {
+-        crate::app::pantry::publish(cx);
+-        crate::globals::Pantry::item_changed(cx, id);
+-    }
+-
+-    /// C++: `app::pantry::start` (dil2rdil)
+-    #[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-    pub fn start(cx: &mut rdil_ui::Cx) {
+-        if crate::app::pantry::G_STARTED.with_borrow_mut(|g_started| *g_started) {
+-            return;
+-        }
+-        crate::app::pantry::G_STARTED.with_borrow_mut(|g_started| *g_started = true);
+-        let _ = { let dil_a1 = &("Coffee beans".to_string()); crate::app::pantry::add(cx, dil_a1, 2) };
+-        let _ = { let dil_a2 = &("Oat milk".to_string()); crate::app::pantry::add(cx, dil_a2, 1) };
+-        let _ = { let dil_a3 = &"Rice".to_string(); crate::app::pantry::add(cx, dil_a3, 3) };
+-    }
+-
+-    /// C++: `app::pantry::rows` (dil2rdil)
+-    #[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-    pub fn rows(cx: &mut rdil_ui::Cx) -> Option<rdil_ui::model::ModelId<crate::globals::Grocery>> {
+-        crate::app::pantry::start(cx);
+-        return rdil_ui::model::app_model(cx, &crate::app::pantry::G_ROWS).id();
+-    }
+-
+-    /// C++: `app::pantry::add` (dil2rdil)
+-    #[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-    pub fn add(cx: &mut rdil_ui::Cx, mut name: &str, mut qty: i32) -> i32 {
+-        let mut g = crate::globals::Grocery::default();
+-        crate::app::pantry::G_NEXT_ID.with_borrow_mut(|g_next_id| g.id = { let dil_old = *g_next_id; *g_next_id += 1; dil_old });
+-        g.name = name.to_string();
+-        g.qty = qty;
+-        g.done = false;
+-        g.pending = false;
+-        rdil_ui::model::app_model(cx, &crate::app::pantry::G_ROWS).append(g.clone());
+-        crate::app::pantry::changed(cx, g.id);
+-        return g.id;
+-    }
+-
+-    /// C++: `app::pantry::save` (dil2rdil)
+-    #[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-    pub fn save(cx: &mut rdil_ui::Cx, mut id: i32, mut name: &str, mut qty: i32) {
+-        let mut i: i32 = crate::app::pantry::index_of(cx, id);
+-        if i < 0 {
+-            return;
+-        }
+-        // C++:     ui::Grocery* g = g_rows.edit(i);
+-        rdil::todo_cxx!("pantry.cpp:88: dil::VecModel::edit");
+-        // C++:     g->name = name;
+-        rdil::todo_cxx!("pantry.cpp:89: the variable `app::pantry::save::g`");
+-        // C++:     g->qty  = qty;
+-        rdil::todo_cxx!("pantry.cpp:90: the variable `app::pantry::save::g`");
+-        // C++:     g_rows.changed(i, i, ui::Grocery::F_name | ui::Grocery::F_qty);
+-        rdil::todo_cxx!("pantry.cpp:92: dil::VecModel::changed");
+-        crate::app::pantry::changed(cx, id);
+-    }
+-
+-    /// C++: `app::pantry::toggle` (dil2rdil)
+-    #[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-    pub fn toggle(cx: &mut rdil_ui::Cx, mut id: i32) {
+-        let mut i: i32 = crate::app::pantry::index_of(cx, id);
+-        if i < 0 {
+-            return;
+-        }
+-        // C++:     ui::Grocery* g    = g_rows.edit(i);
+-        rdil::todo_cxx!("pantry.cpp:104: dil::VecModel::edit");
+-        // C++:     const bool   was  = g->done;
+-        rdil::todo_cxx!("pantry.cpp:105: the variable `app::pantry::toggle::g`");
+-        // C++:     g->done           = !was;
+-        rdil::todo_cxx!("pantry.cpp:106: the variable `app::pantry::toggle::g`");
+-        // C++:     g->pending        = true;
+-        rdil::todo_cxx!("pantry.cpp:107: the variable `app::pantry::toggle::g`");
+-        // C++:     g_rows.changed(i, i, ui::Grocery::F_done | ui::Grocery::F_pending);
+-        rdil::todo_cxx!("pantry.cpp:108: dil::VecModel::changed");
+-        crate::app::pantry::changed(cx, id);
+-        let mut fail: bool = crate::globals::Pantry::fail_sync(&*cx);
+-        // C++:     dil::after(600, [id, was, fail] {
+-        // C++:         const int j = index_of(id);   // the row may have moved, or gone
+-        // C++:         if (j < 0)
+-        // C++:             return;
+-        // C++:         ui::Grocery* h = g_rows.edit(j);
+-        // C++:         if (fail)
+-        // C++:             h->done = was;            // roll back
+-        // C++:         h->pending = false;
+-        // C++:         g_rows.changed(j, j, ui::Grocery::F_done | ui::Grocery::F_pending);
+-        // C++:         changed(id);
+-        // C++:         if (fail)
+-        // C++:             ui::Pantry::toast("Could not save \"" + h->name + "\": put back");
+-        // C++:     });
+-        rdil::todo_cxx!("pantry.cpp:112: i32 where &mut /* C */ () is wanted");
+-    }
+-
+-    /// C++: `app::pantry::remove` (dil2rdil)
+-    #[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-    pub fn remove(cx: &mut rdil_ui::Cx, mut id: i32) {
+-        let mut i: i32 = crate::app::pantry::index_of(cx, id);
+-        if i < 0 {
+-            return;
+-        }
+-        crate::app::pantry::G_REMOVED.with_borrow_mut(|g_removed| *g_removed = ((rdil_ui::model::app_model(cx, &crate::app::pantry::G_ROWS).rows())[(i) as usize]).clone());
+-        crate::app::pantry::G_REMOVED_AT.with_borrow_mut(|g_removed_at| *g_removed_at = i);
+-        // C++:     g_rows.remove(i);
+-        rdil::todo_cxx!("pantry.cpp:134: dil::VecModel::remove");
+-        crate::app::pantry::changed(cx, id);
+-        { let dil_v = true; crate::globals::Pantry::set_can_restore(cx, dil_v) };
+-    }
+-
+-    /// C++: `app::pantry::restore_last_removed` (dil2rdil)
+-    #[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-    pub fn restore_last_removed(cx: &mut rdil_ui::Cx) {
+-        if crate::app::pantry::G_REMOVED_AT.with_borrow_mut(|g_removed_at| (*g_removed_at) < 0) {
+-            return;
+-        }
+-        // C++:     g_rows.insert(g_removed_at, g_removed);
+-        rdil::todo_cxx!("pantry.cpp:143: dil::VecModel::insert");
+-        crate::app::pantry::G_REMOVED_AT.with_borrow_mut(|g_removed_at| *g_removed_at = -1);
+-        { let dil_v = false; crate::globals::Pantry::set_can_restore(cx, dil_v) };
+-        crate::app::pantry::G_REMOVED.with_borrow_mut(|g_removed| crate::app::pantry::changed(cx, g_removed.id));
+-    }
+-
+-    /// C++: `app::pantry::name_of` (dil2rdil)
+-    #[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-    pub fn name_of(cx: &mut rdil_ui::Cx, mut id: i32) -> String {
+-        let mut i: i32 = crate::app::pantry::index_of(cx, id);
+-        return if i < 0 { String::new() } else { ((rdil_ui::model::app_model(cx, &crate::app::pantry::G_ROWS).rows())[(i) as usize].name).clone() };
+-    }
+-
+-    /// C++: `app::pantry::qty_of` (dil2rdil)
+-    #[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-    pub fn qty_of(cx: &mut rdil_ui::Cx, mut id: i32) -> i32 {
+-        let mut i: i32 = crate::app::pantry::index_of(cx, id);
+-        return if i < 0 { 0 } else { (rdil_ui::model::app_model(cx, &crate::app::pantry::G_ROWS).rows())[(i) as usize].qty };
+-    }
+-
+-    /// C++: `app::pantry::done_of` (dil2rdil)
+-    #[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-    pub fn done_of(cx: &mut rdil_ui::Cx, mut id: i32) -> bool {
+-        let mut i: i32 = crate::app::pantry::index_of(cx, id);
+-        return (i >= 0) && ((rdil_ui::model::app_model(cx, &crate::app::pantry::G_ROWS).rows())[(i) as usize].done);
+-    }
+-
+-    /// C++: `app::pantry::exists` (dil2rdil)
+-    #[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-    pub fn exists(cx: &mut rdil_ui::Cx, mut id: i32) -> bool {
+-        return (crate::app::pantry::index_of(cx, id)) >= 0;
+-    }
+-
+-    /// C++: `app::pantry::import_slowly` (dil2rdil)
+-    #[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-    pub fn import_slowly(cx: &mut rdil_ui::Cx, mut n: i32) {
+-        if crate::globals::Pantry::importing(&*cx) {
+-            return;
+-        }
+-        { let dil_v = true; crate::globals::Pantry::set_importing(cx, dil_v) };
+-        // C++:     std::thread([n] {
+-        // C++:         std::vector<std::string> names;
+-        // C++:         for (int k = 0; k < n; ++k)
+-        // C++:         {
+-        // C++:             std::this_thread::sleep_for(std::chrono::milliseconds(150));   // "slow work"
+-        // C++:             names.push_back("Imported " + std::to_string(k + 1));
+-        // C++:         }
+-        // C++:         dil::post([names] {
+-        // C++:             for (const std::string& s : names)
+-        // C++:                 add(s, 1);
+-        // C++:             ui::Pantry::set_importing(false);
+-        // C++:             ui::Pantry::toast(std::to_string(names.size()) + " items imported");
+-        // C++:         });
+-        // C++:     }).detach();
+-        rdil::todo_cxx!("pantry.cpp:177: a cast to /* std::thread */ ()");
+-    }
+-}
++            poster.post(move |cx: &mut Cx| {
++                for s in &names {
++                    add(cx, s, 1);
++                }
++                Pantry::set_importing(cx, false);
++                Pantry::toast(cx, format!("{} items imported", names.len()));
++            });
++        });
++    }
++}
+--- converted/dil2rdil-report.md
++++ hand/dil2rdil-report.md
+@@ -1,14 +1,14 @@
+ # dil2rdil report: ../dil/samples/stateguide
+ 
+-Converted to `build\dil2rdil\stateguide`.
++Converted to `build/dil2rdil/stateguide`.
+ 
+ | | count |
+ |---|---|
+ | native bodies translated whole | 13 of 13 |
+-| C++ items translated whole | 21 |
+-| C++ items translated in part | 5 |
++| C++ items translated whole | 20 |
++| C++ items translated in part | 6 |
+ | C++ items left out | 0 |
+-| statements left as `rdil::todo_cxx!` | 13 |
++| statements left as `rdil::todo_cxx!` | 14 |
+ 
+ `rdil::todo_cxx!` compiles in a debug build (and panics if reached) and refuses a release
+ build: each one is a place to write the Rust by hand. The C++ it stands for is in a
+@@ -32,6 +32,8 @@
+ 
+ ## C++ translated in part
+ 
++- `app::pantry::add`
++  - pantry.cpp:73: ++/-- inside an expression
+ - `app::pantry::save`
+   - pantry.cpp:88: dil::VecModel::edit
+   - pantry.cpp:89: the variable `app::pantry::save::g`
+@@ -66,7 +68,6 @@
+ - `app::pantry::::changed`
+ - `app::pantry::start`
+ - `app::pantry::rows`
+-- `app::pantry::add`
+ - `app::pantry::name_of`
+ - `app::pantry::qty_of`
+ - `app::pantry::done_of`
+--- converted/stateguide.req
++++ hand/stateguide.req
+@@ -4,10 +4,8 @@
+ // app::todos() by id. JSONPlaceholder has users 1 to 10; any other userId
+ // answers [], which is how the page shows its empty state.
+ 
+-native {
+-// (dil2rdil: the types this file names are the crate's own Rust; the C++ was)
+-// C++: #include "src/todo_types.h"
+-}
++// (The names below are the crate's own Rust: app::Todo is crate::app::Todo, and
++// app::todos() is crate::app::todos(cx), in app.rs.)
+ 
+ Todos {
+     id: todos
+--- converted/ui/globals.dil
++++ hand/ui/globals.dil
+@@ -1,19 +1,14 @@
+ // What every page of the state guide shares.
+ //
+-//   Session   UI state the whole app shares and DIL owns: no C++ behind it.
+-//   Pantry    the C++ pantry (src/pantry.h) as the screens see it: what it
+-//             publishes, as readonly properties C++ sets; what it can be asked,
++//   Session   UI state the whole app shares and rdil owns: no Rust behind it.
++//   Pantry    the app's pantry (app.rs) as the screens see it: what it
++//             publishes, as readonly properties Rust sets; what it can be asked,
+ //             as native functions; what it announces, as signals.
+ //   Picks     a page's answer to whoever opened it (the presets page).
+ 
+-native {
+-// (dil2rdil: this block's C++ was)
+-// C++: #include "src/pantry.h"
+ 
+-}
+-
+-// A row of the pantry's model. dilc writes the C++ struct (ui::Grocery) with a
+-// flag per field (ui::Grocery::F_name, ...) for saying which fields a change
++// A row of the pantry's model. rdilc writes the Rust struct (crate::globals::Grocery)
++// with a flag per field (Grocery::F_name, ...) for saying which fields a change
+ // touched.
+ struct Grocery
+ {
+@@ -24,8 +19,8 @@
+     pending: bool      // changed here, not yet confirmed by the "server"
+ }
+ 
+-// A row the Todos request (stateguide.req) maps its answer into: a C++ struct
+-// the app owns, read by DIL as it is.
++// A row the Todos request (stateguide.req) maps its answer into: a Rust struct
++// the app owns, read by rdil as it is.
+ native struct Todo class "crate::app::Todo" header "src/todo_types.h" {
+     id:        int
+     title:     string
+@@ -42,7 +37,7 @@
+ 
+ global Pantry
+ {
+-    // ---- published by C++ ------------------------------------------------------
++    // ---- published by the app's Rust (app.rs) ------------------------------------
+     readonly property int  count: 0
+     readonly property int  left: 0
+     readonly property bool importing: false
+@@ -60,10 +55,10 @@
+         crate::app::pantry::start(cx);
+     }
+     function add(name: string, qty: int) -> int native {
+-        return { let dil_a1 = &name; crate::app::pantry::add(cx, dil_a1, qty) };
++        return crate::app::pantry::add(cx, &name, qty);
+     }
+     function save(id: int, name: string, qty: int) native {
+-        { let dil_a1 = &name; crate::app::pantry::save(cx, id, dil_a1, qty) };
++        crate::app::pantry::save(cx, id, &name, qty);
+     }
+     function toggle(id: int) native {
+         crate::app::pantry::toggle(cx, id);
+--- converted/ui/lists_page.dil
++++ hand/ui/lists_page.dil
+@@ -7,12 +7,6 @@
+ //
+ // This page is held (written in main.dil's StackView), so it keeps following
+ // the pantry while the detail page is over it.
+-
+-native {
+-// (dil2rdil: this block's C++ was)
+-// C++: #include "src/pantry.h"
+-
+-}
+ 
+ import "globals.dil"
+ import "common.dil"
+--- converted/ui/loading_page.dil
++++ hand/ui/loading_page.dil
+@@ -2,12 +2,6 @@
+ // from the Request element's polled properties and the model's count; every
+ // part of the screen reads that one value. Rows already shown stay up
+ // (dimmed) while a refresh is in flight.
+-
+-native {
+-// (dil2rdil: this block's C++ was)
+-// C++: #include "src/todo_types.h"
+-
+-}
+ 
+ import "globals.dil"
+ import "common.dil"
+--- converted/ui/main.dil
++++ hand/ui/main.dil
+@@ -21,7 +21,7 @@
+ 
+     Component.onCompleted: {
+         Theme.dark = Screen.darkMode
+-        Pantry.start()      // main.cpp did already on the device; the preview runs no main.cpp
++        Pantry.start()      // main.rs did already in the app; the preview runs no main.rs
+     }
+     onActivated: { Theme.dark = Screen.darkMode }
+ 

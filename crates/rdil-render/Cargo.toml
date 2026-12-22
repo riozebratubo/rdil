@@ -1,0 +1,59 @@
+[package]
+name = "rdil-render"
+description = "rdil's renderer, CPU side (DIL's dil/render): fonts (stb_truetype and stb_rect_pack re-written), and in R4 the draw list, paths, gradients, shadows and text"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+# the shader variants' GLSL bodies (D15)
+rdil-shaders = { path = "../rdil-shaders" }
+# logging
+rdil-core = { path = "../rdil-core" }
+# DirectWrite, for font::set_raster() on Windows
+rdil-sys = { path = "../rdil-sys" }
+# PNG glyphs (CBDT, sbix) of colour fonts (TEXT emoji)
+rdil-image = { path = "../rdil-image", optional = true }
+# shaping (TEXT shaping), and the paint API for colour glyphs (TEXT emoji)
+rdil-harfbuzz = { path = "../rdil-harfbuzz", optional = true }
+# line breaking (UAX #14) for the wrap; bidi for complex text
+rdil-text = { path = "../rdil-text" }
+
+[features]
+# The OpenGL backend (GL 3.3 / GLES 3; DECISIONS.md D16): DIL's reference backend. With no
+# backend feature the null backend keeps textures in memory.
+gl = []
+# The Direct3D 11 backend (Windows; elsewhere the feature does nothing). With `gl` too,
+# gpu's functions forward to whichever `gpu::select` named, as DIL's dispatch does.
+d3d11 = []
+# The Vulkan backend (DIL's is Linux's; the headless path runs wherever there is a Vulkan).
+vulkan = []
+# The Metal backend (Apple targets; elsewhere the feature does nothing). Unverified until
+# the Mac stage (DECISIONS.md D23).
+metal = []
+# DIL_TEXT_HYPHEN (dil_app's HYPHENATION): a word broken with a hyphen where rdil-text's
+# patterns allow (its `hyph-<lang>` features pick the languages), and the soft hyphen
+# honoured -- invisible, and a break point that shows a hyphen
+hyphenation = []
+# DIL's TEXT bidi / shaping / emoji (D19), each including the one before: right-to-left
+# and mixed-direction text (UAX #9); HarfBuzz shaping; colour glyphs
+text-bidi = []
+text-shaping = ["text-bidi", "dep:rdil-harfbuzz"]
+text-emoji = ["text-shaping", "dep:rdil-image"]
+
+[lints]
+workspace = true
+
+# tools/font-parity's Rust side: the same dump as font_dump.cpp, by DIL's stb.
+[[example]]
+name = "font_dump"
+path = "examples/font_dump.rs"
+
+[[example]]
+name = "draw_run"
+path = "examples/draw_run.rs"

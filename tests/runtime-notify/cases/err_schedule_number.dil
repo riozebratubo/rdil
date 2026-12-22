@@ -1,0 +1,6 @@
+// expect: takes the moment as a date
+// A moment in milliseconds is no DIL number: an int is 32 bits, a real a float.
+Screen : Item {
+    property real atMs: 1790000000000
+    function go() { Notification.schedule("Title", "Body", atMs) }
+}

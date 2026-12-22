@@ -1,0 +1,20 @@
+// expect: ok
+// SH-18: dead code after `return` holding `true && f()` (the Phi named a non-predecessor).
+Case : Item {
+    Rectangle {
+        width: 40; height: 40
+        ShaderEffect {
+            u0: 0.5; u1: 0.5; u2: 0.5
+            fragment {
+                float f(float x) { return x * 2.0; }
+                void main()
+                {
+                    fColor = vec4(u0);
+                    return;
+                    bool b = true && f(u0) > 0.0;
+                    fColor = vec4(b ? 1.0 : 0.0);
+                }
+            }
+        }
+    }
+}

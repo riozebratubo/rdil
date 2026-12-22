@@ -1,0 +1,23 @@
+@@ common/text_area.dil :: Component.onCompleted: native {
+        let (me, edit, flick, bar) = (self.dil_root_item(), self.edit_item(), self.flick_item(), self.bar_item());
+        let (box_holder, label_pin) = (self.box_holder_item(), self.label_pin_item());
+        let (bounce, fixed) = (self.bounce(), self.line_height_mode() == "FixedHeight");
+        let t = &mut self.cx().tree;
+        t.set_focus_proxy(me, Some(edit));
+        t.n(me).fills_view = true;
+        t.n(box_holder).view_background = true;
+        t.n(label_pin).view_background = true;
+        // The text stops at the pinned box's top edge, not the view's: the
+        // room above the box (topInset) holds the floated label only.
+        t.n(flick).view_clip = true;
+        // Elastic, but a scrolling page around it gets the drag at its ends.
+        t.flk(flick).nested_hand_off = true;
+        t.flk(flick).bounds_behavior = if bounce { Bounds::DragAndOvershootBounds } else { Bounds::StopAtBounds };
+        t.edit(edit).line_height_fixed = fixed;
+        let parent = t.get(me).and_then(|n| n.parent).filter(|&p| t.flickable(p).is_some());
+        if let Some(p) = parent {
+            if !t.flick_has_bar(p, true) {
+                t.bar_move_to(bar, p);
+            }
+            self.set_dil_in_view_(true);
+        }

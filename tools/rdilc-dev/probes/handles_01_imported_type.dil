@@ -1,0 +1,7 @@
+// aim: a read/call/write through a handle of an inline or imported type
+import "helper_card.dil"
+Screen : VerticalLayout {
+    id: root
+    Column { id: board }
+    Text { text: "x"; onClicked: { let c = Card.create(board); c.bump(); c.n = c.n + 1 } }
+}

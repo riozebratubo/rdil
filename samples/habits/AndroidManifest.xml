@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Habits: the app built step by step in docs/CREATING_AN_APP.md.
+
+  build.ps1 reads the package, the label and the permissions from here; DIL
+  never does. android.app.lib_name must stay "main".
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.example.dil.habits">
+
+    <uses-feature android:glEsVersion="0x00030000" android:required="true" />
+
+    <!-- Step 7 fetches a quote of the day with dil::net. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <application
+        android:label="Habits"
+        android:hasCode="false"
+        android:extractNativeLibs="true"
+        android:allowBackup="false">
+
+        <activity
+            android:name="android.app.NativeActivity"
+            android:exported="true"
+            android:theme="@android:style/Theme.NoTitleBar.Fullscreen"
+            android:configChanges="orientation|keyboardHidden|screenSize|screenLayout|density|uiMode|fontScale|locale">
+
+            <meta-data android:name="android.app.lib_name" android:value="main" />
+
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

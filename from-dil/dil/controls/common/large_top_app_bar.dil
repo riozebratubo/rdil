@@ -1,0 +1,336 @@
+// LargeTopAppBar -- a top bar that shrinks, pins or hides as the list under
+// it scrolls: Material 3's large and medium top app bars, iOS's large titles.
+//
+//     Page {
+//         header: LargeTopAppBar {
+//             title: "Inbox"
+//             scrollTarget: list
+//             scrollBehavior: "exitUntilCollapsed"
+//             navigationIcon: ToolButton { text: "☰" }
+//             ToolButton { text: "⌕" }        // actions, at the end
+//         }
+//         ListView { id: list; ... }
+//     }
+//
+// Expanded it is appBarLargeHeight tall (`size: "medium"`: appBarMediumHeight)
+// with the title big along its bottom; collapsed it is a plain bar of
+// appBarCollapsedHeight with the title small in its row. `scrollBehavior`:
+//
+// - "exitUntilCollapsed" (the default): scrolling the list up first shrinks
+//   the bar to collapsed, then scrolls the list; it grows back only once the
+//   list is back at its top and is pulled further.
+// - "enterAlways": the whole bar slides away as the list scrolls up and
+//   comes back as soon as it scrolls down, wherever the list is; let go part
+//   way, it settles open or shut.
+// - "pinned": it stays expanded and only changes colour once there is
+//   content under it.
+//
+// The bar takes the part of the scroll it uses for itself, as Android's
+// nested scrolling does: the list is moved back by what the bar shrank or
+// grew (dil::Flickable::shift_y, which leaves its drag or fling running), so
+// the rows follow the finger exactly while the bar changes height above them.
+// `scrollTarget` is any Flickable -- a ListView, a GridView, a ScrollView.
+//
+// Only a finger or a fling moves it: the app scrolling the list itself
+// (positionViewAtIndex, a ListView's keys) leaves the bar be, so the list
+// lands where it was sent. A list that stops at its bounds
+// (Flickable.StopAtBounds) hands its pull at the top over all the same
+// (dil::Flickable::nested_pull_top). An enterAlways bar stays away while the
+// list springs back from past its end.
+//
+// `collapsedFraction` (0 expanded, 1 collapsed) and `barHeight` say where it
+// is; `expand()` and `collapse()` move it there. In an edge-to-edge window
+// the bar reaches under the status bar and keeps its content below it
+// (`safeTop`, as a ToolBar's), which stays when an enterAlways bar goes.
+
+native {
+#include "dil/runtime/dil_flick.h"
+}
+
+LargeTopAppBar : Item {
+    id: control
+
+    property string title: ""
+    property element scrollTarget
+    property string scrollBehavior: "exitUntilCollapsed"
+    // "large" or "medium".
+    property string size: "large"
+
+    property color color: Theme.appBarColor
+    property color scrolledColor: Theme.appBarScrolledColor
+    property color titleColor: Theme.appBarTitleColor
+
+    default property alias actions: actionRow.children
+    slot navigationIcon: navHolder
+
+    readonly property real collapsedHeight: Theme.appBarCollapsedHeight
+    readonly property real expandedHeight: control.size == "medium" ? Theme.appBarMediumHeight
+                                                                     : Theme.appBarLargeHeight
+    readonly property bool enterAlways: control.scrollBehavior == "enterAlways"
+    readonly property bool pinned: control.scrollBehavior == "pinned"
+    // How far it may shrink: to collapsed, or (enterAlways) away altogether.
+    readonly property real dil_range: control.pinned ? 0
+        : control.enterAlways ? control.expandedHeight
+        : control.expandedHeight - control.collapsedHeight
+
+    // How much of that it has shrunk, in dp.
+    property real offset: 0
+    readonly property real barHeight: control.expandedHeight - control.offset
+    readonly property real collapsedFraction: control.enterAlways || control.dil_range <= 0 ? 0
+        : control.offset / control.dil_range
+
+    // Content under it: the list away from its top, or the bar collapsed.
+    readonly property real dil_y: control.scrollTarget.contentY
+    readonly property bool scrolled: control.dil_y > 0.5 || (control.collapsedFraction >= 0.99 && !control.enterAlways)
+    property real dil_tint: control.scrolled ? 1 : 0
+    Behavior on dil_tint { NumberAnimation { duration: 150 } }
+    readonly property color dil_fill: Dil.tint(control.color, Dil.alpha(control.scrolledColor, control.scrolledColor.a * control.dil_tint))
+    readonly property color dil_line: control.scrolled ? Theme.appBarScrolledDivider : Theme.appBarDivider
+
+    // The status bar's room, in an edge-to-edge window (ToolBar's safeTop).
+    property real safeTop: Screen.edgeToEdge ? Screen.safeTop : 0
+
+    // Right to left: the navigation icon at the right, the actions at the
+    // left, the small title from the right (review 2026-11-23b).
+    readonly property bool dil_mirrored: control.LayoutMirroring.enabled
+
+    width: fill
+    height: content
+    implicitHeight: control.barHeight + control.safeTop
+    clip: true
+
+    Accessible.role: Accessible.Header
+    Accessible.name: control.title
+
+    // Everything slides with the bar's bottom in enterAlways (the whole bar
+    // goes); otherwise its top row stays put and the big title's room shrinks.
+    readonly property real dil_shift: control.safeTop + (control.enterAlways ? -control.offset : 0)
+
+    Rectangle {
+        anchors.fill: parent
+        color: control.dil_fill
+    }
+    Rectangle {
+        visible: control.dil_line.a > 0
+        x: 0
+        y: control.height - 1px
+        width: control.width
+        height: 1px
+        color: control.dil_line
+    }
+
+    // The top row: navigation icon, small title, actions.
+    Item {
+        id: topRow
+        x: 0
+        y: control.dil_shift
+        width: control.width
+        height: control.collapsedHeight
+
+        StackLayout {
+            id: navHolder
+            x: control.dil_mirrored ? topRow.width - width - 4 : 4
+            width: content
+            height: content
+            y: (topRow.height - height) * 0.5
+            clip: false
+        }
+
+        Text {
+            id: smallTitle
+            text: control.title
+            color: control.titleColor
+            font.pixelSize: Theme.appBarSmallTitleSize
+            font.weight: Theme.appBarSmallTitleWeight
+            elide: Text.ElideRight
+            readonly property real startX: navHolder.implicitWidth > 0 ? navHolder.implicitWidth + 8 : Theme.appBarSideMargin
+            readonly property real room: Math.max(1, topRow.width - startX - actionRow.implicitWidth - 8)
+            width: Theme.appBarTitleCentered ? Math.min(implicitWidth, Math.max(1, topRow.width - 2 * Math.max(startX, actionRow.implicitWidth + 8)))
+                                             : Math.min(implicitWidth, room)
+            x: Theme.appBarTitleCentered ? (topRow.width - width) * 0.5
+             : control.dil_mirrored ? topRow.width - startX - width : startX
+            y: (topRow.height - implicitHeight) * 0.5
+            // Shown as the big one goes: from halfway collapsed on (Material
+            // fades it in; iOS shows it once the big title is under the bar).
+            opacity: control.pinned || control.enterAlways ? 0
+                   : Theme.appBarLargeTitleFades ? Math.max(0, Math.min(1, (control.collapsedFraction - 0.5) * 2))
+                   : (control.collapsedFraction >= 0.95 ? 1 : 0)
+            Behavior on opacity { enabled: !Theme.appBarLargeTitleFades; NumberAnimation { duration: 150 } }
+        }
+
+        Row {
+            id: actionRow
+            y: (topRow.height - height) * 0.5
+            x: control.dil_mirrored ? 4 : topRow.width - width - 4
+            spacing: 0
+        }
+    }
+
+    // The big title, in the room under the top row, along its bottom.
+    Item {
+        x: 0
+        y: control.collapsedHeight + control.dil_shift
+        width: control.width
+        height: Math.max(0, control.expandedHeight - control.collapsedHeight - (control.enterAlways ? 0 : control.offset))
+        clip: true
+
+        Text {
+            id: bigTitle
+            text: control.title
+            color: control.titleColor
+            font.pixelSize: control.size == "medium" ? Theme.appBarMediumTitleSize : Theme.appBarLargeTitleSize
+            font.weight: Theme.appBarLargeTitleWeight
+            elide: Text.ElideRight
+            x: Theme.appBarSideMargin
+            width: Math.max(1, control.width - 2 * Theme.appBarSideMargin)
+            y: parent.height - implicitHeight - Theme.appBarLargeTitleBottom
+            opacity: Theme.appBarLargeTitleFades ? 1 - control.collapsedFraction : 1
+        }
+    }
+
+    // ---- following the list -----------------------------------------------
+
+    // Where the list was when last looked at, in dp.
+    property real dil_lastY: 0
+    onScrollTargetChanged: { control.dil_lastY = control.dil_y; control.dil_hold() }
+    onDil_yChanged: { control.dil_follow() }
+    Component.onCompleted: { control.dil_hold() }
+
+    function dil_follow() {
+        let y: real = control.dil_y
+        let d: real = y - control.dil_lastY
+        control.dil_lastY = y
+        if d == 0 { return }
+        // Bit 0: a finger or a fling moves it; bit 1: a finger; bit 2: it
+        // stops at its bounds. Not moving, the app scrolled it: the bar
+        // leaves it be.
+        let info: int = control.dil_listInfo()
+        if control.pinned || control.dil_range <= 0 {
+            // Nothing to take: a list that stops at its bounds goes back.
+            if y < 0 && Math.floor(info / 2) % 2 == 1 && Math.floor(info / 4) % 2 == 1 { control.dil_shiftList(-y) }
+            return
+        }
+        if (info % 2) == 0 { return }
+        snapAnim.stop()
+        if d > 0 {
+            // Up: the bar shrinks first, by as much of the move as it can,
+            // and the list gives that much back. Never below the list's top:
+            // a list coming back from a pull past its top is not shrinking.
+            let room: real = control.dil_range - control.offset
+            let past: real = y > 0 ? y - Math.max(y - d, 0) : 0
+            let take: real = Math.min(past, room)
+            if take > 0 {
+                control.offset += take
+                control.dil_shiftList(-take)
+            }
+        } else {
+            // Down: enterAlways grows at once; exitUntilCollapsed only with
+            // what the list is pulled past its top.
+            // A list springing back from past its end is not scrolling down:
+            // only the part of the move inside the content counts.
+            let end: real = control.dil_endY()
+            let inside: real = Math.max(0, Math.min(y - d, end) - Math.max(y, 0))
+            let below: real = y < 0 ? Math.min(0, y - d) - y : 0
+            let want: real = control.enterAlways ? inside + below : (y < 0 ? -y : 0)
+            let take: real = Math.min(want, control.offset)
+            if take > 0 {
+                control.offset -= take
+                control.dil_shiftList(take)
+            }
+            // A list that stops at its bounds went past its top only for the
+            // bar (nested_pull_top), and only under a finger: what the bar did
+            // not take goes back. An OvershootBounds list's fling keeps its
+            // bounce (review 2026-11-23b).
+            if y + take < 0 && Math.floor(info / 2) % 2 == 1 && Math.floor(info / 4) % 2 == 1 { control.dil_shiftList(-(y + take)) }
+        }
+    }
+
+    // A new scrollBehavior or size while shrunk: no further than the new
+    // range (review 2026-11-23b: barHeight fell under collapsedHeight).
+    onDil_rangeChanged: {
+        snapAnim.stop()
+        if control.offset > control.dil_range { control.offset = control.dil_range }
+        if control.offset < 0 { control.offset = 0 }
+    }
+
+    // Let go part way, an enterAlways bar settles to whichever end is nearer;
+    // a collapsing one too, while its list is at the top.
+    readonly property bool dil_moving: control.scrollTarget.moving
+    onDil_movingChanged: { if !control.dil_moving { control.dil_settle() } }
+    function dil_settle() {
+        if control.pinned || control.offset <= 0 || control.offset >= control.dil_range { return }
+        if !control.enterAlways && control.dil_y > 0.5 { return }
+        snapAnim.to = control.offset > control.dil_range * 0.5 ? control.dil_range : 0
+        snapAnim.restart()
+    }
+    NumberAnimation {
+        id: snapAnim
+        target: control
+        property: "offset"
+        to: 0
+        duration: 200
+        easing.type: Easing.OutCubic
+    }
+
+    function expand() {
+        snapAnim.stop()
+        snapAnim.to = 0
+        snapAnim.restart()
+    }
+    function collapse() {
+        snapAnim.stop()
+        snapAnim.to = control.dil_range
+        snapAnim.restart()
+    }
+
+    function dil_listInfo() -> int native {
+        dil::Item* it_ = const_cast<dil::Item*>(static_cast<const dil::Item*>(self.scrollTarget()));
+        dil::Flickable* f_ = it_ ? it_->as_flickable() : nullptr;
+        if (!f_) return 0;
+        return (f_->moving_v() ? 1 : 0) + (f_->dragging_v() ? 2 : 0) + ((f_->bounds_behavior == dil::Flickable::Bounds::StopAtBounds || f_->bounds_behavior == dil::Flickable::Bounds::OvershootBounds) ? 4 : 0);
+    }
+    // Where the list's end is, in dp: past it, it is springing back.
+    function dil_endY() -> real native {
+        dil::Item* it_ = const_cast<dil::Item*>(static_cast<const dil::Item*>(self.scrollTarget()));
+        dil::Flickable* f_ = it_ ? it_->as_flickable() : nullptr;
+        return f_ && c.scale > 0 ? f_->max_y() / c.scale : 0.0;
+    }
+
+    // The list the bar follows: told the bar takes its pull at the top
+    // (nested_pull_top), and heard when it goes, so the bar lets go of it
+    // rather than reading freed memory. dil_heldList is the one taken.
+    property element dil_heldList
+    function dil_hold() native {
+        dil::Item* now_ = const_cast<dil::Item*>(static_cast<const dil::Item*>(self.scrollTarget()));
+        dil::Flickable* f_ = now_ ? now_->as_flickable() : nullptr;
+        dil::Item* was_ = const_cast<dil::Item*>(static_cast<const dil::Item*>(self.dil_heldList()));
+        dil::Flickable* old_ = was_ ? was_->as_flickable() : nullptr;
+        if (old_ == f_) return;
+        if (old_) { old_->forget_gone(&self); --old_->nested_pull_top; }
+        if (f_) {
+            f_->on_gone(+[](void* s_) {
+                auto* d_ = static_cast<decltype(&self)>(s_);
+                d_->set_dil_heldList(nullptr);
+                d_->set_scrollTarget(nullptr);
+            }, &self);
+            ++f_->nested_pull_top;
+        }
+        self.set_dil_heldList(f_);
+    }
+    Component.onDestruction: native {
+        dil::Item* it_ = const_cast<dil::Item*>(static_cast<const dil::Item*>(self.dil_heldList()));
+        if (dil::Flickable* f_ = it_ ? it_->as_flickable() : nullptr) {
+            f_->forget_gone(&self);
+            --f_->nested_pull_top;
+        }
+    }
+
+    function dil_shiftList(by: real) native {
+        dil::Item* it_ = const_cast<dil::Item*>(static_cast<const dil::Item*>(self.scrollTarget()));
+        if (!it_) return;
+        if (dil::Flickable* f_ = it_->as_flickable())
+            f_->shift_y((float)by * c.scale);
+        // The poll that comes next sees the list where it now is.
+        self.set_dil_lastY(self.dil_lastY() + by);
+    }
+}

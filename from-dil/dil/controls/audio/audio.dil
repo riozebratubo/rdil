@@ -1,0 +1,58 @@
+// Audio { } -- a sound file or asset, played. Needs
+// dil_app(... AUDIO), which gives dilc --module audio; MP3, Ogg Vorbis and
+// FLAC need their own words after it (AUDIO mp3 ogg flac).
+//
+// Not drawn: like a Timer it is in the tree and not in the picture, and it
+// stops when the component that writes it goes. The class is dil::AudioObject
+// (dil/audio/dil_audio_objects.h); every handler runs on the frame thread.
+//
+//     Audio {
+//         id: music
+//         source: "music/theme.ogg"        // an asset, or an absolute path
+//         loops: Audio.Infinite
+//         volume: 0.8
+//         onFinished: { next.play() }
+//     }
+//     Button { text: music.playing ? "Pause" : "Play"; onClicked: music.toggle() }
+//     Slider { to: music.duration; value: music.position; onMoved: music.seek(value) }
+//
+// `position` and `duration` are milliseconds. On Android, play() asks for
+// audio focus (audioFocus: false turns that off) and focusLost / focusGained
+// say what the system decided; nothing pauses by itself.
+
+native object Audio class "dil::AudioObject" header "dil/audio/dil_audio_objects.h"
+{
+    enum Status { NoMedia, Loading, Loaded, EndOfMedia, Invalid }
+    enum Loops { Infinite = -1 }
+
+    property string source read getSource write setSource
+    property bool autoPlay read getAutoPlay write setAutoPlay
+    property real volume read getVolume write setVolume
+    property bool muted read getMuted write setMuted
+    property int loops read getLoops write setLoops
+    property bool audioFocus read getAudioFocus write setAudioFocus
+    property int notifyInterval read getNotifyInterval write setNotifyInterval
+
+    readonly property bool playing read getPlaying
+    readonly property bool paused read getPaused
+    readonly property int position read getPosition
+    readonly property int duration read getDuration
+    readonly property int status read getStatus
+    readonly property bool seekable read getSeekable
+    readonly property string errorString read getErrorString
+
+    function play()
+    function pause()
+    function stop()
+    function toggle()
+    function seek(ms: int)
+
+    signal playingChanged(bool playing)
+    signal positionChanged(int position)
+    signal durationChanged(int duration)
+    signal statusChanged(int status)
+    signal finished()
+    signal errorOccurred(string message)
+    signal focusLost(bool transient, bool canDuck)
+    signal focusGained()
+}

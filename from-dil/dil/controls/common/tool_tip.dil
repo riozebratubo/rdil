@@ -1,0 +1,259 @@
+// ToolTip: a word about what something does, over the screen.
+//
+//     ToolButton {
+//         icon.source: "images/copy.png"
+//         onPressAndHold: { tip.show() }
+//         ToolTip { id: tip; text: "Copy" }
+//     }
+//
+// On a phone there is no hovering, so a press and hold is what shows one, and
+// it goes away by itself after `timeout` ms or as soon as `hide()` is called.
+// With a mouse -- the desktop preview -- `showDelayed()` waits `delay` ms
+// first, which is what `ToolTip.delay` does.
+//
+// It is written inside the control it is about, and appears above it, `gap`
+// dp up -- where every style puts a tip, and where a finger on the control
+// does not cover it -- or under it when there is no room above.
+//
+// The attached form -- `ToolTip.visible`, `ToolTip.text`, `ToolTip.delay` and
+// `ToolTip.timeout`, written on any item -- shows one shared tip:
+//
+//     ToolButton {
+//         id: copy
+//         ToolTip.visible: copy.hovered
+//         ToolTip.text: "Copy"
+//     }
+//
+// The ApplicationWindow and every Window element hold a `ToolTip { shared:
+// true }` for it, which puts itself up under whichever item of that window
+// asks (see dil/runtime/dil_tip.h). A screen with no window can write one
+// itself. An app none of whose own files write ToolTip.* has none of them:
+// dil_app() passes dilc --no-tips, and the shipped windows' tips are left out.
+
+native {
+#include "dil/runtime/dil_popup.h"
+#include "dil/runtime/dil_tip.h"
+}
+
+ToolTip : ControlBase {
+    id: control
+
+    // How it comes and goes: DIL's form of `enter` and `exit`
+    // transitions (Popup::enter_ms in dil_popup.h) -- in ms, 0 at once, and
+    // the scale it grows from as it opens. Each style's are its Theme's.
+    property real enterDuration: Theme.toolTipFadeDuration
+    property real exitDuration: Theme.toolTipFadeDuration
+    property real enterScale: 1
+    overlay: true
+
+    property string text: ""
+    property real   delay: Theme.toolTipDelay
+    property real   timeout: Theme.toolTipTimeout
+    property real   margin: Theme.popupMargin
+    // Between the tip and the item it is about (Material: 24).
+    property real   gap: Theme.toolTipGap
+    // ControlBase's padding. Material tip pads 16 at the ends, 8 above
+    // and below: the horizontal pair is the style's while `padding` is, and
+    // follows it once it is written.
+    padding: Theme.toolTipPadding
+    horizontalPadding: control.padding != Theme.toolTipPadding ? control.padding : Theme.toolTipHorizontalPadding
+    property color  color: Theme.toolTipColor
+    property color  textColor: Theme.toolTipTextColor
+    property real   cornerRadius: Theme.toolTipRadius
+    property real   fontSize: Theme.toolTipFontSize
+
+    property bool opened: false
+
+    // Read where it is drawn, over the page, while it is up.
+    Accessible.role: Accessible.StaticText
+    Accessible.name: control.text
+
+    // The one every item's attached ToolTip.* speaks to.
+    property bool shared: false
+
+    // What a request for the shared tip asked: how long to wait and how long to
+    // stay, in ms; -1 is the tip's own `delay` and `timeout`.
+    property real dilWait: -1
+    property real dilStay: -1
+    property real waitMs: dilWait >= 0 ? dilWait : control.delay
+    property real lifeMs: dilStay >= 0 ? dilStay : control.timeout
+
+    width: content
+    height: content
+    // At least this tall (Material tooltipHeight, 32); the words sit in
+    // the middle of it.
+    minHeight: Theme.toolTipMinHeight
+
+    slot background: backgroundHolder
+    slot contentItem: labelHolder
+
+    StackLayout {
+        id: backgroundHolder
+        anchors.fill: parent
+        clip: false
+        Rectangle {
+            color: control.color
+            radius: control.cornerRadius
+        }
+    }
+
+    // What it says, which is also what it measures to -- wrapped
+    // ToolTip text is, once it would run wider than the screen less the
+    // tip's margins and padding.
+    HorizontalLayout {
+        id: labelHolder
+        width: content
+        anchors.verticalCenter: parent.verticalCenter
+        leftPadding: control.leftPadding
+        rightPadding: control.rightPadding
+        topPadding: control.topPadding
+        bottomPadding: control.bottomPadding
+        clip: false
+        Text {
+            text: control.text
+            color: control.textColor
+            font.pixelSize: control.fontSize
+            font.weight: Theme.toolTipFontWeight
+            wrapMode: Text.Wrap
+            maxWidth: Math.max(1, Screen.width - 2 * control.margin - control.leftPadding - control.rightPadding)
+        }
+    }
+
+    // What takes it away again, and what waits before showing it.
+    Timer {
+        id: life
+        interval: control.lifeMs
+        onTriggered: { control.hide() }
+    }
+
+    Timer {
+        id: wait
+        interval: control.waitMs
+        onTriggered: { control.dil_open() }
+    }
+
+    // show(text, timeout): up now saying `text` -- an empty string says
+    // nothing -- away again after `timeout` ms, or the tip's
+    // own `timeout` when it is left out (-1). DIL's own `tip.show()`, with no
+    // words at all, shows it as it is (the sentinel is U+0001, which no one's
+    // words are).
+    function show(text: string = "\u0001", timeout: real = -1) {
+        if text != "\u0001" { control.text = text }
+        control.dilStay = timeout >= 0 ? timeout : -1
+        // The tip's own `delay` again for a later showDelayed(), not the
+        // `after` a shared tip's last showAt() left.
+        control.dilWait = -1
+        control.dil_open()
+    }
+
+    // open() and close(): a Popup's, which a ToolTip is.
+    function open() { control.dil_open() }
+    function close() { control.hide() }
+
+    // Up now, and away again after lifeMs.
+    function dil_open() {
+        dil_show()
+        wait.stop()
+        if lifeMs > 0 {
+            life.restart()
+        } else {
+            life.stop()
+        }
+    }
+
+    function showDelayed() {
+        wait.restart()
+    }
+
+    // What the attached ToolTip.* of `target` asks of the shared tip: these
+    // words under that item, after `after` ms (-1: `delay`), for `stay` ms
+    // (0: until it is hidden). Asked again while it is up, it only moves and
+    // says the new words. `after` -2 (dil::kTipWordsOnly) is new words alone:
+    // a tip that is down stays down, and one that is up keeps its clock.
+    function showAt(target: element, what: string, after: real, stay: real) {
+        text = what
+        if after < -1.5 {
+            return
+        }
+        dilWait = after
+        dilStay = stay
+        dil_target(target)
+        if opened {
+            wait.stop()
+            dil_open()
+        } else if after > 0 || (after < 0 && delay > 0) {
+            showDelayed()
+        } else {
+            dil_open()
+        }
+    }
+
+    function hide() {
+        dil_hide()
+        wait.stop()
+        life.stop()
+    }
+
+    function dil_target(target: element) native {
+        self.dil_overlay_parent_ = target;
+    }
+
+    // Makes this the tip the attached properties of its window speak to. Where
+    // it was written says which window that is (dil_target() moves the
+    // overlay parent later; by then the host has it).
+    function dil_host() native {
+        dil::tip_host(
+            &self,
+            self.dil_overlay_parent_,
+            +[](void* p_, const dil::Ctx& c_, dil::Item* t_, const std::string& s_, float a_, float y_) {
+                static_cast<decltype(&self)>(p_)->fn_showAt(c_, t_, s_, a_, y_);
+            },
+            +[](void* p_, const dil::Ctx& c_) { static_cast<decltype(&self)>(p_)->fn_hide(c_); });
+    }
+
+    function dil_show() native {
+        // A window's shared tip shows only while that window is the active one,
+        // as the system's own tips do: the hover delay may run out after another
+        // window opened over it (Files' settings over the gear just clicked).
+        if (self.shared() && self.dil_overlay_parent_ && !dil::item_window_active(self.dil_overlay_parent_))
+            return;
+        dil::Popup& p_ = dil::popup_for(&self);
+        p_.content = &self.root();
+        p_.enter_ms    = (float)self.enterDuration();
+        p_.exit_ms     = (float)self.exitDuration();
+        p_.enter_scale = (float)self.enterScale();
+        p_.anchor  = self.dil_overlay_parent_;
+        p_.origin  = self.dil_overlay_parent_;
+        p_.place   = self.dil_overlay_parent_ ? dil::Popup::Place::Anchor
+                                              : dil::Popup::Place::Center;
+        p_.gap     = (float)self.gap();
+        p_.prefer_above = true;   // over the control, as tips go; under it only with no room above
+        p_.hug     = true;   // as wide as what it says, not as wide as the control
+        p_.margin  = (float)self.margin();
+        p_.modal   = false;
+        p_.scrim   = dil::Color{};
+        p_.dismiss_on_press = true;
+        p_.passive = true;   // in a window of its own, the pointer goes through it
+        p_.menu_like = true; // goes with the app's foreground, as a native tip
+        // On the monitor what it is about is on, not the one most of its window is on.
+        p_.own_monitor = true;
+        p_.on_dismiss = +[](void* s_) { static_cast<decltype(&self)>(s_)->set_opened(false); };
+        p_.ctx = &self;
+        p_.open();
+        self.set_opened(true);
+    }
+
+    function dil_hide() native {
+        dil::popup_for(&self).close();
+        self.set_opened(false);
+    }
+
+    Component.onCompleted: {
+        if shared { dil_host() }
+    }
+
+    Component.onDestruction: native {
+        dil::tip_host_drop(&self);
+        dil::popup_drop(&self);
+    }
+}

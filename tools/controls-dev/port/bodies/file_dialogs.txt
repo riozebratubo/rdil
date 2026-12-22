@@ -1,0 +1,16 @@
+@@ common/file_dialog.dil :: function dil_open(save: bool, name: string, many: bool) -> bool native {
+        // (D59: DIL's hands the runtime a lambda; dil_answered reads the outcome)
+        let (me, answered) = (self.dil_root_item(), self.fire_dil_answered_());
+        let (title, filters, source) = (self.title().to_string(), self.name_filters().clone(), self.source_file().to_string());
+        let (options, suffix) = (self.options(), self.default_suffix().to_string());
+        return rdil_ui::file_dialog::open(self.cx(), me, save, &title, &filters, &name, &source, answered, options, &suffix, many);
+@@ common/file_dialog.dil :: Component.onDestruction: native {
+        let me = self.dil_root_item();
+        rdil_ui::file_dialog::leave(self.cx(), me);
+@@ common/folder_dialog.dil :: function dil_open() -> bool native {
+        let (me, answered) = (self.dil_root_item(), self.fire_dil_answered_());
+        let title = self.title().to_string();
+        return rdil_ui::file_dialog::open_folder(self.cx(), me, &title, answered);
+@@ common/folder_dialog.dil :: Component.onDestruction: native {
+        let me = self.dil_root_item();
+        rdil_ui::file_dialog::leave(self.cx(), me);

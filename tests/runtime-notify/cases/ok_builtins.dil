@@ -1,0 +1,30 @@
+// expect: ok
+// Every notify/work builtin, from handlers, and the facts from bindings.
+Screen : Item {
+    property int    lastId: 0
+    property int    dl: 0        // an id is an int, as Work.download() answers it
+    property bool   queued: false
+    readonly property bool   on:    Notification.permitted
+    readonly property string tap:   Notification.lastTap
+    readonly property int    taps:  Notification.tapCount
+
+    function go() {
+        SystemToast.show("hi")
+        SystemToast.show("hi", SystemToast.Long)
+        Toast.show("drawn", Toast.Short)
+        lastId = Notification.show("Title", "Body")
+        lastId = Notification.show("Title", "Body", "payload")
+        lastId = Notification.schedule("Title", "Body", Date.now().addDays(1))
+        lastId = Notification.schedule("Title", "Body", Date.ymd(2026, 9, 2, 9, 30), "p")
+        lastId = Notification.scheduleIn("Title", "Body", 60000, "p")
+        Notification.cancel(lastId)
+        Notification.cancelAll()
+        Notification.requestPermission()
+        queued = Work.schedule("sync", "data", 30000)
+        queued = Work.schedulePeriodic("sync", "", 900000)
+        Work.cancel("sync")
+        dl = Work.download("https://example.com/a.bin", "a.bin", "A")
+        dl = Work.systemDownload("https://example.com/b.bin", "Download/b.bin")
+        Work.cancelDownload(dl)
+    }
+}

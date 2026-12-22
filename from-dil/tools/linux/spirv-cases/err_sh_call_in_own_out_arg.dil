@@ -1,0 +1,24 @@
+// expect: is called inside an argument of `mixin` itself, after its `out` parameter
+// Review 2026-11-12e: fxc dies ("internal error: invalid access of unbound
+// variable") on a call of a function written inside an argument of another
+// call of the same function, after one of its `out` parameters. Refused on
+// every target, so that an Android build does not hide what Windows cannot
+// compile.
+Case : Item {
+    Rectangle {
+        width: 40; height: 40
+        ShaderEffect {
+            u0: 0.5
+            fragment {
+                float mixin(float a, out float o, float c) { o = a + 1.0; return o * c; }
+                void main()
+                {
+                    float v = 0.0;
+                    float w = 0.0;
+                    float r = mixin(u0, v, mixin(u0, w, 2.0));
+                    fColor = vec4(v, w, r, 1.0);
+                }
+            }
+        }
+    }
+}

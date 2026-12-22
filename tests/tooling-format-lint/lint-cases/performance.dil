@@ -1,0 +1,103 @@
+// Lint cases: the performance group. A line that must give a finding ends with
+// `// expect <rule>`; every other line must give none.
+
+struct Entry { name: string }
+
+PerformanceScreen : VerticalLayout {
+    id: root
+    property model<Entry> entries
+    property list<string> few: ["a", "b"]
+
+    ListView {   // expect listview-no-reuse
+        height: 100
+        model: root.entries
+        delegate: Text { text: model.name }
+    }
+
+    ListView {
+        height: 100
+        reuseItems: true
+        model: root.entries
+        delegate: Text { text: model.name }
+    }
+
+    Column {
+        for e[i] in root.entries {   // expect repeat-over-model
+            Text { text: e.name }
+        }
+        for s[i] in root.few {
+            Text { text: s }
+        }
+    }
+
+    // A list that IS the scrolling page: a copy per row (2026-10-19).
+    ScrollView {
+        height: 100
+        Column {
+            for s[i] in root.few {   // expect repeat-over-model
+                Text { text: s }
+            }
+        }
+    }
+    Flickable {
+        height: 100
+        ColumnLayout {
+            for s[i] in root.few {   // expect repeat-over-model
+                Text { text: s }
+            }
+        }
+    }
+    // A Flickable's own children are placed by their x and y: a canvas.
+    Flickable {
+        height: 100
+        for s[i] in root.few {
+            Text { text: s }
+        }
+    }
+
+    // ...but not one section among others of a page, nor anything laid out
+    // across: a row of chips, a grid of swatches, a menu's items (dilc review
+    // 2026-10-19 T-5, narrowed).
+    ScrollView {
+        height: 100
+        Column {
+            Rectangle { height: 4 }
+            for s[i] in root.few {
+                Text { text: s }
+            }
+            for s[i] in ["x", "y"] {
+                Text { text: s }
+            }
+            Row {
+                for s[i] in root.few {
+                    Text { text: s }
+                }
+            }
+            Flow {
+                for s[i] in root.few {
+                    Text { text: s }
+                }
+            }
+            Grid {
+                columns: 2
+                for s[i] in root.few {
+                    Text { text: s }
+                }
+            }
+        }
+    }
+    ScrollView {
+        height: 100
+        HorizontalLayout {
+            for s[i] in root.few {
+                Text { text: s }
+            }
+        }
+    }
+
+    Image {   // expect image-oversized
+        source: "images/photo.jpg"
+        width: 40
+        height: 30
+    }
+}

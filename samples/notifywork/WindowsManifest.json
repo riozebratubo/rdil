@@ -1,0 +1,14 @@
+{
+  "name": "Notify/Work probe",
+  "id": "notifywork",
+  "publisher": "",
+  "description": "Notify/Work probe",
+  "min_size": [
+    320,
+    400
+  ],
+  "default_size": [
+    480,
+    760
+  ]
+}

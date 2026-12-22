@@ -1,0 +1,12 @@
+// expect: 'shift' is a Translate, which has nothing an animation can move
+// As of 2026-10-20 an animation cannot name a transform: entry by id (an older
+// limit, not fast frames'). Animate a number the entry is bound to instead,
+// as fast_translate_one_hop.dil does, and that runs in fast frames.
+FastTranslateStep : Item {
+    width: 200; height: 200
+    Rectangle {
+        width: 40; height: 40; color: "#336699"
+        transform: Translate { id: shift; x: 0 }
+    }
+    NumberAnimation { target: shift; property: "x"; from: 0; to: 120; duration: 600; running: true }
+}

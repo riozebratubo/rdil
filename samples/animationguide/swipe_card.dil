@@ -1,0 +1,109 @@
+// Step 3 of docs/ANIMATION.md: the card follows the finger sideways and,
+// let go, either springs back or flies off -- decided by how far it went and
+// how fast the finger was moving -- and the next card comes up from behind.
+//
+// While the finger is down nothing animates: `offset` is assigned from the
+// pointer. Letting go hands `offset` to one of two animation elements.
+
+SwipeCard : Item {
+    id: root
+
+    property real offset: 0       // dp the top card is dragged sideways
+    property real pressX: 0
+    property real startOffset: 0
+    property real flingTo: 0
+    property real enter: 1        // 0 -> 1 as a new top card comes up
+    property int  dismissed: 0
+
+    // How far it has to go, or how fast it has to be thrown, to leave.
+    property real distanceToLeave: card.width * 0.35
+    property real speedToLeave: 900  // dp a second
+
+    // How far towards leaving the top card is, 0 to 1.
+    property real progress: Math.min(1, Math.abs(offset) / distanceToLeave)
+
+    // Let go short of leaving: a spring pulls it home, from where the finger
+    // left it, overshooting a little.
+    SpringAnimation {
+        id: back
+        target: root; property: "offset"; to: 0
+        spring: 4; damping: 0.3; epsilon: 0.25
+    }
+
+    // Thrown: off the edge, then the card behind it takes its place.
+    SequentialAnimation {
+        id: away
+        NumberAnimation { target: root; property: "offset"; to: root.flingTo; duration: 220; easing.type: Easing.OutCubic }
+        ScriptAction    { script: { root.dismissed += 1; root.offset = 0; root.enter = 0 } }
+        NumberAnimation { target: root; property: "enter"; from: 0; to: 1; duration: 320; easing.type: Easing.OutBack }
+    }
+
+    // The card behind: grows towards full size as the top one leaves.
+    Rectangle {
+        id: behind
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: 64
+        width: 300; height: 180; radius: 20
+        color: "#221d36"
+        scale: 0.9 + 0.1 * root.progress
+        opacity: 0.5 + 0.5 * root.progress
+    }
+
+    Rectangle {
+        id: card
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: 64
+        width: 300; height: 180; radius: 20
+        color: root.dismissed % 2 == 0 ? "#2b2540" : "#24364a"
+
+        // None of this is layout: transforms, rotation, scale and opacity.
+        transform: Translate { x: root.offset }
+        rotation: root.offset / 18
+        transformOrigin: Item.Bottom
+        scale: 0.9 + 0.1 * root.enter
+        opacity: root.enter * (1 - 0.5 * root.progress)
+
+        Column {
+            anchors.fill: parent
+            anchors.margins: 20
+            spacing: 6
+            Text { text: "Card {root.dismissed + 1}"; color: "#f4f2ff"; font.pixelSize: 22; font.weight: 600 }
+            Text { text: dTr("Swipe me left or right"); color: "#b9b3d9"; font.pixelSize: 15 }
+        }
+    }
+
+    Text {
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: 280
+        text: "{root.dismissed} dismissed"
+        color: "#8f89b0"
+        font.pixelSize: 15
+    }
+
+    // The gesture: on the page, not on the card, so the area does not move
+    // under the finger it is measuring.
+    MouseArea {
+        id: area
+        anchors.fill: parent
+        preventStealing: true
+
+        onPressed: {
+            back.stop()
+            root.pressX = x
+            root.startOffset = root.offset
+        }
+        onPositionChanged: { root.offset = root.startOffset + x - root.pressX }
+        onReleased: {
+            let v: real = area.velocityX
+            let far: bool = Math.abs(root.offset) > root.distanceToLeave
+            let fast: bool = Math.abs(v) > root.speedToLeave
+            if (far || fast) && !away.running {
+                let dir: real = fast ? (v > 0 ? 1 : -1) : (root.offset > 0 ? 1 : -1)
+                root.flingTo = dir * (root.width + card.width)
+                away.restart()
+            } else {
+                back.restart()
+            }
+        }
+    }
+}

@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html><head><title>Pictures and links</title></head><body>
+<p id="top">A small one <img src="small.png" alt="small" /> in a line of text, with words after it to wrap around.</p>
+<p><img src="small.png" width="96" height="24" /> stretched, <img src="small.png" width="48" /> width only, <img src="small.png" height="12" /> height only.</p>
+<p><img src="wide.png" alt="wider than the page" /></p>
+<p><img src="tall.png" alt="taller than the page" /></p>
+<p><img src="missing.png" alt="not there" /> a missing one, and <img src="../images/small.png#part" /> a relative one.</p>
+<p><img src="small.png" style="width: 50%" /></p>
+<p><img src="small.png" align="middle" /> aligned <img src="small.png" style="vertical-align: top" /> pictures.</p>
+<div><img src="medium.png" /></div>
+<svg><image href="medium.png" /></svg>
+<p>A <a href="#target">link to the target</a>, an <a href="https://example.org/page?a=1&amp;b=2">outside link that is long enough to wrap onto a second line of the narrow page</a>, and <a href="other.html#frag">another chapter</a>.</p>
+<p><a href="#top"><img src="small.png" /></a> a linked picture.</p>
+<p><a name="target"></a>The target, by name. <span id="inline-target">By id in a line.</span></p>
+<p id="last">The end.</p>
+</body></html>

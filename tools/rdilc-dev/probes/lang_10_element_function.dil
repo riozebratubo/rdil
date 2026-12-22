@@ -1,0 +1,9 @@
+// aim: a function declared on an element
+Screen : VerticalLayout {
+    id: root
+    Text {
+        id: t
+        function shout(s: string) -> string { return s + "!" }
+        text: t.shout("a")
+    }
+}

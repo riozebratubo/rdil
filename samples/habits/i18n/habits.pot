@@ -1,0 +1,158 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+
+#: ui/habits.dil:43
+msgid "Added"
+msgstr ""
+
+#: ui/habits.dil:74
+msgid "Could not write the export"
+msgstr ""
+
+#: ui/habits.dil:76
+msgid "Saved to %1"
+msgstr ""
+
+#: ui/habits.dil:96
+msgid "Habits"
+msgstr ""
+
+#: ui/habits.dil:100
+msgid "Show all"
+msgstr ""
+
+#: ui/habits.dil:100
+msgid "Hide done"
+msgstr ""
+
+#: ui/habits.dil:105
+msgid "More"
+msgstr ""
+
+#: ui/habits.dil:111
+msgid "Share progress"
+msgstr ""
+
+#: ui/habits.dil:114
+msgid "Nothing to share with here"
+msgstr ""
+
+#: ui/habits.dil:119
+msgid "Exporting..."
+msgstr ""
+
+#: ui/habits.dil:119
+msgid "Export as CSV"
+msgstr ""
+
+#: ui/habits.dil:125 ui/settings_page.dil:26
+msgid "Settings"
+msgstr ""
+
+#: ui/habits.dil:136
+msgid "%1 of %2 done today"
+msgstr ""
+
+#: ui/habits.dil:139 ui/habits.dil:222
+msgid "New habit"
+msgstr ""
+
+#: ui/habits.dil:199
+msgid "Could not open the habits: %1"
+msgstr ""
+
+#: ui/habits.dil:200
+msgid "No habits yet"
+msgstr ""
+
+#: ui/habits.dil:201
+msgid "All done for today"
+msgstr ""
+
+#: ui/habits.dil:223
+msgid "Add"
+msgstr ""
+
+#: ui/habits.dil:224
+msgid "Cancel"
+msgstr ""
+
+#: ui/habits.dil:230
+msgid "What do you want to do every day?"
+msgstr ""
+
+#: ui/habit_row.dil:35 ui/habit_page.dil:71
+msgid "Delete"
+msgstr ""
+
+#: ui/habit_row.dil:47
+msgid "Done today"
+msgstr ""
+
+#: ui/habit_row.dil:59
+msgid "No streak yet"
+msgstr ""
+
+#: ui/habit_row.dil:60
+msgid "%n day(s) in a row"
+msgid_plural "%n day(s) in a row"
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui/habit_page.dil:49
+msgid "Deleted"
+msgstr ""
+
+#: ui/habit_page.dil:61 ui/settings_page.dil:21
+msgid "Back"
+msgstr ""
+
+#: ui/habit_page.dil:92
+msgid "Streak"
+msgstr ""
+
+#: ui/habit_page.dil:93
+msgid "Best"
+msgstr ""
+
+#: ui/habit_page.dil:94
+msgid "Days done"
+msgstr ""
+
+#: ui/habit_page.dil:98
+msgid "The last five weeks. Tap a day to tick it off or undo it."
+msgstr ""
+
+#: ui/habit_page.dil:136
+msgid "Name"
+msgstr ""
+
+#: ui/habit_page.dil:144
+msgid "Delete this habit?"
+msgstr ""
+
+#: ui/habit_page.dil:145
+msgid "Its whole history goes with it."
+msgstr ""
+
+#: ui/settings_page.dil:37
+msgid "Theme"
+msgstr ""
+
+#: ui/settings_page.dil:41 ui/settings_page.dil:62
+msgid "Follow the system"
+msgstr ""
+
+#: ui/settings_page.dil:46
+msgid "Light"
+msgstr ""
+
+#: ui/settings_page.dil:51
+msgid "Dark"
+msgstr ""
+
+#: ui/settings_page.dil:58
+msgid "Language"
+msgstr ""
+

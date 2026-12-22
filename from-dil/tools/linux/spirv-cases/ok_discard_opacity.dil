@@ -1,0 +1,17 @@
+// expect: ok
+Case : Item {
+    Rectangle {
+        width: 40; height: 40
+        ShaderEffect {
+            u0: 0.5
+            fragment {
+void main()
+{
+    vec4 t = texture(source, dil_TexCoord0);
+    if (t.a < 0.01) discard;
+    fColor = t * dil_Opacity * u7;
+}
+            }
+        }
+    }
+}

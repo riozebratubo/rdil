@@ -1,0 +1,353 @@
+diff --git a/rust/crates/rdil-core/src/entity.rs b/rust/crates/rdil-core/src/entity.rs
+index ba6cc41f..6fb45199 100644
+--- a/rust/crates/rdil-core/src/entity.rs
++++ b/rust/crates/rdil-core/src/entity.rs
+@@ -23,6 +23,7 @@
+ use crate::arena::{Arena, Idx};
+ use core::any::Any;
+ use core::marker::PhantomData;
++use core::ptr::NonNull;
+ use std::collections::VecDeque;
+ 
+ /// A context that holds a component store: what `Handle`'s methods take.
+@@ -40,8 +41,31 @@ struct Entry<C: 'static> {
+     removed: bool,
+     /// Updates that arrived while it was leased, run when the lease ends.
+     deferred: VecDeque<Deferred<C>>,
++    /// While leased: the component, a `Box` made raw. Kept here and not by what leased it, so
++    /// that a lease is one pointer at each of its thousand sites (DECISIONS D93).
++    held: Option<*mut dyn Any>,
+     /// While leased: the component itself, lent to the store by [`Handle::lend`] (D65).
+     lent: Option<*mut dyn Any>,
++    /// The lent pointer is out, in use: the store hands out one reference at a time.
++    lent_out: bool,
++}
++
++impl<C> Entry<C> {
++    fn new(value: Option<Box<dyn Any>>) -> Self {
++        Entry { value, removed: false, deferred: VecDeque::new(), held: None, lent: None, lent_out: false }
++    }
++}
++
++impl<C> Drop for Entry<C> {
++    /// Only a panic ends a lease without [`give`]: the component goes with the store then.
++    fn drop(&mut self) {
++        if let Some(p) = self.held.take() {
++            // SAFETY: `held` is the Box take_out() made raw, and this takes it out for good.
++            // An entry is dropped by give() after it emptied `held`, or with the whole store,
++            // which what runs on a component borrows: nothing has a reference to it any more.
++            drop(unsafe { Box::from_raw(p) });
++        }
++    }
+ }
+ 
+ /// The components of one app (or one test), reached by `Handle<T>`.
+@@ -98,13 +122,13 @@ impl<C: 'static> Entities<C> {
+     /// The part of `insert` that is the same for every type: one copy, not one a component.
+     #[inline(never)]
+     fn insert_boxed(&mut self, value: Box<dyn Any>) -> Idx<Entry<C>> {
+-        self.arena.insert(Entry { value: Some(value), removed: false, deferred: VecDeque::new(), lent: None })
++        self.arena.insert(Entry::new(Some(value)))
+     }
+ 
+     /// Inserts a component that needs its own handle to be made (a component that hands
+     /// `self.handle()` to the callbacks it starts).
+     pub fn insert_with<T: 'static>(&mut self, make: impl FnOnce(Handle<T>) -> T) -> Handle<T> {
+-        let idx = self.arena.insert(Entry { value: None, removed: false, deferred: VecDeque::new(), lent: None });
++        let idx = self.arena.insert(Entry::new(None));
+         let h = Handle::from_idx(idx);
+         let value = make(h);
+         if let Some(e) = self.arena.get_mut(idx) {
+@@ -134,7 +158,7 @@ impl<C: 'static> Entities<C> {
+         if e.removed {
+             return None;
+         }
+-        match (&e.value, e.lent) {
++        match (&e.value, e.lent.filter(|_| !e.lent_out)) {
+             (Some(v), _) => Some(&**v),
+             // SAFETY: a lent pointer is the lender's `&mut`, which `lend` holds borrowed
+             // until it takes the pointer back; the store hands out one reference at a time.
+@@ -148,7 +172,7 @@ impl<C: 'static> Entities<C> {
+         if e.removed {
+             return None;
+         }
+-        match (&mut e.value, e.lent) {
++        match (&mut e.value, e.lent.filter(|_| !e.lent_out)) {
+             (Some(v), _) => v.downcast_mut::<T>(),
+             // SAFETY: as in get(); the `&mut self` of this call keeps the store from handing
+             // out another while it lives.
+@@ -232,14 +256,13 @@ impl<T: 'static> Handle<T> {
+     #[track_caller]
+     pub fn update<C: EntityHost>(self, cx: &mut C, f: impl FnOnce(&mut T, &mut C) + 'static) -> Updated {
+         // (also reached while lent, as its holder's handler runs: D65)
+-        if let Some(mut t) = take(self, cx) {
+-            f(t.get(), cx);
+-            give(self, cx, t);
++        if let Some(t) = take(self, cx) {
++            // SAFETY: take() says what makes this the only reference until give().
++            f(unsafe { &mut *t.as_ptr() }, cx);
++            give(cx, self.idx);
+             return Updated::Ran;
+         }
+-        if !cx.entities_ref().is_leased(self) {
+-            return Updated::Gone;
+-        }
++        // (made before it is known to be running, not gone: one call here instead of two)
+         defer(
+             cx,
+             self.idx,
+@@ -248,16 +271,16 @@ impl<T: 'static> Handle<T> {
+             }),
+             #[cfg(debug_assertions)]
+             core::panic::Location::caller(),
+-        );
+-        Updated::Deferred
++        )
+     }
+ 
+     /// Runs `f` on the component now and returns what it returns; `None`, without
+     /// running it, when the component is gone or running.
+     pub fn try_update<C: EntityHost, R>(self, cx: &mut C, f: impl FnOnce(&mut T, &mut C) -> R) -> Option<R> {
+-        let mut t = take(self, cx)?;
+-        let r = f(t.get(), cx);
+-        give(self, cx, t);
++        let t = take(self, cx)?;
++        // SAFETY: take() says what makes this the only reference until give().
++        let r = f(unsafe { &mut *t.as_ptr() }, cx);
++        give(cx, self.idx);
+         Some(r)
+     }
+ 
+@@ -267,10 +290,7 @@ impl<T: 'static> Handle<T> {
+     /// measured smaller (OPTIMIZATIONS row 55, D88). False when it is gone or running.
+     #[inline(never)]
+     pub fn update_dyn<C: EntityHost>(self, cx: &mut C, f: &mut dyn FnMut(&mut T, &mut C)) -> bool {
+-        let Some(mut t) = take(self, cx) else { return false };
+-        f(t.get(), cx);
+-        give(self, cx, t);
+-        true
++        self.try_update(cx, f).is_some()
+     }
+ 
+     /// Lends `value` -- this component, which is running (leased) and has handed itself
+@@ -282,14 +302,14 @@ impl<T: 'static> Handle<T> {
+         let idx: Idx<Entry<C>> = self.idx.cast();
+         let p: *mut dyn Any = value as *mut T;
+         let was = match cx.entities().arena.get_mut(idx) {
+-            Some(e) if !e.removed && e.value.is_none() => Some(e.lent.replace(p)),
++            Some(e) if !e.removed && e.value.is_none() => Some((e.lent.replace(p), core::mem::take(&mut e.lent_out))),
+             _ => None,
+         };
+         let r = f(cx);
+         if let Some(was) = was
+             && let Some(e) = cx.entities().arena.get_mut(idx)
+         {
+-            e.lent = was;
++            (e.lent, e.lent_out) = was;
+         }
+         r
+     }
+@@ -316,24 +336,26 @@ pub fn lend_any<C: EntityHost, R>(cx: &mut C, id: Idx<()>, value: &mut dyn Any,
+     let idx: Idx<Entry<C>> = id.cast();
+     let p: *mut dyn Any = value;
+     let was = match cx.entities().arena.get_mut(idx) {
+-        Some(e) if !e.removed && e.value.is_none() => Some(e.lent.replace(p)),
++        Some(e) if !e.removed && e.value.is_none() => Some((e.lent.replace(p), core::mem::take(&mut e.lent_out))),
+         _ => None,
+     };
+     let r = f(cx);
+     if let Some(was) = was
+         && let Some(e) = cx.entities().arena.get_mut(idx)
+     {
+-        e.lent = was;
++        (e.lent, e.lent_out) = was;
+     }
+     r
+ }
+ 
+-/// Notes an update of a running component for when its call returns.
++/// Notes an update of a running component for when its call returns; drops it when the
++/// component is gone.
+ #[inline(never)]
+-fn defer<C: EntityHost>(cx: &mut C, id: Idx<()>, f: Deferred<C>, #[cfg(debug_assertions)] at: &'static core::panic::Location<'static>) {
++fn defer<C: EntityHost>(cx: &mut C, id: Idx<()>, f: Deferred<C>, #[cfg(debug_assertions)] at: &'static core::panic::Location<'static>) -> Updated {
+     let ents = cx.entities();
+-    if let Some(e) = ents.arena.get_mut(id.cast()) {
+-        e.deferred.push_back(f);
++    match ents.arena.get_mut(id.cast()) {
++        Some(e) if !e.removed && e.value.is_none() => e.deferred.push_back(f),
++        _ => return Updated::Gone,
+     }
+     #[cfg(debug_assertions)]
+     if ents.reentry_seen.insert((at.file(), at.line(), at.column())) {
+@@ -348,81 +370,61 @@ fn defer<C: EntityHost>(cx: &mut C, id: Idx<()>, f: Deferred<C>, #[cfg(debug_ass
+                 .into_string(),
+         );
+     }
++    Updated::Deferred
+ }
+ 
+-/// A component out of the store while something runs on it. Typed as soon as it is out, so
+-/// that the code at each use is the use alone: the rest is [`take`]'s and [`give`]'s, one
+-/// copy a component type.
+-enum Taken<T> {
+-    Leased(Box<T>),
+-    /// D65: taken out of the entry while it is used, so a reach back to the component from
+-    /// inside finds it running, as a lease would.
+-    Lent(*mut T),
+-}
+-
+-impl<T> Taken<T> {
+-    fn get(&mut self) -> &mut T {
+-        match self {
+-            Taken::Leased(b) => b,
+-            // SAFETY: the pointer is the `&mut T` that `Handle::lend` holds borrowed for as
+-            // long as it is in the entry; take() took it out, so this is the only way to
+-            // the component until give() puts it back.
+-            Taken::Lent(p) => unsafe { &mut **p },
+-        }
+-    }
+-}
+-
+-/// Takes the component out; None when it is gone, or running and not lent.
++/// Leases the component out: None when it is gone, or running and not lent. The pointer is the
++/// only way to the component until [`give`] ends the lease, which the caller calls next: the
++/// entry's `value` is empty meanwhile (or its lent pointer marked out), so the store reaches it
++/// for nobody else. One small copy a component type: its id, and a jump to [`take_out`].
+ #[inline(never)]
+-fn take<T: 'static, C: EntityHost>(h: Handle<T>, cx: &mut C) -> Option<Taken<T>> {
+-    match take_out(cx, h.idx, core::any::TypeId::of::<T>())? {
+-        Ok(v) => Some(Taken::Leased(v.downcast::<T>().ok()?)),
+-        // SAFETY: as in Taken::get(): the pointer is the lender's borrowed `&mut`.
+-        Err(p) => Some(Taken::Lent(unsafe { (*p).downcast_mut::<T>() }?)),
+-    }
++fn take<T: 'static, C: EntityHost>(h: Handle<T>, cx: &mut C) -> Option<NonNull<T>> {
++    take_out(cx, h.idx, core::any::TypeId::of::<T>()).map(NonNull::cast)
+ }
+ 
+-/// What every type's [`take`] does the same: the component leased, or the pointer it is
+-/// lent by. Nothing is taken out for a handle of another type.
++/// What every type's [`take`] does the same. Nothing is taken out for a handle of another type.
+ #[inline(never)]
+-fn take_out<C: EntityHost>(cx: &mut C, id: Idx<()>, of: core::any::TypeId) -> Option<Result<Box<dyn Any>, *mut dyn Any>> {
++fn take_out<C: EntityHost>(cx: &mut C, id: Idx<()>, of: core::any::TypeId) -> Option<NonNull<()>> {
+     let e = cx.entities().arena.get_mut(id.cast())?;
+     if e.removed {
+         return None;
+     }
+     if e.value.is_some() {
+-        return e.value.take_if(|v| (**v).type_id() == of).map(Ok);
+-    }
+-    // SAFETY: as in Taken::get(); only its type is asked for.
+-    e.lent.take_if(|p| unsafe { (**p).type_id() } == of).map(Err)
+-}
+-
+-/// Puts it back (or drops it, if it was removed meanwhile), then runs what was queued for
+-/// it while it ran.
+-#[inline(never)]
+-fn give<T: 'static, C: EntityHost>(h: Handle<T>, cx: &mut C, t: Taken<T>) {
+-    match t {
+-        Taken::Leased(b) => put_back(cx, h.idx, b),
+-        Taken::Lent(p) => {
+-            if let Some(e) = cx.entities().arena.get_mut(h.idx.cast()) {
+-                e.lent = Some(p);
+-            }
+-        }
++        let p = Box::into_raw(e.value.take_if(|v| (**v).type_id() == of)?);
++        e.held = Some(p);
++        return NonNull::new(p.cast());
++    }
++    let p = e.lent.filter(|_| !e.lent_out)?;
++    // SAFETY: a lent pointer is the `&mut T` that `Handle::lend` holds borrowed for as long as
++    // it is in the entry, and it is not out; only its type is asked for.
++    if unsafe { (*p).type_id() } != of {
++        return None;
+     }
++    e.lent_out = true;
++    NonNull::new(p.cast())
+ }
+ 
++/// Ends the lease [`take`] began last: the component goes back (or is dropped, if it was
++/// removed meanwhile), then what was queued for it while it ran is run. Leases end in the order
++/// opposite to their start, so a lent pointer that is out is the one to put back.
+ #[inline(never)]
+-fn put_back<C: EntityHost>(cx: &mut C, id: Idx<()>, b: Box<dyn Any>) {
++fn give<C: EntityHost>(cx: &mut C, id: Idx<()>) {
+     let idx: Idx<Entry<C>> = id.cast();
+     let ents = cx.entities();
+-    match ents.arena.get_mut(idx) {
+-        Some(e) if e.removed => {
+-            ents.arena.remove(idx);
+-            return;
+-        }
+-        Some(e) => e.value = Some(b),
+-        None => return,
++    let Some(e) = ents.arena.get_mut(idx) else { return };
++    if e.lent_out {
++        e.lent_out = false;
++        return;
++    }
++    let Some(p) = e.held.take() else { return };
++    // SAFETY: `held` is the Box take_out() made raw, taken out of the entry just now; the
++    // reference made from it ended before this call.
++    let b = unsafe { Box::from_raw(p) };
++    if e.removed {
++        ents.arena.remove(idx);
++        return;
+     }
++    e.value = Some(b);
+     // what arrived while it ran, in order
+     while let Some(d) = cx.entities().arena.get_mut(idx).and_then(|e| e.deferred.pop_front()) {
+         d(cx);
+@@ -562,4 +564,51 @@ mod tests {
+         });
+         assert_eq!(h.read(&cx).copied(), Some(9));
+     }
++
++    // D93: the store keeps what is leased, and a lent pointer that is out stays in its entry,
++    // marked: a lend inside a lend puts back what was there.
++    #[test]
++    fn a_lend_inside_a_lend_ends_in_order() {
++        let mut cx = cx();
++        let h = cx.ents.insert(1i32);
++        h.update(&mut cx, move |v, cx| {
++            h.lend(cx, v, |cx| {
++                h.update(cx, move |v, cx| {
++                    assert!(h.read(cx).is_none(), "the one reference is out");
++                    h.lend(cx, v, |cx| {
++                        assert_eq!(h.update(cx, |v, _| *v += 1), Updated::Ran);
++                        assert_eq!(h.read(cx).copied(), Some(2));
++                    });
++                    assert!(h.try_update(cx, |_, _| ()).is_none(), "out again, not lent");
++                    *v += 1;
++                });
++                assert_eq!(h.read(cx).copied(), Some(3), "the first lend is as it was");
++            });
++            assert!(h.read(cx).is_none());
++        });
++        assert_eq!(h.read(&cx).copied(), Some(3));
++    }
++
++    #[test]
++    fn a_handle_of_another_type_takes_nothing_out() {
++        let mut cx = cx();
++        let h = cx.ents.insert(1i32);
++        let other = Handle::<String>::from_id(h.id());
++        assert!(other.try_update(&mut cx, |_, _| ()).is_none());
++        assert_eq!(other.update(&mut cx, |_, _| ()), Updated::Gone);
++        assert_eq!(h.read(&cx).copied(), Some(1));
++    }
++
++    #[test]
++    fn a_panic_in_a_lease_leaves_the_component_to_the_store() {
++        use std::rc::Rc;
++        let alive = Rc::new(());
++        let mut cx = cx();
++        let h = cx.ents.insert(alive.clone());
++        let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| h.update(&mut cx, |_, _| panic!("in a lease"))));
++        assert!(r.is_err());
++        assert!(cx.ents.is_leased(h), "the lease never ended");
++        drop(cx);
++        assert_eq!(Rc::strong_count(&alive), 1, "dropped once, with the store");
++    }
+ }

@@ -1,0 +1,33 @@
+// expect: ok
+// style: both
+// A ToolTip written in the control it is about, and a menu bar.
+Screen : VerticalLayout {
+    id: root
+    property int opens: 0
+
+    MenuBar {
+        MenuBarItem {
+            text: "File"
+            onClicked: { fileMenu.open() }
+
+            Menu {
+                id: fileMenu
+                MenuItem { text: "Open"; onTriggered: { root.opens += 1 } }
+                MenuItem { text: "Save" }
+            }
+        }
+        MenuBarItem { text: "Edit"; onClicked: { root.opens += 1 } }
+    }
+
+    ToolButton {
+        text: "Copy"
+        onPressAndHold: { tip.show() }
+
+        ToolTip {
+            id: tip
+            text: "Copy to the clipboard"
+        }
+    }
+
+    Text { text: "{root.opens} {fileMenu.opened} {tip.opened}" }
+}

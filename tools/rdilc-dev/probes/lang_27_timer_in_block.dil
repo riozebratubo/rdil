@@ -1,0 +1,13 @@
+// aim: a Timer with onTriggered inside a repeated block
+Screen : VerticalLayout {
+    id: root
+    property int hits: 0
+    for i in 0..2 {
+        Rectangle {
+            width: 10
+            height: 10
+            onClicked: t.start()
+            Timer { id: t; interval: 10; onTriggered: { root.hits += 1 } }
+        }
+    }
+}

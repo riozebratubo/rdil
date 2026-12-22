@@ -1,0 +1,76 @@
+// ButtonGroup: checkable controls that answer for each
+// other wherever they are written.
+//
+//     ButtonGroup { id: sizes; onClicked: { last = button } }
+//     CheckBox { text: "S"; ButtonGroup.group: sizes }
+//     CheckBox { text: "M"; ButtonGroup.group: sizes }
+//     Text { text: "{sizes.checkState}" }
+//
+// A "select all" box over a group that is not exclusive -- the usual pattern binds
+// the box and the group to each other, which dilc refuses as a binding cycle,
+// so the box binds to the group and writes it when clicked:
+//
+//     ButtonGroup { id: kids; exclusive: false }
+//     CheckBox {
+//         id: all; text: "All"
+//         checkState: kids.checkState
+//         onClicked: { kids.checkState = all.checkState }
+//     }
+//     CheckBox { text: "One"; ButtonGroup.group: kids }
+//
+// `ButtonGroup.group: sizes` is the long spelling of the control's own `group`
+// property, and `group: sizes` is the same thing. Checkable controls that are
+// siblings and say `autoExclusive` need no group at all.
+//
+// It draws nothing and takes no room. What keeps the members straight is
+// dil/runtime/dil_checkgroup.h, since two controls of different types cannot
+// reach into each other.
+
+native {
+#include "dil/runtime/dil_checkgroup.h"
+}
+
+ButtonGroup : Item {
+    id: group
+
+    // One at a time.
+    property bool exclusive: true
+
+    // Which control is checked, as a handle -- `sizes.checkedButton.valid`,
+    // and cast with `as` to read a property of it -- and whether all, some or
+    // none of them are: 0 none, 1 some, 2 all. Written: Dil.Checked
+    // checks every control of a group that is not exclusive, Dil.Unchecked
+    // unchecks them (Dil.PartiallyChecked changes nothing) -- the "select all"
+    // box bound both ways with a tristate CheckBox.
+    property Item checkedButton
+    property int  checkState: 0
+
+    // The control that was clicked, checked or not.
+    callback clicked(Item button)
+
+    width: 0
+    height: 0
+    visible: false
+
+    function dil_join() native {
+        dil::group_sync(&self, &self,
+                        +[](void* p_, dil::HandleRef h_)
+                          { static_cast<decltype(&self)>(p_)->set_checkedButton(h_); },
+                        +[](void* p_, int s_)
+                          { static_cast<decltype(&self)>(p_)->set_checkState(s_); },
+                        +[](void* p_, dil::HandleRef h_)
+                          { static_cast<decltype(&self)>(p_)->emit_clicked(h_); },
+                        self.exclusive());
+    }
+
+    // Checks or unchecks every member at once, as checkAll does --
+    // save that an exclusive group, which keeps one on, is never checked all.
+    function checkAll() native { dil::group_check_all(&self, true); }
+    function uncheckAll() native { dil::group_check_all(&self, false); }
+    function dil_writeState() native { dil::group_write_state(&self, self.checkState()); }
+
+    Component.onCompleted:   { group.dil_join() }
+    Component.onDestruction: native { dil::group_leave(&self); }
+    onExclusiveChanged:      { group.dil_join() }
+    onCheckStateChanged:     { group.dil_writeState() }
+}

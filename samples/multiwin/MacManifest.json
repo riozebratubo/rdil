@@ -1,0 +1,16 @@
+{
+  "name": "MultiWin",
+  "id": "org.dil.multiwin",
+  "bundle_id": "org.dil.multiwin",
+  "description": "MultiWin",
+  "category": "public.app-category.utilities",
+  "copyright": "© MultiWin",
+  "min_size": [
+    320,
+    400
+  ],
+  "default_size": [
+    720,
+    480
+  ]
+}

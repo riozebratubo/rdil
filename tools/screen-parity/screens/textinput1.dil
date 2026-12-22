@@ -1,0 +1,59 @@
+// TextInput: bound and constant properties, an echo mode, a mask, a validator, what it
+// reports, its signals, and a handler writing and calling it.
+Screen : VerticalLayout {
+    id: root
+    property int edits: 0
+    property int done: 0
+    property color ink: "#202020"
+    spacing: 4
+
+    TextInput {
+        id: name
+        width: 200
+        text: "hello world"
+        color: root.ink
+        placeholderText: "name"
+        maximumLength: 20
+        onTextEdited: { root.edits += 1 }
+        onAccepted: { root.done += 1 }
+        onEditingFinished: { root.done += 10 }
+    }
+
+    TextInput {
+        id: secret
+        width: 200
+        echoMode: TextInput.Password
+        passwordCharacter: "*"
+        text: "abc"
+    }
+
+    TextInput {
+        id: when
+        width: 200
+        inputMask: "9999-99-99"
+    }
+
+    TextInput {
+        id: count
+        width: 200
+        validator: IntValidator { bottom: 0; top: 50 }
+    }
+
+    Text { text: "{name.text}|{name.length} {name.cursorPosition} {name.selectedText} {root.edits} {root.done}" }
+    Text { text: "{secret.displayText} {when.text} {when.acceptableInput} {count.text} {count.acceptableInput}" }
+
+    Rectangle {
+        width: 60
+        height: 20
+        color: "#7a5af0"
+        onClicked: {
+            name.select(0, 5)
+            name.insert(0, "> ")
+            when.text = "20261208"
+            count.text = "42"
+            secret.selectAll()
+            secret.remove(0, 1)
+            root.ink = "#a03010"
+        }
+    }
+}

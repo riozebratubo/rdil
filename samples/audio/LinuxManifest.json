@@ -1,0 +1,8 @@
+{
+  "name": "Audio sample",
+  "id": "org.dil.audiosample",
+  "description": "Audio sample",
+  "categories": "AudioVideo;Audio;",
+  "min_size": [320, 400],
+  "default_size": [480, 760]
+}

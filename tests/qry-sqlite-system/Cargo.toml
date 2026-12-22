@@ -1,0 +1,40 @@
+[package]
+name = "rdil-test-qry-sqlite-system"
+description = "DIL's tests/qry-sqlite-system: rdil-sql's promises on either engine (bundled 3.51, 3.22.0 with e322, Android's own on the phone), and the 3.22 rewrites"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+build = "build.rs"
+
+[lib]
+path = "lib.rs"
+
+[features]
+# The desktop engine is Android 9's SQLite 3.22.0, and the .qry is compiled for it (dilc
+# --sqlite android): DIL's sqlsys-conformance-dtest.ps1 -Engine 322 and qry-322-dtest.ps1.
+e322 = ["rdil-sql/engine322"]
+
+[dependencies]
+rdil-sql = { path = "../../crates/rdil-sql" }
+rdil-ui = { path = "../../crates/rdil-ui" }
+
+[build-dependencies]
+rdilc = { path = "../../rdilc" }
+
+[dev-dependencies]
+rdil-test = { path = "../../crates/rdil-test" }
+
+[[test]]
+name = "sqlsys_conformance"
+path = "sqlsys_conformance.rs"
+harness = false
+
+[[test]]
+name = "sqlsys_upsert"
+path = "sqlsys_upsert.rs"
+harness = false
+
+[lints]
+workspace = true

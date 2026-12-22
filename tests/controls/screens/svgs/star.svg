@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10" width="10" height="10">
+  <!-- A pentagram as one contour that crosses itself, nonzero: the middle is filled. -->
+  <path fill="#ffff00" d="M5 1L7.351 8.236L1.196 3.764L8.804 3.764L2.649 8.236Z"/>
+</svg>

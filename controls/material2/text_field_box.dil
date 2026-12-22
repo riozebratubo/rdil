@@ -1,0 +1,124 @@
+// TextFieldBox -- what a TextField or a TextArea sits in, in Material 2: the
+// outlined text field, or with `filledContainer` the filled one.
+//
+// Outlined: a rounded rectangle (4 dp) with a 1 dp line, 2 dp in the accent
+// while the field has focus. A label floating on the line breaks it: the top
+// edge stops at `gapStart` and resumes `gapWidth` further on, 4 dp of air at
+// each side.
+//
+// Filled: a tinted box rounded at the top only, with the line along its foot.
+
+import "state_layer.dil"
+
+TextFieldBox : Item {
+    id: art
+
+    property bool focused: false
+    property bool hovered: false
+    // Held down (a ComboBox's box) and where, for the ripple.
+    property bool pressed: false
+    property real pressX: 0
+    property real pressY: 0
+    // A ComboBox's box: lit under the pointer as well, where the style draws it
+    // (material2's hover veil); a text box leaves it false.
+    property bool hoverTint: false
+    property bool active: true
+    // The field has text or focus, so its label is floating.
+    property bool filled: false
+    property bool filledContainer: false
+    property color accent: Theme.accent
+    property real gapStart: 0
+    property real gapWidth: 0
+
+    // The line: the accent while focused, the content colour under a pointer
+    // (87%), else 38%; disabled, 12%.
+    readonly property color line: !art.active ? Theme.disabledContainer
+                                : art.focused ? art.accent
+                                : art.hovered ? Theme.onSurface
+                                              : Theme.outline
+    readonly property real stroke: art.focused ? 2 : 1
+    readonly property real corner: Theme.smallRadius
+
+    // ---- filled ----------------------------------------------------------
+    Rectangle {
+        visible: art.filledContainer
+        anchors.fill: parent
+        topLeftRadius: art.corner
+        topRightRadius: art.corner
+        color: art.active ? Theme.textFieldFilledColor : Theme.disabledContainer
+    }
+    Rectangle {
+        visible: art.filledContainer
+        y: art.height - art.stroke
+        width: art.width
+        height: art.stroke
+        color: art.line
+    }
+
+    // ---- outlined --------------------------------------------------------
+    //
+    // A ComboBox's box under the pointer (hoverTint): the content colour at
+    // the hover opacity over the whole box, inside the line. The StateLayer's
+    // hover veil is the ripple colour at that opacity -- under half a percent,
+    // which no one saw (reported on an app, 2026-12-20).
+    Rectangle {
+        visible: !art.filledContainer && art.hoverTint && art.hovered && art.active
+        anchors.fill: parent
+        radius: art.corner
+        color: Dil.alpha(Theme.onSurface, Theme.hoveredOpacity)
+    }
+    //
+    // One path: from the right end of the gap round the box to its left end.
+    // With no gap the two ends meet in the middle of the top edge.
+    readonly property bool gap: !art.filledContainer && art.gapWidth > 0
+    readonly property real half: art.stroke * 0.5
+    readonly property real right: art.width - art.half
+    readonly property real bottom: art.height - art.half
+    readonly property real gapLeft: art.gap ? Math.max(art.corner, art.gapStart - 4) : art.width * 0.5
+    readonly property real gapRight: art.gap ? Math.min(art.width - art.corner, art.gapStart + art.gapWidth + 4)
+                                             : art.width * 0.5
+
+    Shape {
+        visible: !art.filledContainer
+        anchors.fill: parent
+        ShapePath {
+            strokeColor: art.line
+            strokeWidth: art.stroke
+            fillColor: "#00000000"
+            startX: art.gapRight
+            startY: art.half
+            PathLine { x: art.right - art.corner; y: art.half }
+            PathArc {
+                x: art.right; y: art.half + art.corner
+                radiusX: art.corner; radiusY: art.corner
+            }
+            PathLine { x: art.right; y: art.bottom - art.corner }
+            PathArc {
+                x: art.right - art.corner; y: art.bottom
+                radiusX: art.corner; radiusY: art.corner
+            }
+            PathLine { x: art.half + art.corner; y: art.bottom }
+            PathArc {
+                x: art.half; y: art.bottom - art.corner
+                radiusX: art.corner; radiusY: art.corner
+            }
+            PathLine { x: art.half; y: art.half + art.corner }
+            PathArc {
+                x: art.half + art.corner; y: art.half
+                radiusX: art.corner; radiusY: art.corner
+            }
+            PathLine { x: art.gapLeft; y: art.half }
+        }
+    }
+
+    // The ripple of a ComboBox's box; a text box leaves `pressed` false.
+    StateLayer {
+        anchors.fill: parent
+        cornerRadius: art.corner
+        hovered: art.hovered && art.filledContainer
+        pressed: art.pressed
+        pressX: art.pressX
+        pressY: art.pressY
+        active: art.active
+    }
+}

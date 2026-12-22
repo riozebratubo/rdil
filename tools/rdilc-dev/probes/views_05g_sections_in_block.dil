@@ -1,0 +1,15 @@
+// aim: a view's sections in a repeated block
+struct Person { name: string, team: string }
+Screen : VerticalLayout {
+    id: root
+    property model<Person> people
+    for i in 0..2 {
+        ListView {
+            height: 40
+            model: root.people
+            section.property: "team"
+            section.delegate: Component { Text { text: section } }
+            delegate: Text { text: model.name }
+        }
+    }
+}

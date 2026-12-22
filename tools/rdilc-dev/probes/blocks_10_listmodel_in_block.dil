@@ -1,0 +1,10 @@
+// aim: a ListModel in a repeated block
+Screen : VerticalLayout {
+    id: root
+    for i in 0..2 {
+        VerticalLayout {
+            ListModel { id: m; ListElement { name: "a" } }
+            Text { text: "{m.count}" }
+        }
+    }
+}

@@ -1,0 +1,13 @@
+{
+  "name": "LinuxProbe",
+  "id": "org.dil.linuxprobe",
+  "single_instance": true,
+  "default_size": [
+    480,
+    420
+  ],
+  "min_size": [
+    320,
+    300
+  ]
+}

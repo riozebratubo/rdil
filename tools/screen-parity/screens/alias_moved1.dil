@@ -1,0 +1,35 @@
+// A property alias of what an animation moves and of what a state changes: a write heads
+// there, or lands in what the property goes back to.
+Card : Rectangle {
+    property alias fade: soft.opacity
+    property alias hue: grown.color
+    property bool big: false
+    width: 60
+    height: 40
+    color: "#202030"
+
+    Rectangle { id: soft; width: 10; height: 10; color: "#7a5af0"; Behavior on opacity { NumberAnimation { duration: 200 } } }
+    Rectangle { id: grown; x: 20; width: 10; height: 10; color: "#30d0a0" }
+
+    states: [ State { name: "huge"; when: big; PropertyChanges { target: grown; color: "#f0c040" } } ]
+}
+
+Screen : VerticalLayout {
+    id: root
+    property int n: 0
+    spacing: 4
+
+    Card { id: c }
+    Rectangle {
+        width: 60
+        height: 20
+        color: "#f05a7a"
+        onClicked: {
+            root.n += 1
+            c.fade = root.n % 2 == 0 ? 1.0 : 0.2
+            c.hue = root.n % 2 == 0 ? "#30d0a0" : "#4060f0"
+            c.big = root.n % 3 == 0
+        }
+    }
+    Text { text: "{root.n} {c.fade} {c.hue}" }
+}

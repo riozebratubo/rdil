@@ -1,0 +1,31 @@
+[package]
+name = "rdil-test-runtime-windows"
+description = "DIL's tests/runtime-windows: the Windows global and rdil_ui::window -- windows created while running, the registry, ownership, modality, requests and remembering -- with a stand-in WindowHost"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+build = "build.rs"
+
+[lib]
+path = "lib.rs"
+
+[dependencies]
+rdil-ui = { path = "../../crates/rdil-ui" }
+rdil-core = { path = "../../crates/rdil-core" }
+rdil-render = { path = "../../crates/rdil-render" }
+
+[build-dependencies]
+rdilc = { path = "../../rdilc" }
+
+[dev-dependencies]
+rdil-test = { path = "../../crates/rdil-test", features = ["screen"] }
+
+[[test]]
+name = "windows_test"
+path = "windows_test.rs"
+harness = false
+
+[lints]
+workspace = true

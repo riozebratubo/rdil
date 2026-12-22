@@ -1,0 +1,31 @@
+[package]
+name = "rdil-test-runtime-notify"
+description = "DIL's tests/runtime-notify: the Notification.*, SystemToast.* and Work.* builtins through the modules' backends"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+build = "build.rs"
+
+[lib]
+path = "lib.rs"
+
+[dependencies]
+rdil-core = { path = "../../crates/rdil-core" }
+rdil-ui = { path = "../../crates/rdil-ui" }
+rdil-render = { path = "../../crates/rdil-render" }
+
+[build-dependencies]
+rdilc = { path = "../../rdilc" }
+
+[dev-dependencies]
+rdil-test = { path = "../../crates/rdil-test", features = ["screen"] }
+
+[[test]]
+name = "notify_test"
+path = "notify_test.rs"
+harness = false
+
+[lints]
+workspace = true

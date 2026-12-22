@@ -1,0 +1,47 @@
+// Signals: a component's own, heard by itself and by its holder, with and without a
+// parameter list; a Connections' function form; a MouseArea's handler naming parameters.
+Pad : Rectangle {
+    id: pad
+    signal picked(index: int, label: string)
+    property int own: 0
+    property int step: 1
+    width: 80
+    height: 24
+    color: "#7a5af0"
+    onPicked: { pad.own += index }
+    onClicked: { pad.picked(pad.step, "pad") }
+}
+
+Screen : VerticalLayout {
+    id: root
+    property int    total: 0
+    property string last: ""
+    property real   at: 0
+    spacing: 4
+
+    Pad {
+        id: one
+        step: 2
+        onPicked: { root.total += index; root.last = label }
+    }
+
+    Pad { id: two; step: 5 }
+
+    Connections {
+        target: two
+        function onPicked(n, who) { root.total += n * 10; root.last = who + "!" }
+    }
+
+    Rectangle {
+        width: 120
+        height: 30
+        color: "#30d0a0"
+        MouseArea {
+            width: 120
+            height: 30
+            onClicked: (mouse) => { root.at = Math.round(mouse.x) }
+        }
+    }
+
+    Text { text: "{root.total} {root.last} {one.own} {two.own} {root.at}" }
+}

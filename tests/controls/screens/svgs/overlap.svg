@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10" width="10" height="10">
+  <!-- Two squares in one path that overlap, evenodd: where they overlap is a hole. -->
+  <path fill="#00ffff" fill-rule="evenodd" d="M1 1h5v5h-5z M4 4h5v5h-5z"/>
+</svg>

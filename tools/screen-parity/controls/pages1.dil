@@ -1,0 +1,41 @@
+// A SwipeView with a PageIndicator, and a NavigationBar and NavigationRail over it: a
+// drag or a tap moves the page, a destination hidden or the label rule changed lays the
+// bar out again, and the view turned on its side pages down.
+Screen : VerticalLayout {
+    id: root
+    property int at: 0
+    property bool third: true
+    property bool down: false
+    property int labels: 0
+    spacing: 4
+
+    SwipeView {
+        id: view
+        width: fill
+        height: 120
+        orientation: root.down ? Dil.Vertical : Dil.Horizontal
+        currentIndex: root.at
+        Label { text: "first" }
+        Label { text: "second" }
+        Label { text: "third" }
+    }
+    PageIndicator {
+        count: view.count
+        currentIndex: view.currentIndex
+    }
+    NavigationBar {
+        id: nav
+        width: fill
+        labelVisibility: root.labels == 0 ? "always" : root.labels == 1 ? "selected" : "never"
+        NavigationItem { text: "Home" }
+        NavigationItem { text: "Mail"; badge: "3" }
+        NavigationItem { text: "Me"; visible: root.third }
+    }
+    NavigationRail {
+        id: rail
+        height: 200
+        NavigationItem { text: "A" }
+        NavigationItem { text: "B" }
+    }
+    Label { text: "{view.currentIndex} {view.count} {nav.currentIndex} {rail.currentIndex}" }
+}

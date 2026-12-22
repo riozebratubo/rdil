@@ -1,0 +1,16 @@
+{
+  "name": "Notify/Work probe",
+  "id": "org.dil.notifywork",
+  "bundle_id": "org.dil.notifywork",
+  "description": "Notify/Work probe",
+  "category": "public.app-category.utilities",
+  "copyright": "© Notify/Work probe",
+  "min_size": [
+    320,
+    400
+  ],
+  "default_size": [
+    480,
+    760
+  ]
+}

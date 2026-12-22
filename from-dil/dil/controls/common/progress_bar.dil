@@ -1,0 +1,73 @@
+// ProgressBar: how far along something is.
+//
+//     ProgressBar { from: 0; to: 1; value: loaded }
+//     ProgressBar { indeterminate: true }
+//
+// `position` is what the style draws, from 0 to 1. An indeterminate bar has no
+// position: a stripe runs along it instead, which the style animates. Right to
+// left it fills from the right, (it turns its art over, scale -1).
+
+native {
+#include "dil/runtime/dil_i18n.h"
+}
+
+ProgressBar : Item {
+    id: control
+
+    property real from: 0
+    property real to: 1
+    property real value: 0
+    property bool indeterminate: false
+    // Material 3 Expressive's wavy indicator: drawn by the
+    // Material You style, a plain bar in the others.
+    property bool wavy: Theme.progressWavy
+
+    readonly property real span: control.to - control.from
+    readonly property real position: control.span == 0 ? 0
+                                   : Math.min(1, Math.max(0, (control.value - control.from) / control.span))
+    // `mirrored` and `visualPosition`.
+    readonly property bool mirrored: control.LayoutMirroring.enabled
+    readonly property real visualPosition: control.mirrored ? 1 - control.position : control.position
+
+    width: fill
+    height: content
+    minHeight: control.wavy ? Theme.progressHeight + Theme.progressAmplitude * 2 : Theme.progressHeight
+
+    Accessible.role: Accessible.ProgressBar
+    // How far, as a screen reader says a progress bar: "42%", not 0.42.
+    Accessible.description: control.indeterminate ? "" : "{Math.round(control.position * 100)}%"
+
+    slot contentItem: barHolder
+
+    StackLayout {
+        id: barHolder
+        anchors.fill: parent
+        clip: false
+        Item {
+            id: trackArtTurn
+            transform: Scale { xScale: control.mirrored ? -1 : 1; origin.x: trackArtTurn.width * 0.5 }
+            ProgressTrack {
+                id: trackArt
+                anchors.fill: parent
+                position: control.position
+                indeterminate: control.indeterminate
+                active: control.enabled
+                wavy: control.wavy
+            }
+        }
+    }
+
+    // `value` written out of the range -- by the screen, or by the range
+    // moving under it -- is brought back into it, as writing the value bounds it
+    // (whichever way the range runs). A binding of the screen's on `value`
+    // stays; it is only overruled until what it reads changes.
+    onValueChanged: { control.dil_bound() }
+    onFromChanged:  { control.dil_bound() }
+    onToChanged:    { control.dil_bound() }
+    Component.onCompleted: { control.dil_bound() }
+    function dil_bound() {
+        let lo: real = Math.min(control.from, control.to)
+        let hi: real = Math.max(control.from, control.to)
+        if control.value < lo { control.value = lo } else if control.value > hi { control.value = hi }
+    }
+}

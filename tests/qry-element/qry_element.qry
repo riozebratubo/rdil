@@ -1,0 +1,140 @@
+// qry_element.qry -- the queries qry_element.dil's `Query` elements name.
+//
+// One Database, and it is the layer's (`connection: per_thread`): a `Query` runs
+// on the database worker, whose connection is not the app's to hand over. The
+// blocks cover what DIL can read back: a scalar, a row dilc wrote from the
+// columns, an `exists`, a failure of a `require`, rows going into a model, and
+// a statement that takes as long as it is told to (what cancel() interrupts).
+
+// (DIL's file includes qry_async_entities.h in a native block: the Rust types are lib.rs's
+// `app`.)
+
+enum Mood { Calm, Busy }
+
+// A Database whose connection is the app's, handed over with
+// qry::plainElems::use(db), and a Query with an enum and a list<int> property.
+Database {
+    id: plainElems
+    Migration {
+        version: 1
+        sql: "CREATE TABLE notes(
+                  id    INTEGER PRIMARY KEY,
+                  title TEXT NOT NULL,
+                  stars INTEGER NOT NULL DEFAULT 0,
+                  mood  INTEGER NOT NULL DEFAULT 0
+              )"
+    }
+}
+
+Plain {
+    database: plainElems
+    CountPlain {
+        query: "SELECT count(*) FROM notes WHERE stars IN ({ids}) AND mood = {mood}"
+        property list<int> ids
+        property Mood      mood
+        returns: scalar int
+    }
+}
+
+Database {
+    id: elems
+    connection: per_thread
+    Migration {
+        version: 1
+        sql: "CREATE TABLE notes(
+                  id    INTEGER PRIMARY KEY,
+                  title TEXT NOT NULL,
+                  stars INTEGER NOT NULL DEFAULT 0,
+                  score REAL
+              )"
+    }
+}
+
+Elems {
+    database: elems
+    table:    "notes"
+
+    // Rows into a model, merged by key.
+    AllNotes {
+        kind: select
+        order: "id"
+        entity: native "app::Note"
+        into model "app::notes()" key "id"
+    }
+
+    // A row dilc wrote from the columns: `result.title`, `result.stars`,
+    // `result.score` (an optional real), `result.found`.
+    NoteById {
+        kind: select
+        property int noteId
+        where "id = {noteId}"
+        returns: one
+    }
+
+    AddNote {
+        kind: insert
+        property string title
+        property int    stars: 0
+    }
+
+    CountNotes {
+        query: "SELECT count(*) FROM notes"
+        returns: scalar int
+    }
+
+    // A scalar of another type, and one that may be NULL.
+    TitleOf {
+        query: "SELECT title FROM notes WHERE id = {noteId}"
+        property int noteId
+        returns: scalar string
+    }
+
+    AverageStars {
+        query: "SELECT avg(stars) FROM notes"
+        returns: scalar real
+    }
+
+    HasStars {
+        query: "SELECT 1 FROM notes WHERE stars >= {stars}"
+        property int stars
+        returns: exists
+    }
+
+    // Fails before the statement runs.
+    NeedsStars {
+        query: "SELECT count(*) FROM notes WHERE stars >= {stars}"
+        property int stars
+        require stars >= 0 "stars cannot be negative"
+        returns: scalar int
+    }
+
+    // A list property, from DIL's list<string>.
+    CountTitles {
+        query: "SELECT count(*) FROM notes WHERE title IN ({titles})"
+        property list<string> titles
+        returns: scalar int
+    }
+
+    // Optional properties: unset until DIL gives them.
+    Filtered {
+        query: "SELECT count(*) FROM notes WHERE 1
+                {{ minStars != null ? 'AND stars >= {minStars}' : '' }}
+                {{ prefix != null ? 'AND title LIKE {prefix}' : '' }}"
+        property int    minStars: null
+        property string prefix: null
+        returns: scalar int
+    }
+
+    Slow {
+        query: "WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM c WHERE x < {n})
+                SELECT count(*) FROM c"
+        property int n
+        returns: scalar int
+    }
+
+    // Deleting rows: the plain outcome, `changes` and nothing else.
+    DropAll {
+        kind: delete
+        where all
+    }
+}

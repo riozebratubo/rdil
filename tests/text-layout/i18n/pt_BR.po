@@ -1,0 +1,16 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Plural-Forms: nplurals=2; plural=(n > 1);\n"
+
+msgid "Hello"
+msgstr "Olá"
+
+msgctxt "Menu"
+msgid "Open"
+msgstr "Abrir"
+
+msgid "%n file(s)"
+msgid_plural "%n file(s)"
+msgstr[0] "%n arquivo"
+msgstr[1] "%n arquivos"

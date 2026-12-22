@@ -1,0 +1,62 @@
+// An inline Component created while running: given properties, read and written through its
+// handle, counted, listed and destroyed.
+Screen : VerticalLayout {
+    id: root
+    property int         clicks: 0
+    property note        last
+    property list<note>  all
+    property list<string> groups: ["a", "b"]
+    spacing: 4
+
+    Component {
+        id: note
+        Rectangle {
+            required property string body
+            property int stamp: 0
+            property string shown: "{body} {stamp} {root.clicks}"
+            width: 30 + stamp * 4
+            height: 12
+            color: "#30d0a0"
+            Text { text: shown }
+        }
+    }
+
+    Rectangle {
+        width: 60
+        height: 20
+        color: "#7a5af0"
+        onClicked: {
+            clicks += 1
+            last = note.create(notes, { body: "x" })
+            last.stamp = clicks
+            all.append(last)
+            for n in notes.children {
+                n.body = n.shown
+            }
+            if clicks % 3 == 0 {
+                all[0].destroy()
+                all.removeAt(0)
+            }
+        }
+    }
+    Column { id: notes; spacing: 2 }
+    Column {
+        for g[gi] in groups {
+            Row {
+                id: cell
+                Component {
+                    id: chip
+                    Text { property int n: 0; text: "{g}{gi}{n}{cell.count}" }
+                }
+                Rectangle {
+                    width: 14; height: 14; color: "#d0a030"
+                    onClicked: {
+                        let made = chip.create(cell, { n: gi })
+                        made.n = made.n + 1
+                    }
+                }
+            }
+        }
+    }
+    Text { text: "{notes.count} {notes.children.length} {all.length}" }
+}

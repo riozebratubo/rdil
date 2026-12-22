@@ -1,0 +1,9 @@
+// expect: ok
+struct Chore { title: string, done: bool }
+
+TwoWayRowNoIndex : Column {
+    property list<Chore> chores: [{ title: "a", done: false }]
+    for row in chores {
+        CheckBox { text: row.title; checked <=> row.done }
+    }
+}

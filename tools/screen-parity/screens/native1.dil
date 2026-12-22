@@ -1,0 +1,56 @@
+// native bodies in Rust (D14, D47): functions that read and write, a handler, a
+// file-level block, a callback emitted from one and an element's struct written. The C++
+// runner has no counterpart for the bodies: this one is for the Rust side to compile and
+// run unless the generator gives it C++ twins.
+native {
+fn twice(v: i32) -> i32 {
+    v * 2
+}
+}
+
+Screen : VerticalLayout {
+    id: root
+    property string title: "hello"
+    property int taps: 0
+    property int heard: 0
+    callback poked(int)
+    callback told(string word, int k)
+    onTold: (word, k) => native {
+        self.set_title(format!("{} {} {}", self.title(), p_word, p_k));
+    }
+
+    onPoked: (n) => { root.heard += n }
+
+    function titleLength() -> int reads(title) native {
+        return self.title().len() as i32;
+    }
+
+    function pure(n: int) -> int reads() native {
+        return twice(n);
+    }
+
+    function poke(amount: int) native {
+        self.set_taps(self.taps() + amount);
+        self.emit_poked(self.taps());
+        let s = self.scale();
+        self.band().panel.radius = 4.0 * s;
+        let it = self.band_item();
+        self.repaint(it);
+    }
+
+    Rectangle {
+        id: band
+        width: 80
+        height: pure(10)
+        color: "#223344"
+        onClicked: { poke(1); told("t", root.taps) }
+    }
+
+    Text {
+        text: "{titleLength()} {pure(3)} {root.taps} {root.heard}"
+        onClicked: native {
+            self.set_taps(0);
+            self.set_title(format!("{}!", self.title()));
+        }
+    }
+}

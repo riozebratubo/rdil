@@ -1,0 +1,41 @@
+// Checkable controls that answer for each other (checkgroup): radio buttons that are
+// siblings, a ButtonGroup that is exclusive and one that is not, with what the group
+// shows written out.
+Screen : VerticalLayout {
+    id: root
+    property bool first: true
+    property bool both: false
+    property int said: 0
+    spacing: 4
+
+    ButtonGroup { id: sizes; onClicked: { root.said += 1 } }
+    ButtonGroup { id: kids; exclusive: root.both }
+
+    HorizontalLayout {
+        RadioButton { text: "A"; checked: root.first }
+        RadioButton { text: "B" }
+        RadioButton { text: "C" }
+    }
+    HorizontalLayout {
+        CheckBox { text: "S"; ButtonGroup.group: sizes; checked: true }
+        CheckBox { text: "M"; ButtonGroup.group: sizes }
+        CheckBox { text: "L"; ButtonGroup.group: sizes; checked: true }
+    }
+    HorizontalLayout {
+        CheckBox {
+            id: all
+            text: "All"
+            tristate: true
+            checkState: kids.checkState
+            onClicked: { kids.checkState = all.checkState }
+        }
+        CheckBox { text: "One"; ButtonGroup.group: kids }
+        CheckBox { text: "Two"; ButtonGroup.group: kids; checked: true }
+    }
+    HorizontalLayout {
+        Switch { text: "Wi-Fi"; checked: root.first }
+        Button { text: "all"; onClicked: { kids.checkAll() } }
+        Button { text: "none"; onClicked: { kids.uncheckAll() } }
+    }
+    Label { text: "{sizes.checkState} {kids.checkState} {root.said}" }
+}

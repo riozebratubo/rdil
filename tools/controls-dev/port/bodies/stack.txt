@@ -1,0 +1,77 @@
+@@ common/stack_view.dil :: function get(index: int) -> element reads(depth, dil_moves) native {
+        let me = self.dil_root_item();
+        return rdil_ui::nav::stack_at(self.cx(), me, index);
+@@ common/stack_view.dil :: function dil_clear() -> bool native {
+        let me = self.dil_root_item();
+        return self.with_dispatch(|cx, d| rdil_ui::nav::stack_clear(cx, d, me));
+@@ common/stack_view.dil :: function dil_popTo(index: int) -> bool native {
+        let me = self.dil_root_item();
+        return self.with_dispatch(|cx, d| rdil_ui::nav::stack_pop_to(cx, d, me, index));
+@@ common/stack_view.dil :: function dil_top() -> element reads(depth, dil_moves) native {
+        let me = self.dil_root_item();
+        return rdil_ui::nav::stack_top(self.cx(), me);
+@@ common/stack_view.dil :: function dil_insert(index: int, page: element) -> bool native {
+        let me = self.dil_root_item();
+        return self.with_dispatch(|cx, d| rdil_ui::nav::stack_insert(cx, d, me, index, page));
+@@ common/stack_view.dil :: function indexOf(page: element) -> int native {
+        let me = self.dil_root_item();
+        return rdil_ui::nav::stack_index_of(self.cx(), me, page);
+@@ common/stack_view.dil :: function dil_push(page: element) -> bool native {
+        let me = self.dil_root_item();
+        return self.with_dispatch(|cx, d| rdil_ui::nav::stack_push(cx, d, me, page));
+@@ common/stack_view.dil :: function dil_pop() -> bool native {
+        let me = self.dil_root_item();
+        return self.with_dispatch(|cx, d| rdil_ui::nav::stack_pop(cx, d, me));
+@@ common/stack_view.dil :: function dil_replace(page: element) -> bool native {
+        let me = self.dil_root_item();
+        return self.with_dispatch(|cx, d| rdil_ui::nav::stack_replace(cx, d, me, page));
+@@ common/stack_view.dil :: function dil_depth() -> int native {
+        let me = self.dil_root_item();
+        return rdil_ui::nav::stack_depth(self.cx(), me);
+@@ common/stack_view.dil :: function dil_move_ms() -> real native {
+        fn prop(p: &str) -> i32 {
+            match p {
+                "opacity" => 1,
+                "x" => 2,
+                "y" => 3,
+                "scale" => 4,
+                "rotation" => 5,
+                _ => 0,
+            }
+        }
+        let me = self.dil_root_item();
+        let roles = [
+            (prop(&self.push_enter_property()), self.push_enter_from(), self.push_enter_to(), self.push_enter_duration(), self.push_enter_easing()),
+            (prop(&self.push_exit_property()), self.push_exit_from(), self.push_exit_to(), self.push_exit_duration(), self.push_exit_easing()),
+            (prop(&self.pop_enter_property()), self.pop_enter_from(), self.pop_enter_to(), self.pop_enter_duration(), self.pop_enter_easing()),
+            (prop(&self.pop_exit_property()), self.pop_exit_from(), self.pop_exit_to(), self.pop_exit_duration(), self.pop_exit_easing()),
+        ];
+        for (role, (p, from, to, ms, easing)) in roles.into_iter().enumerate() {
+            rdil_ui::nav::stack_move(self.cx(), me, role as i32, p, from as f32, to as f32, ms as f32, easing);
+        }
+        return f64::from(rdil_ui::nav::stack_move_ms(self.cx(), me));
+@@ common/stack_view.dil :: function dil_place() native {
+        let (me, pages) = (self.dil_root_item(), self.pages_item());
+        let (slide, ms) = (self.slide() as f32, self.custom_ms() as f32);
+        let mirrored = self.cx().tree.get(me).is_some_and(|n| n.mirrored());
+        self.with_dispatch(|cx, d| rdil_ui::nav::stack_place(cx, d, me, pages, slide, ms, mirrored));
+        // Each page's x, visible and size mode was just written directly;
+        // nothing declared here depends on that, so nothing else would tell
+        // the layout to look at the pages again once the slide animation --
+        // which forces one every frame while it runs -- has settled.
+        self.mark_layout();
+@@ common/stack_view.dil :: function dil_start() native {
+        // (D59: DIL's hands the runtime three lambdas)
+        let (me, pages, initial) = (self.dil_root_item(), self.pages_item(), self.initial_item());
+        self.with_dispatch(|cx, d| rdil_ui::nav::stack_init(cx, d, me, pages, initial));
+        // The slide in fast frames: the page moves by what it drew, without
+        // the screen being built again, until the frame that ends it.
+        let (anim, slide) = (self.this.slide_anim(), self.fire_dil_slide_now_());
+        rdil_ui::nav::stack_fast_slide(self.cx(), me, anim, slide);
+        let took = self.fire_dil_took_page_();
+        rdil_ui::nav::stack_hook_changed(self.cx(), me, took);
+        let back = self.fire_dil_back_key_();
+        rdil_ui::nav::stack_hook_back(self.cx(), me, back);
+@@ common/stack_view.dil :: Component.onDestruction: native {
+        let me = self.dil_root_item();
+        self.with_dispatch(|cx, d| rdil_ui::nav::stack_drop(cx, d, me));

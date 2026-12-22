@@ -1,0 +1,31 @@
+[package]
+name = "rdil-test-req-element"
+description = "DIL's tests/net-req req_element: the Request element in a .dil, against the fake backend"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+build = "build.rs"
+
+[lib]
+path = "lib.rs"
+
+[dependencies]
+rdil-net = { path = "../../crates/rdil-net", features = ["fake"] }
+rdil-ui = { path = "../../crates/rdil-ui" }
+rdil-render = { path = "../../crates/rdil-render" }
+
+[build-dependencies]
+rdilc = { path = "../../rdilc" }
+
+[dev-dependencies]
+rdil-test = { path = "../../crates/rdil-test", features = ["screen"] }
+
+[[test]]
+name = "req_element"
+path = "req_element.rs"
+harness = false
+
+[lints]
+workspace = true

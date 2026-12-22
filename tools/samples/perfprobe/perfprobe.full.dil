@@ -1,0 +1,250 @@
+// Perf guide -- one contact list written five ways, from slow to fast.
+//
+// docs/PERFORMANCE.md walks through these in order. `step` picks the one the
+// Loader holds (the others are never made), so each is measured on its own:
+//
+//   1  a repeated block of heavy rows inside a ScrollView, every row reading
+//      the clock
+//   2  the same rows in a ListView: only the rows in view exist
+//   3  a light row: a Rectangle and two Texts; the call button only on the
+//      selected row, inside an `if` block
+//   4  the clock read once, in the header, instead of in every row
+//   5  step 4 plus the slow "rank" job, on the frame thread or on a thread of
+//      its own (`threaded`)
+
+
+struct Contact { name: string, phone: string, favourite: bool }
+
+// What the C++ job reports (src/work.cpp writes it).
+global Work
+{
+    property int  score: 0
+    property real ms: 0
+    property bool busy: false
+}
+
+PerfGuide : Item {
+    id: root
+
+    property int  step: 1
+    property int  rows: 2000
+    property bool threaded: false
+    property int  seconds: 0
+    property int  selected: -1
+    property list<Contact> contacts
+
+    Component.onCompleted: {
+        for i in 0..root.rows {
+            root.contacts.append({ name: "Contact {i}",
+                                   phone: "+1 555 {1000 + i}",
+                                   favourite: i % 7 == 0 })
+        }
+    }
+
+    // A clock, as a "last seen" column would have.
+    Timer {
+        interval: 1000
+        repeat: true
+        running: true
+        onTriggered: root.seconds += 1
+    }
+
+
+
+    // ---- step 1: everything made, every row ticking -------------------------
+
+    Component {
+        id: naive
+        ScrollView {
+            VerticalLayout {
+                width: fill
+                for c[i] in root.contacts {
+                    Pane {
+                        width: fill
+                        HorizontalLayout {
+                            width: fill
+                            VerticalLayout {
+                                stretch: 1
+                                Label { text: c.name }
+                                Label { text: "{c.phone} · seen {root.seconds} s ago" }
+                            }
+                            Switch { checked: c.favourite }
+                            Button { text: "Call" }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // ---- step 2: the same row, virtualised ------------------------------------
+
+    Component {
+        id: virtualised
+        ListView {
+            model: root.contacts
+            reuseItems: true
+            delegate: Pane {
+                width: ListView.view.width
+                HorizontalLayout {
+                    width: fill
+                    VerticalLayout {
+                        stretch: 1
+                        Label { text: model.name }
+                        Label { text: "{model.phone} · seen {root.seconds} s ago" }
+                    }
+                    Switch { checked: model.favourite }
+                    Button { text: "Call" }
+                }
+            }
+        }
+    }
+
+    // ---- step 3: a light row ---------------------------------------------------
+
+    Component {
+        id: light
+        ListView {
+            model: root.contacts
+            reuseItems: true
+            delegate: Rectangle {
+                width: ListView.view.width
+                height: 56
+                color: index == root.selected ? Theme.primaryContainer : Theme.surface
+                onClicked: root.selected = index
+                Text {
+                    x: 16; y: 8
+                    text: model.favourite ? "★ {model.name}" : model.name
+                    color: Theme.onSurface
+                }
+                Text {
+                    x: 16; y: 30
+                    text: "{model.phone} · seen {root.seconds} s ago"
+                    color: Theme.onSurfaceVariant
+                    pixelSize: 12sp
+                }
+                if index == root.selected {
+                    Button {
+                        anchors.right: parent.right
+                        anchors.rightMargin: 8
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "Call"
+                    }
+                }
+            }
+        }
+    }
+
+    // ---- step 4: the clock read once -------------------------------------------
+
+    Component {
+        id: quiet
+        VerticalLayout {
+            Label {
+                width: fill
+                height: 32
+                text: "  updated {root.seconds} s ago"
+            }
+            ListView {
+                width: fill
+                stretch: 1
+                model: root.contacts
+                reuseItems: true
+                delegate: Rectangle {
+                    width: ListView.view.width
+                    height: 56
+                    color: index == root.selected ? Theme.primaryContainer : Theme.surface
+                    onClicked: root.selected = index
+                    Text {
+                        x: 16; y: 8
+                        text: model.favourite ? "★ {model.name}" : model.name
+                        color: Theme.onSurface
+                    }
+                    Text {
+                        x: 16; y: 30
+                        text: model.phone
+                        color: Theme.onSurfaceVariant
+                        pixelSize: 12sp
+                    }
+                    if index == root.selected {
+                        Button {
+                            anchors.right: parent.right
+                            anchors.rightMargin: 8
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: "Call"
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // ---- step 5: step 4 plus a slow job ----------------------------------------
+
+    Component {
+        id: ranked
+        VerticalLayout {
+            HorizontalLayout {
+                width: fill
+                height: 48
+                Label {
+                    stretch: 1
+                    text: Work.busy ? "  ranking..." : "  score {Work.score} in {Work.ms.toFixed(1)} ms"
+                }
+                BusyIndicator { running: Work.busy; width: 40; height: 40 }
+                Button {
+                    text: root.threaded ? "Rank (thread)" : "Rank (frame)"
+                    onClicked: {
+                        if root.threaded {
+                            root.step = 5
+                        } else {
+                            root.step = 5
+                        }
+                    }
+                }
+            }
+            ListView {
+                width: fill
+                stretch: 1
+                model: root.contacts
+                reuseItems: true
+                delegate: Rectangle {
+                    width: ListView.view.width
+                    height: 56
+                    color: index == root.selected ? Theme.primaryContainer : Theme.surface
+                    onClicked: root.selected = index
+                    Text {
+                        x: 16; y: 8
+                        text: model.favourite ? "★ {model.name}" : model.name
+                        color: Theme.onSurface
+                    }
+                    Text {
+                        x: 16; y: 30
+                        text: model.phone
+                        color: Theme.onSurfaceVariant
+                        pixelSize: 12sp
+                    }
+                }
+            }
+        }
+    }
+
+    ApplicationWindow {
+        anchors.fill: parent
+        header: ToolBar {
+            Label {
+                stretch: 1
+                text: "Step {root.step} · {root.contacts.length} contacts"
+            }
+        }
+        Loader {
+            width: fill
+            height: fill
+            sourceComponent: root.step == 1 ? naive
+                           : root.step == 2 ? virtualised
+                           : root.step == 3 ? light
+                           : root.step == 4 ? quiet
+                           : ranked
+        }
+    }
+}

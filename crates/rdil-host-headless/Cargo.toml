@@ -1,0 +1,18 @@
+[package]
+name = "rdil-host-headless"
+description = "rdil's headless host: the frame loop's context with no window, a fixed scale and a clock a test moves by hand (DIL's dil_test_host)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+# the one context type (D26): the headless host is a Cx
+rdil-ui = { path = "../rdil-ui" }
+
+[lints]
+workspace = true

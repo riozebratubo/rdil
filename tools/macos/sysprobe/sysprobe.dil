@@ -1,0 +1,56 @@
+// The Mac's system pieces (D91): main.rs drives them from the frames, this logs what came
+// back ("probe: ..."), tools/macos/sys-test.sh reads the log.
+Sysprobe : Item {
+    id: probe
+    property string last: ""
+    property int links: 0
+
+    Rectangle { anchors.fill: parent; color: "#fafafa" }
+    Text { x: 20; y: 20; text: "SysProbe: tray " + probe.last + ", links " + probe.links }
+
+    SystemTrayIcon {
+        id: tray
+        tooltip: "rdil's sysprobe"
+        title: "SysProbe"
+        menu: [
+            TrayMenuItem { id: "hello", text: "Hello" },
+            TrayMenuItem { separator: true },
+            TrayMenuItem { id: "more", text: "More" },
+            TrayMenuItem { id: "deep", text: "Deep", parent: "more" },
+            TrayMenuItem { id: "off", text: "Off", disabled: true }
+        ]
+        onTriggered: (id) => { probe.last = id; console.log("probe: tray triggered {id}") }
+        onActivated: (r) => { console.log("probe: tray activated {r}") }
+    }
+
+    AppBarWindow {
+        id: bar
+        title: "SysProbe bar"
+        edge: AppBarWindow.Bottom
+        thickness: 40
+        onDockedYChanged: { console.log("probe: bar docked y {bar.dockedY}") }
+        onDockedWidthChanged: { console.log("probe: bar docked {bar.dockedX},{bar.dockedY} {bar.dockedWidth}x{bar.dockedHeight} full {bar.fullScreenApp}") }
+        Rectangle { anchors.fill: parent; color: "#303846" }
+        Text { x: 12; y: 10; color: "white"; text: "rdil AppBarWindow (sysprobe)" }
+    }
+
+    // the bar moves to the top before the work area is read (main.rs, second 10)
+    Timer { interval: 9500; running: true; onTriggered: { bar.edge = AppBarWindow.Top } }
+
+    Inbound {
+        onLinkOpened: (url) => { probe.links += 1; console.log("probe: link {url}") }
+    }
+
+    Component.onCompleted: { bar.show() }
+
+    function moveBar(e: int) { bar.edge = e }
+    function progress(v: real) { Dil.taskbarProgress.set(v) }
+    function progressMode(m: int) {
+        if m == 0 { Dil.taskbarProgress.end() }
+        if m == 1 { Dil.taskbarProgress.start() }
+        if m == 3 { Dil.taskbarProgress.pause() }
+        if m == 4 { Dil.taskbarProgress.error() }
+    }
+    function notify() { console.log("probe: notification id {Notification.show(\"rdil sysprobe\", \"A notification from the Mac probe\", \"probe:payload\")}") }
+    function askNotify() { Notification.requestPermission() }
+}

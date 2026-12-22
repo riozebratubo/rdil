@@ -1,0 +1,10 @@
+{
+  "name": "Tapes",
+  "id": "org.dil.audioguide",
+  "bundle_id": "org.dil.audioguide",
+  "description": "Tapes",
+  "category": "public.app-category.music",
+  "copyright": "© Tapes",
+  "devices": "both",
+  "usage": { "microphone": "The Memos page records voice memos from the microphone." }
+}

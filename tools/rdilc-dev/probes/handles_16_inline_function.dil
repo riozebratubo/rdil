@@ -1,0 +1,15 @@
+// aim: calling a function of an inline Component through a handle
+Screen : VerticalLayout {
+    id: root
+    Column { id: board }
+    Component {
+        id: made
+        Rectangle {
+            property int n: 0
+            function bump() { n += 1 }
+            width: 10
+            height: 10
+        }
+    }
+    Text { text: "x"; onClicked: { let c = made.createObject(board); c.bump() } }
+}

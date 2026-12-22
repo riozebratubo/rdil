@@ -1,0 +1,25 @@
+// Platform and Clipboard calls from handlers, and what reads their results back.
+Screen : VerticalLayout {
+    id: root
+    property int n: 0
+    property bool got: false
+    spacing: 2
+
+    Rectangle {
+        height: 12
+        width: 60
+        color: "#30d0a0"
+        onClicked: {
+            root.n += 1
+            Platform.setFullScreen(root.n % 2 == 1)
+            Platform.setEdgeToEdge(root.n % 3 == 1)
+            Platform.setTopGapColor(root.n % 2 == 1 ? "#ff102030" : "transparent")
+            Platform.vibrate(20)
+            Clipboard.setText("copy {root.n}")
+            root.got = Platform.hasPermission("android.permission.CAMERA")
+        }
+    }
+    Text { text: "{root.n} {root.got} {Clipboard.text}" }
+    Text { text: "full {Screen.fullScreen} edge {Screen.edgeToEdge}" }
+    Rectangle { height: 8; width: 40; color: Screen.topGapColor }
+}

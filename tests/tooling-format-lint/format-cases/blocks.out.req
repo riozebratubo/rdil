@@ -1,0 +1,27 @@
+native {
+#include "types.h"
+}
+
+Common {
+    id: common
+    base    "https://example.com/"
+    header  string "Accept": "application/json"
+    retry   1
+}
+
+GetThing {
+    id: thing
+    use request Common
+    url "things/{Id}"
+    param string "Id"
+    param get list<string> "tag": ["a", "b"]
+    result json array path "" {
+        type native "app::Thing"
+        member int    "id"
+        member string "name"
+        member object<app::Where> "where" path "/where" {
+            type native "app::Where"
+            member string "city"
+        }
+    }
+}

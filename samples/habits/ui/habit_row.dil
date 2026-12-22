@@ -1,0 +1,70 @@
+// One habit in the list: a check box, then its name and streak, which slide
+// aside to show Delete.
+//
+// The row decides nothing. It is given what to show (required properties) and
+// says what was asked of it (callbacks); the screen that owns the habits does
+// the changing.
+//
+// The check box sits beside the SwipeDelegate rather than inside it: a tap on
+// a control inside a SwipeDelegate's contentItem currently reaches the
+// delegate, not the control (tests/habit_row.test.dil found it). Beside it,
+// the check box also stays put while the rest of the row slides.
+
+HabitRow : HorizontalLayout {
+    id: row
+
+    required property string name
+    required property bool   doneToday
+    required property int    streak
+
+    callback check()
+    callback open()
+    callback remove()
+
+    spacing: 0
+    height: content
+
+    CheckBox {
+        leftPadding: Theme.padding
+        checked: row.doneToday
+        onClicked: { row.check() }
+        Accessible.name: dTr("Done today")
+    }
+
+    SwipeDelegate {
+        stretch: 1
+        onClicked: { row.open() }
+
+        Accessible.role: "ListItem"
+        Accessible.name: row.name
+
+        swipe.right: Rectangle {
+            width: 96
+            height: fill
+            color: Theme.error
+            onClicked: { row.remove() }
+
+            Label {
+                anchors.centerIn: parent
+                text: dTr("Delete")
+                color: Theme.onError
+            }
+        }
+
+        contentItem: VerticalLayout {
+            padding: Theme.padding
+            spacing: 2
+
+            Label {
+                text: row.name
+                fontSize: Theme.largeFontSize
+                elide: "ElideRight"
+            }
+            Label {
+                text: row.streak == 0 ? dTr("No streak yet")
+                                      : dTr("%n day(s) in a row", "", row.streak)
+                color: Theme.onSurfaceVariant
+            }
+        }
+    }
+}

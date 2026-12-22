@@ -1,0 +1,24 @@
+// A TimePicker on its dial (12 and 24 hours, the hour and the minute pages, a drag round
+// the dial, the keys) and in its keyboard mode (two SpinBoxes writing two digits).
+Screen : VerticalLayout {
+    id: root
+    property int go: 0
+    property bool day: false
+    spacing: 4
+
+    onGoChanged: {
+        if go == 1 { clock.inputMode = "keyboard" }
+        if go == 2 { clock.inputMode = "dial" }
+        if go == 3 { clock.mode = "minute" }
+        if go == 4 { clock.mode = "hour" }
+        if go == 5 { clock.hour = 23 }
+    }
+
+    TimePicker {
+        id: clock
+        is24Hour: root.day
+        hour: 9
+        minute: 41
+    }
+    Label { text: "{clock.hour}:{clock.minute} {clock.mode} {clock.inputMode}" }
+}

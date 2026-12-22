@@ -1,0 +1,54 @@
+// A `for` of ShapePaths inside a Shape (an app's glyph.dil): each copy's path is one
+// of the Shape's paths, in order, and the list follows the list it repeats.
+
+struct Op
+{
+    svg: string
+    fill: bool
+}
+
+ShapeForTest : Item
+{
+    id: sroot
+    width: 100
+    height: 100
+
+    property int count: 2
+    readonly property list<Op> ops: sroot.opsFor(count, sroot.width)
+    readonly property int opsCount: ops.length
+
+    function opsFor(n: int, w: real) -> list<Op> reads() native
+    {
+        let mut out: Vec<crate::shape_for::Op> = Vec::new();
+        if w > 0.0 {
+            for i in 0..n {
+                out.push(crate::shape_for::Op { svg: format!("M 0 {i} L {w} {i} L {w} 50 Z"), fill: i % 2 == 0 });
+            }
+        }
+        return out;
+    }
+
+    Shape
+    {
+        id: shape
+        anchors.fill: parent
+        visible: sroot.ops.length > 0
+
+        ShapePath
+        {
+            fillColor: "#ff0000"
+            PathSvg { path: "M 0 0 L 10 0 L 10 10 Z" }
+        }
+
+        for op in sroot.ops
+        {
+            ShapePath
+            {
+                fillColor: op.fill ? "#00ff00" : "#00000000"
+                strokeColor: op.fill ? "#00000000" : "#0000ff"
+                strokeWidth: 2
+                PathSvg { path: op.svg }
+            }
+        }
+    }
+}

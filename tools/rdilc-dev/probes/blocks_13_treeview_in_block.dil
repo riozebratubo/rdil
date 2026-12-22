@@ -1,0 +1,17 @@
+// aim: a TreeView in a repeated block
+struct Node { name: string, children: list<Node> }
+Screen : VerticalLayout {
+    id: root
+    property list<Node> nodes
+    for i in 0..2 {
+        VerticalLayout {
+            TreeView {
+                width: 100
+                height: 40
+                model: root.nodes
+                columns: ["name"]
+                delegate: Text { implicitWidth: 80; implicitHeight: 20; text: display }
+            }
+        }
+    }
+}

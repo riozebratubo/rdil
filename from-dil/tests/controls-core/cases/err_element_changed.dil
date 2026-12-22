@@ -1,0 +1,12 @@
+// expect: watches a property called 'nonsense'
+// A property of a built-in element that nothing can change on its own is not
+// something to watch.
+Watching : Item {
+    id: root
+    property int moves: 0
+    Rectangle {
+        width: 10
+        height: 10
+        onNonsenseChanged: { root.moves = root.moves + 1 }
+    }
+}

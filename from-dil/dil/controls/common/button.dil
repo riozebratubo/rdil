@@ -1,0 +1,301 @@
+// Button, written in DIL.
+//
+// What a press, a hold, a key and a tap do, and which state the button is in,
+// is ButtonBase's (button_base.dil), which every button shares; this file is
+// the properties, the label and the box. How it looks is the style's:
+// ButtonBackground comes from dil/controls/<style>/, and every colour and size
+// defaults to a Theme property, so a screen can restyle one button by setting
+// a property, or replace its artwork outright:
+//
+//     Button { text: "Save"; highlighted: true; onClicked: { save() } }
+//     Button { text: "Warn"; background: "#b3261e" }            // a colour
+//     Button { id: b; text: "Own"
+//              background: Rectangle { color: b.down ? "#333" : "#555" } }
+//
+// `background:` is the colour when it is given a colour and the artwork when it
+// is given an element. `contentItem:` replaces the label the same way. A
+// replacement fills the button (the label, the button less its padding) and
+// belongs to the screen that wrote it: it reads that screen's state, and the
+// button's through its id.
+//
+// A .dil that writes `Button { }` gets this file without importing anything;
+// one that never mentions a Button never opens it. An app that declares its own
+// component called Button gets that one instead.
+//
+// States, as every control in dil/controls has them:
+//   pressed      a finger or the mouse is down on it (read only)
+//   down         drawn pressed; follows `pressed` unless given a value
+//   hovered      a mouse is over it (read only; always false on a touch screen)
+//   visualFocus  it has keyboard focus (read only)
+//   checked      on, for a checkable button
+//   enabled      every element's: a disabled button hears nothing and greys out
+
+import "button_base.dil"
+import "icon_label.dil"
+import "button_group.dil"
+
+native {
+#include "dil/runtime/dil_i18n.h"
+}
+
+Button : ButtonBase {
+    id: control
+
+    // ---- what a screen sets ------------------------------------------------
+    //
+    // ...besides ButtonBase's: text, checkable, checked, autoRepeat (and its
+    // delay and interval), autoExclusive, group, hoverEnabled.
+
+    property bool   flat: false
+    property bool   highlighted: false
+    // How far along a DelayButton is: 0 to 1, drawn across the button --
+    // from the right when `dil_mirrorArt` (a DelayButton right to left) turns
+    // the artwork over.
+    property real   progress: 0
+    property bool   dil_mirrorArt: false
+    // What the art draws of it: all of it, unless a DelayButton shows its
+    // progress somewhere else.
+    property real   dil_shownProgress: control.progress
+
+    // The picture beside the label, tinted like the label unless a colour is
+    // given; `display` says which of the two is shown.
+    icon.color: control.shownTextColor
+    // spacing: between the icon and the label (Button 8; ToolButton,
+    // RoundButton and TabButton 6 in Material, Theme.toolButtonSpacing).
+    spacing: Theme.spacing
+
+    // ---- what a style sets, and a screen may -------------------------------
+    //
+    // DIL's own names for these, beside the common ones, so a screen that uses them
+    // compiles under every style.
+
+    // A flat button that is checked -- a toolbar toggle -- shows it with the
+    // style's flatCheckedButtonColor and flatCheckedButtonTextColor (the
+    // Material: no fill, the accent label; M3: the secondary container).
+    property color background: control.flat ? (control.checked ? Theme.flatCheckedButtonColor
+                                             : control.highlighted ? Theme.flatHighlightedButtonColor
+                                                                   : Theme.flatButtonColor)
+                             : control.checked ? (control.highlighted ? Theme.highlightedCheckedButtonColor
+                                                                      : Theme.checkedButtonColor)
+                             : control.highlighted ? Theme.highlightedButtonColor
+                             : control.Material_background
+    // Material.background: the fill when nothing more specific applies --
+    // not flat, not highlighted, not checked.
+    property color Material.background: Theme.buttonColor
+    // Material.foreground: what the label is drawn in when nothing more
+    // specific applies -- not highlighted, not checked.
+    property color Material.foreground: control.flat ? Theme.flatButtonTextColor : Theme.buttonTextColor
+    textColor: control.flat ? (control.checked ? Theme.flatCheckedButtonTextColor
+                                            : control.highlighted ? Theme.flatHighlightedButtonTextColor
+                                                                  : control.Material_foreground)
+                            : control.checked ? Theme.checkedButtonTextColor
+                            : control.highlighted ? Theme.highlightedButtonTextColor
+                            : control.Material_foreground
+    // A disabled flat button that is checked -- a toolbar toggle that is on
+    // but may not be changed now -- keeps a faded trace of its checked fill
+    // (that colour at 38% of its own alpha, Material's disabled strength), so
+    // it still reads as on beside a disabled unchecked one; a style whose
+    // checked fill is none (material2) shows none.A filled
+    // one does the same with the style's checkedDisabledButtonColor (and
+    // label colour): it drew exactly as an unchecked disabled one in every
+    // style (review 2026-11-24d #11).
+    property color disabledBackground: control.flat
+                                       ? (control.checked ? Dil.alpha(Theme.flatCheckedButtonColor, Theme.flatCheckedButtonColor.a * 0.38)
+                                                          : Theme.flatButtonColor)
+                                       : control.checked ? Theme.checkedDisabledButtonColor
+                                       : Theme.disabledButtonColor
+    property color disabledTextColor:  control.checked && !control.flat ? Theme.checkedDisabledButtonTextColor
+                                                                        : Theme.disabledButtonTextColor
+    property color outline:            Theme.buttonOutline
+    property real  outlineWidth:       Theme.buttonOutlineWidth
+    // A pill-style button (Theme.buttonFullRound: material2's full scale,
+    // M3's filled button) rounds to half its background's height whatever
+    // height it is given; the others take the style's radius as it is.
+    property real  cornerRadius:       Theme.buttonFullRound
+                                       ? Math.max(0, control.height - control.topInset - control.bottomInset) * 0.5
+                                       : Theme.buttonRadius
+    property real  contentPadding:     Theme.buttonPadding
+    fontSize: Theme.buttonFontSize
+
+    // The long spellings of the text's face: the size follows `fontSize` until a
+    // screen sets it.
+    font.weight: Theme.buttonFontWeight
+    // bold is the weight read as a yes or no: bold past Medium. Set,
+    // it moves the weight the text is drawn with to Bold, or down to Normal,
+    // as setting bold does; left alone, the weight is drawn as it is.
+
+    // How far it is raised, which is how big a shadow Material style gives
+    // it: 2, or 8 while it is pressed. The other styles raise nothing.
+    property real Material.elevation: control.down ? Theme.buttonDownElevation : Theme.buttonElevation
+
+    // insets: how far the artwork is drawn in from the box, which is still
+    // the whole of what a finger can press. Material leaves 6 dp above and
+    // below a button for its shadow; the other styles leave none.
+    property real topInset:    Theme.buttonInset
+    property real bottomInset: Theme.buttonInset
+    property real leftInset:   0
+    property real rightInset:  0
+
+    // padding (ControlBase's): the room between the edge and the label.
+    // Each side follows its pair and each pair `padding`, as on every control
+    // -- `padding: 4` is 4 all round. (Until 2026-11-15 `padding` was taken
+    // and changed nothing, as Material Button ignores it.)
+    //
+    // Left alone (-1), the room is the style's, and the style's is not one
+    // number: `contentPadding` above and below, and beside the label what
+    // Material gives -- a flat button less (12) and one with an icon
+    // less (16) than the 24 of a raised one with only a label.
+    padding: -1
+    horizontalPadding: control.padding
+    verticalPadding: control.padding >= 0 ? control.padding : control.contentPadding
+    readonly property bool hasIcon: (control.icon_source != "" || control.icon_glyph != "") && control.display != Display.TextOnly
+    readonly property bool hasText: control.text != "" && control.display != Display.IconOnly
+    leftPadding:  control.horizontalPadding >= 0 ? control.horizontalPadding
+                : control.flat ? Theme.buttonFlatPadding
+                : control.hasIcon ? Theme.buttonIconPadding
+                : Theme.buttonHorizontalPadding
+    rightPadding: control.horizontalPadding >= 0 ? control.horizontalPadding
+                : !control.flat ? (control.hasText ? Theme.buttonHorizontalPadding : Theme.buttonIconPadding)
+                : !control.hasIcon ? Theme.buttonFlatPadding
+                : control.hasText ? Theme.buttonIconPadding : Theme.buttonFlatPadding
+
+    // What is drawn, picked from the pairs above.
+    readonly property color shownBackground: control.enabled ? control.background : control.disabledBackground
+    readonly property color shownTextColor:  control.enabled ? control.textColor : control.disabledTextColor
+
+    // ---- the box -----------------------------------------------------------
+    //
+    // As wide and as tall as its label plus the padding, and at least what the
+    // style asks for; give it a width, a height or a stretch to say otherwise.
+
+    width: content
+    height: content
+    implicitWidth:  labelHolder.implicitWidth
+    implicitHeight: labelHolder.implicitHeight
+    minWidth:  Theme.buttonMinWidth
+    minHeight: Theme.buttonHeight + control.topInset + control.bottomInset
+
+    // A ternary of the words, not of Accessible.CheckBox/Accessible.Button:
+    // the compile-time literal form dilc recognizes is either a bare string
+    // or a single `Accessible.Word` read, never one inside a larger
+    // expression -- exactly how TextField's `echoMode: control.echoMode`
+    // passes an enum through as a plain string for the same reason.
+    Accessible.role: control.checkable ? "CheckBox" : "Button"
+    Accessible.name: control.text
+    Accessible.checkable: control.checkable
+    Accessible.checked: control.checked
+
+    slot background: backgroundHolder
+    slot contentItem: labelHolder
+
+    StackLayout {
+        id: backgroundHolder
+        anchors.fill: parent
+        anchors.topMargin: control.topInset
+        anchors.bottomMargin: control.bottomInset
+        anchors.leftMargin: control.leftInset
+        anchors.rightMargin: control.rightInset
+        clip: false
+        Item {
+            id: backgroundArtTurn
+            transform: Scale { xScale: control.dil_mirrorArt ? -1 : 1; origin.x: backgroundArtTurn.width * 0.5 }
+            ButtonBackground {
+                id: backgroundArt
+                anchors.fill: parent
+                fill: control.shownBackground
+                ink: control.shownTextColor
+                cornerRadius: control.cornerRadius
+                outline: control.outline
+                outlineWidth: control.outlineWidth
+                flat: control.flat
+                highlighted: control.highlighted
+                pressed: control.down
+                hovered: control.hovered
+                focused: control.visualFocus
+                active: control.enabled
+                // In the background's own coordinates: the holder is inset
+                // from the button (material2 keeps 6 dp top and bottom, and
+                // RoundButton 6 each side), so the finger is mapped into it,
+                // the ripple's own mapping of the press point -- or the
+                // ripple grew from topInset below the finger. Mirrored, the
+                // flip runs about the inset box, not the button.
+                pressX: control.dil_mirrorArt ? control.width - control.rightInset - control.dil_pressX
+                                              : control.dil_pressX - control.leftInset
+                pressY: control.dil_pressY - control.topInset
+                progress: control.dil_shownProgress
+                delayBar: control.dil_delayBar
+                checked: control.checked
+                elevation: control.Material_elevation
+            }
+        }
+    }
+
+    // The content box. It hugs what it holds, which is what the button asks to
+    // be, and sits in the middle of whatever size the button is given. A
+    // holder that filled the button instead could not be asked how big its
+    // content is: its size would be the button's, and the button's its own.
+    Row {
+        id: labelHolder
+        anchors.centerIn: parent
+        // A row taller than the button -- material2's 14 dp paddings round
+        // an em line box in a key under ~50 dp -- is measured against the
+        // button's height and clamped to it, so `centerIn` lands it at the
+        // top and the label sits topPadding from the edge: half the overflow
+        // too low. It still centres the label (its content box just goes
+        // negative), so the centre is pulled back up by exactly that much.
+        anchors.verticalCenterOffset: Math.min(0, (control.height - labelHolder.implicitHeight) * 0.5)
+        leftPadding: control.leftPadding
+        rightPadding: control.rightPadding
+        topPadding: control.topPadding
+        bottomPadding: control.bottomPadding
+        IconLabel {
+            text: control.text
+            iconSource: control.icon_source
+            iconGlyph: control.icon_glyph
+            iconFamily: control.icon_family
+            iconColor: control.icon_color
+            iconSize: control.icon_width
+            iconHeight: control.icon_height
+            display: control.display
+            spacing: control.spacing
+            color: control.shownTextColor
+            fontSize: control.font_pixelSize
+            fontFamily: control.font_family
+            fontWeight: control.dil_shownWeight
+            fontItalic: control.font_italic
+            fontUnderline: control.font_underline
+            fontStrikeout: control.font_strikeout
+            fontCapitalization: control.font_capitalization
+            fontLetterSpacing: control.font_letterSpacing
+            showMnemonic: control.dil_showMnemonic
+            // Given less room than its label wants, the label is cut with an
+            // ellipsis inside the padding, as IconLabel elides it; the
+            // size the button asks for is still the whole label's.
+            elideWidth: control.width <= 0 ? 0
+                      : Math.max(1, control.width - control.leftPadding - control.rightPadding
+                                    - (control.display == Display.TextBesideIcon && control.hasIcon
+                                       ? control.icon_width + control.spacing : 0))
+            // From the row's leading edge: whole, the row hugs the label and
+            // sits in the middle; cut, the row is the button's width and the
+            // cut label fills the room inside the padding.
+            startAligned: true
+            mirrored: control.dil_rtlRow
+        }
+    }
+    readonly property bool dil_rtlRow: control.LayoutMirroring.enabled
+
+    // an element written inside a control is the control's own child,
+    // drawn over its background and its label and placed against the control
+    // with anchors -- the badge on a tool button, a second glyph over the
+    // first. They go here, in a holder the size of the button that takes no
+    // room of its own.
+    default property alias data: overlay.children
+    Item {
+        id: overlay
+        anchors.fill: parent
+    }
+
+    // A DelayButton's track along the foot, where the style draws one (material
+    // Material's): the art is told, and draws it under its state layer.
+    property bool dil_delayBar: false
+}

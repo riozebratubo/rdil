@@ -1,0 +1,28 @@
+// A holder reading an instance's list and struct properties.
+struct Point { x: int; y: int }
+
+Box : Rectangle {
+    property list<int> sizes: [10, 20, 30]
+    property Point at: Point { x: 4; y: 7 }
+    width: 30
+    height: 20
+    color: "#7a5af0"
+    onClicked: { sizes = [sizes.length, 5]; at = Point { x: at.x + 1; y: at.y } }
+}
+
+Screen : VerticalLayout {
+    id: root
+    property int total: 0
+    spacing: 4
+
+    Box { id: box }
+
+    Rectangle {
+        width: 60
+        height: 20
+        color: "#30d0a0"
+        onClicked: { root.total = box.sizes[0] + box.at.x + box.sizes.length }
+    }
+
+    Text { text: "{root.total} {box.sizes.length} {box.at.y}" }
+}

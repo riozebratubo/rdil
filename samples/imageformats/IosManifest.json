@@ -1,0 +1,9 @@
+{
+  "name": "Image formats",
+  "id": "org.dil.imageformats",
+  "bundle_id": "org.dil.imageformats",
+  "description": "Image formats",
+  "category": "public.app-category.utilities",
+  "copyright": "© DIL",
+  "devices": "both"
+}

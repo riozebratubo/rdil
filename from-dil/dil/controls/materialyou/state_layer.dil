@@ -1,0 +1,202 @@
+// StateLayer -- how the Material You style shows that a control is being used.
+//
+// Material 3's state layer: a veil of the content colour whose opacity says
+// hovered or focused, and the press ripple, a circle of it growing from where
+// the finger went down and fading as it goes. Every style has a StateLayer with
+// these properties.
+//
+// The ripple stays inside the control's rounded shape, not just its box (see
+// below); the veil fades in and out on Expressive's fast effects timing rather
+// than snapping.
+
+StateLayer : Item {
+    id: layer
+
+    property color ink: Theme.onSurface
+    property real  cornerRadius: 0
+    property bool  pressed: false
+    property bool  hovered: false
+    property bool  focused: false
+    property bool  active: true
+    property real  pressX: 0
+    property real  pressY: 0
+
+    // The veil: hover and focus only. A press is the ripple's.
+    // It fades by an animation of the veil's own opacity: fast frames.
+    readonly property real veil: !layer.active ? 0
+                               : layer.focused ? Theme.focusedOpacity
+                               : layer.hovered ? Theme.hoveredOpacity
+                               : 0
+    onVeilChanged: veilFade.restart()
+    Component.onCompleted: veilShape.opacity = layer.veil
+
+    clip: true
+
+    Rectangle {
+        id: veilShape
+        anchors.fill: parent
+        radius: layer.cornerRadius
+        color: layer.ink
+        opacity: 0
+    }
+    NumberAnimation {
+        id: veilFade
+        target: veilShape; property: "opacity"
+        to: layer.veil
+        duration: Theme.motionFastEffects; easing.type: Easing.OutCubic
+    }
+
+    // ---- the ripple --------------------------------------------------------
+    //
+    // `grow` runs from 0 to 1 from the press, on past the lift;
+    // `fade` is the opacity, quick to arrive and slow to leave, so what is seen
+    // is a circle opening and dissolving.
+
+    readonly property bool rounded: layer.cornerRadius > 0.5
+    // A circle (a round ToolButton): its ripple is a circle from its centre,
+    // which never leaves it, so it is a fast one too. Tool buttons also
+    // ripple inside a centred circle.
+    readonly property bool circle: layer.rounded && Math.abs(layer.width - layer.height) < 1
+                                   && layer.cornerRadius >= Math.min(layer.width, layer.height) * 0.5 - 0.5
+
+    // A square control -- a list row, a menu item, a tab: the circle, from
+    // where the finger went down out past the farthest corner, grown by its
+    // scale and faded by its opacity, so its frames are fast frames
+    // ("Fast frames" in dil/runtime/dil.h). The clip cuts it exactly.
+    readonly property bool waveOn: layer.pressed && layer.active && (!layer.rounded || layer.circle)
+    // A press starts a wave from nothing; letting go leaves it growing on out
+    // to its full size while it fades: it used to grow back to
+    // nothing, so a quick tap showed a ripple that opened part way and closed
+    // again (review 2026-11-22b).
+    onWaveOnChanged: {
+        if layer.waveOn {
+            wave.scale = 0
+            waveGrow.restart()
+        }
+        waveFade.restart()
+    }
+    Rectangle {
+        id: wave
+        // From the press, out past the farthest corner; on a circle, the
+        // circle itself, from its centre.
+        readonly property real d: layer.circle ? Math.min(layer.width, layer.height) : layer.reach
+        x: layer.circle ? (layer.width - wave.d) * 0.5 : layer.pressX - wave.d * 0.5
+        y: layer.circle ? (layer.height - wave.d) * 0.5 : layer.pressY - wave.d * 0.5
+        width: wave.d
+        height: wave.d
+        radius: wave.d * 0.5
+        color: layer.ink
+        scale: 0
+        opacity: 0
+    }
+    NumberAnimation {
+        id: waveGrow
+        target: wave; property: "scale"
+        to: 1
+        duration: 280; easing.type: Easing.OutCubic
+    }
+    NumberAnimation {
+        id: waveFade
+        target: wave; property: "opacity"
+        to: layer.waveOn ? Theme.pressedOpacity : 0
+        duration: layer.waveOn ? Theme.motionDefaultEffects : Theme.motionDefaultEffects; easing.type: Easing.OutQuad
+    }
+
+    // A rounded control: the rounded box below, moved by these.
+    readonly property bool shapeOn: layer.pressed && layer.active && layer.rounded && !layer.circle
+    property real grow: 0
+    property real fade: 0
+    onShapeOnChanged: {
+        if layer.shapeOn {
+            layer.grow = 0
+            growAnim.restart()
+        }
+        fadeAnim.restart()
+    }
+    NumberAnimation {
+        id: growAnim
+        target: layer; property: "grow"
+        to: 1
+        duration: 280; easing.type: Easing.OutCubic
+    }
+    NumberAnimation {
+        id: fadeAnim
+        target: layer; property: "fade"
+        to: layer.shapeOn ? Theme.pressedOpacity : 0
+        duration: layer.shapeOn ? Theme.motionDefaultEffects : Theme.motionDefaultEffects; easing.type: Easing.OutQuad
+    }
+
+    // Far enough to cover the control from wherever it was touched: to its
+    // farthest corner, so the grown ripple is the whole silhouette (the
+    // farthest edge alone left the corners of a wide control uncovered).
+    readonly property real farX: Math.max(layer.pressX, layer.width - layer.pressX)
+    readonly property real farY: Math.max(layer.pressY, layer.height - layer.pressY)
+    readonly property real reach: 2 * Math.sqrt(layer.farX * layer.farX + layer.farY * layer.farY)
+    readonly property real size: layer.grow * layer.reach
+
+    // The circle, as much of it as lies inside the control's rounded shape.
+    // `clip` is a rectangle, so a clipped circle would fill the control's
+    // square box and show past its rounded corners; instead the ripple is a
+    // rounded box: the circle's box cut to the control's, each corner given
+    // AT LEAST the radius that keeps it inside the silhouette. A box corner
+    // sitting `d` in from a control corner's square needs `corner - d` -- its
+    // arc is then tangent to the control's from inside -- and one clear of
+    // the squares needs none and takes the circle's own rounding. A needed
+    // radius the box cannot hold (a press beside a rounded corner: it used to
+    // show as a square block over the curve) stretches the box the least that
+    // holds it; a need is never more than `corner`, so the stretch stays
+    // inside the control, and the needs of one side always fit together.
+    // (The same geometry as material's and material2's.)
+    readonly property real half: layer.size * 0.5
+    readonly property real rl: Math.max(0, layer.pressX - layer.half)
+    readonly property real rr: Math.min(layer.width, layer.pressX + layer.half)
+    readonly property real rt: Math.max(0, layer.pressY - layer.half)
+    readonly property real rb: Math.min(layer.height, layer.pressY + layer.half)
+    readonly property real corner: Math.max(0, Math.min(layer.cornerRadius, Math.min(layer.width, layer.height) * 0.5))
+    readonly property real needTL: Math.max(0, layer.corner - Math.max(layer.rl, layer.rt))
+    readonly property real needTR: Math.max(0, layer.corner - Math.max(layer.width - layer.rr, layer.rt))
+    readonly property real needBL: Math.max(0, layer.corner - Math.max(layer.rl, layer.height - layer.rb))
+    readonly property real needBR: Math.max(0, layer.corner - Math.max(layer.width - layer.rr, layer.height - layer.rb))
+    readonly property real dl: Math.max(0, Math.min(layer.rl, Math.min(layer.rr - layer.needTR, layer.rr - layer.needBR)))
+    readonly property real dr: Math.min(layer.width, Math.max(layer.rr, Math.max(layer.rl + layer.needTL, layer.rl + layer.needBL)))
+    readonly property real dt: Math.max(0, Math.min(layer.rt, Math.min(layer.rb - layer.needBL, layer.rb - layer.needBR)))
+    readonly property real db: Math.min(layer.height, Math.max(layer.rb, Math.max(layer.rt + layer.needTL, layer.rt + layer.needTR)))
+    readonly property real dw: Math.max(0, layer.dr - layer.dl)
+    readonly property real dh: Math.max(0, layer.db - layer.dt)
+    readonly property real circleR: Math.min(layer.half, Math.min(layer.dw, layer.dh) * 0.5)
+    // How far the press is from each corner of the box. A corner the circle
+    // has reached is the box's own -- the control's, where the box was cut
+    // to it -- and needs only `need`; one it has not reached is cut off by
+    // the circle's arc, which a rounded corner stands in for: a corner of
+    // radius r takes r (sqrt 2 - 1) off the diagonal, so the arc's cut,
+    // d - half, asks (d - half) / (sqrt 2 - 1) -- the circle's own radius at
+    // a corner the circle only touches (d = half sqrt 2), nothing once it
+    // has swallowed it. Before this every corner took the circle's radius,
+    // so a grown ripple on a square control was a pill where its hover veil
+    // is the square.
+    readonly property real dTL: Math.sqrt((layer.pressX - layer.dl) * (layer.pressX - layer.dl) + (layer.pressY - layer.dt) * (layer.pressY - layer.dt))
+    readonly property real dTR: Math.sqrt((layer.pressX - layer.dr) * (layer.pressX - layer.dr) + (layer.pressY - layer.dt) * (layer.pressY - layer.dt))
+    readonly property real dBL: Math.sqrt((layer.pressX - layer.dl) * (layer.pressX - layer.dl) + (layer.pressY - layer.db) * (layer.pressY - layer.db))
+    readonly property real dBR: Math.sqrt((layer.pressX - layer.dr) * (layer.pressX - layer.dr) + (layer.pressY - layer.db) * (layer.pressY - layer.db))
+    readonly property real arcTL: Math.max(0, Math.min(layer.circleR, (layer.dTL - layer.half) * 2.41421))
+    readonly property real arcTR: Math.max(0, Math.min(layer.circleR, (layer.dTR - layer.half) * 2.41421))
+    readonly property real arcBL: Math.max(0, Math.min(layer.circleR, (layer.dBL - layer.half) * 2.41421))
+    readonly property real arcBR: Math.max(0, Math.min(layer.circleR, (layer.dBR - layer.half) * 2.41421))
+
+    Rectangle {
+        visible: layer.fade > 0 && layer.dw > 0 && layer.dh > 0
+        x: layer.dl
+        y: layer.dt
+        width: layer.dw
+        height: layer.dh
+        topLeftRadius: Math.max(layer.needTL,
+                       Math.max(0, Math.min(layer.arcTL, Math.min(layer.dw - layer.needTR, layer.dh - layer.needBL))))
+        topRightRadius: Math.max(layer.needTR,
+                        Math.max(0, Math.min(layer.arcTR, Math.min(layer.dw - layer.needTL, layer.dh - layer.needBR))))
+        bottomLeftRadius: Math.max(layer.needBL,
+                          Math.max(0, Math.min(layer.arcBL, Math.min(layer.dw - layer.needBR, layer.dh - layer.needTL))))
+        bottomRightRadius: Math.max(layer.needBR,
+                           Math.max(0, Math.min(layer.arcBR, Math.min(layer.dw - layer.needBL, layer.dh - layer.needTR))))
+        color: Dil.alpha(layer.ink, layer.fade)
+    }
+}

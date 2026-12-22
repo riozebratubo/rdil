@@ -1,0 +1,53 @@
+// A LargeTopAppBar over the list it follows, a PullToRefresh around that list, and a modal
+// BottomSheet with a list of its own: drags, flicks, wheel, the sheet opened, moved
+// between its detents and shut, the bar expanded and collapsed from outside.
+Screen : VerticalLayout {
+    id: root
+    property int go: 0
+    property bool loading: false
+    property int pulled: 0
+    spacing: 0
+
+    onGoChanged: {
+        if go == 1 { sheet.open() }
+        if go == 2 { sheet.snapTo(1) }
+        if go == 3 { sheet.close() }
+        if go == 4 { bar.collapse() }
+        if go == 5 { bar.expand() }
+        if go == 6 { root.loading = false }
+    }
+
+    LargeTopAppBar {
+        id: bar
+        width: fill
+        title: "Inbox {root.pulled}"
+        scrollTarget: list
+    }
+    PullToRefresh {
+        width: fill
+        height: fill
+        refreshing: root.loading
+        onRefresh: {
+            root.pulled += 1
+            root.loading = true
+        }
+        ListView {
+            id: list
+            anchors.fill: parent
+            model: 40
+            delegate: Label { width: list.width; height: 32; text: "Row {index}" }
+        }
+    }
+    BottomSheet {
+        id: sheet
+        detents: [0.4, 0.9]
+        ListView {
+            id: inner
+            anchors.fill: parent
+            model: 30
+            delegate: Label { width: inner.width; height: 28; text: "Item {index}" }
+        }
+    }
+    Label { text: "{inner.x} {inner.y} {inner.width} {inner.height} {sheet.currentDetent} {sheet.sheetHeight} {sheet.opened}" }
+    Label { text: "{list.contentY} {bar.height}" }
+}

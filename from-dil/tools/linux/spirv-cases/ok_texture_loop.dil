@@ -1,0 +1,25 @@
+// expect: ok
+Case : Item {
+    Rectangle {
+        width: 40; height: 40
+        ShaderEffect {
+            u0: 0.5
+            fragment {
+void main()
+{
+    vec4 sum = vec4(0.0);
+    float wsum = 0.0;
+    for (int i = -4; i <= 4; ++i)
+    {
+        float d = float(i);
+        if (abs(d) > u0 * 8.0) break;
+        float w = exp(-d * d * 0.1);
+        sum += texture(source, dil_TexCoord0 + vec2(d * 0.01, 0.0)) * w;
+        wsum += w;
+    }
+    fColor = sum / wsum;
+}
+            }
+        }
+    }
+}

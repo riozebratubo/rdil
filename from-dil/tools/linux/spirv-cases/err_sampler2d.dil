@@ -1,0 +1,12 @@
+// expect: sampler2D
+Case : Item {
+    Rectangle {
+        width: 40; height: 40
+        ShaderEffect {
+            u0: 0.5
+            fragment {
+                void main() { sampler2D s; fColor = vec4(1.0); }
+            }
+        }
+    }
+}

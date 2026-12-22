@@ -1,0 +1,68 @@
+// SwitchIndicator -- the track and thumb of a Switch, in the Fluent style.
+//
+// WinUI's ToggleSwitch: a 40 x 20 pill. Off, the faint alt fill in a strong
+// 1 dp rim, with a thumb of the secondary text colour; on, the accent with an
+// on-accent thumb. The thumb is 12 dp, 14 under the pointer, and stretches
+// sideways while pressed. Keyboard focus is the FocusRing round the pill.
+
+import "focus_ring.dil"
+
+SwitchIndicator : Item {
+    id: art
+
+    property real position: 0      // 0 off, 1 on
+    property bool checked: false
+    property bool pressed: false
+    property bool hovered: false
+    property bool focused: false
+    property bool active: true
+    // Laid out right to left (the Switch turns this art over): what must
+    // read the same either way turns itself back. Nothing here does.
+    property bool mirrored: false
+
+    readonly property real trackW: Theme.switchWidth
+    readonly property real trackH: Theme.switchHeight
+    readonly property bool on: art.position > 0.5
+
+    property real thumbH: Theme.switchThumbSize + (art.active && (art.hovered || art.pressed) ? 2 : 0)
+    property real thumbW: art.thumbH + (art.active && art.pressed ? 3 : 0)
+    Behavior on thumbH { NumberAnimation { duration: 83; easing.type: Easing.OutQuad } }
+    Behavior on thumbW { NumberAnimation { duration: 83; easing.type: Easing.OutQuad } }
+
+    readonly property real inset: (art.trackH - art.thumbH) * 0.5
+    readonly property real thumbX: art.inset + art.position * (art.trackW - art.thumbW - art.inset * 2)
+
+    width: art.trackW
+    height: art.trackH
+
+    Rectangle {
+        anchors.fill: parent
+        radius: art.trackH * 0.5
+        color: art.on ? (!art.active ? Theme.accentFillDisabled
+                         : art.pressed ? Theme.accentFillTertiary
+                         : art.hovered ? Theme.accentFillSecondary
+                         : Theme.accentFill)
+                      : (!art.active ? "#00000000"
+                         : art.pressed ? Theme.controlAltFillQuarternary
+                         : art.hovered ? Theme.controlAltFillTertiary
+                         : Theme.switchTrackColor)
+        border.width: art.on ? 0 : 1
+        border.color: art.active ? Theme.switchTrackOutline : Theme.controlStrongStrokeDisabled
+    }
+
+    Rectangle {
+        x: art.thumbX
+        y: art.inset
+        width: art.thumbW
+        height: art.thumbH
+        radius: art.thumbH * 0.5
+        color: art.on ? (art.active ? Theme.switchThumbOnColor : Theme.textOnAccentDisabled)
+                      : (art.active ? Theme.switchThumbColor : Theme.textDisabled)
+    }
+
+    FocusRing {
+        anchors.fill: parent
+        shown: art.focused && art.active
+        cornerRadius: art.trackH * 0.5
+    }
+}

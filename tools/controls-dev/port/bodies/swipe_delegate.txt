@@ -1,0 +1,29 @@
+@@ common/swipe_delegate.dil :: function dil_contentTakes(x: real, y: real) -> bool native {
+        let c = *self.c();
+        let k = if c.scale > 0.0 { c.scale } else { 1.0 };
+        let (holder, default_row, area) = (self.row_holder_item(), self.default_row_item(), self.area_item());
+        let t = &self.cx().tree;
+        let at = t.frame(area);
+        let p = rdil_ui::Vec2::new(at.x + x as f32 * k, at.y + y as f32 * k);
+        let mut hits = Vec::new();
+        for i in 0..t.child_count(holder) {
+            let Some(ch) = t.child_at(holder, i) else { continue };
+            if ch != default_row && t.get(ch).is_some_and(|n| n.laid_out()) {
+                t.hit_at(ch, p, &mut hits);
+            }
+        }
+        return !hits.is_empty();
+@@ common/swipe_delegate.dil :: function dil_metrics() native {
+        let c = self.c();
+        let slop = f64::from(rdil_ui::input::drag_threshold(c) / (if c.scale > 0.0 { c.scale } else { 1.0 }));
+        self.set_slop(slop);
+@@ common/swipe_delegate.dil :: function dil_opened() native {
+        // (D59: DIL's hands the registry a lambda that calls swipeClose)
+        let (me, close) = (self.dil_root_item(), self.fire_swipe_close());
+        self.with_dispatch(|cx, d| rdil_ui::swipe::swipe_opened(cx, d, me, close));
+@@ common/swipe_delegate.dil :: function dil_left() native {
+        let me = self.dil_root_item();
+        rdil_ui::swipe::swipe_left(self.cx(), me);
+@@ common/swipe_delegate.dil :: Component.onDestruction: native {
+        let me = self.dil_root_item();
+        rdil_ui::swipe::swipe_left(self.cx(), me);

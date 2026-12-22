@@ -1,0 +1,59 @@
+@@ common/popup.dil :: function dil_rescrim() native {
+        if !self.opened() {
+            return;
+        }
+        let (me, modal) = (self.dil_root_item(), self.modal());
+        let scrim = rdil_ui::popup::scrim_color(self.scrim_color(), self.scrim_opacity(), self.dim());
+        let p = rdil_ui::popup::popup_of(self.cx(), me);
+        p.modal = modal;
+        p.scrim = scrim;
+        self.cx().tree.want_next_frame();
+@@ common/popup.dil :: function present() native {
+        let (me, at) = (self.dil_root_item(), self.overlay_parent());
+        self.column().popup_content = true;
+        let c = *self.c();
+        let s = if c.scale > 0.0 { c.scale } else { 1.0 };
+        // From the element it is written in, or the screen's corner.
+        let from = at.map(|a| self.cx().tree.frame(a));
+        let x = from.map_or(0.0, |f| (f.x - c.bounds.x) / s) + self.dil_popup_x_() as f32;
+        let y = from.map_or(0.0, |f| (f.y - c.bounds.y) / s) + self.dil_popup_y_() as f32;
+        let placed = self.dil_placed_();
+        let (enter, exit, grow) = (self.enter_duration() as f32, self.exit_duration() as f32, self.enter_scale() as f32);
+        let (margin, modal) = (self.margin() as f32, self.modal());
+        let scrim = rdil_ui::popup::scrim_color(self.scrim_color(), self.scrim_opacity(), self.dim());
+        let on_press = self.close_on_press_outside() && (self.close_policy() & 15) != 0;
+        let on_escape = self.close_on_escape() && (self.close_policy() & 16) != 0;
+        let dismissed = self.fire_dil_dismissed_();
+        let p = rdil_ui::popup::popup_of(self.cx(), me);
+        p.content = Some(me);
+        p.enter_ms = enter;
+        p.exit_ms = exit;
+        p.enter_scale = grow;
+        p.anchor = None;
+        p.origin = at;
+        p.place = rdil_ui::popup::Place::Center;
+        if placed {
+            p.place = rdil_ui::popup::Place::Point;
+            p.x = x;
+            p.y = y;
+        }
+        p.margin = margin;
+        p.modal = modal;
+        p.scrim = scrim;
+        p.dismiss_on_press = on_press;
+        p.close_on_escape = on_escape;
+        // A press outside, or Back: it is going, and says so before it does.
+        p.on_dismiss = Some(dismissed);
+        let id = rdil_ui::popup::popup_for(self.cx(), me);
+        rdil_ui::popup::open(self.cx(), id);
+        self.set_opened(true);
+@@ common/popup.dil :: function dismiss() native {
+        let me = self.dil_root_item();
+        self.with_dispatch(|cx, d| {
+            let id = rdil_ui::popup::popup_for(cx, me);
+            rdil_ui::popup::close(cx, d, id);
+        });
+        self.set_opened(false);
+@@ common/popup.dil :: Component.onDestruction: native {
+        let me = self.dil_root_item();
+        rdil_ui::popup::popup_drop(self.cx(), me);

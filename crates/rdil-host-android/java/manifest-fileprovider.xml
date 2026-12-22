@@ -1,0 +1,16 @@
+<!--
+  What dil_app(... FILE_PROVIDER) merges into the app's manifest (build.ps1,
+  step 3): dil.DilFileProvider, which serves the app's files directory as
+  content:// URIs: share_file(), and Clipboard.setImage / setFiles, which
+  turn it on by themselves. An app whose manifest already
+  declares it keeps its own entry. ${applicationId} is the app's package.
+-->
+<dil-manifest-additions xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <provider
+            android:name="dil.DilFileProvider"
+            android:authorities="${applicationId}.dilfileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+    </application>
+</dil-manifest-additions>

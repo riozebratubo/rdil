@@ -1,0 +1,45 @@
+# The Mac's system pieces (D91): the tray's status item, an AppBarWindow, the Dock's progress,
+# notifications, share, the camera and TCC, and links -- each driven from the frames and
+# what came back logged. Built as a bundle (notifications need one):
+#   tools/macos/build-macos.sh --project tools/macos/sysprobe --arch x86_64 --no-zip
+# and run by tools/macos/sys-test.sh.
+[package]
+name = "sysprobe"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "sysprobe"
+path = "main.rs"
+
+[features]
+default = ["system_tray", "taskbar_progress", "notifications", "camera", "links"]
+system_tray = ["rdil/system_tray"]
+taskbar_progress = ["rdil/taskbar_progress"]
+notifications = ["rdil/notifications"]
+camera = ["rdil/camera"]
+links = ["rdil/links"]
+
+[dependencies]
+rdil = { path = "../../../crates/rdil" }
+rdil-ui = { path = "../../../crates/rdil-ui" }
+rdil-core = { path = "../../../crates/rdil-core" }
+rdil-render = { path = "../../../crates/rdil-render" }
+rdil-sys = { path = "../../../crates/rdil-sys" }
+rdil-tray = { path = "../../../crates/rdil-tray" }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+rdil-host-macos = { path = "../../../crates/rdil-host-macos" }
+
+[build-dependencies]
+rdilc = { path = "../../../rdilc" }
+
+[lints]
+workspace = true
+
+[package.metadata.rdil]
+version_name = "1.0"
+version_code = 1

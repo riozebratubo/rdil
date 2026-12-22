@@ -1,0 +1,14 @@
+// expect: is predeclared as a variable
+// SH-15/SH-26: a function named like the interface.
+Case : Item {
+    Rectangle {
+        width: 40; height: 40
+        ShaderEffect {
+            u0: 0.5
+            fragment {
+                float u3(float x) { return x; }
+                void main() { fColor = vec4(u3(u0)); }
+            }
+        }
+    }
+}

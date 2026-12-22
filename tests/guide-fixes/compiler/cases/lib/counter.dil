@@ -1,0 +1,30 @@
+// A proof: a component with a signal of its own, a button inside
+// it, and a component built on Button, for the spies and selectors to find.
+enum Mood { Calm, Busy }
+
+TallButton : Button {
+    implicitHeight: 60
+}
+
+Counter : Item {
+    id: root
+    width: 300
+    height: 200
+    property int count: 0
+    signal bumped(by: int, label: string, mood: Mood)
+
+    Column {
+        Button {
+            id: inc
+            text: "Inc"
+            onClicked: {
+                root.count += 1
+                root.bumped(1, "inc", Mood.Busy)
+            }
+        }
+        TallButton { id: tall; text: "Tall"; onClicked: { console.warn("tall pressed") } }
+        Label { text: "first" }
+        Label { text: "second" }
+        Label { text: "third" }
+    }
+}

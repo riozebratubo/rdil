@@ -1,0 +1,12 @@
+// expect: ok
+// has: anim_set_fast\(self\.\w+, &\[self\.\w+\], 1\);
+// has: cx\.tree\.fast_touch\(
+// The pattern BusySpinner used: an animated number of the component's own,
+// drawn only through `rotation: spin`. The fast writer runs that binding.
+FastOneHop : Item {
+    id: art
+    width: 200; height: 200
+    property real spin: 0
+    NumberAnimation on spin { from: 0; to: 360; duration: 1100; loops: Animation.Infinite }
+    Rectangle { width: 40; height: 40; color: "#336699"; rotation: art.spin }
+}

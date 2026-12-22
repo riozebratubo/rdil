@@ -1,0 +1,124 @@
+// Recipe 8: reacting to change. A binding says what a value IS; a watcher
+// (on<Property>Changed) says what to DO when it moves. Connections hears a
+// component or a global held elsewhere; Binding overrides a property while
+// a condition holds and puts it back after; a Timer debounces.
+
+import "globals.dil"
+import "common.dil"
+
+// A component that announces: its own property, watched by whoever holds it.
+Stepper : Row {
+    id: st
+    property int value: 0
+    signal limitReached(which: int)
+    spacing: 8
+    Button { text: "-"; onClicked: { st.value -= 1 } }
+    Label { text: "{st.value}"; anchors.verticalCenter: parent.verticalCenter }
+    Button { text: "+"; onClicked: { st.value += 1 } }
+    onValueChanged: {
+        if st.value == 10 || st.value == -10 {
+            st.limitReached(st.value)
+        }
+    }
+}
+
+WatchPage : Page {
+    id: page
+
+    property string query: ""
+    property string searched: ""        // what the debounce let through
+    property int    searches: 0
+    property int    changes: 0
+    property string log: ""
+    property bool   alarm: false
+
+    // Three check boxes on one flag (the end of the page).
+    property bool   flag: false
+    Component.onCompleted: { toldBox.checked = page.flag }
+    onFlagChanged: { toldBox.checked = page.flag }
+
+    // Clamp-and-react: a watcher may write; what it writes is recomputed in
+    // the same frame. Writing the same value again is no change, so this
+    // settles instead of looping.
+    property int level: 0
+    onLevelChanged: {
+        if page.level > 5 {
+            page.level = 5
+        }
+        page.changes += 1
+    }
+
+    // The debounce: every key restarts the timer; only a pause searches.
+    Timer {
+        id: debounce
+        interval: 400
+        onTriggered: {
+            page.searched = page.query
+            page.searches += 1
+        }
+    }
+
+    // Hear the pantry wherever its items change.
+    Connections {
+        target: Pantry
+        function onItemChanged(id) { page.log = "item {id} changed" }
+    }
+
+    header: PageBar { title: dTr("Watching and reacting") }
+
+    Column {
+        anchors.fill: parent
+        padding: 16
+        spacing: 12
+
+        TextField {
+            width: page.width - 32
+            placeholderText: dTr("Search (debounced)")
+            onTextEdited: {
+                page.query = text
+                debounce.restart()
+            }
+        }
+        Label { text: "Searched \"{page.searched}\" {page.searches} times" }
+
+        Row {
+            spacing: 8
+            Button { text: dTr("Level up"); onClicked: { page.level += 1 } }
+            Label { text: "Level {page.level} (max 5), {page.changes} changes"; anchors.verticalCenter: parent.verticalCenter }
+        }
+
+        Stepper {
+            id: stepper
+            onLimitReached: { page.log = "limit {which}" }
+        }
+        Label { text: page.log }
+
+        // Watching an element's property: the band's width, whoever moved it.
+        Rectangle {
+            id: band
+            width: page.width / 2 + stepper.value * 8
+            height: 24
+            radius: 4
+            color: Theme.accent
+            onWidthChanged: { page.log = "band {Math.round(band.width)} dp wide" }
+        }
+        // While the alarm is on, the band is red; off, it is the accent again.
+        Binding { on: band.color; value: "#d03030"; when: page.alarm }
+        Switch { text: dTr("Alarm"); checked: page.alarm; onToggled: { page.alarm = checked } }
+
+        Button { text: dTr("Add an item (heard above)"); onClicked: { Pantry.add("Watched", 1) } }
+
+        // A control that changes itself, three ways. Tap "Bound": it shows
+        // checked while the flag stays false -- the binding pushes the flag
+        // in again only when the flag changes. "Told" and "Linked" write the
+        // flag back, so all three agree after "Flip from outside".
+        Row {
+            spacing: 8
+            CheckBox { id: boundBox; text: dTr("Bound"); checked: page.flag }
+            CheckBox { id: toldBox; text: dTr("Told"); onToggled: { page.flag = checked } }
+            CheckBox { id: linkedBox; text: dTr("Linked"); checked <=> page.flag }
+        }
+        Button { text: "Flip from outside (flag {page.flag})"; onClicked: { page.flag = !page.flag } }
+    }
+
+}

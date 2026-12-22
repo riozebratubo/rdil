@@ -1,0 +1,13 @@
+# Kerning probe (R18, fluent's parity): rdil-render's pair kerning for every printable
+# ASCII pair of a face, beside fontTools' GPOS/kern answer (compare.py).
+#     cargo run --release --manifest-path tools/samples/kernprobe/Cargo.toml --target-dir target/kernprobe -- C:/Windows/Fonts/SegUIVar.ttf > k.txt
+[package]
+name = "kernprobe"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[dependencies]
+rdil-render = { path = "../../../crates/rdil-render" }

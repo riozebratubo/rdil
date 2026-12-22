@@ -1,0 +1,16 @@
+{
+  "name": "DocPage",
+  "id": "org.dil.docpage",
+  "bundle_id": "org.dil.docpage",
+  "description": "DocPage",
+  "category": "public.app-category.productivity",
+  "copyright": "© DocPage",
+  "min_size": [
+    320,
+    400
+  ],
+  "default_size": [
+    800,
+    600
+  ]
+}

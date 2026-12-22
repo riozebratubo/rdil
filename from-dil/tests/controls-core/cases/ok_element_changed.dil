@@ -1,0 +1,22 @@
+// expect: ok
+// on<Prop>Changed on a built-in element: a handler's polled properties and a
+// Flickable's scroll position, which is not a property of the component.
+Watching : Item {
+    id: root
+    property int moves: 0
+    property real zoom: 1
+    property bool held: false
+    Flickable {
+        id: fl
+        width: 100
+        height: 100
+        contentHeight: 400
+        onContentYChanged: { root.moves = root.moves + 1 }
+    }
+    PinchHandler {
+        id: pinch
+        target: null
+        onActiveScaleChanged: { root.zoom = pinch.activeScale }
+        onActiveChanged: { root.held = pinch.active }
+    }
+}

@@ -1,0 +1,9 @@
+// A component for imports.dil to import.
+
+Badge : Rectangle {
+    id: badge
+    property string label: ""
+    width: 40
+    height: 20
+    Text { text: badge.label }
+}

@@ -1,0 +1,31 @@
+[package]
+name = "rdil-test-lang-global-reflect"
+description = "DIL's tests/lang-global-reflect: a global's properties by name, structs and enums included (D83)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+build = "build.rs"
+
+[lib]
+path = "lib.rs"
+
+[dependencies]
+rdil-core = { path = "../../crates/rdil-core" }
+rdil-ui = { path = "../../crates/rdil-ui" }
+rdil-render = { path = "../../crates/rdil-render" }
+
+[build-dependencies]
+rdilc = { path = "../../rdilc" }
+
+[dev-dependencies]
+rdil-test = { path = "../../crates/rdil-test", features = ["screen"] }
+
+[[test]]
+name = "global_reflect_test"
+path = "global_reflect_test.rs"
+harness = false
+
+[lints]
+workspace = true

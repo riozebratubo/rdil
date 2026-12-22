@@ -1,0 +1,290 @@
+// samples/audio -- dil::audio from a screen, and the
+// device check for it.
+//
+//   Player     Audio { } over the four formats: play, pause, stop, seek,
+//              volume, loop; MediaPlayer { } beside it with the longer names
+//   Effects    SoundEffect { }: presses that overlap rather than restart
+//   Metronome  a click rendered on the audio thread (audio_app.h), and what
+//              the device granted: rate, burst, latency, underruns
+//   Record     AudioRecorder { } into recording.wav, a level meter, and the
+//              take played back
+//
+// Built with dil_app(... AUDIO mp3 ogg flac record) -- see CMakeLists.txt.
+
+AudioSample : Item {
+    id: app
+
+    property int    tab: 0
+    property string format: "ogg"
+    property string log: ""
+    property int    bpm: 120
+    property bool   ticking: false
+    property int    beat: 0
+    property string device: ""
+    property int    effectPlays: 0
+
+    function note(line: string) {
+        app.log = line + "\n" + app.log
+    }
+
+    function startMetronome() native {
+        crate::app::metronome_start(self.bpm());
+    }
+    function stopMetronome() native {
+        crate::app::metronome_stop();
+    }
+    function setBpm(b: int) native {
+        crate::app::metronome_bpm(b);
+    }
+    function readBeat() -> int reads() native {
+        return crate::app::metronome_beat();
+    }
+    function deviceLine() -> string reads() native {
+        return crate::app::device_line();
+    }
+
+    Component.onCompleted: { Theme.dark = Screen.darkMode }
+
+    Audio {
+        id: music
+        source: "sounds/tune." + app.format
+        volume: volume.value
+        loops: loop.checked ? Audio.Infinite : 1
+        onPlayingChanged: { app.note(playing ? "playing " + music.source : "stopped") }
+        onFinished: { app.note("finished") }
+        onErrorOccurred: { app.note("error: " + message) }
+        onStatusChanged: { app.note("status " + status) }
+        onFocusLost: { app.note("focus lost (transient " + transient + ", can duck " + canDuck + ")"); music.pause() }
+        onFocusGained: { app.note("focus back") }
+    }
+
+    MediaPlayer {
+        id: mp
+        source: "sounds/tune.wav"
+        onPlaybackStateChanged: { app.note("MediaPlayer state " + mp.playbackState) }
+        onMediaStatusChanged: { app.note("MediaPlayer status " + mp.mediaStatus) }
+        onErrorOccurred: { app.note("MediaPlayer error " + error + ": " + errorString) }
+    }
+
+    SoundEffect { id: click; source: "sounds/click.wav" }
+    SoundEffect { id: pop; source: "sounds/pop.wav"; volume: 0.8 }
+
+    AudioRecorder {
+        id: rec
+        outputLocation: "recording.wav"
+        onRecorderStateChanged: { app.note(rec.recording ? "recording" : "recorded " + rec.duration + " ms to " + rec.actualLocation) }
+        onErrorOccurred: { app.note("recorder: " + errorString) }
+    }
+
+    Audio {
+        id: take
+        onErrorOccurred: { app.note("take: " + message) }
+    }
+
+    Timer {
+        interval: 100
+        running: app.tab == 2
+        repeat: true
+        onTriggered: {
+            app.beat = app.readBeat()
+            app.device = app.deviceLine()
+        }
+    }
+
+    ApplicationWindow {
+        anchors.fill: parent
+
+        header: ToolBar {
+            Label {
+                stretch: 1
+                text: dTr("Audio")
+                fontSize: Theme.titleFontSize
+            }
+        }
+
+        VerticalLayout {
+            width: fill
+            height: fill
+
+            TabBar {
+                width: fill
+                currentIndex: app.tab
+                onCurrentIndexChanged: { app.tab = currentIndex }
+                TabButton { text: dTr("Player") }
+                TabButton { text: dTr("Effects") }
+                TabButton { text: dTr("Metronome") }
+                TabButton { text: dTr("Record") }
+            }
+
+            StackLayout {
+                width: fill
+                height: content
+                currentIndex: app.tab
+
+                // ---- player -----------------------------------------------------
+
+                VerticalLayout {
+                    width: fill
+                    height: content
+                    padding: 12
+                    spacing: 8
+
+                    Flow {
+                        width: fill
+                        spacing: 8
+                        Button { text: "Ogg"; checkable: true; checked: app.format == "ogg"; onClicked: { app.format = "ogg" } }
+                        Button { text: "MP3"; checkable: true; checked: app.format == "mp3"; onClicked: { app.format = "mp3" } }
+                        Button { text: "FLAC"; checkable: true; checked: app.format == "flac"; onClicked: { app.format = "flac" } }
+                        Button { text: "WAV"; checkable: true; checked: app.format == "wav"; onClicked: { app.format = "wav" } }
+                    }
+                    Flow {
+                        width: fill
+                        spacing: 8
+                        Button { text: music.playing ? dTr("Pause") : dTr("Play"); highlighted: true; onClicked: { music.toggle() } }
+                        Button { text: dTr("Stop"); onClicked: { music.stop() } }
+                        Button { text: dTr("-5 s"); onClicked: { music.seek(music.position - 5000) } }
+                        Button { text: dTr("+5 s"); onClicked: { music.seek(music.position + 5000) } }
+                        CheckBox { id: loop; text: dTr("Loop") }
+                    }
+                    Text {
+                        width: fill
+                        color: Theme.onSurface
+                        text: "{Math.floor(music.position / 100) / 10} s / {Math.floor(music.duration / 100) / 10} s"
+                    }
+                    Slider {
+                        width: fill
+                        from: 0
+                        to: music.duration > 0 ? music.duration : 1
+                        value: music.position
+                        onMoved: { music.seek(value) }
+                    }
+                    HorizontalLayout {
+                        width: fill
+                        height: content
+                        Label { text: dTr("Volume") }
+                        Slider { id: volume; stretch: 1; from: 0; to: 1; value: 0.8 }
+                    }
+                    Flow {
+                        width: fill
+                        spacing: 8
+                        Button { text: dTr("MediaPlayer: play"); onClicked: { mp.play() } }
+                        Button { text: dTr("MediaPlayer: stop"); onClicked: { mp.stop() } }
+                        Text { color: Theme.onSurface; text: "{mp.position} / {mp.duration} ms" }
+                    }
+                }
+
+                // ---- effects ----------------------------------------------------
+
+                Flow {
+                    width: fill
+                    padding: 12
+                    spacing: 8
+
+                    Button { text: dTr("Click"); highlighted: true; onClicked: { click.play(); app.effectPlays = app.effectPlays + 1 } }
+                    Button { text: dTr("Pop"); onClicked: { pop.play(); app.effectPlays = app.effectPlays + 1 } }
+                    Text {
+                        width: fill
+                        color: Theme.onSurface
+                        text: dTr("%1 plays; click %2, playing %3").arg(app.effectPlays).arg(click.loaded ? dTr("ready") : dTr("loading")).arg(click.playing)
+                    }
+                }
+
+                // ---- metronome --------------------------------------------------
+
+                VerticalLayout {
+                    width: fill
+                    height: content
+                    padding: 12
+                    spacing: 8
+
+                    HorizontalLayout {
+                        width: fill
+                        height: content
+                        spacing: 8
+                        Button {
+                            text: app.ticking ? dTr("Stop") : dTr("Start")
+                            highlighted: true
+                            onClicked: {
+                                if app.ticking { app.stopMetronome() } else { app.startMetronome() }
+                                app.ticking = !app.ticking
+                            }
+                        }
+                        Label { text: "{app.bpm} BPM" }
+                        Rectangle {
+                            width: 24
+                            height: 24
+                            radius: 12
+                            color: app.ticking && app.beat % 2 == 1 ? Theme.primary : Theme.surfaceVariant
+                        }
+                    }
+                    Slider {
+                        width: fill
+                        from: 40
+                        to: 240
+                        stepSize: 1
+                        value: app.bpm
+                        onMoved: { app.bpm = value; app.setBpm(app.bpm) }
+                    }
+                    Text {
+                        width: fill
+                        wrapMode: Text.Wrap
+                        pixelSize: Theme.smallFontSize
+                        color: Theme.onSurface
+                        text: app.device
+                    }
+                }
+
+                // ---- record -----------------------------------------------------
+
+                VerticalLayout {
+                    width: fill
+                    height: content
+                    padding: 12
+                    spacing: 8
+
+                    Flow {
+                        width: fill
+                        spacing: 8
+                        Button {
+                            text: rec.recording ? dTr("Stop") : dTr("Record")
+                            highlighted: true
+                            onClicked: { if rec.recording { rec.stop() } else { rec.record() } }
+                        }
+                        Button {
+                            text: dTr("Play the take")
+                            enabled: !rec.recording && rec.actualLocation != ""
+                            onClicked: { take.source = ""; take.source = rec.actualLocation; take.play() }
+                        }
+                    }
+                    Text { color: Theme.onSurface; text: "{rec.duration} ms" }
+                    ProgressBar { width: fill; from: 0; to: 1; value: rec.level }
+                }
+            }
+
+            HorizontalLayout {
+                width: fill
+                height: content
+                padding: 12
+                Label { stretch: 1; text: dTr("Log"); fontSize: Theme.smallFontSize }
+                Button { text: dTr("Clear"); flat: true; onClicked: { app.log = "" } }
+            }
+
+            ScrollView {
+                width: fill
+                stretch: 1
+
+                VerticalLayout {
+                    width: fill
+                    padding: 12
+                    Text {
+                        width: fill
+                        pixelSize: Theme.smallFontSize
+                        wrapMode: Text.WrapAnywhere
+                        color: Theme.onSurface
+                        text: app.log
+                    }
+                }
+            }
+        }
+    }
+}

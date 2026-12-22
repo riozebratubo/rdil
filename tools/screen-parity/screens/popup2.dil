@@ -1,0 +1,27 @@
+// An overlay element holding others, among items that are placed: none of it is laid out
+// where it is written, and a press where it would have been goes to what is there.
+Screen : Item {
+    id: root
+    property int hits: 0
+
+    Rectangle {
+        width: 80
+        height: 30
+        color: "#204060"
+        onClicked: { root.hits += 1 }
+    }
+    VerticalLayout {
+        overlay: true
+        width: 80
+        Rectangle {
+            height: 30
+            width: 80
+            color: "#d0a030"
+            onClicked: { root.hits += 100 }
+        }
+    }
+    Text {
+        y: 40
+        text: "hits {root.hits}"
+    }
+}

@@ -1,0 +1,31 @@
+[package]
+name = "rdil-test-qry-entities"
+description = "DIL's tests/qry-entities: rows straight into the app's own types"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+build = "build.rs"
+
+[lib]
+path = "lib.rs"
+
+[dependencies]
+rdil-sql = { path = "../../crates/rdil-sql" }
+rdil-ui = { path = "../../crates/rdil-ui" }
+rdil-core = { path = "../../crates/rdil-core" }
+
+[build-dependencies]
+rdilc = { path = "../../rdilc" }
+
+[dev-dependencies]
+rdil-test = { path = "../../crates/rdil-test" }
+
+[[test]]
+name = "qry_entities"
+path = "qry_entities.rs"
+harness = false
+
+[lints]
+workspace = true

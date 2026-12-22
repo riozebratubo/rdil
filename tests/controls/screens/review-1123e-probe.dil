@@ -1,0 +1,415 @@
+// Controls review 2026-11-23e (tests/regress/controls-1123e/findings.md): a
+// screen's own handler writes back into the control that called it (veto,
+// clamp, reformat, re-open), or takes the control away from inside its own
+// signal; driven by review_1123e_probe_dtest.cpp.
+
+Review1123eFight : Item {
+    id: root
+    width: 1000
+    height: 760
+
+    Rectangle { anchors.fill: parent; color: Theme.window }
+
+    property string log: ""
+
+    // Slider clamped from its own change handler.
+    Slider { id: sl; objectName: "sl"; x: 16; y: 16; width: 300; from: 0; to: 100; onValueChanged: { if sl.value > 50 { sl.value = 50 } } }
+    readonly property real slValue: sl.value
+    readonly property real slPos: sl.position
+    readonly property real slVis: sl.visualPosition
+
+    // CheckBox vetoed.
+    CheckBox { id: cb; objectName: "cb"; x: 16; y: 70; text: "Veto"; onCheckedChanged: { if cb.checked { cb.checked = false } } }
+    readonly property bool cbChecked: cb.checked
+    readonly property int cbState: cb.checkState
+
+    // Switch reverted from toggled.
+    Switch { id: sw; objectName: "sw"; x: 200; y: 70; text: "Revert"; onToggled: { sw.checked = !sw.checked } }
+    readonly property bool swChecked: sw.checked
+    readonly property real swPos: sw.position
+
+    // SpinBox clamped.
+    SpinBox { id: sp; objectName: "sp"; x: 16; y: 120; from: 0; to: 100; value: 48; editable: true; onValueChanged: { if sp.value > 50 { sp.value = 50 } } }
+    readonly property int spValue: sp.value
+    readonly property string spText: sp.displayText
+
+    // ComboBox reset from activated.
+    ComboBox { id: co; objectName: "co"; x: 16; y: 180; width: 160; model: ["A", "B", "C", "D"]; onActivated: { co.currentIndex = 0 } }
+    readonly property int coIndex: co.currentIndex
+    readonly property string coText: co.displayText
+
+    // ComboBox refusing one row from its index handler.
+    ComboBox { id: co2; objectName: "co2"; x: 200; y: 180; width: 160; model: ["A", "B", "C", "D"]; onCurrentIndexChanged: { if co2.currentIndex == 2 { co2.currentIndex = 1 } } }
+    readonly property int co2Index: co2.currentIndex
+    readonly property string co2Text: co2.displayText
+
+    // TabBar refusing its last tab.
+    TabBar {
+        id: tb; objectName: "tb"; x: 16; y: 240; width: 360
+        onCurrentIndexChanged: { if tb.currentIndex == 2 { tb.currentIndex = 0 } }
+        TabButton { id: t0; objectName: "t0"; text: "Zero" }
+        TabButton { id: t1; objectName: "t1"; text: "One" }
+        TabButton { id: t2; objectName: "t2"; text: "Two" }
+    }
+    readonly property int tbIndex: tb.currentIndex
+    readonly property bool t0Checked: t0.checked
+    readonly property bool t2Checked: t2.checked
+
+    // TextField reformatting itself.
+    TextField { id: tf; objectName: "tf"; x: 16; y: 300; width: 200; onTextChanged: { if tf.text != tf.text.toUpperCase() { tf.text = tf.text.toUpperCase() } } }
+    readonly property string tfText: tf.text
+    readonly property int tfCursor: tf.cursorPosition
+
+    // TextField cut short from textEdited.
+    TextField { id: tf2; objectName: "tf2"; x: 240; y: 300; width: 200; onTextEdited: { if tf2.text.length > 4 { tf2.text = tf2.text.substring(0, 4) } } }
+    readonly property string tf2Text: tf2.text
+    readonly property int tf2Cursor: tf2.cursorPosition
+
+    // Dial snapped back from moved.
+    Dial { id: dl; objectName: "dl"; x: 500; y: 16; width: 120; height: 120; from: 0; to: 100; onMoved: { dl.value = 0 } }
+    readonly property real dlValue: dl.value
+    readonly property real dlPos: dl.position
+
+    // Tumbler capped.
+    Tumbler { id: tu; objectName: "tu"; x: 660; y: 16; model: 10; onCurrentIndexChanged: { if tu.currentIndex > 3 { tu.currentIndex = 3 } } }
+    readonly property int tuIndex: tu.currentIndex
+
+    // Button disabled from its own press.
+    property int bdClicks: 0
+    Button { id: bd; objectName: "bd"; x: 500; y: 200; text: "Disable"; onPressedChanged: { if bd.pressed { bd.enabled = false } }; onClicked: { root.bdClicks += 1 } }
+    readonly property bool bdPressed: bd.pressed
+    readonly property bool bdDown: bd.down
+    function enableBd() { bd.enabled = true }
+
+    // the pressed() signal on a Button: pointer, Space, autoRepeat.
+    property int bpCount: 0
+    property int bpClicks: 0
+    Button { id: bp; objectName: "bp"; x: 650; y: 200; text: "Press"; onPressed: { root.bpCount += 1 }; onClicked: { root.bpClicks += 1 } }
+    property int brCount: 0
+    Button { id: br; objectName: "br"; x: 780; y: 200; text: "Repeat"; autoRepeat: true; onPressed: { root.brCount += 1 } }
+
+    // RangeSlider: first kept 10 below second.
+    RangeSlider { id: rs; objectName: "rs"; x: 500; y: 260; width: 300; from: 0; to: 100; first.value: 10; second.value: 60; onMoved: { if rs.first_value > rs.second_value - 10 { rs.first_value = rs.second_value - 10 } } }
+    readonly property real rsFirst: rs.first_value
+    readonly property real rsFirstPos: rs.first_position
+
+    property int taps: 0
+    Button { id: after; objectName: "after"; x: 900; y: 700; text: "After"; onClicked: { root.taps = root.taps + 1 } }
+}
+
+Review1123eFightPop : Item {
+    id: root
+    width: 1000
+    height: 760
+
+    Rectangle { anchors.fill: parent; color: Theme.window }
+
+    property int taps: 0
+    Button { id: after; objectName: "after"; x: 900; y: 700; text: "After"; onClicked: { root.taps = root.taps + 1 } }
+
+    // Dialog re-opened from its accepted.
+    property int acc: 0
+    Dialog { id: dlg; title: "Again"; standardButtons: Dialog.Ok | Dialog.Cancel; onAccepted: { root.acc += 1; if root.acc < 2 { dlg.open() } }; Label { text: "Body" } }
+    readonly property bool dlgOpen: dlg.opened
+    readonly property bool dlgVisible: dlg.visible
+    function openDlg() { dlg.open() }
+
+    // Popup re-opened once from closed.
+    property int pc: 0
+    Popup { id: pop; x: 100; y: 100; width: 200; height: 120; onClosed: { root.pc += 1; if root.pc == 1 { pop.open() } }; Label { text: "Popup" } }
+    readonly property bool popOpen: pop.opened
+    readonly property bool popVisible: pop.visible
+    function openPop() { pop.open() }
+
+    // Popup closing itself from opened.
+    property int po2: 0
+    Popup { id: pop2; modal: true; x: 400; y: 100; width: 200; height: 120; onOpened: { root.po2 += 1; pop2.close() }; Label { text: "Popup2" } }
+    readonly property bool pop2Open: pop2.opened
+    readonly property bool pop2Visible: pop2.visible
+    function openPop2() { pop2.open() }
+
+    // Dialog closed from its own opened with a modal scrim.
+    Dialog { id: dlg2; modal: true; title: "Shy"; standardButtons: Dialog.Ok; onOpened: { dlg2.reject() } }
+    readonly property bool dlg2Open: dlg2.opened
+    readonly property bool dlg2Visible: dlg2.visible
+    function openDlg2() { dlg2.open() }
+
+    // ComboBox swapping its model from activated.
+    property list<string> rows: ["A", "B", "C", "D"]
+    ComboBox { id: co; objectName: "co"; x: 16; y: 16; width: 160; model: root.rows; onActivated: (i) => { root.rows = ["X", "Y"] } }
+    readonly property int coIndex: co.currentIndex
+    readonly property string coText: co.displayText
+    readonly property int coCount: co.count
+}
+
+Review1123eFightGone : Item {
+    id: root
+    width: 1000
+    height: 760
+
+    Rectangle { anchors.fill: parent; color: Theme.window }
+
+    property int taps: 0
+    Button { id: after; objectName: "after"; x: 900; y: 700; text: "After"; onClicked: { root.taps = root.taps + 1 } }
+
+    property bool showB: true
+    property bool showP: true
+    property bool showCo: true
+    property bool showDlg: true
+    property bool showMenu: true
+    property bool showSw: true
+    property int  n: 5
+    property int  removed: -1
+
+    if root.showB {
+        Button { objectName: "selfClick"; x: 16; y: 16; text: "Gone on click"; onClicked: { root.showB = false } }
+    }
+    if root.showP {
+        Button { id: sp; objectName: "selfPress"; x: 200; y: 16; text: "Gone on press"; onPressedChanged: { if sp.pressed { root.showP = false } } }
+    }
+    if root.showCo {
+        ComboBox { id: co; objectName: "goneCo"; x: 400; y: 16; width: 160; model: ["A", "B", "C"]; onActivated: { root.showCo = false } }
+    }
+    if root.showDlg {
+        Dialog { id: dlg; title: "Bye"; standardButtons: Dialog.Ok; readonly property int t: root.tDlg; onTChanged: { dlg.open() }; onAccepted: { root.showDlg = false } }
+    }
+    property int tDlg: 0
+    function openDlg() { root.tDlg = root.tDlg + 1 }
+
+    if root.showMenu {
+        Item {
+            x: 600; y: 16; width: 100; height: 40
+            Menu {
+                id: menu
+                readonly property int t: root.tMenu
+                onTChanged: { menu.open() }
+                MenuItem { text: "Bye"; onTriggered: { root.showMenu = false } }
+                MenuItem { text: "Stay" }
+            }
+        }
+    }
+    property int tMenu: 0
+    function openMenu() { root.tMenu = root.tMenu + 1 }
+
+    // Swipe to delete: the row's own Delete takes the row away.
+    Column {
+        x: 16; y: 200; width: 400
+        for i in 0..root.n {
+            SwipeDelegate {
+                objectName: "row" + i
+                width: 400
+                text: "Row " + i
+                swipe.right: Button { objectName: "del" + i; text: "Delete"; onClicked: { root.removed = i; root.n = root.n - 1 } }
+            }
+        }
+    }
+}
+
+Review1123eFight2 : Item {
+    id: root
+    width: 1000
+    height: 760
+
+    Rectangle { anchors.fill: parent; color: Theme.window }
+
+    property int taps: 0
+    Button { id: after; objectName: "after"; x: 900; y: 700; text: "After"; onClicked: { root.taps = root.taps + 1 } }
+
+    // Two sliders kept together by handlers, with different steps.
+    Slider { id: a; objectName: "a"; x: 60; y: 16; width: 300; from: 0; to: 100; stepSize: 1; onValueChanged: { b.value = a.value } }
+    Slider { id: b; objectName: "b"; x: 60; y: 60; width: 300; from: 0; to: 100; stepSize: 5; snapMode: Slider.SnapAlways; onValueChanged: { a.value = b.value } }
+    readonly property real aValue: a.value
+    readonly property real bValue: b.value
+    readonly property real aPos: a.position
+    readonly property real bPos: b.position
+
+    // Editable combo adding what was typed (the documented idiom).
+    property list<string> rows: ["Apple", "Pear"]
+    ComboBox { id: ec; objectName: "ec"; x: 60; y: 120; width: 200; editable: true; model: root.rows
+               onAccepted: { if ec.find(ec.editText) == -1 { root.rows.append(ec.editText) } } }
+    readonly property int ecIndex: ec.currentIndex
+    readonly property int ecCount: ec.count
+    readonly property string ecEdit: ec.editText
+    readonly property string ecText: ec.currentText
+
+    // Chat input: Return sends and clears.
+    property list<string> sent: []
+    TextField { id: chat; objectName: "chat"; x: 60; y: 200; width: 300; onAccepted: { root.sent.append(chat.text); chat.text = "" } }
+    readonly property string chatText: chat.text
+    readonly property int chatCursor: chat.cursorPosition
+    readonly property bool chatFocus: chat.activeFocus
+    readonly property int sentCount: root.sent.length
+
+    // Auto-format: digits grouped as 123-4567.
+    TextField { id: ph; objectName: "ph"; x: 340; y: 200; width: 200
+                onTextEdited: {
+                    let d: string = ph.text.replace("-", "")
+                    let f: string = d.length > 3 ? d.substring(0, 3) + "-" + d.substring(3) : d
+                    if f != ph.text { ph.text = f }
+                } }
+    readonly property string phText: ph.text
+    readonly property int phCursor: ph.cursorPosition
+
+    // SwipeView refusing its last page.
+    SwipeView {
+        id: sv; objectName: "sv"; x: 60; y: 260; width: 300; height: 120
+        onCurrentIndexChanged: { if sv.currentIndex == 2 { sv.currentIndex = 1 } }
+        Rectangle { color: "#ff0000" }
+        Rectangle { color: "#00ff00" }
+        Rectangle { color: "#0000ff" }
+    }
+    readonly property int svIndex: sv.currentIndex
+    readonly property real svPos: sv.position
+    function svTo(i: int) { sv.currentIndex = i }
+
+    // SpinBox moving its own range from valueModified.
+    SpinBox { id: grow; objectName: "grow"; x: 340; y: 260; from: 0; to: 3; value: 0; onValueModified: { grow.to = grow.value + 3 } }
+    readonly property int growValue: grow.value
+    readonly property int growTo: grow.to
+
+    // SpinBox fought on every repeat.
+    SpinBox { id: hold; objectName: "hold"; x: 340; y: 330; from: 0; to: 100; value: 10; onValueModified: { hold.value = 10 } }
+    readonly property int holdValue: hold.value
+    readonly property string holdText: hold.displayText
+
+    // ComboBox whose index change swaps its model.
+    property list<string> rows2: ["A", "B", "C"]
+    ComboBox { id: cm; objectName: "cm"; x: 600; y: 16; width: 160; model: root.rows2
+               onCurrentIndexChanged: { if cm.currentIndex == 2 { root.rows2 = ["P", "Q"] } } }
+    readonly property bool cmOpen: cm.opened
+    readonly property int cmIndex: cm.currentIndex
+    readonly property string cmText: cm.displayText
+
+    // Checkable MenuItem un-checking itself.
+    Item {
+        x: 600; y: 80; width: 100; height: 40
+        Menu {
+            id: menu
+            readonly property int t: root.tMenu
+            onTChanged: { menu.open() }
+            MenuItem { id: mi; text: "Sticky"; checkable: true; onToggled: { mi.checked = false } }
+            MenuItem { text: "Other" }
+        }
+    }
+    property int tMenu: 0
+    function openMenu() { root.tMenu = root.tMenu + 1 }
+    readonly property bool miChecked: mi.checked
+    readonly property bool menuVisible: menu.visible
+
+    // Drawer that will not stay shut once.
+    property int dc: 0
+    Drawer { id: dr; width: 240; height: root.height; onClosed: { root.dc += 1; if root.dc == 1 { dr.open() } }; Label { text: "Drawer" } }
+    readonly property bool drOpen: dr.opened
+    readonly property real drPos: dr.position
+    function openDrawer() { dr.open() }
+
+    // List rows removing themselves.
+    property list<string> lrows: ["L0", "L1", "L2", "L3", "L4"]
+    ListView {
+        id: lv; objectName: "lv"; x: 600; y: 200; width: 200; height: 300
+        model: root.lrows
+        delegate: ItemDelegate { width: 200; text: modelData; highlighted: ListView.isCurrentItem
+                                 onClicked: { lv.currentIndex = index; root.lrows.removeAt(index) } }
+    }
+    readonly property int lvIndex: lv.currentIndex
+    readonly property int lvCount: lv.count
+}
+
+Review1123eFight3 : Item {
+    id: root
+    width: 1000
+    height: 760
+
+    Rectangle { anchors.fill: parent; color: Theme.window }
+
+    property int taps: 0
+    Button { id: after; objectName: "after"; x: 900; y: 700; text: "After"; onClicked: { root.taps = root.taps + 1 } }
+
+    // Inline rename: the field goes in its own editingFinished.
+    property bool editing: false
+    property string name: "Old"
+    property int commits: 0
+    Button { id: startEdit; objectName: "startEdit"; x: 60; y: 16; text: "Rename"; onClicked: { root.editing = true } }
+    if root.editing {
+        TextField { id: ed; objectName: "ed"; x: 60; y: 70; width: 200; text: root.name
+                    focus: true
+                    onEditingFinished: { root.commits += 1; root.name = ed.text; root.editing = false } }
+    }
+
+    // A menu item opening a dialog.
+    Item {
+        x: 400; y: 16; width: 100; height: 40
+        Menu {
+            id: menu
+            readonly property int t: root.tMenu
+            onTChanged: { menu.open() }
+            MenuItem { text: "Ask"; onTriggered: { ask.open() } }
+            MenuItem { text: "Other"; onPressed: { root.mip += 1 } }
+        }
+    }
+    property int tMenu: 0
+    function openMenu() { root.tMenu = root.tMenu + 1 }
+    property int mip: 0
+    property int sdp: 0
+    SwipeDelegate { id: sd; objectName: "sd"; x: 60; y: 500; width: 300; text: "SD"; swipe.right: Rectangle { color: "#b3261e" }; onPressed: { root.sdp += 1 } }
+    property int asked: 0
+    Dialog { id: ask; title: "Sure?"; standardButtons: Dialog.Ok | Dialog.Cancel; onAccepted: { root.asked += 1 } }
+    readonly property bool askOpen: ask.opened
+    readonly property bool menuVisible: menu.visible
+
+    // Chained dialogs: accepting the first opens the second.
+    property int second: 0
+    Dialog { id: d1; title: "First"; standardButtons: Dialog.Ok; onAccepted: { d2.open() } }
+    Dialog { id: d2; title: "Second"; standardButtons: Dialog.Ok | Dialog.Cancel; onAccepted: { root.second += 1 }; onRejected: { root.second -= 1 } }
+    readonly property bool d1Open: d1.opened
+    readonly property bool d2Open: d2.opened
+    function openD1() { d1.open() }
+
+    // A tab that removes itself.
+    property bool showTab2: true
+    TabBar {
+        id: tb; objectName: "tb"; x: 60; y: 400; width: 360
+        TabButton { text: "Zero" }
+        TabButton { text: "One" }
+        if root.showTab2 {
+            TabButton { text: "Gone"; onClicked: { root.showTab2 = false } }
+        }
+    }
+    readonly property int tbIndex: tb.currentIndex
+    readonly property int tbCount: tb.count
+
+    // ComboBox emptying its model on activated.
+    property list<string> rows: ["A", "B", "C"]
+    ComboBox { id: co; objectName: "co"; x: 600; y: 400; width: 160; model: root.rows; onActivated: { root.rows = [] } }
+    readonly property int coIndex: co.currentIndex
+    readonly property string coText: co.displayText
+    readonly property bool coOpen: co.opened
+
+    // List rows replacing the whole model.
+    property list<string> lrows: ["L0", "L1", "L2"]
+    ListView {
+        id: lv; objectName: "lv"; x: 600; y: 100; width: 200; height: 250
+        model: root.lrows
+        delegate: ItemDelegate { width: 200; text: modelData; onClicked: { lv.currentIndex = index; root.lrows = ["N0", "N1"] } }
+    }
+    readonly property int lvIndex: lv.currentIndex
+    readonly property int lvCount: lv.count
+}
+
+// dilc: a holder that gives an instance's property a value and then writes it
+// from a handler (whole, and through a list's append).
+Review1123eHeld : Item {
+    property int lim: 0
+    property list<int> items: []
+}
+
+Review1123eHolder : Item {
+    id: root
+    width: 200
+    height: 100
+    Review1123eHeld { id: bx; lim: 3; items: [1] }
+    readonly property int seenLim: bx.lim
+    readonly property int seenCount: bx.items.length
+    function grow() { bx.lim = 9 }
+    function add() { bx.items.append(2) }
+}

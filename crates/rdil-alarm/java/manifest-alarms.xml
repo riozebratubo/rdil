@@ -1,0 +1,43 @@
+<!--
+  What dil_app(... ALARMS) merges into the app's manifest (build.ps1, step 3):
+  what is under <manifest> here goes under the app's <manifest>, what is under
+  <application> under its <application>. NOTIFICATIONS' own fragment (the tap
+  queue, POST_NOTIFICATIONS, SCHEDULE_EXACT_ALARM) is merged beside it.
+
+  USE_EXACT_ALARM is the alarm clock's: granted without a prompt to an app
+  whose point is alarms (Play reviews the claim); SCHEDULE_EXACT_ALARM (from
+  NOTIFICATIONS) is the switch the person can turn for any other app.
+  USE_FULL_SCREEN_INTENT opens the app over the lock screen; Android 14 may
+  withdraw it (dil::alarm::can_use_full_screen()). The service types are
+  Android 14's: systemExempted for an alarm clock's ring, mediaPlayback beside
+  it for where that is refused.
+
+  The app's own manifest names dil.DilActivity as its activity, with
+  launchMode singleTask (see DilActivity.java).
+-->
+<dil-manifest-additions xmlns:android="http://schemas.android.com/apk/res/android">
+    <manifest>
+        <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+        <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+        <uses-permission android:name="android.permission.WAKE_LOCK" />
+        <uses-permission android:name="android.permission.VIBRATE" />
+        <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+        <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED" />
+        <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+        <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    </manifest>
+    <application>
+        <service
+            android:name="dil.DilAlarmService"
+            android:exported="false"
+            android:foregroundServiceType="systemExempted|mediaPlayback" />
+        <receiver android:name="dil.DilAlarmReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
+    </application>
+</dil-manifest-additions>

@@ -1,0 +1,72 @@
+// TextFieldBox -- what a TextField or a TextArea sits in, in the Material
+// style: a filled box with a line under it, thicker and in the accent while it
+// has focus.
+
+import "state_layer.dil"
+
+TextFieldBox : Item {
+    id: art
+
+    property bool focused: false
+    property bool hovered: false
+    // Held down (a ComboBox's box; a text box leaves it false: a press there
+    // is the field's), and where the press landed, for a ripple.
+    property bool pressed: false
+    property real pressX: 0
+    property real pressY: 0
+    // A ComboBox's box: lit under the pointer as well, where the style draws it
+    // (material2's hover veil); a text box leaves it false.
+    property bool hoverTint: false
+    property bool active: true
+    property bool filled: false
+    // `Material.containerStyle: Material.Filled`; this style's box is
+    // filled already, so there is nothing to change.
+    property bool filledContainer: false
+    // The colour of the outline while the field has focus.
+    property color accent: Theme.accent
+    // Where a floating label breaks the outline; this style has none.
+    property real gapStart: 0
+    property real gapWidth: 0
+
+    readonly property color line: !art.active ? Theme.disabledIndicatorColor
+                                : art.focused ? art.accent
+                                              : Theme.outline
+
+    // Rounded at the top, square at the foot, where the line runs the box's
+    // whole width: material2's filled container (and M3's filled field) rounds only
+    // the top corners -- rounded all four, the line's ends stuck out past
+    // the bottom curves.
+    Rectangle {
+        anchors.fill: parent
+        topLeftRadius: Theme.smallRadius
+        topRightRadius: Theme.smallRadius
+        color: art.active ? Theme.surfaceContainerHighest : Theme.disabledContainer
+    }
+
+    // The veil as the box: a StateLayer rounds all four corners, so it is a
+    // radius taller and clipped at the foot -- square there, as the box is,
+    // with no untinted wedges in the bottom corners (review 2026-11-21d #6).
+    Item {
+        anchors.fill: parent
+        clip: true
+        StateLayer {
+            width: parent.width
+            height: parent.height + Theme.smallRadius
+            cornerRadius: Theme.smallRadius
+            ink: Theme.onSurface
+            hovered: art.hovered
+            pressed: art.pressed
+            pressX: art.pressX
+            pressY: art.pressY
+            active: art.active
+        }
+    }
+
+    // The line under it: two dp while it has focus, one otherwise.
+    Rectangle {
+        y: parent.height - (art.focused ? 2 : 1)
+        width: parent.width
+        height: art.focused ? 2 : 1
+        color: art.line
+    }
+}

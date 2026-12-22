@@ -1,0 +1,32 @@
+[package]
+name = "rdil-test-net-req"
+description = "DIL's tests/net-req: the .req runtime and rdilc's .req back end (req_unit), the Request element"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+build = "build.rs"
+
+[lib]
+path = "lib.rs"
+
+[dependencies]
+rdil-net = { path = "../../crates/rdil-net", features = ["fake"] }
+rdil-ui = { path = "../../crates/rdil-ui" }
+rdil-core = { path = "../../crates/rdil-core" }
+rdil-json = { path = "../../crates/rdil-json" }
+
+[build-dependencies]
+rdilc = { path = "../../rdilc" }
+
+[dev-dependencies]
+rdil-test = { path = "../../crates/rdil-test" }
+
+[[test]]
+name = "req_unit"
+path = "req_unit.rs"
+harness = false
+
+[lints]
+workspace = true

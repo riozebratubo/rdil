@@ -1,0 +1,26 @@
+// expect: vertex stage samples nothing
+// dilc review pass 2 (2026-10-18): texture() in a ShaderEffect's VERTEX
+// stage. The vertex predeclarations have no `source`; the old message was the
+// fragment-centric "may only sample `source`...", which only misled.
+Case : Item {
+    Rectangle {
+        width: 40; height: 40
+        ShaderEffect {
+            vertex {
+                uniform highp mat4 dil_Matrix;
+                attribute highp vec4 dil_Vertex;
+                attribute highp vec2 dil_MultiTexCoord0;
+                varying highp vec2 dil_TexCoord0;
+                void main()
+                {
+                    dil_TexCoord0 = dil_MultiTexCoord0;
+                    highp vec4 d = texture(source, dil_MultiTexCoord0);
+                    gl_Position = dil_Matrix * (dil_Vertex + d * 0.0);
+                }
+            }
+            fragment {
+                void main() { fColor = vec4(dil_TexCoord0, 0.0, 1.0); }
+            }
+        }
+    }
+}

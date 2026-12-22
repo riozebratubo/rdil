@@ -1,0 +1,41 @@
+// Properties, signals and functions named as what the generated type has of its own.
+Names3 : Rectangle {
+    id: me
+    property int owner: 1
+    property int wake: 2
+    property int st: 4
+    property int polled: 5
+    property int grew: 6
+    property int given: 8
+    property int hooks: 11
+    property int settled: 13
+    width: 60
+    height: 14
+    color: "#406080"
+    function update() { owner += 1 }
+    onClicked: update()
+    Repeater { model: 2; delegate: Item { property int wake: 3; property int owner: 1; width: 4 + wake + owner; height: 3; onWidthChanged: {} } }
+}
+
+Screen : VerticalLayout {
+    id: top
+    property int hits: 0
+    spacing: 2
+    Names3 { id: a; st: top.hits }
+    Text { text: "{a.owner} {a.wake} {a.st} {a.polled} {a.grew} {a.given} {a.hooks} {a.settled}" }
+    Rectangle { width: 60; height: 14; color: "#7a5af0"; onClicked: { top.hits += 1; a.owner = 5; a.wake += 2 } }
+    ListView {
+        width: 200
+        height: 90
+        model: 6
+        delegate: Rectangle {
+            property int index: 7
+            property int owner: 2
+            width: 100 + index
+            height: 20
+            color: "#303050"
+            onClicked: { index += 10 }
+            Text { text: "{index} {owner}" }
+        }
+    }
+}

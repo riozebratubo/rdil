@@ -1,0 +1,518 @@
+// ColorPickerPalette -- a colour picked from a set of swatches: the colours the
+// app gives it, or one of the presets. By default a small button -- the colour
+// picked and a chevron -- whose menu holds the swatches; `inlineMode: true` shows
+// the swatches in place instead.
+//
+//     ColorPickerPalette {
+//         id: tag
+//         preset: "pastelgood"
+//         selectedColor: note.tint
+//         onEdited: { note.tint = tag.selectedColor }
+//     }
+//     ColorPickerPalette { inlineMode: true; columns: 5; colors: ["#000000", "#c62828", "#2e7d32"]; shape: "square" }
+//     ColorPickerPalette { preset: "pastelgood"; leadingColors: ["transparent", "#ffffff"] }
+//
+// `colors`, when it has any, is what is shown; otherwise `preset` is:
+// "simple" (12 plain colours: white, grey, black and the primaries), "good" (20
+// balanced colours, the default), "lightgood" (good, lightened, for tints) or
+// "pastelgood" (good, soft). An unknown preset shows "good". `leadingColors` are
+// shown before those and `trailingColors` after them (before the "+"): the app's
+// own colours added to a preset (or to `colors`).
+//
+// Transparent ("#00000000") is a colour like any other: a swatch of it shows the
+// squares, is called "Transparent" and can be picked. Nothing is ticked while
+// `hasSelection` is false (an app's "none" or "automatic"), whatever
+// `selectedColor` is; a pick makes it true. The menu's button then shows
+// `placeholderText` ("Auto", say) where the colour goes, or an empty swatch.
+//
+// `selectedColor` is the swatch that is ticked, and none is while it is not one
+// of them (or while `hasSelection` is false). A pick writes `selectedColor` and
+// says `edited` (writing it from outside does not; a binding on it is kept).
+// Inline, a tap or the arrow keys while it has the focus pick, as a radio
+// group's do. In the menu a tap picks and closes it; the arrows only move the
+// keyboard's ring there, and Space or Return picks; Escape closes it as it was.
+// The button opens it on a tap, Space, Return or Down.
+//
+// `columns` is how many swatches a row has. 0, the default, is: inline, as many
+// as its width takes (unsized, it is one row); in the menu, about square (at
+// least 5 a row). `shape` is "circle" or "square", `swatchSize` (32) and
+// `spacing` (8) how big they are and how far apart. Inline, the palette keeps
+// 4 dp round the swatches for the ring the picked one and the keyboard's one
+// have, so it is 8 dp wider and taller than the swatches.
+//
+// `allowCustom` adds a last swatch, a "+", that opens a ColorDialog; the colour
+// accepted there is picked and stays in that swatch (`customColor`) as one more
+// to choose, and a tap on it opens the dialog again, on that colour. It holds one
+// while `hasCustomColor` is true: by default while `customColor` is not
+// transparent; an app giving a transparent one sets it true itself.
+
+native {
+#include "dil/runtime/dil_popup.h"
+}
+
+ColorPickerPalette : Item {
+    id: control
+
+    property bool inlineMode: false
+    property list<color> colors
+    property list<color> leadingColors
+    property list<color> trailingColors
+    property string preset: "good"
+    property color selectedColor: "#00000000"
+    property bool hasSelection: true
+    property string placeholderText: ""
+    property int columns: 0
+    property string shape: "circle"
+    property real swatchSize: 32
+    property real spacing: 8
+    property bool allowCustom: false
+    property color customColor: "#00000000"
+    property bool hasCustomColor: control.customColor.a > 0
+    property bool hoverEnabled: true
+
+    // The menu is up.
+    property bool opened: false
+
+    callback edited()
+
+    // What is shown, and what each is called to a screen reader.
+    readonly property list<color> base: control.colors.length > 0 ? control.colors : control.presetColors(control.preset)
+    readonly property list<color> shown: control.leadingColors.concat(control.base).concat(control.trailingColors)
+    readonly property list<string> baseNames: control.colors.length > 0 ? control.colourNames(control.colors) : control.presetNames(control.preset)
+    readonly property list<string> names: control.colourNames(control.leadingColors).concat(control.baseNames).concat(control.colourNames(control.trailingColors))
+    readonly property int count: control.shown.length
+    readonly property bool hasCustom: control.allowCustom && control.hasCustomColor
+    // The swatches, the "+" among them.
+    readonly property int cells: control.count + (control.allowCustom ? 1 : 0)
+    // The ticked one: an index into `shown`, `count` for the custom swatch, or -1.
+    readonly property int currentIndex: control.indexOfSelected()
+
+    readonly property real step: control.swatchSize + control.spacing
+    readonly property int perRow: control.columns > 0 ? control.columns
+                                  : control.inlineMode ? Math.max(1, Math.floor((control.width - 2 * control.dil_ring + control.spacing) / control.step))
+                                  : Math.max(1, Math.min(control.cells, Math.max(5, Math.ceil(Math.sqrt(control.cells)))))
+    readonly property int rows: control.cells > 0 ? Math.ceil(control.cells / control.perRow) : 0
+    readonly property bool mirrored: control.LayoutMirroring.enabled
+
+    // The menu's button: the colour (or the placeholder), a chevron.
+    readonly property real dil_chipSize: 20
+    readonly property bool dil_showPlaceholder: !control.hasSelection && control.placeholderText != ""
+    readonly property color dil_textColor: control.enabled ? Theme.onSurface : Theme.disabledText
+    readonly property real dil_padX: 10
+    // The menu's card: room round the swatches for the rings (4 dp out).
+    readonly property real dil_menuPad: 12
+    // Inline, the room kept round the swatches for their rings (4 dp out),
+    // so a clipping parent does not cut them (review 2026-11-21).
+    readonly property real dil_ring: 4
+
+    // The swatch the keyboard is on, and, in the menu, whether the keyboard
+    // has been used there (a menu a tap opened shows no ring until it is).
+    property int dil_key: -1
+    property bool dil_keyUsed: false
+
+    width: content
+    height: content
+    implicitWidth: control.inlineMode
+        ? Math.max(0, (control.columns > 0 ? Math.min(control.cells, control.columns) : control.cells) * control.step - control.spacing) + 2 * control.dil_ring
+        : control.dil_padX * 2 + (control.dil_showPlaceholder ? placeholder.implicitWidth : control.dil_chipSize) + 8 + 14
+    implicitHeight: control.inlineMode ? Math.max(0, control.rows * control.step - control.spacing) + 2 * control.dil_ring
+                                   : Math.max(32, control.dil_chipSize + 12)
+    activeFocusOnTab: true
+    clip: false
+
+    // DIL has no List role (Accessible.List failed every ACCESSIBILITY build,
+    // review 2026-11-21b): the inline grid is a plain group, its swatches its nodes.
+    Accessible.role: control.inlineMode ? Accessible.None : Accessible.ComboBox
+    Accessible.name: dTr("Colors")
+    Accessible.description: control.dil_showPlaceholder ? control.placeholderText
+                            : control.currentIndex >= 0 && control.currentIndex < control.count ? control.names[control.currentIndex]
+                            : control.hasSelection ? control.colourName(control.selectedColor) : ""
+
+    onActiveFocusChanged: {
+        if control.activeFocus && control.inlineMode { control.dil_key = control.currentIndex >= 0 ? control.currentIndex : 0 }
+    }
+
+    Keys.onLeftPressed:  { accepted = control.arrowKey(control.mirrored ? 1 : -1, false) }
+    Keys.onRightPressed: { accepted = control.arrowKey(control.mirrored ? -1 : 1, false) }
+    Keys.onUpPressed:    { accepted = control.arrowKey(-control.perRow, false) }
+    Keys.onDownPressed:  { accepted = control.arrowKey(control.perRow, true) }
+    Keys.onSpacePressed:  { control.enterKey(); accepted = true }
+    Keys.onReturnPressed: { control.enterKey(); accepted = true }
+    Keys.onEnterPressed:  { control.enterKey(); accepted = true }
+    Keys.onEscapePressed: {
+        if control.opened {
+            control.close()
+            accepted = true
+        } else {
+            accepted = false
+        }
+    }
+
+    // The colour was accepted in the custom swatch's dialog: while it is
+    // still the one picked, that swatch is ticked even when a shown one has
+    // the same colour (review 2026-11-21: the tick went to the shown one and
+    // the keyboard's ring stayed on the "+").
+    property bool dil_fromCustom: false
+
+    function indexOfSelected() -> int {
+        if !control.hasSelection { return -1 }
+        if control.dil_fromCustom && control.hasCustom && Dil.colorEqual(control.customColor, control.selectedColor) {
+            return control.count
+        }
+        let i: int = control.shown.indexOf(control.selectedColor)
+        if i >= 0 { return i }
+        if control.hasCustom && Dil.colorEqual(control.customColor, control.selectedColor) { return control.count }
+        return -1
+    }
+
+    // A swatch tapped, or Space on it: its colour picked; the custom one opens
+    // the dialog. The menu closes either way.
+    function choose(i: int) {
+        if i < 0 || i >= control.cells { return }
+        control.dil_key = i
+        if !control.inlineMode { control.close() }
+        if i == control.count {
+            control.openCustom()
+            return
+        }
+        control.dil_pick(control.shown[i])
+    }
+
+    // Space or Return: inline, the keyed swatch picked; the menu's button
+    // opens it, and in it the keyed swatch is picked.
+    function enterKey() {
+        if control.inlineMode || control.opened {
+            control.choose(control.dil_key)
+        } else {
+            control.open()
+            control.dil_keyUsed = true
+        }
+    }
+
+    // An arrow key. Inline: the swatch that way picked, as a radio group's
+    // arrows pick; at the end the key goes on to what is around. Onto the
+    // custom swatch it only moves, unless that already holds a colour. In the
+    // open menu it only moves; on the closed button Down opens it.
+    function arrowKey(by: int, opens: bool) -> bool {
+        if !control.inlineMode && !control.opened {
+            if opens {
+                control.open()
+                control.dil_keyUsed = true
+            }
+            return opens
+        }
+        control.dil_keyUsed = true
+        let from: int = control.dil_key >= 0 ? control.dil_key : Math.max(0, control.currentIndex)
+        let to: int = from + by
+        if to < 0 || to >= control.cells { return !control.inlineMode }
+        control.dil_key = to
+        if !control.inlineMode { return true }
+        if to < control.count {
+            control.dil_pick(control.shown[to])
+        } else if control.hasCustom {
+            control.dil_pick(control.customColor)
+            control.dil_fromCustom = true
+        }
+        return true
+    }
+
+    function dil_pick(c: color) {
+        control.dil_fromCustom = false
+        if control.hasSelection && Dil.colorEqual(c, control.selectedColor) { return }
+        control.selectedColor = c
+        control.hasSelection = true
+        control.edited()
+    }
+
+    // The dialog is made only while allowCustom is on (below), and opens
+    // itself when asked: the colour it starts on, a request, and a tick it
+    // follows.
+    property color dil_customStart: "#3f51b5"
+    property bool dil_customAsked: false
+    property int dil_customTick: 0
+
+    function openCustom() {
+        if !control.allowCustom { return }
+        control.dil_customStart = control.hasCustom ? control.customColor
+                                  : (control.currentIndex >= 0 && control.selectedColor.a > 0 ? control.selectedColor : "#3f51b5")
+        control.dil_customAsked = true
+        control.dil_customTick = control.dil_customTick + 1
+        // Asked in the handler that turned allowCustom on, the dialog is made
+        // after the tick moved and never hears it: moved once more when this
+        // handler is over, for a request nothing took (review 2026-11-20c).
+        Dil.callLater(dil_customNudge)
+    }
+    function dil_customNudge() {
+        if control.dil_customAsked {
+            control.dil_customTick = control.dil_customTick + 1
+        }
+    }
+
+    function hex2(v: real) -> string {
+        let n: int = Math.round(Math.min(1, Math.max(0, v)) * 255)
+        return (n < 16 ? "0" : "") + n.toString(16).toUpperCase()
+    }
+
+    // With the alpha first (#AARRGGBB), as ColorInputs writes it and a
+    // DIL colour reads it.
+    function hexOf(c: color) -> string {
+        let s: string = control.hex2(c.r) + control.hex2(c.g) + control.hex2(c.b)
+        return c.a < 1 ? "#" + control.hex2(c.a) + s : "#" + s
+    }
+
+    // What an app's own colour is called: transparent, white and black by name,
+    // the rest by their #RRGGBB.
+    function colourName(c: color) -> string {
+        if c.a == 0 { return dTr("Transparent") }
+        if Dil.colorEqual(c, "#ffffff") { return dTr("White") }
+        if Dil.colorEqual(c, "#000000") { return dTr("Black") }
+        return control.hexOf(c)
+    }
+
+    function colourNames(cs: list<color>) -> list<string> {
+        let out: list<string> = []
+        for c in cs {
+            out.append(control.colourName(c))
+        }
+        return out
+    }
+
+    // The presets (tools/colorpicker/palettes.py made them; "good" is tuned in
+    // OKLCH so the twenty sit at one visual weight, and the light and pastel
+    // ones keep each hue with more lightness and less chroma).
+    function presetColors(name: string) -> list<color> {
+        if name == "simple" {
+            return ["#FFFFFF", "#808080", "#000000", "#FF0000", "#FFA500", "#FFFF00",
+                    "#008000", "#00FFFF", "#0000FF", "#800080", "#FF00FF", "#A52A2A"]
+        }
+        if name == "lightgood" {
+            return ["#FFB5AE", "#FDB994", "#EDC389", "#F9E9A0", "#B8D791", "#A4DBAA", "#9EDAC0",
+                    "#A2D7D2", "#98D6E5", "#9DD2F8", "#AFCBFF", "#C0C5FF", "#D1BEFF", "#E9B5F5",
+                    "#FCACE9", "#FAB3CC", "#FFB3BB", "#E2C4B0", "#C4CBD5", "#C8CBCE"]
+        }
+        if name == "pastelgood" {
+            return ["#FFD6D2", "#FFD8C3", "#F7DDB9", "#F9EFC6", "#D7E9C2", "#CAECCD", "#C0EED9",
+                    "#B8EEE9", "#B8EBF8", "#C5E6FF", "#D2E2FF", "#DBDFFF", "#E5DBFF", "#F2D6F9",
+                    "#FAD4EF", "#FFD4E2", "#FFD5D9", "#FFD9BF", "#D4E3F6", "#DDE1E8"]
+        }
+        return ["#E64343", "#EF7926", "#F5A91F", "#F4D32C", "#99CF3E", "#3BAC56", "#10A47A",
+                "#209993", "#1EB4CF", "#259CDE", "#356DDC", "#544CCB", "#8952DB", "#9637AB",
+                "#D140B7", "#E96FA2", "#D93F61", "#8C5C3A", "#606D7D", "#3A3D42"]
+    }
+
+    function presetNames(name: string) -> list<string> {
+        if name == "simple" {
+            return [dTr("White"), dTr("Gray"), dTr("Black"), dTr("Red"), dTr("Orange"), dTr("Yellow"),
+                    dTr("Green"), dTr("Cyan"), dTr("Blue"), dTr("Purple"), dTr("Magenta"), dTr("Brown")]
+        }
+        return [dTr("Red"), dTr("Orange"), dTr("Amber"), dTr("Yellow"), dTr("Lime"), dTr("Green"),
+                dTr("Emerald"), dTr("Teal"), dTr("Cyan"), dTr("Sky"), dTr("Blue"), dTr("Indigo"),
+                dTr("Violet"), dTr("Purple"), dTr("Fuchsia"), dTr("Pink"), dTr("Rose"), dTr("Brown"),
+                dTr("Slate"), dTr("Graphite")]
+    }
+
+    // ---- inline: the swatches in place --------------------------------------
+
+    if control.inlineMode {
+        ColorPickerSwatches {
+            x: control.dil_ring
+            y: control.dil_ring
+            hoverEnabled: control.hoverEnabled
+            shown: control.shown
+            names: control.names
+            allowCustom: control.allowCustom
+            hasCustom: control.hasCustom
+            customColor: control.customColor
+            currentIndex: control.currentIndex
+            keyIndex: control.dil_key
+            showKey: control.activeFocus
+            perRow: control.perRow
+            shape: control.shape
+            swatchSize: control.swatchSize
+            spacing: control.spacing
+            onTapped: { control.choose(index) }
+        }
+    }
+
+    // ---- the menu's button ----------------------------------------------------
+
+    if !control.inlineMode {
+        Item {
+            anchors.fill: parent
+
+            TextFieldBox {
+                anchors.fill: parent
+                focused: control.activeFocus || control.opened
+                hovered: area.hovered
+                active: control.enabled
+                filled: true
+            }
+
+            // The colour picked, the squares through it when it is not solid;
+            // an empty outline when nothing is (and there is no placeholder).
+            Item {
+                visible: !control.dil_showPlaceholder
+                x: control.mirrored ? parent.width - control.dil_padX - control.dil_chipSize : control.dil_padX
+                anchors.verticalCenter: parent.verticalCenter
+                width: control.dil_chipSize
+                height: control.dil_chipSize
+                Checkers {
+                    anchors.fill: parent
+                    radius: control.shape == "square" ? 4 : control.dil_chipSize * 0.5
+                    visible: control.hasSelection && control.selectedColor.a < 1
+                }
+                Rectangle {
+                    anchors.fill: parent
+                    radius: control.shape == "square" ? 4 : control.dil_chipSize * 0.5
+                    color: control.hasSelection ? control.selectedColor : "#00000000"
+                    border.width: 1
+                    border.color: control.hasSelection ? Dil.rgba(0, 0, 0, 0.14) : Theme.outlineVariant
+                }
+            }
+
+            // The chevron, turned over while the menu is open (ComboBox's).
+            Shape {
+                x: control.mirrored ? control.dil_padX : parent.width - control.dil_padX - 14
+                anchors.verticalCenter: parent.verticalCenter
+                width: 14
+                height: 14
+                rotation: control.opened ? 180 : 0
+                ShapePath {
+                    strokeColor: control.dil_textColor
+                    strokeWidth: 2
+                    fillColor: "#00000000"
+                    capStyle: ShapePath.RoundCap
+                    joinStyle: ShapePath.RoundJoin
+                    startX: 2
+                    startY: 4.5
+                    PathLine { x: 7; y: 9.5 }
+                    PathLine { x: 12; y: 4.5 }
+                }
+            }
+
+            MouseArea {
+                id: area
+                anchors.fill: parent
+                hoverEnabled: control.hoverEnabled
+                onClicked: {
+                    control.forceActiveFocus()
+                    if control.opened { control.close() } else { control.open() }
+                }
+            }
+        }
+    }
+
+    // The menu's button, nothing picked: the placeholder where the colour goes.
+    // Out here, as the button's width is read from it.
+    Text {
+        id: placeholder
+        visible: !control.inlineMode && control.dil_showPlaceholder
+        x: control.mirrored ? control.width - control.dil_padX - placeholder.width : control.dil_padX
+        anchors.verticalCenter: parent.verticalCenter
+        text: control.placeholderText
+        color: control.dil_textColor
+        font.pixelSize: Theme.inputFontSize
+    }
+
+    // ---- the menu ---------------------------------------------------------------
+    //
+    // `overlay: true`: its parent neither places nor paints it. The popup puts
+    // it under the button, or over it when there is no room below.
+
+    Item {
+        id: menu
+        overlay: true
+        width: content
+        height: content
+        implicitWidth: Math.max(0, Math.min(control.cells, control.perRow) * control.step - control.spacing) + control.dil_menuPad * 2
+        implicitHeight: Math.max(0, control.rows * control.step - control.spacing) + control.dil_menuPad * 2
+
+        PopupBackground {
+            anchors.fill: parent
+            fill: Theme.comboPopupColor
+            cornerRadius: Theme.comboPopupRadius
+            elevation: Theme.comboPopupElevation
+        }
+
+        if !control.inlineMode {
+            ColorPickerSwatches {
+                x: control.dil_menuPad
+                y: control.dil_menuPad
+                hoverEnabled: control.hoverEnabled
+                shown: control.shown
+                names: control.names
+                allowCustom: control.allowCustom
+                hasCustom: control.hasCustom
+                customColor: control.customColor
+                currentIndex: control.currentIndex
+                keyIndex: control.dil_key
+                showKey: control.opened && control.activeFocus && control.dil_keyUsed
+                perRow: control.perRow
+                shape: control.shape
+                swatchSize: control.swatchSize
+                spacing: control.spacing
+                onTapped: { control.choose(index) }
+            }
+        }
+    }
+
+    // The menu up, under the button; the keyboard starts on the colour picked.
+    function open() {
+        if control.inlineMode || control.opened || !control.enabled { return }
+        control.dil_key = control.currentIndex >= 0 ? control.currentIndex : 0
+        control.dil_keyUsed = false
+        control.dil_present()
+    }
+
+    function dil_present() native {
+        dil::Popup& p_ = dil::popup_for(&self);
+        p_.content = &menu;
+        p_.anchor  = &self.root();
+        p_.gap     = 4.0f;
+        p_.hug     = true;
+        // A press on the button closes the menu and does nothing else.
+        p_.swallow_anchor_press = true;
+        // Goes when the app loses the foreground, as a native menu does.
+        p_.menu_like = true;
+        // On the monitor its button is on, not the one most of its window is on.
+        p_.own_monitor = true;
+        p_.on_dismiss = +[](void* s_) {
+            static_cast<decltype(&self)>(s_)->set_opened(false);
+        };
+        p_.ctx = &self;
+        p_.open();
+        self.set_opened(true);
+    }
+
+    function close() native {
+        dil::popup_for(&self).close();
+        self.set_opened(false);
+    }
+
+    Component.onDestruction: native { dil::popup_drop(&self); }
+
+    // The custom swatch's dialog: what it accepts is picked and kept. Made
+    // only for a palette that has the swatch: each palette carried a whole
+    // ColorDialog (a Dialog and a ColorPicker) it could never open (review
+    // 2026-11-20).
+    if control.allowCustom {
+        ColorDialog {
+            id: custom
+            readonly property int dil_tick: control.dil_customTick
+            onDil_tickChanged: {
+                if control.dil_customAsked {
+                    control.dil_customAsked = false
+                    custom.selectedColor = control.dil_customStart
+                    custom.open()
+                }
+            }
+            onAccepted: {
+                control.customColor = custom.selectedColor
+                control.hasCustomColor = true
+                control.dil_key = control.count
+                control.dil_pick(custom.selectedColor)
+                control.dil_fromCustom = true
+            }
+        }
+    }
+}

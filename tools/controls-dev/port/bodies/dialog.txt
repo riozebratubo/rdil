@@ -1,0 +1,177 @@
+@@ common/dialog.dil :: native {
+// The button layouts, as the flags of
+// each end, left to right. Android's (and the Mac's and iOS's, which agree on
+// what DIL draws): Help, Reset, RestoreDefaults, Apply | Cancel, Close, Abort,
+// No, NoToAll, Discard, Ok, Save, SaveAll, Open, Retry, Ignore, Yes, YesToAll.
+// Windows' WinLayout: Reset, RestoreDefaults | Yes, YesToAll, Ok, Save,
+// SaveAll, Open, Retry, Ignore, Discard, No, NoToAll, Cancel, Close, Abort,
+// Apply, Help. Linux's KdeLayout: Help, Reset, RestoreDefaults | Yes,
+// YesToAll, Ok, Save, SaveAll, Open, Retry, Ignore, Apply, Discard, No,
+// NoToAll, Cancel, Close, Abort.
+fn dil_dialog_kind(cx: &Cx) -> usize {
+    match rdil_ui::screen::platform::os_name(cx) {
+        "windows" => 1,
+        "linux" => 2,
+        _ => 0,
+    }
+}
+fn dil_dialog_order(cx: &Cx, left: bool) -> &'static [i32] {
+    const LEFT: [&[i32]; 3] = [&[0x1000000, 0x4000000, 0x8000000, 0x2000000], &[0x4000000, 0x8000000], &[0x1000000, 0x4000000, 0x8000000]];
+    const RIGHT: [&[i32]; 3] = [
+        &[0x400000, 0x200000, 0x40000, 0x10000, 0x20000, 0x800000, 0x400, 0x800, 0x1000, 0x2000, 0x80000, 0x100000, 0x4000, 0x8000],
+        &[0x4000, 0x8000, 0x400, 0x800, 0x1000, 0x2000, 0x80000, 0x100000, 0x800000, 0x10000, 0x20000, 0x400000, 0x200000, 0x40000, 0x2000000, 0x1000000],
+        &[0x4000, 0x8000, 0x400, 0x800, 0x1000, 0x2000, 0x80000, 0x100000, 0x2000000, 0x800000, 0x10000, 0x20000, 0x400000, 0x200000, 0x40000],
+    ];
+    let k = dil_dialog_kind(cx);
+    if left { LEFT[k] } else { RIGHT[k] }
+}
+@@ common/dialog.dil :: function dil_mnemonicKey(t: string) -> int reads() native {
+        if matches!(rdil_ui::screen::platform::os_name(self.cx()), "osx" | "ios") {
+            return 0;
+        }
+        return rdil_ui::mnemonic::key(&t);
+@@ common/dialog.dil :: function dil_desktop() -> bool reads() native {
+        return rdil_ui::screen::platform::is_desktop(self.cx());
+@@ common/dialog.dil :: function dil_onButton() -> bool native {
+        let (me, footer) = (self.dil_root_item(), self.footer_holder_item());
+        let t = &self.cx().tree;
+        let active = t.active_focus_item(me);
+        let mut p = active;
+        while let Some(it) = p {
+            if it == footer {
+                return active != Some(footer);
+            }
+            p = t.get(it).and_then(|n| n.parent);
+        }
+        return false;
+@@ common/dialog.dil :: function dil_onButtons() -> bool native {
+        let (me, footer) = (self.dil_root_item(), self.footer_holder_item());
+        let t = &self.cx().tree;
+        let active = t.active_focus_item(me);
+        if active.is_none() || active == Some(me) {
+            return true;
+        }
+        let mut p = active;
+        while let Some(it) = p {
+            if it == footer {
+                return true;
+            }
+            p = t.get(it).and_then(|n| n.parent);
+        }
+        return false;
+@@ common/dialog.dil :: function dil_buttonsMirrored() -> bool native {
+        let footer = self.footer_holder_item();
+        return self.cx().tree.get(footer).is_some_and(|n| n.mirrored());
+@@ common/dialog.dil :: function dil_stepButton(forward: bool) native {
+        let (me, footer) = (self.dil_root_item(), self.footer_holder_item());
+        let t = &mut self.cx().tree;
+        let active = t.active_focus_item(me);
+        if let Some(next) = t.next_in_chain(footer, active, forward) {
+            t.force_active_focus(next);
+        }
+@@ common/dialog.dil :: function dil_pressFocused() native {
+        let c = *self.c();
+        let me = self.dil_root_item();
+        if let Some(a) = self.cx().tree.active_focus_item(me) {
+            self.with_dispatch(|cx, d| rdil_ui::focus::offer_key(cx, d, &c, a, a, rdil_ui::keys::Key_Space));
+        }
+@@ common/dialog.dil :: function dil_rescrim() native {
+        if !self.opened() {
+            return;
+        }
+        let (me, modal) = (self.dil_root_item(), self.modal());
+        let scrim = rdil_ui::popup::scrim_color(self.scrim_color(), self.scrim_opacity(), self.dim());
+        let p = rdil_ui::popup::popup_of(self.cx(), me);
+        p.modal = modal;
+        p.scrim = scrim;
+        self.cx().tree.want_next_frame();
+@@ common/dialog.dil :: function present() native {
+        let (me, at, footer) = (self.dil_root_item(), self.overlay_parent(), self.footer_holder_item());
+        self.column().popup_content = true;
+        let c = *self.c();
+        let s = if c.scale > 0.0 { c.scale } else { 1.0 };
+        // From the element it is written in, or the screen's corner.
+        let from = at.map(|a| self.cx().tree.frame(a));
+        let x = from.map_or(0.0, |f| (f.x - c.bounds.x) / s) + self.dil_popup_x_() as f32;
+        let y = from.map_or(0.0, |f| (f.y - c.bounds.y) / s) + self.dil_popup_y_() as f32;
+        let placed = self.dil_placed_();
+        let (enter, exit, grow) = (self.enter_duration() as f32, self.exit_duration() as f32, self.enter_scale() as f32);
+        let (margin, modal) = (self.margin() as f32, self.modal());
+        let scrim = rdil_ui::popup::scrim_color(self.scrim_color(), self.scrim_opacity(), self.dim());
+        let on_press = self.close_on_press_outside() && (self.close_policy() & 15) != 0;
+        let on_escape = self.close_on_escape() && (self.close_policy() & 16) != 0;
+        let dismissed = self.fire_dil_dismissed_();
+        let desktop = rdil_ui::screen::platform::is_desktop(self.cx());
+        let kind = dil_dialog_kind(self.cx());
+        let p = rdil_ui::popup::popup_of(self.cx(), me);
+        p.content = Some(me);
+        p.enter_ms = enter;
+        p.exit_ms = exit;
+        p.enter_scale = grow;
+        p.anchor = None;
+        p.origin = at;
+        p.place = rdil_ui::popup::Place::Center;
+        // On a phone it fills the screen's width less its margins; on a
+        // desktop it is as wide as what it holds, up to the window.
+        // (A preview showing a phone shows the phone's.)
+        p.natural_width = desktop;
+        if placed {
+            p.place = rdil_ui::popup::Place::Point;
+            p.x = x;
+            p.y = y;
+        }
+        p.margin = margin;
+        p.modal = modal;
+        p.scrim = scrim;
+        p.dismiss_on_press = on_press;
+        p.close_on_escape = on_escape;
+        // A press outside, or Back: dil_dismissed.
+        p.on_dismiss = Some(dismissed);
+        let id = rdil_ui::popup::popup_for(self.cx(), me);
+        rdil_ui::popup::open(self.cx(), id);
+        self.set_opened(true);
+        // The keyboard is the dialog's while it is up, as a Dialog's (focus:
+        // true) takes it: Tab walked the page behind a modal dialog -- never
+        // its own buttons -- Space clicked what was there and typing went
+        // into a field under it (review 2026-11-13c). Not from something in
+        // it that asked for the focus itself (a field with focus: true).
+        // A button that kept the keyboard from the last time it was open is
+        // no field asking for it: it starts again from the accepting button.
+        let t = &mut self.cx().tree;
+        let mut had = t.active_focus_item(me);
+        let mut p = had;
+        while let Some(it) = p {
+            if it == footer {
+                had = None;
+                break;
+            }
+            p = t.get(it).and_then(|n| n.parent);
+        }
+        if had.is_none() {
+            t.force_active_focus(me);
+            // ...and on Windows and Linux, onto the accepting button
+            // (dil_isDefault), as their dialogs open; a phone and the Mac show
+            // no focus until the keyboard is used.
+            if desktop && kind != 0 {
+                let tick = self.dil_default_tick_() + 1;
+                self.set_dil_default_tick_(tick);
+            }
+        }
+@@ common/dialog.dil :: function dismiss() native {
+        let me = self.dil_root_item();
+        self.with_dispatch(|cx, d| {
+            let id = rdil_ui::popup::popup_for(cx, me);
+            rdil_ui::popup::close(cx, d, id);
+        });
+        self.set_opened(false);
+@@ common/dialog.dil :: function countStandard(left: bool) -> int reads(standardButtons) native {
+        let buttons = self.standard_buttons();
+        return dil_dialog_order(self.cx(), left).iter().filter(|&&f| buttons & f != 0).count() as i32;
+@@ common/dialog.dil :: function standardAt(left: bool, n: int) -> int reads(standardButtons) native {
+        let buttons = self.standard_buttons();
+        return dil_dialog_order(self.cx(), left).iter().copied().filter(|&f| buttons & f != 0).nth(n.max(0) as usize).filter(|_| n >= 0).unwrap_or(0);
+@@ common/dialog.dil :: function dil_kindAcceptFirst() -> bool reads() native {
+        return dil_dialog_kind(self.cx()) != 0;
+@@ common/dialog.dil :: Component.onDestruction: native {
+        let me = self.dil_root_item();
+        rdil_ui::popup::popup_drop(self.cx(), me);

@@ -1,0 +1,13 @@
+SplitProbe : Item {
+    id: root
+    width: 400
+    height: 200
+
+    SplitView {
+        id: view
+        anchors.fill: parent
+        orientation: Dil.Horizontal
+        Pane { id: left; implicitWidth: 120; minWidth: 60; Label { text: "L" } }
+        Pane { id: right; Label { text: "R" } }
+    }
+}

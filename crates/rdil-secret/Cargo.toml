@@ -1,0 +1,22 @@
+[package]
+name = "rdil-secret"
+description = "rdil's secret (DIL's dil::secret): a small secret sealed with a key the platform keeps -- AndroidKeyStore, DPAPI, the Secret Service, the Keychain"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+build = "build.rs"
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+rdil-sys = { path = "../rdil-sys" }
+
+[target.'cfg(all(target_os = "linux", not(target_os = "android")))'.dependencies]
+rdil-dbus = { path = "../rdil-dbus" }
+rdil-crypto = { path = "../rdil-crypto" }
+
+[lints]
+workspace = true

@@ -1,0 +1,16 @@
+{
+  "name": "Dashboard sample",
+  "id": "org.dil.dashboardsample",
+  "bundle_id": "org.dil.dashboardsample",
+  "description": "Dashboard sample",
+  "category": "public.app-category.utilities",
+  "copyright": "© Dashboard sample",
+  "min_size": [
+    320,
+    400
+  ],
+  "default_size": [
+    480,
+    760
+  ]
+}

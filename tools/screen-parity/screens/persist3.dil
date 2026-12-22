@@ -1,0 +1,31 @@
+// `persist` of a list, a struct and an enum: kept as JSON text.
+enum Mode { Idle, Run = 5, Stop }
+
+struct Entry {
+    name: string
+    count: int
+    weight: real
+    mode: Mode
+    tags: list<string>
+}
+
+Screen : VerticalLayout {
+    id: root
+    persist property list<int> xs: [1, 2]
+    persist property Entry item: Entry { name: "a", count: 2, tags: ["x"] }
+    persist property Mode mode: Mode.Idle
+    spacing: 2
+
+    Rectangle {
+        height: 12
+        width: 20 + root.xs.length * 12
+        color: "#30d0a0"
+        onClicked: {
+            root.xs.append(root.xs.length)
+            root.item.count += 1
+            root.item.tags.append("t")
+            root.mode = root.mode == Mode.Run ? Mode.Stop : Mode.Run
+        }
+    }
+    Text { text: "{root.xs.length} {root.item.name} {root.item.count} {root.item.tags.length} {root.mode == Mode.Stop}" }
+}

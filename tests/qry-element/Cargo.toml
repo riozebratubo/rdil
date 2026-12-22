@@ -1,0 +1,32 @@
+[package]
+name = "rdil-test-qry-element"
+description = "DIL's tests/qry-core qry_element: the Query element in a .dil, on the database worker"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+build = "build.rs"
+
+[lib]
+path = "lib.rs"
+
+[dependencies]
+rdil-sql = { path = "../../crates/rdil-sql" }
+rdil-core = { path = "../../crates/rdil-core" }
+rdil-ui = { path = "../../crates/rdil-ui" }
+rdil-render = { path = "../../crates/rdil-render" }
+
+[build-dependencies]
+rdilc = { path = "../../rdilc" }
+
+[dev-dependencies]
+rdil-test = { path = "../../crates/rdil-test", features = ["screen"] }
+
+[[test]]
+name = "qry_element"
+path = "qry_element.rs"
+harness = false
+
+[lints]
+workspace = true

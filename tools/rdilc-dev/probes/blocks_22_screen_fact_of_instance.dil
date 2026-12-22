@@ -1,0 +1,6 @@
+// aim: a screen fact read through an instance
+Chip : Rectangle { width: 10; height: 6 }
+Screen : VerticalLayout {
+    id: root
+    Chip { width: 40 + Screen.virtualY }
+}

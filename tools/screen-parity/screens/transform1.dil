@@ -1,0 +1,38 @@
+// The transform list: Translate, Scale and Rotation, bound and written by handlers, and
+// transformOrigin.
+Screen : VerticalLayout {
+    id: root
+    property real turn: 10
+    property real shift: 4
+    spacing: 20
+
+    Rectangle {
+        width: 80
+        height: 30
+        color: "#30d0a0"
+        transform: [
+            Translate { x: root.shift; y: 6 },
+            Scale { id: grow; origin.x: 40; origin.y: 15; xScale: 1.2 },
+            Rotation { origin.x: 40; origin.y: 15; angle: root.turn }
+        ]
+        onClicked: { root.turn += 15; grow.yScale = 1.4 }
+    }
+
+    Rectangle {
+        width: 80
+        height: 30
+        color: "#7a5af0"
+        rotation: root.turn
+        transformOrigin: Item.TopLeft
+        onClicked: root.shift += 8
+    }
+
+    Rectangle {
+        width: 60
+        height: 20
+        color: "#ff8800"
+        transform: Matrix4x4 { matrix: Dil.matrix4x4(1, 0.2, 0, root.shift, 0, 1, 0, 2, 0, 0, 1, 0, 0, 0, 0, 1) }
+    }
+
+    Text { text: "{root.turn} {root.shift}" }
+}

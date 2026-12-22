@@ -1,0 +1,14 @@
+// Controls review PASS 8, Material You: the switch's thumb follows the finger
+// -- the style's SwitchIndicator reads `position` while the switch is pressed
+// (before the fix its `travel` read only `checked`, so a drag showed nothing
+// until the release). Driven by controls_1007c_matyou_dtest.cpp:
+//
+//   .\tests\regress\dtest-run.ps1 -Dir controls-1007c -Dil controls-1007c-matyou-probe.dil -Cpp controls_1007c_matyou_dtest.cpp -Style materialyou
+
+ControlsProbe1007cM : Item {
+    id: root
+
+    Switch { id: swm; x: 40; y: 40 }
+    readonly property bool swmOn: swm.checked
+    readonly property real swmPos: swm.position
+}

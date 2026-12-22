@@ -1,0 +1,61 @@
+// qry_fk.qry -- the foreign-key-safe migrate().
+//
+// `fkdb` keeps its version in PRAGMA user_version, and rebuilds a table its
+// child rows point at with ON DELETE CASCADE: done naively, DROP TABLE parent
+// would delete every child. `badmig` has a migration that leaves a violation
+// behind, which migrate() has to roll back.
+
+Database {
+    id: fkdb
+
+    Migration {
+        version: 1
+        sql: "CREATE TABLE parent(id INTEGER PRIMARY KEY, name TEXT);
+              CREATE TABLE child(id INTEGER PRIMARY KEY,
+                                 parent_id INTEGER NOT NULL REFERENCES parent(id) ON DELETE CASCADE)"
+    }
+    // The rebuild SQLite's own documentation gives for a change ALTER TABLE
+    // cannot make.
+    Migration {
+        version: 2
+        sql: "CREATE TABLE parent_new(id INTEGER PRIMARY KEY, name TEXT NOT NULL DEFAULT '');
+              INSERT INTO parent_new SELECT id, coalesce(name, '') FROM parent;
+              DROP TABLE parent;
+              ALTER TABLE parent_new RENAME TO parent"
+    }
+}
+
+Database {
+    id: badmig
+
+    Migration { version: 1; sql: "CREATE TABLE p(id INTEGER PRIMARY KEY); CREATE TABLE c(id INTEGER PRIMARY KEY, p_id INTEGER REFERENCES p(id))" }
+    // Adds a child with no parent: the migration itself runs (foreign keys are
+    // off around it) and migrate() finds the violation afterwards.
+    Migration { version: 2; sql: "INSERT INTO c(id, p_id) VALUES (1, 404)" }
+}
+
+FkParents {
+    database: fkdb
+    query: "SELECT count(*) FROM parent"
+    returns: scalar int
+}
+
+FkChildren {
+    database: fkdb
+    query: "SELECT count(*) FROM child"
+    returns: scalar int
+}
+
+FkAddParent {
+    database: fkdb
+    property int    id
+    property string name: ""
+    query: "INSERT INTO parent(id, name) VALUES ({id}, {name})"
+}
+
+FkAddChild {
+    database: fkdb
+    property int id
+    property int parentId
+    query: "INSERT INTO child(id, parent_id) VALUES ({id}, {parentId})"
+}

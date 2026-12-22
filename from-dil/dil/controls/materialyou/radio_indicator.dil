@@ -1,0 +1,90 @@
+// RadioIndicator -- the ring a RadioButton shows, in the Material You style.
+//
+// Material 3's radio button: a 20 dp ring, 2 dp thick, in on-surface-variant
+// when it is off and primary when it is on, with a 10 dp dot inside that
+// springs in (Expressive's fast spatial spring). The state layer is a 40 dp
+// circle round it; keyboard focus is the FocusRing round that circle. The
+// indicator's box is Theme.radioIndicatorSize (20), which the controls lay
+// out by, and the ring fills it.
+
+import "state_layer.dil"
+import "focus_ring.dil"
+
+RadioIndicator : Item {
+    id: art
+
+    property bool checked: false
+    property bool pressed: false
+    property bool hovered: false
+    property bool focused: false
+    property bool active: true
+    property real pressX: 0
+    property real pressY: 0
+
+    readonly property real box: Theme.radioIndicatorSize
+    readonly property real ring: art.box
+    readonly property real halo: 40
+    readonly property color line: !art.active ? Theme.disabledIndicatorColor
+                                : art.checked ? Theme.checkedIndicatorColor
+                                              : Theme.indicatorColor
+
+    property real dot: art.checked ? 10 : 0
+    Behavior on dot {
+        NumberAnimation { duration: Theme.motionFastSpatial; easing.type: Easing.OutBack; easing.overshoot: 1.7 }
+    }
+
+    width: art.box
+    height: art.box
+    clip: false
+
+    StateLayer {
+        x: (art.box - art.halo) * 0.5
+        y: (art.box - art.halo) * 0.5
+        width: art.halo
+        height: art.halo
+        cornerRadius: art.halo * 0.5
+        ink: art.checked ? Theme.primary : Theme.onSurface
+        pressed: art.pressed
+        hovered: art.hovered
+        active: art.active
+        pressX: art.pressX + (art.halo - art.box) * 0.5
+        pressY: art.pressY + (art.halo - art.box) * 0.5
+    }
+
+    // The ring, centred on the box. A border is drawn inside its frame
+    // (dil.cpp), so the frame is the ring's outer edge: inset "by half the
+    // stroke" here once shaved it to the box's 18.
+    Rectangle {
+        x: (art.box - art.ring) * 0.5
+        y: (art.box - art.ring) * 0.5
+        width: art.ring
+        height: art.ring
+        radius: art.ring * 0.5
+        color: "#00000000"
+        border.width: Theme.indicatorStroke
+        border.color: art.line
+    }
+    Rectangle {
+        visible: art.dot > 0.5
+        x: (art.box - art.dot) * 0.5
+        y: (art.box - art.dot) * 0.5
+        width: art.dot
+        height: art.dot
+        radius: art.dot * 0.5
+        color: art.line
+    }
+
+    // The ring on the halo's own edge, inward: round the halo it reached 25 dp
+    // from the box's middle, past where the label starts (21 dp), and its rim
+    // crossed the first letter (review 2026-11-24d #8). FocusRing paints its
+    // margin and width outside what it fills, so it fills the halo less those.
+    readonly property real ringOut: Theme.focusRingMargin + Theme.focusRingWidth
+    FocusRing {
+        x: (art.box - art.halo) * 0.5 + art.ringOut
+        y: (art.box - art.halo) * 0.5 + art.ringOut
+        width: art.halo - art.ringOut * 2
+        height: art.halo - art.ringOut * 2
+        shown: art.focused && art.active
+        cornerRadius: (art.halo - art.ringOut * 2) * 0.5
+    }
+}

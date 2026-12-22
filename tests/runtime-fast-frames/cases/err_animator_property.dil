@@ -1,0 +1,5 @@
+// expect: an OpacityAnimator moves the opacity of its target; it takes no property
+ErrAnimatorProperty : Item {
+    Rectangle { id: r; width: 40; height: 40 }
+    OpacityAnimator { target: r; property: "x"; to: 0.5; duration: 100 }
+}

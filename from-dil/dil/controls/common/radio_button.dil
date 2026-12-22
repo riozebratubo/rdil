@@ -1,0 +1,166 @@
+// RadioButton: one of a set.
+//
+//     Column {
+//         RadioButton { text: "Small";  checked: true }
+//         RadioButton { text: "Medium" }
+//     }
+//
+// It is a CheckBox that is exclusive by default and cannot be turned off by
+// tapping it again: the set decides, which is what `autoExclusive` means (one
+// told `autoExclusive: false`, in no exclusive group, is tapped off like any
+// checkable button). Its ring is the style's RadioIndicator.
+//
+// Laid out : the content item spans the whole box less the padding,
+// and the indicator sits over it at the leading edge; the default label pads
+// itself clear of the indicator (`indicator.width + spacing`), so a
+// replacement given as `contentItem:` does the same, and wraps in the width
+// the control is given. See Switch for an example.
+
+import "button_base.dil"
+import "icon_label.dil"
+import "button_group.dil"
+
+native {
+#include "dil/runtime/dil_i18n.h"
+}
+
+// What a press, a hold, Space and a tap do, the states, and being one of a
+// set are ButtonBase's (button_base.dil), with text, checked, autoExclusive,
+// group and hoverEnabled. The checked one of an exclusive set stays on (
+// nextCheckState); one that answers to no set -- `autoExclusive: false` and
+// no exclusive group -- is turned off by a click like any checkable button.
+RadioButton : ButtonBase {
+    id: control
+
+    checkable: true
+    autoExclusive: true
+
+    textColor: control.enabled ? Theme.labelColor : Theme.disabledText
+    spacing: Theme.indicatorSpacing
+
+    // The font, as the parts DIL keeps it in: what the label draws with, and
+    // what a replacement reads (`font: control.font`).
+    // The style's face by name rather than "" (which, copied into an app's
+    // own Text, would mean the app font): `font: control.font` keeps it.
+    font.family: "sans-serif"
+    // bold, as a Button reads it: bold past Medium unless written.
+
+    // `indicator`, read for its size; the artwork is the `indicator` slot.
+    readonly property real indicator.width: Theme.radioIndicatorSize
+    readonly property real indicator.height: Theme.radioIndicatorSize
+
+    // `mirrored`: laid out right to left, as a right-to-left language
+    // lays every screen out.
+    readonly property bool mirrored: control.LayoutMirroring.enabled
+
+    // Padding, round the content item: the indicator at the leading
+    // edge, as far in as the style says (centred in a touch target, or
+    // Material's 8), and the room at the far end.
+    readonly property bool dil_bare: control.text == "" && (control.icon_source == "" && control.icon_glyph == "")
+    // (ControlBase's family: left alone, `padding` is -1 and the room is
+    // the style's; written, or a pair written, every side follows it.)
+    padding: -1
+    leftPadding:   control.horizontalPadding >= 0 ? control.horizontalPadding : Theme.indicatorPadding
+    // A bare ring is centred in its own width, as a textless
+    // indicator (see CheckBox): the halo and the press area agree.
+    rightPadding:  control.horizontalPadding >= 0 ? control.horizontalPadding
+                 : control.dil_bare ? Theme.indicatorPadding : Theme.indicatorEndPadding
+    topPadding:    control.verticalPadding >= 0 ? control.verticalPadding : (Theme.touchTarget - Theme.radioIndicatorSize) * 0.5
+    bottomPadding: control.verticalPadding >= 0 ? control.verticalPadding : (Theme.touchTarget - Theme.radioIndicatorSize) * 0.5
+
+    width: content
+    height: content
+    implicitWidth: control.leftPadding + labelHolder.implicitWidth + control.rightPadding
+    implicitHeight: Math.max(labelHolder.implicitHeight, Theme.radioIndicatorSize) +
+                    control.topPadding + control.bottomPadding
+    minHeight: Theme.touchTarget
+
+    Accessible.role: Accessible.RadioButton
+    Accessible.name: control.text
+    Accessible.checkable: true
+    Accessible.checked: control.checked
+
+    slot indicator: indicatorHolder
+    slot contentItem: labelHolder
+
+    // The content item: the whole box less the padding.
+    StackLayout {
+        id: labelHolder
+        anchors.fill: parent
+        anchors.leftMargin: control.leftPadding
+        anchors.rightMargin: control.rightPadding
+        anchors.topMargin: control.topPadding
+        anchors.bottomMargin: control.bottomPadding
+        clip: false
+        Row {
+            leftPadding: control.mirrored ? 0 : control.indicator_width + (control.dil_bare ? 0 : control.spacing)
+            rightPadding: control.mirrored ? control.indicator_width + (control.dil_bare ? 0 : control.spacing) : 0
+            IconLabel {
+                anchors.verticalCenter: parent.verticalCenter
+                text: control.text
+                color: control.textColor
+                fontSize: control.font_pixelSize
+                fontFamily: control.font_family
+                fontWeight: control.dil_shownWeight
+                fontItalic: control.font_italic
+                fontUnderline: control.font_underline
+                fontStrikeout: control.font_strikeout
+                fontCapitalization: control.font_capitalization
+                fontLetterSpacing: control.font_letterSpacing
+                iconSource: control.icon_source
+                iconGlyph: control.icon_glyph
+                iconFamily: control.icon_family
+                iconColor: control.icon_color
+                iconSize: control.icon_width
+                iconHeight: control.icon_height
+                display: control.display
+                spacing: control.spacing
+                // Given less room than the label wants, it is cut with an
+                // ellipsis short of the box's end, which elides it; the
+                // size asked for is still the whole label's.
+                elideWidth: control.width <= 0 ? 0
+                          : Math.max(1, control.width - control.leftPadding - control.rightPadding
+                                        - control.indicator_width - (control.dil_bare ? 0 : control.spacing)
+                                        - ((control.icon_source != "" || control.icon_glyph != "") && control.display == Display.TextBesideIcon
+                                           ? control.icon_width + control.spacing : 0))
+                startAligned: true
+                mirrored: control.mirrored
+            }
+        }
+    }
+
+    // Over the content item, at its leading edge.
+    StackLayout {
+        id: indicatorHolder
+        anchors.left: parent.left
+        anchors.leftMargin: control.leftPadding
+        anchors.verticalCenter: parent.verticalCenter
+        clip: false      // a ring's stroke reaches its edge; nothing is shaved
+        width: Theme.radioIndicatorSize
+        height: Theme.radioIndicatorSize
+        RadioIndicator {
+            checked: control.checked
+            pressed: control.down
+            hovered: control.hovered
+            focused: control.visualFocus
+            active: control.enabled
+            pressX: control.dil_pressX - control.indicatorX
+            pressY: control.dil_pressY - control.indicatorY
+        }
+    }
+
+    // Where the indicator sits, so its ripple knows where the finger landed:
+    // at the leading edge, which mirrored is the right-hand one (the holder's
+    // anchors mirror by themselves; this arithmetic has to follow them).
+    readonly property real indicatorX: control.mirrored
+                                       ? control.width - control.leftPadding - Theme.radioIndicatorSize
+                                       : control.leftPadding
+    readonly property real indicatorY: (control.height - Theme.radioIndicatorSize) * 0.5
+
+    // The centre press point: a key press ripples from the middle -- here the
+    // indicator's, which is where the halo sits.
+    override function dil_keyPressPoint() {
+        control.dil_pressX = control.indicatorX + Theme.radioIndicatorSize * 0.5
+        control.dil_pressY = control.indicatorY + Theme.radioIndicatorSize * 0.5
+    }
+}

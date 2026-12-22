@@ -1,0 +1,57 @@
+// expect: ok
+// A component based on a control, on another component, and on one of those.
+
+LibraryDialog : Dialog {
+    id: root
+    property string libraryId: "none"
+    title: "Edit library"
+    standardButtons: Dialog.Ok | Dialog.Cancel
+    onAccepted: { root.libraryId = "accepted" }
+    Component.onCompleted: { let s = "done"; root.libraryId = s }
+
+    Label { id: greeting; text: "library {libraryId}" }
+}
+
+// Based on the one above: everything it has, plus more.
+ConfirmedDialog : LibraryDialog {
+    id: me
+    property int taps: 0
+    title: "Confirm"
+    onRejected: { me.taps = me.taps + 1 }
+    // both handlers run, each with variables of its own
+    Component.onCompleted: { let s = 3; me.taps = s }
+    Label { text: "taps {taps}" }
+}
+
+// A control that is another: the fill of a slot and a root value.
+FlatChip : Button {
+    id: chip
+    flat: true
+    text: "chip"
+    property int clicks: 0
+    onClicked: { chip.clicks = chip.clicks + 1 }
+}
+
+// Slot values written on the root: what the slot held gives way.
+SlotDialog : Dialog {
+    id: slotted
+    title: "Slots"
+    header: Rectangle { color: "#ff0000"; height: 20 }
+    footer: Rectangle { color: "#00aa00"; stretch: 1; height: 24 }
+    contentItem: Label { text: "the content" }
+}
+
+// A base that is a control, with a value on its root and an alias assigned.
+WideMenuItem : MenuItem {
+    text: "wide"
+    checkable: true
+    implicitWidth: 300
+}
+
+Screen : VerticalLayout {
+    id: screen
+    ConfirmedDialog { id: dlg }
+    LibraryDialog { id: plain; onAccepted: { screen.opened = true } }
+    property bool opened: false
+    FlatChip { text: "open"; onClicked: { dlg.open() } }
+}

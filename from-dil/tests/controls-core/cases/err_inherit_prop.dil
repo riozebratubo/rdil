@@ -1,0 +1,5 @@
+// expect: is already declared by Dialog
+// A component based on another cannot declare a property the base has.
+Edit : Dialog {
+    property string title: "again"
+}

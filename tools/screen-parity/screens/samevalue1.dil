@@ -1,0 +1,38 @@
+// Bindings recomputed to the same value while something else changes: what is marked then
+// shows in the paint caches. One of each shape dilc treats differently: a plain expression
+// and a call with a getter (marked only on a change); a string built from a number, a block,
+// and a number put into a string (marked every time).
+Screen : VerticalLayout {
+    id: root
+    property int n: 0
+    property bool pick: false
+    spacing: 4
+
+    Rectangle { width: 60; height: 20; color: "#7a5af0"; onClicked: { root.n += 1; root.pick = !root.pick } }
+
+    Column {
+        Text { text: "still" }
+        Rectangle { width: root.n > 1000 ? 90 : 60; height: 8; color: root.n > 1000 ? "#ffffff" : "#30d0a0" }
+        Text { text: root.n > 1000 ? "many" : "few" }
+    }
+    Column {
+        Text { text: "built {root.n / 1000}" }
+        Text { text: "w=" + (root.n / 1000) }
+    }
+    Column {
+        Text { text: { if root.n > 1000 { return "many" } return "few" } }
+        Text { text: "beside" }
+    }
+    Column {
+        Image { width: 20; height: 20; source: root.n > 1000 ? "other.png" : "pixel.png" }
+        Text { text: "by the picture" }
+    }
+    Column {
+        TextEdit { width: 80; height: 20; text: root.n > 1000 ? "many" : "few" }
+        Text { text: "by the editor" }
+    }
+    Column {
+        Text { width: 80; elide: root.n > 1000 ? Text.ElideLeft : Text.ElideRight; text: "a line that does not fit here" }
+        Text { text: "{root.pick}" }
+    }
+}

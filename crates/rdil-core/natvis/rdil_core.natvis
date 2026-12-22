@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  rdil-core's types in Visual Studio and WinDbg (R15; embedded by src/lib.rs's
+  `#![debugger_visualizer]`).
+-->
+<AutoVisualizer xmlns="http://schemas.microsoft.com/vstudio/debugger/natvis/2010">
+
+  <!-- W words of bits: the words, in hex. -->
+  <Type Name="rdil_core::bits::Bits&lt;*&gt;">
+    <DisplayString Condition="!maybe">clean</DisplayString>
+    <DisplayString>set</DisplayString>
+    <Expand>
+      <ArrayItems>
+        <Size>$T1</Size>
+        <ValuePointer>words,x</ValuePointer>
+      </ArrayItems>
+    </Expand>
+  </Type>
+
+  <!-- An arena's typed index. -->
+  <Type Name="rdil_core::arena::Idx&lt;*&gt;">
+    <DisplayString>#{index} (generation {generation})</DisplayString>
+  </Type>
+</AutoVisualizer>

@@ -1,0 +1,78 @@
+// Pane: a surface to put things on.
+//
+//     Pane {
+//         ColumnLayout {
+//             anchors.fill: parent
+//             Label { text: "Settings" }
+//             Switch { text: "Wi-Fi" }
+//         }
+//     }
+//
+// What is written inside goes into the contentItem: a plain Item inside the
+// theme's padding, on the theme's surface colour, whose children say where
+// they go -- x, y, anchors (`parent` is the contentItem) -- so several are
+// stacked by a layout written inside. A pane nobody sizes takes
+// its one child's size plus the padding. A Frame is the same with a rim
+// around it, and a GroupBox a Frame with a title.
+
+Pane : ControlBase {
+    id: control
+
+    default property alias content: column.children
+
+    property color background: Theme.paneColor
+    property color outline: "#00000000"
+    property real  outlineWidth: 0
+    property real  cornerRadius: Theme.radius
+    // The padding family and `spacing` are ControlBase's.
+    padding: Theme.framePadding
+    spacing: Theme.spacing
+
+    // Material.background: the fill, which follows `background` until a
+    // screen sets it.
+    property color Material.background: control.background
+
+    // How far it is raised, which is how big a shadow Material style gives
+    // it. A Pane is flat until a screen raises it; the other styles never do.
+    property real Material.elevation: Theme.paneElevation
+
+    width: fill
+    height: content
+
+    slot background: backgroundHolder
+
+    StackLayout {
+        id: backgroundHolder
+        anchors.fill: parent
+        clip: false
+        // Disabled, the surface keeps its look, as a Pane: what is on it
+        // shows that it is off.
+        PaneBackground {
+            fill: control.Material_background
+            cornerRadius: control.cornerRadius
+            outline: control.outline
+            outlineWidth: control.outlineWidth
+            elevation: control.enabled ? control.Material_elevation : 0
+        }
+    }
+
+    VerticalLayout {
+        width: fill
+        height: fill
+        leftPadding: control.leftPadding
+        rightPadding: control.rightPadding
+        topPadding: control.topPadding
+        bottomPadding: control.bottomPadding
+        clip: false
+        spacing: 0
+
+        // contentItem: a plain Item filling the padding. Its children
+        // say where they go -- x, y, anchors -- and one child alone sizes it.
+        Item {
+            id: column
+            width: fill
+            height: fill
+            Layout.fillHeight: true
+        }
+    }
+}

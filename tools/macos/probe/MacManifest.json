@@ -1,0 +1,7 @@
+{
+  "name": "MacProbe",
+  "id": "org.dil.macprobe",
+  "description": "The Mac host's probe",
+  "min_size": [320, 400],
+  "default_size": [480, 400]
+}

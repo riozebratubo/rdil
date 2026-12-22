@@ -1,0 +1,146 @@
+// What C++ connects to beside the .dil (2026-11-08): a component's signal that
+// an outer handler also hears, the screen's own signal (heard by a SignalSpy
+// too), and a global's signal heard by a Connections. And what a .dil connects
+// itself, the way: by an id, on a global, on its own signal (bare or through
+// root), with a function taking what the signal carries or the sender first,
+// and signal to signal.
+global Hub {
+    signal toast(text: string, level: int)
+}
+
+// A question and its answer through a global, the answer emitted from the root's
+// handler of the question while the asker (two levels down) is still running
+// (an app's profilePaneLeaveRequested / profilePaneLeft, 2026-12-13).
+global Pane {
+    signal leaveRequested()
+    signal left(proceed: bool)
+}
+
+Asker : Item {
+    property int answered: 0
+    Connections {
+        target: Pane
+        function onLeft(proceed: bool) { if (proceed) answered = answered + 1 }
+    }
+    function ask() { Pane.leaveRequested() }
+}
+
+AskerHolder : Item {
+    Asker { id: asker }
+    function ask() { asker.ask() }
+}
+
+Card : Item {
+    width: 10
+    height: 10
+    property int tag: 7
+    signal closed(why: string)
+    function close(why: string) { closed(why) }
+}
+
+SignalsProbe : Item {
+    id: root
+    width: 100
+    height: 100
+    property int outer: 0
+    property string lastWhy: ""
+    property string lastToast: ""
+
+    // What the .dil's own connects heard.
+    property int viaId: 0
+    property string viaSender: ""
+    property int viaGlobal: 0
+    property int viaSelf: 0
+    property string relayedText: ""
+    property int rowsHeard: 0
+    property int nestedHeard: 0
+
+    signal picked(which: int)
+    signal relayed(why: string)
+
+    Card {
+        id: card
+        onClosed: {
+            outer = outer + 1
+            lastWhy = why
+        }
+    }
+
+    Connections {
+        target: Hub
+        function onToast(text: string, level: int) { lastToast = text + level }
+    }
+
+    AskerHolder { id: askerHolder }
+    Connections {
+        target: Pane
+        function onLeaveRequested() { Pane.left(true) }
+    }
+    function askDeep() { askerHolder.ask() }
+
+    function closeCard(why: string) { card.close(why) }
+    function pick(which: int) { picked(which) }
+
+    function heardClosed(why: string) { viaId = viaId + 1 }
+    function heardClosedFrom(sender: Card, why: string) { viaSender = why + (sender.tag == 7 ? "+" : "-") }
+    function heardToast(text: string, level: int) { viaGlobal = viaGlobal + level }
+    function heardPicked(which: int) { viaSelf = viaSelf + which }
+    function heardRelayed(why: string) { relayedText = relayedText + why }
+    function heardRow(why: string) { rowsHeard = rowsHeard + 1 }
+    function heardNested(why: string) { nestedHeard = nestedHeard + 1 }
+
+    // ... and an inner copy connecting an instance of its outer copy.
+    Repeater {
+        model: 2
+        delegate: Item {
+            Card { id: outerCard }
+            Repeater {
+                model: 3
+                delegate: Item {
+                    Timer {
+                        interval: 1
+                        running: true
+                        onTriggered: { outerCard.closed.connect(heardNested) }
+                    }
+                }
+            }
+            Timer {
+                interval: 50
+                running: true
+                onTriggered: { outerCard.close("n") }
+            }
+        }
+    }
+
+    // A copy connecting an instance of its own, by its id, to the component.
+    Repeater {
+        model: 2
+        delegate: Item {
+            Card { id: rowCard }
+            Timer {
+                interval: 1
+                running: true
+                onTriggered: {
+                    rowCard.closed.connect(heardRow)
+                    rowCard.close("r")
+                }
+            }
+        }
+    }
+
+    function wire() {
+        card.closed.connect(heardClosed)            // the form: what it carries
+        card.closed.connect(heardClosedFrom)        // the sender first
+        Hub.toast.connect(heardToast)               // a global's
+        picked.connect(heardPicked)                 // its own, bare
+        root.picked.connect(heardPicked)            // ... and through root: the same one, once
+        card.closed.connect(relayed)                // signal to signal
+        relayed.connect(heardRelayed)
+    }
+
+    function unwire() {
+        card.closed.disconnect(heardClosed)
+        Hub.toast.disconnect(heardToast)
+        picked.disconnect(heardPicked)
+    }
+}

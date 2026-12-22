@@ -1,0 +1,12 @@
+// expect: mat3
+Case : Item {
+    Rectangle {
+        width: 40; height: 40
+        ShaderEffect {
+            u0: 0.5
+            fragment {
+                void main() { mat3 m = mat3(1.0); fColor = vec4(m[0], 1.0); }
+            }
+        }
+    }
+}

@@ -1,0 +1,58 @@
+// The guide's screen: one page per step of docs/GRAPHICS.md. `step` picks the
+// page; tap the bottom strip for the next one.
+
+import "step1_bars.dil"
+import "step2_motion.dil"
+import "step3_line.dil"
+import "step4_handles.dil"
+import "step5_canvas.dil"
+import "step6_painted.dil"
+import "step7_layers.dil"
+import "step8_shader.dil"
+import "step9_flip.dil"
+
+GraphicsGuide : Rectangle {
+    id: root
+    property int step: 1
+    color: "#14121a"
+
+    Text {
+        x: 16; y: 16
+        text: "Step {root.step} of 9"
+        color: "#8f88a3"
+        pixelSize: 14
+    }
+
+    Item {
+        x: 16; y: 44
+        if root.step == 1 {
+            Bars { }
+        } else if root.step == 2 {
+            MovingBars { }
+        } else if root.step == 3 {
+            LineChart { }
+        } else if root.step == 4 {
+            EditableChart { }
+        } else if root.step == 5 {
+            CanvasChart { }
+        } else if root.step == 6 {
+            PaintedChart { }
+        } else if root.step == 7 {
+            LayeredChart { }
+        } else if root.step == 8 {
+            GlowChart { }
+        } else {
+            FlipCard { }
+        }
+    }
+
+    Rectangle {
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        height: 56
+        color: "#1f1d26"
+        Text { anchors.centerIn: parent; text: "next step"; color: "#a58cff"; pixelSize: 16 }
+        onClicked: root.step = root.step % 9 + 1
+    }
+}

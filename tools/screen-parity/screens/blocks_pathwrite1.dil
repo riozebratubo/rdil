@@ -1,0 +1,23 @@
+// Writes into a list and a struct a repeated block's element keeps, copy by copy, with a
+// watch on one of them.
+struct P { n: int }
+Screen : VerticalLayout {
+    id: root
+    property int changes: 0
+    spacing: 2
+    for i in 0..3 {
+        Text {
+            id: cell
+            property list<int> hits: [1]
+            property P p: P { n: 0 }
+            text: "{hits.length} {p.n} {hits[0]}"
+            onClicked: {
+                cell.hits.append(i)
+                cell.hits[0] = cell.hits[0] + 1
+                cell.p.n += i + 1
+            }
+            onHitsChanged: { root.changes += 1 }
+        }
+    }
+    Text { text: "{root.changes}" }
+}

@@ -1,0 +1,54 @@
+// Mouse selection probe (2026-10-09): on Windows, dragging the mouse across a
+// TextField's or a TextArea's text in an app (swipeable screens) swiped
+// the page instead of selecting. the editors keep the mouse grab once a
+// selectByMouse drag starts; a finger still swipes.
+//
+//   .\tests\regress\dtest-run.ps1 -Dir textsel-swipe-1009 -Dil textsel-swipe-1009.dil -Cpp textsel_swipe_1009_dtest.cpp
+
+TextSelSwipe1009 : Item {
+    id: root
+    width: 420
+    height: 700
+
+    SwipeView {
+        id: swipe
+        x: 0; y: 0; width: 420; height: 400
+
+        Item {
+            TextField {
+                id: tf
+                x: 20; y: 40; width: 380
+                text: "the quick brown fox jumps over the lazy dog"
+            }
+            TextArea {
+                id: ta
+                x: 20; y: 140; width: 380; height: 200
+                text: "the quick brown fox jumps over the lazy dog\nsecond line of the area\nthird line"
+            }
+        }
+        Item {
+            Rectangle { anchors.fill: parent; color: "#ddeeff" }
+        }
+    }
+
+    // A TextArea filling a ScrollView: a mouse dragged down its text selects
+    // rather than scrolling the view.
+    ScrollView {
+        id: sv
+        x: 20; y: 420; width: 380; height: 120
+        TextArea { id: tsv }
+    }
+
+    readonly property int page: swipe.currentIndex
+    readonly property int tfSel: tf.selectedText.length
+    readonly property int taSel: ta.selectedText.length
+    readonly property int tsvSel: tsv.selectedText.length
+    readonly property real svOffset: sv.offset
+    function fill() {
+        let s: string = ""
+        for i in 0..40 {
+            s += "line " + i + " of the scrolled text\n"
+        }
+        tsv.text = s
+    }
+}

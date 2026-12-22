@@ -1,0 +1,165 @@
+// The platform page: the phone, as a .dil sees it.
+//
+// Screen.* follows the phone -- rotate it, switch dark mode, change the font
+// size or the display size in Settings, and this page re-lays out in the next
+// frame without the activity restarting. `16sp` beside `16dp` shows what the
+// font-size setting does and does not move.
+//
+// What is marked `persist` survives the app being killed and started again:
+// the counter and the note here, and the main screen's own `page`, which is
+// why the app reopens on whichever tab it was left on.
+//
+// Back walks a chain: a popup first, then the StackView below if it has a
+// page pushed, then the main screen's onBackPressed (back to the first tab),
+// and only then the app, which leaves.
+PlatformPage : ScrollView {
+    id: plat
+
+    persist property int    counter: 0
+    persist property string note: ""
+    property int resumes: 0
+    property int suspends: 0
+    property string pasted: ""
+    property string opened: ""
+    property string mode: Screen.darkMode ? "dark" : "light"
+
+    onActivated: resumes = resumes + 1
+    onSuspended: suspends = suspends + 1
+
+    VerticalLayout {
+        width: fill
+        padding: 16
+        spacing: 12
+
+        Text {
+            text: "Screen"
+            color: Theme.onSurface
+            font.pixelSize: Theme.largeFontSize
+        }
+        Text {
+            text: "{Math.round(Screen.width)} x {Math.round(Screen.height)} dp, {Screen.orientation}"
+            color: Theme.onSurface
+        }
+        Text {
+            text: "density {Screen.devicePixelRatio.toFixed(2)} ({Screen.pixelDensity.toFixed(1)} dots/mm), font scale {Screen.fontScale.toFixed(2)}, {plat.mode} mode"
+            color: Theme.onSurfaceVariant
+            wrap: true
+        }
+        Text {
+            text: "safe area insets: left {Math.round(Screen.safeLeft)}, top {Math.round(Screen.safeTop)}, right {Math.round(Screen.safeRight)}, bottom {Math.round(Screen.safeBottom)} dp"
+            color: Theme.onSurfaceVariant
+            wrap: true
+        }
+
+        // What the system font size moves: the left one only.
+        HorizontalLayout {
+            spacing: 16
+            Frame {
+                Text { text: "16sp follows"; font.pixelSize: 16sp; color: Theme.onSurface }
+            }
+            Frame {
+                Text { text: "16dp stays"; font.pixelSize: 16; color: Theme.onSurface }
+            }
+        }
+
+        Text {
+            text: "Application"
+            color: Theme.onSurface
+            font.pixelSize: Theme.largeFontSize
+        }
+        Text {
+            text: "state {Application.state}, activated {plat.resumes}x, suspended {plat.suspends}x"
+            color: Theme.onSurface
+        }
+
+        Text {
+            text: "Persisted"
+            color: Theme.onSurface
+            font.pixelSize: Theme.largeFontSize
+        }
+        HorizontalLayout {
+            spacing: 12
+            Button { text: "-"; onClicked: { plat.counter = plat.counter - 1 } }
+            Label { text: "counter {plat.counter}"; alignment: "center" }
+            Button { text: "+"; onClicked: { plat.counter = plat.counter + 1 } }
+        }
+        TextField {
+            id: noteField
+            placeholderText: "A note that survives a restart (Enter to keep)"
+            onAccepted: { plat.note = text }
+        }
+        Text {
+            text: "kept: [{plat.note}]"
+            color: Theme.onSurfaceVariant
+        }
+
+        Text {
+            text: "Clipboard and links"
+            color: Theme.onSurface
+            font.pixelSize: Theme.largeFontSize
+        }
+        Flow {
+            spacing: 8
+            Button {
+                text: "Copy note"
+                onClicked: { Clipboard.setText(plat.note) }
+            }
+            Button {
+                text: "Paste"
+                onClicked: { plat.pasted = Clipboard.text }
+            }
+            Button {
+                text: "Open example.com"
+                onClicked: {
+                    let ok = Dil.openUrlExternally("https://example.com")
+                    plat.opened = ok ? "opened" : "nothing opened it"
+                }
+            }
+        }
+        Text {
+            text: "pasted: [{plat.pasted}]  {plat.opened}"
+            color: Theme.onSurfaceVariant
+            wrap: true
+        }
+
+        Text {
+            text: "Back"
+            color: Theme.onSurface
+            font.pixelSize: Theme.largeFontSize
+        }
+        Flow {
+            spacing: 8
+            Button {
+                text: "Open a popup"
+                onClicked: { backPopup.open() }
+                Popup {
+                    id: backPopup
+                    modal: true
+                    width: 260
+                    Label { text: "Back closes this first." }
+                }
+            }
+        }
+        Frame {
+            padding: 0
+            StackView {
+                id: backStack
+                width: fill
+                height: 100
+                initialItem: backHome
+
+                Page {
+                    id: backHome
+                    Button {
+                        text: "Push a page"
+                        onClicked: { backStack.push(backDetail) }
+                    }
+                }
+                Page {
+                    id: backDetail
+                    Label { text: "Back pops this, before the screen hears it." }
+                }
+            }
+        }
+    }
+}

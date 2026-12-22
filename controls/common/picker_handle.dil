@@ -1,0 +1,35 @@
+// PickerHandle -- the ring on a colour picker's field and on its sliders:
+// eighteen dp across, a white ring with a thin dark outline, and inside it the
+// colour the picker has (`handleColor`, clear on a slider). The ring takes the
+// accent colour while the picker has the keyboard focus, and thickens while it
+// is pressed.
+//
+// Where it sits is the picker's business: it is put at an x and a y like any
+// element.
+
+PickerHandle : Item {
+    id: root
+
+    property bool pressed: false
+    property bool focused: false
+    property color handleColor: "#00000000"
+
+    width: 18
+    height: 18
+
+    Rectangle {
+        anchors.fill: parent
+        radius: 9
+        color: "transparent"
+        border.width: 1
+        border.color: "#0000008c"
+    }
+    Rectangle {
+        anchors.fill: parent
+        anchors.margins: 1
+        radius: 8
+        color: root.handleColor
+        border.width: root.pressed ? 4 : 3
+        border.color: root.focused ? Theme.accent : "#ffffff"
+    }
+}

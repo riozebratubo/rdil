@@ -1,0 +1,74 @@
+// Controls review 2026-11-23f (tests/regress/controls-1123f/findings.md):
+// controls at a large text size (Android's 200%), set before the screen is
+// built and changed while it is up; menus growing to their rows; driven by
+// review_1123f_probe_dtest.cpp.
+
+Review1123fScale : Item {
+    id: root
+    width: 1400
+    height: 1400
+
+    Rectangle { anchors.fill: parent; color: Theme.window }
+
+    Button       { id: bt;  x: 10;  y: 10;  text: "Button" }
+    CheckBox     { id: cb;  x: 10;  y: 110; text: "CheckBox" }
+    RadioButton  { id: rb;  x: 10;  y: 210; text: "Radio" }
+    Switch       { id: sw;  x: 10;  y: 310; text: "Switch" }
+    ToolButton   { id: tbn; x: 10;  y: 410; text: "Tool" }
+    RoundButton  { id: rbn; x: 10;  y: 510; text: "R" }
+    DelayButton  { id: dbn; x: 10;  y: 610; text: "Delay" }
+    ItemDelegate { id: idl; x: 10;  y: 710; text: "Delegate" }
+    CheckDelegate{ id: cdl; x: 10;  y: 810; text: "CheckDel" }
+    SwipeDelegate{ id: sdl; x: 10;  y: 910; text: "Swipe" }
+    Label        { id: lb;  x: 10;  y: 1010; text: "Label" }
+
+    ComboBox     { id: co;  x: 400; y: 10;  model: ["Alpha", "Beta"] }
+    SpinBox      { id: sp;  x: 400; y: 110; value: 42 }
+    TextField    { id: tf;  x: 400; y: 210; placeholderText: "Place" }
+    TextArea     { id: ta;  x: 400; y: 310; text: "Area" }
+    TabBar {
+        id: tb; x: 400; y: 410
+        TabButton { text: "One" }
+        TabButton { text: "Two" }
+    }
+    GroupBox     { id: gb;  x: 400; y: 510; title: "Group"; Label { text: "in" } }
+    ToolBar {
+        id: tlb; x: 400; y: 710
+        Label { text: "Bar" }
+    }
+    MenuBar {
+        id: mb; x: 400; y: 810
+        Menu { title: "File"; MenuItem { text: "Open" } }
+    }
+    Tumbler      { id: tu;  x: 900; y: 10; model: ["a", "b", "c"] }
+    Frame        { id: fr;  x: 900; y: 400; Label { text: "Framed" } }
+    Pane         { id: pn;  x: 900; y: 500; Label { text: "Paned" } }
+    DelayToolButton { id: dtb; x: 900; y: 600; text: "DTool" }
+
+    Menu {
+        id: menu
+        MenuItem { text: "First item" }
+        MenuItem { text: "Second item"; checkable: true }
+    }
+    Menu {
+        id: menuLong
+        MenuItem { text: "A rather long plain menu entry text" }
+    }
+    Menu {
+        id: menuLongC
+        MenuItem { text: "A rather long checkable entry text"; checkable: true }
+    }
+    Dialog {
+        id: dlg
+        title: "Dialog title"
+        standardButtons: Dialog.Ok | Dialog.Cancel
+        Label { text: "Body text" }
+    }
+    readonly property bool menuFixed: Theme.menuFixedWidth
+    readonly property real menuWidth: Theme.menuWidth
+    function openMenuLong() { menuLong.popup(100, 100) }
+    function openMenuLongC() { menuLongC.popup(100, 100) }
+    function openMenu() { menu.popup(900, 800) }
+    function openDialog() { dlg.open() }
+    function openCombo() { co.open() }
+}

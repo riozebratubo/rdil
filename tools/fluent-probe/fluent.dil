@@ -1,0 +1,109 @@
+// The Fluent style's showcase: samples/demo's controls gallery, built with
+// STYLE fluent, under a strip of the accent's shades as the system gave them.
+
+import "controls_gallery.dil"
+
+Shade : VerticalLayout {
+    property color tint: "#000000"
+    property string label: ""
+    spacing: 2
+    width: 56
+    Rectangle {
+        width: 56
+        height: 28
+        radius: Theme.controlRadius
+        color: tint
+        border.color: Theme.controlStroke
+        border.width: 1
+    }
+    Text {
+        text: label
+        color: Theme.textSecondary
+        font.pixelSize: 11
+        horizontalAlignment: "center"
+    }
+}
+
+FluentGallery : ApplicationWindow {
+    id: root
+    Timer {
+        interval: 400
+        running: true
+        onTriggered: {
+            console.log("PROBE scale " + Theme.desktopScale)
+            console.log("PROBE title x " + ptitle.x + " w " + ptitle.width + " iw " + ptitle.implicitWidth)
+            console.log("PROBE label x " + plabel.x + " w " + plabel.width + " iw " + plabel.implicitWidth + " h " + plabel.height)
+            console.log("PROBE row x " + prow.x + " w " + prow.width)
+            console.log("PROBE b0 x " + pb0.x + " w " + pb0.width + " iw " + pb0.implicitWidth)
+            console.log("PROBE b1 x " + pb1.x + " w " + pb1.width + " iw " + pb1.implicitWidth)
+            console.log("PROBE b2 x " + pb2.x + " w " + pb2.width + " iw " + pb2.implicitWidth)
+            console.log("PROBE b3 x " + pb3.x + " w " + pb3.width + " iw " + pb3.implicitWidth)
+        }
+    }
+    title: "Fluent"
+
+    VerticalLayout {
+        width: fill
+        height: fill
+        padding: 12
+        spacing: 12
+
+        Rectangle {
+            width: fill
+            color: Theme.cardFill
+            radius: Theme.overlayRadius
+            border.color: Theme.frameOutline
+            border.width: 1
+
+            VerticalLayout {
+                width: fill
+                padding: 16
+                spacing: 8
+                Text {
+                    id: ptitle
+                    text: "Fluent -- {Theme.compact ? \"compact\" : \"touch\"}, {Theme.dark ? \"dark\" : \"light\"}"
+                    color: Theme.textPrimary
+                    font.pixelSize: Theme.titleFontSize
+                    font.weight: 600
+                }
+                // Theme.desktopScale, changed while running: the window lays
+                // itself out again at the new size (Windows only).
+                HorizontalLayout {
+                    id: prow
+                    spacing: 8
+                    Text {
+                        id: plabel
+                        text: "desktopScale {Theme.desktopScale}"
+                        color: Theme.textSecondary
+                        font.pixelSize: Theme.smallFontSize
+                        alignment: "center"
+                    }
+                    Button { id: pb0; text: "0.8"; highlighted: Theme.desktopScale == 0.8; onClicked: { Theme.desktopScale = 0.8 } }
+                    Button { id: pb1; text: "0.9"; highlighted: Theme.desktopScale == 0.9; onClicked: { Theme.desktopScale = 0.9 } }
+                    Button { id: pb2; text: "0.95"; highlighted: Theme.desktopScale == 0.95; onClicked: { Theme.desktopScale = 0.95 } }
+                    Button { id: pb3; text: "1.0"; highlighted: Theme.desktopScale == 1.0; onClicked: { Theme.desktopScale = 1.0 } }
+                }
+                Text {
+                    text: "The accent and the shades Windows made of it"
+                    color: Theme.textSecondary
+                    font.pixelSize: Theme.smallFontSize
+                }
+                Flow {
+                    spacing: 8
+                    Shade { tint: Theme.accentLight3; label: "Light3" }
+                    Shade { tint: Theme.accentLight2; label: "Light2" }
+                    Shade { tint: Theme.accentLight1; label: "Light1" }
+                    Shade { tint: Theme.accentBase;   label: "accent" }
+                    Shade { tint: Theme.accentDark1;  label: "Dark1" }
+                    Shade { tint: Theme.accentDark2;  label: "Dark2" }
+                    Shade { tint: Theme.accentDark3;  label: "Dark3" }
+                }
+            }
+        }
+
+        ControlsGallery {
+            width: fill
+            stretch: 1
+        }
+    }
+}

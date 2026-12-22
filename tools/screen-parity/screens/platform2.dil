@@ -1,0 +1,27 @@
+// onActivated and onSuspended, counted transitions; onBackPressed, which takes the key
+// only while there is something to go back from.
+Screen : VerticalLayout {
+    id: root
+    property int on: 0
+    property int off: 0
+    property int depth: 2
+    spacing: 2
+
+    onActivated: { root.on += 1 }
+    onSuspended: { root.off += 1 }
+    onBackPressed: {
+        if root.depth > 0 {
+            root.depth -= 1
+            return true
+        }
+        return false
+    }
+
+    Rectangle {
+        height: 12
+        width: 20 + root.depth * 20
+        color: "#7a5af0"
+        onClicked: { root.depth += 1 }
+    }
+    Text { text: "on {root.on} off {root.off} depth {root.depth} {Application.state}" }
+}

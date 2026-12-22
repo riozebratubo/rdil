@@ -1,0 +1,10 @@
+{
+  "name": "Notes",
+  "id": "org.dil.notes",
+  "bundle_id": "org.dil.notes",
+  "description": "Notes",
+  "category": "public.app-category.productivity",
+  "copyright": "© Notes",
+  "devices": "both",
+  "files_visible": true
+}

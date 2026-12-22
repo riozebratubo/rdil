@@ -1,0 +1,11 @@
+// expect: moves no item, so its target can only be 'null'
+// A WheelHandler moves nothing (the third gaps round gave targets to the drag and the
+// pinch only).
+Wheeling : Item {
+    Rectangle {
+        id: box
+        width: 20
+        height: 20
+    }
+    WheelHandler { target: box }
+}

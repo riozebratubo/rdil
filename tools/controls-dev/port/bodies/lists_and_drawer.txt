@@ -1,0 +1,170 @@
+@@ common/combo_box.dil :: function open() native {
+        // Already open: nothing to do -- it put the
+        // highlight back on the current row under the arrows' feet.
+        if self.opened() {
+            return;
+        }
+        let (me, list) = (self.dil_root_item(), self.list_item());
+        let (enter, exit, grow) = (self.enter_duration() as f32, self.exit_duration() as f32, self.enter_scale() as f32);
+        let over_box = Theme::combo_popup_over_box(self.cx());
+        let dismissed = self.fire_dil_dismissed_();
+        {
+            let p = rdil_ui::popup::popup_of(self.cx(), me);
+            p.content = Some(list);
+            p.enter_ms = enter;
+            p.exit_ms = exit;
+            p.enter_scale = grow;
+            p.anchor = Some(me);
+            p.gap = 4.0;
+            p.over_anchor = over_box;
+        }
+        // This highlights the current row as the list opens, scrolled into view
+        // -- or nothing, scrolled to the top, when no row is current (-1).
+        let current = self.current_index();
+        self.highlight(current);
+        let max_height = self.max_popup_height() as f32;
+        let p = rdil_ui::popup::popup_of(self.cx(), me);
+        p.max_height = max_height;
+        // A press on the box closes the list and does nothing else: tapping
+        // an open combo box shuts it, rather than opening it again.
+        p.swallow_anchor_press = true;
+        // Goes when the app loses the foreground, as a native list does.
+        p.menu_like = true;
+        // On the monitor the box is on, not the one most of its window is on.
+        p.own_monitor = true;
+        // Closed, nothing is highlighted: -1 (dil_dismissed).
+        p.on_dismiss = Some(dismissed);
+        let id = rdil_ui::popup::popup_for(self.cx(), me);
+        rdil_ui::popup::open(self.cx(), id);
+        self.set_opened(true);
+@@ common/combo_box.dil :: function close() native {
+        let me = self.dil_root_item();
+        self.with_dispatch(|cx, d| {
+            let id = rdil_ui::popup::popup_for(cx, me);
+            rdil_ui::popup::close(cx, d, id);
+        });
+        self.set_opened(false);
+        self.set_highlighted_index(-1);
+@@ common/combo_box.dil :: Component.onDestruction: native {
+        let me = self.dil_root_item();
+        rdil_ui::popup::popup_drop(self.cx(), me);
+@@ common/autocomplete_field.dil :: function open() native {
+        if self.opened() {
+            return;
+        }
+        let (me, list) = (self.dil_root_item(), self.list_item());
+        let max_height = self.max_popup_height() as f32;
+        let dismissed = self.fire_dil_dismissed_();
+        let p = rdil_ui::popup::popup_of(self.cx(), me);
+        p.content = Some(list);
+        p.anchor = Some(me);
+        p.gap = 4.0;
+        p.max_height = max_height;
+        // The keys stay with the field: typing goes on while the list is up,
+        // and the arrows and Return come to the handlers above.
+        p.takes_keys = false;
+        p.modal = false;
+        // A press on the field itself is the field's (a caret moved), and
+        // leaves the list up.
+        p.swallow_anchor_press = false;
+        p.menu_like = true;
+        // On the monitor the field is on, not the one most of its window is on.
+        p.own_monitor = true;
+        p.close_on_escape = false; // Escape is the field's, above
+        p.on_dismiss = Some(dismissed);
+        let id = rdil_ui::popup::popup_for(self.cx(), me);
+        rdil_ui::popup::open(self.cx(), id);
+        self.set_opened(true);
+        self.set_highlighted_index(-1);
+@@ common/autocomplete_field.dil :: function close() native {
+        if !self.opened() {
+            return;
+        }
+        let me = self.dil_root_item();
+        self.with_dispatch(|cx, d| {
+            let id = rdil_ui::popup::popup_for(cx, me);
+            rdil_ui::popup::close(cx, d, id);
+        });
+        self.set_opened(false);
+        self.set_highlighted_index(-1);
+@@ common/autocomplete_field.dil :: Component.onDestruction: native {
+        let me = self.dil_root_item();
+        rdil_ui::popup::popup_drop(self.cx(), me);
+@@ common/spin_box.dil :: function dil_valid(n: int) -> bool native {
+        return n != i32::MIN;
+@@ common/spin_box.dil :: function dil_parse(text: string) -> int native {
+        let s = text.as_bytes();
+        let mut digits = !s.is_empty();
+        for (i, &ch) in s.iter().enumerate() {
+            digits = digits && (ch.is_ascii_digit() || (i == 0 && (ch == b'-' || ch == b'+') && s.len() > 1));
+        }
+        if !digits {
+            return i32::MIN;
+        }
+        // Past what an int holds: the nearest end, which the range then clamps
+        // (more digits than any number holds is past either end too).
+        let v = text.parse::<i64>().unwrap_or(if text.starts_with('-') { i64::MIN } else { i64::MAX });
+        if v >= i64::from(i32::MAX) {
+            return i32::MAX;
+        }
+        if v <= i64::from(i32::MIN) {
+            return i32::MIN + 1;
+        }
+        return v as i32;
+@@ common/drawer.dil :: function dil_hold() native {
+        let (me, at) = (self.dil_root_item(), self.overlay_parent());
+        let out = self.position() > 0.0;
+        let (modal, interactive) = (self.modal(), self.interactive());
+        let dismissed = self.fire_dil_dismissed_();
+        let p = rdil_ui::popup::popup_of(self.cx(), me);
+        p.content = Some(me);
+        p.anchor = None;
+        p.origin = at;
+        p.place = rdil_ui::popup::Place::Fill;
+        p.modal = modal && out;
+        p.takes_keys = out; // shut, the keys are the page's
+        p.dismiss_on_press = false; // the dimmed part takes that press itself
+        // Back closes a drawer that is out, by sliding it shut,
+        // and walks straight past one that is shut -- whose layer is only up
+        // so the strip along the edge can hear a drag. Before this, a shut
+        // drawer anywhere in the app ate one Back in every press it was asked.
+        // ...and only an interactive one, as a key press asks before it
+        // closes: one that is not is the app's to shut (its onBackPressed).
+        p.close_on_escape = out && interactive;
+        // Through a flag and its watcher rather than set_position(0): the
+        // slide is slideTo()'s (dil_dismissed sets the flag).
+        p.on_dismiss = Some(dismissed);
+        let id = rdil_ui::popup::popup_for(self.cx(), me);
+        rdil_ui::popup::open(self.cx(), id);
+@@ common/drawer.dil :: function dil_after() native {
+        let me = self.dil_root_item();
+        let id = rdil_ui::popup::popup_for(self.cx(), me);
+        rdil_ui::popup::open(self.cx(), id);
+@@ common/drawer.dil :: function dil_keys(on: bool) native {
+        let me = self.dil_root_item();
+        let active = self.cx().tree.active_focus_item(me);
+        if on && active.is_none() {
+            self.cx().tree.force_active_focus(me);
+        } else if !on {
+            // Shut, nothing in it keeps focus: an editor inside that had it
+            // kept its caret and keyboard while the page's keys went on to
+            // what had focus before it opened (review 2026-11-21d #7). A
+            // closed Popup blurs its tree the same way; a Drawer is never
+            // closed as a Popup, only slid away.
+            if let Some(a) = active.filter(|&a| a != me) {
+                self.cx().tree.set_focus(a, false);
+                self.with_dispatch(|cx, d| rdil_ui::textinput::blur(cx, d, a));
+            }
+            if self.cx().tree.active_focus_item(me) == Some(me) {
+                self.cx().tree.set_focus(me, false);
+            }
+        }
+@@ common/drawer.dil :: function dil_drop() native {
+        let me = self.dil_root_item();
+        self.with_dispatch(|cx, d| {
+            let id = rdil_ui::popup::popup_for(cx, me);
+            rdil_ui::popup::close(cx, d, id);
+        });
+@@ common/drawer.dil :: Component.onDestruction: native {
+        let me = self.dil_root_item();
+        rdil_ui::popup::popup_drop(self.cx(), me);

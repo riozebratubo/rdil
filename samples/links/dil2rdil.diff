@@ -1,0 +1,10 @@
+--- converted/build.rs
++++ hand/build.rs
+@@ -8,6 +8,7 @@
+         &rdilc::build::Options {
+             routes: vec!["links.nav".to_string()],
+             links: vec!["dillinks:".to_string(), "https://example.com/links".to_string()],
++            share_in: vec!["text/plain".to_string(), "image/*".to_string(), "*/*".to_string()],
+             modules: vec!["inbound".to_string()],
+             ..Default::default()
+         },

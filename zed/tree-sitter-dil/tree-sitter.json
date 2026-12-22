@@ -1,0 +1,27 @@
+{
+  "grammars": [
+    {
+      "name": "dil",
+      "camelcase": "Dil",
+      "scope": "source.dil",
+      "path": ".",
+      "file-types": ["dil"],
+      "highlights": "../extension/languages/dil/highlights.scm",
+      "injections": "../extension/languages/dil/injections.scm"
+    }
+  ],
+  "metadata": {
+    "version": "1.0.0",
+    "license": "MIT",
+    "description": "DIL, the declarative UI language of dil/",
+    "authors": [{ "name": "DIL" }]
+  },
+  "bindings": {
+    "c": false,
+    "go": false,
+    "node": false,
+    "python": false,
+    "rust": false,
+    "swift": false
+  }
+}

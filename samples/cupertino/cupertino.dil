@@ -1,0 +1,54 @@
+// The Cupertino style's showcase: samples/demo's controls gallery, built with
+// STYLE cupertino, under a header card in the style's own colours.
+
+import "../demo/controls_gallery.dil"
+
+CupertinoGallery : ApplicationWindow {
+    id: root
+    title: "Cupertino"
+
+    VerticalLayout {
+        width: fill
+        height: fill
+        padding: 16
+        spacing: 16
+
+        Rectangle {
+            width: fill
+            color: Theme.cellFill
+            radius: Theme.cardRadius
+
+            VerticalLayout {
+                width: fill
+                padding: 16
+                spacing: 8
+                Text {
+                    text: "Cupertino -- {Theme.dark ? \"dark\" : \"light\"}"
+                    color: Theme.label
+                    font.pixelSize: Theme.titleFontSize
+                    font.weight: 600
+                }
+                Text {
+                    text: "Tint, green, red and the greys"
+                    color: Theme.labelSecondaryOpaque
+                    font.pixelSize: Theme.smallFontSize
+                }
+                Flow {
+                    spacing: 8
+                    Rectangle { width: 44; height: 28; radius: 8; color: Theme.tint }
+                    Rectangle { width: 44; height: 28; radius: 8; color: Theme.systemGreen }
+                    Rectangle { width: 44; height: 28; radius: 8; color: Theme.systemRed }
+                    Rectangle { width: 44; height: 28; radius: 8; color: Theme.systemOrange }
+                    Rectangle { width: 44; height: 28; radius: 8; color: Theme.gray }
+                    Rectangle { width: 44; height: 28; radius: 8; color: Theme.gray3 }
+                    Rectangle { width: 44; height: 28; radius: 8; color: Theme.gray5 }
+                }
+            }
+        }
+
+        ControlsGallery {
+            width: fill
+            stretch: 1
+        }
+    }
+}

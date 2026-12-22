@@ -1,0 +1,5 @@
+// expect: there is no image at
+// A literal .svg source names a file dilc reads; a missing one is an error.
+Screen : VerticalLayout {
+    Image { source: "svgs/nothing_here.svg" }
+}

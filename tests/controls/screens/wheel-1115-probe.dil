@@ -1,0 +1,59 @@
+// Controls review 2026-11-15, the third of the day (wheel_1115_probe_dtest.cpp):
+// a wheel that comes in parts of a notch, the time picker's spin boxes going
+// round the clock, a CodeView given lines with tabs in them, and a
+// MessageDialog with more to say than the screen is tall.
+Ctl1115Wheel : Item {
+    id: root
+    width: 700; height: 700
+    property string log: ""
+
+    Column {
+        spacing: 10
+        SpinBox { id: spin; value: 5; wheelEnabled: true; onValueModified: { root.log += "v" } }
+        ComboBox { id: combo; width: 140; model: ["a", "b", "c", "d", "e", "f", "g", "h"]; currentIndex: 3
+                   wheelEnabled: true; onActivated: { root.log += "a" } }
+        Tumbler { id: tumbler; model: ["a", "b", "c", "d", "e", "f", "g", "h"]; currentIndex: 3; wheelEnabled: true }
+        TabBar { id: tabs; width: 500; currentIndex: 3; wheelEnabled: true
+            TabButton { text: "a" } TabButton { text: "b" } TabButton { text: "c" } TabButton { text: "d" }
+            TabButton { text: "e" } TabButton { text: "f" } TabButton { text: "g" } }
+        TimePicker { id: clock; hour: 11; minute: 59; is24Hour: false; inputMode: "keyboard"; onEdited: { root.log += "e" } }
+    }
+
+    CodeView {
+        id: code
+        x: 380; y: 0
+        width: 300; height: 200
+        lines: [
+            CodeLine { text: "0123456789012345678901234567890123456789"; spans: [] },
+            CodeLine { text: "\t\t\t\t0123456789012345678901234567890123456789"; spans: [] },
+            CodeLine { text: "ab\tcd\tef"; spans: [] },
+            CodeLine { text: "ab\tcd\tef"; spans: [CodeSpan { start: 0; length: 2; color: "#ff0000" },
+                                                   CodeSpan { start: 3; length: 2; color: "#00ff00" }] }
+        ]
+    }
+
+    // A message with more to say than the screen is tall.
+    property string trace: ""
+    MessageDialog {
+        id: message
+        title: "Error"
+        text: "Something went wrong."
+        detailedText: root.trace
+        buttons: MessageDialog.Ok | MessageDialog.Cancel
+        onAccepted: { root.log += "A" }
+    }
+    function tell() {
+        var t = ""
+        for i in 0..150 { t = t + "line " + i + " of the trace\n" }
+        root.trace = t
+        message.open()
+    }
+
+    function clear() { root.log = "" }
+    function state() -> string {
+        return "" + spin.value + " " + combo.currentIndex + " " + tumbler.currentIndex + " " + tabs.currentIndex + " " + root.log
+    }
+    function time() -> string { return "" + clock.hour + ":" + clock.minute + " " + root.log }
+    function rowWidth() -> real { return code.rowWidth }
+    function gutterWidth() -> real { return code.gutterWidth }
+}

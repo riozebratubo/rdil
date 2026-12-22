@@ -1,0 +1,13 @@
+// expect: `struct` is outside
+Case : Item {
+    Rectangle {
+        width: 40; height: 40
+        ShaderEffect {
+            u0: 0.5
+            fragment {
+struct S { float x; };
+void main() { fColor = vec4(1.0); }
+            }
+        }
+    }
+}

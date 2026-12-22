@@ -1,0 +1,14 @@
+// expect: ok
+Case : Item {
+    Rectangle {
+        width: 40; height: 40
+        ShaderEffect {
+            u0: 0.5
+            fragment {
+                const float kHalf = 0.5;
+                vec3 tint(vec3 c, float k) { return c * k + vec3(kHalf); }
+                void main() { vec4 t = texture(source, dil_TexCoord0); fColor = vec4(tint(t.rgb, u0), t.a); }
+            }
+        }
+    }
+}

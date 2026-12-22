@@ -1,0 +1,10 @@
+{
+  "name": "TaskbarProgress",
+  "id": "org.dil.taskbarprogress",
+  "bundle_id": "org.dil.taskbarprogress",
+  "description": "TaskbarProgress",
+  "category": "public.app-category.utilities",
+  "copyright": "© TaskbarProgress",
+  "min_size": [320, 300],
+  "default_size": [560, 360]
+}

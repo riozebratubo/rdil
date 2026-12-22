@@ -1,0 +1,46 @@
+// A block's own handlers over a list, and over a number inside another block.
+Screen : VerticalLayout {
+    id: root
+    property list<string> words: ["a", "b"]
+    property int n: 2
+    property int came: 0
+    property int went: 0
+    spacing: 2
+
+    VerticalLayout {
+        Repeater {
+            model: root.words
+            onItemAdded: { root.came += 1 }
+            onItemRemoved: { root.went += 1 }
+            Text { text: modelData }
+        }
+    }
+    for g in 2 {
+        VerticalLayout {
+            Repeater {
+                model: root.n
+                onItemAdded: { root.came += 100 }
+                onItemRemoved: { root.went += 100 }
+                Rectangle { width: 20; height: 4; color: "#30d0a0" }
+            }
+        }
+    }
+    Rectangle {
+        width: 30
+        height: 10
+        color: "#7a5af0"
+        onClicked: {
+            root.words.append("c")
+            root.n = root.n % 4 + 1
+        }
+    }
+    Rectangle {
+        width: 30
+        height: 10
+        color: "#d0a030"
+        onClicked: {
+            if (root.words.length > 0) { root.words.removeAt(0) }
+        }
+    }
+    Text { text: "{root.came} {root.went}" }
+}

@@ -1,0 +1,244 @@
+// qry_map.qry -- a worked example: rows into entities.
+//
+// One Database, so no query says which. Every way a query can return rows is in
+// here once: a struct dilc writes, the app's own struct and class, `map natural`
+// with and without camel, explicit lines with `on null` and `via`, a query
+// mapped by name (unchecked, or with a `*`), and the shapes `list`, `one`,
+// `exists` and `changes`.
+
+// (DIL's file includes qry_entities.h in a native block: the Rust types are lib.rs's
+// `map::app`.)
+
+enum Level { Low, Mid = 5, High = 9 }
+
+Database {
+    id: shop
+
+    Migration {
+        version: 1
+        sql: "CREATE TABLE items(
+                  id      INTEGER PRIMARY KEY,
+                  title   TEXT NOT NULL,
+                  user_id INTEGER,
+                  level   INTEGER NOT NULL DEFAULT 0,
+                  kind    TEXT NOT NULL DEFAULT 'Book',
+                  price   REAL,
+                  tags    TEXT,
+                  done    INTEGER NOT NULL DEFAULT 0,
+                  note    TEXT,
+                  data    BLOB
+              )"
+    }
+    Migration { version: 2; sql: "CREATE TABLE owners(id INTEGER PRIMARY KEY, name TEXT NOT NULL)" }
+
+    // A table another program owns, described and compared with a schema that
+    // has one more column than this describes (`n`).
+    table legacy_log {
+        source: "schema/legacy.sql"
+        column int    id   key
+        column string line
+    }
+}
+
+// What queries share: an entity and its lines.
+WithHeading {
+    entity: native "app::ItemMapped"
+    map natural
+    map title -> heading
+}
+
+Items {
+    table: "items"
+
+    // ---- a struct dilc writes -------------------------------------------
+    // id is a primary key (never NULL), title NOT NULL, user_id and price may
+    // be NULL: `int64_t id; std::string title; optional<int64_t> user_id; optional<double> price`.
+    ListGenerated {
+        query: "SELECT id, title, user_id, price FROM {{table}} ORDER BY id"
+        returns: list
+    }
+
+    OneGenerated {
+        property int itemId
+        query: "SELECT id, title FROM {{table}} WHERE id = {itemId}"
+        returns: one
+    }
+
+    HasItem {
+        property int itemId
+        query: "SELECT 1 FROM {{table}} WHERE id = {itemId}"
+        returns: exists
+    }
+
+    Rename {
+        property int    itemId
+        property string title
+        query: "UPDATE {{table}} SET title = {title} WHERE id = {itemId}"
+        returns: changes
+    }
+
+    // An expression has no declared type: the query says it, in the alias.
+    Summary {
+        query: "SELECT count(*) AS \"n:int\", max(price) AS \"top:real?\", min(title) AS \"first:string?\" FROM {{table}}"
+        returns: one
+    }
+
+    // A LEFT JOIN can produce NULLs a NOT NULL column never does.
+    Joined {
+        query: "SELECT i.id, o.name FROM {{table}} i LEFT JOIN owners o ON o.id = i.user_id ORDER BY i.id"
+        returns: list
+    }
+
+    // ---- the app's own classes ------------------------------------------
+    // No `returns:`: an entity means a list. The columns go into members of
+    // their own names, by the members' types.
+    ListNative {
+        entity: native "app::Item"
+        query: "SELECT id, title, user_id, level, kind, price, done, note FROM {{table}} ORDER BY id"
+    }
+
+    // An enum property bound in a query that returns rows.
+    WithLevel {
+        entity: native "app::Item"
+        property Level level
+        query: "SELECT id, title, user_id, level, kind, price, done, note FROM {{table}} WHERE level = {level} ORDER BY id"
+        returns: one
+    }
+
+    ListCamel {
+        entity: native "app::ItemCamel"
+        map natural camel
+        query: "SELECT id, title, user_id, done FROM {{table}} ORDER BY id"
+    }
+
+    // Explicit lines: a column into a member of another name, a NULL turned
+    // into a value, a column converted by a class, braces for several.
+    ListMapped {
+        entity: native "app::ItemMapped"
+        map natural
+        map title -> heading
+        map {
+            user_id -> owner on null -1
+            note    -> note  on null "none"
+        }
+        map tags -> tags via "app::TagsCodec"
+        query: "SELECT id, title, user_id, note, tags FROM {{table}} ORDER BY id"
+    }
+
+    // The same, but from a block that is `use`d.
+    UsesHeading {
+        use WithHeading
+        query: "SELECT id, title FROM {{table}} ORDER BY id"
+    }
+
+    // A column with a name that is not an identifier, quoted in the map line.
+    QuotedColumn {
+        entity: native "app::ItemMapped"
+        map id -> id
+        map "the title" -> heading
+        query: "SELECT id, title AS \"the title\" FROM {{table}} ORDER BY id"
+    }
+
+    ListBlobs {
+        entity: native "app::Blob"
+        query: "SELECT id, data FROM {{table}} WHERE data IS NOT NULL ORDER BY id"
+    }
+
+    // ---- mapped by name -------------------------------------------------
+    // Unchecked, so the columns are not known when this is built.
+    ListFree {
+        entity: native "app::Item"
+        property string clause
+        query: "SELECT id, title, price FROM {{table}} WHERE {{clause}} ORDER BY id"
+        unchecked
+    }
+
+    // With a hole that picks the columns: not checked, so mapped by name.
+    ListPicked {
+        entity: native "app::Item"
+        property string columns
+        query: "SELECT {{columns}} FROM {{table}} ORDER BY id"
+        unchecked
+    }
+
+    // The same names in another order, mapped by name, with a rename.
+    ListReordered {
+        entity: native "app::ItemMapped"
+        map natural
+        map title -> heading
+        query: "SELECT title, id FROM {{table}} ORDER BY id"
+        unchecked
+    }
+
+    // Two lines for one member: the later line wins, though its column comes
+    // first in the row. Checked (columns by position) and unchecked (by name).
+    LaterWins {
+        entity: native "app::ItemMapped"
+        map title -> heading
+        map note  -> heading
+        query: "SELECT note, title FROM {{table}} ORDER BY id"
+    }
+
+    LaterWinsByName {
+        entity: native "app::ItemMapped"
+        map title -> heading
+        map note  -> heading
+        query: "SELECT note, title FROM {{table}} ORDER BY id"
+        unchecked
+    }
+
+    // An alias no table has, in a query nobody prepared: it is in the name
+    // table because a `map` line names it.
+    Aliased {
+        entity: native "app::ItemMapped"
+        map natural
+        map label -> heading
+        query: "SELECT id, title AS label FROM {{table}} ORDER BY id"
+        unchecked
+    }
+
+    // Runs a query from inside a codec, while this one is mid-run: the nested
+    // one has to get a statement of its own.
+    Reentrant {
+        entity: native "app::Nested"
+        map title -> title via "app::NestedCodec"
+        query: "SELECT title FROM {{table}} ORDER BY id"
+    }
+}
+
+Owners {
+    table:  "owners"
+    entity: native "app::Owner"
+
+    // A class with setters, and the entity from the group.
+    ListOwners {
+        query: "SELECT id, name FROM {{table}} ORDER BY id"
+    }
+
+    InsertOwner {
+        property string name
+        query: "INSERT INTO {{table}} (name) VALUES ({name})"
+        returns: changes
+    }
+}
+
+Legacy {
+    // A `*` over a described table: the device's table may have more columns
+    // than the description, so this maps by name whatever the build saw.
+    LegacyNative {
+        entity: native "app::LogRow"
+        query: "SELECT * FROM legacy_log ORDER BY id"
+    }
+
+    // ...and the same over a struct dilc writes from the description.
+    LegacyGenerated {
+        query: "SELECT * FROM legacy_log ORDER BY id"
+        returns: list
+    }
+
+    // Named columns: by position, and the count checked.
+    LegacyFixed {
+        entity: native "app::LogRow"
+        query: "SELECT id, line FROM legacy_log ORDER BY id"
+    }
+}

@@ -1,0 +1,18 @@
+// A matrix4x4's fields, read and written.
+Screen : VerticalLayout {
+    id: root
+    property matrix4x4 m: Dil.matrix4x4()
+    spacing: 4
+
+    Rectangle {
+        width: 60
+        height: 20
+        color: "#7a5af0"
+        onClicked: {
+            m.m14 = m.m14 + 5
+            m.m22 = 2
+        }
+    }
+    Rectangle { width: 20 + root.m.m14; height: 10 * root.m.m22; color: "#30d0a0" }
+    Text { text: "{m.m11} {m.m14} {m.m24}" }
+}

@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The fetch sample's manifest. The one line that matters to dil::net is the
+  INTERNET permission: without it java.net throws a SecurityException and every
+  request comes back as Error::Unsupported saying so.
+
+  No android:usesCleartextTraffic here, so plain http:// is refused by the
+  platform, as it is in any app that does not ask for it. Everything this
+  sample fetches is https.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.example.dil.fetch">
+
+    <uses-feature android:glEsVersion="0x00030000" android:required="true" />
+
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- What dil::net::status() needs to be able to say "wifi" or "offline"
+         rather than "unknown". The toolbar shows it, and it follows the wifi
+         being switched off while the app draws nothing else. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <application
+        android:label="Fetch"
+        android:hasCode="false"
+        android:extractNativeLibs="true"
+        android:allowBackup="false">
+
+        <activity
+            android:name="android.app.NativeActivity"
+            android:exported="true"
+            android:theme="@android:style/Theme.NoTitleBar.Fullscreen"
+            android:configChanges="orientation|keyboardHidden|screenSize|screenLayout|density|uiMode|fontScale">
+
+            <meta-data android:name="android.app.lib_name" android:value="main" />
+
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

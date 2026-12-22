@@ -1,0 +1,22 @@
+// expect: ok
+// dilc review pass 2 (2026-10-18): a user function that REDEFINES a built-in
+// with its exact signature. parse_call prefers the user function on every
+// backend; GLSL 3.30 forbids redefining (ES 3.00 even overloading) a
+// built-in, so the GL text (glsl_to_gles) renames it dil_mix with its call
+// sites.
+Case : Item {
+    Rectangle {
+        width: 40; height: 40
+        ShaderEffect {
+            u0: 0.5
+            fragment {
+                highp vec3 mix(highp vec3 a, highp vec3 b, highp float k) { return a + (b - a) * k * k; }
+                void main()
+                {
+                    lowp vec4 t = texture(source, dil_TexCoord0);
+                    fColor = vec4(mix(t.rgb, vec3(u0), 0.5), t.a);
+                }
+            }
+        }
+    }
+}

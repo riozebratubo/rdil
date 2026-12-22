@@ -1,0 +1,20 @@
+// expect: ok
+// SH-3: HLSL's sign() is an int; sign(d) / 2 is 0.5 on every backend.
+Case : Item {
+    Rectangle {
+        width: 40; height: 40
+        ShaderEffect {
+            u0: 0.5; u1: 0.5; u2: 0.5
+            fragment {
+                void main()
+                {
+                    float d = u0 - 0.75;
+                    float h = sign(d) / 2;
+                    vec3 v = sign(vec3(d)) / 4;
+                    int i = sign(int(d * 4.0));
+                    fColor = vec4(h + 0.5, v.x + 0.5, float(i), 1.0);
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,464 @@
+// Pulse -- the docs/BLUETOOTH.md sample: a BLE heart-rate monitor that
+// remembers its strap, reconnects by itself, can be bound to one strap, and
+// has a Classic serial terminal on the side.
+//
+//   Heart   the beats, the strap's battery, connect / disconnect
+//   Straps  scan for straps, pick one, "only this strap", forget it
+//   Serial  paired devices, an RFCOMM line terminal (an HC-05, say)
+//
+// The shape: C++ owns the Bluetooth (src/pulse_link.cpp, src/serial_link.cpp)
+// and publishes what it knows into the `Ble` global below (src/pulse_bridge.cpp).
+// The screens only read Ble's properties and call Ble's functions.
+
+// The link's phase, as pulse::Phase has it (same values, same order).
+enum Phase { Off, NoAccess, Idle, Connecting, Connected, Waiting }
+
+// One strap a scan heard.
+struct Strap {
+    address: string
+    name:    string
+    rssi:    int
+    saved:   bool
+}
+
+// One device the phone is paired with (Classic).
+struct PairedDevice {
+    address: string
+    name:    string
+}
+
+// Everything Bluetooth, as the screens see it. readonly: a handler may not
+// assign these; the C++ sets them (ui::Ble::set_bpm(...)).
+global Ble {
+    // The adapter and the permissions
+    readonly property string power:       ""
+    readonly property bool   access:      false
+    readonly property bool   locationOff: false
+
+    // The link
+    readonly property Phase  phase:         Phase.Idle
+    readonly property string status:        ""
+    readonly property string deviceName:    ""
+    readonly property string deviceAddress: ""
+    readonly property string error:         ""
+
+    // The remembered strap
+    readonly property string savedAddress: ""
+    readonly property string savedName:    ""
+    readonly property bool   bound:        false
+
+    // Scanning
+    readonly property bool        scanning: false
+    readonly property list<Strap> found:    []
+
+    // What the strap says
+    readonly property int    bpm:      0
+    readonly property bool   contact:  true
+    readonly property int    rrMs:     0
+    readonly property int    beats:    0
+    readonly property int    battery:  -1
+    readonly property string location: ""
+    readonly property string maker:    ""
+
+    // Classic
+    readonly property list<PairedDevice> paired:      []
+    readonly property string             serialState: "closed"
+    readonly property string             serialLog:   ""
+
+    function start() native {
+        crate::pulse_cxx::bridge::start(cx);
+    }
+    function requestAccess() native {
+        crate::pulse_cxx::bridge::request_access(cx);
+    }
+    function powerOn() native {
+        crate::pulse_cxx::bridge::power_on(cx);
+    }
+    function appActivated() native {
+        crate::pulse_cxx::bridge::app_activated(cx);
+    }
+
+    function scan() native {
+        crate::pulse_cxx::bridge::scan(cx);
+    }
+    function stopScan() native {
+        crate::pulse_cxx::bridge::stop_scan(cx);
+    }
+    function connect(address: string) native {
+        crate::pulse_cxx::bridge::connect(cx, &address);
+    }
+    function disconnect() native {
+        crate::pulse_cxx::bridge::disconnect(cx);
+    }
+    function reconnect() native {
+        crate::pulse_cxx::bridge::reconnect(cx);
+    }
+    function forget() native {
+        crate::pulse_cxx::bridge::forget(cx);
+    }
+    function setBound(on: bool) native {
+        crate::pulse_cxx::bridge::set_bound(cx, on);
+    }
+    function resetEnergy() native {
+        crate::pulse_cxx::bridge::reset_energy(cx);
+    }
+    function readBattery() native {
+        crate::pulse_cxx::bridge::read_battery(cx);
+    }
+
+    function listPaired() native {
+        crate::pulse_cxx::bridge::list_paired(cx);
+    }
+    function serialConnect(address: string, secure: bool) native {
+        crate::pulse_cxx::bridge::serial_connect(cx, &address, secure);
+    }
+    function serialSend(text: string) native {
+        crate::pulse_cxx::bridge::serial_send(cx, &text);
+    }
+    function serialClose() native {
+        crate::pulse_cxx::bridge::serial_close(cx);
+    }
+}
+
+// ---- Heart ---------------------------------------------------------------------
+
+HeartPage : VerticalLayout {
+    signal pickStrap()
+
+    readonly property string batteryText: Ble.battery < 0 ? "?" : "{Ble.battery}%"
+
+    padding: 16
+    spacing: 12
+
+    // What stops us, when something does: the adapter, then the permissions.
+    Pane {
+        width: fill
+        visible: Ble.phase == Phase.Off || Ble.phase == Phase.NoAccess
+
+        VerticalLayout {
+            width: fill
+            spacing: 8
+
+            Label {
+                width: fill
+                wrapMode: Text.WordWrap
+                text: Ble.phase == Phase.Off ? dTr("Bluetooth is %1.").arg(Ble.power) : dTr("Pulse needs permission to find and connect to your strap.")
+            }
+            Label {
+                width: fill
+                visible: Ble.locationOff
+                wrapMode: Text.WordWrap
+                color: Theme.error
+                text: dTr("Location is off: before Android 12 a scan finds nothing without it.")
+            }
+            Button {
+                visible: Ble.phase == Phase.Off && Ble.power == "off"
+                text: dTr("Turn Bluetooth on")
+                highlighted: true
+                onClicked: { Ble.powerOn() }
+            }
+            Button {
+                visible: Ble.phase == Phase.NoAccess
+                text: dTr("Allow")
+                highlighted: true
+                onClicked: { Ble.requestAccess() }
+            }
+        }
+    }
+
+    // The beats.
+    Text {
+        width: fill
+        horizontalAlignment: Text.AlignHCenter
+        pixelSize: 96
+        color: Ble.phase == Phase.Connected ? Theme.labelColor : Theme.onSurfaceVariant
+        text: Ble.phase == Phase.Connected && Ble.bpm > 0 ? "{Ble.bpm}" : "--"
+    }
+    Label {
+        width: fill
+        horizontalAlignment: Text.AlignHCenter
+        text: Ble.phase == Phase.Connected ? dTr("bpm  ·  %1 readings").arg(Ble.beats) : dTr("bpm")
+        color: Theme.onSurfaceVariant
+    }
+    Label {
+        width: fill
+        horizontalAlignment: Text.AlignHCenter
+        visible: Ble.phase == Phase.Connected && !Ble.contact
+        color: Theme.error
+        text: dTr("No skin contact: wet the strap's electrodes")
+    }
+
+    // Who, and how it is going.
+    Label {
+        width: fill
+        horizontalAlignment: Text.AlignHCenter
+        wrapMode: Text.WordWrap
+        text: Ble.savedAddress == "" ? dTr("No strap yet") : "{Ble.savedName}: {Ble.status}"
+    }
+    Label {
+        width: fill
+        horizontalAlignment: Text.AlignHCenter
+        visible: Ble.phase == Phase.Connected
+        fontSize: Theme.smallFontSize
+        color: Theme.onSurfaceVariant
+        text: dTr("%1 %2  ·  battery %3  ·  RR %4 ms").arg(Ble.maker).arg(Ble.location).arg(batteryText).arg(Ble.rrMs)
+    }
+    Label {
+        width: fill
+        horizontalAlignment: Text.AlignHCenter
+        visible: Ble.error != ""
+        wrapMode: Text.WordWrap
+        fontSize: Theme.smallFontSize
+        color: Theme.error
+        text: Ble.error
+    }
+
+    HorizontalLayout {
+        width: fill
+        height: content
+        spacing: 8
+
+        Button {
+            visible: Ble.savedAddress == ""
+            text: dTr("Find a strap")
+            highlighted: true
+            onClicked: { pickStrap() }
+        }
+        Button {
+            visible: Ble.savedAddress != "" && (Ble.phase == Phase.Idle || Ble.phase == Phase.Waiting)
+            text: Ble.phase == Phase.Waiting ? dTr("Retry now") : dTr("Connect")
+            onClicked: { Ble.reconnect() }
+        }
+        Button {
+            visible: Ble.phase == Phase.Connected || Ble.phase == Phase.Connecting || Ble.phase == Phase.Waiting
+            text: dTr("Disconnect")
+            onClicked: { Ble.disconnect() }
+        }
+        Button {
+            visible: Ble.phase == Phase.Connected
+            text: dTr("Reset energy")
+            onClicked: { Ble.resetEnergy() }
+        }
+        Button {
+            visible: Ble.phase == Phase.Connected
+            text: dTr("Battery")
+            onClicked: { Ble.readBattery() }
+        }
+    }
+}
+
+// ---- Straps --------------------------------------------------------------------
+
+StrapsPage : VerticalLayout {
+    padding: 16
+    spacing: 8
+
+    // The remembered strap.
+    Pane {
+        width: fill
+        visible: Ble.savedAddress != ""
+
+        VerticalLayout {
+            width: fill
+            spacing: 4
+
+            Label { text: dTr("Remembered: %1").arg(Ble.savedName) }
+            Label {
+                width: fill
+                wrapMode: Text.WrapAnywhere
+                fontSize: Theme.smallFontSize
+                color: Theme.onSurfaceVariant
+                text: Ble.savedAddress
+            }
+            HorizontalLayout {
+                width: fill
+                height: content
+                spacing: 8
+
+                Switch {
+                    stretch: 1
+                    text: dTr("Only this strap")
+                    checked: Ble.bound
+                    onToggled: { Ble.setBound(checked) }
+                }
+                Button {
+                    text: dTr("Forget")
+                    onClicked: { Ble.forget() }
+                }
+            }
+        }
+    }
+
+    HorizontalLayout {
+        width: fill
+        height: content
+        spacing: 8
+
+        Button {
+            text: Ble.scanning ? dTr("Stop") : dTr("Scan")
+            highlighted: !Ble.scanning
+            enabled: Ble.phase != Phase.Off && Ble.phase != Phase.NoAccess
+            onClicked: { if (Ble.scanning) { Ble.stopScan() } else { Ble.scan() } }
+        }
+        Label {
+            stretch: 1
+            text: Ble.bound ? dTr("bound: other straps are hidden") : dTr("%n found", "", Ble.found.length)
+            color: Theme.onSurfaceVariant
+            fontSize: Theme.smallFontSize
+        }
+    }
+
+    ScrollView {
+        width: fill
+        stretch: 1
+
+        VerticalLayout {
+            width: fill
+
+            for s in Ble.found {
+                ItemDelegate {
+                    width: fill
+                    text: s.saved ? "{s.name}  ({s.rssi} dBm)  ✓" : "{s.name}  ({s.rssi} dBm)"
+                    onClicked: { Ble.connect(s.address) }
+                }
+            }
+        }
+    }
+}
+
+// ---- Serial --------------------------------------------------------------------
+
+SerialPage : VerticalLayout {
+    property bool secure: true
+
+    padding: 16
+    spacing: 8
+
+    HorizontalLayout {
+        width: fill
+        height: content
+        spacing: 8
+
+        Button {
+            text: dTr("Paired devices")
+            onClicked: { Ble.listPaired() }
+        }
+        CheckBox {
+            text: dTr("secure")
+            checked: secure
+            onToggled: { secure = checked }
+        }
+        Label {
+            stretch: 1
+            text: Ble.serialState
+            color: Theme.onSurfaceVariant
+            fontSize: Theme.smallFontSize
+        }
+    }
+
+    for d in Ble.paired {
+        ItemDelegate {
+            width: fill
+            text: d.name
+            onClicked: { Ble.serialConnect(d.address, secure) }
+        }
+    }
+
+    HorizontalLayout {
+        width: fill
+        height: content
+        spacing: 8
+
+        TextField {
+            id: line
+            stretch: 1
+            placeholderText: dTr("AT")
+        }
+        Button {
+            text: dTr("Send")
+            enabled: Ble.serialState == "connected"
+            onClicked: { Ble.serialSend(line.text); line.text = "" }
+        }
+        Button {
+            text: dTr("Close")
+            onClicked: { Ble.serialClose() }
+        }
+    }
+
+    ScrollView {
+        width: fill
+        stretch: 1
+
+        Text {
+            width: fill
+            pixelSize: Theme.smallFontSize
+            color: Theme.onSurface
+            wrapMode: Text.WrapAnywhere
+            text: Ble.serialLog
+        }
+    }
+}
+
+// ---- the app -------------------------------------------------------------------
+// Last: a component can only hold components declared before it. The preview
+// shows the first one in the file, so name this one: preview.ps1 -App samples\btguide Pulse
+
+Pulse : Item {
+    id: app
+
+    persist property int tab: 0
+
+    Component.onCompleted: { Theme.dark = Screen.darkMode; Ble.start() }
+    onActivated: { Theme.dark = Screen.darkMode; Ble.appActivated() }
+
+    ApplicationWindow {
+        anchors.fill: parent
+
+        header: ToolBar {
+            Label {
+                stretch: 1
+                text: dTr("Pulse")
+                fontSize: Theme.titleFontSize
+            }
+            Label {
+                text: Ble.phase == Phase.Connected ? "♥ {Ble.bpm}" : Ble.status
+                color: Ble.phase == Phase.Connected ? Theme.labelColor : Theme.onSurfaceVariant
+                fontSize: Theme.smallFontSize
+            }
+        }
+
+        VerticalLayout {
+            width: fill
+            height: fill
+
+            TabBar {
+                width: fill
+                currentIndex: app.tab
+                onCurrentIndexChanged: { app.tab = currentIndex }
+                TabButton { text: dTr("Heart") }
+                TabButton { text: dTr("Straps") }
+                TabButton { text: dTr("Serial") }
+            }
+
+            StackLayout {
+                width: fill
+                stretch: 1
+                currentIndex: app.tab
+
+                HeartPage {
+                    width: fill
+                    height: fill
+                    onPickStrap: { app.tab = 1 }
+                }
+                StrapsPage {
+                    width: fill
+                    height: fill
+                }
+                SerialPage {
+                    width: fill
+                    height: fill
+                }
+            }
+        }
+    }
+}

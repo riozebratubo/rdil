@@ -1,0 +1,11 @@
+// aim: a view's delegate of this shape
+Screen : VerticalLayout {
+    id: root
+    property list<string> words: ["a", "b"]
+    ListView {
+        height: 50
+        model: root.words
+        Text { text: modelData }
+        Text { text: modelData }
+    }
+}

@@ -1,0 +1,9 @@
+{
+  "name": "Reorderprobe",
+  "id": "org.dil.reorderprobe",
+  "bundle_id": "org.dil.reorderprobe",
+  "description": "Reorderprobe",
+  "category": "public.app-category.utilities",
+  "copyright": "© Reorderprobe",
+  "devices": "both"
+}

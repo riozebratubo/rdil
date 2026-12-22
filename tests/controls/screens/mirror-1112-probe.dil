@@ -1,0 +1,130 @@
+// Controls under LayoutMirroring and in a right-to-left language, against the records
+// Quick Controls 6.12 (mirror_1112_probe_dtest.cpp), from the review of
+// 2026-11-12d. A control is mirrored when its layout is -- LayoutMirroring
+// written above it, or the language's direction where nothing is written --
+// and a popup takes the language's.
+
+// Everything under `flipped`.
+Mirror1112 : Item {
+    id: root
+    width: 400; height: 400
+    property bool flipped: true
+
+    Item {
+        anchors.fill: parent
+        LayoutMirroring.enabled: root.flipped
+        LayoutMirroring.childrenInherit: true
+
+        Slider      { id: s;  x: 50;  y: 10;  width: 300; value: 0.3 }
+        ProgressBar { id: pb; x: 50;  y: 80;  width: 300; value: 0.3 }
+        Switch      { id: sw; x: 50;  y: 150; width: 300; text: "Switch" }
+        SpinBox     { id: sb; x: 50;  y: 220; width: 300; value: 5 }
+        Dial        { id: dl; x: 150; y: 290; width: 100; height: 100; value: 0.5 }
+    }
+
+    readonly property bool sliderMirrored: s.mirrored
+    readonly property real sliderAt:       s.visualPosition
+    readonly property real sliderValue:    s.value
+    readonly property bool barMirrored:    pb.mirrored
+    readonly property real barAt:          pb.visualPosition
+    readonly property bool switchMirrored: sw.mirrored
+    readonly property bool spinMirrored:   sb.mirrored
+    readonly property real dialValue:      dl.value
+
+    function toSlider() { s.forceActiveFocus() }
+    function toDial()   { dl.forceActiveFocus() }
+}
+
+// Nothing written at the root: the language decides, but for the part that
+// says it is not mirrored, and the popup follows the language as well.
+Mirror1112Language : Item {
+    id: root
+    width: 400; height: 400
+
+    Slider { id: follows; x: 50; y: 10; width: 300; value: 0.3 }
+
+    Row {
+        id: line
+        x: 50; y: 80; width: 300
+        Rectangle { id: first;  width: 40; height: 20; color: "red" }
+        Rectangle { id: second; width: 40; height: 20; color: "blue" }
+    }
+
+    Item {
+        x: 0; y: 150; width: 400; height: 60
+        LayoutMirroring.enabled: false
+        LayoutMirroring.childrenInherit: true
+        Slider { id: kept; x: 50; y: 0; width: 300; value: 0.3 }
+    }
+
+    Popup {
+        id: sheet
+        x: 50; y: 230; width: 300; height: 100
+        padding: 0; margin: 0
+        Row {
+            width: 300
+            Rectangle { id: popFirst;  width: 40; height: 20; color: "red" }
+            Rectangle { id: popSecond; width: 40; height: 20; color: "blue" }
+        }
+        Slider { id: popSlider; y: 30; width: 300; value: 0.3 }
+    }
+
+    readonly property bool followsMirrored: follows.mirrored
+    readonly property bool keptMirrored:    kept.mirrored
+    readonly property real keptAt:          kept.visualPosition
+    readonly property bool rowTurned:       first.x > second.x
+    readonly property bool popRowTurned:    popFirst.x > popSecond.x
+    readonly property bool popMirrored:     popSlider.mirrored
+
+    function show() { sheet.open() }
+}
+
+// A SwipeView learns that it is mirrored once it has been arranged: its first
+// page is at the other end of the row then.
+Mirror1112Swipe : Item {
+    id: root
+    width: 400; height: 100
+
+    Item {
+        anchors.fill: parent
+        LayoutMirroring.enabled: true
+        LayoutMirroring.childrenInherit: true
+        SwipeView {
+            id: view
+            x: 50; y: 10; width: 300; height: 60
+            Rectangle { color: "red" }
+            Rectangle { color: "green" }
+            Rectangle { color: "blue" }
+            Rectangle { color: "yellow" }
+        }
+    }
+
+    readonly property int page: view.currentIndex
+}
+
+// LayoutMirroring written on an Image is the layout's, as on any Item, and
+// `mirror` is the picture's: the two were one field in the runtime, so the
+// first turned the picture over and mirrored nothing (review 2026-11-16).
+Mirror1112Image : Item {
+    id: root
+    width: 400; height: 100
+
+    Image {
+        id: pic
+        x: 50; y: 10; width: 300; height: 60
+        LayoutMirroring.enabled: true
+        LayoutMirroring.childrenInherit: true
+        Row {
+            width: 300
+            Rectangle { id: picFirst;  width: 40; height: 20; color: "red" }
+            Rectangle { id: picSecond; width: 40; height: 20; color: "blue" }
+        }
+    }
+    Image { id: turned; x: 50; y: 80; width: 20; height: 20; mirror: true }
+
+    readonly property bool pictureTurned: pic.mirror
+    readonly property bool layoutTurned:  pic.LayoutMirroring.enabled
+    readonly property bool rowTurned:     picFirst.x > picSecond.x
+    readonly property bool otherTurned:   turned.mirror
+    readonly property bool otherLayout:   turned.LayoutMirroring.enabled
+}

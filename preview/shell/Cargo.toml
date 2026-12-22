@@ -1,0 +1,31 @@
+# rdil-preview, the preview's shell (DECISIONS D68, D72): the window, the file watcher and
+# the rebuild; the world is the reload library (../world). tools/preview.ps1 (preview.sh
+# on Linux) builds both.
+[package]
+name = "rdil-preview"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "rdil-preview"
+path = "src/main.rs"
+
+[dependencies]
+rdil-preview-abi = { path = "../abi" }
+rdil-sys = { path = "../../crates/rdil-sys" }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+rdil-host-linux = { path = "../../crates/rdil-host-linux" }
+rdil-core = { path = "../../crates/rdil-core" }
+rdil-ui = { path = "../../crates/rdil-ui" }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+rdil-host-macos = { path = "../../crates/rdil-host-macos" }
+rdil-core = { path = "../../crates/rdil-core" }
+rdil-ui = { path = "../../crates/rdil-ui" }
+
+[lints]
+workspace = true

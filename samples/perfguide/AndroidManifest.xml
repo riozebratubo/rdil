@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The app's manifest, and the app's own business: build.ps1 takes the package,
+  the label and the permissions from this file. DIL never reads it.
+
+  android.app.lib_name must stay "main": that is the library dil_android_app()
+  builds, and NativeActivity loads it by that name.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.example.dil.perfguide">
+
+    <!-- GLES 3.0 is what DIL's renderer (dil/render/dil_gl.cpp) draws with. -->
+    <uses-feature android:glEsVersion="0x00030000" android:required="true" />
+
+    <!-- dil::net needs this; an app that makes no request can delete it. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- And this one is dil::net::status(): without it the platform will not
+         say what the network is, and status() answers "unknown" rather than
+         something untrue. An app that never asks can delete it. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <!-- hasCode=false  => no classes.dex in the APK at all.
+         NativeActivity lives in the framework, so we ship zero Java. -->
+    <application
+        android:label="Perf guide"
+        android:hasCode="false"
+        android:extractNativeLibs="true"
+        android:allowBackup="false">
+
+        <activity
+            android:name="android.app.NativeActivity"
+            android:exported="true"
+            android:theme="@android:style/Theme.NoTitleBar.Fullscreen"
+            android:configChanges="orientation|keyboardHidden|screenSize|screenLayout|density|uiMode|fontScale">
+
+            <!-- loads lib/<abi>/libmain.so, calls ANativeActivity_onCreate -->
+            <meta-data android:name="android.app.lib_name" android:value="main" />
+
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

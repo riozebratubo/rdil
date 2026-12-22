@@ -1,0 +1,9 @@
+// samples/links's routes: a link opens a page.
+//
+//   adb shell am start -a android.intent.action.VIEW -d "dillinks://item/42"
+//   adb shell am start -a android.intent.action.VIEW -d "dillinks://note/hello%20there"
+//   https://example.com/links/item/42   (once the site serves gen/links/*)
+routes Nav
+
+route item(itemId: int)      -> ItemPage   path "item/{itemId}"
+route note(body: string)     -> NotePage   path "note/{body}"

@@ -1,0 +1,171 @@
+// Controls review 23 (2026-11-21) fixes, driven by controls_1121_dtest.cpp.
+// Everything is placed by x/y so the test can tap at known dp.
+
+Controls1121Probe : Item {
+    id: root
+    width: 900
+    height: 900
+
+    // ---- ColorDialog: Cancel puts the colour back ----------------------------
+    property color appColor: "#0000ff"
+    ColorDialog { id: dlg; selectedColor: root.appColor }
+    readonly property color dlgSel: dlg.selectedColor
+    readonly property bool dlgOpen: dlg.opened
+    function openDlg() { dlg.open() }
+    function rejectDlg() { dlg.reject() }
+    function acceptDlg() { dlg.accept() }
+
+    // ---- ColorInputs: what the hex field reads --------------------------------
+    property real inH: 0
+    property real inS: 0
+    property real inL: 0
+    property real inA: 1
+    property int inEdits: 0
+    ColorInputs {
+        id: inputs
+        x: 0
+        y: 820
+        width: 400
+        hue: root.inH
+        saturation: root.inS
+        lightness: root.inL
+        alpha: root.inA
+        showAlpha: root.inShowAlpha
+        onColorModified: {
+            root.inH = h
+            root.inS = s
+            root.inL = l
+            root.inA = a
+            root.inEdits = root.inEdits + 1
+        }
+    }
+    property bool inShowAlpha: true
+    function typeHex(t: string) { inputs.apply(0, t) }
+
+    // ---- ColorPickerPalette: margin, custom tick ------------------------------
+    // "simple", 4 a row, at (400, 20), with the "+".
+    ColorPickerPalette {
+        inlineMode: true
+        id: cust
+        x: 400
+        y: 20
+        preset: "simple"
+        columns: 4
+        allowCustom: true
+    }
+    readonly property real custW: cust.width
+    readonly property real custH: cust.height
+    readonly property int custIndex: cust.currentIndex
+    readonly property int custCount: cust.count
+    readonly property color custSel: cust.selectedColor
+    readonly property color custCustom: cust.customColor
+    function custOpen() { cust.openCustom() }
+    // Red held in the custom swatch too, 4 a row at (700, 250): Down three
+    // times from the first lands on the "+" (0, 4, 8, 12).
+    ColorPickerPalette {
+        inlineMode: true
+        id: cust2
+        x: 700
+        y: 250
+        preset: "simple"
+        columns: 4
+        allowCustom: true
+        customColor: "#ff0000"
+    }
+    readonly property int cust2Index: cust2.currentIndex
+    readonly property int cust2Count: cust2.count
+    readonly property color cust2Sel: cust2.selectedColor
+    function focusCust2() { cust2.forceActiveFocus() }
+    // Wrapping at 200: (200 - 8 + 8) / 40 = 5 a row.
+    ColorPickerPalette { id: wrap; inlineMode: true; x: 400; y: 200; width: 200; preset: "simple" }
+    readonly property int wrapPerRow: wrap.perRow
+
+    // ---- Picker keys ----------------------------------------------------------
+    property real sliderPos: 0.5
+    PickerSlider {
+        id: slider
+        x: 0
+        y: 0
+        width: 300
+        position: root.sliderPos
+        fineStep: 1 / 360
+        onPicked: { root.sliderPos = value }
+    }
+    property real sqS: 0.5
+    property real sqL: 0.5
+    SaturationLightnessPicker {
+        id: square
+        x: 0
+        y: 40
+        width: 200
+        height: 100
+        saturation: root.sqS
+        lightness: root.sqL
+        onPicked: {
+            root.sqS = sat
+            root.sqL = light
+        }
+    }
+    function focusSlider() { slider.forceActiveFocus() }
+    function focusSquare() { square.forceActiveFocus() }
+
+    // ColorPicker: the square 12 dp in.
+    ColorPicker { id: cp; x: 0; y: 160; width: 300; squareHeight: 100; selectedColor: "#ff0000" }
+    readonly property color cpSel: cp.selectedColor
+
+    // ---- TimePicker / TimeSpinner ---------------------------------------------
+    TimePicker { id: tp; x: 400; y: 300; hour: 7; minute: 5; is24Hour: true }
+    readonly property int tpHour: tp.hour
+    readonly property int tpMinute: tp.minute
+    readonly property string tpMode: tp.mode
+    readonly property real tpDialSize: tp.dialSize
+    function tpKeyboard() { tp.inputMode = "keyboard" }
+
+    TimeSpinner { id: ts; x: 0; y: 400; hour: 9; is24Hour: false; showSeconds: false }
+    readonly property real tsW: ts.width
+    function tsPm() { ts.hour = 21 }
+
+    // ---- PianoKeyboard --------------------------------------------------------
+    // Two octaves from C4 (60), 14 white keys of 20 dp, at (0, 500).
+    PianoKeyboard { id: piano; x: 0; y: 500; width: 280; height: 100; octaves: 2; baseOctave: 4 }
+    // From C9 (120): only up to G9 (127) are notes.
+    PianoKeyboard { id: high; x: 300; y: 500; width: 280; height: 100; octaves: 2; baseOctave: 9 }
+    function noteAt(x: real, y: real) -> int { return piano.noteAt(x, y) }
+    function highNoteAt(x: real, y: real) -> int { return high.noteAt(x, y) }
+
+    // ---- ToastManager ---------------------------------------------------------
+    ToastManager { id: toasts; x: 600; y: 600; width: 30; height: 100 }
+    readonly property int toastCount: toasts.count
+    readonly property real toastCap: toasts.dil_cap
+    function toastSame() {
+        toasts.show("Saved", 0)
+        toasts.show("Saved", 0)
+        toasts.show("Saved", 0)
+    }
+    function toastMany() {
+        toasts.clear()
+        for i in 0..9 {
+            toasts.show("t{i}", 0)
+        }
+    }
+
+    // ---- CodeView -------------------------------------------------------------
+    property list<CodeLine> code: [
+        CodeLine { text: "one", spans: [] },
+        CodeLine { text: "two", spans: [] },
+        CodeLine { text: "three", spans: [] },
+        CodeLine { text: "\t\tfour", spans: [] },
+        CodeLine { text: "漢字漢字漢字漢字漢字漢字漢字漢字漢字漢字漢字漢字漢字漢字漢字漢字", spans: [] }
+    ]
+    CodeView { id: cv; x: 600; y: 0; width: 280; height: 200; lines: root.code }
+    readonly property int cvSel: cv.selectedLine
+    readonly property int cvFirst: cv.selectionFirst
+    readonly property int cvLast: cv.selectionLast
+    readonly property int cvLongest: cv.longest
+    readonly property real cvRowWidth: cv.rowWidth
+    readonly property real cvCharWidth: cv.charWidth
+    readonly property real cvWidest: cv.dil_widest
+    function cvText() -> string { return cv.selectedText() }
+    function focusCode() { cv.forceActiveFocus() }
+    function cvSetSelected() { cv.selectedLine = 2 }
+}

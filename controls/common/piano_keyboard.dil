@@ -1,0 +1,232 @@
+﻿// PianoKeyboard -- white/black key geometry, note-at-point
+// hit testing, a pressed-note set and note names, with no common equivalent:
+// every app that wants a playable keyboard wrote this layout itself. A pure
+// rendering + geometry surface: it takes no pointer input of its own, so an
+// app builds its playing surface (chords, latch, glissando, hold-to-pick...)
+// from a MultiPointTouchArea placed over it, calling noteAt(x, y). The touch
+// area is the keyboard's sibling, not its child: PianoKeyboard takes no
+// children.
+//
+//     Item {
+//         PianoKeyboard {
+//             id: piano
+//             anchors.fill: parent
+//             octaves: 2
+//             baseOctave: 4
+//             pressed: activeNotes            // map<int, bool>
+//             labels: chordOn ? chordLabels : ({})   // map<int, string>, optional
+//         }
+//         MultiPointTouchArea {
+//             anchors.fill: piano
+//             onTouchUpdated: { ... piano.noteAt(points[i].x, points[i].y) ... }
+//         }
+//     }
+//
+// MIDI numbering: `baseOctave`'s C is `12 * (baseOctave + 1)`, so baseOctave 4
+// starts at middle C (60) -- the octave numbering a MIDI keyboard uses.
+
+PianoKeyboard : Item {
+    id: root
+
+    property int octaves: 2
+    property int baseOctave: 4
+    property bool showNoteNames: true
+
+    // Which notes to highlight, and what to print on them instead of their
+    // name -- both keyed by MIDI note, both the app's to fill; empty by
+    // default (an uninitialized map<K,V> starts empty).
+    property map<int, bool> pressed
+    property map<int, string> labels
+
+    // A single note to mark with a small dot (a sequencer's paint note, or
+    // whatever else an app wants pointed out); -1 draws nothing.
+    property int markedNote: -1
+
+    // No keys at all for `octaves` 0 or less (noteAt then answers -1).
+    // ...and for no more than eleven: MIDI's 128 notes are ten octaves and a
+    // bit, and each key is an element (review 2026-11-14).
+    readonly property int whiteCount: Math.min(11, Math.max(0, root.octaves)) * 7
+    readonly property int blackCount: Math.min(11, Math.max(0, root.octaves)) * 5
+
+    readonly property list<int> whiteSemis: [0, 2, 4, 5, 7, 9, 11]
+    // Black keys within an octave: the white index each sits after, and its
+    // semitone -- two parallel lists rather than a list<list<int>>.
+    readonly property list<int> blackAfterWhite: [0, 1, 3, 4, 5]
+    readonly property list<int> blackSemitone:   [1, 3, 6, 8, 10]
+    readonly property list<string> semiNames:
+        ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
+
+    function whiteMidi(i: int) -> int {
+        let oct = Math.floor(i / 7)
+        return 12 * (root.baseOctave + 1) + 12 * oct + root.whiteSemis[i % 7]
+    }
+
+    // Below C-1 (a `baseOctave` under -1) the name still comes round the
+    // twelve, as `%` of a negative number would not.
+    function noteName(midi: int, withOctave: bool) -> string {
+        let name = root.semiNames[((midi % 12) + 12) % 12]
+        return withOctave ? name + (Math.floor(midi / 12) - 1) : name
+    }
+
+    // labels[midi] when the app set one, else the plain note name.
+    function labelFor(midi: int, withOctave: bool) -> string {
+        if (root.labels.contains(midi)) { return root.labels[midi] }
+        return root.noteName(midi, withOctave)
+    }
+
+    function isPressed(midi: int) -> bool { return root.pressed[midi] == true }
+
+    // MIDI's notes are 0..127: a key outside them (a `baseOctave` under -1,
+    // or one octave too many above) is not drawn, and noteAt never answers
+    // it (review 2026-11-21).
+    function inMidi(midi: int) -> bool { return midi >= 0 && midi <= 127 }
+
+    // White key i's left edge, on a whole dp: keys of a fractional width
+    // drew blurred borders, and each key's own 1 dp border made the line
+    // between two keys 2 dp (review 2026-11-21).
+    function whiteX(i: int) -> real { return Math.round(i * root.width / root.whiteCount) }
+
+    // Half a black key, on whole dp: a black key is 2 * blackHalf + 1 wide,
+    // from whiteX(b) - blackHalf, so its middle is the middle of the 1 dp
+    // line it sits on and its edges are on pixels. Its width was 62 % of an
+    // unrounded white key, up to half a dp beside the line and blurred at
+    // both edges (review 2026-11-22).
+    readonly property real blackHalf: root.whiteCount > 0 ? Math.round(root.width / root.whiteCount * 0.31) : 0
+
+    // Which note is under a point in the control's own dp -- a white key by
+    // column, unless it falls under a black key's narrower, taller top strip,
+    // both as they are drawn. Worked out from where the point is among the
+    // white keys (it walked every black key); -1 where no key is drawn.
+    function noteAt(x: real, y: real) -> int {
+        if (root.whiteCount <= 0 || root.width <= 0) { return -1 }
+        let wkW: real = root.width / root.whiteCount
+        let at: real = x / wkW
+        if (y < Math.round(root.height * 0.62)) {
+            // The boundary between two white keys nearest the point: a black
+            // key sits on it when the white key before it is C, D, F, G or A
+            // -- and is drawn: one past MIDI's 127 is not, and the white key
+            // under it answers there (review 2026-11-22: G9's top right
+            // played nothing beside the missing G#9).
+            let b: int = Math.round(at)
+            if (b >= 1 && b <= root.whiteCount - 1) {
+                let bx: real = root.whiteX(b)
+                if (x >= bx - root.blackHalf && x < bx + root.blackHalf + 1) {
+                    let before: int = b - 1
+                    let k: int = root.blackAfterWhite.indexOf(before % 7)
+                    if (k >= 0) {
+                        let bm: int = 12 * (root.baseOctave + 1) + 12 * Math.floor(before / 7) + root.blackSemitone[k]
+                        if (root.inMidi(bm)) { return bm }
+                    }
+                }
+            }
+        }
+        // The white key whose drawn edges hold x.
+        let wi = Math.floor(at)
+        if (wi > 0 && x < root.whiteX(wi)) { wi = wi - 1 }
+        if (wi < root.whiteCount - 1 && x >= root.whiteX(wi + 1)) { wi = wi + 1 }
+        if (wi < 0) { wi = 0 }
+        if (wi > root.whiteCount - 1) { wi = root.whiteCount - 1 }
+        let m: int = root.whiteMidi(wi)
+        return root.inMidi(m) ? m : -1
+    }
+
+    // White keys, each on whole dp, with a 1 dp line between two and a
+    // frame round them all.
+    Repeater {
+        model: root.whiteCount
+        delegate: Rectangle {
+            required property int index
+            readonly property int midi: root.whiteMidi(index)
+            readonly property bool drawn: root.inMidi(midi)
+            x: root.whiteX(index)
+            y: 0
+            width: root.whiteX(index + 1) - root.whiteX(index)
+            height: root.height
+            color: !drawn ? "#00000000" : root.isPressed(midi) ? Theme.accent : "white"
+
+            Rectangle {
+                visible: drawn && index > 0
+                x: 0
+                width: 1
+                height: parent.height
+                color: "#888888"
+            }
+
+            Text {
+                visible: drawn && root.showNoteNames
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: 4
+                text: root.labelFor(midi, true)
+                color: root.isPressed(midi) ? "white" : "#777777"
+                font.pixelSize: 11
+            }
+
+            Rectangle {
+                visible: drawn && root.markedNote == midi
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.top: parent.top
+                anchors.topMargin: 3
+                width: 7
+                height: 7
+                radius: 3.5
+                color: Theme.accent
+                border.width: 1
+                border.color: "#ffffff"
+            }
+        }
+    }
+    Rectangle {
+        visible: root.whiteCount > 0
+        anchors.fill: parent
+        z: 1
+        color: "#00000000"
+        border.width: 1
+        border.color: "#888888"
+    }
+
+    // Black keys, overlaid on top of the white row.
+    Repeater {
+        model: root.blackCount
+        delegate: Rectangle {
+            required property int index
+            readonly property int oct: Math.floor(index / 5)
+            readonly property int globalWhite: oct * 7 + root.blackAfterWhite[index % 5]
+            readonly property int midi: 12 * (root.baseOctave + 1) + 12 * oct +
+                                         root.blackSemitone[index % 5]
+            visible: root.inMidi(midi)
+            width: root.blackHalf * 2 + 1
+            height: Math.round(root.height * 0.62)
+            x: root.whiteX(globalWhite + 1) - root.blackHalf
+            y: 0
+            z: 2
+            radius: 2
+            color: root.isPressed(midi) ? Theme.accent : "#111111"
+            border.color: "#000000"
+
+            Text {
+                visible: root.showNoteNames
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: 3
+                text: root.labelFor(midi, false)
+                color: "white"
+                opacity: 0.85
+                font.pixelSize: 9
+            }
+
+            Rectangle {
+                visible: root.markedNote == midi
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.top: parent.top
+                anchors.topMargin: 3
+                width: 7
+                height: 7
+                radius: 3.5
+                color: Theme.accent
+                border.width: 1
+                border.color: "#ffffff"
+            }
+        }
+    }
+}

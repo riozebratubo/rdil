@@ -1,0 +1,18 @@
+// aim: a block's handlers or active in a view
+Screen : VerticalLayout {
+    id: root
+    property int hits: 0
+    ListView {
+        width: 100
+        height: 60
+        model: 3
+        delegate: VerticalLayout {
+            height: 20
+            Repeater {
+                model: 2
+                onItemAdded: { root.hits += 1 }
+                Text { text: "x" }
+            }
+        }
+    }
+}

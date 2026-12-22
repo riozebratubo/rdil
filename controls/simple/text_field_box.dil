@@ -1,0 +1,52 @@
+// TextFieldBox -- what a TextField or a TextArea sits in, in the Simple style:
+// an outlined box, the rim thicker and in the accent while it has focus.
+
+import "state_layer.dil"
+
+TextFieldBox : Item {
+    id: art
+
+    property bool focused: false
+    property bool hovered: false
+    // Held down (a ComboBox's box; a text box leaves it false: a press there
+    // is the field's), and where the press landed, for a ripple.
+    property bool pressed: false
+    property real pressX: 0
+    property real pressY: 0
+    // A ComboBox's box: lit under the pointer as well, where the style draws it
+    // (material2's hover veil); a text box leaves it false.
+    property bool hoverTint: false
+    property bool active: true
+    property bool filled: false
+    // `Material.containerStyle: Material.Filled`; only material2 draws
+    // that, so here it is accepted and does nothing.
+    property bool filledContainer: false
+    // The colour of the outline while the field has focus.
+    property color accent: Theme.accent
+    // Where a floating label breaks the outline; this style has none.
+    property real gapStart: 0
+    property real gapWidth: 0
+
+    readonly property color line: !art.active ? Theme.disabledIndicatorColor
+                                : art.focused ? art.accent
+                                              : Theme.outline
+
+    Rectangle {
+        anchors.fill: parent
+        radius: Theme.smallRadius
+        color: art.active ? Theme.surfaceContainer : Theme.disabledContainer
+        border.width: art.focused ? 2 : 1
+        border.color: art.line
+    }
+
+    StateLayer {
+        anchors.fill: parent
+        cornerRadius: Theme.smallRadius
+        ink: Theme.onSurface
+        hovered: art.hovered
+        pressed: art.pressed
+        pressX: art.pressX
+        pressY: art.pressY
+        active: art.active
+    }
+}

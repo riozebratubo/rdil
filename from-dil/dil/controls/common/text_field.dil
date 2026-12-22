@@ -1,0 +1,332 @@
+// TextField: one line of text to type in.
+//
+//     TextField { placeholderText: "Name"; onAccepted: { save(text) } }
+//     TextField { echoMode: "Password"; placeholderText: "Password" }
+//
+// An enum passes through as the name it is written with: `echoMode` and
+// `horizontalAlignment` are strings here, taking the usual words
+// after the dot.
+//
+// The editing is DIL's TextInput -- the caret, the selection, the handles and
+// the phone's keyboard -- and what is around it is the style's TextFieldBox:
+// Material's filled box with a line under it, Simple's outlined one.
+
+native {
+#include "dil/runtime/dil_i18n.h"
+}
+
+TextField : ControlBase {
+    id: control
+
+    // Control.hoverEnabled: whether a mouse pointer over it shows.
+    property bool hoverEnabled: true
+
+    // In the Tab chain, as a TextField is (it sets
+    // activeFocusOnTab): Tab and Shift+Tab move on to the next control, and
+    // its focus lands in the editor (Item::set_focus_proxy). Review 2026-11-02g.
+    activeFocusOnTab: true
+
+    property alias text: field.text
+    property alias placeholderText: field.placeholderText
+    property alias readOnly: field.readOnly
+    property alias maximumLength: field.maximumLength
+    property alias inputMask: field.inputMask
+    property alias cursorPosition: field.cursorPosition
+    property alias selectByMouse: field.selectByMouse
+    property alias autoScroll: field.autoScroll
+    property alias passwordCharacter: field.passwordCharacter
+    property alias activeFocusOnPress: field.activeFocusOnPress
+
+    // Enums, as the name after the dot: "Normal", "NoEcho", "Password" or
+    // "PasswordEchoOnEdit", and "start", "center" or "end".
+    property string echoMode: "Normal"
+    property string horizontalAlignment: "start"
+    property alias persistentSelection: field.persistentSelection
+
+    readonly property alias selectionStart: field.selectionStart
+    readonly property alias selectionEnd: field.selectionEnd
+    readonly property alias preeditText: field.preeditText
+    readonly property alias inputMethodComposing: field.inputMethodComposing
+    readonly property alias canUndo: field.canUndo
+    readonly property alias canRedo: field.canRedo
+    readonly property alias canPaste: field.canPaste
+
+    readonly property alias length: field.length
+    readonly property alias displayText: field.displayText
+    readonly property alias acceptableInput: field.acceptableInput
+    readonly property alias selectedText: field.selectedText
+    readonly property alias contentWidth: field.contentWidth
+
+    readonly property bool hovered: area.hovered
+    readonly property bool visualFocus: field.activeFocus
+
+    callback accepted()
+    callback editingFinished()
+    callback textEdited()
+
+    // `color`, the text's colour; `textColor` is DIL's older name for it
+    // and follows it unless written itself.
+    property color color: control.enabled ? Theme.onSurface : Theme.disabledText
+    property color textColor: control.color
+    property color placeholderColor: control.enabled ? Theme.placeholderText : Theme.disabledText
+    // Dil.Imh* flags, joined with |: which keyboard the phone shows.
+    property alias inputMethodHints: field.inputMethodHints
+    property real  fontSize: Theme.inputFontSize
+
+    // The long spellings of the text's face -- Label's whole set: the size
+    // follows `fontSize` until a screen sets it.
+    property real   font.pixelSize: control.fontSize
+    property string font.family: ""
+    property int    font.weight: 0
+    // bold is the weight read as a yes or no: bold past Medium (see
+    // Button); set, it moves the drawn weight to Bold or back to Normal.
+    property bool   font.bold: control.font_weight > 500
+    property bool   font.italic: false
+    property bool   font.strikeout: false
+    property bool   font.underline: false
+    // Font.MixedCase, AllUppercase, AllLowercase, Capitalize: how the
+    // text is shown; what is typed is kept as typed.
+    property string font.capitalization: "MixedCase"
+    readonly property int dil_shownWeight: control.font_bold == (control.font_weight > 500)
+                                           ? control.font_weight
+                                           : (control.font_bold ? 700 : 400)
+
+    // Material.accent: the colour of the outline and the label while the
+    // field has focus.
+    property color Material.accent: Theme.accent
+
+    // The room between the box and the text: ControlBase's padding, each side
+    // following its pair. The style's is not one number (more at the ends
+    // than above and below), so the vertical pair is the style's while
+    // `padding` is, and follows it once it is written.
+    padding: Theme.textFieldPaddingX
+    verticalPadding: control.padding != Theme.textFieldPaddingX ? control.padding : Theme.textFieldPaddingY
+
+    // The label floats into the outline while the field has focus or text,
+    // where the style says so (Material); otherwise the placeholder
+    // stays inside the editor.
+    property bool floatingLabel: Theme.textFieldFloatingLabel
+    // `Material.containerStyle: Material.Filled`: a tinted box with a line
+    // under it instead of the outline, in the styles that draw the difference
+    // (material2; ColorDialog's input fields are the one place it is used).
+    property bool filledContainer: false
+    readonly property bool floated: control.floatingLabel &&
+                                    (field.text != "" || field.activeFocus)
+
+    // `mirrored`: right to left the text starts at the right, and the
+    // floating label -- and the break in the outline it sits in -- go there.
+    readonly property bool mirrored: control.LayoutMirroring.enabled
+
+    // The floating label's side, as the text's alignment has it: 0 the
+    // left, 1 the middle, 2 the right. The placeholder follows the field's
+    // effectiveHorizontalAlignment, and the outline's gap moves with it.
+    readonly property int dil_labelAlign: control.horizontalAlignment == "center" ? 1
+        : ((control.horizontalAlignment == "end" || control.horizontalAlignment == "right") != control.mirrored) ? 2 : 0
+
+    // The floating label's size, 0.8 up on the outline.
+    property real dil_labelScale: control.floated ? 0.8 : 1
+    Behavior on dil_labelScale { NumberAnimation { duration: 300; easing.type: Easing.OutSine } }
+
+
+    // The floating label's room -- the field less its side paddings -- and
+    // the width it is drawn at: its own, or the room when that is less.
+    readonly property real dil_labelRoom: Math.max(1, control.width - control.leftPadding - control.rightPadding)
+    readonly property real dil_labelW: Math.min(label.implicitWidth, control.dil_labelRoom)
+
+    // A floating label rides up onto the outline, half of it above the box --
+    // above the field's own bounds, as Material draws it, so the field is
+    // textFieldMinHeight tall like a SpinBox or a ComboBox beside it and a
+    // row of the three lines up. `labelOverhang` is that half (0 for a style
+    // with no floating label, or a field with no label).
+    //
+    // The one exception is kept as `topInset`: a field that writes
+    // `topInset: f.labelOverhang` takes that half into its bounds (as
+    // TextField does it by itself when `clip: true`, which dilc lets no
+    // instance write: an instance is given its placement and the
+    // component's own properties) -- the box, the editor and the label all
+    // sit `topInset` lower and the field is that much taller -- which is what
+    // a field first in a ScrollView wants, since a ScrollView always clips
+    // (layouts clip nothing; see dil.h BoxLayout).
+    readonly property real labelOverhang: control.floatingLabel && control.placeholderText != ""
+                                          ? Math.round(label.implicitHeight / 2) : 0
+    property real topInset: 0
+
+    // As tall as a text box at least, and taller when its face asks for it:
+    // TextField is max(textFieldHeight, contentHeight + paddings), so a
+    // field given a 48 px face grows rather than running its line out of the
+    // box.
+    width: fill
+    height: content
+    implicitHeight: field.implicitHeight + control.topPadding + control.bottomPadding + control.topInset
+    minHeight: Theme.textFieldMinHeight + control.topInset
+
+    Accessible.role: Accessible.EditableText
+    Accessible.name: control.placeholderText
+    // Never a masked field's real text: TalkBack would read a password aloud.
+    Accessible.description: control.echoMode == "Normal" ? control.text : ""
+
+    slot background: boxHolder
+    slot contentItem: fieldHolder
+
+    StackLayout {
+        id: boxHolder
+        anchors.fill: parent
+        anchors.topMargin: control.topInset
+        clip: false
+        TextFieldBox {
+            focused: control.visualFocus
+            hovered: control.hovered
+            active: control.enabled
+            filled: field.text != "" || field.activeFocus
+            filledContainer: control.filledContainer
+            accent: control.Material_accent
+            // Where the label floats: with the text's alignment (dil_labelAlign).
+            gapStart: control.dil_labelAlign == 1 ? (control.width - control.dil_labelW * 0.8) * 0.5
+                    : control.dil_labelAlign == 2 ? control.width - control.rightPadding - control.dil_labelW * 0.8
+                    : control.leftPadding
+            gapWidth: control.floated && control.placeholderText != ""
+                      ? control.dil_labelW * 0.8 : 0
+        }
+    }
+
+    // The floating label: at the editor's place while the field is empty and
+    // idle, and up on the outline, at 0.8, once it has focus or text --
+    // MaterialPlaceholderText, 300 ms out-sine either way.
+    Text {
+        id: label
+        visible: control.floatingLabel
+        text: control.placeholderText
+        // No wider than the text's room, cut with an ellipsis past it, as
+        // MaterialPlaceholderText (availableWidth, ElideRight): a long
+        // placeholder ran past the field, and the outline's gap with it.
+        maxWidth: control.dil_labelRoom
+        elide: Text.ElideRight
+        color: !control.enabled ? Theme.disabledText
+             : control.floated && field.activeFocus ? control.Material_accent : control.placeholderColor
+        font.pixelSize: control.font_pixelSize
+        font.family: control.font_family
+        x: control.dil_labelAlign == 1 ? (control.width - control.dil_labelW) * 0.5
+         : control.dil_labelAlign == 2 ? control.width - control.rightPadding - control.dil_labelW
+         : control.leftPadding
+        y: control.floated ? control.topInset - label.implicitHeight / 2
+                           : control.topInset + (control.height - control.topInset - label.implicitHeight) / 2
+        // Shrunk about the middle of the edge it is aligned to (as
+        // transformOrigin Left, Center or Right with the text's alignment),
+        // which `transformOrigin` can only say as a literal.
+        transform: Scale {
+            xScale: control.dil_labelScale
+            yScale: control.dil_labelScale
+            origin.x: control.dil_labelAlign == 1 ? label.width * 0.5
+                    : control.dil_labelAlign == 2 ? label.width : 0
+            origin.y: label.height * 0.5
+        }
+        Behavior on y { NumberAnimation { duration: 300; easing.type: Easing.OutSine } }
+    }
+
+    StackLayout {
+        id: fieldHolder
+        anchors.fill: parent
+        anchors.leftMargin: control.leftPadding
+        anchors.rightMargin: control.rightPadding
+        anchors.topMargin: control.topPadding + control.topInset
+        anchors.bottomMargin: control.bottomPadding
+        clip: false
+
+        // One line, centred in the box, as TextField sets its text.
+        Item {
+        TextInput {
+            id: field
+            // Keys written on the control see a key first and may take it, as on
+            // Where the control is the text item itself.
+            Keys.forwardTo: [control]
+            anchors.left: parent.left
+            anchors.right: parent.right
+            // The exact middle, not anchors.verticalCenter: that lands on a
+            // whole dp (18.625 -> 19 in a 56 dp box), while a ComboBox's Text
+            // and a TextArea's line keep the fraction and snap down to the
+            // pixel -- the field's text sat 1 px below theirs (review
+            // 2026-11-24d #10).
+            y: (parent.height - field.height) * 0.5
+            echoMode: control.echoMode
+            horizontalAlignment: control.horizontalAlignment
+            color: control.textColor
+            placeholderTextColor: control.floatingLabel ? "#00000000" : control.placeholderColor
+            selectionColor: control.Material_accent
+            selectedTextColor: Theme.onAccent
+            font.pixelSize: control.font_pixelSize
+            font.family: control.font_family
+            font.weight: control.dil_shownWeight
+            font.italic: control.font_italic
+            font.strikeout: control.font_strikeout
+            font.underline: control.font_underline
+            font.capitalization: control.font_capitalization
+            selectByMouse: true
+            onAccepted:        { control.accepted() }
+            onEditingFinished: { control.editingFinished() }
+            onTextEdited:      { control.textEdited() }
+        }
+        }
+    }
+
+    // A tap anywhere in the box gives the field focus. A tap, not a press: a
+    // finger that starts on a field to scroll the page must not raise the
+    // keyboard, which is usual on a touch screen (it focuses on release).
+    // The TapHandler joins the press without claiming it and lets go of a finger
+    // that drags, so the list underneath still scrolls.
+    TapHandler {
+        enabled: control.activeFocusOnPress
+        onTapped: { field.forceActiveFocus() }
+    }
+
+    // Hover only: the press goes through to the editor under it, which places the
+    // caret, selects and opens the copy/cut/paste bar itself.
+    MouseArea {
+        id: area
+        anchors.fill: parent
+        hoverEnabled: control.hoverEnabled
+        onPressed: { accepted = false }
+    }
+
+    // an element written inside a control is the control's own child,
+    // drawn over the box and the text and placed against the control with
+    // anchors -- a clear button at the right end. They go here, in a holder
+    // the size of the field that takes no room of its own, over the press
+    // areas above so a button there gets its own presses.
+    default property alias data: overlay.children
+    Item {
+        id: overlay
+        anchors.fill: parent
+    }
+
+    // A screen's `searchField.forceActiveFocus()` means the editor, as it does
+    // here, where the TextField is the editor (Item::set_focus_proxy).
+    // And `validator: IntValidator { }` written on a TextField is its
+    // editor's, as TextField is the TextInput (dilc hands it over).
+    Component.onCompleted: native {
+        self.root().set_focus_proxy(&self.n_field_);
+        dil::validator_take(self.root(), self.n_field_);
+    }
+    Component.onDestruction: native { dil::validator_forget(self.root()); }
+
+    function clear() {
+        field.text = ""
+    }
+    function selectAll() {
+        field.selectAll()
+    }
+    // The rest of TextField methods -- its TextInput's, which this is.
+    function select(start: int, end: int) { field.select(start, end) }
+    function deselect() { field.deselect() }
+    function cut() { field.cut() }
+    function copy() { field.copy() }
+    function paste() { field.paste() }
+    function undo() { field.undo() }
+    function redo() { field.redo() }
+    function insert(position: int, text: string) { field.insert(position, text) }
+    function remove(start: int, end: int) { field.remove(start, end) }
+    // `x` is the field's, (the editor sits inside the padding).
+    function positionAt(x: real) -> int {
+        let at: int = field.positionAt(x - control.leftPadding)
+        return at
+    }
+}

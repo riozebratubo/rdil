@@ -1,0 +1,286 @@
+--- converted/app.rs
++++ hand/app.rs
+@@ -3,155 +3,123 @@
+ 
+ #![allow(dead_code, unused_imports, unused_parens, unused_assignments, non_snake_case, non_upper_case_globals, clippy::all)]
+ 
+-/// C++: `app::person` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn person(mut name: &str, mut role: &str, mut tasks: i32) -> rdil_json::Value {
++// (finished by hand: the store is rdil_ui::dynamic::store(), borrowed for each step)
++
++use rdil_json::Value;
++
++/// C++: `app::person`
++pub fn person(name: &str, role: &str, tasks: i32) -> Value {
+     let mut p = rdil_json::object();
+-    // C++:     p["name"]  = name;
+-    rdil::todo_cxx!("dashboard_app.h:19: rdil_json::Value::new");
+-    // C++:     p["role"]  = role;
+-    rdil::todo_cxx!("dashboard_app.h:20: rdil_json::Value::new");
+-    // C++:     p["tasks"] = tasks;
+-    rdil::todo_cxx!("dashboard_app.h:21: rdil_json::Value::new");
+-    return p.clone();
++    p.set("name", name.into());
++    p.set("role", role.into());
++    p.set("tasks", tasks.into());
++    p
+ }
+ 
+-// C++: `app::seed`, which hands out a static of its own (dil2rdil): a thread-local, borrowed
+-// for one expression at a time: `crate::app::SEED.with_borrow_mut(|seed| ..)`.
+ thread_local! {
+-    pub static SEED: std::cell::RefCell<u32> = std::cell::RefCell::new(12345);
++    static SEED: std::cell::Cell<u32> = const { std::cell::Cell::new(12345) };
+ }
+ 
+-/// C++: `app::roll` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn roll(mut n: i32) -> i32 {
+-    crate::app::SEED.with_borrow_mut(|seed| *seed = ((*seed).wrapping_mul(1103515245)).wrapping_add(12345));
+-    return crate::app::SEED.with_borrow_mut(|seed| (((((*seed) >> ((16) as u32))) % ((n) as u32))) as i32);
++/// C++: `app::roll`: the same pseudo-random numbers as DIL's, so the two dashboards move
++/// alike.
++pub fn roll(n: i32) -> i32 {
++    let s = SEED.with(|c| {
++        let s = c.get().wrapping_mul(1103515245).wrapping_add(12345);
++        c.set(s);
++        s
++    });
++    ((s >> 16) % n as u32) as i32
+ }
+ 
+-/// C++: `app::money` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn money(mut cents: i32) -> String {
+-    let mut b: String = String::new();
+-    b = format!("${}.{:02}", cents / 100, cents % 100);
+-    return b.clone();
++pub fn money(cents: i32) -> String {
++    format!("${}.{:02}", cents / 100, cents % 100)
+ }
+ 
+-/// C++: `app::start` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
++/// What every document can read from the start.
+ pub fn start() {
+-    let mut s = rdil_ui::dynamic::store();
+-    // C++:     s.set("visitors", 1204);
+-    rdil::todo_cxx!("dashboard_app.h:48: rdil_json::Value::new");
+-    // C++:     s.set("orders", 87);
+-    rdil::todo_cxx!("dashboard_app.h:49: rdil_json::Value::new");
+-    // C++:     s.set("revenue", money(912345));
+-    rdil::todo_cxx!("dashboard_app.h:50: rdil_json::Value::new");
+-    // C++:     s.set("uptime", "99.98%");
+-    rdil::todo_cxx!("dashboard_app.h:51: rdil_json::Value::new");
+-    // C++:     s.set("accent", "#3366ff");
+-    rdil::todo_cxx!("dashboard_app.h:52: rdil_json::Value::new");
+-    // C++:     s.set("updated", "just now");
+-    rdil::todo_cxx!("dashboard_app.h:53: rdil_json::Value::new");
+-    // C++:     dil::VecModel<dil::json::Value>& people = s.list("people");
+-    rdil::todo_cxx!("dashboard_app.h:54: &mut rdil_ui::dynamic::List where rdil_ui::model::AppRows<'_, rdil_json::Value> is wanted");
+-    // C++:     if (people.count() == 0)
+-    // C++:     {
+-    // C++:         people.append(person("Ada", "Engineering", 4));
+-    // C++:         people.append(person("Grace", "Compilers", 7));
+-    // C++:         people.append(person("Edsger", "Algorithms", 2));
+-    // C++:     }
+-    rdil::todo_cxx!("dashboard_app.h:55: the variable `app::start::people`");
++    let store = rdil_ui::dynamic::store();
++    let mut s = store.borrow_mut();
++    s.set("visitors", 1204.into());
++    s.set("orders", 87.into());
++    s.set("revenue", money(912345).into());
++    s.set("uptime", "99.98%".into());
++    s.set("accent", "#3366ff".into());
++    s.set("updated", "just now".into());
++    let people = s.list("people");
++    if people.count() == 0 {
++        people.append(person("Ada", "Engineering", 4));
++        people.append(person("Grace", "Compilers", 7));
++        people.append(person("Edsger", "Algorithms", 2));
++    }
+ }
+ 
+-/// C++: `app::tick` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn tick(mut n: i32) {
+-    let mut s = rdil_ui::dynamic::store();
+-    // C++:     s.set("visitors", (int)s.get("visitors").to_int() + roll(9));
+-    rdil::todo_cxx!("dashboard_app.h:68: an expression libclang does not show");
+-    if crate::app::roll(3) == 0 {
+-        // C++:         s.set("orders", (int)s.get("orders").to_int() + 1);
+-        rdil::todo_cxx!("dashboard_app.h:70: an expression libclang does not show");
++/// A second of a live dashboard: one set per key, which reaches only the nodes that read
++/// it.
++pub fn tick(n: i32) {
++    let store = rdil_ui::dynamic::store();
++    let mut s = store.borrow_mut();
++    let v = s.get("visitors").to_int(0) as i32 + roll(9);
++    s.set("visitors", v.into());
++    if roll(3) == 0 {
++        let o = s.get("orders").to_int(0) as i32 + 1;
++        s.set("orders", o.into());
+     }
+-    // C++:     s.set("revenue", money(912345 + n * 731 + roll(500)));
+-    rdil::todo_cxx!("dashboard_app.h:71: rdil_json::Value::new");
+-    // C++:     s.set("updated", std::to_string(n) + " s ago");
+-    rdil::todo_cxx!("dashboard_app.h:72: rdil_json::Value::new");
+-    // C++:     dil::VecModel<dil::json::Value>& people = s.list("people");
+-    rdil::todo_cxx!("dashboard_app.h:74: &mut rdil_ui::dynamic::List where rdil_ui::model::AppRows<'_, rdil_json::Value> is wanted");
+-    // C++:     if (people.count() > 0)
+-    // C++:     {
+-    // C++:         const int i = roll(people.count());
+-    // C++:         dil::json::Value p = people.row(i);
+-    // C++:         p["tasks"] = (int)p["tasks"].to_int() + 1;
+-    // C++:         people.set(i, p);
+-    // C++:     }
+-    rdil::todo_cxx!("dashboard_app.h:75: the variable `app::tick::people`");
++    s.set("revenue", money(912345 + n * 731 + roll(500)).into());
++    s.set("updated", format!("{n} s ago").into());
++    // A row changing in place: the repeat re-reads only that copy.
++    let people = s.list("people");
++    if people.count() > 0 {
++        let i = roll(people.count());
++        let mut p = people.row(i);
++        let t = p["tasks"].to_int(0) as i32 + 1;
++        p.set("tasks", t.into());
++        people.set(i, p);
++    }
+ }
+ 
+-/// C++: `app::add_person` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+ pub fn add_person() {
+-    // C++:     static const char* const names[] = { "Barbara", "Donald", "Frances", "John", "Katherine", "Niklaus" };
+-    rdil::todo_cxx!("dashboard_app.h:86: the static `names` of the C++ type `const char *const[6]`");
+-    // C++:     dil::VecModel<dil::json::Value>& people = dil::dyn::store().list("people");
+-    rdil::todo_cxx!("dashboard_app.h:87: &mut rdil_ui::dynamic::List where rdil_ui::model::AppRows<'_, rdil_json::Value> is wanted");
+-    // C++:     people.append(person(names[people.count() % 6], "New", 0));
+-    rdil::todo_cxx!("dashboard_app.h:88: the variable `app::add_person::people`");
++    const NAMES: [&str; 6] = ["Barbara", "Donald", "Frances", "John", "Katherine", "Niklaus"];
++    let store = rdil_ui::dynamic::store();
++    let mut s = store.borrow_mut();
++    let people = s.list("people");
++    let name = NAMES[(people.count() % 6) as usize];
++    people.append(person(name, "New", 0));
+ }
+ 
+-/// C++: `app::remove_person` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+ pub fn remove_person() {
+-    // C++:     dil::VecModel<dil::json::Value>& people = dil::dyn::store().list("people");
+-    rdil::todo_cxx!("dashboard_app.h:93: &mut rdil_ui::dynamic::List where rdil_ui::model::AppRows<'_, rdil_json::Value> is wanted");
+-    // C++:     if (people.count() > 0)
+-    // C++:         people.remove(people.count() - 1);
+-    rdil::todo_cxx!("dashboard_app.h:94: the variable `app::remove_person::people`");
++    let store = rdil_ui::dynamic::store();
++    let mut s = store.borrow_mut();
++    let people = s.list("people");
++    if people.count() > 0 {
++        let last = people.count() - 1;
++        people.remove(last, 1);
++    }
+ }
+ 
+-/// C++: `app::set_accent` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn set_accent(mut c: &str) {
+-    // C++: inline void set_accent(const std::string& c) { dil::dyn::store().set("accent", c); }
+-    rdil::todo_cxx!("dashboard_app.h:98: rdil_json::Value::new");
++pub fn set_accent(c: &str) {
++    rdil_ui::dynamic::store().borrow_mut().set("accent", c.into());
+ }
+ 
+-/// C++: `app::measure_build` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
++/// the plan's budget, measured where it matters: a 1,000-node document (a Column of 333
++/// Row > Rectangle + Text cards) parsed and built, best of 10. What the screen's log and
++/// logcat show at start.
+ pub fn measure_build() -> String {
+-    let mut doc: String = ("{\"type\":\"Column\",\"spacing\":4,\"children\":[").to_string();
+-    {
+-        let mut i: i32 = 0;
+-        while i < 333 {
+-            doc.push_str((format!("{}{{\"type\":\"Row\",\"spacing\":8,\"children\":[{{\"type\":\"Rectangle\",\"width\":24,\"height\":24,\"radius\":4,\"color\":\"#3366ff\"}},{{\"type\":\"Text\",\"text\":\"Card {}\",\"font\":{{\"pixelSize\":16}}}}]}}", ((if i != 0 { "," } else { "" }).to_string()).as_str(), i.to_string().as_str())).as_str());
+-            i += 1;
+-        }
++    let mut doc = String::from("{\"type\":\"Column\",\"spacing\":4,\"children\":[");
++    for i in 0..333 {
++        doc.push_str(&format!("{}{{\"type\":\"Row\",\"spacing\":8,\"children\":[{{\"type\":\"Rectangle\",\"width\":24,\"height\":24,\"radius\":4,\"color\":\"#3366ff\"}},{{\"type\":\"Text\",\"text\":\"Card {i}\",\"font\":{{\"pixelSize\":16}}}}]}}", if i > 0 { "," } else { "" }));
+     }
+     doc.push_str("]}");
+-    let mut best: f64 = 1e9;
+-    let mut nodes: i32 = 0;
+-    {
+-        let mut r: i32 = 0;
+-        while r < 10 {
+-            // C++:         const auto t0 = std::chrono::steady_clock::now();
+-            rdil::todo_cxx!("dashboard_app.h:116: std::chrono::steady_clock::now with 0 arguments");
+-            // C++:         dil::dyn::BuildReport rep;
+-            rdil::todo_cxx!("dashboard_app.h:117: a /* dil::dyn::BuildReport */ () made");
+-            // C++:         std::unique_ptr<dil::dyn::Tree> t = dil::dyn::build(doc, rep);
+-            rdil::todo_cxx!("dashboard_app.h:118: dil::dyn::build (no rdil twin found)");
+-            // C++:         const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+-            rdil::todo_cxx!("dashboard_app.h:119: a cast to /* std::chrono::duration<double, std::ratio<1, 1000>> */ ()");
+-            // C++:         nodes = t ? t->size() : 0;
+-            rdil::todo_cxx!("dashboard_app.h:120: the variable `app::measure_build::t`");
+-            // C++:         best  = ms < best ? ms : best;
+-            rdil::todo_cxx!("dashboard_app.h:121: the variable `app::measure_build::ms`");
+-            r += 1;
+-        }
++    let mut best = 1e9f64;
++    let mut nodes = 0;
++    for _ in 0..10 {
++        let t0 = std::time::Instant::now();
++        let mut rep = rdil_ui::dynamic::BuildReport::default();
++        let t = rdil_ui::dynamic::build(doc.as_bytes(), &mut rep, None, &rdil_ui::dynamic::BuildLimits::default());
++        let ms = t0.elapsed().as_secs_f64() * 1000.0;
++        nodes = t.as_ref().map_or(0, |t| t.size());
++        best = best.min(ms);
+     }
+-    let mut b: String = String::new();
+-    b = format!("build: {} nodes in {:.2} ms ({:.2} us/node), best of 10", nodes, best, if nodes != 0 { (best * 1000.0) / ((nodes) as f64) } else { 0.0 });
+-    rdil_core::log::info("dashboard", &format!("{}", &b));
+-    return b.clone();
++    let b = format!("build: {nodes} nodes in {best:.2} ms ({:.2} us/node), best of 10", if nodes > 0 { best * 1000.0 / nodes as f64 } else { 0.0 });
++    rdil_core::log::info("dashboard", &b);
++    b
+ }
+--- converted/dashboard.dil
++++ hand/dashboard.dil
+@@ -14,12 +14,6 @@
+ // preview shows a document and reloads it on save:
+ //
+ //   .\tools\preview.ps1 -Sample dashboard -- --layout samples\dashboard\layouts\overview.json
+-
+-native {
+-// (dil2rdil: this block's C++ was)
+-// C++: #include "dashboard_app.h"
+-
+-}
+ 
+ Dashboard : Item {
+     id: app
+--- converted/dil2rdil-report.md
++++ hand/dil2rdil-report.md
+@@ -1,6 +1,6 @@
+ # dil2rdil report: ../dil/samples/dashboard
+ 
+-Converted to `build\dil2rdil\dashboard`.
++Converted to `build/dil2rdil/dashboard`.
+ 
+ | | count |
+ |---|---|
+@@ -69,6 +69,11 @@
+ - `app::money`
+ - `dil_main`
+ 
++## CMakeLists.txt: not carried over
++
++- dil_app() word `StatTile`
++- dil_app() word `Button`
++
+ ## Copied as they are
+ 
+ - WindowsManifest.json

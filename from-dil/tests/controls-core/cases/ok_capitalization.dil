@@ -1,0 +1,16 @@
+// expect: ok
+// font.capitalization on a Text and as a name, on a Label as
+// a string, and worked out while running.
+Shouting : VerticalLayout {
+    id: root
+    property string how: "AllLowercase"
+    property bool loud: true
+    Text { text: "as written"; font.capitalization: Font.AllUppercase }
+    Text { text: "Straße"; font.capitalization: "AllUppercase" }
+    Text { text: "mixed"; font.capitalization: Font.MixedCase }
+    Text { text: "each word"; font.capitalization: Font.Capitalize }
+    Text { text: "by name"; font.capitalization: root.how }
+    Text { text: "by choice"; font.capitalization: root.loud ? "AllUppercase" : "MixedCase" }
+    Label { text: "a label"; font.capitalization: "AllUppercase" }
+    Label { text: root.how.toUpperCase() }
+}

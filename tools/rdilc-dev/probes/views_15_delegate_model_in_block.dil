@@ -1,0 +1,15 @@
+// aim: a DelegateModel in a repeated block
+Screen : VerticalLayout {
+    id: root
+    property list<string> words: ["a", "b"]
+    for i in 0..2 {
+        VerticalLayout {
+            DelegateModel {
+                id: dm
+                model: root.words
+                delegate: Text { text: modelData }
+            }
+            ListView { height: 40; model: dm }
+        }
+    }
+}

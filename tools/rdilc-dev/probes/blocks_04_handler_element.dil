@@ -1,0 +1,12 @@
+// aim: a handler element, an animation or an attached element in a repeated block
+Screen : VerticalLayout {
+    id: root
+    for i in 0..2 {
+        Rectangle {
+            width: 10
+            height: 10
+            DragHandler { }
+            NumberAnimation on opacity { from: 0; to: 1; duration: 100 }
+        }
+    }
+}

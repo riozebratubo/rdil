@@ -1,0 +1,27 @@
+{
+  "type": "Column",
+  "id": "overview",
+  "spacing": 12,
+  "children": [
+    { "type": "Text", "text": "Today, updated {@updated}", "font": { "pixelSize": 16 }, "color": "#808080" },
+    {
+      "type": "Grid",
+      "columns": 2,
+      "spacing": 10,
+      "children": [
+        { "type": "StatTile", "id": "visitors", "label": "Visitors", "value": "{@visitors}", "accent": "@accent", "onTapped": "accentBlue" },
+        { "type": "StatTile", "id": "orders", "label": "Orders", "value": "{@orders}", "accent": "#e08a00", "onTapped": "accentGreen" },
+        { "type": "StatTile", "id": "revenue", "label": "Revenue", "value": "@revenue", "accent": "#2e9e5b" },
+        { "type": "StatTile", "id": "uptime", "label": "Uptime", "value": "@uptime", "accent": "#8a4fd0" }
+      ]
+    },
+    {
+      "type": "Rectangle",
+      "width": "100%",
+      "height": "8px",
+      "radius": 4,
+      "color": "@accent"
+    },
+    { "type": "Text", "text": "Tap a tile: the accent comes from the store, and the bar above reads it too.", "color": "#808080", "wrapMode": "WordWrap", "width": "100%" }
+  ]
+}

@@ -1,0 +1,97 @@
+// Controls review 24 (2026-11-21, second pass) fixes, driven by
+// controls_1121b_dtest.cpp. The group cases run in every style; the art cases
+// read the Material You style's own parts (run with -Style materialyou).
+
+Controls1121bProbe : Item {
+    id: root
+    width: 600
+    height: 600
+
+    // ---- 1. checkAll() on an exclusive group keeps one on ------------------
+    ButtonGroup { id: ex }
+    Column {
+        x: 0
+        y: 0
+        CheckBox { id: ex1; text: "a"; ButtonGroup.group: ex; checked: true }
+        CheckBox { id: ex2; text: "b"; ButtonGroup.group: ex }
+        CheckBox { id: ex3; text: "c"; ButtonGroup.group: ex }
+    }
+    readonly property int exOn: (ex1.checked ? 1 : 0) + (ex2.checked ? 1 : 0) + (ex3.checked ? 1 : 0)
+    readonly property int exState: ex.checkState
+    function exCheckAll() { ex.checkAll() }
+    function exUncheckAll() { ex.uncheckAll() }
+    // ...and a group that is not exclusive still checks them all.
+    ButtonGroup { id: inc; exclusive: false }
+    Column {
+        x: 150
+        y: 0
+        CheckBox { id: in1; text: "a"; ButtonGroup.group: inc }
+        CheckBox { id: in2; text: "b"; ButtonGroup.group: inc }
+    }
+    readonly property int incOn: (in1.checked ? 1 : 0) + (in2.checked ? 1 : 0)
+    function incCheckAll() { inc.checkAll() }
+
+    // ---- 2. two checked before their group is built: the last stays on ------
+    Column {
+        x: 300
+        y: 0
+        RadioButton { id: late1; text: "a"; ButtonGroup.group: late; checked: true }
+        RadioButton { id: late2; text: "b"; ButtonGroup.group: late; checked: true }
+        RadioButton { id: late3; text: "c"; ButtonGroup.group: late }
+    }
+    ButtonGroup { id: late }
+    readonly property bool late1On: late1.checked
+    readonly property bool late2On: late2.checked
+    readonly property int lateState: late.checkState
+    // A group turned exclusive later keeps one too.
+    ButtonGroup { id: turn; exclusive: false }
+    Column {
+        x: 450
+        y: 0
+        CheckBox { id: tu1; text: "a"; ButtonGroup.group: turn; checked: true }
+        CheckBox { id: tu2; text: "b"; ButtonGroup.group: turn; checked: true }
+    }
+    readonly property int turnOn: (tu1.checked ? 1 : 0) + (tu2.checked ? 1 : 0)
+    readonly property bool tu2On: tu2.checked
+    function makeExclusive() { turn.exclusive = true }
+
+    // ---- 3, 7. Material You Switch art -----------------------------------
+    property bool swOn: true
+    SwitchIndicator { id: swArt; x: 0; y: 200; checked: root.swOn }
+    function swToggle() { root.swOn = !root.swOn }
+    // The Switch hands its mirroring to the art.
+    Switch { id: swMirror; x: 100; y: 200; LayoutMirroring.enabled: true }
+    Switch { id: swPlain; x: 200; y: 200 }
+
+    // ---- 4. wavy progress, low value ------------------------------------
+    property real pv: 0.01
+    ProgressTrack { id: wavyArt; x: 0; y: 260; width: 300; height: 10; wavy: true; position: root.pv }
+    function setPv(v: real) { root.pv = v }
+
+    // ---- 5. slider ends while held ------------------------------------------
+    property real sp: 0
+    property bool held: false
+    SliderGroove { id: sg; x: 0; y: 300; width: 300; height: 44; position: root.sp; pressed: root.held }
+    function setSp(v: real) { root.sp = v }
+    function setHeld(v: bool) { root.held = v }
+    property real rf: 0
+    property real rs: 1
+    RangeGroove {
+        id: rg
+        x: 0
+        y: 360
+        width: 300
+        height: 44
+        first: root.rf
+        second: root.rs
+        firstPressed: root.held
+        secondPressed: root.held
+        pressed: root.held
+    }
+    function setRange(a: real, b: real) { root.rf = a; root.rs = b }
+
+    // ---- 6. check box unchecks with a fade ---------------------------------
+    property bool cbOn: true
+    CheckIndicator { id: cbArt; x: 0; y: 420; checked: root.cbOn }
+    function cbToggle() { root.cbOn = !root.cbOn }
+}

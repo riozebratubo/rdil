@@ -1,0 +1,99 @@
+// Windows -- every Window the app has, in one place (dil/runtime/dil_windows.h).
+//
+//     property Window front: Windows.active()
+//     Text { text: "{Windows.count} open, in front: {front.title}" }
+//     Button { text: "Close all"; onClicked: Windows.closeAll() }
+//     Repeater {
+//         model: Windows.all()
+//         delegate: Button { text: Windows.titleOf(modelData); onClicked: Windows.raise(modelData) }
+//     }
+//
+// The list is every Window built and not yet destroyed, shown or hidden, in
+// the order they were built: those written in a .dil, those a statement
+// created (`DocWindow.create(box, { ... })`) and those of a Repeater's or an
+// Instantiator's delegate. A Window value names one; a null one is the app's
+// own window, which is in no list.
+//
+// `revision` moves with every change to any of them -- one shown, hidden,
+// created, destroyed, moved, sized, renamed, activated -- and the functions a
+// binding calls read it, so a binding showing the list follows it, and
+// `Connections { target: Windows; function onRevisionChanged() { ... } }`
+// hears each change. `count` is how many are up.
+//
+// The calls that change something run from a handler. show(), hide(),
+// close() and the show variants are done in the next frame, by the Window
+// itself; close() asks its onClosing first, as its close button does.
+// raise(), activate() and lower() go to the desktop's window at once. On a
+// phone a Window covers the screen, and there is no front or back.
+
+native {
+#include "dil/runtime/dil_window.h"
+#include "dil/runtime/dil_windows.h"
+}
+
+global Windows {
+    readonly property int revision: 0
+    readonly property int count: 0
+
+    // revision and count follow dil::windows from when the first Window is
+    // built (window.dil calls this); with none there is nothing to follow.
+    function dil_listen() native {
+        dil::windows::set_listener(+[](uint32_t r_) {
+            Windows::set_count(dil::windows::count());
+            Windows::set_revision((int)r_);
+        });
+    }
+
+    // The lists: every Window, and those up now.
+    function all() -> list<Window> reads(revision) native { return dil::windows::all(); }
+    function shown() -> list<Window> reads(revision) native { return dil::windows::shown(); }
+    // The first one titled `title`, shown or not; null for none.
+    function find(title: string) -> Window reads(revision) native { return dil::windows::find(title); }
+
+    // The one with the keyboard: null for the app's own window, and while
+    // the app has not got it (appActive() says which).
+    function active() -> Window reads(revision) native { return dil::windows::active(); }
+    function appActive() -> bool reads(revision) native { return dil::windows::app_active(); }
+    function isActive(w: Window) -> bool reads(revision) native {
+        return w && dil::windows::app_active() && dil::windows::active() == w;
+    }
+
+    // What one is: shown, its title, whose it is, whether it blocks or is
+    // blocked by a modal one.
+    function isShown(w: Window) -> bool reads(revision) native {
+        const dil::WindowState* s_ = dil::windows::state_of(w);
+        return s_ && s_->visible;
+    }
+    function titleOf(w: Window) -> string reads(revision) native {
+        const dil::WindowState* s_ = dil::windows::state_of(w);
+        return s_ ? s_->title : std::string();
+    }
+    function owner(w: Window) -> Window reads(revision) native { return dil::windows::owner(w); }
+    function isIndependent(w: Window) -> bool reads(revision) native { return dil::windows::independent(w); }
+    function isModal(w: Window) -> bool reads(revision) native {
+        const dil::WindowState* s_ = dil::windows::state_of(w);
+        return s_ && s_->visible && s_->modality != 0;
+    }
+    function isBlocked(w: Window) -> bool reads(revision) native {
+        const dil::WindowState* s_ = dil::windows::state_of(w);
+        return dil::windows::blocked(s_ ? *s_ : dil::main_window());
+    }
+
+    // Asked of the Window, done in the next frame.
+    function show(w: Window) native { dil::windows::ask(w, dil::windows::kShow); }
+    function showMaximized(w: Window) native { dil::windows::ask(w, dil::windows::kShowMaximized); }
+    function showMinimized(w: Window) native { dil::windows::ask(w, dil::windows::kShowMinimized); }
+    function showFullScreen(w: Window) native { dil::windows::ask(w, dil::windows::kShowFullScreen); }
+    function hide(w: Window) native { dil::windows::ask(w, dil::windows::kHide); }
+    function close(w: Window) native { dil::windows::ask(w, dil::windows::kClose); }
+    function closeAll() native { dil::windows::close_all(); }
+    function hideAll() native { dil::windows::hide_all(); }
+
+    // Through the desktop, at once.
+    function raise(w: Window) native { dil::windows::raise(w); }
+    function activate(w: Window) native { dil::windows::activate(w); }
+    function lower(w: Window) native { dil::windows::lower(w); }
+    // Every one up and Windowed, stepped `step` dp right and down from where
+    // the first is, and raised in turn.
+    function cascade(step: int) native { dil::windows::cascade(step); }
+}

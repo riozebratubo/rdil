@@ -1,0 +1,882 @@
+// Fetch -- dil::net, from a screen.
+//
+// Six pages, one per thing the network module does:
+//
+//   Simple    a GET and a POST, and the frame counter that shows an idle app
+//             drawing nothing while a request is in flight and exactly one
+//             frame when it lands
+//   Download  ten megabytes to a file, with a bar that moves and a Cancel
+//             that works
+//   Upload    a multipart body -- a field and a file -- with its own bar
+//   Session   cookies that survive a restart, a request that retries, and a
+//             certificate pin that accepts the right server and refuses the
+//             wrong one
+//   JSON      a real API's answer parsed with Response::json(), its fields on
+//             the screen and its array as model rows -- and a document built
+//             here, posted, and read back out of what the server echoed
+//   More      the HTTP cache, a list streamed a row at a time, a
+//             WebSocket { } echo, and a request through a proxy that asks
+//
+// What every page has in common is the two things v13 promises about a
+// request: the handler runs on the frame thread, so it writes the screen's
+// properties exactly as an onClicked does -- no queue of its own, no "post
+// this back to the UI thread" -- and an idle app draws only the frames it
+// needs.
+//
+// The network code is the native functions below and the templates in
+// fetch_app.h. There is no HttpRequest element: a .dil reaches dil::net
+// through `native { }` and `bind`, and the declarative layer over it is
+// written on top of this API rather than inside DIL.
+
+// One slide of what the JSON page fetches. C++ fills these out of the array in
+// the response -- see fetch_json.cpp -- and the page below repeats them.
+struct Slide {
+    title:  string
+    kind:   string
+    detail: string
+}
+
+Fetch : Item {
+    id: app
+
+    property int tab: 0
+
+    // ---- page 1: a plain request -----------------------------------------------
+    //
+    // httpbin.org echoes what it was sent, which makes a POST worth looking at,
+    // and /delay/3 answers after three seconds, which makes the frame count
+    // worth looking at. Any HTTPS URL does.
+
+    property string getUrl:      "https://httpbin.org/get"
+    property string postUrl:     "https://httpbin.org/post"
+    property string slowUrl:     "https://httpbin.org/delay/3"
+    property string redirectUrl: "https://httpbin.org/redirect/2"
+
+    property bool   busy:       false
+    property string outcome:    ""     // "200 OK", or "timeout: ..."
+    property string landedUrl:  ""     // where the answer came from, after redirects
+    property int    bytes:      0
+    property int    elapsedMs:  0
+    property string payload:    ""     // the body
+    property int    sentAtFrame: 0
+
+    // ---- page 2: a download ----------------------------------------------------
+    //
+    // Cloudflare's speed-test endpoint answers with exactly as many bytes as it
+    // is asked for, over HTTPS, which is what a progress bar needs: a
+    // Content-Length to be a fraction of.
+
+    property string downloadUrl: "https://speed.cloudflare.com/__down?bytes=10485760"
+
+    property bool   dlBusy:     false
+    property real   dlProgress: 0      // 0..1, or -1 when the server gave no total
+    property int    dlKb:       0
+    property int    dlTotalKb:  0
+    property string dlOutcome:  ""
+    property string dlFile:     ""     // where it was written
+
+    // ---- page 3: an upload -----------------------------------------------------
+
+    property string uploadUrl: "https://httpbin.org/post"
+    property int    uploadKb:  512     // how big a file to make and send
+
+    property bool   upBusy:     false
+    property real   upProgress: 0
+    property int    upKb:       0
+    property int    upTotalKb:  0
+    property string upOutcome:  ""
+    property string upEcho:     ""
+
+    // ---- page 4: a session -----------------------------------------------------
+
+    property string cookieSetUrl:  "https://httpbin.org/cookies/set?dil=hello"
+    property string cookieShowUrl: "https://httpbin.org/cookies"
+    property string retryUrl:      "https://httpbin.org/status/503"
+    property string pinUrl:        "https://httpbin.org/get"
+
+    property bool   seBusy:     false
+    property string seOutcome:  ""
+    property string sePayload:  ""
+    property int    seAttempts: 0
+    property string serverPin:  ""
+
+    // ---- page 5: JSON ----------------------------------------------------------
+    //
+    // httpbin.org/json answers with a little slideshow: three strings and an
+    // array of objects, one of which has an array of its own and one of which
+    // does not -- which is the ordinary shape of an API, and what makes
+    // reading it worth showing.
+
+    property string jsonUrl:     "https://httpbin.org/json"
+    property string jsonPostUrl: "https://httpbin.org/post"
+
+    property bool   jsBusy:    false
+    property string jsOutcome: ""
+    property string jsError:   ""     // where the parse stopped, if it did
+    property int    jsBytes:   0
+    property int    jsParseUs: 0      // how long the parse took
+
+    property string jsTitle:  ""
+    property string jsAuthor: ""
+    property string jsDate:   ""
+    property int    jsCount:  0
+    property string jsEcho:   ""      // what came back from the POST, pretty-printed
+
+    // The array, as rows. A model<T> is C++'s to own and to change; the page
+    // repeats it and is told when it changes, which here is once per fetch.
+    property model<Slide> jsSlides bind "(crate::app::slides(cx))"
+
+    // ---- page 6: more ----------------------------------------------
+    //
+    // httpbin.org/cache/60 says its answer is fresh for a minute, so the
+    // second fetch of it never reaches the network. jsonplaceholder's /photos
+    // is five thousand objects in one array: streamed, each is handled and
+    // dropped as it completes. echo.websocket.org says back what it is sent.
+    // The proxy is one the person names -- tests/net-http/proxy_server.py on a
+    // computer on the same wifi will do.
+
+    property string cacheUrl:      "https://httpbin.org/cache/60"
+    property string streamUrl:     "https://jsonplaceholder.typicode.com/photos"
+    property string wsUrl:         "wss://echo.websocket.org"
+    property string proxyAddr:     ""
+    property string proxyUser:     ""
+    property string proxyPassword: ""
+
+    property bool   mrBusy:    false
+    property string mrOutcome: ""
+    property int    mrRows:    0
+    property string mrLastRow: ""
+    property string wsSaid:    ""
+    property int    wsHeard:   0
+
+    // ---- what the host is doing ------------------------------------------------
+    //
+    // All three are plain values read once per frame drawn, which is the point:
+    // a screen watches the network without a callback having been the only way
+    // to hear about it. `bind` is polled in build(), and a poll that changes
+    // nothing changes nothing -- none of these wakes a frame of its own.
+
+    // What the network is, and whether there is one. Written by the watcher
+    // app::watch_network() installs below rather than read by a `bind`: the
+    // screen is told when the answer changes, on the frame thread, and that
+    // wakes the one frame that shows it -- an idle app draws nothing until the
+    // network actually moves.
+    property string netStatus: ""
+    property bool   online:    true
+
+    property int frames:   0 bind "crate::app::STATE.with_borrow_mut(|state| (state.frames))"
+    property int inFlight: 0 bind "(rdil_net::in_flight())"
+    property int cookies:  0 bind "((rdil_net::cookies::count()) as i32)"
+
+    // ---- the whole of the network code -----------------------------------------
+    //
+    // Each one returns at once, having put the request on dil::net's worker
+    // pool. The handlers are called later, on the frame thread; `self` is safe
+    // to pass because a DIL screen lives for the process.
+
+    function watchNetwork() native {
+        // (Fetch is written later through self.me(), D77)
+        crate::app::watch_network(self);
+    }
+
+    function sendGet(url: string) native {
+        crate::app::begin(self);
+        let screen = self.me();
+        let _ = { let dil_cb0 = move |cx: &mut rdil_ui::Cx, r: &rdil_net::Response| {
+            let r = r.clone();
+            screen.with(cx, move |screen| {
+                { let dil_a1 = &r; crate::app::arrived(screen, dil_a1) };
+            });
+        }; rdil_net::get(self.cx(), &url, dil_cb0) };
+    }
+
+    function sendPost(url: string) native {
+        crate::app::begin(self);
+        let screen = self.me();
+        rdil_net::post(self.cx(), &url, crate::app::post_body(), "application/json", move |cx: &mut rdil_ui::Cx, r: &rdil_net::Response| {
+            let r = r.clone();
+            screen.with(cx, move |screen| crate::app::arrived(screen, &r));
+        });
+    }
+
+    function startDownload() native {
+        crate::app::start_download(self);
+    }
+    function cancelDownload() native {
+        crate::app::cancel_download(self);
+    }
+    function startUpload() native {
+        crate::app::start_upload(self);
+    }
+
+    function setCookie() native {
+        crate::app::set_cookie(self);
+    }
+    function showCookies() native {
+        crate::app::show_cookies(self);
+    }
+    function forgetCookies() native {
+        crate::app::forget_cookies(self);
+    }
+    function retryDemo() native {
+        crate::app::retry_demo(self);
+    }
+    function learnPin() native {
+        crate::app::learn_pin(self);
+    }
+    function fetchJson() native {
+        crate::app::fetch_json(self);
+    }
+    function postJson() native {
+        crate::app::post_json(self);
+    }
+    function fetchPinned(right: bool) native {
+        crate::app::fetch_pinned(self, right);
+    }
+    function cacheTwice() native {
+        crate::app::cache_twice(self);
+    }
+    function clearCache() native {
+        crate::app::clear_cache(self);
+    }
+    function streamRows() native {
+        crate::app::stream_rows(self);
+    }
+    function proxyGet() native {
+        crate::app::proxy_get(self);
+    }
+
+    // The WebSocket page's connection: an element, no native code at all. It
+    // lives with the screen, and is closed when active goes false.
+    WebSocket {
+        id: echo
+        url: app.wsUrl
+        onOpened: { app.wsSaid = dTr("open, protocol \"%1\"").arg(protocol) }
+        onTextMessageReceived: {
+            app.wsSaid = message
+            app.wsHeard = app.wsHeard + 1
+        }
+        onClosed: { app.wsSaid = dTr("closed %1 %2").arg(code).arg(reason) }
+        onErrorOccurred: { app.wsSaid = message }
+    }
+
+    Component.onCompleted: { Theme.dark = Screen.darkMode; app.watchNetwork() }
+    onActivated: { Theme.dark = Screen.darkMode }
+
+    // ---- the screen ------------------------------------------------------------
+
+    ApplicationWindow {
+        anchors.fill: parent
+
+        header: ToolBar {
+            Label {
+                stretch: 1
+                text: dTr("Fetch")
+                fontSize: Theme.titleFontSize
+            }
+            // dil::net::status(), as it changes. Switching the phone's wifi
+            // off changes this line with nothing polling for it.
+            Label {
+                text: app.netStatus
+                color: app.online ? Theme.onSurfaceVariant : Theme.error
+                fontSize: Theme.smallFontSize
+            }
+            Label {
+                text: dTr("frames %1").arg(app.frames)
+                color: Theme.onSurfaceVariant
+                fontSize: Theme.smallFontSize
+            }
+        }
+
+        VerticalLayout {
+            width: fill
+            height: fill
+
+            TabBar {
+                id: tabs
+                width: fill
+                currentIndex: app.tab
+                onCurrentIndexChanged: { app.tab = currentIndex }
+                TabButton { text: dTr("Simple") }
+                TabButton { text: dTr("Download") }
+                TabButton { text: dTr("Upload") }
+                TabButton { text: dTr("Session") }
+                TabButton { text: dTr("JSON") }
+                TabButton { text: dTr("More") }
+            }
+
+            StackLayout {
+                width: fill
+                stretch: 1
+                currentIndex: app.tab
+
+                // ---- page 1 --------------------------------------------------
+
+                VerticalLayout {
+                    width: fill
+                    height: fill
+                    padding: 16
+                    spacing: 12
+
+                    HorizontalLayout {
+                        width: fill
+                        height: content
+                        spacing: 8
+
+                        Button {
+                            text: dTr("GET")
+                            highlighted: true
+                            enabled: !app.busy
+                            onClicked: { app.sendGet(app.getUrl) }
+                        }
+                        Button {
+                            text: dTr("POST")
+                            enabled: !app.busy
+                            onClicked: { app.sendPost(app.postUrl) }
+                        }
+                        Button {
+                            text: dTr("Slow GET")
+                            enabled: !app.busy
+                            onClicked: { app.sendGet(app.slowUrl) }
+                        }
+                        // Two 302s to follow. DIL follows them itself rather
+                        // than leaving it to the platform, so the URL under the
+                        // status line is where the answer really came from.
+                        Button {
+                            text: dTr("Redirect")
+                            enabled: !app.busy
+                            onClicked: { app.sendGet(app.redirectUrl) }
+                        }
+                    }
+
+                    // Text rather than Label wherever the line wraps: a Label is
+                    // an Item around a Text, and one given width: fill keeps a
+                    // single line's height, so a second line lands on whatever
+                    // is under it.
+                    Text {
+                        width: fill
+                        pixelSize: Theme.largeFontSize
+                        color: app.busy ? Theme.onSurfaceVariant : Theme.labelColor
+                        wrapMode: Text.WordWrap
+                        text: app.busy    ? dTr("fetching...")
+                            : app.outcome != "" ? app.outcome
+                                                : dTr("Nothing asked for yet")
+                    }
+
+                    Text {
+                        width: fill
+                        pixelSize: Theme.smallFontSize
+                        color: Theme.onSurfaceVariant
+                        wrapMode: Text.WrapAnywhere
+                        text: dTr("%1 bytes in %2 ms - %3 in flight - sent in frame %4, it is frame %5 now").arg(app.bytes).arg(app.elapsedMs).arg(app.inFlight).arg(app.sentAtFrame).arg(app.frames)
+                    }
+
+                    Text {
+                        width: fill
+                        visible: app.landedUrl != ""
+                        pixelSize: Theme.smallFontSize
+                        color: Theme.onSurfaceVariant
+                        wrapMode: Text.WrapAnywhere
+                        text: app.landedUrl
+                    }
+
+                    ScrollView {
+                        width: fill
+                        stretch: 1
+
+                        VerticalLayout {
+                            width: fill
+                            padding: 8
+
+                            Text {
+                                width: fill
+                                pixelSize: Theme.smallFontSize
+                                color: Theme.onSurface
+                                wrapMode: Text.WrapAnywhere
+                                text: app.payload
+                            }
+                        }
+                    }
+                }
+
+                // ---- page 2 --------------------------------------------------
+
+                VerticalLayout {
+                    width: fill
+                    height: fill
+                    padding: 16
+                    spacing: 12
+
+                    Text {
+                        width: fill
+                        pixelSize: Theme.smallFontSize
+                        color: Theme.onSurfaceVariant
+                        wrapMode: Text.WrapAnywhere
+                        text: app.downloadUrl
+                    }
+
+                    HorizontalLayout {
+                        width: fill
+                        height: content
+                        spacing: 8
+
+                        Button {
+                            text: dTr("Download 10 MB")
+                            highlighted: true
+                            enabled: !app.dlBusy
+                            onClicked: { app.startDownload() }
+                        }
+                        Button {
+                            text: dTr("Cancel")
+                            enabled: app.dlBusy
+                            onClicked: { app.cancelDownload() }
+                        }
+                    }
+
+                    // A server that gives no Content-Length leaves the fraction
+                    // at -1, and an indeterminate bar is the honest picture of
+                    // that.
+                    ProgressBar {
+                        width: fill
+                        value: app.dlProgress < 0 ? 0 : app.dlProgress
+                        indeterminate: app.dlBusy && app.dlProgress < 0
+                    }
+
+                    Text {
+                        width: fill
+                        pixelSize: Theme.largeFontSize
+                        color: Theme.labelColor
+                        wrapMode: Text.WordWrap
+                        text: app.dlBusy ? dTr("%1 of %2 KB").arg(app.dlKb).arg(app.dlTotalKb)
+                            : app.dlOutcome != "" ? app.dlOutcome
+                                                  : dTr("Nothing downloaded yet")
+                    }
+
+                    Text {
+                        width: fill
+                        visible: app.dlFile != ""
+                        pixelSize: Theme.smallFontSize
+                        color: Theme.onSurfaceVariant
+                        wrapMode: Text.WrapAnywhere
+                        text: dTr("written to %1").arg(app.dlFile)
+                    }
+
+                    Text {
+                        width: fill
+                        stretch: 1
+                        pixelSize: Theme.smallFontSize
+                        color: Theme.onSurfaceVariant
+                        wrapMode: Text.WordWrap
+                        text: dTr("The bytes go straight to the file as they arrive, so ten megabytes never sit in memory. A cancelled download takes its half a file with it.")
+                    }
+                }
+
+                // ---- page 3 --------------------------------------------------
+
+                VerticalLayout {
+                    width: fill
+                    height: fill
+                    padding: 16
+                    spacing: 12
+
+                    Button {
+                        text: dTr("Upload %1 KB").arg(app.uploadKb)
+                        highlighted: true
+                        enabled: !app.upBusy
+                        onClicked: { app.startUpload() }
+                    }
+
+                    ProgressBar {
+                        width: fill
+                        value: app.upProgress < 0 ? 0 : app.upProgress
+                        indeterminate: app.upBusy && app.upProgress < 0
+                    }
+
+                    Text {
+                        width: fill
+                        pixelSize: Theme.largeFontSize
+                        color: Theme.labelColor
+                        wrapMode: Text.WordWrap
+                        text: app.upBusy ? dTr("%1 of %2 KB sent").arg(app.upKb).arg(app.upTotalKb)
+                            : app.upOutcome != "" ? app.upOutcome
+                                                  : dTr("Nothing uploaded yet")
+                    }
+
+                    Text {
+                        width: fill
+                        pixelSize: Theme.smallFontSize
+                        color: Theme.onSurfaceVariant
+                        wrapMode: Text.WordWrap
+                        text: dTr("A multipart body: two fields and a file, read from disk while the request is being sent. What comes back is httpbin echoing what it received.")
+                    }
+
+                    ScrollView {
+                        width: fill
+                        stretch: 1
+
+                        VerticalLayout {
+                            width: fill
+                            padding: 8
+
+                            Text {
+                                width: fill
+                                pixelSize: Theme.smallFontSize
+                                color: Theme.onSurface
+                                wrapMode: Text.WrapAnywhere
+                                text: app.upEcho
+                            }
+                        }
+                    }
+                }
+
+                // ---- page 4 --------------------------------------------------
+
+                VerticalLayout {
+                    width: fill
+                    height: fill
+                    padding: 16
+                    spacing: 8
+
+                    Text {
+                        width: fill
+                        pixelSize: Theme.smallFontSize
+                        color: Theme.onSurfaceVariant
+                        wrapMode: Text.WordWrap
+                        text: dTr("%n cookie(s) in the jar. It is kept in the settings store, so it is still there after the app is killed.", "", app.cookies)
+                    }
+
+                    HorizontalLayout {
+                        width: fill
+                        height: content
+                        spacing: 8
+
+                        Button {
+                            text: dTr("Set")
+                            enabled: !app.seBusy
+                            onClicked: { app.setCookie() }
+                        }
+                        Button {
+                            text: dTr("Send")
+                            enabled: !app.seBusy
+                            onClicked: { app.showCookies() }
+                        }
+                        Button {
+                            text: dTr("Forget")
+                            enabled: !app.seBusy
+                            onClicked: { app.forgetCookies() }
+                        }
+                    }
+
+                    HorizontalLayout {
+                        width: fill
+                        height: content
+                        spacing: 8
+
+                        Button {
+                            text: dTr("Retry a 503")
+                            enabled: !app.seBusy
+                            onClicked: { app.retryDemo() }
+                        }
+                        Button {
+                            text: dTr("Learn pin")
+                            enabled: !app.seBusy
+                            onClicked: { app.learnPin() }
+                        }
+                    }
+
+                    HorizontalLayout {
+                        width: fill
+                        height: content
+                        spacing: 8
+
+                        Button {
+                            text: dTr("Right pin")
+                            enabled: !app.seBusy && app.serverPin != ""
+                            onClicked: { app.fetchPinned(true) }
+                        }
+                        Button {
+                            text: dTr("Wrong pin")
+                            enabled: !app.seBusy
+                            onClicked: { app.fetchPinned(false) }
+                        }
+                    }
+
+                    Text {
+                        width: fill
+                        pixelSize: Theme.largeFontSize
+                        color: Theme.labelColor
+                        wrapMode: Text.WordWrap
+                        text: app.seBusy ? dTr("asking...")
+                            : app.seOutcome != "" ? app.seOutcome
+                                                  : dTr("Nothing asked for yet")
+                    }
+
+                    Text {
+                        width: fill
+                        visible: app.seAttempts > 1
+                        pixelSize: Theme.smallFontSize
+                        color: Theme.onSurfaceVariant
+                        wrapMode: Text.WordWrap
+                        text: dTr("it took %n tries", "", app.seAttempts)
+                    }
+
+                    Text {
+                        width: fill
+                        visible: app.serverPin != ""
+                        pixelSize: Theme.smallFontSize
+                        color: Theme.onSurfaceVariant
+                        wrapMode: Text.WrapAnywhere
+                        text: app.serverPin
+                    }
+
+                    ScrollView {
+                        width: fill
+                        stretch: 1
+
+                        VerticalLayout {
+                            width: fill
+                            padding: 8
+
+                            Text {
+                                width: fill
+                                pixelSize: Theme.smallFontSize
+                                color: Theme.onSurface
+                                wrapMode: Text.WrapAnywhere
+                                text: app.sePayload
+                            }
+                        }
+                    }
+                }
+
+                // ---- page 5 --------------------------------------------------
+
+                VerticalLayout {
+                    width: fill
+                    height: fill
+                    padding: 16
+                    spacing: 8
+
+                    Text {
+                        width: fill
+                        pixelSize: Theme.smallFontSize
+                        color: Theme.onSurfaceVariant
+                        wrapMode: Text.WrapAnywhere
+                        text: app.jsonUrl
+                    }
+
+                    HorizontalLayout {
+                        width: fill
+                        height: content
+                        spacing: 8
+
+                        Button {
+                            text: dTr("Fetch JSON")
+                            highlighted: true
+                            enabled: !app.jsBusy
+                            onClicked: { app.fetchJson() }
+                        }
+                        // The other direction: a document built in C++, sent,
+                        // and read back out of what the server echoed.
+                        Button {
+                            text: dTr("Post JSON")
+                            enabled: !app.jsBusy
+                            onClicked: { app.postJson() }
+                        }
+                    }
+
+                    Text {
+                        width: fill
+                        pixelSize: Theme.largeFontSize
+                        color: app.jsBusy ? Theme.onSurfaceVariant : Theme.labelColor
+                        wrapMode: Text.WordWrap
+                        text: app.jsBusy ? dTr("fetching...")
+                            : app.jsOutcome != ""
+                                ? dTr("%1, %2 bytes, parsed in %3 us").arg(app.jsOutcome).arg(app.jsBytes).arg(app.jsParseUs)
+                                : dTr("Nothing asked for yet")
+                    }
+
+                    // A body that is not JSON is a line and a column, not
+                    // something to catch.
+                    Text {
+                        width: fill
+                        visible: app.jsError != ""
+                        pixelSize: Theme.smallFontSize
+                        color: Theme.error
+                        wrapMode: Text.WordWrap
+                        text: dTr("not JSON - %1").arg(app.jsError)
+                    }
+
+                    // Three typed fields, read straight out of the document.
+                    Text {
+                        width: fill
+                        visible: app.jsTitle != ""
+                        pixelSize: Theme.largeFontSize
+                        color: Theme.onSurface
+                        wrapMode: Text.WordWrap
+                        text: app.jsTitle
+                    }
+
+                    Text {
+                        width: fill
+                        visible: app.jsTitle != ""
+                        pixelSize: Theme.smallFontSize
+                        color: Theme.onSurfaceVariant
+                        wrapMode: Text.WordWrap
+                        text: dTr("%1 - %2 - %n slide(s)", "", app.jsCount).arg(app.jsAuthor).arg(app.jsDate)
+                    }
+
+                    ScrollView {
+                        width: fill
+                        stretch: 1
+
+                        VerticalLayout {
+                            width: fill
+                            padding: 8
+                            spacing: 10
+
+                            // The array, as rows. What fills them is twenty
+                            // lines of C++ in fetch_json.cpp, and those twenty
+                            // lines are the measure of what the declarative
+                            // layer over dil::net has to do for a screen.
+                            for sl[i] in app.jsSlides {
+                                VerticalLayout {
+                                    width: fill
+                                    height: content
+                                    spacing: 2
+
+                                    Text {
+                                        width: fill
+                                        pixelSize: Theme.smallFontSize
+                                        color: Theme.onSurface
+                                        wrapMode: Text.WordWrap
+                                        text: dTr("%1. %2").arg(i + 1).arg(sl.title)
+                                    }
+                                    Text {
+                                        width: fill
+                                        visible: sl.detail != ""
+                                        pixelSize: Theme.smallFontSize
+                                        color: Theme.onSurfaceVariant
+                                        wrapMode: Text.WordWrap
+                                        text: sl.detail
+                                    }
+                                }
+                            }
+
+                            // What the POST came back with: the document that
+                            // went out, parsed by the server, echoed, and
+                            // parsed again here.
+                            Text {
+                                width: fill
+                                visible: app.jsEcho != ""
+                                pixelSize: Theme.smallFontSize
+                                color: Theme.onSurface
+                                wrapMode: Text.WrapAnywhere
+                                text: app.jsEcho
+                            }
+                        }
+                    }
+                }
+                // ---- page 6 --------------------------------------------------
+
+                ScrollView {
+                    width: fill
+                    height: fill
+
+                    VerticalLayout {
+                        width: fill
+                        padding: 16
+                        spacing: 12
+
+                        Label { text: dTr("HTTP cache and a streamed list"); fontSize: Theme.largeFontSize }
+
+                        HorizontalLayout {
+                            width: fill
+                            height: content
+                            spacing: 8
+                            Button {
+                                text: dTr("Fetch twice")
+                                highlighted: true
+                                enabled: !app.mrBusy
+                                onClicked: { app.cacheTwice() }
+                            }
+                            Button {
+                                text: dTr("Clear cache")
+                                enabled: !app.mrBusy
+                                onClicked: { app.clearCache() }
+                            }
+                            Button {
+                                text: dTr("Stream a list")
+                                enabled: !app.mrBusy
+                                onClicked: { app.streamRows() }
+                            }
+                        }
+
+                        Text {
+                            width: fill
+                            wrapMode: Text.WordWrap
+                            color: app.mrBusy ? Theme.onSurfaceVariant : Theme.labelColor
+                            text: app.mrBusy ? dTr("working... %n row(s) so far", "", app.mrRows)
+                                : app.mrOutcome != "" ? app.mrOutcome : dTr("Nothing asked for yet")
+                        }
+                        Text {
+                            width: fill
+                            visible: app.mrLastRow != ""
+                            wrapMode: Text.WordWrap
+                            pixelSize: Theme.smallFontSize
+                            color: Theme.onSurfaceVariant
+                            text: app.mrLastRow
+                        }
+
+                        Label { text: dTr("WebSocket"); fontSize: Theme.largeFontSize }
+
+                        HorizontalLayout {
+                            width: fill
+                            height: content
+                            spacing: 8
+                            Button {
+                                text: echo.active ? dTr("Disconnect") : dTr("Connect")
+                                highlighted: !echo.active
+                                onClicked: { echo.active = !echo.active }
+                            }
+                            Button {
+                                text: dTr("Say hello")
+                                enabled: echo.status == 1
+                                onClicked: { echo.sendTextMessage("hello from DIL, {app.frames}") }
+                            }
+                        }
+                        Text {
+                            width: fill
+                            wrapMode: Text.WordWrap
+                            color: Theme.labelColor
+                            text: dTr("%1 - %2 heard - %3").arg(echo.statusText).arg(app.wsHeard).arg(app.wsSaid)
+                        }
+
+                        Label { text: dTr("A proxy that asks"); fontSize: Theme.largeFontSize }
+
+                        TextField {
+                            width: fill
+                            placeholderText: dTr("proxy host:port")
+                            onTextChanged: { app.proxyAddr = text }
+                        }
+                        TextField {
+                            width: fill
+                            placeholderText: dTr("user (DOMAIN\\user for NTLM)")
+                            onTextChanged: { app.proxyUser = text }
+                        }
+                        TextField {
+                            width: fill
+                            placeholderText: dTr("password")
+                            echoMode: TextInput.Password
+                            onTextChanged: { app.proxyPassword = text }
+                        }
+                        Button {
+                            text: dTr("GET through it")
+                            enabled: !app.mrBusy && app.proxyAddr != ""
+                            onClicked: { app.proxyGet() }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,35 @@
+# R20 probe: the calculator's settings sheet in pieces (tools/r20/sheetprobe/sheetprobe.dil).
+#
+#     .\build.ps1 -Project tools\r20\sheetprobe -Platform windows
+#     out\sheetprobe-win64\sheetprobe.exe --shot a.bmp
+[package]
+name = "sheetprobe"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "sheetprobe"
+path = "main.rs"
+
+[dependencies]
+rdil = { path = "../../../crates/rdil" }
+rdil-ui = { path = "../../../crates/rdil-ui" }
+rdil-core = { path = "../../../crates/rdil-core" }
+rdil-render = { path = "../../../crates/rdil-render" }
+
+[features]
+# R20's check of the keywords' wiring: `cargo build -p sheetprobe --features smoothing,debounce`
+smoothing = ["rdil/glyph_smoothing_gasp"]
+debounce = ["rdil/key_debounce"]
+
+[package.metadata.rdil]
+key_debounce_ms = 25
+
+[build-dependencies]
+rdilc = { path = "../../../rdilc" }
+
+[lints]
+workspace = true

@@ -1,0 +1,14 @@
+{
+  "name": "Notify/Work probe",
+  "id": "org.dil.notifywork",
+  "description": "Notify/Work probe",
+  "categories": "Utility;",
+  "min_size": [
+    320,
+    400
+  ],
+  "default_size": [
+    480,
+    760
+  ]
+}

@@ -1,0 +1,12 @@
+// expect: ok
+Case : Item {
+    Rectangle {
+        width: 40; height: 40
+        ShaderEffect {
+            u0: 0.5
+            fragment {
+                void main() { lowp vec4 t = texture(source, dil_TexCoord0); fColor = vec4(mix(t.rgb, vec3(u0), 0.5), t.a); }
+            }
+        }
+    }
+}

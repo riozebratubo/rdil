@@ -1,0 +1,30 @@
+// NavigationRail -- Material's navigation rail (Fluent's compact navigation
+// pane): the destinations of a NavigationBar as a column down the start edge
+// of a wide screen, with room for a header above them.
+//
+//     RowLayout {
+//         anchors.fill: parent
+//         spacing: 0
+//         NavigationRail {
+//             id: nav
+//             Layout.fillHeight: true
+//             header: RoundButton { text: "+" }
+//             NavigationItem { icon.glyph: ""; text: "Home" }
+//             NavigationItem { icon.glyph: ""; text: "Mail" }
+//         }
+//         StackLayout { currentIndex: nav.currentIndex; Layout.fillWidth: true; ... }
+//     }
+//
+// The items are the same NavigationItems a bar holds; they lay themselves
+// out for a rail. `railAlignment` is "top" (the default) or "center".
+
+import "navigation_bar_base.dil"
+
+NavigationRail : NavigationBarBase {
+    id: control
+    vertical: true
+
+    width: content
+    height: fill
+    implicitWidth: Theme.navRailWidth
+}

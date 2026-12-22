@@ -1,0 +1,7 @@
+// aim: display of a field of this type
+struct Row { name: string; tags: list<string> }
+Screen : VerticalLayout {
+    id: root
+    property list<Row> rows
+    TableView { height: 50; model: root.rows; columns: ["name", "tags"]; delegate: Text { text: display } }
+}

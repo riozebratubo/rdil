@@ -1,0 +1,61 @@
+// Change handlers a poll runs: on an instance's property, on a built-in element's own
+// (visible, a Flickable's contentY and its started / ended edges, a TextInput's text).
+Dial : Rectangle {
+    property int level: 0
+    width: 40
+    height: 20
+    color: "#7a5af0"
+    onClicked: { level += 1 }
+}
+
+Screen : VerticalLayout {
+    id: root
+    property int levels: 0
+    property int shows: 0
+    property int moves: 0
+    property int starts: 0
+    property int texts: 0
+    property bool open: true
+    spacing: 4
+
+    Dial {
+        id: dial
+        onLevelChanged: { root.levels += dial.level }
+    }
+
+    Rectangle {
+        id: box
+        width: 40
+        height: 20
+        color: "#30d0a0"
+        visible: root.open
+        onVisibleChanged: { root.shows += 1 }
+    }
+
+    Flickable {
+        id: list
+        width: 120
+        height: 60
+        contentHeight: 300
+        clip: true
+        onContentYChanged: { root.moves += 1 }
+        onMovementStarted: { root.starts += 1 }
+        onMovementEnded: { root.starts += 100 }
+        Rectangle { width: 100; height: 300; color: "#405060" }
+    }
+
+    TextInput {
+        id: field
+        width: 120
+        text: "a"
+        onTextChanged: { root.texts += 1 }
+    }
+
+    Text { text: "{root.levels} {root.shows} {root.moves} {root.starts} {root.texts} {field.text}" }
+    Rectangle {
+        width: 60
+        height: 20
+        color: "#a03010"
+        onClicked: { root.open = !root.open; field.text = "{field.text}b" }
+    }
+}

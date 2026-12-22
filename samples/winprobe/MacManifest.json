@@ -1,0 +1,16 @@
+{
+  "name": "WinProbe",
+  "id": "org.dil.winprobe",
+  "bundle_id": "org.dil.winprobe",
+  "description": "WinProbe",
+  "category": "public.app-category.utilities",
+  "copyright": "© WinProbe",
+  "min_size": [
+    320,
+    400
+  ],
+  "default_size": [
+    800,
+    600
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "name": "Custom Style Guide",
+  "id": "org.dil.customstyleguide",
+  "bundle_id": "org.dil.customstyleguide",
+  "description": "Custom Style Guide",
+  "category": "public.app-category.utilities",
+  "copyright": "© DIL",
+  "devices": "both"
+}

@@ -1,0 +1,60 @@
+// notes.qry -- the Queries sample's whole database, and every statement it runs.
+//
+// The screen (qry.dil) runs these with `Query` elements, on the database
+// worker, and shows what comes back. There is no SQL anywhere else in the app:
+// dilc reads this file, builds the schema below in its own SQLite, prepares
+// every statement against it, and writes the C++ -- so a misspelled column is
+// a build error, not a crash on the phone.
+
+Database {
+    id: notes
+    connection: per_thread        // the layer owns the connections: the frame thread's and the worker's
+
+    Migration {
+        version: 1
+        sql: "CREATE TABLE note(
+                  id      INTEGER PRIMARY KEY,
+                  title   TEXT NOT NULL,
+                  stars   INTEGER NOT NULL DEFAULT 0
+              )"
+    }
+}
+
+Notes {
+    database: notes
+    table:    "note"
+
+    // An insert dilc writes from the properties; `stars` is optional, so the
+    // column's own default (0) applies when it is not given.
+    AddNote {
+        kind: insert
+        property string title
+        property int    stars: 1
+        require title != "" "a note needs a title"
+    }
+
+    CountNotes {
+        query: "SELECT count(*) FROM {{table}}"
+        returns: scalar int
+    }
+
+    // The newest note, as a row of a struct dilc writes: the screen reads
+    // `result.title` and `result.stars`.
+    Newest {
+        kind: select
+        order: "id DESC"
+        limit: 1
+        returns: one
+    }
+
+    // What the notes come to, without a struct: one number.
+    TotalStars {
+        query: "SELECT coalesce(sum(stars), 0) FROM {{table}}"
+        returns: scalar int
+    }
+
+    ClearNotes {
+        kind: delete
+        where all
+    }
+}

@@ -1,0 +1,63 @@
+[package]
+name = "rdil-test"
+description = "rdil's test framework (DIL Test's counterpart): registration, checks, rows, fixtures, benchmarks, log checks, spies, the runner and its outputs"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+rdil-core = { path = "../rdil-core" }
+# expect_log!'s patterns are regular expressions, as DIL Test's are
+rdil-regex = { path = "../rdil-regex" }
+# picture checks (the `grab` feature): a draw list drawn by the OpenGL backend, as DIL's
+# goldens are, and PNG in and out
+rdil-render = { path = "../rdil-render", features = ["gl"], optional = true }
+rdil-image = { path = "../rdil-image", optional = true }
+rdil-sys = { path = "../rdil-sys", optional = true }
+# the screen part (the `screen` feature): generated screens driven headless, found by
+# selector, spied on
+rdil-ui = { path = "../rdil-ui", optional = true }
+
+[features]
+# grab_draw_list() and Bitmap::matches(): DIL Test's layer 4. A suite with no picture
+# checks links none of the renderer.
+grab = ["dep:rdil-render", "dep:rdil-image", "dep:rdil-sys"]
+# Screen, find() and SignalSpy: DIL Test's layers 2 and 3. A suite of plain checks links
+# none of the UI.
+screen = ["dep:rdil-ui", "dep:rdil-render"]
+
+[dev-dependencies]
+rdil-host-headless = { path = "../rdil-host-headless" }
+
+[lints]
+workspace = true
+
+# rdil-test's own suite (DIL's dil/test/selftest): two programs that register tests
+# through the macros, one that must pass and one failing in known ways. cargo builds
+# examples with `cargo test`; tests/selftest.rs runs them and compares what they
+# write with tests/expected/ (RDIL_UPDATE_EXPECTED=1 rewrites those).
+[[example]]
+name = "selftest_pass"
+path = "selftest/selftest_pass.rs"
+
+[[example]]
+name = "selftest_fail"
+path = "selftest/selftest_fail.rs"
+
+[[test]]
+name = "selftest"
+path = "tests/selftest.rs"
+
+[[test]]
+name = "host_loop"
+path = "tests/host_loop.rs"
+
+[[test]]
+name = "grab"
+path = "tests/grab.rs"
+required-features = ["grab"]

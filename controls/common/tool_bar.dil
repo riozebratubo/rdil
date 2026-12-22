@@ -1,0 +1,85 @@
+// ToolBar: the row of a screen's own controls, at the top of
+// a page or at the bottom.
+//
+//     ToolBar {
+//         ToolButton { text: "Menu"; onClicked: { side.open() } }
+//         Label { text: "Inbox"; stretch: 1; fontSize: Theme.titleFontSize }
+//         ToolButton { text: "More" }
+//     }
+//
+// A surface a touch target tall with what is written inside it in a row. It is
+// a Page's `header` or `footer`, or anything else a screen puts it in.
+
+ToolBar : ControlBase {
+    id: control
+
+    default property alias content: row.children
+
+    // which end of a page it is for. The style draws it as either.
+    enum Position { Header = 0, Footer = 1 }
+    property int position: ToolBar.Header
+    // Given to an ApplicationWindow's or a Page's `footer` without a
+    // position of its own, dilc writes Footer here.
+
+    // Material.background, which is what a Material ToolBar is painted in
+    // when a screen writes it (its toolBarColor); `color` follows it until a
+    // screen sets that instead.
+    property color Material.background: Theme.toolBarColor
+    property color color: control.Material_background
+    // ControlBase's padding. The style's is the room at the bar's ends and
+    // none above and below, so the vertical pair is 0 while `padding` is the
+    // style's and follows it once it is written.
+    padding: Theme.toolBarPadding
+    verticalPadding: control.padding != Theme.toolBarPadding ? control.padding : 0
+    spacing: Theme.spacing
+    property real  barHeight: Theme.toolBarHeight
+
+    // How far it is raised, which is how big a shadow Material style gives
+    // it. A ToolBar is flat until a screen raises it; the other styles never do.
+    property real Material.elevation: Theme.toolBarElevation
+
+    // In an edge-to-edge window (ApplicationWindow { edgeToEdge: true }) a bar
+    // reaches under what the system draws at its edge and keeps its content
+    // clear of it, as ToolBar does with SafeArea.margins: a header by the
+    // top inset (status bar, cutout), a footer by the bottom one (navigation
+    // bar), both by the sides. Zero in any other window.
+    property real safeTop:    Screen.edgeToEdge && control.position == ToolBar.Header ? Screen.safeTop : 0
+    property real safeBottom: Screen.edgeToEdge && control.position == ToolBar.Footer ? Screen.safeBottom : 0
+    property real safeLeft:   Screen.edgeToEdge ? Screen.safeLeft : 0
+    property real safeRight:  Screen.edgeToEdge ? Screen.safeRight : 0
+
+    width: fill
+    height: content
+
+    // The bar is a touch target tall, or taller if what is in it needs more.
+    // Worked out here rather than read back from the row, which fills the bar:
+    // an element whose children all fill it has no content size of its own.
+    // The safe-area padding goes on the content, and the bar is at least its
+    // own height -- max(background, content + paddings): a title-only
+    // header under a 40 dp cutout is title + 40, not 48 + 40.
+    // The row's own top and bottom padding count too: they inset it (review
+    // 2026-11-22e: `padding: 12` left the row 24 dp short of its button).
+    implicitHeight: Math.max(control.barHeight,
+                             row.implicitHeight + control.topPadding + control.bottomPadding
+                             + control.safeTop + control.safeBottom)
+
+    slot background: backgroundHolder
+
+    StackLayout {
+        id: backgroundHolder
+        anchors.fill: parent
+        clip: false
+        ToolBarBackground { fill: control.color; elevation: control.Material_elevation }
+    }
+
+    HorizontalLayout {
+        id: row
+        anchors.fill: parent
+        anchors.leftMargin: control.leftPadding + control.safeLeft
+        anchors.rightMargin: control.rightPadding + control.safeRight
+        anchors.topMargin: control.topPadding + control.safeTop
+        anchors.bottomMargin: control.bottomPadding + control.safeBottom
+        spacing: control.spacing
+        clip: false
+    }
+}

@@ -1,0 +1,95 @@
+// Step 4 of docs/ANIMATION.md: tapping the card opens its page, and the page
+// is choreographed -- the stack moves the pages, and the pieces of the new
+// page arrive one after another, timed from the stack's own clock.
+//
+//   pushEnter / pushExit / popEnter / popExit   how the stack moves the pages
+//   stack.slide                                 0 -> 1 through every move, for
+//                                               anything else that should move
+//                                               with it
+
+// What every piece of the page does on its way in: fade, and rise 24 dp.
+// `t` is how far it has got, 0 to 1.
+Rise : Item {
+    default property alias content: box.children
+    property real t: 1
+    opacity: t
+    transform: Translate { y: (1 - t) * 24 }
+    Item { id: box }
+}
+
+PageFlow : Item {
+    id: root
+
+    // How far the page's entrance has got: the stack's clock while the page
+    // is coming in, 1 otherwise -- so popping it does not replay it.
+    property bool entering: false
+    property real k: entering ? stack.slide : 1
+
+    // A piece that starts `delay` into the move and takes `span` of it.
+    function stage(delay: real, span: real) -> real {
+        return Math.max(0, Math.min(1, (root.k - delay) / span))
+    }
+
+    StackView {
+        id: stack
+        anchors.fill: parent
+        initialItem: list
+
+        pushEnter: Transition { NumberAnimation { property: "y"; from: 80; to: 0; duration: 380; easing.type: Easing.OutCubic } }
+        pushExit:  Transition { NumberAnimation { property: "scale"; from: 1; to: 0.94; duration: 380; easing.type: Easing.OutCubic } }
+        popEnter:  Transition { NumberAnimation { property: "scale"; from: 0.94; to: 1; duration: 300; easing.type: Easing.OutCubic } }
+        popExit:   Transition { NumberAnimation { property: "opacity"; from: 1; to: 0; duration: 300; easing.type: Easing.InCubic } }
+
+        onBusyChanged: { if !stack.busy { root.entering = false } }
+
+        Page {
+            id: list
+            Rectangle {
+                x: 24; y: 24
+                width: list.width - 48
+                height: 120
+                radius: 20
+                color: "#2b2540"
+                onClicked: {
+                    root.entering = true
+                    stack.push(detail)
+                }
+                Text { x: 20; y: 20; text: dTr("Morning run"); color: "#f4f2ff"; font.pixelSize: 22; font.weight: 600 }
+                Text { x: 20; y: 56; text: dTr("Tap to open"); color: "#b9b3d9"; font.pixelSize: 15 }
+            }
+        }
+
+        Page {
+            id: detail
+            Rectangle {
+                anchors.fill: parent
+                color: "#1b1728"
+
+                // Each piece: an opacity and a rise, staggered by 0.15 of the move.
+                Rise {
+                    x: 24; y: 32
+                    t: root.stage(0, 0.5)
+                    Text { text: dTr("Morning run"); color: "#f4f2ff"; font.pixelSize: 30; font.weight: 700 }
+                }
+                Rise {
+                    x: 24; y: 80
+                    t: root.stage(0.15, 0.5)
+                    Text { text: dTr("5.2 km - 27 min - 148 bpm"); color: "#b9b3d9"; font.pixelSize: 16 }
+                }
+                Rectangle {
+                    x: 24; y: 124
+                    width: parent.width - 48; height: 160; radius: 16
+                    color: "#2b2540"
+                    opacity: root.stage(0.3, 0.5)
+                    scale: 0.92 + 0.08 * root.stage(0.3, 0.5)
+                }
+                Button {
+                    x: 24; y: 308
+                    text: dTr("Back")
+                    opacity: root.stage(0.45, 0.55)
+                    onClicked: { stack.pop() }
+                }
+            }
+        }
+    }
+}

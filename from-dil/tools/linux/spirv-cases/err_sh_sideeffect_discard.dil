@@ -1,0 +1,19 @@
+// expect: which discards
+// SH-10: a callee that discards, behind `||`, through another function.
+Case : Item {
+    Rectangle {
+        width: 40; height: 40
+        ShaderEffect {
+            u0: 0.5
+            fragment {
+                bool cut(float x) { if (x > 0.9) discard; return x > 0.5; }
+                bool outer(float x) { return cut(x); }
+                void main()
+                {
+                    bool b = u0 < 0.1 || outer(u0);
+                    fColor = vec4(b ? 1.0 : 0.0);
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,14 @@
+// aim: an animation's <field>
+Screen : VerticalLayout {
+    id: root
+    property int n: 1
+    Item {
+        height: 20
+    Rectangle {
+        width: 10
+        height: 10
+        NumberAnimation on x { to: 10; loops: root.n; easing.amplitude: root.n; duration: root.n }
+        SpringAnimation on y { to: 10; spring: root.n; velocity: root.n }
+    }
+    }
+}

@@ -1,0 +1,7 @@
+// aim: a scroll position in a repeated block or of an instance
+List : Flickable { height: 20; Text { text: "x" } }
+Screen : VerticalLayout {
+    id: root
+    List { id: l }
+    Text { text: "{l.contentY}" }
+}

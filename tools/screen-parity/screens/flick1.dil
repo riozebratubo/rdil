@@ -1,0 +1,51 @@
+// A Flickable over content taller than it: its position read and written, what it
+// reports bound, a bar attached in the object form, and a ScrollView beside it.
+Screen : VerticalLayout {
+    id: root
+    property int jumps: 0
+    property real tall: 900
+    property bool locked: false
+
+    Text { text: "at {Math.round(list.contentY)} of {Math.round(list.contentHeight)} {list.atYEnd} {list.moving} {list.dragging} {list.flicking}" }
+
+    Flickable {
+        id: list
+        height: 200
+        clip: true
+        boundsBehavior: Flickable.DragAndOvershootBounds
+        flickableDirection: Flickable.VerticalFlick
+        flickDeceleration: 2000
+        maximumFlickVelocity: 3000
+        interactive: !root.locked
+        contentHeight: root.tall
+
+        ScrollBar.vertical: ScrollBar {
+            id: bar
+            policy: ScrollBar.AlwaysOn
+            width: 6
+            color: bar.pressed ? "#ffffff" : "#888888"
+        }
+
+        Column {
+            id: column
+            spacing: 4
+            Rectangle { width: 300; height: 300; color: "#2a2a34" }
+            Rectangle { width: 200; height: 300; color: "#7a5af0" }
+            Rectangle { width: 300; height: 300; color: "#5ac8e0" }
+        }
+    }
+
+    Rectangle {
+        height: 30
+        color: list.atYBeginning ? "#333333" : "#7a5af0"
+        onClicked: { list.contentY = 40; root.jumps += 1 }
+    }
+
+    ScrollView {
+        id: view
+        height: 120
+        Rectangle { width: 300; height: 500; color: "#3a7bd5" }
+    }
+
+    Text { text: "{root.jumps} {bar.pressed}" }
+}

@@ -1,0 +1,30 @@
+// A state's ParentChange and AnchorChanges on instances, and x read of what a
+// ParentChange moves.
+Chip : Rectangle { width: 10; height: 10; color: "#7a5af0" }
+
+Screen : Item {
+    id: root
+    width: 200
+    height: 200
+
+    Rectangle { id: a; x: 40; y: 30; width: 60; height: 60; color: "#202030" }
+    Chip { id: moved }
+    Chip { id: pinned; y: 100 }
+    Rectangle { id: b; x: 5; y: 130; width: 10; height: 10; color: "#30d0a0" }
+
+    states: [ State {
+        name: "in"
+        ParentChange { target: moved; parent: a }
+        ParentChange { target: b; parent: a }
+        AnchorChanges { target: pinned; anchors.right: root.right }
+    } ]
+
+    Rectangle {
+        y: 160
+        width: 60
+        height: 20
+        color: "#f05a7a"
+        onClicked: { root.state = root.state == "in" ? "" : "in" }
+    }
+    Text { y: 185; text: "{b.x} {b.y}" }
+}

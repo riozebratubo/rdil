@@ -1,0 +1,65 @@
+// RadioIndicator -- the ring a RadioButton shows, in the Fluent style.
+//
+// WinUI's RadioButton: a 20 dp circle. Off, the faint alt fill in a strong 1 dp
+// rim; pressed, a 10 dp dot of the on-accent colour appears in it. On, the
+// circle is the accent with a dot of the on-accent colour in the middle --
+// 12 dp, 14 under the pointer, 10 pressed. Keyboard focus is the FocusRing.
+
+import "focus_ring.dil"
+
+RadioIndicator : Item {
+    id: art
+
+    property bool checked: false
+    property bool pressed: false
+    property bool hovered: false
+    property bool focused: false
+    property bool active: true
+    property real pressX: 0
+    property real pressY: 0
+
+    readonly property real box: Theme.radioIndicatorSize
+
+    readonly property color ringFill:
+        art.checked ? (!art.active ? Theme.accentFillDisabled
+                       : art.pressed ? Theme.accentFillTertiary
+                       : art.hovered ? Theme.accentFillSecondary
+                       : Theme.accentFill)
+                    : (!art.active ? "#00000000"
+                       : art.pressed ? Theme.controlAltFillQuarternary
+                       : art.hovered ? Theme.controlAltFillTertiary
+                       : Theme.controlAltFill)
+    readonly property color rimColor: !art.active || art.pressed ? Theme.controlStrongStrokeDisabled
+                                                                 : Theme.controlStrongStroke
+
+    // The dot: on, it sizes with the state; off, only a press shows one.
+    property real dot: art.checked ? (art.pressed ? 10 : art.hovered && art.active ? 14 : 12)
+                                   : (art.pressed && art.active ? 10 : 0)
+    Behavior on dot { NumberAnimation { duration: 83; easing.type: Easing.OutQuad } }
+
+    width: art.box
+    height: art.box
+
+    Rectangle {
+        anchors.fill: parent
+        radius: art.box * 0.5
+        color: art.ringFill
+        border.width: art.checked ? 0 : Theme.indicatorStroke
+        border.color: art.rimColor
+    }
+    Rectangle {
+        visible: art.dot > 0
+        x: (art.box - art.dot) * 0.5
+        y: (art.box - art.dot) * 0.5
+        width: art.dot
+        height: art.dot
+        radius: art.dot * 0.5
+        color: art.active ? Theme.textOnAccent : Theme.textOnAccentDisabled
+    }
+
+    FocusRing {
+        anchors.fill: parent
+        shown: art.focused && art.active
+        cornerRadius: art.box * 0.5
+    }
+}

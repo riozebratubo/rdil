@@ -1,0 +1,145 @@
+// One habit: its streaks, the last five weeks to tick off, its name to change,
+// and Delete. Opened by Nav.habit(id); a new page each time, made when the
+// route opens it and gone once it has slid out.
+
+import "globals.dil"
+
+// A number with a word under it. A component this small can live in the file
+// that uses it; it is still a component of its own, with its own Rust type.
+StatCard : Pane {
+    required property int    value
+    required property string label
+
+    VerticalLayout {
+        width: fill
+        height: content
+        Label { text: "{value}"; fontSize: Theme.headlineFontSize }
+        Label { text: label; color: Theme.onSurfaceVariant }
+    }
+}
+
+HabitPage : Page {
+    id: page
+
+    // Written by the route before the page is pushed.
+    required property int habitId
+
+    property model<DayCell> days bind "(crate::app::bridge::days(cx))"
+
+    readonly property real cell: Math.floor((page.width - 32) / 7)
+
+    // The Navigator calls this every time the route is served.
+    function routed() {
+        Tracker.select(page.habitId)
+        nameField.text = Tracker.selName
+    }
+
+    function save() {
+        if nameField.text.trim() != "" && nameField.text != Tracker.selName {
+            Tracker.rename(page.habitId, nameField.text)
+        }
+    }
+
+    function remove() {
+        Tracker.remove(page.habitId)
+        Toast.show(dTr("Deleted"))
+        Nav.back()
+    }
+
+    // Back leaves the page; a changed name is kept on the way out.
+    onBackPressed: {
+        page.save()
+        return false
+    }
+
+    header: ToolBar {
+        ToolButton {
+            text: dTr("Back")
+            onClicked: { page.save(); Nav.back() }
+        }
+        Label {
+            stretch: 1
+            text: Tracker.selName
+            fontSize: Theme.titleFontSize
+            elide: "ElideRight"
+        }
+        ToolButton {
+            text: dTr("Delete")
+            onClicked: { confirm.open() }
+        }
+    }
+
+    Flickable {
+        anchors.fill: parent
+        contentHeight: body.height
+
+        VerticalLayout {
+            id: body
+            width: parent.width
+            height: content
+            padding: 16
+            spacing: 16
+
+            HorizontalLayout {
+                width: fill
+                height: content
+                spacing: 12
+
+                StatCard { stretch: 1; value: Tracker.selStreak; label: dTr("Streak") }
+                StatCard { stretch: 1; value: Tracker.selBest; label: dTr("Best") }
+                StatCard { stretch: 1; value: Tracker.selTotal; label: dTr("Days done") }
+            }
+
+            Label {
+                text: dTr("The last five weeks. Tap a day to tick it off or undo it.")
+                wrapMode: Text.Wrap
+                width: fill
+                color: Theme.onSurfaceVariant
+            }
+
+            Grid {
+                columns: 7
+                spacing: 0
+
+                Repeater {
+                    model: page.days
+                    delegate: Rectangle {
+                        width: page.cell
+                        height: page.cell
+                        radius: page.cell / 2
+                        color: model.done ? Theme.primary : "transparent"
+                        border.width: model.isToday ? 2 : 0
+                        border.color: Theme.primary
+                        opacity: model.future ? 0.35 : 1
+
+                        Label {
+                            anchors.centerIn: parent
+                            text: model.label
+                            color: model.done ? Theme.onPrimary : Theme.onSurface
+                        }
+
+                        TapHandler {
+                            enabled: !model.future
+                            onTapped: { Tracker.setDone(page.habitId, model.day, !model.done) }
+                        }
+                    }
+                }
+            }
+
+            TextField {
+                id: nameField
+                width: fill
+                placeholderText: dTr("Name")
+                onAccepted: { page.save() }
+            }
+        }
+    }
+
+    MessageDialog {
+        id: confirm
+        title: dTr("Delete this habit?")
+        text: dTr("Its whole history goes with it.")
+        buttons: MessageDialog.Ok | MessageDialog.Cancel
+        onAccepted: { page.remove() }
+    }
+}

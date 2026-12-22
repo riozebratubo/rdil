@@ -1,0 +1,12 @@
+// aim: a native, replaceable, dispatched or keyed function (given by the holder)
+Chip : Rectangle {
+    property function act() { }
+    width: 10
+    height: 10
+    onClicked: act()
+}
+Screen : VerticalLayout {
+    id: root
+    property int hits: 0
+    Chip { function act() { root.hits += 1 } }
+}

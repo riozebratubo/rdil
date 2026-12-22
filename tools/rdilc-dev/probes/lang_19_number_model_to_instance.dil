@@ -1,0 +1,9 @@
+// aim: a number as a model
+Rows : VerticalLayout {
+    property model<int> rows
+    for r in rows { Text { text: "{r}" } }
+}
+Screen : VerticalLayout {
+    id: root
+    Rows { rows: 3 }
+}

@@ -1,0 +1,20 @@
+[package]
+name = "rdil-keepalive"
+description = "Keep the app running behind a quiet notification and run a task when content changes (DIL's dil/keepalive, KEEP_ALIVE)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+
+[target.'cfg(target_os = "android")'.dependencies]
+rdil-core = { path = "../rdil-core" }
+rdil-sys = { path = "../rdil-sys" }
+rdil-host-android = { path = "../rdil-host-android" }
+rdil-ui = { path = "../rdil-ui" }
+rdil-work = { path = "../rdil-work" }
+
+[lints]
+workspace = true

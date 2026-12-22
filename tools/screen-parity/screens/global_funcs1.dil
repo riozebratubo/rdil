@@ -1,0 +1,30 @@
+// A global's functions (native, in words both C++ and Rust read), from a handler and from a
+// binding.
+global Sums {
+    property int calls: 0
+    function add(a: int, b: int) -> int reads(calls) native {
+        return a + b;
+    }
+    function twice(a: int) -> int native {
+        return a * 2;
+    }
+}
+
+Screen : VerticalLayout {
+    id: root
+    property int n: 1
+    property int got: 0
+    spacing: 4
+
+    Rectangle {
+        width: 20 + Sums.add(root.n, 10)
+        height: 20
+        color: "#7a5af0"
+        onClicked: {
+            root.n += 1
+            root.got = Sums.twice(root.n)
+        }
+    }
+
+    Text { text: "{root.n} {root.got}" }
+}

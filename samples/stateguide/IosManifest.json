@@ -1,0 +1,9 @@
+{
+  "name": "State guide",
+  "id": "org.dil.stateguide",
+  "bundle_id": "org.dil.stateguide",
+  "description": "State guide",
+  "category": "public.app-category.utilities",
+  "copyright": "© State guide",
+  "devices": "both"
+}

@@ -1,0 +1,9 @@
+// aim: Keys on an instance in a repeated block
+Chip : Rectangle { width: 10; height: 10 }
+Screen : VerticalLayout {
+    id: root
+    property int hits: 0
+    for i in 0..2 {
+        Chip { focus: true; Keys.onPressed: { root.hits += 1 } }
+    }
+}

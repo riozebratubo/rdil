@@ -1,0 +1,33 @@
+// A handler replacing a binding in a repeated block, copy by copy; and a copy's Timer a
+// handler starts.
+Screen : VerticalLayout {
+    id: root
+    property int n: 0
+    property int hits: 0
+    spacing: 2
+    for i in 0..3 {
+        Rectangle {
+            id: box
+            width: 20 + root.n * 4
+            height: 10
+            color: "#30d0a0"
+            onClicked: { box.width = 90 + i }
+        }
+    }
+    for k in 0..2 {
+        Rectangle {
+            width: 30
+            height: 10
+            color: "#703050"
+            onClicked: t.start()
+            Timer { id: t; interval: 10; onTriggered: { root.hits += k + 1 } }
+        }
+    }
+    Rectangle {
+        width: 30
+        height: 10
+        color: "#7a5af0"
+        onClicked: { root.n += 1 }
+    }
+    Text { text: "{root.hits}" }
+}

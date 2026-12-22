@@ -1,0 +1,24 @@
+// ToolBarBackground -- what a ToolBar draws behind its row.
+//
+// Style art. A square bar in `fill`, raised by `elevation`; its shadow is full
+// width, so it runs the whole edge of the screen.
+
+import "elevation_shadow.dil"
+
+ToolBarBackground : Item {
+    id: art
+
+    property color fill: Theme.toolBarColor
+    property real  elevation: 0
+
+    ElevationShadow {
+        anchors.fill: parent
+        elevation: art.elevation
+        fullWidth: true
+    }
+
+    Rectangle {
+        anchors.fill: parent
+        color: art.fill
+    }
+}

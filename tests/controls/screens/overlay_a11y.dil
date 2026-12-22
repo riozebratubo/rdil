@@ -1,0 +1,91 @@
+// What overlay_a11y_dtest.cpp drives -- a page, a Menu
+// opened from a button, a non-modal Popup and a modal one.
+
+OverlayA11y : Item {
+    id: root
+    width: 400
+    height: 800
+
+    function openMenu() { menu.open() }
+    function closeMenu() { menu.close() }
+    function openHint() { hint.open() }
+    function closeHint() { hint.close() }
+    function openDialog() { dialog.open() }
+    function closeDialog() { dialog.close() }
+    // The page moved with nothing else changing: a scroll, a slide.
+    property real shift: 0
+    function movePage() { shift = shift + 37 }
+
+    Column {
+        y: root.shift
+        Button {
+            id: opener
+            text: "File"
+            Menu {
+                id: menu
+                MenuItem { text: "Copy" }
+                MenuItem { text: "Paste" }
+                MenuItem { text: "Wrap"; checkable: true; checked: true }
+            }
+        }
+        Button { text: "Elsewhere" }
+    }
+
+    Popup {
+        id: hint
+        x: 20
+        y: 300
+        Label { text: "A hint" }
+    }
+
+    Popup {
+        id: dialog
+        modal: true
+        x: 20
+        y: 400
+        Column {
+            Label { text: "Sure?" }
+            Button { text: "OK" }
+        }
+    }
+}
+
+// Review 2026-11-13g: a node's bounds are what of it shows. Two buttons inside
+// a clipping Flickable, between a bar and a foot: scrolled so that only a
+// strip of one shows, the middle of its whole frame is on the bar (or the
+// foot), which is where every host taps to activate it.
+ClippedA11y : Item {
+    id: root
+    width: 200; height: 300
+    property string said: ""
+    function scrollTo(v: real) { fl.contentY = v }
+    Button { width: 200; height: 50; text: "Bar"; onClicked: root.said = root.said + "bar " }
+    Flickable {
+        id: fl
+        y: 50; width: 200; height: 200
+        clip: true
+        contentWidth: 200; contentHeight: 600
+        Button { width: 200; height: 60; text: "Row"; onClicked: root.said = root.said + "row " }
+        Button { y: 190; width: 200; height: 60; text: "Low"; onClicked: root.said = root.said + "low " }
+    }
+    Button { y: 250; width: 200; height: 50; text: "Foot"; onClicked: root.said = root.said + "foot " }
+}
+
+// ...and they are where it is drawn: a button in a holder scaled to twice its
+// size, and one in a holder turned a quarter round.
+ScaledA11y : Item {
+    id: root
+    width: 300; height: 300
+    property string said: ""
+    Item {
+        width: 100; height: 100
+        scale: 2
+        transformOrigin: Item.TopLeft
+        Button { x: 20; y: 20; width: 60; height: 30; text: "Big"; onClicked: root.said = root.said + "big " }
+    }
+    Item {
+        x: 200; y: 200; width: 100; height: 40
+        rotation: 90
+        Button { x: 60; width: 40; height: 40; text: "Turned"; onClicked: root.said = root.said + "turned " }
+    }
+}

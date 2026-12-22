@@ -1,0 +1,26 @@
+// A handler's writes to a handler element and to a copy's own elements.
+Screen : VerticalLayout {
+    id: root
+    property int taps: 0
+    spacing: 2
+    Rectangle {
+        width: 30
+        height: 14
+        color: "#305070"
+        TapHandler {
+            id: th
+            onTapped: {
+                root.taps += 1
+                th.enabled = false
+            }
+        }
+    }
+    for i in 0..3 {
+        Text {
+            id: row
+            text: "row {i}"
+            onClicked: { row.color = "#ff0000" }
+        }
+    }
+    Text { text: "{root.taps}" }
+}

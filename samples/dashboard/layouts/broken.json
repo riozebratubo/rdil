@@ -1,0 +1,12 @@
+{
+  "type": "Column",
+  "spacing": 8,
+  "children": [
+    { "type": "Text", "text": "This document is wrong on purpose. The rest of it still shows.", "color": "#808080" },
+    { "type": "Gauge", "value": 40 },
+    { "type": "Rectangle", "width": 120, "height": 24, "color": "#notacolour" },
+    { "type": "Text", "text": "a misspelt property:", "colour": "red", "color": "#808080" },
+    { "type": "Text", "wrapMode": "Sideways", "text": "an enum it does not have", "color": "#808080" },
+    { "type": "Slider", "value": 3 }
+  ]
+}

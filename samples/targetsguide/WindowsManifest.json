@@ -1,0 +1,12 @@
+{
+  "name": "Notes Exporter",
+  "id": "notesexporter",
+  "publisher": "",
+  "description": "Notes Exporter",
+  "single_instance": true,
+  "min_size": [360, 480],
+  "default_size": [480, 760],
+  "file_associations": [
+    { "extension": ".note", "name": "Exported note", "mime": "text/x-note" }
+  ]
+}

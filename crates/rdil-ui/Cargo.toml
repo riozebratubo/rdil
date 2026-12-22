@@ -1,0 +1,52 @@
+[package]
+name = "rdil-ui"
+description = "rdil's device runtime (DIL's dil/runtime): the value types, the box model, the items and what lays them out and paints them"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+rdil-core = { path = "../rdil-core" }
+rdil-sys = { path = "../rdil-sys" }
+# the draw list, the fonts (their generation moves the layout's), Vec2
+rdil-render = { path = "../rdil-render" }
+# the active language and its version (a Text is laid out again when it changes), DIL's
+# small case mapping, the rich-text subset
+rdil-text = { path = "../rdil-text" }
+# dynamic colour: Material You's colour roles (D63)
+rdil-color = { path = "../rdil-color" }
+# what `persist` keeps lists, structs and enums as
+rdil-json = { path = "../rdil-json" }
+# the regexp value, and what a literal pattern's compiled matcher runs on
+rdil-regex = { path = "../rdil-regex" }
+# the picture codecs an Image decodes with
+rdil-image = { path = "../rdil-image" }
+
+[features]
+# DIL's IMAGE_AVIF and IMAGE_HEIC: without the word the decoder is not compiled, and a file
+# of that kind fails saying which word it needs
+image-avif = ["rdil-image/image-avif"]
+image-heic = ["rdil-image/image-heic"]
+image-webp = ["rdil-image/image-webp"]
+
+[lints]
+workspace = true
+
+# rdil's side of the layout parity check (tools/ui-parity/run.ps1).
+[[example]]
+name = "ui_run"
+path = "examples/ui_run.rs"
+
+[dev-dependencies]
+rdil-test = { path = "../rdil-test" }
+
+# DIL's tests/runtime-layout layout_dtest: frames against numbers worked out by hand.
+[[test]]
+name = "layout"
+path = "tests/layout.rs"
+harness = false

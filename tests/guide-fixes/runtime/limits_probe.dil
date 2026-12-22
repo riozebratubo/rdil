@@ -1,0 +1,13 @@
+// Probe (fixes 2026-10-19, runtime item 10): ApplicationWindow's size limits
+// reach the app's window state, in dp, and follow a binding.
+
+LimitsProbe : Item {
+    property real minW: 320
+    ApplicationWindow {
+        anchors.fill: parent
+        minimumWidth: minW
+        minimumHeight: 240
+        maximumWidth: 1600
+        Label { text: "limits" }
+    }
+}

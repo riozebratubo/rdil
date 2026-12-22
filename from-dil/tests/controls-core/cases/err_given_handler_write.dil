@@ -1,0 +1,10 @@
+// expect: 'ink' is computed inside Card, so it cannot be assigned here
+Card : Rectangle {
+    property color ink: Theme.onSurface
+    width: 10; height: 10; color: ink
+}
+Screen : VerticalLayout {
+    id: root
+    Card { id: c }
+    Rectangle { height: 10; onClicked: { c.ink = "#ffffff" } }
+}

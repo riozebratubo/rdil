@@ -1,0 +1,84 @@
+// A sheet in an overlay that starts hidden (samples/calculator's settings, 2026-12-13): its
+// width, height and y all read the overlay's size. Once the overlay is shown, every one of
+// them follows the overlay's real size -- not only the one that happened to run first.
+// DIL: tests/runtime-models-views/sheet-shown-probe.dil (the same components).
+
+SheetShownNow : Item
+{
+    id: nroot
+    width: 400
+    height: 300
+    property real pos: 0
+    property real sheetW: sheet.width
+    property real sheetH: sheet.height
+    property real sheetY: sheet.y
+    property real sheetBottom: sheet.y + sheet.height
+    property real rootH: height
+
+    function open() { nroot.pos = 1 }
+
+    Item
+    {
+        anchors.fill: parent
+        visible: nroot.pos > 0.002
+
+        Rectangle
+        {
+            id: sheet
+            width: Math.min(parent.width, 360)
+            anchors.horizontalCenter: parent.horizontalCenter
+            height: Math.min(body.implicitHeight + 56, parent.height * 0.9)
+            y: parent.height - nroot.pos * height
+            color: "#120f24"
+
+            Column
+            {
+                id: body
+                x: 20
+                width: sheet.width - 40
+                Rectangle { width: parent.width; height: 60; color: "#ffff00" }
+                Rectangle { width: parent.width; height: 60; color: "#00ff00" }
+            }
+        }
+    }
+}
+
+SheetShownSpring : Item
+{
+    id: sroot
+    width: 400
+    height: 300
+    property real pos: 0
+    Behavior on pos { SpringAnimation { spring: 3.6; damping: 0.3; epsilon: 0.001 } }
+    property real sheetH: sheet.height
+    property real sheetY: sheet.y
+    property real sheetBottom: sheet.y + sheet.height
+    property real rootH: height
+
+    function open() { sroot.pos = 1 }
+
+    Item
+    {
+        anchors.fill: parent
+        visible: sroot.pos > 0.002
+
+        Rectangle
+        {
+            id: sheet
+            width: Math.min(parent.width, 360)
+            anchors.horizontalCenter: parent.horizontalCenter
+            height: Math.min(body.implicitHeight + 56, parent.height * 0.9)
+            y: parent.height - sroot.pos * height
+            color: "#120f24"
+
+            Column
+            {
+                id: body
+                x: 20
+                width: sheet.width - 40
+                Rectangle { width: parent.width; height: 60; color: "#ffff00" }
+                Rectangle { width: parent.width; height: 60; color: "#00ff00" }
+            }
+        }
+    }
+}

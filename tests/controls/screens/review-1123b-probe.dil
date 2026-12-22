@@ -1,0 +1,139 @@
+// Controls review 2026-11-23b: DatePicker / DatePickerDialog, AutocompleteField,
+// BottomSheet and LargeTopAppBar, driven by review_1123b_probe_dtest.cpp.
+// The findings are in tests/regress/controls-1123b/findings.md.
+
+Review1123bProbe : Item {
+    id: root
+    width: 1000
+    height: 760
+
+    Rectangle { anchors.fill: parent; color: Theme.window }
+
+    property list<string> names: []
+    Component.onCompleted: {
+        let n: list<string> = []
+        for i in 0..40 { n.append(i < 10 ? "Row 0{i}" : "Row {i}") }
+        root.names = n
+    }
+
+    DatePicker {
+        id: single
+        objectName: "single"
+        x: 16
+        y: 16
+        selectedDate: Date.ymd(2026, 10, 23)
+        maximumDate: Date.ymd(2040, 5, 15)
+        wheelEnabled: true
+    }
+
+    AutocompleteField {
+        id: ac
+        objectName: "ac"
+        x: 420
+        y: 16
+        width: 240
+        model: root.names
+    }
+
+    DatePickerDialog {
+        id: dlg
+        selectedDate: Date.ymd(2026, 10, 20)
+    }
+    DatePickerDialog {
+        id: dlgT
+        showTime: true
+        showSeconds: false
+        selectedDate: Date.ymd(2026, 10, 20, 9, 30, 0)
+    }
+
+    // A sheet whose list comes after it opened.
+    property bool lateList: false
+    BottomSheet {
+        id: sheet2
+        detents: [0.5]
+        if root.lateList {
+            ListView { anchors.fill: parent; model: 30; delegate: Label { text: "r{index}"; height: 40 } }
+        }
+    }
+    readonly property bool sheet2HasList: sheet2.dil_hasList
+    function openSheet2() { sheet2.open() }
+
+    // A bar collapsed, then made pinned.
+    LargeTopAppBar {
+        id: bar
+        x: 700
+        y: 400
+        width: 280
+        title: "Bar"
+    }
+    readonly property real barOffset: bar.offset
+    readonly property real barRange: bar.dil_range
+    function collapseBar() { bar.collapse() }
+    function pinBar() { bar.scrollBehavior = "pinned" }
+    function mediumBar() { bar.size = "medium" }
+
+    readonly property int    singleMonth: single.shownMonth
+
+
+    BottomSheet {
+        id: sheet
+        objectName: "sheet"
+        detents: [0.4]
+        Label { text: "A sheet with nothing that scrolls" }
+    }
+
+    // With the time and the room for full boxes.
+    DatePicker {
+        id: wide
+        objectName: "wide"
+        x: 400
+        y: 380
+        width: 470
+        showTime: true
+        is24Hour: true
+        selectedDate: Date.ymd(2026, 10, 23, 14, 5, 9)
+    }
+    readonly property bool   wideStacked: wide.dil_timeStacked
+    readonly property real   wideBox: wide.timeBoxWidth
+
+    // With the time, at the width it asks for itself.
+    DatePicker {
+        id: timed
+        objectName: "timed"
+        x: 16
+        y: 380
+        showTime: true
+        is24Hour: true
+        selectedDate: Date.ymd(2026, 10, 23, 14, 5, 9)
+    }
+    readonly property bool   timedStacked: timed.dil_timeStacked
+    SpinBox { id: sb2; x: 600; y: 600; from: 0; to: 59; editable: true; wrap: true }
+    readonly property real   spinNatural: sb2.implicitWidth
+    readonly property real   timedBox: timed.timeBoxWidth
+    readonly property real   timedWidth: timed.width
+    readonly property real   timedCellW: timed.dil_cellW
+
+    readonly property bool   years: single.dil_years
+    readonly property int    yearBase: single.dil_yearBase
+    readonly property int    yearCursor: single.dil_yearCursor
+    readonly property string singleText: Dil.formatDate(single.selectedDate, "yyyy-MM-dd")
+    readonly property int    autoHi: ac.highlightedIndex
+    readonly property bool   autoOpen: ac.opened
+    readonly property int    autoCount: ac.count
+    readonly property string autoText: ac.text
+    readonly property bool   dlgOpen: dlg.opened
+    readonly property string dlgText: Dil.formatDate(dlg.selectedDate, "yyyy-MM-dd")
+    readonly property string today: Dil.formatDate(Date.today(), "yyyy-MM-dd")
+    readonly property int    dlgTSeconds: dlgT.selectedDate.getSeconds()
+    readonly property int    dlgTMillis: dlgT.selectedDate.getMilliseconds()
+    readonly property real   sheetH: sheet.sheetHeight
+    readonly property real   sheetTop: sheet.dil_highest
+
+    function openYears() { single.dil_openYears() }
+    function openDialog() { dlg.open() }
+    function acceptDialog() { dlg.accept() }
+    function todayDialog() { dlg.dil_today() }
+    function nowDialogT() { dlgT.dil_today() }
+    function openSheet() { sheet.open() }
+    function sheetDetents() { sheet.detents = [0.2] }
+}

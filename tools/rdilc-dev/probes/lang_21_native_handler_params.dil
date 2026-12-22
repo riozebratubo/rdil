@@ -1,0 +1,7 @@
+// aim: a native handler in a repeated block, or one with parameters
+Screen : VerticalLayout {
+    id: root
+    callback picked(int)
+    onPicked: (n) => native { }
+    Text { text: "x"; onClicked: { picked(1) } }
+}

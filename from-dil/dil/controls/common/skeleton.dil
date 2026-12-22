@@ -1,0 +1,112 @@
+// Skeleton -- a loading stand-in: the shape of what is coming, in a quiet
+// colour that breathes or shimmers until the real thing arrives.
+//
+//     // A list row while its data loads
+//     RowLayout {
+//         spacing: 12
+//         Skeleton { shape: "circle"; width: 40; height: 40 }
+//         Skeleton { shape: "text"; lines: 2; Layout.fillWidth: true }
+//     }
+//     // A card's picture
+//     Skeleton { width: fill; height: 160 }
+//
+// `shape` is "rect" (a box with the style's small corner, or `radius`),
+// "circle" (round, the shorter side across) or "text": `lines` bars of
+// `lineHeight` with `lineSpacing` between them, the last `lastLineWidth` of
+// the width -- how a paragraph looks before it is there.
+//
+// `animation` is the style's unless the screen says: "pulse" (the colour
+// fades a little and back, Material's and iOS's), "shimmer" (a band of light
+// sweeps across, Fluent's) or "none". Every skeleton on the screen takes its
+// phase from the same clock (the frame time), so a list of them breathes, or
+// is swept, as one. `running: false` holds them still; a skeleton that is not
+// visible asks for no frames.
+
+import "skeleton_bone.dil"
+
+native {
+#include <math.h>
+}
+
+Skeleton : Item {
+    id: control
+
+    property string shape: "rect"
+    property int    lines: 3
+    property real   lineHeight: Theme.skeletonLineHeight
+    property real   lineSpacing: Theme.skeletonLineSpacing
+    property real   lastLineWidth: 0.6
+    property real   radius: control.shape == "circle" ? Math.min(control.width, control.height) * 0.5
+                          : control.shape == "text"   ? control.lineHeight * 0.5
+                          : Theme.skeletonRadius
+    property color  color: Theme.skeletonColor
+    property color  highlightColor: Theme.skeletonHighlightColor
+    property string animation: Theme.skeletonAnimation
+    property bool   running: true
+    // One breath, or one sweep, in ms.
+    property real   period: control.animation == "shimmer" ? Theme.skeletonShimmerPeriod
+                                                           : Theme.skeletonPulsePeriod
+
+    // 0..1 through the period, the same for every skeleton on the screen.
+    property real phase: 0
+
+    implicitWidth: control.shape == "circle" ? 40 : 120
+    implicitHeight: control.shape == "text"
+        ? control.lines * control.lineHeight + Math.max(0, control.lines - 1) * control.lineSpacing
+        : control.shape == "circle" ? 40 : 16
+
+    // Says "loading" once, rather than nothing or each bone.
+    Accessible.role: Accessible.ProgressBar
+    Accessible.name: dTr("Loading")
+
+    // The clock: an endless animation of a tick nobody draws, whose every
+    // step reads the frame time. Bound to whether anyone sees it.
+    readonly property bool dil_animating: control.running && control.visible && control.animation != "none"
+    property real dil_tick: 0
+    NumberAnimation on dil_tick {
+        running: control.dil_animating
+        loops: Animation.Infinite
+        from: 0
+        to: 1
+        duration: 1000
+    }
+    onDil_tickChanged: { control.phase = control.dil_clock(control.period) }
+    onDil_animatingChanged: { if !control.dil_animating { control.phase = 0 } }
+
+    function dil_clock(ms: real) -> real native {
+        if (ms <= 0.0) return 0.0;
+        const double t_ = dil::frame_time() * 1000.0;
+        return fmod(t_, ms) / ms;
+    }
+
+    if control.shape != "text" {
+        SkeletonBone {
+            anchors.fill: parent
+            radius: control.radius
+            color: control.color
+            highlight: control.highlightColor
+            animation: control.animation
+            phase: control.phase
+        }
+    }
+
+    if control.shape == "text" {
+        Item {
+            anchors.fill: parent
+            for i in 0..control.lines {
+                SkeletonBone {
+                    x: 0
+                    y: i * (control.lineHeight + control.lineSpacing)
+                    width: i == control.lines - 1 && control.lines > 1
+                         ? control.width * control.lastLineWidth : control.width
+                    height: control.lineHeight
+                    radius: Math.min(control.radius, control.lineHeight * 0.5)
+                    color: control.color
+                    highlight: control.highlightColor
+                    animation: control.animation
+                    phase: control.phase
+                }
+            }
+        }
+    }
+}

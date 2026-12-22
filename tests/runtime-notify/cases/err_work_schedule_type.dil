@@ -1,0 +1,4 @@
+// expect: the time
+Screen : Item {
+    function go() { Work.schedule("sync", "data", "soon") }
+}

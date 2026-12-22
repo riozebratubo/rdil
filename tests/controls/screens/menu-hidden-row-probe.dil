@@ -1,0 +1,33 @@
+// A Menu row hidden between two openings (an app's window menu, 2026-11-27:
+// its "Force close" row, switched off in the settings, left its space at the
+// menu's end). The row's `visible` is written and the menu opened in the same
+// handler, as an app's WindowMenu.show() does; driven by
+// menu_hidden_row_probe_dtest.cpp.
+
+MenuHiddenRowProbe : Item {
+    id: root
+    width: 800
+    height: 800
+
+    property bool lastShown: true
+
+    Rectangle { anchors.fill: parent; color: Theme.window }
+
+    Menu {
+        id: menu
+        MenuItem { text: "First item" }
+        MenuItem { text: "Second item" }
+        MenuItem { visible: root.lastShown; text: "Last item" }
+    }
+
+    // The menu with its last row shown or not, as an app writes it: the
+    // property first, then the opening, in one handler.
+    function openShown() {
+        root.lastShown = true
+        menu.popup(100, 100)
+    }
+    function openHidden() {
+        root.lastShown = false
+        menu.popup(100, 100)
+    }
+}

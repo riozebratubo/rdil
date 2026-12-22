@@ -1,0 +1,88 @@
+// habits.qry -- the app's database, and every statement it runs.
+//
+// dilc builds this schema in a SQLite of its own while the app is built and
+// prepares every statement below against it, so a misspelled column is a build
+// error rather than a crash on the phone. src/habit_store.cpp runs them; there
+// is no SQL anywhere else.
+
+Database {
+    id: habitsdb
+    connection: per_thread        // each thread that runs a query gets its own connection
+
+    Migration {
+        version: 1
+        sql: "CREATE TABLE habit(
+                  id       INTEGER PRIMARY KEY,
+                  name     TEXT NOT NULL,
+                  position INTEGER NOT NULL DEFAULT 0);
+              CREATE TABLE checkin(
+                  habit_id INTEGER NOT NULL REFERENCES habit(id) ON DELETE CASCADE,
+                  day      INTEGER NOT NULL,
+                  PRIMARY KEY (habit_id, day))"
+    }
+}
+
+Habits {
+    database: habitsdb
+    table:    "habit"
+
+    // Every habit, in the order they were added. `returns: list` with no
+    // entity: dilc writes the Row struct from the columns (id, name).
+    AllHabits {
+        query: "SELECT id, name FROM {{table}} ORDER BY position, id"
+        returns: list
+    }
+
+    AddHabit {
+        kind: insert
+        property string name
+        require name != "" "a habit needs a name"
+    }
+
+    RenameHabit {
+        property int    id
+        property string name
+        require name != "" "a habit needs a name"
+        query: "UPDATE {{table}} SET name = {name} WHERE id = {id}"
+        returns: changes
+    }
+
+    DeleteHabit {
+        property int id
+        query: "DELETE FROM {{table}} WHERE id = {id}"
+        returns: changes
+    }
+}
+
+Checkins {
+    database: habitsdb
+    table:    "checkin"
+
+    // Every day every habit was done, grouped by habit, oldest first.
+    AllCheckins {
+        query: "SELECT habit_id, day FROM {{table}} ORDER BY habit_id, day"
+        returns: list
+    }
+
+    MarkDone {
+        property int habitId
+        property int day
+        query: "INSERT OR IGNORE INTO {{table}}(habit_id, day) VALUES ({habitId}, {day})"
+        returns: changes
+    }
+
+    Unmark {
+        property int habitId
+        property int day
+        query: "DELETE FROM {{table}} WHERE habit_id = {habitId} AND day = {day}"
+        returns: changes
+    }
+
+    // Deleting a habit takes its check-ins with it (ON DELETE CASCADE needs
+    // foreign keys on, which the store does not rely on), so say it outright.
+    ForgetHabit {
+        property int habitId
+        query: "DELETE FROM {{table}} WHERE habit_id = {habitId}"
+        returns: changes
+    }
+}

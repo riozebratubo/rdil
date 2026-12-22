@@ -1,0 +1,328 @@
+// Slider: a value picked by dragging a handle along a groove.
+//
+//     Slider { from: 0; to: 100; value: 40; onMoved: { volume = value } }
+//     Slider { stepSize: 5; snapMode: Slider.SnapAlways }
+//     Slider { vertical: true; height: 120 }
+//
+// The groove and the handle are the style's SliderGroove. `position` is where
+// the handle is, from 0 to 1, which is what the style draws from. In a
+// right-to-left language a horizontal slider runs from the right
+// does (`mirrored`, `visualPosition`): the art is drawn turned over, a press
+// is read from the right, and Left and Right swap.
+
+native {
+#include "dil/runtime/dil_i18n.h"
+#include "dil/runtime/dil_input.h"
+}
+
+Slider : Item {
+    id: control
+
+    // Control.hoverEnabled: whether a mouse pointer over it shows.
+    property bool hoverEnabled: true
+
+    property real from: 0
+    property real to: 1
+    property real value: 0
+    property real stepSize: 0
+    // NoSnap (the default: no snapping at all), SnapAlways (the handle
+    // snaps while it is dragged) or SnapOnRelease (it moves freely and settles
+    // on a step as the finger lets go).
+    enum SnapMode { NoSnap = 0, SnapAlways = 1, SnapOnRelease = 2 }
+    property int  snapMode: Slider.NoSnap
+    property bool snapAlways: false     // DIL's older spelling of snapMode: SnapAlways
+    // `value` follows the finger; off, it is only set as the finger
+    // lets go, though `position` -- and so the handle -- follows either way.
+    property bool live: true
+    // orientation (Dil.Horizontal, Dil.Vertical); `vertical` is DIL's own
+    // spelling and follows it unless written itself.
+    property int  orientation: Dil.Horizontal
+    property bool vertical: control.orientation == Dil.Vertical
+    readonly property bool horizontal: !control.vertical
+
+    readonly property real span: control.to - control.from
+    // Where the handle is, 0 to 1: under a finger it follows the finger, as
+    // position does, and otherwise it is worked out from `value`.
+    readonly property real dil_valuePos: control.span == 0 ? 0
+                                   : Math.min(1, Math.max(0, (control.value - control.from) / control.span))
+    property real dil_dragPos: 0
+    readonly property real position: area.pressed ? control.dil_dragPos : control.dil_valuePos
+    // A finger on it -- or an arrow key held, which holds a slider
+    // pressed through (keyPressEvent's setPressed(true)), so the handle
+    // shows while key-stepping. Only the pointer moves `position` above.
+    readonly property bool pressed: area.pressed || control.dil_keyHeld
+    readonly property bool hovered: area.hovered
+    readonly property bool visualFocus: control.activeFocus
+
+    // `mirrored` and `visualPosition`: laid out right to left with the
+    // language, where a horizontal slider's start is its right-hand end.
+    readonly property bool mirrored: control.LayoutMirroring.enabled
+    readonly property bool dil_flip: control.mirrored && !control.vertical
+    readonly property real visualPosition: control.dil_flip ? 1 - control.position : control.position
+
+    // Said while it is dragged, and when a key moves it.
+    callback moved()
+
+    // Ink of its own, for a slider on a coloured bar (see SliderGroove.tint).
+    property bool  tinted: false
+    property color tint: "#FFFFFFFF"
+    property real handleSize: Theme.handleSize
+    property real groove: Theme.trackThickness
+    // Padding: how far in from either end of the control the handle's
+    // travel begins (Material Slider pads 6; the other styles none). A
+    // press is read inside it, and the groove art is drawn inside it.
+    property real padding: Theme.sliderPadding
+
+    // How many step marks a style may draw along the track: the rule for a
+    // discrete Slider -- a positive stepSize, SnapAlways, a whole number of
+    // steps from `from` to `to`, and fewer steps than the track is long over
+    // thick -- and then one mark a step, both ends counted. 0 otherwise.
+    readonly property real steps: control.stepSize > 0 ? Math.abs(control.span) / control.stepSize : 0
+    readonly property int  ticks: control.stepSize > 0
+                                  && (control.snapMode == Slider.SnapAlways || control.snapAlways)
+                                  && Math.abs(Math.round(control.steps) - control.steps) < 0.000001
+                                  && Math.floor(control.steps) < (control.vertical ? control.height : control.width) / control.groove
+                                  ? Math.floor(control.steps) + 1 : 0
+
+    // The size it asks for, not the least it takes: like one whose background
+    // is implicitly 200 long with no minimum, so a slider set to fill a row
+    // gives room back when the row is short, and a label beside it keeps its
+    // place on a phone.
+    width: content
+    height: content
+    implicitWidth: control.vertical ? Theme.touchTarget : Theme.sliderLength
+    implicitHeight: control.vertical ? Theme.sliderLength : Theme.touchTarget
+    activeFocusOnTab: true
+
+    Accessible.role: Accessible.Slider
+    Accessible.description: "{control.value}"
+
+    slot handle: grooveHolder
+
+    StackLayout {
+        id: grooveHolder
+        anchors.fill: parent
+        // Inside the padding along the way it runs.
+        anchors.leftMargin: control.vertical ? 0 : control.padding
+        anchors.rightMargin: control.vertical ? 0 : control.padding
+        anchors.topMargin: control.vertical ? control.padding : 0
+        anchors.bottomMargin: control.vertical ? control.padding : 0
+        clip: false      // a handle reaches the groove's ends
+        Item {
+            id: grooveArtTurn
+            // Turned over right to left: the art fills from the left.
+            transform: Scale { xScale: control.dil_flip ? -1 : 1; origin.x: grooveArtTurn.width * 0.5 }
+            SliderGroove {
+                id: grooveArt
+                anchors.fill: parent
+                position: control.position
+                vertical: control.vertical
+                pressed: control.pressed
+                hovered: control.hovered
+                focused: control.visualFocus
+                active: control.enabled
+                tinted: control.tinted
+                tint: control.tint
+                handleSize: control.handleSize
+                groove: control.groove
+                ticks: control.ticks
+            }
+        }
+    }
+
+    // The finger, as a Slider takes one on a touch screen:
+    // a press moves nothing; the gesture is
+    // the slider's once the finger has gone past the drag threshold ALONG
+    // its axis (then the handle follows), and a finger that goes across it
+    // first is the page's to scroll (the list steals the press). Letting go
+    // sets the value where the finger is, so a tap
+    // jumps there. A mouse could jump on the press itself; DIL's
+    // MouseArea does not tell a mouse from a finger, so both wait.
+    property bool dil_taken: false
+    property real dil_pressX: 0
+    property real dil_pressY: 0
+    MouseArea {
+        id: area
+        anchors.fill: parent
+        hoverEnabled: control.hoverEnabled
+        // The list around hears each move first: past the slop along the
+        // axis the press is kept from it on that very move, or a page that
+        // scrolls the same way (a SwipeView) took every drag.
+        keepAxis: control.vertical ? Drag.YAxis : Drag.XAxis
+        onPressed: {
+            control.dil_taken = false
+            area.preventStealing = false
+            control.dil_pressX = x
+            control.dil_pressY = y
+            // The handle stays put: `position` reads dil_dragPos while pressed.
+            control.dil_dragPos = control.dil_valuePos
+        }
+        onPositionChanged: {
+            if !area.pressed { return }
+            if !control.dil_taken {
+                let along: real = Math.abs(control.vertical ? y - control.dil_pressY : x - control.dil_pressX)
+                if along <= control.dil_slop() { return }
+                control.dil_taken = true
+                // Nothing may take the point now, as keepTouchGrab does.
+                area.preventStealing = true
+            }
+            control.moveTo(x, y)
+        }
+        onReleased: {
+            area.preventStealing = false
+            control.moveTo(x, y)
+            control.settle()
+        }
+        // A grab taken away: a list that stole an untaken press changes
+        // nothing; a taken drag -- a popup opening, the
+        // app losing the screen -- settles like a release, so SnapOnRelease
+        // does not leave the value off its steps.
+        onCanceled: {
+            area.preventStealing = false
+            if control.dil_taken { control.settle() }
+        }
+    }
+    // The runtime's own touch slop, in dp.
+    function dil_slop() -> real native {
+        return dil::drag_threshold(c) / (c.scale > 0.0f ? c.scale : 1.0f);
+    }
+
+    // Arrow keys step: a step of `stepSize`, or 0.1 when there
+    // is none, toward where the key points (see nudge()) -- Left and Right along a
+    // horizontal slider, swapped when it is mirrored, and Up and Down along
+    // a vertical one; the other two are left to whatever is around it. The
+    // handle shows pressed while the key is down.
+    property bool dil_keyHeld: false
+    // A Keys.on<Key>Pressed handler starts accepted: each one
+    // below that may pass its key on says `accepted = false` first, or the
+    // key it leaves alone never reaches what is around (a list, a dialog's
+    // Back, KeyNavigation).
+    Keys.onLeftPressed: {
+        accepted = false
+        if !control.vertical { control.dil_keyHeld = true; control.nudge(control.dil_flip ? 1 : -1); accepted = true }
+    }
+    Keys.onRightPressed: {
+        accepted = false
+        if !control.vertical { control.dil_keyHeld = true; control.nudge(control.dil_flip ? -1 : 1); accepted = true }
+    }
+    Keys.onDownPressed: { accepted = false; if control.vertical { control.dil_keyHeld = true; control.nudge(-1); accepted = true } }
+    Keys.onUpPressed:   { accepted = false; if control.vertical { control.dil_keyHeld = true; control.nudge(1);  accepted = true } }
+    Keys.onReleased: {
+        if control.dil_keyHeld &&
+           (key == Dil.Key_Left || key == Dil.Key_Right || key == Dil.Key_Up || key == Dil.Key_Down) {
+            control.dil_keyHeld = false
+            accepted = true
+        }
+    }
+
+    // Where along the groove a point is, from 0 to 1: the handle travels
+    // between `padding` + half of itself from either end.
+    function at(x: real, y: real) -> real {
+        let half: real = control.handleSize * 0.5
+        let room: real = (control.vertical ? control.height : control.width) - control.handleSize - control.padding * 2
+        if room <= 0 { return 0 }
+        let along: real = (control.vertical ? (control.height - y - half) : (x - half)) - control.padding
+        let t: real = Math.min(1, Math.max(0, along / room))
+        return control.dil_flip ? 1 - t : t
+    }
+
+    function moveTo(x: real, y: real) {
+        let want: real = control.from + control.at(x, y) * control.span
+        if control.snapAlways || control.snapMode == Slider.SnapAlways {
+            want = control.snapped(want)
+        }
+        let lo: real = Math.min(control.from, control.to)
+        let hi: real = Math.max(control.from, control.to)
+        want = Math.min(hi, Math.max(lo, want))
+        let p: real = control.span == 0 ? 0 : (want - control.from) / control.span
+        if control.live {
+            control.set(want)
+        } else if p != control.dil_dragPos {
+            control.moved()
+        }
+        control.dil_dragPos = p
+    }
+
+    // What the finger settles on: where it was let go, snapped to a step for
+    // SnapOnRelease (and SnapAlways, which was snapping all along) and left
+    // alone for NoSnap. A slider that is not live sets `value`
+    // here and nowhere else.
+    function settle() {
+        let want: real = control.from + control.dil_dragPos * control.span
+        if control.snapAlways || control.snapMode != Slider.NoSnap {
+            want = control.snapped(want)
+        }
+        control.set(want)
+    }
+
+    function snapped(v: real) -> real {
+        if control.stepSize <= 0 { return v }
+        let steps: real = Math.round((v - control.from) / control.stepSize)
+        return control.from + steps * control.stepSize
+    }
+
+    function set(v: real) {
+        let lo: real = Math.min(control.from, control.to)
+        let hi: real = Math.max(control.from, control.to)
+        let n: real  = Math.min(hi, Math.max(lo, v))
+        if n != control.value {
+            control.value = n
+            control.moved()
+        }
+    }
+
+    // A key's step, toward `to` for +1: the handle moves the way the key
+    // points even on a range that runs backwards (from > to), as RangeSlider's
+    // does -- value + step would move it against the arrow there.
+    // increase() and decrease() below stay as they are.
+    function nudge(by: int) {
+        let step: real = control.stepSize > 0 ? control.stepSize : 0.1
+        control.set(control.value + (control.to >= control.from ? by : -by) * step)
+    }
+
+    // increase() and decrease(): a step of `stepSize` (0.1 with none),
+    // bounded, and no `moved` -- the app moved it, not the person.
+    function increase() { control.dil_shift(1) }
+    function decrease() { control.dil_shift(-1) }
+    function dil_shift(by: int) {
+        let step: real = control.stepSize > 0 ? control.stepSize : 0.1
+        let lo: real = Math.min(control.from, control.to)
+        let hi: real = Math.max(control.from, control.to)
+        control.value = Math.min(hi, Math.max(lo, control.value + by * step))
+    }
+
+    // `value` written out of the range -- by the screen, or by the range
+    // moving under it -- is brought back into it, as writing the value bounds it
+    // (whichever way the range runs). A binding of the screen's on `value`
+    // stays; it is only overruled until what it reads changes.
+    onValueChanged: { control.dil_bound() }
+    onFromChanged:  { control.dil_bound() }
+    onToChanged:    { control.dil_bound() }
+    Component.onCompleted: { control.dil_bound() }
+    function dil_bound() {
+        let lo: real = Math.min(control.from, control.to)
+        let hi: real = Math.max(control.from, control.to)
+        if control.value < lo { control.value = lo } else if control.value > hi { control.value = hi }
+    }
+
+    // wheelEnabled: whether the mouse wheel over it moves it, a step a notch.
+    // Off unless a screen asks: a control in a page that scrolls
+    // would otherwise take the wheel from the page as the pointer passed
+    // over it. The handler is only there while it is on.
+    property bool wheelEnabled: false
+    if control.wheelEnabled {
+        Item {
+            anchors.fill: parent
+            WheelHandler {
+                onWheel: { control.dil_wheel(deltaY != 0 ? deltaY : deltaX) }
+            }
+        }
+    }
+    // A notch away from the person is a step toward `to`, as an Up key is;
+    // said `moved`, as a key's step is.
+    function dil_wheel(notches: real) {
+        if !control.enabled || notches == 0 { return }
+        let step: real = control.stepSize > 0 ? control.stepSize : 0.1
+        control.set(control.value + (control.to >= control.from ? notches : -notches) * step)
+    }
+}

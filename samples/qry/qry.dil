@@ -1,0 +1,118 @@
+// Queries -- a screen over SQL that was declared, not written.
+//
+// Every button is a `Query` element: it names a query from notes.qry, takes its
+// properties from the screen, and runs on the database worker, so the frame
+// never waits for SQLite. What each one reports is a property, and what the
+// screen shows is a binding over them -- no handler copies a number anywhere.
+// A `require` in the .qry that fails comes back as `onFailed`, with its message.
+
+Qry : Item {
+    id: app
+
+    property string title:  "Note"
+    property int    stars:  3
+    property string note:   "nothing yet"
+    property string notice: ""
+    property int    notes:  0
+    property int    sum:    0
+
+    function openDatabase() native {
+        self.set_notice(crate::app::open_notes());
+    }
+
+    Component.onCompleted: { Theme.dark = Screen.darkMode; app.openDatabase(); count.run(); newest.run(); total.run() }
+    onActivated: { Theme.dark = Screen.darkMode }
+
+    Query {
+        id: add
+        query: "addNote"
+        title: app.title
+        stars: app.stars
+        onFinished: { app.notice = "added note {lastRowid}"; count.run(); newest.run(); total.run() }
+        onFailed:   { app.notice = "not added: {message}" }
+    }
+    Query {
+        id: count
+        query: "countNotes"
+        onFinished: { app.notes = result.value }
+    }
+    Query {
+        id: total
+        query: "totalStars"
+        onFinished: { app.sum = result.value }
+    }
+    Query {
+        id: newest
+        query: "newest"
+        onFinished: { app.note = result.found ? "{result.title} ({result.stars} stars)" : "no notes" }
+    }
+    Query {
+        id: clear
+        query: "clearNotes"
+        onFinished: { app.notice = "cleared {changes} note(s)"; count.run(); newest.run(); total.run() }
+    }
+
+    ApplicationWindow {
+        anchors.fill: parent
+
+        header: ToolBar {
+            Label {
+                stretch: 1
+                text: dTr("Queries")
+                fontSize: Theme.titleFontSize
+            }
+        }
+
+        VerticalLayout {
+            width: fill
+            height: fill
+            padding: 16
+            spacing: 12
+
+            TextField {
+                width: fill
+                placeholderText: dTr("Title (empty is refused by the .qry)")
+                text: app.title
+                onTextChanged: { app.title = text }
+            }
+
+            HorizontalLayout {
+                width: fill
+                height: content
+                spacing: 8
+
+                Button {
+                    text: dTr("Add")
+                    highlighted: true
+                    enabled: !add.busy
+                    onClicked: { add.run() }
+                }
+                Button {
+                    text: dTr("Stars: %1").arg(app.stars)
+                    onClicked: { app.stars = app.stars % 5 + 1 }
+                }
+                Button {
+                    text: dTr("Clear")
+                    onClicked: { clear.run() }
+                }
+            }
+
+            Label {
+                width: fill
+                text: dTr("%1 note(s), %2 stars").arg(app.notes).arg(app.sum)
+                fontSize: Theme.titleFontSize
+            }
+            Label {
+                width: fill
+                wrapMode: "Wrap"
+                text: dTr("newest: %1").arg(app.note)
+            }
+            Label {
+                width: fill
+                wrapMode: "Wrap"
+                color: Theme.onSurfaceVariant
+                text: app.notice
+            }
+        }
+    }
+}

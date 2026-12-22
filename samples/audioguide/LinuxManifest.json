@@ -1,0 +1,8 @@
+{
+  "name": "Tapes",
+  "id": "org.dil.audioguide",
+  "description": "Tapes",
+  "categories": "AudioVideo;Audio;",
+  "min_size": [320, 400],
+  "default_size": [480, 760]
+}

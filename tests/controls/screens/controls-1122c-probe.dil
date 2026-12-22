@@ -1,0 +1,10 @@
+// Controls review 29 (2026-11-22) #4, driven by controls_1122c_dtest.cpp:
+// ApplicationWindow's title reaches the app's own window's state, which each
+// desktop host turns into the caption at its next frame.
+
+Controls1122cProbe : ApplicationWindow {
+    id: root
+    title: "First"
+
+    function setTitle(t: string) { root.title = t }
+}

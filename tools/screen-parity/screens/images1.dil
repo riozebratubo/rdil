@@ -1,0 +1,34 @@
+// Images with literal sources: the pictures are in the generated file. Their size,
+// fill mode and opacity bound to the screen's properties, one in a repeated block.
+Screen : VerticalLayout {
+    id: root
+    property int  n:   2
+    property bool big: false
+    spacing: 4
+
+    Image {
+        id: logo
+        source: "images/logo.png"
+        width: root.big ? 96 : 48
+        height: root.big ? 96 : 48
+        onClicked: { root.big = !root.big }
+    }
+
+    HorizontalLayout {
+        spacing: 2
+        Image { source: "images/dot_on.png"; opacity: root.big ? 1 : 0.5 }
+        Image { source: "images/dot_off.png" }
+        Image { source: "images/chevron.png"; rotation: root.n * 90 }
+    }
+
+    for i in n {
+        Image {
+            source: "images/dot_on.png"
+            width: 10 + i * 6
+            height: 10
+            onClicked: { root.n = root.n > 3 ? 1 : root.n + 1 }
+        }
+    }
+
+    Text { text: "{root.n} {root.big} {Math.round(logo.width)}"; onClicked: { root.n += 1 } }
+}

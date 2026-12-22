@@ -1,0 +1,12 @@
+// expect: cannot apply `+` to a vec2 and a vec3
+Case : Item {
+    Rectangle {
+        width: 40; height: 40
+        ShaderEffect {
+            u0: 0.5
+            fragment {
+void main() { vec2 a = vec2(1.0); vec3 b = vec3(1.0); a + b; fColor = vec4(1.0); }
+            }
+        }
+    }
+}

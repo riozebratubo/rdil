@@ -1,0 +1,34 @@
+// An inline Component whose root is a component: created, listed and destroyed.
+Card : Rectangle {
+    property int n: 0
+    width: 20 + n * 6
+    height: 10
+    color: "#30d0a0"
+    onClicked: n += 1
+}
+
+Screen : VerticalLayout {
+    id: root
+    property int total: 0
+    property list<made> all
+    spacing: 4
+
+    Component { id: made; Card { } }
+
+    Rectangle {
+        width: 60
+        height: 20
+        color: "#7a5af0"
+        onClicked: {
+            let c = made.createObject(board)
+            all.append(c)
+            total += 1
+            if all.length > 3 {
+                all[0].destroy()
+                all.removeAt(0)
+            }
+        }
+    }
+    Column { id: board; spacing: 2 }
+    Text { text: "{root.total} {board.count}" }
+}

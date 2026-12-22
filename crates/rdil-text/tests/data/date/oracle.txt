@@ -1,0 +1,3254 @@
+# node v24.10.0 tz 2025b cldr 47.0
+Z America/Caracas -2208988800 -16060
+Z America/Caracas -1826739140 -16200
+Z America/Caracas -157750200 -14400
+Z America/Caracas 1197183600 -16200
+Z America/Caracas 1462086000 -14400
+Z America/New_York -2208988800 -18000
+Z America/New_York -1633280400 -14400
+Z America/New_York -1615140000 -18000
+Z America/New_York -1601830800 -14400
+Z America/New_York -1583690400 -18000
+Z America/New_York -1570381200 -14400
+Z America/New_York -1551636000 -18000
+Z America/New_York -1536512400 -14400
+Z America/New_York -1523210400 -18000
+Z America/New_York -1504458000 -14400
+Z America/New_York -1491760800 -18000
+Z America/New_York -1473008400 -14400
+Z America/New_York -1459706400 -18000
+Z America/New_York -1441558800 -14400
+Z America/New_York -1428256800 -18000
+Z America/New_York -1410109200 -14400
+Z America/New_York -1396807200 -18000
+Z America/New_York -1378659600 -14400
+Z America/New_York -1365357600 -18000
+Z America/New_York -1347210000 -14400
+Z America/New_York -1333908000 -18000
+Z America/New_York -1315155600 -14400
+Z America/New_York -1301853600 -18000
+Z America/New_York -1283706000 -14400
+Z America/New_York -1270404000 -18000
+Z America/New_York -1252256400 -14400
+Z America/New_York -1238954400 -18000
+Z America/New_York -1220806800 -14400
+Z America/New_York -1207504800 -18000
+Z America/New_York -1189357200 -14400
+Z America/New_York -1176055200 -18000
+Z America/New_York -1157302800 -14400
+Z America/New_York -1144605600 -18000
+Z America/New_York -1125853200 -14400
+Z America/New_York -1112551200 -18000
+Z America/New_York -1094403600 -14400
+Z America/New_York -1081101600 -18000
+Z America/New_York -1062954000 -14400
+Z America/New_York -1049652000 -18000
+Z America/New_York -1031504400 -14400
+Z America/New_York -1018202400 -18000
+Z America/New_York -1000054800 -14400
+Z America/New_York -986752800 -18000
+Z America/New_York -968000400 -14400
+Z America/New_York -955303200 -18000
+Z America/New_York -936550800 -14400
+Z America/New_York -923248800 -18000
+Z America/New_York -905101200 -14400
+Z America/New_York -891799200 -18000
+Z America/New_York -880218000 -14400
+Z America/New_York -765396000 -18000
+Z America/New_York -747248400 -14400
+Z America/New_York -733946400 -18000
+Z America/New_York -715798800 -14400
+Z America/New_York -702496800 -18000
+Z America/New_York -684349200 -14400
+Z America/New_York -671047200 -18000
+Z America/New_York -652899600 -14400
+Z America/New_York -639597600 -18000
+Z America/New_York -620845200 -14400
+Z America/New_York -608148000 -18000
+Z America/New_York -589395600 -14400
+Z America/New_York -576093600 -18000
+Z America/New_York -557946000 -14400
+Z America/New_York -544644000 -18000
+Z America/New_York -526496400 -14400
+Z America/New_York -513194400 -18000
+Z America/New_York -495046800 -14400
+Z America/New_York -481744800 -18000
+Z America/New_York -463597200 -14400
+Z America/New_York -447271200 -18000
+Z America/New_York -431542800 -14400
+Z America/New_York -415821600 -18000
+Z America/New_York -400093200 -14400
+Z America/New_York -384372000 -18000
+Z America/New_York -368643600 -14400
+Z America/New_York -352922400 -18000
+Z America/New_York -337194000 -14400
+Z America/New_York -321472800 -18000
+Z America/New_York -305744400 -14400
+Z America/New_York -289418400 -18000
+Z America/New_York -273690000 -14400
+Z America/New_York -257968800 -18000
+Z America/New_York -242240400 -14400
+Z America/New_York -226519200 -18000
+Z America/New_York -210790800 -14400
+Z America/New_York -195069600 -18000
+Z America/New_York -179341200 -14400
+Z America/New_York -163620000 -18000
+Z America/New_York -147891600 -14400
+Z America/New_York -131565600 -18000
+Z America/New_York -116442000 -14400
+Z America/New_York -100116000 -18000
+Z America/New_York -84387600 -14400
+Z America/New_York -68666400 -18000
+Z America/New_York -52938000 -14400
+Z America/New_York -37216800 -18000
+Z America/New_York -21488400 -14400
+Z America/New_York -5767200 -18000
+Z America/New_York 9961200 -14400
+Z America/New_York 25682400 -18000
+Z America/New_York 41410800 -14400
+Z America/New_York 57736800 -18000
+Z America/New_York 73465200 -14400
+Z America/New_York 89186400 -18000
+Z America/New_York 104914800 -14400
+Z America/New_York 120636000 -18000
+Z America/New_York 126687600 -14400
+Z America/New_York 152085600 -18000
+Z America/New_York 162370800 -14400
+Z America/New_York 183535200 -18000
+Z America/New_York 199263600 -14400
+Z America/New_York 215589600 -18000
+Z America/New_York 230713200 -14400
+Z America/New_York 247039200 -18000
+Z America/New_York 262767600 -14400
+Z America/New_York 278488800 -18000
+Z America/New_York 294217200 -14400
+Z America/New_York 309938400 -18000
+Z America/New_York 325666800 -14400
+Z America/New_York 341388000 -18000
+Z America/New_York 357116400 -14400
+Z America/New_York 372837600 -18000
+Z America/New_York 388566000 -14400
+Z America/New_York 404892000 -18000
+Z America/New_York 420015600 -14400
+Z America/New_York 436341600 -18000
+Z America/New_York 452070000 -14400
+Z America/New_York 467791200 -18000
+Z America/New_York 483519600 -14400
+Z America/New_York 499240800 -18000
+Z America/New_York 514969200 -14400
+Z America/New_York 530690400 -18000
+Z America/New_York 544604400 -14400
+Z America/New_York 562140000 -18000
+Z America/New_York 576054000 -14400
+Z America/New_York 594194400 -18000
+Z America/New_York 607503600 -14400
+Z America/New_York 625644000 -18000
+Z America/New_York 638953200 -14400
+Z America/New_York 657093600 -18000
+Z America/New_York 671007600 -14400
+Z America/New_York 688543200 -18000
+Z America/New_York 702457200 -14400
+Z America/New_York 719992800 -18000
+Z America/New_York 733906800 -14400
+Z America/New_York 752047200 -18000
+Z America/New_York 765356400 -14400
+Z America/New_York 783496800 -18000
+Z America/New_York 796806000 -14400
+Z America/New_York 814946400 -18000
+Z America/New_York 828860400 -14400
+Z America/New_York 846396000 -18000
+Z America/New_York 860310000 -14400
+Z America/New_York 877845600 -18000
+Z America/New_York 891759600 -14400
+Z America/New_York 909295200 -18000
+Z America/New_York 923209200 -14400
+Z America/New_York 941349600 -18000
+Z America/New_York 954658800 -14400
+Z America/New_York 972799200 -18000
+Z America/New_York 986108400 -14400
+Z America/New_York 1004248800 -18000
+Z America/New_York 1018162800 -14400
+Z America/New_York 1035698400 -18000
+Z America/New_York 1049612400 -14400
+Z America/New_York 1067148000 -18000
+Z America/New_York 1081062000 -14400
+Z America/New_York 1099202400 -18000
+Z America/New_York 1112511600 -14400
+Z America/New_York 1130652000 -18000
+Z America/New_York 1143961200 -14400
+Z America/New_York 1162101600 -18000
+Z America/New_York 1173596400 -14400
+Z America/New_York 1194156000 -18000
+Z America/New_York 1205046000 -14400
+Z America/New_York 1225605600 -18000
+Z America/New_York 1236495600 -14400
+Z America/New_York 1257055200 -18000
+Z America/New_York 1268550000 -14400
+Z America/New_York 1289109600 -18000
+Z America/New_York 1299999600 -14400
+Z America/New_York 1320559200 -18000
+Z America/New_York 1331449200 -14400
+Z America/New_York 1352008800 -18000
+Z America/New_York 1362898800 -14400
+Z America/New_York 1383458400 -18000
+Z America/New_York 1394348400 -14400
+Z America/New_York 1414908000 -18000
+Z America/New_York 1425798000 -14400
+Z America/New_York 1446357600 -18000
+Z America/New_York 1457852400 -14400
+Z America/New_York 1478412000 -18000
+Z America/New_York 1489302000 -14400
+Z America/New_York 1509861600 -18000
+Z America/New_York 1520751600 -14400
+Z America/New_York 1541311200 -18000
+Z America/New_York 1552201200 -14400
+Z America/New_York 1572760800 -18000
+Z America/New_York 1583650800 -14400
+Z America/New_York 1604210400 -18000
+Z America/New_York 1615705200 -14400
+Z America/New_York 1636264800 -18000
+Z America/New_York 1647154800 -14400
+Z America/New_York 1667714400 -18000
+Z America/New_York 1678604400 -14400
+Z America/New_York 1699164000 -18000
+Z America/New_York 1710054000 -14400
+Z America/New_York 1730613600 -18000
+Z America/New_York 1741503600 -14400
+Z America/New_York 1762063200 -18000
+Z America/New_York 1772953200 -14400
+Z America/New_York 1793512800 -18000
+Z America/New_York 1805007600 -14400
+Z America/New_York 1825567200 -18000
+Z America/New_York 1836457200 -14400
+Z America/New_York 1857016800 -18000
+Z America/New_York 1867906800 -14400
+Z America/New_York 1888466400 -18000
+Z America/New_York 1899356400 -14400
+Z America/New_York 1919916000 -18000
+Z America/New_York 1930806000 -14400
+Z America/New_York 1951365600 -18000
+Z America/New_York 1962860400 -14400
+Z America/New_York 1983420000 -18000
+Z America/New_York 1994310000 -14400
+Z America/New_York 2014869600 -18000
+Z America/New_York 2025759600 -14400
+Z America/New_York 2046319200 -18000
+Z America/New_York 2057209200 -14400
+Z America/New_York 2077768800 -18000
+Z America/New_York 2088658800 -14400
+Z America/New_York 2109218400 -18000
+Z America/New_York 2120108400 -14400
+Z America/New_York 2140668000 -18000
+Z America/New_York 2152162800 -14400
+Z America/New_York 2172722400 -18000
+Z America/New_York 2183612400 -14400
+Z America/New_York 2204172000 -18000
+Z America/New_York 2215062000 -14400
+Z America/New_York 2235621600 -18000
+Z America/New_York 2246511600 -14400
+Z America/New_York 2267071200 -18000
+Z America/New_York 2277961200 -14400
+Z America/New_York 2298520800 -18000
+Z America/New_York 2309410800 -14400
+Z America/New_York 2329970400 -18000
+Z America/New_York 2341465200 -14400
+Z America/New_York 2362024800 -18000
+Z America/New_York 2372914800 -14400
+Z America/New_York 2393474400 -18000
+Z America/New_York 2404364400 -14400
+Z America/New_York 2424924000 -18000
+Z America/New_York 2435814000 -14400
+Z America/New_York 2456373600 -18000
+Z America/New_York 2467263600 -14400
+Z America/New_York 2487823200 -18000
+Z America/New_York 2499318000 -14400
+Z America/New_York 2519877600 -18000
+Z America/New_York 2530767600 -14400
+Z America/New_York 2551327200 -18000
+Z America/New_York 2562217200 -14400
+Z America/New_York 2582776800 -18000
+Z America/New_York 2593666800 -14400
+Z America/New_York 2614226400 -18000
+Z America/New_York 2625116400 -14400
+Z America/New_York 2645676000 -18000
+Z America/New_York 2656566000 -14400
+Z America/New_York 2677125600 -18000
+Z America/New_York 2688620400 -14400
+Z America/New_York 2709180000 -18000
+Z America/New_York 2720070000 -14400
+Z America/New_York 2740629600 -18000
+Z America/New_York 2751519600 -14400
+Z America/New_York 2772079200 -18000
+Z America/New_York 2782969200 -14400
+Z America/New_York 2803528800 -18000
+Z America/New_York 2814418800 -14400
+Z America/New_York 2834978400 -18000
+Z America/Santiago -2208988800 -16965
+Z America/Santiago -1892661435 -18000
+Z America/Santiago -1688410800 -16965
+Z America/Santiago -1619205435 -14400
+Z America/Santiago -1593806400 -16965
+Z America/Santiago -1335986235 -14400
+Z America/Santiago -1317585600 -18000
+Z America/Santiago -1304362800 -14400
+Z America/Santiago -1286049600 -18000
+Z America/Santiago -1272826800 -14400
+Z America/Santiago -1254513600 -18000
+Z America/Santiago -1241290800 -14400
+Z America/Santiago -1222977600 -18000
+Z America/Santiago -1209754800 -14400
+Z America/Santiago -1191355200 -18000
+Z America/Santiago -1178132400 -14400
+Z America/Santiago -870552000 -18000
+Z America/Santiago -865278000 -14400
+Z America/Santiago -740520000 -10800
+Z America/Santiago -736635600 -14400
+Z America/Santiago -718056000 -18000
+Z America/Santiago -713649600 -14400
+Z America/Santiago -36619200 -10800
+Z America/Santiago -23922000 -14400
+Z America/Santiago -3355200 -10800
+Z America/Santiago 7527600 -14400
+Z America/Santiago 24465600 -10800
+Z America/Santiago 37767600 -14400
+Z America/Santiago 55915200 -10800
+Z America/Santiago 69217200 -14400
+Z America/Santiago 87969600 -10800
+Z America/Santiago 100666800 -14400
+Z America/Santiago 118209600 -10800
+Z America/Santiago 132116400 -14400
+Z America/Santiago 150868800 -10800
+Z America/Santiago 163566000 -14400
+Z America/Santiago 182318400 -10800
+Z America/Santiago 195620400 -14400
+Z America/Santiago 213768000 -10800
+Z America/Santiago 227070000 -14400
+Z America/Santiago 245217600 -10800
+Z America/Santiago 258519600 -14400
+Z America/Santiago 277272000 -10800
+Z America/Santiago 289969200 -14400
+Z America/Santiago 308721600 -10800
+Z America/Santiago 321418800 -14400
+Z America/Santiago 340171200 -10800
+Z America/Santiago 353473200 -14400
+Z America/Santiago 371620800 -10800
+Z America/Santiago 384922800 -14400
+Z America/Santiago 403070400 -10800
+Z America/Santiago 416372400 -14400
+Z America/Santiago 434520000 -10800
+Z America/Santiago 447822000 -14400
+Z America/Santiago 466574400 -10800
+Z America/Santiago 479271600 -14400
+Z America/Santiago 498024000 -10800
+Z America/Santiago 510721200 -14400
+Z America/Santiago 529473600 -10800
+Z America/Santiago 545194800 -14400
+Z America/Santiago 560923200 -10800
+Z America/Santiago 574225200 -14400
+Z America/Santiago 592372800 -10800
+Z America/Santiago 605674800 -14400
+Z America/Santiago 624427200 -10800
+Z America/Santiago 637124400 -14400
+Z America/Santiago 653457600 -10800
+Z America/Santiago 668574000 -14400
+Z America/Santiago 687326400 -10800
+Z America/Santiago 700628400 -14400
+Z America/Santiago 718776000 -10800
+Z America/Santiago 732078000 -14400
+Z America/Santiago 750225600 -10800
+Z America/Santiago 763527600 -14400
+Z America/Santiago 781675200 -10800
+Z America/Santiago 794977200 -14400
+Z America/Santiago 813729600 -10800
+Z America/Santiago 826426800 -14400
+Z America/Santiago 845179200 -10800
+Z America/Santiago 859690800 -14400
+Z America/Santiago 876628800 -10800
+Z America/Santiago 889930800 -14400
+Z America/Santiago 906868800 -10800
+Z America/Santiago 923194800 -14400
+Z America/Santiago 939528000 -10800
+Z America/Santiago 952830000 -14400
+Z America/Santiago 971582400 -10800
+Z America/Santiago 984279600 -14400
+Z America/Santiago 1003032000 -10800
+Z America/Santiago 1015729200 -14400
+Z America/Santiago 1034481600 -10800
+Z America/Santiago 1047178800 -14400
+Z America/Santiago 1065931200 -10800
+Z America/Santiago 1079233200 -14400
+Z America/Santiago 1097380800 -10800
+Z America/Santiago 1110682800 -14400
+Z America/Santiago 1128830400 -10800
+Z America/Santiago 1142132400 -14400
+Z America/Santiago 1160884800 -10800
+Z America/Santiago 1173582000 -14400
+Z America/Santiago 1192334400 -10800
+Z America/Santiago 1206846000 -14400
+Z America/Santiago 1223784000 -10800
+Z America/Santiago 1237086000 -14400
+Z America/Santiago 1255233600 -10800
+Z America/Santiago 1270350000 -14400
+Z America/Santiago 1286683200 -10800
+Z America/Santiago 1304823600 -14400
+Z America/Santiago 1313899200 -10800
+Z America/Santiago 1335668400 -14400
+Z America/Santiago 1346558400 -10800
+Z America/Santiago 1367118000 -14400
+Z America/Santiago 1378612800 -10800
+Z America/Santiago 1398567600 -14400
+Z America/Santiago 1410062400 -10800
+Z America/Santiago 1463281200 -14400
+Z America/Santiago 1471147200 -10800
+Z America/Santiago 1494730800 -14400
+Z America/Santiago 1502596800 -10800
+Z America/Santiago 1526180400 -14400
+Z America/Santiago 1534046400 -10800
+Z America/Santiago 1554606000 -14400
+Z America/Santiago 1567915200 -10800
+Z America/Santiago 1586055600 -14400
+Z America/Santiago 1599364800 -10800
+Z America/Santiago 1617505200 -14400
+Z America/Santiago 1630814400 -10800
+Z America/Santiago 1648954800 -14400
+Z America/Santiago 1662868800 -10800
+Z America/Santiago 1680404400 -14400
+Z America/Santiago 1693713600 -10800
+Z America/Santiago 1712458800 -14400
+Z America/Santiago 1725768000 -10800
+Z America/Santiago 1743908400 -14400
+Z America/Santiago 1757217600 -10800
+Z America/Santiago 1775358000 -14400
+Z America/Santiago 1788667200 -10800
+Z America/Santiago 1806807600 -14400
+Z America/Santiago 1820116800 -10800
+Z America/Santiago 1838257200 -14400
+Z America/Santiago 1851566400 -10800
+Z America/Santiago 1870311600 -14400
+Z America/Santiago 1883016000 -10800
+Z America/Santiago 1901761200 -14400
+Z America/Santiago 1915070400 -10800
+Z America/Santiago 1933210800 -14400
+Z America/Santiago 1946520000 -10800
+Z America/Santiago 1964660400 -14400
+Z America/Santiago 1977969600 -10800
+Z America/Santiago 1996110000 -14400
+Z America/Santiago 2009419200 -10800
+Z America/Santiago 2027559600 -14400
+Z America/Santiago 2040868800 -10800
+Z America/Santiago 2059614000 -14400
+Z America/Santiago 2072318400 -10800
+Z America/Santiago 2091063600 -14400
+Z America/Santiago 2104372800 -10800
+Z America/Santiago 2122513200 -14400
+Z America/Santiago 2135822400 -10800
+Z America/Santiago 2153962800 -14400
+Z America/Santiago 2167272000 -10800
+Z America/Santiago 2185412400 -14400
+Z America/Santiago 2198721600 -10800
+Z America/Santiago 2217466800 -14400
+Z America/Santiago 2230171200 -10800
+Z America/Santiago 2248916400 -14400
+Z America/Santiago 2262225600 -10800
+Z America/Santiago 2280366000 -14400
+Z America/Santiago 2293675200 -10800
+Z America/Santiago 2311815600 -14400
+Z America/Santiago 2325124800 -10800
+Z America/Santiago 2343265200 -14400
+Z America/Santiago 2356574400 -10800
+Z America/Santiago 2374714800 -14400
+Z America/Santiago 2388024000 -10800
+Z America/Santiago 2406769200 -14400
+Z America/Santiago 2419473600 -10800
+Z America/Santiago 2438218800 -14400
+Z America/Santiago 2451528000 -10800
+Z America/Santiago 2469668400 -14400
+Z America/Santiago 2482977600 -10800
+Z America/Santiago 2501118000 -14400
+Z America/Santiago 2514427200 -10800
+Z America/Santiago 2532567600 -14400
+Z America/Santiago 2545876800 -10800
+Z America/Santiago 2564017200 -14400
+Z America/Santiago 2577326400 -10800
+Z America/Santiago 2596071600 -14400
+Z America/Santiago 2609380800 -10800
+Z America/Santiago 2627521200 -14400
+Z America/Santiago 2640830400 -10800
+Z America/Santiago 2658970800 -14400
+Z America/Santiago 2672280000 -10800
+Z America/Santiago 2690420400 -14400
+Z America/Santiago 2703729600 -10800
+Z America/Santiago 2721870000 -14400
+Z America/Santiago 2735179200 -10800
+Z America/Santiago 2753924400 -14400
+Z America/Santiago 2766628800 -10800
+Z America/Santiago 2785374000 -14400
+Z America/Santiago 2798683200 -10800
+Z America/Santiago 2816823600 -14400
+Z America/Santiago 2830132800 -10800
+Z America/Sao_Paulo -2208988800 -11188
+Z America/Sao_Paulo -1767214412 -10800
+Z America/Sao_Paulo -1206957600 -7200
+Z America/Sao_Paulo -1191362400 -10800
+Z America/Sao_Paulo -1175374800 -7200
+Z America/Sao_Paulo -1159826400 -10800
+Z America/Sao_Paulo -633819600 -7200
+Z America/Sao_Paulo -622069200 -10800
+Z America/Sao_Paulo -602283600 -7200
+Z America/Sao_Paulo -591832800 -10800
+Z America/Sao_Paulo -570747600 -7200
+Z America/Sao_Paulo -560210400 -10800
+Z America/Sao_Paulo -539125200 -7200
+Z America/Sao_Paulo -531352800 -10800
+Z America/Sao_Paulo -195426000 -7200
+Z America/Sao_Paulo -184197600 -10800
+Z America/Sao_Paulo -155163600 -7200
+Z America/Sao_Paulo -150069600 -10800
+Z America/Sao_Paulo -128898000 -7200
+Z America/Sao_Paulo -121125600 -10800
+Z America/Sao_Paulo -99954000 -7200
+Z America/Sao_Paulo -89589600 -10800
+Z America/Sao_Paulo -68418000 -7200
+Z America/Sao_Paulo -57967200 -10800
+Z America/Sao_Paulo 499748400 -7200
+Z America/Sao_Paulo 511236000 -10800
+Z America/Sao_Paulo 530593200 -7200
+Z America/Sao_Paulo 540266400 -10800
+Z America/Sao_Paulo 562129200 -7200
+Z America/Sao_Paulo 571197600 -10800
+Z America/Sao_Paulo 592974000 -7200
+Z America/Sao_Paulo 602042400 -10800
+Z America/Sao_Paulo 624423600 -7200
+Z America/Sao_Paulo 634701600 -10800
+Z America/Sao_Paulo 656478000 -7200
+Z America/Sao_Paulo 666756000 -10800
+Z America/Sao_Paulo 687927600 -7200
+Z America/Sao_Paulo 697600800 -10800
+Z America/Sao_Paulo 719982000 -7200
+Z America/Sao_Paulo 728445600 -10800
+Z America/Sao_Paulo 750826800 -7200
+Z America/Sao_Paulo 761709600 -10800
+Z America/Sao_Paulo 782276400 -7200
+Z America/Sao_Paulo 793159200 -10800
+Z America/Sao_Paulo 813726000 -7200
+Z America/Sao_Paulo 824004000 -10800
+Z America/Sao_Paulo 844570800 -7200
+Z America/Sao_Paulo 856058400 -10800
+Z America/Sao_Paulo 876106800 -7200
+Z America/Sao_Paulo 888717600 -10800
+Z America/Sao_Paulo 908074800 -7200
+Z America/Sao_Paulo 919562400 -10800
+Z America/Sao_Paulo 938919600 -7200
+Z America/Sao_Paulo 951616800 -10800
+Z America/Sao_Paulo 970974000 -7200
+Z America/Sao_Paulo 982461600 -10800
+Z America/Sao_Paulo 1003028400 -7200
+Z America/Sao_Paulo 1013911200 -10800
+Z America/Sao_Paulo 1036292400 -7200
+Z America/Sao_Paulo 1045360800 -10800
+Z America/Sao_Paulo 1066532400 -7200
+Z America/Sao_Paulo 1076810400 -10800
+Z America/Sao_Paulo 1099364400 -7200
+Z America/Sao_Paulo 1108864800 -10800
+Z America/Sao_Paulo 1129431600 -7200
+Z America/Sao_Paulo 1140314400 -10800
+Z America/Sao_Paulo 1162695600 -7200
+Z America/Sao_Paulo 1172368800 -10800
+Z America/Sao_Paulo 1192330800 -7200
+Z America/Sao_Paulo 1203213600 -10800
+Z America/Sao_Paulo 1224385200 -7200
+Z America/Sao_Paulo 1234663200 -10800
+Z America/Sao_Paulo 1255834800 -7200
+Z America/Sao_Paulo 1266717600 -10800
+Z America/Sao_Paulo 1287284400 -7200
+Z America/Sao_Paulo 1298167200 -10800
+Z America/Sao_Paulo 1318734000 -7200
+Z America/Sao_Paulo 1330221600 -10800
+Z America/Sao_Paulo 1350788400 -7200
+Z America/Sao_Paulo 1361066400 -10800
+Z America/Sao_Paulo 1382238000 -7200
+Z America/Sao_Paulo 1392516000 -10800
+Z America/Sao_Paulo 1413687600 -7200
+Z America/Sao_Paulo 1424570400 -10800
+Z America/Sao_Paulo 1445137200 -7200
+Z America/Sao_Paulo 1456020000 -10800
+Z America/Sao_Paulo 1476586800 -7200
+Z America/Sao_Paulo 1487469600 -10800
+Z America/Sao_Paulo 1508036400 -7200
+Z America/Sao_Paulo 1518919200 -10800
+Z America/Sao_Paulo 1541300400 -7200
+Z America/Sao_Paulo 1550368800 -10800
+Z America/St_Johns -2208988800 -12652
+Z America/St_Johns -1664130548 -9052
+Z America/St_Johns -1650137348 -12652
+Z America/St_Johns -1632076148 -9052
+Z America/St_Johns -1615145348 -12652
+Z America/St_Johns -1598650148 -9052
+Z America/St_Johns -1590100148 -12652
+Z America/St_Johns -1567286948 -9052
+Z America/St_Johns -1551565748 -12652
+Z America/St_Johns -1535837348 -9052
+Z America/St_Johns -1520116148 -12652
+Z America/St_Johns -1503782948 -9052
+Z America/St_Johns -1488666548 -12652
+Z America/St_Johns -1472333348 -9052
+Z America/St_Johns -1457216948 -12652
+Z America/St_Johns -1440883748 -9052
+Z America/St_Johns -1425767348 -12652
+Z America/St_Johns -1409434148 -9052
+Z America/St_Johns -1394317748 -12652
+Z America/St_Johns -1377984548 -9052
+Z America/St_Johns -1362263348 -12652
+Z America/St_Johns -1346534948 -9052
+Z America/St_Johns -1330813748 -12652
+Z America/St_Johns -1314480548 -9052
+Z America/St_Johns -1299364148 -12652
+Z America/St_Johns -1283030948 -9052
+Z America/St_Johns -1267914548 -12652
+Z America/St_Johns -1251581348 -9052
+Z America/St_Johns -1236464948 -12652
+Z America/St_Johns -1220131748 -9052
+Z America/St_Johns -1205015348 -12652
+Z America/St_Johns -1188682148 -9052
+Z America/St_Johns -1172960948 -12652
+Z America/St_Johns -1156627748 -9052
+Z America/St_Johns -1141511348 -12652
+Z America/St_Johns -1125178148 -9052
+Z America/St_Johns -1110061748 -12652
+Z America/St_Johns -1096921748 -12600
+Z America/St_Johns -1093728600 -9000
+Z America/St_Johns -1078612200 -12600
+Z America/St_Johns -1061670600 -9000
+Z America/St_Johns -1048973400 -12600
+Z America/St_Johns -1030221000 -9000
+Z America/St_Johns -1017523800 -12600
+Z America/St_Johns -998771400 -9000
+Z America/St_Johns -986074200 -12600
+Z America/St_Johns -966717000 -9000
+Z America/St_Johns -954624600 -12600
+Z America/St_Johns -935267400 -9000
+Z America/St_Johns -922570200 -12600
+Z America/St_Johns -903817800 -9000
+Z America/St_Johns -891120600 -12600
+Z America/St_Johns -872368200 -9000
+Z America/St_Johns -765401400 -12600
+Z America/St_Johns -746044200 -9000
+Z America/St_Johns -733347000 -12600
+Z America/St_Johns -714594600 -9000
+Z America/St_Johns -701897400 -12600
+Z America/St_Johns -683145000 -9000
+Z America/St_Johns -670447800 -12600
+Z America/St_Johns -651695400 -9000
+Z America/St_Johns -638998200 -12600
+Z America/St_Johns -619641000 -9000
+Z America/St_Johns -606943800 -12600
+Z America/St_Johns -589401000 -9000
+Z America/St_Johns -576099000 -12600
+Z America/St_Johns -557951400 -9000
+Z America/St_Johns -544649400 -12600
+Z America/St_Johns -526501800 -9000
+Z America/St_Johns -513199800 -12600
+Z America/St_Johns -495052200 -9000
+Z America/St_Johns -481750200 -12600
+Z America/St_Johns -463602600 -9000
+Z America/St_Johns -450300600 -12600
+Z America/St_Johns -431548200 -9000
+Z America/St_Johns -418246200 -12600
+Z America/St_Johns -400098600 -9000
+Z America/St_Johns -386796600 -12600
+Z America/St_Johns -368649000 -9000
+Z America/St_Johns -355347000 -12600
+Z America/St_Johns -337199400 -9000
+Z America/St_Johns -323897400 -12600
+Z America/St_Johns -305749800 -9000
+Z America/St_Johns -289423800 -12600
+Z America/St_Johns -273695400 -9000
+Z America/St_Johns -257974200 -12600
+Z America/St_Johns -242245800 -9000
+Z America/St_Johns -226524600 -12600
+Z America/St_Johns -210796200 -9000
+Z America/St_Johns -195075000 -12600
+Z America/St_Johns -179346600 -9000
+Z America/St_Johns -163625400 -12600
+Z America/St_Johns -147897000 -9000
+Z America/St_Johns -131571000 -12600
+Z America/St_Johns -116447400 -9000
+Z America/St_Johns -100121400 -12600
+Z America/St_Johns -84393000 -9000
+Z America/St_Johns -68671800 -12600
+Z America/St_Johns -52943400 -9000
+Z America/St_Johns -37222200 -12600
+Z America/St_Johns -21493800 -9000
+Z America/St_Johns -5772600 -12600
+Z America/St_Johns 9955800 -9000
+Z America/St_Johns 25677000 -12600
+Z America/St_Johns 41405400 -9000
+Z America/St_Johns 57731400 -12600
+Z America/St_Johns 73459800 -9000
+Z America/St_Johns 89181000 -12600
+Z America/St_Johns 104909400 -9000
+Z America/St_Johns 120630600 -12600
+Z America/St_Johns 136359000 -9000
+Z America/St_Johns 152080200 -12600
+Z America/St_Johns 167808600 -9000
+Z America/St_Johns 183529800 -12600
+Z America/St_Johns 199258200 -9000
+Z America/St_Johns 215584200 -12600
+Z America/St_Johns 230707800 -9000
+Z America/St_Johns 247033800 -12600
+Z America/St_Johns 262762200 -9000
+Z America/St_Johns 278483400 -12600
+Z America/St_Johns 294211800 -9000
+Z America/St_Johns 309933000 -12600
+Z America/St_Johns 325661400 -9000
+Z America/St_Johns 341382600 -12600
+Z America/St_Johns 357111000 -9000
+Z America/St_Johns 372832200 -12600
+Z America/St_Johns 388560600 -9000
+Z America/St_Johns 404886600 -12600
+Z America/St_Johns 420010200 -9000
+Z America/St_Johns 436336200 -12600
+Z America/St_Johns 452064600 -9000
+Z America/St_Johns 467785800 -12600
+Z America/St_Johns 483514200 -9000
+Z America/St_Johns 499235400 -12600
+Z America/St_Johns 514963800 -9000
+Z America/St_Johns 530685000 -12600
+Z America/St_Johns 544591860 -9000
+Z America/St_Johns 562127460 -12600
+Z America/St_Johns 576041460 -5400
+Z America/St_Johns 594178260 -12600
+Z America/St_Johns 607491060 -9000
+Z America/St_Johns 625631460 -12600
+Z America/St_Johns 638940660 -9000
+Z America/St_Johns 657081060 -12600
+Z America/St_Johns 670995060 -9000
+Z America/St_Johns 688530660 -12600
+Z America/St_Johns 702444660 -9000
+Z America/St_Johns 719980260 -12600
+Z America/St_Johns 733894260 -9000
+Z America/St_Johns 752034660 -12600
+Z America/St_Johns 765343860 -9000
+Z America/St_Johns 783484260 -12600
+Z America/St_Johns 796793460 -9000
+Z America/St_Johns 814933860 -12600
+Z America/St_Johns 828847860 -9000
+Z America/St_Johns 846383460 -12600
+Z America/St_Johns 860297460 -9000
+Z America/St_Johns 877833060 -12600
+Z America/St_Johns 891747060 -9000
+Z America/St_Johns 909282660 -12600
+Z America/St_Johns 923196660 -9000
+Z America/St_Johns 941337060 -12600
+Z America/St_Johns 954646260 -9000
+Z America/St_Johns 972786660 -12600
+Z America/St_Johns 986095860 -9000
+Z America/St_Johns 1004236260 -12600
+Z America/St_Johns 1018150260 -9000
+Z America/St_Johns 1035685860 -12600
+Z America/St_Johns 1049599860 -9000
+Z America/St_Johns 1067135460 -12600
+Z America/St_Johns 1081049460 -9000
+Z America/St_Johns 1099189860 -12600
+Z America/St_Johns 1112499060 -9000
+Z America/St_Johns 1130639460 -12600
+Z America/St_Johns 1143948660 -9000
+Z America/St_Johns 1162089060 -12600
+Z America/St_Johns 1173583860 -9000
+Z America/St_Johns 1194143460 -12600
+Z America/St_Johns 1205033460 -9000
+Z America/St_Johns 1225593060 -12600
+Z America/St_Johns 1236483060 -9000
+Z America/St_Johns 1257042660 -12600
+Z America/St_Johns 1268537460 -9000
+Z America/St_Johns 1289097060 -12600
+Z America/St_Johns 1299987060 -9000
+Z America/St_Johns 1320553800 -12600
+Z America/St_Johns 1331443800 -9000
+Z America/St_Johns 1352003400 -12600
+Z America/St_Johns 1362893400 -9000
+Z America/St_Johns 1383453000 -12600
+Z America/St_Johns 1394343000 -9000
+Z America/St_Johns 1414902600 -12600
+Z America/St_Johns 1425792600 -9000
+Z America/St_Johns 1446352200 -12600
+Z America/St_Johns 1457847000 -9000
+Z America/St_Johns 1478406600 -12600
+Z America/St_Johns 1489296600 -9000
+Z America/St_Johns 1509856200 -12600
+Z America/St_Johns 1520746200 -9000
+Z America/St_Johns 1541305800 -12600
+Z America/St_Johns 1552195800 -9000
+Z America/St_Johns 1572755400 -12600
+Z America/St_Johns 1583645400 -9000
+Z America/St_Johns 1604205000 -12600
+Z America/St_Johns 1615699800 -9000
+Z America/St_Johns 1636259400 -12600
+Z America/St_Johns 1647149400 -9000
+Z America/St_Johns 1667709000 -12600
+Z America/St_Johns 1678599000 -9000
+Z America/St_Johns 1699158600 -12600
+Z America/St_Johns 1710048600 -9000
+Z America/St_Johns 1730608200 -12600
+Z America/St_Johns 1741498200 -9000
+Z America/St_Johns 1762057800 -12600
+Z America/St_Johns 1772947800 -9000
+Z America/St_Johns 1793507400 -12600
+Z America/St_Johns 1805002200 -9000
+Z America/St_Johns 1825561800 -12600
+Z America/St_Johns 1836451800 -9000
+Z America/St_Johns 1857011400 -12600
+Z America/St_Johns 1867901400 -9000
+Z America/St_Johns 1888461000 -12600
+Z America/St_Johns 1899351000 -9000
+Z America/St_Johns 1919910600 -12600
+Z America/St_Johns 1930800600 -9000
+Z America/St_Johns 1951360200 -12600
+Z America/St_Johns 1962855000 -9000
+Z America/St_Johns 1983414600 -12600
+Z America/St_Johns 1994304600 -9000
+Z America/St_Johns 2014864200 -12600
+Z America/St_Johns 2025754200 -9000
+Z America/St_Johns 2046313800 -12600
+Z America/St_Johns 2057203800 -9000
+Z America/St_Johns 2077763400 -12600
+Z America/St_Johns 2088653400 -9000
+Z America/St_Johns 2109213000 -12600
+Z America/St_Johns 2120103000 -9000
+Z America/St_Johns 2140662600 -12600
+Z America/St_Johns 2152157400 -9000
+Z America/St_Johns 2172717000 -12600
+Z America/St_Johns 2183607000 -9000
+Z America/St_Johns 2204166600 -12600
+Z America/St_Johns 2215056600 -9000
+Z America/St_Johns 2235616200 -12600
+Z America/St_Johns 2246506200 -9000
+Z America/St_Johns 2267065800 -12600
+Z America/St_Johns 2277955800 -9000
+Z America/St_Johns 2298515400 -12600
+Z America/St_Johns 2309405400 -9000
+Z America/St_Johns 2329965000 -12600
+Z America/St_Johns 2341459800 -9000
+Z America/St_Johns 2362019400 -12600
+Z America/St_Johns 2372909400 -9000
+Z America/St_Johns 2393469000 -12600
+Z America/St_Johns 2404359000 -9000
+Z America/St_Johns 2424918600 -12600
+Z America/St_Johns 2435808600 -9000
+Z America/St_Johns 2456368200 -12600
+Z America/St_Johns 2467258200 -9000
+Z America/St_Johns 2487817800 -12600
+Z America/St_Johns 2499312600 -9000
+Z America/St_Johns 2519872200 -12600
+Z America/St_Johns 2530762200 -9000
+Z America/St_Johns 2551321800 -12600
+Z America/St_Johns 2562211800 -9000
+Z America/St_Johns 2582771400 -12600
+Z America/St_Johns 2593661400 -9000
+Z America/St_Johns 2614221000 -12600
+Z America/St_Johns 2625111000 -9000
+Z America/St_Johns 2645670600 -12600
+Z America/St_Johns 2656560600 -9000
+Z America/St_Johns 2677120200 -12600
+Z America/St_Johns 2688615000 -9000
+Z America/St_Johns 2709174600 -12600
+Z America/St_Johns 2720064600 -9000
+Z America/St_Johns 2740624200 -12600
+Z America/St_Johns 2751514200 -9000
+Z America/St_Johns 2772073800 -12600
+Z America/St_Johns 2782963800 -9000
+Z America/St_Johns 2803523400 -12600
+Z America/St_Johns 2814413400 -9000
+Z America/St_Johns 2834973000 -12600
+Z Antarctica/Troll -2208988800 0
+Z Antarctica/Troll 1111885200 7200
+Z Antarctica/Troll 1130634000 0
+Z Antarctica/Troll 1143334800 7200
+Z Antarctica/Troll 1162083600 0
+Z Antarctica/Troll 1174784400 7200
+Z Antarctica/Troll 1193533200 0
+Z Antarctica/Troll 1206838800 7200
+Z Antarctica/Troll 1224982800 0
+Z Antarctica/Troll 1238288400 7200
+Z Antarctica/Troll 1256432400 0
+Z Antarctica/Troll 1269738000 7200
+Z Antarctica/Troll 1288486800 0
+Z Antarctica/Troll 1301187600 7200
+Z Antarctica/Troll 1319936400 0
+Z Antarctica/Troll 1332637200 7200
+Z Antarctica/Troll 1351386000 0
+Z Antarctica/Troll 1364691600 7200
+Z Antarctica/Troll 1382835600 0
+Z Antarctica/Troll 1396141200 7200
+Z Antarctica/Troll 1414285200 0
+Z Antarctica/Troll 1427590800 7200
+Z Antarctica/Troll 1445734800 0
+Z Antarctica/Troll 1459040400 7200
+Z Antarctica/Troll 1477789200 0
+Z Antarctica/Troll 1490490000 7200
+Z Antarctica/Troll 1509238800 0
+Z Antarctica/Troll 1521939600 7200
+Z Antarctica/Troll 1540688400 0
+Z Antarctica/Troll 1553994000 7200
+Z Antarctica/Troll 1572138000 0
+Z Antarctica/Troll 1585443600 7200
+Z Antarctica/Troll 1603587600 0
+Z Antarctica/Troll 1616893200 7200
+Z Antarctica/Troll 1635642000 0
+Z Antarctica/Troll 1648342800 7200
+Z Antarctica/Troll 1667091600 0
+Z Antarctica/Troll 1679792400 7200
+Z Antarctica/Troll 1698541200 0
+Z Antarctica/Troll 1711846800 7200
+Z Antarctica/Troll 1729990800 0
+Z Antarctica/Troll 1743296400 7200
+Z Antarctica/Troll 1761440400 0
+Z Antarctica/Troll 1774746000 7200
+Z Antarctica/Troll 1792890000 0
+Z Antarctica/Troll 1806195600 7200
+Z Antarctica/Troll 1824944400 0
+Z Antarctica/Troll 1837645200 7200
+Z Antarctica/Troll 1856394000 0
+Z Antarctica/Troll 1869094800 7200
+Z Antarctica/Troll 1887843600 0
+Z Antarctica/Troll 1901149200 7200
+Z Antarctica/Troll 1919293200 0
+Z Antarctica/Troll 1932598800 7200
+Z Antarctica/Troll 1950742800 0
+Z Antarctica/Troll 1964048400 7200
+Z Antarctica/Troll 1982797200 0
+Z Antarctica/Troll 1995498000 7200
+Z Antarctica/Troll 2014246800 0
+Z Antarctica/Troll 2026947600 7200
+Z Antarctica/Troll 2045696400 0
+Z Antarctica/Troll 2058397200 7200
+Z Antarctica/Troll 2077146000 0
+Z Antarctica/Troll 2090451600 7200
+Z Antarctica/Troll 2108595600 0
+Z Antarctica/Troll 2121901200 7200
+Z Antarctica/Troll 2140045200 0
+Z Antarctica/Troll 2153350800 7200
+Z Antarctica/Troll 2172099600 0
+Z Antarctica/Troll 2184800400 7200
+Z Antarctica/Troll 2203549200 0
+Z Antarctica/Troll 2216250000 7200
+Z Antarctica/Troll 2234998800 0
+Z Antarctica/Troll 2248304400 7200
+Z Antarctica/Troll 2266448400 0
+Z Antarctica/Troll 2279754000 7200
+Z Antarctica/Troll 2297898000 0
+Z Antarctica/Troll 2311203600 7200
+Z Antarctica/Troll 2329347600 0
+Z Antarctica/Troll 2342653200 7200
+Z Antarctica/Troll 2361402000 0
+Z Antarctica/Troll 2374102800 7200
+Z Antarctica/Troll 2392851600 0
+Z Antarctica/Troll 2405552400 7200
+Z Antarctica/Troll 2424301200 0
+Z Antarctica/Troll 2437606800 7200
+Z Antarctica/Troll 2455750800 0
+Z Antarctica/Troll 2469056400 7200
+Z Antarctica/Troll 2487200400 0
+Z Antarctica/Troll 2500506000 7200
+Z Antarctica/Troll 2519254800 0
+Z Antarctica/Troll 2531955600 7200
+Z Antarctica/Troll 2550704400 0
+Z Antarctica/Troll 2563405200 7200
+Z Antarctica/Troll 2582154000 0
+Z Antarctica/Troll 2595459600 7200
+Z Antarctica/Troll 2613603600 0
+Z Antarctica/Troll 2626909200 7200
+Z Antarctica/Troll 2645053200 0
+Z Antarctica/Troll 2658358800 7200
+Z Antarctica/Troll 2676502800 0
+Z Antarctica/Troll 2689808400 7200
+Z Antarctica/Troll 2708557200 0
+Z Antarctica/Troll 2721258000 7200
+Z Antarctica/Troll 2740006800 0
+Z Antarctica/Troll 2752707600 7200
+Z Antarctica/Troll 2771456400 0
+Z Antarctica/Troll 2784762000 7200
+Z Antarctica/Troll 2802906000 0
+Z Antarctica/Troll 2816211600 7200
+Z Antarctica/Troll 2834355600 0
+Z Asia/Kolkata -2208988800 19270
+Z Asia/Kolkata -2019705670 19800
+Z Asia/Kolkata -891581400 23400
+Z Asia/Kolkata -872058600 19800
+Z Asia/Kolkata -862637400 23400
+Z Asia/Kolkata -764145000 19800
+Z Asia/Tehran -2208988800 12344
+Z Asia/Tehran -1090466744 12600
+Z Asia/Tehran 227820600 16200
+Z Asia/Tehran 246223800 14400
+Z Asia/Tehran 259617600 18000
+Z Asia/Tehran 271108800 14400
+Z Asia/Tehran 279576000 12600
+Z Asia/Tehran 296598600 16200
+Z Asia/Tehran 306531000 12600
+Z Asia/Tehran 322432200 16200
+Z Asia/Tehran 338499000 12600
+Z Asia/Tehran 673216200 16200
+Z Asia/Tehran 685481400 12600
+Z Asia/Tehran 701209800 16200
+Z Asia/Tehran 717103800 12600
+Z Asia/Tehran 732745800 16200
+Z Asia/Tehran 748639800 12600
+Z Asia/Tehran 764281800 16200
+Z Asia/Tehran 780175800 12600
+Z Asia/Tehran 795817800 16200
+Z Asia/Tehran 811711800 12600
+Z Asia/Tehran 827353800 16200
+Z Asia/Tehran 843247800 12600
+Z Asia/Tehran 858976200 16200
+Z Asia/Tehran 874870200 12600
+Z Asia/Tehran 890512200 16200
+Z Asia/Tehran 906406200 12600
+Z Asia/Tehran 922048200 16200
+Z Asia/Tehran 937942200 12600
+Z Asia/Tehran 953584200 16200
+Z Asia/Tehran 969478200 12600
+Z Asia/Tehran 985206600 16200
+Z Asia/Tehran 1001100600 12600
+Z Asia/Tehran 1016742600 16200
+Z Asia/Tehran 1032636600 12600
+Z Asia/Tehran 1048278600 16200
+Z Asia/Tehran 1064172600 12600
+Z Asia/Tehran 1079814600 16200
+Z Asia/Tehran 1095708600 12600
+Z Asia/Tehran 1111437000 16200
+Z Asia/Tehran 1127331000 12600
+Z Asia/Tehran 1206045000 16200
+Z Asia/Tehran 1221939000 12600
+Z Asia/Tehran 1237667400 16200
+Z Asia/Tehran 1253561400 12600
+Z Asia/Tehran 1269203400 16200
+Z Asia/Tehran 1285097400 12600
+Z Asia/Tehran 1300739400 16200
+Z Asia/Tehran 1316633400 12600
+Z Asia/Tehran 1332275400 16200
+Z Asia/Tehran 1348169400 12600
+Z Asia/Tehran 1363897800 16200
+Z Asia/Tehran 1379791800 12600
+Z Asia/Tehran 1395433800 16200
+Z Asia/Tehran 1411327800 12600
+Z Asia/Tehran 1426969800 16200
+Z Asia/Tehran 1442863800 12600
+Z Asia/Tehran 1458505800 16200
+Z Asia/Tehran 1474399800 12600
+Z Asia/Tehran 1490128200 16200
+Z Asia/Tehran 1506022200 12600
+Z Asia/Tehran 1521664200 16200
+Z Asia/Tehran 1537558200 12600
+Z Asia/Tehran 1553200200 16200
+Z Asia/Tehran 1569094200 12600
+Z Asia/Tehran 1584736200 16200
+Z Asia/Tehran 1600630200 12600
+Z Asia/Tehran 1616358600 16200
+Z Asia/Tehran 1632252600 12600
+Z Asia/Tehran 1647894600 16200
+Z Asia/Tehran 1663788600 12600
+Z Asia/Tokyo -2208988800 32400
+Z Asia/Tokyo -683802000 36000
+Z Asia/Tokyo -672310800 32400
+Z Asia/Tokyo -654771600 36000
+Z Asia/Tokyo -640861200 32400
+Z Asia/Tokyo -620298000 36000
+Z Asia/Tokyo -609411600 32400
+Z Asia/Tokyo -588848400 36000
+Z Asia/Tokyo -577962000 32400
+Z Australia/Lord_Howe -2208988800 36000
+Z Australia/Lord_Howe 352216800 37800
+Z Australia/Lord_Howe 372785400 41400
+Z Australia/Lord_Howe 384273000 37800
+Z Australia/Lord_Howe 404839800 41400
+Z Australia/Lord_Howe 415722600 37800
+Z Australia/Lord_Howe 436289400 41400
+Z Australia/Lord_Howe 447172200 37800
+Z Australia/Lord_Howe 467739000 41400
+Z Australia/Lord_Howe 478621800 37800
+Z Australia/Lord_Howe 499188600 39600
+Z Australia/Lord_Howe 511282800 37800
+Z Australia/Lord_Howe 530033400 39600
+Z Australia/Lord_Howe 542732400 37800
+Z Australia/Lord_Howe 562087800 39600
+Z Australia/Lord_Howe 574786800 37800
+Z Australia/Lord_Howe 594142200 39600
+Z Australia/Lord_Howe 606236400 37800
+Z Australia/Lord_Howe 625591800 39600
+Z Australia/Lord_Howe 636476400 37800
+Z Australia/Lord_Howe 657041400 39600
+Z Australia/Lord_Howe 667926000 37800
+Z Australia/Lord_Howe 688491000 39600
+Z Australia/Lord_Howe 699375600 37800
+Z Australia/Lord_Howe 719940600 39600
+Z Australia/Lord_Howe 731430000 37800
+Z Australia/Lord_Howe 751995000 39600
+Z Australia/Lord_Howe 762879600 37800
+Z Australia/Lord_Howe 783444600 39600
+Z Australia/Lord_Howe 794329200 37800
+Z Australia/Lord_Howe 814894200 39600
+Z Australia/Lord_Howe 828198000 37800
+Z Australia/Lord_Howe 846343800 39600
+Z Australia/Lord_Howe 859647600 37800
+Z Australia/Lord_Howe 877793400 39600
+Z Australia/Lord_Howe 891097200 37800
+Z Australia/Lord_Howe 909243000 39600
+Z Australia/Lord_Howe 922546800 37800
+Z Australia/Lord_Howe 941297400 39600
+Z Australia/Lord_Howe 953996400 37800
+Z Australia/Lord_Howe 967303800 39600
+Z Australia/Lord_Howe 985446000 37800
+Z Australia/Lord_Howe 1004196600 39600
+Z Australia/Lord_Howe 1017500400 37800
+Z Australia/Lord_Howe 1035646200 39600
+Z Australia/Lord_Howe 1048950000 37800
+Z Australia/Lord_Howe 1067095800 39600
+Z Australia/Lord_Howe 1080399600 37800
+Z Australia/Lord_Howe 1099150200 39600
+Z Australia/Lord_Howe 1111849200 37800
+Z Australia/Lord_Howe 1130599800 39600
+Z Australia/Lord_Howe 1143903600 37800
+Z Australia/Lord_Howe 1162049400 39600
+Z Australia/Lord_Howe 1174748400 37800
+Z Australia/Lord_Howe 1193499000 39600
+Z Australia/Lord_Howe 1207407600 37800
+Z Australia/Lord_Howe 1223134200 39600
+Z Australia/Lord_Howe 1238857200 37800
+Z Australia/Lord_Howe 1254583800 39600
+Z Australia/Lord_Howe 1270306800 37800
+Z Australia/Lord_Howe 1286033400 39600
+Z Australia/Lord_Howe 1301756400 37800
+Z Australia/Lord_Howe 1317483000 39600
+Z Australia/Lord_Howe 1333206000 37800
+Z Australia/Lord_Howe 1349537400 39600
+Z Australia/Lord_Howe 1365260400 37800
+Z Australia/Lord_Howe 1380987000 39600
+Z Australia/Lord_Howe 1396710000 37800
+Z Australia/Lord_Howe 1412436600 39600
+Z Australia/Lord_Howe 1428159600 37800
+Z Australia/Lord_Howe 1443886200 39600
+Z Australia/Lord_Howe 1459609200 37800
+Z Australia/Lord_Howe 1475335800 39600
+Z Australia/Lord_Howe 1491058800 37800
+Z Australia/Lord_Howe 1506785400 39600
+Z Australia/Lord_Howe 1522508400 37800
+Z Australia/Lord_Howe 1538839800 39600
+Z Australia/Lord_Howe 1554562800 37800
+Z Australia/Lord_Howe 1570289400 39600
+Z Australia/Lord_Howe 1586012400 37800
+Z Australia/Lord_Howe 1601739000 39600
+Z Australia/Lord_Howe 1617462000 37800
+Z Australia/Lord_Howe 1633188600 39600
+Z Australia/Lord_Howe 1648911600 37800
+Z Australia/Lord_Howe 1664638200 39600
+Z Australia/Lord_Howe 1680361200 37800
+Z Australia/Lord_Howe 1696087800 39600
+Z Australia/Lord_Howe 1712415600 37800
+Z Australia/Lord_Howe 1728142200 39600
+Z Australia/Lord_Howe 1743865200 37800
+Z Australia/Lord_Howe 1759591800 39600
+Z Australia/Lord_Howe 1775314800 37800
+Z Australia/Lord_Howe 1791041400 39600
+Z Australia/Lord_Howe 1806764400 37800
+Z Australia/Lord_Howe 1822491000 39600
+Z Australia/Lord_Howe 1838214000 37800
+Z Australia/Lord_Howe 1853940600 39600
+Z Australia/Lord_Howe 1869663600 37800
+Z Australia/Lord_Howe 1885995000 39600
+Z Australia/Lord_Howe 1901718000 37800
+Z Australia/Lord_Howe 1917444600 39600
+Z Australia/Lord_Howe 1933167600 37800
+Z Australia/Lord_Howe 1948894200 39600
+Z Australia/Lord_Howe 1964617200 37800
+Z Australia/Lord_Howe 1980343800 39600
+Z Australia/Lord_Howe 1996066800 37800
+Z Australia/Lord_Howe 2011793400 39600
+Z Australia/Lord_Howe 2027516400 37800
+Z Australia/Lord_Howe 2043243000 39600
+Z Australia/Lord_Howe 2058966000 37800
+Z Australia/Lord_Howe 2075297400 39600
+Z Australia/Lord_Howe 2091020400 37800
+Z Australia/Lord_Howe 2106747000 39600
+Z Australia/Lord_Howe 2122470000 37800
+Z Australia/Lord_Howe 2138196600 39600
+Z Australia/Lord_Howe 2153919600 37800
+Z Australia/Lord_Howe 2169646200 39600
+Z Australia/Lord_Howe 2185369200 37800
+Z Australia/Lord_Howe 2201095800 39600
+Z Australia/Lord_Howe 2216818800 37800
+Z Australia/Lord_Howe 2233150200 39600
+Z Australia/Lord_Howe 2248873200 37800
+Z Australia/Lord_Howe 2264599800 39600
+Z Australia/Lord_Howe 2280322800 37800
+Z Australia/Lord_Howe 2296049400 39600
+Z Australia/Lord_Howe 2311772400 37800
+Z Australia/Lord_Howe 2327499000 39600
+Z Australia/Lord_Howe 2343222000 37800
+Z Australia/Lord_Howe 2358948600 39600
+Z Australia/Lord_Howe 2374671600 37800
+Z Australia/Lord_Howe 2390398200 39600
+Z Australia/Lord_Howe 2406121200 37800
+Z Australia/Lord_Howe 2422452600 39600
+Z Australia/Lord_Howe 2438175600 37800
+Z Australia/Lord_Howe 2453902200 39600
+Z Australia/Lord_Howe 2469625200 37800
+Z Australia/Lord_Howe 2485351800 39600
+Z Australia/Lord_Howe 2501074800 37800
+Z Australia/Lord_Howe 2516801400 39600
+Z Australia/Lord_Howe 2532524400 37800
+Z Australia/Lord_Howe 2548251000 39600
+Z Australia/Lord_Howe 2563974000 37800
+Z Australia/Lord_Howe 2579700600 39600
+Z Australia/Lord_Howe 2596028400 37800
+Z Australia/Lord_Howe 2611755000 39600
+Z Australia/Lord_Howe 2627478000 37800
+Z Australia/Lord_Howe 2643204600 39600
+Z Australia/Lord_Howe 2658927600 37800
+Z Australia/Lord_Howe 2674654200 39600
+Z Australia/Lord_Howe 2690377200 37800
+Z Australia/Lord_Howe 2706103800 39600
+Z Australia/Lord_Howe 2721826800 37800
+Z Australia/Lord_Howe 2737553400 39600
+Z Australia/Lord_Howe 2753276400 37800
+Z Australia/Lord_Howe 2769607800 39600
+Z Australia/Lord_Howe 2785330800 37800
+Z Australia/Lord_Howe 2801057400 39600
+Z Australia/Lord_Howe 2816780400 37800
+Z Australia/Lord_Howe 2832507000 39600
+Z Europe/Dublin -2208988800 -1521
+Z Europe/Dublin -1691962479 2079
+Z Europe/Dublin -1680471279 0
+Z Europe/Dublin -1664143200 3600
+Z Europe/Dublin -1650146400 0
+Z Europe/Dublin -1633903200 3600
+Z Europe/Dublin -1617487200 0
+Z Europe/Dublin -1601848800 3600
+Z Europe/Dublin -1586037600 0
+Z Europe/Dublin -1570399200 3600
+Z Europe/Dublin -1552168800 0
+Z Europe/Dublin -1538344800 3600
+Z Europe/Dublin -1522533600 0
+Z Europe/Dublin -1507500000 3600
+Z Europe/Dublin -1490565600 0
+Z Europe/Dublin -1473631200 3600
+Z Europe/Dublin -1460930400 0
+Z Europe/Dublin -1442786400 3600
+Z Europe/Dublin -1428876000 0
+Z Europe/Dublin -1410732000 3600
+Z Europe/Dublin -1396216800 0
+Z Europe/Dublin -1379282400 3600
+Z Europe/Dublin -1364767200 0
+Z Europe/Dublin -1348437600 3600
+Z Europe/Dublin -1333317600 0
+Z Europe/Dublin -1315778400 3600
+Z Europe/Dublin -1301263200 0
+Z Europe/Dublin -1284328800 3600
+Z Europe/Dublin -1269813600 0
+Z Europe/Dublin -1253484000 3600
+Z Europe/Dublin -1238364000 0
+Z Europe/Dublin -1221429600 3600
+Z Europe/Dublin -1206914400 0
+Z Europe/Dublin -1189980000 3600
+Z Europe/Dublin -1175464800 0
+Z Europe/Dublin -1159135200 3600
+Z Europe/Dublin -1143410400 0
+Z Europe/Dublin -1126476000 3600
+Z Europe/Dublin -1111960800 0
+Z Europe/Dublin -1095631200 3600
+Z Europe/Dublin -1080511200 0
+Z Europe/Dublin -1063576800 3600
+Z Europe/Dublin -1049061600 0
+Z Europe/Dublin -1032127200 3600
+Z Europe/Dublin -1017612000 0
+Z Europe/Dublin -1001282400 3600
+Z Europe/Dublin -986162400 0
+Z Europe/Dublin -969228000 3600
+Z Europe/Dublin -950479200 0
+Z Europe/Dublin -942012000 3600
+Z Europe/Dublin -733356000 0
+Z Europe/Dublin -719445600 3600
+Z Europe/Dublin -699487200 0
+Z Europe/Dublin -684972000 3600
+Z Europe/Dublin -668037600 0
+Z Europe/Dublin -654732000 3600
+Z Europe/Dublin -636588000 0
+Z Europe/Dublin -622072800 3600
+Z Europe/Dublin -605743200 0
+Z Europe/Dublin -590623200 3600
+Z Europe/Dublin -574293600 0
+Z Europe/Dublin -558568800 3600
+Z Europe/Dublin -542239200 0
+Z Europe/Dublin -527119200 3600
+Z Europe/Dublin -512604000 0
+Z Europe/Dublin -496274400 3600
+Z Europe/Dublin -481154400 0
+Z Europe/Dublin -464220000 3600
+Z Europe/Dublin -449704800 0
+Z Europe/Dublin -432165600 3600
+Z Europe/Dublin -417650400 0
+Z Europe/Dublin -401320800 3600
+Z Europe/Dublin -386200800 0
+Z Europe/Dublin -369266400 3600
+Z Europe/Dublin -354751200 0
+Z Europe/Dublin -337816800 3600
+Z Europe/Dublin -323301600 0
+Z Europe/Dublin -306972000 3600
+Z Europe/Dublin -291852000 0
+Z Europe/Dublin -276732000 3600
+Z Europe/Dublin -257983200 0
+Z Europe/Dublin -245282400 3600
+Z Europe/Dublin -226533600 0
+Z Europe/Dublin -213228000 3600
+Z Europe/Dublin -195084000 0
+Z Europe/Dublin -182383200 3600
+Z Europe/Dublin -163634400 0
+Z Europe/Dublin -150933600 3600
+Z Europe/Dublin -132184800 0
+Z Europe/Dublin -119484000 3600
+Z Europe/Dublin -100735200 0
+Z Europe/Dublin -88034400 3600
+Z Europe/Dublin -68680800 0
+Z Europe/Dublin -59004000 3600
+Z Europe/Dublin 57722400 0
+Z Europe/Dublin 69818400 3600
+Z Europe/Dublin 89172000 0
+Z Europe/Dublin 101268000 3600
+Z Europe/Dublin 120621600 0
+Z Europe/Dublin 132717600 3600
+Z Europe/Dublin 152071200 0
+Z Europe/Dublin 164167200 3600
+Z Europe/Dublin 183520800 0
+Z Europe/Dublin 196221600 3600
+Z Europe/Dublin 214970400 0
+Z Europe/Dublin 227671200 3600
+Z Europe/Dublin 246420000 0
+Z Europe/Dublin 259120800 3600
+Z Europe/Dublin 278474400 0
+Z Europe/Dublin 290570400 3600
+Z Europe/Dublin 309924000 0
+Z Europe/Dublin 322020000 3600
+Z Europe/Dublin 341373600 0
+Z Europe/Dublin 354675600 3600
+Z Europe/Dublin 372819600 0
+Z Europe/Dublin 386125200 3600
+Z Europe/Dublin 404269200 0
+Z Europe/Dublin 417574800 3600
+Z Europe/Dublin 435718800 0
+Z Europe/Dublin 449024400 3600
+Z Europe/Dublin 467773200 0
+Z Europe/Dublin 481078800 3600
+Z Europe/Dublin 499222800 0
+Z Europe/Dublin 512528400 3600
+Z Europe/Dublin 530672400 0
+Z Europe/Dublin 543978000 3600
+Z Europe/Dublin 562122000 0
+Z Europe/Dublin 575427600 3600
+Z Europe/Dublin 593571600 0
+Z Europe/Dublin 606877200 3600
+Z Europe/Dublin 625626000 0
+Z Europe/Dublin 638326800 3600
+Z Europe/Dublin 657075600 0
+Z Europe/Dublin 670381200 3600
+Z Europe/Dublin 688525200 0
+Z Europe/Dublin 701830800 3600
+Z Europe/Dublin 719974800 0
+Z Europe/Dublin 733280400 3600
+Z Europe/Dublin 751424400 0
+Z Europe/Dublin 764730000 3600
+Z Europe/Dublin 782874000 0
+Z Europe/Dublin 796179600 3600
+Z Europe/Dublin 814323600 0
+Z Europe/Dublin 828234000 3600
+Z Europe/Dublin 846378000 0
+Z Europe/Dublin 859683600 3600
+Z Europe/Dublin 877827600 0
+Z Europe/Dublin 891133200 3600
+Z Europe/Dublin 909277200 0
+Z Europe/Dublin 922582800 3600
+Z Europe/Dublin 941331600 0
+Z Europe/Dublin 954032400 3600
+Z Europe/Dublin 972781200 0
+Z Europe/Dublin 985482000 3600
+Z Europe/Dublin 1004230800 0
+Z Europe/Dublin 1017536400 3600
+Z Europe/Dublin 1035680400 0
+Z Europe/Dublin 1048986000 3600
+Z Europe/Dublin 1067130000 0
+Z Europe/Dublin 1080435600 3600
+Z Europe/Dublin 1099184400 0
+Z Europe/Dublin 1111885200 3600
+Z Europe/Dublin 1130634000 0
+Z Europe/Dublin 1143334800 3600
+Z Europe/Dublin 1162083600 0
+Z Europe/Dublin 1174784400 3600
+Z Europe/Dublin 1193533200 0
+Z Europe/Dublin 1206838800 3600
+Z Europe/Dublin 1224982800 0
+Z Europe/Dublin 1238288400 3600
+Z Europe/Dublin 1256432400 0
+Z Europe/Dublin 1269738000 3600
+Z Europe/Dublin 1288486800 0
+Z Europe/Dublin 1301187600 3600
+Z Europe/Dublin 1319936400 0
+Z Europe/Dublin 1332637200 3600
+Z Europe/Dublin 1351386000 0
+Z Europe/Dublin 1364691600 3600
+Z Europe/Dublin 1382835600 0
+Z Europe/Dublin 1396141200 3600
+Z Europe/Dublin 1414285200 0
+Z Europe/Dublin 1427590800 3600
+Z Europe/Dublin 1445734800 0
+Z Europe/Dublin 1459040400 3600
+Z Europe/Dublin 1477789200 0
+Z Europe/Dublin 1490490000 3600
+Z Europe/Dublin 1509238800 0
+Z Europe/Dublin 1521939600 3600
+Z Europe/Dublin 1540688400 0
+Z Europe/Dublin 1553994000 3600
+Z Europe/Dublin 1572138000 0
+Z Europe/Dublin 1585443600 3600
+Z Europe/Dublin 1603587600 0
+Z Europe/Dublin 1616893200 3600
+Z Europe/Dublin 1635642000 0
+Z Europe/Dublin 1648342800 3600
+Z Europe/Dublin 1667091600 0
+Z Europe/Dublin 1679792400 3600
+Z Europe/Dublin 1698541200 0
+Z Europe/Dublin 1711846800 3600
+Z Europe/Dublin 1729990800 0
+Z Europe/Dublin 1743296400 3600
+Z Europe/Dublin 1761440400 0
+Z Europe/Dublin 1774746000 3600
+Z Europe/Dublin 1792890000 0
+Z Europe/Dublin 1806195600 3600
+Z Europe/Dublin 1824944400 0
+Z Europe/Dublin 1837645200 3600
+Z Europe/Dublin 1856394000 0
+Z Europe/Dublin 1869094800 3600
+Z Europe/Dublin 1887843600 0
+Z Europe/Dublin 1901149200 3600
+Z Europe/Dublin 1919293200 0
+Z Europe/Dublin 1932598800 3600
+Z Europe/Dublin 1950742800 0
+Z Europe/Dublin 1964048400 3600
+Z Europe/Dublin 1982797200 0
+Z Europe/Dublin 1995498000 3600
+Z Europe/Dublin 2014246800 0
+Z Europe/Dublin 2026947600 3600
+Z Europe/Dublin 2045696400 0
+Z Europe/Dublin 2058397200 3600
+Z Europe/Dublin 2077146000 0
+Z Europe/Dublin 2090451600 3600
+Z Europe/Dublin 2108595600 0
+Z Europe/Dublin 2121901200 3600
+Z Europe/Dublin 2140045200 0
+Z Europe/Dublin 2153350800 3600
+Z Europe/Dublin 2172099600 0
+Z Europe/Dublin 2184800400 3600
+Z Europe/Dublin 2203549200 0
+Z Europe/Dublin 2216250000 3600
+Z Europe/Dublin 2234998800 0
+Z Europe/Dublin 2248304400 3600
+Z Europe/Dublin 2266448400 0
+Z Europe/Dublin 2279754000 3600
+Z Europe/Dublin 2297898000 0
+Z Europe/Dublin 2311203600 3600
+Z Europe/Dublin 2329347600 0
+Z Europe/Dublin 2342653200 3600
+Z Europe/Dublin 2361402000 0
+Z Europe/Dublin 2374102800 3600
+Z Europe/Dublin 2392851600 0
+Z Europe/Dublin 2405552400 3600
+Z Europe/Dublin 2424301200 0
+Z Europe/Dublin 2437606800 3600
+Z Europe/Dublin 2455750800 0
+Z Europe/Dublin 2469056400 3600
+Z Europe/Dublin 2487200400 0
+Z Europe/Dublin 2500506000 3600
+Z Europe/Dublin 2519254800 0
+Z Europe/Dublin 2531955600 3600
+Z Europe/Dublin 2550704400 0
+Z Europe/Dublin 2563405200 3600
+Z Europe/Dublin 2582154000 0
+Z Europe/Dublin 2595459600 3600
+Z Europe/Dublin 2613603600 0
+Z Europe/Dublin 2626909200 3600
+Z Europe/Dublin 2645053200 0
+Z Europe/Dublin 2658358800 3600
+Z Europe/Dublin 2676502800 0
+Z Europe/Dublin 2689808400 3600
+Z Europe/Dublin 2708557200 0
+Z Europe/Dublin 2721258000 3600
+Z Europe/Dublin 2740006800 0
+Z Europe/Dublin 2752707600 3600
+Z Europe/Dublin 2771456400 0
+Z Europe/Dublin 2784762000 3600
+Z Europe/Dublin 2802906000 0
+Z Europe/Dublin 2816211600 3600
+Z Europe/Dublin 2834355600 0
+Z Europe/London -2208988800 0
+Z Europe/London -1691964000 3600
+Z Europe/London -1680472800 0
+Z Europe/London -1664143200 3600
+Z Europe/London -1650146400 0
+Z Europe/London -1633903200 3600
+Z Europe/London -1617487200 0
+Z Europe/London -1601848800 3600
+Z Europe/London -1586037600 0
+Z Europe/London -1570399200 3600
+Z Europe/London -1552168800 0
+Z Europe/London -1538344800 3600
+Z Europe/London -1522533600 0
+Z Europe/London -1507500000 3600
+Z Europe/London -1490565600 0
+Z Europe/London -1473631200 3600
+Z Europe/London -1460930400 0
+Z Europe/London -1442786400 3600
+Z Europe/London -1428876000 0
+Z Europe/London -1410732000 3600
+Z Europe/London -1396216800 0
+Z Europe/London -1379282400 3600
+Z Europe/London -1364767200 0
+Z Europe/London -1348437600 3600
+Z Europe/London -1333317600 0
+Z Europe/London -1315778400 3600
+Z Europe/London -1301263200 0
+Z Europe/London -1284328800 3600
+Z Europe/London -1269813600 0
+Z Europe/London -1253484000 3600
+Z Europe/London -1238364000 0
+Z Europe/London -1221429600 3600
+Z Europe/London -1206914400 0
+Z Europe/London -1189980000 3600
+Z Europe/London -1175464800 0
+Z Europe/London -1159135200 3600
+Z Europe/London -1143410400 0
+Z Europe/London -1126476000 3600
+Z Europe/London -1111960800 0
+Z Europe/London -1095631200 3600
+Z Europe/London -1080511200 0
+Z Europe/London -1063576800 3600
+Z Europe/London -1049061600 0
+Z Europe/London -1032127200 3600
+Z Europe/London -1017612000 0
+Z Europe/London -1001282400 3600
+Z Europe/London -986162400 0
+Z Europe/London -969228000 3600
+Z Europe/London -950479200 0
+Z Europe/London -942012000 3600
+Z Europe/London -904518000 7200
+Z Europe/London -896050800 3600
+Z Europe/London -875487600 7200
+Z Europe/London -864601200 3600
+Z Europe/London -844038000 7200
+Z Europe/London -832546800 3600
+Z Europe/London -812588400 7200
+Z Europe/London -798073200 3600
+Z Europe/London -781052400 7200
+Z Europe/London -772066800 3600
+Z Europe/London -764805600 0
+Z Europe/London -748476000 3600
+Z Europe/London -733356000 0
+Z Europe/London -719445600 3600
+Z Europe/London -717030000 7200
+Z Europe/London -706748400 3600
+Z Europe/London -699487200 0
+Z Europe/London -687996000 3600
+Z Europe/London -668037600 0
+Z Europe/London -654732000 3600
+Z Europe/London -636588000 0
+Z Europe/London -622072800 3600
+Z Europe/London -605743200 0
+Z Europe/London -590623200 3600
+Z Europe/London -574293600 0
+Z Europe/London -558568800 3600
+Z Europe/London -542239200 0
+Z Europe/London -527119200 3600
+Z Europe/London -512604000 0
+Z Europe/London -496274400 3600
+Z Europe/London -481154400 0
+Z Europe/London -464220000 3600
+Z Europe/London -449704800 0
+Z Europe/London -432165600 3600
+Z Europe/London -417650400 0
+Z Europe/London -401320800 3600
+Z Europe/London -386200800 0
+Z Europe/London -369266400 3600
+Z Europe/London -354751200 0
+Z Europe/London -337816800 3600
+Z Europe/London -323301600 0
+Z Europe/London -306972000 3600
+Z Europe/London -291852000 0
+Z Europe/London -276732000 3600
+Z Europe/London -257983200 0
+Z Europe/London -245282400 3600
+Z Europe/London -226533600 0
+Z Europe/London -213228000 3600
+Z Europe/London -195084000 0
+Z Europe/London -182383200 3600
+Z Europe/London -163634400 0
+Z Europe/London -150933600 3600
+Z Europe/London -132184800 0
+Z Europe/London -119484000 3600
+Z Europe/London -100735200 0
+Z Europe/London -88034400 3600
+Z Europe/London -68680800 0
+Z Europe/London -59004000 3600
+Z Europe/London 57722400 0
+Z Europe/London 69818400 3600
+Z Europe/London 89172000 0
+Z Europe/London 101268000 3600
+Z Europe/London 120621600 0
+Z Europe/London 132717600 3600
+Z Europe/London 152071200 0
+Z Europe/London 164167200 3600
+Z Europe/London 183520800 0
+Z Europe/London 196221600 3600
+Z Europe/London 214970400 0
+Z Europe/London 227671200 3600
+Z Europe/London 246420000 0
+Z Europe/London 259120800 3600
+Z Europe/London 278474400 0
+Z Europe/London 290570400 3600
+Z Europe/London 309924000 0
+Z Europe/London 322020000 3600
+Z Europe/London 341373600 0
+Z Europe/London 354675600 3600
+Z Europe/London 372819600 0
+Z Europe/London 386125200 3600
+Z Europe/London 404269200 0
+Z Europe/London 417574800 3600
+Z Europe/London 435718800 0
+Z Europe/London 449024400 3600
+Z Europe/London 467773200 0
+Z Europe/London 481078800 3600
+Z Europe/London 499222800 0
+Z Europe/London 512528400 3600
+Z Europe/London 530672400 0
+Z Europe/London 543978000 3600
+Z Europe/London 562122000 0
+Z Europe/London 575427600 3600
+Z Europe/London 593571600 0
+Z Europe/London 606877200 3600
+Z Europe/London 625626000 0
+Z Europe/London 638326800 3600
+Z Europe/London 657075600 0
+Z Europe/London 670381200 3600
+Z Europe/London 688525200 0
+Z Europe/London 701830800 3600
+Z Europe/London 719974800 0
+Z Europe/London 733280400 3600
+Z Europe/London 751424400 0
+Z Europe/London 764730000 3600
+Z Europe/London 782874000 0
+Z Europe/London 796179600 3600
+Z Europe/London 814323600 0
+Z Europe/London 828234000 3600
+Z Europe/London 846378000 0
+Z Europe/London 859683600 3600
+Z Europe/London 877827600 0
+Z Europe/London 891133200 3600
+Z Europe/London 909277200 0
+Z Europe/London 922582800 3600
+Z Europe/London 941331600 0
+Z Europe/London 954032400 3600
+Z Europe/London 972781200 0
+Z Europe/London 985482000 3600
+Z Europe/London 1004230800 0
+Z Europe/London 1017536400 3600
+Z Europe/London 1035680400 0
+Z Europe/London 1048986000 3600
+Z Europe/London 1067130000 0
+Z Europe/London 1080435600 3600
+Z Europe/London 1099184400 0
+Z Europe/London 1111885200 3600
+Z Europe/London 1130634000 0
+Z Europe/London 1143334800 3600
+Z Europe/London 1162083600 0
+Z Europe/London 1174784400 3600
+Z Europe/London 1193533200 0
+Z Europe/London 1206838800 3600
+Z Europe/London 1224982800 0
+Z Europe/London 1238288400 3600
+Z Europe/London 1256432400 0
+Z Europe/London 1269738000 3600
+Z Europe/London 1288486800 0
+Z Europe/London 1301187600 3600
+Z Europe/London 1319936400 0
+Z Europe/London 1332637200 3600
+Z Europe/London 1351386000 0
+Z Europe/London 1364691600 3600
+Z Europe/London 1382835600 0
+Z Europe/London 1396141200 3600
+Z Europe/London 1414285200 0
+Z Europe/London 1427590800 3600
+Z Europe/London 1445734800 0
+Z Europe/London 1459040400 3600
+Z Europe/London 1477789200 0
+Z Europe/London 1490490000 3600
+Z Europe/London 1509238800 0
+Z Europe/London 1521939600 3600
+Z Europe/London 1540688400 0
+Z Europe/London 1553994000 3600
+Z Europe/London 1572138000 0
+Z Europe/London 1585443600 3600
+Z Europe/London 1603587600 0
+Z Europe/London 1616893200 3600
+Z Europe/London 1635642000 0
+Z Europe/London 1648342800 3600
+Z Europe/London 1667091600 0
+Z Europe/London 1679792400 3600
+Z Europe/London 1698541200 0
+Z Europe/London 1711846800 3600
+Z Europe/London 1729990800 0
+Z Europe/London 1743296400 3600
+Z Europe/London 1761440400 0
+Z Europe/London 1774746000 3600
+Z Europe/London 1792890000 0
+Z Europe/London 1806195600 3600
+Z Europe/London 1824944400 0
+Z Europe/London 1837645200 3600
+Z Europe/London 1856394000 0
+Z Europe/London 1869094800 3600
+Z Europe/London 1887843600 0
+Z Europe/London 1901149200 3600
+Z Europe/London 1919293200 0
+Z Europe/London 1932598800 3600
+Z Europe/London 1950742800 0
+Z Europe/London 1964048400 3600
+Z Europe/London 1982797200 0
+Z Europe/London 1995498000 3600
+Z Europe/London 2014246800 0
+Z Europe/London 2026947600 3600
+Z Europe/London 2045696400 0
+Z Europe/London 2058397200 3600
+Z Europe/London 2077146000 0
+Z Europe/London 2090451600 3600
+Z Europe/London 2108595600 0
+Z Europe/London 2121901200 3600
+Z Europe/London 2140045200 0
+Z Europe/London 2153350800 3600
+Z Europe/London 2172099600 0
+Z Europe/London 2184800400 3600
+Z Europe/London 2203549200 0
+Z Europe/London 2216250000 3600
+Z Europe/London 2234998800 0
+Z Europe/London 2248304400 3600
+Z Europe/London 2266448400 0
+Z Europe/London 2279754000 3600
+Z Europe/London 2297898000 0
+Z Europe/London 2311203600 3600
+Z Europe/London 2329347600 0
+Z Europe/London 2342653200 3600
+Z Europe/London 2361402000 0
+Z Europe/London 2374102800 3600
+Z Europe/London 2392851600 0
+Z Europe/London 2405552400 3600
+Z Europe/London 2424301200 0
+Z Europe/London 2437606800 3600
+Z Europe/London 2455750800 0
+Z Europe/London 2469056400 3600
+Z Europe/London 2487200400 0
+Z Europe/London 2500506000 3600
+Z Europe/London 2519254800 0
+Z Europe/London 2531955600 3600
+Z Europe/London 2550704400 0
+Z Europe/London 2563405200 3600
+Z Europe/London 2582154000 0
+Z Europe/London 2595459600 3600
+Z Europe/London 2613603600 0
+Z Europe/London 2626909200 3600
+Z Europe/London 2645053200 0
+Z Europe/London 2658358800 3600
+Z Europe/London 2676502800 0
+Z Europe/London 2689808400 3600
+Z Europe/London 2708557200 0
+Z Europe/London 2721258000 3600
+Z Europe/London 2740006800 0
+Z Europe/London 2752707600 3600
+Z Europe/London 2771456400 0
+Z Europe/London 2784762000 3600
+Z Europe/London 2802906000 0
+Z Europe/London 2816211600 3600
+Z Europe/London 2834355600 0
+Z Europe/Paris -2208988800 561
+Z Europe/Paris -1855958961 0
+Z Europe/Paris -1689814800 3600
+Z Europe/Paris -1680397200 0
+Z Europe/Paris -1665363600 3600
+Z Europe/Paris -1648342800 0
+Z Europe/Paris -1635123600 3600
+Z Europe/Paris -1616893200 0
+Z Europe/Paris -1604278800 3600
+Z Europe/Paris -1585443600 0
+Z Europe/Paris -1574038800 3600
+Z Europe/Paris -1552266000 0
+Z Europe/Paris -1539997200 3600
+Z Europe/Paris -1520557200 0
+Z Europe/Paris -1507510800 3600
+Z Europe/Paris -1490576400 0
+Z Europe/Paris -1470618000 3600
+Z Europe/Paris -1459126800 0
+Z Europe/Paris -1444006800 3600
+Z Europe/Paris -1427677200 0
+Z Europe/Paris -1411952400 3600
+Z Europe/Paris -1396227600 0
+Z Europe/Paris -1379293200 3600
+Z Europe/Paris -1364778000 0
+Z Europe/Paris -1348448400 3600
+Z Europe/Paris -1333328400 0
+Z Europe/Paris -1316394000 3600
+Z Europe/Paris -1301274000 0
+Z Europe/Paris -1284339600 3600
+Z Europe/Paris -1269824400 0
+Z Europe/Paris -1253494800 3600
+Z Europe/Paris -1238374800 0
+Z Europe/Paris -1221440400 3600
+Z Europe/Paris -1206925200 0
+Z Europe/Paris -1191200400 3600
+Z Europe/Paris -1175475600 0
+Z Europe/Paris -1160355600 3600
+Z Europe/Paris -1143421200 0
+Z Europe/Paris -1127696400 3600
+Z Europe/Paris -1111971600 0
+Z Europe/Paris -1096851600 3600
+Z Europe/Paris -1080522000 0
+Z Europe/Paris -1063587600 3600
+Z Europe/Paris -1049072400 0
+Z Europe/Paris -1033347600 3600
+Z Europe/Paris -1017622800 0
+Z Europe/Paris -1002502800 3600
+Z Europe/Paris -986173200 0
+Z Europe/Paris -969238800 3600
+Z Europe/Paris -950490000 0
+Z Europe/Paris -942012000 3600
+Z Europe/Paris -932436000 7200
+Z Europe/Paris -857257200 3600
+Z Europe/Paris -844556400 7200
+Z Europe/Paris -828226800 3600
+Z Europe/Paris -812502000 7200
+Z Europe/Paris -796266000 3600
+Z Europe/Paris -781052400 7200
+Z Europe/Paris -766623600 3600
+Z Europe/Paris 196819200 7200
+Z Europe/Paris 212540400 3600
+Z Europe/Paris 228877200 7200
+Z Europe/Paris 243997200 3600
+Z Europe/Paris 260326800 7200
+Z Europe/Paris 276051600 3600
+Z Europe/Paris 291776400 7200
+Z Europe/Paris 307501200 3600
+Z Europe/Paris 323830800 7200
+Z Europe/Paris 338950800 3600
+Z Europe/Paris 354675600 7200
+Z Europe/Paris 370400400 3600
+Z Europe/Paris 386125200 7200
+Z Europe/Paris 401850000 3600
+Z Europe/Paris 417574800 7200
+Z Europe/Paris 433299600 3600
+Z Europe/Paris 449024400 7200
+Z Europe/Paris 465354000 3600
+Z Europe/Paris 481078800 7200
+Z Europe/Paris 496803600 3600
+Z Europe/Paris 512528400 7200
+Z Europe/Paris 528253200 3600
+Z Europe/Paris 543978000 7200
+Z Europe/Paris 559702800 3600
+Z Europe/Paris 575427600 7200
+Z Europe/Paris 591152400 3600
+Z Europe/Paris 606877200 7200
+Z Europe/Paris 622602000 3600
+Z Europe/Paris 638326800 7200
+Z Europe/Paris 654656400 3600
+Z Europe/Paris 670381200 7200
+Z Europe/Paris 686106000 3600
+Z Europe/Paris 701830800 7200
+Z Europe/Paris 717555600 3600
+Z Europe/Paris 733280400 7200
+Z Europe/Paris 749005200 3600
+Z Europe/Paris 764730000 7200
+Z Europe/Paris 780454800 3600
+Z Europe/Paris 796179600 7200
+Z Europe/Paris 811904400 3600
+Z Europe/Paris 828234000 7200
+Z Europe/Paris 846378000 3600
+Z Europe/Paris 859683600 7200
+Z Europe/Paris 877827600 3600
+Z Europe/Paris 891133200 7200
+Z Europe/Paris 909277200 3600
+Z Europe/Paris 922582800 7200
+Z Europe/Paris 941331600 3600
+Z Europe/Paris 954032400 7200
+Z Europe/Paris 972781200 3600
+Z Europe/Paris 985482000 7200
+Z Europe/Paris 1004230800 3600
+Z Europe/Paris 1017536400 7200
+Z Europe/Paris 1035680400 3600
+Z Europe/Paris 1048986000 7200
+Z Europe/Paris 1067130000 3600
+Z Europe/Paris 1080435600 7200
+Z Europe/Paris 1099184400 3600
+Z Europe/Paris 1111885200 7200
+Z Europe/Paris 1130634000 3600
+Z Europe/Paris 1143334800 7200
+Z Europe/Paris 1162083600 3600
+Z Europe/Paris 1174784400 7200
+Z Europe/Paris 1193533200 3600
+Z Europe/Paris 1206838800 7200
+Z Europe/Paris 1224982800 3600
+Z Europe/Paris 1238288400 7200
+Z Europe/Paris 1256432400 3600
+Z Europe/Paris 1269738000 7200
+Z Europe/Paris 1288486800 3600
+Z Europe/Paris 1301187600 7200
+Z Europe/Paris 1319936400 3600
+Z Europe/Paris 1332637200 7200
+Z Europe/Paris 1351386000 3600
+Z Europe/Paris 1364691600 7200
+Z Europe/Paris 1382835600 3600
+Z Europe/Paris 1396141200 7200
+Z Europe/Paris 1414285200 3600
+Z Europe/Paris 1427590800 7200
+Z Europe/Paris 1445734800 3600
+Z Europe/Paris 1459040400 7200
+Z Europe/Paris 1477789200 3600
+Z Europe/Paris 1490490000 7200
+Z Europe/Paris 1509238800 3600
+Z Europe/Paris 1521939600 7200
+Z Europe/Paris 1540688400 3600
+Z Europe/Paris 1553994000 7200
+Z Europe/Paris 1572138000 3600
+Z Europe/Paris 1585443600 7200
+Z Europe/Paris 1603587600 3600
+Z Europe/Paris 1616893200 7200
+Z Europe/Paris 1635642000 3600
+Z Europe/Paris 1648342800 7200
+Z Europe/Paris 1667091600 3600
+Z Europe/Paris 1679792400 7200
+Z Europe/Paris 1698541200 3600
+Z Europe/Paris 1711846800 7200
+Z Europe/Paris 1729990800 3600
+Z Europe/Paris 1743296400 7200
+Z Europe/Paris 1761440400 3600
+Z Europe/Paris 1774746000 7200
+Z Europe/Paris 1792890000 3600
+Z Europe/Paris 1806195600 7200
+Z Europe/Paris 1824944400 3600
+Z Europe/Paris 1837645200 7200
+Z Europe/Paris 1856394000 3600
+Z Europe/Paris 1869094800 7200
+Z Europe/Paris 1887843600 3600
+Z Europe/Paris 1901149200 7200
+Z Europe/Paris 1919293200 3600
+Z Europe/Paris 1932598800 7200
+Z Europe/Paris 1950742800 3600
+Z Europe/Paris 1964048400 7200
+Z Europe/Paris 1982797200 3600
+Z Europe/Paris 1995498000 7200
+Z Europe/Paris 2014246800 3600
+Z Europe/Paris 2026947600 7200
+Z Europe/Paris 2045696400 3600
+Z Europe/Paris 2058397200 7200
+Z Europe/Paris 2077146000 3600
+Z Europe/Paris 2090451600 7200
+Z Europe/Paris 2108595600 3600
+Z Europe/Paris 2121901200 7200
+Z Europe/Paris 2140045200 3600
+Z Europe/Paris 2153350800 7200
+Z Europe/Paris 2172099600 3600
+Z Europe/Paris 2184800400 7200
+Z Europe/Paris 2203549200 3600
+Z Europe/Paris 2216250000 7200
+Z Europe/Paris 2234998800 3600
+Z Europe/Paris 2248304400 7200
+Z Europe/Paris 2266448400 3600
+Z Europe/Paris 2279754000 7200
+Z Europe/Paris 2297898000 3600
+Z Europe/Paris 2311203600 7200
+Z Europe/Paris 2329347600 3600
+Z Europe/Paris 2342653200 7200
+Z Europe/Paris 2361402000 3600
+Z Europe/Paris 2374102800 7200
+Z Europe/Paris 2392851600 3600
+Z Europe/Paris 2405552400 7200
+Z Europe/Paris 2424301200 3600
+Z Europe/Paris 2437606800 7200
+Z Europe/Paris 2455750800 3600
+Z Europe/Paris 2469056400 7200
+Z Europe/Paris 2487200400 3600
+Z Europe/Paris 2500506000 7200
+Z Europe/Paris 2519254800 3600
+Z Europe/Paris 2531955600 7200
+Z Europe/Paris 2550704400 3600
+Z Europe/Paris 2563405200 7200
+Z Europe/Paris 2582154000 3600
+Z Europe/Paris 2595459600 7200
+Z Europe/Paris 2613603600 3600
+Z Europe/Paris 2626909200 7200
+Z Europe/Paris 2645053200 3600
+Z Europe/Paris 2658358800 7200
+Z Europe/Paris 2676502800 3600
+Z Europe/Paris 2689808400 7200
+Z Europe/Paris 2708557200 3600
+Z Europe/Paris 2721258000 7200
+Z Europe/Paris 2740006800 3600
+Z Europe/Paris 2752707600 7200
+Z Europe/Paris 2771456400 3600
+Z Europe/Paris 2784762000 7200
+Z Europe/Paris 2802906000 3600
+Z Europe/Paris 2816211600 7200
+Z Europe/Paris 2834355600 3600
+Z Pacific/Apia -2208988800 -41216
+Z Pacific/Apia -1861878784 -41400
+Z Pacific/Apia -631110600 -39600
+Z Pacific/Apia 1285498800 -36000
+Z Pacific/Apia 1301752800 -39600
+Z Pacific/Apia 1316872800 -36000
+Z Pacific/Apia 1325239200 50400
+Z Pacific/Apia 1333202400 46800
+Z Pacific/Apia 1348927200 50400
+Z Pacific/Apia 1365256800 46800
+Z Pacific/Apia 1380376800 50400
+Z Pacific/Apia 1396706400 46800
+Z Pacific/Apia 1411826400 50400
+Z Pacific/Apia 1428156000 46800
+Z Pacific/Apia 1443276000 50400
+Z Pacific/Apia 1459605600 46800
+Z Pacific/Apia 1474725600 50400
+Z Pacific/Apia 1491055200 46800
+Z Pacific/Apia 1506175200 50400
+Z Pacific/Apia 1522504800 46800
+Z Pacific/Apia 1538229600 50400
+Z Pacific/Apia 1554559200 46800
+Z Pacific/Apia 1569679200 50400
+Z Pacific/Apia 1586008800 46800
+Z Pacific/Apia 1601128800 50400
+Z Pacific/Apia 1617458400 46800
+Z Pacific/Chatham -2208988800 44100
+Z Pacific/Chatham -757426500 45900
+Z Pacific/Chatham 152632800 49500
+Z Pacific/Chatham 162309600 45900
+Z Pacific/Chatham 183477600 49500
+Z Pacific/Chatham 194968800 45900
+Z Pacific/Chatham 215532000 49500
+Z Pacific/Chatham 226418400 45900
+Z Pacific/Chatham 246981600 49500
+Z Pacific/Chatham 257868000 45900
+Z Pacific/Chatham 278431200 49500
+Z Pacific/Chatham 289317600 45900
+Z Pacific/Chatham 309880800 49500
+Z Pacific/Chatham 320767200 45900
+Z Pacific/Chatham 341330400 49500
+Z Pacific/Chatham 352216800 45900
+Z Pacific/Chatham 372780000 49500
+Z Pacific/Chatham 384271200 45900
+Z Pacific/Chatham 404834400 49500
+Z Pacific/Chatham 415720800 45900
+Z Pacific/Chatham 436284000 49500
+Z Pacific/Chatham 447170400 45900
+Z Pacific/Chatham 467733600 49500
+Z Pacific/Chatham 478620000 45900
+Z Pacific/Chatham 499183200 49500
+Z Pacific/Chatham 510069600 45900
+Z Pacific/Chatham 530632800 49500
+Z Pacific/Chatham 541519200 45900
+Z Pacific/Chatham 562082400 49500
+Z Pacific/Chatham 573573600 45900
+Z Pacific/Chatham 594136800 49500
+Z Pacific/Chatham 605023200 45900
+Z Pacific/Chatham 623772000 49500
+Z Pacific/Chatham 637682400 45900
+Z Pacific/Chatham 655221600 49500
+Z Pacific/Chatham 669132000 45900
+Z Pacific/Chatham 686671200 49500
+Z Pacific/Chatham 700581600 45900
+Z Pacific/Chatham 718120800 49500
+Z Pacific/Chatham 732636000 45900
+Z Pacific/Chatham 749570400 49500
+Z Pacific/Chatham 764085600 45900
+Z Pacific/Chatham 781020000 49500
+Z Pacific/Chatham 795535200 45900
+Z Pacific/Chatham 812469600 49500
+Z Pacific/Chatham 826984800 45900
+Z Pacific/Chatham 844524000 49500
+Z Pacific/Chatham 858434400 45900
+Z Pacific/Chatham 875973600 49500
+Z Pacific/Chatham 889884000 45900
+Z Pacific/Chatham 907423200 49500
+Z Pacific/Chatham 921938400 45900
+Z Pacific/Chatham 938872800 49500
+Z Pacific/Chatham 953388000 45900
+Z Pacific/Chatham 970322400 49500
+Z Pacific/Chatham 984837600 45900
+Z Pacific/Chatham 1002376800 49500
+Z Pacific/Chatham 1016287200 45900
+Z Pacific/Chatham 1033826400 49500
+Z Pacific/Chatham 1047736800 45900
+Z Pacific/Chatham 1065276000 49500
+Z Pacific/Chatham 1079791200 45900
+Z Pacific/Chatham 1096725600 49500
+Z Pacific/Chatham 1111240800 45900
+Z Pacific/Chatham 1128175200 49500
+Z Pacific/Chatham 1142690400 45900
+Z Pacific/Chatham 1159624800 49500
+Z Pacific/Chatham 1174140000 45900
+Z Pacific/Chatham 1191074400 49500
+Z Pacific/Chatham 1207404000 45900
+Z Pacific/Chatham 1222524000 49500
+Z Pacific/Chatham 1238853600 45900
+Z Pacific/Chatham 1253973600 49500
+Z Pacific/Chatham 1270303200 45900
+Z Pacific/Chatham 1285423200 49500
+Z Pacific/Chatham 1301752800 45900
+Z Pacific/Chatham 1316872800 49500
+Z Pacific/Chatham 1333202400 45900
+Z Pacific/Chatham 1348927200 49500
+Z Pacific/Chatham 1365256800 45900
+Z Pacific/Chatham 1380376800 49500
+Z Pacific/Chatham 1396706400 45900
+Z Pacific/Chatham 1411826400 49500
+Z Pacific/Chatham 1428156000 45900
+Z Pacific/Chatham 1443276000 49500
+Z Pacific/Chatham 1459605600 45900
+Z Pacific/Chatham 1474725600 49500
+Z Pacific/Chatham 1491055200 45900
+Z Pacific/Chatham 1506175200 49500
+Z Pacific/Chatham 1522504800 45900
+Z Pacific/Chatham 1538229600 49500
+Z Pacific/Chatham 1554559200 45900
+Z Pacific/Chatham 1569679200 49500
+Z Pacific/Chatham 1586008800 45900
+Z Pacific/Chatham 1601128800 49500
+Z Pacific/Chatham 1617458400 45900
+Z Pacific/Chatham 1632578400 49500
+Z Pacific/Chatham 1648908000 45900
+Z Pacific/Chatham 1664028000 49500
+Z Pacific/Chatham 1680357600 45900
+Z Pacific/Chatham 1695477600 49500
+Z Pacific/Chatham 1712412000 45900
+Z Pacific/Chatham 1727532000 49500
+Z Pacific/Chatham 1743861600 45900
+Z Pacific/Chatham 1758981600 49500
+Z Pacific/Chatham 1775311200 45900
+Z Pacific/Chatham 1790431200 49500
+Z Pacific/Chatham 1806760800 45900
+Z Pacific/Chatham 1821880800 49500
+Z Pacific/Chatham 1838210400 45900
+Z Pacific/Chatham 1853330400 49500
+Z Pacific/Chatham 1869660000 45900
+Z Pacific/Chatham 1885384800 49500
+Z Pacific/Chatham 1901714400 45900
+Z Pacific/Chatham 1916834400 49500
+Z Pacific/Chatham 1933164000 45900
+Z Pacific/Chatham 1948284000 49500
+Z Pacific/Chatham 1964613600 45900
+Z Pacific/Chatham 1979733600 49500
+Z Pacific/Chatham 1996063200 45900
+Z Pacific/Chatham 2011183200 49500
+Z Pacific/Chatham 2027512800 45900
+Z Pacific/Chatham 2042632800 49500
+Z Pacific/Chatham 2058962400 45900
+Z Pacific/Chatham 2074687200 49500
+Z Pacific/Chatham 2091016800 45900
+Z Pacific/Chatham 2106136800 49500
+Z Pacific/Chatham 2122466400 45900
+Z Pacific/Chatham 2137586400 49500
+Z Pacific/Chatham 2153916000 45900
+Z Pacific/Chatham 2169036000 49500
+Z Pacific/Chatham 2185365600 45900
+Z Pacific/Chatham 2200485600 49500
+Z Pacific/Chatham 2216815200 45900
+Z Pacific/Chatham 2232540000 49500
+Z Pacific/Chatham 2248869600 45900
+Z Pacific/Chatham 2263989600 49500
+Z Pacific/Chatham 2280319200 45900
+Z Pacific/Chatham 2295439200 49500
+Z Pacific/Chatham 2311768800 45900
+Z Pacific/Chatham 2326888800 49500
+Z Pacific/Chatham 2343218400 45900
+Z Pacific/Chatham 2358338400 49500
+Z Pacific/Chatham 2374668000 45900
+Z Pacific/Chatham 2389788000 49500
+Z Pacific/Chatham 2406117600 45900
+Z Pacific/Chatham 2421842400 49500
+Z Pacific/Chatham 2438172000 45900
+Z Pacific/Chatham 2453292000 49500
+Z Pacific/Chatham 2469621600 45900
+Z Pacific/Chatham 2484741600 49500
+Z Pacific/Chatham 2501071200 45900
+Z Pacific/Chatham 2516191200 49500
+Z Pacific/Chatham 2532520800 45900
+Z Pacific/Chatham 2547640800 49500
+Z Pacific/Chatham 2563970400 45900
+Z Pacific/Chatham 2579090400 49500
+Z Pacific/Chatham 2596024800 45900
+Z Pacific/Chatham 2611144800 49500
+Z Pacific/Chatham 2627474400 45900
+Z Pacific/Chatham 2642594400 49500
+Z Pacific/Chatham 2658924000 45900
+Z Pacific/Chatham 2674044000 49500
+Z Pacific/Chatham 2690373600 45900
+Z Pacific/Chatham 2705493600 49500
+Z Pacific/Chatham 2721823200 45900
+Z Pacific/Chatham 2736943200 49500
+Z Pacific/Chatham 2753272800 45900
+Z Pacific/Chatham 2768997600 49500
+Z Pacific/Chatham 2785327200 45900
+Z Pacific/Chatham 2800447200 49500
+Z Pacific/Chatham 2816776800 45900
+Z Pacific/Chatham 2831896800 49500
+Z Pacific/Kiritimati -2208988800 -37760
+Z Pacific/Kiritimati -2177415040 -38400
+Z Pacific/Kiritimati 307622400 -36000
+Z Pacific/Kiritimati 788868000 50400
+R en -1000 second 1,000 seconds ago
+R en -21 second 21 seconds ago
+R en -5 second 5 seconds ago
+R en -3 second 3 seconds ago
+R en -2 second 2 seconds ago
+R en -1 second 1 second ago
+R en 0 second now
+R en 1 second in 1 second
+R en 2 second in 2 seconds
+R en 3 second in 3 seconds
+R en 5 second in 5 seconds
+R en 11 second in 11 seconds
+R en 21 second in 21 seconds
+R en 101 second in 101 seconds
+R en 1000 second in 1,000 seconds
+R en -1000 minute 1,000 minutes ago
+R en -21 minute 21 minutes ago
+R en -5 minute 5 minutes ago
+R en -3 minute 3 minutes ago
+R en -2 minute 2 minutes ago
+R en -1 minute 1 minute ago
+R en 0 minute this minute
+R en 1 minute in 1 minute
+R en 2 minute in 2 minutes
+R en 3 minute in 3 minutes
+R en 5 minute in 5 minutes
+R en 11 minute in 11 minutes
+R en 21 minute in 21 minutes
+R en 101 minute in 101 minutes
+R en 1000 minute in 1,000 minutes
+R en -1000 hour 1,000 hours ago
+R en -21 hour 21 hours ago
+R en -5 hour 5 hours ago
+R en -3 hour 3 hours ago
+R en -2 hour 2 hours ago
+R en -1 hour 1 hour ago
+R en 0 hour this hour
+R en 1 hour in 1 hour
+R en 2 hour in 2 hours
+R en 3 hour in 3 hours
+R en 5 hour in 5 hours
+R en 11 hour in 11 hours
+R en 21 hour in 21 hours
+R en 101 hour in 101 hours
+R en 1000 hour in 1,000 hours
+R en -1000 day 1,000 days ago
+R en -21 day 21 days ago
+R en -5 day 5 days ago
+R en -3 day 3 days ago
+R en -2 day 2 days ago
+R en -1 day yesterday
+R en 0 day today
+R en 1 day tomorrow
+R en 2 day in 2 days
+R en 3 day in 3 days
+R en 5 day in 5 days
+R en 11 day in 11 days
+R en 21 day in 21 days
+R en 101 day in 101 days
+R en 1000 day in 1,000 days
+R en -1000 week 1,000 weeks ago
+R en -21 week 21 weeks ago
+R en -5 week 5 weeks ago
+R en -3 week 3 weeks ago
+R en -2 week 2 weeks ago
+R en -1 week last week
+R en 0 week this week
+R en 1 week next week
+R en 2 week in 2 weeks
+R en 3 week in 3 weeks
+R en 5 week in 5 weeks
+R en 11 week in 11 weeks
+R en 21 week in 21 weeks
+R en 101 week in 101 weeks
+R en 1000 week in 1,000 weeks
+R en -1000 month 1,000 months ago
+R en -21 month 21 months ago
+R en -5 month 5 months ago
+R en -3 month 3 months ago
+R en -2 month 2 months ago
+R en -1 month last month
+R en 0 month this month
+R en 1 month next month
+R en 2 month in 2 months
+R en 3 month in 3 months
+R en 5 month in 5 months
+R en 11 month in 11 months
+R en 21 month in 21 months
+R en 101 month in 101 months
+R en 1000 month in 1,000 months
+R en -1000 year 1,000 years ago
+R en -21 year 21 years ago
+R en -5 year 5 years ago
+R en -3 year 3 years ago
+R en -2 year 2 years ago
+R en -1 year last year
+R en 0 year this year
+R en 1 year next year
+R en 2 year in 2 years
+R en 3 year in 3 years
+R en 5 year in 5 years
+R en 11 year in 11 years
+R en 21 year in 21 years
+R en 101 year in 101 years
+R en 1000 year in 1,000 years
+R pt -1000 second há 1.000 segundos
+R pt -21 second há 21 segundos
+R pt -5 second há 5 segundos
+R pt -3 second há 3 segundos
+R pt -2 second há 2 segundos
+R pt -1 second há 1 segundo
+R pt 0 second agora
+R pt 1 second em 1 segundo
+R pt 2 second em 2 segundos
+R pt 3 second em 3 segundos
+R pt 5 second em 5 segundos
+R pt 11 second em 11 segundos
+R pt 21 second em 21 segundos
+R pt 101 second em 101 segundos
+R pt 1000 second em 1.000 segundos
+R pt -1000 minute há 1.000 minutos
+R pt -21 minute há 21 minutos
+R pt -5 minute há 5 minutos
+R pt -3 minute há 3 minutos
+R pt -2 minute há 2 minutos
+R pt -1 minute há 1 minuto
+R pt 0 minute este minuto
+R pt 1 minute em 1 minuto
+R pt 2 minute em 2 minutos
+R pt 3 minute em 3 minutos
+R pt 5 minute em 5 minutos
+R pt 11 minute em 11 minutos
+R pt 21 minute em 21 minutos
+R pt 101 minute em 101 minutos
+R pt 1000 minute em 1.000 minutos
+R pt -1000 hour há 1.000 horas
+R pt -21 hour há 21 horas
+R pt -5 hour há 5 horas
+R pt -3 hour há 3 horas
+R pt -2 hour há 2 horas
+R pt -1 hour há 1 hora
+R pt 0 hour esta hora
+R pt 1 hour em 1 hora
+R pt 2 hour em 2 horas
+R pt 3 hour em 3 horas
+R pt 5 hour em 5 horas
+R pt 11 hour em 11 horas
+R pt 21 hour em 21 horas
+R pt 101 hour em 101 horas
+R pt 1000 hour em 1.000 horas
+R pt -1000 day há 1.000 dias
+R pt -21 day há 21 dias
+R pt -5 day há 5 dias
+R pt -3 day há 3 dias
+R pt -2 day anteontem
+R pt -1 day ontem
+R pt 0 day hoje
+R pt 1 day amanhã
+R pt 2 day depois de amanhã
+R pt 3 day em 3 dias
+R pt 5 day em 5 dias
+R pt 11 day em 11 dias
+R pt 21 day em 21 dias
+R pt 101 day em 101 dias
+R pt 1000 day em 1.000 dias
+R pt -1000 week há 1.000 semanas
+R pt -21 week há 21 semanas
+R pt -5 week há 5 semanas
+R pt -3 week há 3 semanas
+R pt -2 week há 2 semanas
+R pt -1 week semana passada
+R pt 0 week esta semana
+R pt 1 week próxima semana
+R pt 2 week em 2 semanas
+R pt 3 week em 3 semanas
+R pt 5 week em 5 semanas
+R pt 11 week em 11 semanas
+R pt 21 week em 21 semanas
+R pt 101 week em 101 semanas
+R pt 1000 week em 1.000 semanas
+R pt -1000 month há 1.000 meses
+R pt -21 month há 21 meses
+R pt -5 month há 5 meses
+R pt -3 month há 3 meses
+R pt -2 month há 2 meses
+R pt -1 month mês passado
+R pt 0 month este mês
+R pt 1 month próximo mês
+R pt 2 month em 2 meses
+R pt 3 month em 3 meses
+R pt 5 month em 5 meses
+R pt 11 month em 11 meses
+R pt 21 month em 21 meses
+R pt 101 month em 101 meses
+R pt 1000 month em 1.000 meses
+R pt -1000 year há 1.000 anos
+R pt -21 year há 21 anos
+R pt -5 year há 5 anos
+R pt -3 year há 3 anos
+R pt -2 year há 2 anos
+R pt -1 year ano passado
+R pt 0 year este ano
+R pt 1 year próximo ano
+R pt 2 year em 2 anos
+R pt 3 year em 3 anos
+R pt 5 year em 5 anos
+R pt 11 year em 11 anos
+R pt 21 year em 21 anos
+R pt 101 year em 101 anos
+R pt 1000 year em 1.000 anos
+R es -1000 second hace 1000 segundos
+R es -21 second hace 21 segundos
+R es -5 second hace 5 segundos
+R es -3 second hace 3 segundos
+R es -2 second hace 2 segundos
+R es -1 second hace 1 segundo
+R es 0 second ahora
+R es 1 second dentro de 1 segundo
+R es 2 second dentro de 2 segundos
+R es 3 second dentro de 3 segundos
+R es 5 second dentro de 5 segundos
+R es 11 second dentro de 11 segundos
+R es 21 second dentro de 21 segundos
+R es 101 second dentro de 101 segundos
+R es 1000 second dentro de 1000 segundos
+R es -1000 minute hace 1000 minutos
+R es -21 minute hace 21 minutos
+R es -5 minute hace 5 minutos
+R es -3 minute hace 3 minutos
+R es -2 minute hace 2 minutos
+R es -1 minute hace 1 minuto
+R es 0 minute este minuto
+R es 1 minute dentro de 1 minuto
+R es 2 minute dentro de 2 minutos
+R es 3 minute dentro de 3 minutos
+R es 5 minute dentro de 5 minutos
+R es 11 minute dentro de 11 minutos
+R es 21 minute dentro de 21 minutos
+R es 101 minute dentro de 101 minutos
+R es 1000 minute dentro de 1000 minutos
+R es -1000 hour hace 1000 horas
+R es -21 hour hace 21 horas
+R es -5 hour hace 5 horas
+R es -3 hour hace 3 horas
+R es -2 hour hace 2 horas
+R es -1 hour hace 1 hora
+R es 0 hour esta hora
+R es 1 hour dentro de 1 hora
+R es 2 hour dentro de 2 horas
+R es 3 hour dentro de 3 horas
+R es 5 hour dentro de 5 horas
+R es 11 hour dentro de 11 horas
+R es 21 hour dentro de 21 horas
+R es 101 hour dentro de 101 horas
+R es 1000 hour dentro de 1000 horas
+R es -1000 day hace 1000 días
+R es -21 day hace 21 días
+R es -5 day hace 5 días
+R es -3 day hace 3 días
+R es -2 day anteayer
+R es -1 day ayer
+R es 0 day hoy
+R es 1 day mañana
+R es 2 day pasado mañana
+R es 3 day dentro de 3 días
+R es 5 day dentro de 5 días
+R es 11 day dentro de 11 días
+R es 21 day dentro de 21 días
+R es 101 day dentro de 101 días
+R es 1000 day dentro de 1000 días
+R es -1000 week hace 1000 semanas
+R es -21 week hace 21 semanas
+R es -5 week hace 5 semanas
+R es -3 week hace 3 semanas
+R es -2 week hace 2 semanas
+R es -1 week la semana pasada
+R es 0 week esta semana
+R es 1 week la próxima semana
+R es 2 week dentro de 2 semanas
+R es 3 week dentro de 3 semanas
+R es 5 week dentro de 5 semanas
+R es 11 week dentro de 11 semanas
+R es 21 week dentro de 21 semanas
+R es 101 week dentro de 101 semanas
+R es 1000 week dentro de 1000 semanas
+R es -1000 month hace 1000 meses
+R es -21 month hace 21 meses
+R es -5 month hace 5 meses
+R es -3 month hace 3 meses
+R es -2 month hace 2 meses
+R es -1 month el mes pasado
+R es 0 month este mes
+R es 1 month el próximo mes
+R es 2 month dentro de 2 meses
+R es 3 month dentro de 3 meses
+R es 5 month dentro de 5 meses
+R es 11 month dentro de 11 meses
+R es 21 month dentro de 21 meses
+R es 101 month dentro de 101 meses
+R es 1000 month dentro de 1000 meses
+R es -1000 year hace 1000 años
+R es -21 year hace 21 años
+R es -5 year hace 5 años
+R es -3 year hace 3 años
+R es -2 year hace 2 años
+R es -1 year el año pasado
+R es 0 year este año
+R es 1 year el próximo año
+R es 2 year dentro de 2 años
+R es 3 year dentro de 3 años
+R es 5 year dentro de 5 años
+R es 11 year dentro de 11 años
+R es 21 year dentro de 21 años
+R es 101 year dentro de 101 años
+R es 1000 year dentro de 1000 años
+R fr -1000 second il y a 1 000 secondes
+R fr -21 second il y a 21 secondes
+R fr -5 second il y a 5 secondes
+R fr -3 second il y a 3 secondes
+R fr -2 second il y a 2 secondes
+R fr -1 second il y a 1 seconde
+R fr 0 second maintenant
+R fr 1 second dans 1 seconde
+R fr 2 second dans 2 secondes
+R fr 3 second dans 3 secondes
+R fr 5 second dans 5 secondes
+R fr 11 second dans 11 secondes
+R fr 21 second dans 21 secondes
+R fr 101 second dans 101 secondes
+R fr 1000 second dans 1 000 secondes
+R fr -1000 minute il y a 1 000 minutes
+R fr -21 minute il y a 21 minutes
+R fr -5 minute il y a 5 minutes
+R fr -3 minute il y a 3 minutes
+R fr -2 minute il y a 2 minutes
+R fr -1 minute il y a 1 minute
+R fr 0 minute cette minute-ci
+R fr 1 minute dans 1 minute
+R fr 2 minute dans 2 minutes
+R fr 3 minute dans 3 minutes
+R fr 5 minute dans 5 minutes
+R fr 11 minute dans 11 minutes
+R fr 21 minute dans 21 minutes
+R fr 101 minute dans 101 minutes
+R fr 1000 minute dans 1 000 minutes
+R fr -1000 hour il y a 1 000 heures
+R fr -21 hour il y a 21 heures
+R fr -5 hour il y a 5 heures
+R fr -3 hour il y a 3 heures
+R fr -2 hour il y a 2 heures
+R fr -1 hour il y a 1 heure
+R fr 0 hour cette heure-ci
+R fr 1 hour dans 1 heure
+R fr 2 hour dans 2 heures
+R fr 3 hour dans 3 heures
+R fr 5 hour dans 5 heures
+R fr 11 hour dans 11 heures
+R fr 21 hour dans 21 heures
+R fr 101 hour dans 101 heures
+R fr 1000 hour dans 1 000 heures
+R fr -1000 day il y a 1 000 jours
+R fr -21 day il y a 21 jours
+R fr -5 day il y a 5 jours
+R fr -3 day il y a 3 jours
+R fr -2 day avant-hier
+R fr -1 day hier
+R fr 0 day aujourd’hui
+R fr 1 day demain
+R fr 2 day après-demain
+R fr 3 day dans 3 jours
+R fr 5 day dans 5 jours
+R fr 11 day dans 11 jours
+R fr 21 day dans 21 jours
+R fr 101 day dans 101 jours
+R fr 1000 day dans 1 000 jours
+R fr -1000 week il y a 1 000 semaines
+R fr -21 week il y a 21 semaines
+R fr -5 week il y a 5 semaines
+R fr -3 week il y a 3 semaines
+R fr -2 week il y a 2 semaines
+R fr -1 week la semaine dernière
+R fr 0 week cette semaine
+R fr 1 week la semaine prochaine
+R fr 2 week dans 2 semaines
+R fr 3 week dans 3 semaines
+R fr 5 week dans 5 semaines
+R fr 11 week dans 11 semaines
+R fr 21 week dans 21 semaines
+R fr 101 week dans 101 semaines
+R fr 1000 week dans 1 000 semaines
+R fr -1000 month il y a 1 000 mois
+R fr -21 month il y a 21 mois
+R fr -5 month il y a 5 mois
+R fr -3 month il y a 3 mois
+R fr -2 month il y a 2 mois
+R fr -1 month le mois dernier
+R fr 0 month ce mois-ci
+R fr 1 month le mois prochain
+R fr 2 month dans 2 mois
+R fr 3 month dans 3 mois
+R fr 5 month dans 5 mois
+R fr 11 month dans 11 mois
+R fr 21 month dans 21 mois
+R fr 101 month dans 101 mois
+R fr 1000 month dans 1 000 mois
+R fr -1000 year il y a 1 000 ans
+R fr -21 year il y a 21 ans
+R fr -5 year il y a 5 ans
+R fr -3 year il y a 3 ans
+R fr -2 year il y a 2 ans
+R fr -1 year l’année dernière
+R fr 0 year cette année
+R fr 1 year l’année prochaine
+R fr 2 year dans 2 ans
+R fr 3 year dans 3 ans
+R fr 5 year dans 5 ans
+R fr 11 year dans 11 ans
+R fr 21 year dans 21 ans
+R fr 101 year dans 101 ans
+R fr 1000 year dans 1 000 ans
+R de -1000 second vor 1.000 Sekunden
+R de -21 second vor 21 Sekunden
+R de -5 second vor 5 Sekunden
+R de -3 second vor 3 Sekunden
+R de -2 second vor 2 Sekunden
+R de -1 second vor 1 Sekunde
+R de 0 second jetzt
+R de 1 second in 1 Sekunde
+R de 2 second in 2 Sekunden
+R de 3 second in 3 Sekunden
+R de 5 second in 5 Sekunden
+R de 11 second in 11 Sekunden
+R de 21 second in 21 Sekunden
+R de 101 second in 101 Sekunden
+R de 1000 second in 1.000 Sekunden
+R de -1000 minute vor 1.000 Minuten
+R de -21 minute vor 21 Minuten
+R de -5 minute vor 5 Minuten
+R de -3 minute vor 3 Minuten
+R de -2 minute vor 2 Minuten
+R de -1 minute vor 1 Minute
+R de 0 minute in dieser Minute
+R de 1 minute in 1 Minute
+R de 2 minute in 2 Minuten
+R de 3 minute in 3 Minuten
+R de 5 minute in 5 Minuten
+R de 11 minute in 11 Minuten
+R de 21 minute in 21 Minuten
+R de 101 minute in 101 Minuten
+R de 1000 minute in 1.000 Minuten
+R de -1000 hour vor 1.000 Stunden
+R de -21 hour vor 21 Stunden
+R de -5 hour vor 5 Stunden
+R de -3 hour vor 3 Stunden
+R de -2 hour vor 2 Stunden
+R de -1 hour vor 1 Stunde
+R de 0 hour in dieser Stunde
+R de 1 hour in 1 Stunde
+R de 2 hour in 2 Stunden
+R de 3 hour in 3 Stunden
+R de 5 hour in 5 Stunden
+R de 11 hour in 11 Stunden
+R de 21 hour in 21 Stunden
+R de 101 hour in 101 Stunden
+R de 1000 hour in 1.000 Stunden
+R de -1000 day vor 1.000 Tagen
+R de -21 day vor 21 Tagen
+R de -5 day vor 5 Tagen
+R de -3 day vor 3 Tagen
+R de -2 day vorgestern
+R de -1 day gestern
+R de 0 day heute
+R de 1 day morgen
+R de 2 day übermorgen
+R de 3 day in 3 Tagen
+R de 5 day in 5 Tagen
+R de 11 day in 11 Tagen
+R de 21 day in 21 Tagen
+R de 101 day in 101 Tagen
+R de 1000 day in 1.000 Tagen
+R de -1000 week vor 1.000 Wochen
+R de -21 week vor 21 Wochen
+R de -5 week vor 5 Wochen
+R de -3 week vor 3 Wochen
+R de -2 week vor 2 Wochen
+R de -1 week letzte Woche
+R de 0 week diese Woche
+R de 1 week nächste Woche
+R de 2 week in 2 Wochen
+R de 3 week in 3 Wochen
+R de 5 week in 5 Wochen
+R de 11 week in 11 Wochen
+R de 21 week in 21 Wochen
+R de 101 week in 101 Wochen
+R de 1000 week in 1.000 Wochen
+R de -1000 month vor 1.000 Monaten
+R de -21 month vor 21 Monaten
+R de -5 month vor 5 Monaten
+R de -3 month vor 3 Monaten
+R de -2 month vor 2 Monaten
+R de -1 month letzten Monat
+R de 0 month diesen Monat
+R de 1 month nächsten Monat
+R de 2 month in 2 Monaten
+R de 3 month in 3 Monaten
+R de 5 month in 5 Monaten
+R de 11 month in 11 Monaten
+R de 21 month in 21 Monaten
+R de 101 month in 101 Monaten
+R de 1000 month in 1.000 Monaten
+R de -1000 year vor 1.000 Jahren
+R de -21 year vor 21 Jahren
+R de -5 year vor 5 Jahren
+R de -3 year vor 3 Jahren
+R de -2 year vor 2 Jahren
+R de -1 year letztes Jahr
+R de 0 year dieses Jahr
+R de 1 year nächstes Jahr
+R de 2 year in 2 Jahren
+R de 3 year in 3 Jahren
+R de 5 year in 5 Jahren
+R de 11 year in 11 Jahren
+R de 21 year in 21 Jahren
+R de 101 year in 101 Jahren
+R de 1000 year in 1.000 Jahren
+R it -1000 second 1000 secondi fa
+R it -21 second 21 secondi fa
+R it -5 second 5 secondi fa
+R it -3 second 3 secondi fa
+R it -2 second 2 secondi fa
+R it -1 second 1 secondo fa
+R it 0 second ora
+R it 1 second tra 1 secondo
+R it 2 second tra 2 secondi
+R it 3 second tra 3 secondi
+R it 5 second tra 5 secondi
+R it 11 second tra 11 secondi
+R it 21 second tra 21 secondi
+R it 101 second tra 101 secondi
+R it 1000 second tra 1000 secondi
+R it -1000 minute 1000 minuti fa
+R it -21 minute 21 minuti fa
+R it -5 minute 5 minuti fa
+R it -3 minute 3 minuti fa
+R it -2 minute 2 minuti fa
+R it -1 minute 1 minuto fa
+R it 0 minute questo minuto
+R it 1 minute tra 1 minuto
+R it 2 minute tra 2 minuti
+R it 3 minute tra 3 minuti
+R it 5 minute tra 5 minuti
+R it 11 minute tra 11 minuti
+R it 21 minute tra 21 minuti
+R it 101 minute tra 101 minuti
+R it 1000 minute tra 1000 minuti
+R it -1000 hour 1000 ore fa
+R it -21 hour 21 ore fa
+R it -5 hour 5 ore fa
+R it -3 hour 3 ore fa
+R it -2 hour 2 ore fa
+R it -1 hour 1 ora fa
+R it 0 hour quest’ora
+R it 1 hour tra 1 ora
+R it 2 hour tra 2 ore
+R it 3 hour tra 3 ore
+R it 5 hour tra 5 ore
+R it 11 hour tra 11 ore
+R it 21 hour tra 21 ore
+R it 101 hour tra 101 ore
+R it 1000 hour tra 1000 ore
+R it -1000 day 1000 giorni fa
+R it -21 day 21 giorni fa
+R it -5 day 5 giorni fa
+R it -3 day 3 giorni fa
+R it -2 day l’altro ieri
+R it -1 day ieri
+R it 0 day oggi
+R it 1 day domani
+R it 2 day dopodomani
+R it 3 day tra 3 giorni
+R it 5 day tra 5 giorni
+R it 11 day tra 11 giorni
+R it 21 day tra 21 giorni
+R it 101 day tra 101 giorni
+R it 1000 day tra 1000 giorni
+R it -1000 week 1000 settimane fa
+R it -21 week 21 settimane fa
+R it -5 week 5 settimane fa
+R it -3 week 3 settimane fa
+R it -2 week 2 settimane fa
+R it -1 week settimana scorsa
+R it 0 week questa settimana
+R it 1 week settimana prossima
+R it 2 week tra 2 settimane
+R it 3 week tra 3 settimane
+R it 5 week tra 5 settimane
+R it 11 week tra 11 settimane
+R it 21 week tra 21 settimane
+R it 101 week tra 101 settimane
+R it 1000 week tra 1000 settimane
+R it -1000 month 1000 mesi fa
+R it -21 month 21 mesi fa
+R it -5 month 5 mesi fa
+R it -3 month 3 mesi fa
+R it -2 month 2 mesi fa
+R it -1 month mese scorso
+R it 0 month questo mese
+R it 1 month mese prossimo
+R it 2 month tra 2 mesi
+R it 3 month tra 3 mesi
+R it 5 month tra 5 mesi
+R it 11 month tra 11 mesi
+R it 21 month tra 21 mesi
+R it 101 month tra 101 mesi
+R it 1000 month tra 1000 mesi
+R it -1000 year 1000 anni fa
+R it -21 year 21 anni fa
+R it -5 year 5 anni fa
+R it -3 year 3 anni fa
+R it -2 year 2 anni fa
+R it -1 year anno scorso
+R it 0 year quest’anno
+R it 1 year anno prossimo
+R it 2 year tra 2 anni
+R it 3 year tra 3 anni
+R it 5 year tra 5 anni
+R it 11 year tra 11 anni
+R it 21 year tra 21 anni
+R it 101 year tra 101 anni
+R it 1000 year tra 1000 anni
+R ru -1000 second 1 000 секунд назад
+R ru -21 second 21 секунду назад
+R ru -5 second 5 секунд назад
+R ru -3 second 3 секунды назад
+R ru -2 second 2 секунды назад
+R ru -1 second 1 секунду назад
+R ru 0 second сейчас
+R ru 1 second через 1 секунду
+R ru 2 second через 2 секунды
+R ru 3 second через 3 секунды
+R ru 5 second через 5 секунд
+R ru 11 second через 11 секунд
+R ru 21 second через 21 секунду
+R ru 101 second через 101 секунду
+R ru 1000 second через 1 000 секунд
+R ru -1000 minute 1 000 минут назад
+R ru -21 minute 21 минуту назад
+R ru -5 minute 5 минут назад
+R ru -3 minute 3 минуты назад
+R ru -2 minute 2 минуты назад
+R ru -1 minute 1 минуту назад
+R ru 0 minute в эту минуту
+R ru 1 minute через 1 минуту
+R ru 2 minute через 2 минуты
+R ru 3 minute через 3 минуты
+R ru 5 minute через 5 минут
+R ru 11 minute через 11 минут
+R ru 21 minute через 21 минуту
+R ru 101 minute через 101 минуту
+R ru 1000 minute через 1 000 минут
+R ru -1000 hour 1 000 часов назад
+R ru -21 hour 21 час назад
+R ru -5 hour 5 часов назад
+R ru -3 hour 3 часа назад
+R ru -2 hour 2 часа назад
+R ru -1 hour 1 час назад
+R ru 0 hour в этот час
+R ru 1 hour через 1 час
+R ru 2 hour через 2 часа
+R ru 3 hour через 3 часа
+R ru 5 hour через 5 часов
+R ru 11 hour через 11 часов
+R ru 21 hour через 21 час
+R ru 101 hour через 101 час
+R ru 1000 hour через 1 000 часов
+R ru -1000 day 1 000 дней назад
+R ru -21 day 21 день назад
+R ru -5 day 5 дней назад
+R ru -3 day 3 дня назад
+R ru -2 day позавчера
+R ru -1 day вчера
+R ru 0 day сегодня
+R ru 1 day завтра
+R ru 2 day послезавтра
+R ru 3 day через 3 дня
+R ru 5 day через 5 дней
+R ru 11 day через 11 дней
+R ru 21 day через 21 день
+R ru 101 day через 101 день
+R ru 1000 day через 1 000 дней
+R ru -1000 week 1 000 недель назад
+R ru -21 week 21 неделю назад
+R ru -5 week 5 недель назад
+R ru -3 week 3 недели назад
+R ru -2 week 2 недели назад
+R ru -1 week на прошлой неделе
+R ru 0 week на этой неделе
+R ru 1 week на следующей неделе
+R ru 2 week через 2 недели
+R ru 3 week через 3 недели
+R ru 5 week через 5 недель
+R ru 11 week через 11 недель
+R ru 21 week через 21 неделю
+R ru 101 week через 101 неделю
+R ru 1000 week через 1 000 недель
+R ru -1000 month 1 000 месяцев назад
+R ru -21 month 21 месяц назад
+R ru -5 month 5 месяцев назад
+R ru -3 month 3 месяца назад
+R ru -2 month 2 месяца назад
+R ru -1 month в прошлом месяце
+R ru 0 month в этом месяце
+R ru 1 month в следующем месяце
+R ru 2 month через 2 месяца
+R ru 3 month через 3 месяца
+R ru 5 month через 5 месяцев
+R ru 11 month через 11 месяцев
+R ru 21 month через 21 месяц
+R ru 101 month через 101 месяц
+R ru 1000 month через 1 000 месяцев
+R ru -1000 year 1 000 лет назад
+R ru -21 year 21 год назад
+R ru -5 year 5 лет назад
+R ru -3 year 3 года назад
+R ru -2 year 2 года назад
+R ru -1 year в прошлом году
+R ru 0 year в этом году
+R ru 1 year в следующем году
+R ru 2 year через 2 года
+R ru 3 year через 3 года
+R ru 5 year через 5 лет
+R ru 11 year через 11 лет
+R ru 21 year через 21 год
+R ru 101 year через 101 год
+R ru 1000 year через 1 000 лет
+R ar -1000 second قبل 1,000 ثانية
+R ar -21 second قبل 21 ثانية
+R ar -5 second قبل 5 ثوانِ
+R ar -3 second قبل 3 ثوانِ
+R ar -2 second قبل ثانيتين
+R ar -1 second قبل ثانية واحدة
+R ar 0 second الآن
+R ar 1 second خلال ثانية واحدة
+R ar 2 second خلال ثانيتين
+R ar 3 second خلال 3 ثوانٍ
+R ar 5 second خلال 5 ثوانٍ
+R ar 11 second خلال 11 ثانية
+R ar 21 second خلال 21 ثانية
+R ar 101 second خلال 101 ثانية
+R ar 1000 second خلال 1,000 ثانية
+R ar -1000 minute قبل 1,000 دقيقة
+R ar -21 minute قبل 21 دقيقة
+R ar -5 minute قبل 5 دقائق
+R ar -3 minute قبل 3 دقائق
+R ar -2 minute قبل دقيقتين
+R ar -1 minute قبل دقيقة واحدة
+R ar 0 minute هذه الدقيقة
+R ar 1 minute خلال دقيقة واحدة
+R ar 2 minute خلال دقيقتين
+R ar 3 minute خلال 3 دقائق
+R ar 5 minute خلال 5 دقائق
+R ar 11 minute خلال 11 دقيقة
+R ar 21 minute خلال 21 دقيقة
+R ar 101 minute خلال 101 دقيقة
+R ar 1000 minute خلال 1,000 دقيقة
+R ar -1000 hour قبل 1,000 ساعة
+R ar -21 hour قبل 21 ساعة
+R ar -5 hour قبل 5 ساعات
+R ar -3 hour قبل 3 ساعات
+R ar -2 hour قبل ساعتين
+R ar -1 hour قبل ساعة واحدة
+R ar 0 hour الساعة الحالية
+R ar 1 hour خلال ساعة واحدة
+R ar 2 hour خلال ساعتين
+R ar 3 hour خلال 3 ساعات
+R ar 5 hour خلال 5 ساعات
+R ar 11 hour خلال 11 ساعة
+R ar 21 hour خلال 21 ساعة
+R ar 101 hour خلال 101 ساعة
+R ar 1000 hour خلال 1,000 ساعة
+R ar -1000 day قبل 1,000 يوم
+R ar -21 day قبل 21 يومًا
+R ar -5 day قبل 5 أيام
+R ar -3 day قبل 3 أيام
+R ar -2 day أول أمس
+R ar -1 day أمس
+R ar 0 day اليوم
+R ar 1 day غدًا
+R ar 2 day بعد الغد
+R ar 3 day خلال 3 أيام
+R ar 5 day خلال 5 أيام
+R ar 11 day خلال 11 يومًا
+R ar 21 day خلال 21 يومًا
+R ar 101 day خلال 101 يوم
+R ar 1000 day خلال 1,000 يوم
+R ar -1000 week قبل 1,000 أسبوع
+R ar -21 week قبل 21 أسبوعًا
+R ar -5 week قبل 5 أسابيع
+R ar -3 week قبل 3 أسابيع
+R ar -2 week قبل أسبوعين
+R ar -1 week الأسبوع الماضي
+R ar 0 week هذا الأسبوع
+R ar 1 week الأسبوع القادم
+R ar 2 week خلال أسبوعين
+R ar 3 week خلال 3 أسابيع
+R ar 5 week خلال 5 أسابيع
+R ar 11 week خلال 11 أسبوعًا
+R ar 21 week خلال 21 أسبوعًا
+R ar 101 week خلال 101 أسبوع
+R ar 1000 week خلال 1,000 أسبوع
+R ar -1000 month قبل 1,000 شهر
+R ar -21 month قبل 21 شهرًا
+R ar -5 month قبل 5 أشهر
+R ar -3 month قبل 3 أشهر
+R ar -2 month قبل شهرين
+R ar -1 month الشهر الماضي
+R ar 0 month هذا الشهر
+R ar 1 month الشهر القادم
+R ar 2 month خلال شهرين
+R ar 3 month خلال 3 أشهر
+R ar 5 month خلال 5 أشهر
+R ar 11 month خلال 11 شهرًا
+R ar 21 month خلال 21 شهرًا
+R ar 101 month خلال 101 شهر
+R ar 1000 month خلال 1,000 شهر
+R ar -1000 year قبل 1,000 سنة
+R ar -21 year قبل 21 سنة
+R ar -5 year قبل 5 سنوات
+R ar -3 year قبل 3 سنوات
+R ar -2 year قبل سنتين
+R ar -1 year السنة الماضية
+R ar 0 year السنة الحالية
+R ar 1 year السنة القادمة
+R ar 2 year خلال سنتين
+R ar 3 year خلال 3 سنوات
+R ar 5 year خلال 5 سنوات
+R ar 11 year خلال 11 سنة
+R ar 21 year خلال 21 سنة
+R ar 101 year خلال 101 سنة
+R ar 1000 year خلال 1,000 سنة
+R pl -1000 second 1000 sekund temu
+R pl -21 second 21 sekund temu
+R pl -5 second 5 sekund temu
+R pl -3 second 3 sekundy temu
+R pl -2 second 2 sekundy temu
+R pl -1 second 1 sekundę temu
+R pl 0 second teraz
+R pl 1 second za 1 sekundę
+R pl 2 second za 2 sekundy
+R pl 3 second za 3 sekundy
+R pl 5 second za 5 sekund
+R pl 11 second za 11 sekund
+R pl 21 second za 21 sekund
+R pl 101 second za 101 sekund
+R pl 1000 second za 1000 sekund
+R pl -1000 minute 1000 minut temu
+R pl -21 minute 21 minut temu
+R pl -5 minute 5 minut temu
+R pl -3 minute 3 minuty temu
+R pl -2 minute 2 minuty temu
+R pl -1 minute 1 minutę temu
+R pl 0 minute ta minuta
+R pl 1 minute za 1 minutę
+R pl 2 minute za 2 minuty
+R pl 3 minute za 3 minuty
+R pl 5 minute za 5 minut
+R pl 11 minute za 11 minut
+R pl 21 minute za 21 minut
+R pl 101 minute za 101 minut
+R pl 1000 minute za 1000 minut
+R pl -1000 hour 1000 godzin temu
+R pl -21 hour 21 godzin temu
+R pl -5 hour 5 godzin temu
+R pl -3 hour 3 godziny temu
+R pl -2 hour 2 godziny temu
+R pl -1 hour 1 godzinę temu
+R pl 0 hour ta godzina
+R pl 1 hour za 1 godzinę
+R pl 2 hour za 2 godziny
+R pl 3 hour za 3 godziny
+R pl 5 hour za 5 godzin
+R pl 11 hour za 11 godzin
+R pl 21 hour za 21 godzin
+R pl 101 hour za 101 godzin
+R pl 1000 hour za 1000 godzin
+R pl -1000 day 1000 dni temu
+R pl -21 day 21 dni temu
+R pl -5 day 5 dni temu
+R pl -3 day 3 dni temu
+R pl -2 day przedwczoraj
+R pl -1 day wczoraj
+R pl 0 day dzisiaj
+R pl 1 day jutro
+R pl 2 day pojutrze
+R pl 3 day za 3 dni
+R pl 5 day za 5 dni
+R pl 11 day za 11 dni
+R pl 21 day za 21 dni
+R pl 101 day za 101 dni
+R pl 1000 day za 1000 dni
+R pl -1000 week 1000 tygodni temu
+R pl -21 week 21 tygodni temu
+R pl -5 week 5 tygodni temu
+R pl -3 week 3 tygodnie temu
+R pl -2 week 2 tygodnie temu
+R pl -1 week w zeszłym tygodniu
+R pl 0 week w tym tygodniu
+R pl 1 week w przyszłym tygodniu
+R pl 2 week za 2 tygodnie
+R pl 3 week za 3 tygodnie
+R pl 5 week za 5 tygodni
+R pl 11 week za 11 tygodni
+R pl 21 week za 21 tygodni
+R pl 101 week za 101 tygodni
+R pl 1000 week za 1000 tygodni
+R pl -1000 month 1000 miesięcy temu
+R pl -21 month 21 miesięcy temu
+R pl -5 month 5 miesięcy temu
+R pl -3 month 3 miesiące temu
+R pl -2 month 2 miesiące temu
+R pl -1 month w zeszłym miesiącu
+R pl 0 month w tym miesiącu
+R pl 1 month w przyszłym miesiącu
+R pl 2 month za 2 miesiące
+R pl 3 month za 3 miesiące
+R pl 5 month za 5 miesięcy
+R pl 11 month za 11 miesięcy
+R pl 21 month za 21 miesięcy
+R pl 101 month za 101 miesięcy
+R pl 1000 month za 1000 miesięcy
+R pl -1000 year 1000 lat temu
+R pl -21 year 21 lat temu
+R pl -5 year 5 lat temu
+R pl -3 year 3 lata temu
+R pl -2 year 2 lata temu
+R pl -1 year w zeszłym roku
+R pl 0 year w tym roku
+R pl 1 year w przyszłym roku
+R pl 2 year za 2 lata
+R pl 3 year za 3 lata
+R pl 5 year za 5 lat
+R pl 11 year za 11 lat
+R pl 21 year za 21 lat
+R pl 101 year za 101 lat
+R pl 1000 year za 1000 lat
+R ja -1000 second 1,000 秒前
+R ja -21 second 21 秒前
+R ja -5 second 5 秒前
+R ja -3 second 3 秒前
+R ja -2 second 2 秒前
+R ja -1 second 1 秒前
+R ja 0 second 今
+R ja 1 second 1 秒後
+R ja 2 second 2 秒後
+R ja 3 second 3 秒後
+R ja 5 second 5 秒後
+R ja 11 second 11 秒後
+R ja 21 second 21 秒後
+R ja 101 second 101 秒後
+R ja 1000 second 1,000 秒後
+R ja -1000 minute 1,000 分前
+R ja -21 minute 21 分前
+R ja -5 minute 5 分前
+R ja -3 minute 3 分前
+R ja -2 minute 2 分前
+R ja -1 minute 1 分前
+R ja 0 minute 1 分以内
+R ja 1 minute 1 分後
+R ja 2 minute 2 分後
+R ja 3 minute 3 分後
+R ja 5 minute 5 分後
+R ja 11 minute 11 分後
+R ja 21 minute 21 分後
+R ja 101 minute 101 分後
+R ja 1000 minute 1,000 分後
+R ja -1000 hour 1,000 時間前
+R ja -21 hour 21 時間前
+R ja -5 hour 5 時間前
+R ja -3 hour 3 時間前
+R ja -2 hour 2 時間前
+R ja -1 hour 1 時間前
+R ja 0 hour 1 時間以内
+R ja 1 hour 1 時間後
+R ja 2 hour 2 時間後
+R ja 3 hour 3 時間後
+R ja 5 hour 5 時間後
+R ja 11 hour 11 時間後
+R ja 21 hour 21 時間後
+R ja 101 hour 101 時間後
+R ja 1000 hour 1,000 時間後
+R ja -1000 day 1,000 日前
+R ja -21 day 21 日前
+R ja -5 day 5 日前
+R ja -3 day 3 日前
+R ja -2 day 一昨日
+R ja -1 day 昨日
+R ja 0 day 今日
+R ja 1 day 明日
+R ja 2 day 明後日
+R ja 3 day 3 日後
+R ja 5 day 5 日後
+R ja 11 day 11 日後
+R ja 21 day 21 日後
+R ja 101 day 101 日後
+R ja 1000 day 1,000 日後
+R ja -1000 week 1,000 週間前
+R ja -21 week 21 週間前
+R ja -5 week 5 週間前
+R ja -3 week 3 週間前
+R ja -2 week 2 週間前
+R ja -1 week 先週
+R ja 0 week 今週
+R ja 1 week 来週
+R ja 2 week 2 週間後
+R ja 3 week 3 週間後
+R ja 5 week 5 週間後
+R ja 11 week 11 週間後
+R ja 21 week 21 週間後
+R ja 101 week 101 週間後
+R ja 1000 week 1,000 週間後
+R ja -1000 month 1,000 か月前
+R ja -21 month 21 か月前
+R ja -5 month 5 か月前
+R ja -3 month 3 か月前
+R ja -2 month 2 か月前
+R ja -1 month 先月
+R ja 0 month 今月
+R ja 1 month 来月
+R ja 2 month 2 か月後
+R ja 3 month 3 か月後
+R ja 5 month 5 か月後
+R ja 11 month 11 か月後
+R ja 21 month 21 か月後
+R ja 101 month 101 か月後
+R ja 1000 month 1,000 か月後
+R ja -1000 year 1,000 年前
+R ja -21 year 21 年前
+R ja -5 year 5 年前
+R ja -3 year 3 年前
+R ja -2 year 2 年前
+R ja -1 year 昨年
+R ja 0 year 今年
+R ja 1 year 来年
+R ja 2 year 2 年後
+R ja 3 year 3 年後
+R ja 5 year 5 年後
+R ja 11 year 11 年後
+R ja 21 year 21 年後
+R ja 101 year 101 年後
+R ja 1000 year 1,000 年後

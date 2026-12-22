@@ -1,0 +1,487 @@
+// CodeView { } -- read-only source text with a gutter.
+//
+// What a debugger, a diff or a log viewer shows: one row per line, a gutter of
+// line numbers with a marker column (breakpoints) and an arrow for the line the
+// program is on, a highlight on that line and another on a selected one, text
+// in a fixed-width face, coloured by spans the app works out. CodeView knows no
+// language: colouring is the app's (Q11), handed over line by line.
+//
+//     CodeView {
+//         lines: Dbg.sourceLines              // list<CodeLine>
+//         markers: Dbg.breakpointLines        // list<int>, 1-based
+//         currentLine: Dbg.stoppedLine        // 0: none
+//         onGutterClicked: Dbg.toggleBreakpoint(line)
+//     }
+//
+// A CodeLine is a line's text and its spans: { start, length, color }, in code
+// points from the start of the line, in order and not overlapping; what no
+// span covers is drawn in textColor. Rows are made only for the lines in view,
+// so a file of many thousand lines costs what a screenful does. Long lines
+// scroll sideways; the gutter stays put. A tab runs to the next multiple of
+// `tabSize` columns, whatever colours the line is cut into; span offsets count
+// the tab as the one character it is.
+//
+// It takes the keyboard (a click or Tab): Up and Down move `selectedLine`,
+// Page Up / Page Down a screenful, Home and End to the first and last line,
+// Left and Right scroll sideways. A click selects a line; Shift+click and
+// Shift with those keys make it a range of lines (`selectionFirst` ..
+// `selectionLast`), Ctrl+A all of them, Escape back to one; Ctrl+C copies the
+// lines selected (`selectedText()`). A row is as wide as its text draws: a line
+// of wide characters (CJK, emoji) widens the view when it is drawn, so its end
+// can be scrolled to (review 2026-11-21).
+
+struct CodeSpan {
+    start: int
+    length: int
+    color: color
+}
+
+struct CodeLine {
+    text: string
+    spans: list<CodeSpan>
+}
+
+// One run of a line's text in one colour: what a row draws (CodeView.pieces).
+struct CodePiece {
+    text: string
+    color: color
+}
+
+CodeView : Item {
+    id: control
+
+    property list<CodeLine> lines: []
+    // Lines (1-based) with a marker in the gutter -- a debugger's breakpoints.
+    property list<int> markers: []
+    // ...and those whose marker is drawn hollow (a breakpoint not yet bound).
+    property list<int> hollowMarkers: []
+    // The line the program is on (arrow and highlight); 0 for none.
+    property int currentLine: 0
+    // A second highlight: the line a selected frame or search result is on.
+    property int selectedLine: 0
+    property bool lineNumbers: true
+    // How many columns a tab runs to the next multiple of.
+    property int tabSize: 4
+
+    property string fontFamily: "monospace"
+    property real   fontSize: Theme.fontSize
+    property color  textColor: Theme.text
+    property color  background: Theme.base
+    property color  gutterColor: Theme.alternateBase
+    property color  gutterTextColor: Theme.placeholderText
+    property color  markerColor: Theme.error
+    property color  currentColor: Dil.alpha(Theme.accent, 0.22)
+    property color  arrowColor: Theme.accent
+    property color  selectedColor: Dil.alpha(Theme.highlight, 0.18)
+
+    readonly property real lineHeight: Math.ceil(fm.lineSpacing * 1.2)
+    readonly property real charWidth: tm.advanceWidth / 10
+    readonly property real gutterWidth: markerWidth + (lineNumbers ? numberWidth : 0) + arrowWidth
+    readonly property real markerWidth: lineHeight
+    readonly property real arrowWidth: lineHeight * 0.8
+    readonly property real numberWidth: charWidth * Math.max(3, ("" + lines.length).length) + 8
+    readonly property int  longest: control.longestLine()
+    // How wide a row is: the longest line, or the view when that is wider --
+    // or the widest row drawn so far, which a line of wide characters is
+    // (its columns times charWidth fell short of it).
+    readonly property real rowWidth: Math.max(Math.max(control.width - control.gutterWidth,
+                                                       control.longest * control.charWidth + control.charWidth * 2),
+                                              control.dil_widest)
+    // Kept as a multiple of the font's size, so it follows the font: kept in
+    // dp, a view whose font shrank stayed as wide as before and scrolled
+    // sideways into nothing (review 2026-11-22d #5). Not in charWidths: a row is
+    // measured with a new font before charWidth is (TextMetrics answers once it
+    // is laid out), and a larger font left the view many times too wide
+    // (2026-12-16).
+    property real dil_widestEms: 0
+    readonly property real dil_widest: control.dil_widestEms > 0 ? control.dil_widestEms * control.fontSize + control.charWidth * 2 : 0
+    onLinesChanged: { control.dil_widestEms = 0 }
+
+    // The lines selected: `selectedLine` alone, or a range from where Shift
+    // was first held to it. 0 and 0 when nothing is.
+    readonly property bool dil_ranged: control.dil_anchor > 0 && control.dil_anchorEnd == control.selectedLine && control.selectedLine > 0
+    readonly property int selectionFirst: control.dil_ranged ? Math.min(control.dil_anchor, control.selectedLine) : control.selectedLine
+    readonly property int selectionLast: control.dil_ranged ? Math.max(control.dil_anchor, control.selectedLine) : control.selectedLine
+    // Where a range began, and the selectedLine it was made for: a
+    // selectedLine the app writes is one line again.
+    property int dil_anchor: 0
+    property int dil_anchorEnd: 0
+
+    activeFocusOnTab: true
+    Keys.onPressed: { accepted = control.dil_key(key, modifiers) }
+
+    signal gutterClicked(int line)
+    signal lineClicked(int line)
+    signal lineDoubleClicked(int line)
+
+    // Scrolls so that `line` (1-based) is in view, a third of the way down
+    // when it was not.
+    function revealLine(line: int) {
+        // After the frame's layout: the lines may have been handed over in
+        // the same frame, and the view not have heard of them yet.
+        control.dil_reveal = line
+        Dil.callLater(dil_applyReveal)
+    }
+
+    property int dil_reveal: 0
+
+    function dil_applyReveal() {
+        let line = control.dil_reveal
+        if line < 1 || line > lines.length {
+            return
+        }
+        let top = (line - 1) * lineHeight
+        let all = lines.length * lineHeight
+        if top < rows.contentY || top + lineHeight > rows.contentY + rows.height {
+            rows.contentY = Math.max(0, Math.min(top - rows.height / 3, all - rows.height))
+            gutter.contentY = rows.contentY
+        }
+    }
+
+    function longestLine() -> int {
+        var most = 0
+        for l in lines {
+            // As drawn: a tab is up to tabSize columns. (Counted as one, a
+            // line of tabs was wider than the room made for it, and its end
+            // could not be scrolled to.) Counted, not opened out into a
+            // string that was thrown away (review 2026-11-21).
+            let n = control.dil_columns(l.text, control.tabSize)
+            if n > most {
+                most = n
+            }
+        }
+        return most
+    }
+
+    // How many columns `text` takes from column 0: code points, a tab to its
+    // next stop.
+    function dil_columns(text: string, tab: int) -> int reads() native {
+        const int st_ = tab > 0 ? (int)tab : 1;
+        int col_ = 0;
+        for (unsigned char ch_ : text)
+        {
+            if ((ch_ & 0xC0) == 0x80)
+                continue;   // a UTF-8 continuation byte: the same code point
+            if (ch_ == '\t')
+                col_ += st_ - col_ % st_;
+            else
+                ++col_;
+        }
+        return col_;
+    }
+
+    // The lines selected, as one text, a line each.
+    function selectedText() -> string {
+        if control.selectionFirst < 1 {
+            return ""
+        }
+        var out = ""
+        let last = Math.min(control.selectionLast, control.lines.length)
+        for i in control.selectionFirst - 1..last {
+            out = out + (i > control.selectionFirst - 1 ? "\n" : "") + control.lines[i].text
+        }
+        return out
+    }
+
+    // `line` made the selected one; `extend`: the range runs on from where it
+    // began (or from the line selected before).
+    function dil_select(line: int, extend: bool) {
+        if extend {
+            if !control.dil_ranged {
+                control.dil_anchor = control.selectedLine > 0 ? control.selectedLine : line
+            }
+        } else {
+            control.dil_anchor = line
+        }
+        control.selectedLine = line
+        control.dil_anchorEnd = line
+    }
+
+    // Scrolled just enough for `line` to be in view.
+    function dil_keepInView(line: int) {
+        let top = (line - 1) * lineHeight
+        var y = rows.contentY
+        if top < y {
+            y = top
+        } else if top + lineHeight > y + rows.height {
+            y = top + lineHeight - rows.height
+        }
+        y = Math.max(0, Math.min(y, Math.max(0, lines.length * lineHeight - rows.height)))
+        if y != rows.contentY {
+            rows.contentY = y
+            gutter.contentY = y
+        }
+    }
+
+    function dil_key(key: int, modifiers: int) -> bool {
+        let n = control.lines.length
+        if n == 0 {
+            return false
+        }
+        let shift = (modifiers & Dil.ShiftModifier) != 0
+        let ctrl = (modifiers & Dil.ControlModifier) != 0
+        if ctrl && key == Dil.Key_C {
+            if control.selectionFirst > 0 {
+                Clipboard.setText(control.selectedText())
+            }
+            return true
+        }
+        if ctrl && key == Dil.Key_A {
+            control.dil_select(1, false)
+            control.dil_select(n, true)
+            return true
+        }
+        if key == Dil.Key_Escape {
+            if control.dil_ranged && control.dil_anchor != control.selectedLine {
+                control.dil_anchor = control.selectedLine
+                return true
+            }
+            return false
+        }
+        if key == Dil.Key_Left || key == Dil.Key_Right {
+            let room = Math.max(0, across.contentWidth - across.width)
+            let by = control.charWidth * 4 * (key == Dil.Key_Left ? -1 : 1)
+            let x = Math.max(0, Math.min(room, across.contentX + by))
+            if x == across.contentX {
+                return false
+            }
+            across.contentX = x
+            return true
+        }
+        let page = Math.max(1, Math.floor(rows.height / lineHeight) - 1)
+        let from = control.selectedLine > 0 ? control.selectedLine
+                                            : Math.min(n, Math.floor(rows.contentY / lineHeight) + 1)
+        var to = -1
+        if key == Dil.Key_Up {
+            to = control.selectedLine > 0 ? from - 1 : from
+        } else if key == Dil.Key_Down {
+            to = control.selectedLine > 0 ? from + 1 : from
+        } else if key == Dil.Key_PageUp {
+            to = from - page
+        } else if key == Dil.Key_PageDown {
+            to = from + page
+        } else if key == Dil.Key_Home {
+            to = 1
+        } else if key == Dil.Key_End {
+            to = n
+        } else {
+            return false
+        }
+        to = Math.max(1, Math.min(n, to))
+        control.dil_select(to, shift)
+        control.dil_keepInView(to)
+        return true
+    }
+
+    // `text`, which starts at column `col` of its line, with each tab as the
+    // spaces to its next stop. A Text's own tab stops are a distance in dp
+    // from the Text's own left edge: neither the columns of this face nor,
+    // in a line cut into coloured pieces, the line's.
+    function dil_untab(text: string, col: int) -> string {
+        if !text.includes("\t") {
+            return text
+        }
+        let stop = Math.max(1, control.tabSize)
+        var out = ""
+        var at = col
+        var first = true
+        for part in text.split("\t") {
+            if !first {
+                let pad = stop - at % stop
+                out = out + " ".repeat(pad)
+                at = at + pad
+            }
+            first = false
+            out = out + part
+            at = at + part.length
+        }
+        return out
+    }
+
+    // A line cut into runs of one colour: the spans, and textColor between them.
+    function pieces(l: CodeLine) -> list<CodePiece> {
+        var out: list<CodePiece> = []
+        var at = 0
+        // The column the next piece starts at, tabs opened out.
+        var col = 0
+        // A span is held to the text and to what is left of it after the one
+        // before: spans that overlap or run past the end draw nothing twice.
+        for s in l.spans {
+            let from = Math.min(Math.max(s.start, at), l.text.length)
+            let end = Math.min(s.start + s.length, l.text.length)
+            if from > at {
+                let plain = control.dil_untab(l.text.slice(at, from), col)
+                col = col + plain.length
+                out.append(CodePiece { text: plain, color: textColor })
+            }
+            if end > from {
+                let dyed = control.dil_untab(l.text.slice(from, end), col)
+                col = col + dyed.length
+                out.append(CodePiece { text: dyed, color: s.color })
+                at = end
+            } else {
+                at = from
+            }
+        }
+        if at < l.text.length {
+            out.append(CodePiece { text: control.dil_untab(l.text.slice(at, l.text.length), col), color: textColor })
+        }
+        return out
+    }
+
+    FontMetrics { id: fm; font.family: control.fontFamily; font.pixelSize: control.fontSize }
+    TextMetrics { id: tm; text: "MMMMMMMMMM"; font.family: control.fontFamily; font.pixelSize: control.fontSize }
+
+    Rectangle { anchors.fill: parent; color: control.background }
+
+    // The gutter: numbers and markers, a view of its own that follows the
+    // text's scroll position, so it stays put when the text scrolls sideways.
+    Rectangle {
+        width: control.gutterWidth
+        height: control.height
+        color: control.gutterColor
+    }
+    ListView {
+        id: gutter
+        width: control.gutterWidth
+        height: control.height
+        clip: true
+        // Scrolled from over the numbers too (a wheel, a drag); the code
+        // follows, as the numbers follow the code.
+        boundsBehavior: Flickable.StopAtBounds
+        onContentYChanged: { if rows.contentY != gutter.contentY { rows.contentY = gutter.contentY } }
+        model: control.lines.length
+        delegate: Item {
+            property int line: index + 1
+            width: control.gutterWidth
+            height: control.lineHeight
+
+            Rectangle {
+                visible: control.markers.includes(line)
+                x: (control.markerWidth - width) / 2
+                anchors.verticalCenter: parent.verticalCenter
+                width: control.lineHeight * 0.55
+                height: width
+                radius: width / 2
+                color: control.hollowMarkers.includes(line) ? "transparent" : control.markerColor
+                border.width: 2
+                border.color: control.markerColor
+            }
+            Text {
+                visible: control.lineNumbers
+                x: control.markerWidth
+                width: control.numberWidth - 8
+                height: control.lineHeight
+                horizontalAlignment: Text.AlignRight
+                verticalAlignment: Text.AlignVCenter
+                text: "" + line
+                font.family: control.fontFamily
+                font.pixelSize: control.fontSize
+                color: line == control.currentLine ? control.arrowColor : control.gutterTextColor
+            }
+            Text {
+                visible: line == control.currentLine
+                x: control.gutterWidth - control.arrowWidth
+                width: control.arrowWidth
+                height: control.lineHeight
+                horizontalAlignment: Text.AlignHCenter
+                verticalAlignment: Text.AlignVCenter
+                text: "▶"
+                font.pixelSize: control.fontSize * 0.8
+                color: control.arrowColor
+            }
+            MouseArea {
+                anchors.fill: parent
+                onClicked: {
+                    control.forceActiveFocus()
+                    control.gutterClicked(line)
+                }
+            }
+        }
+    }
+
+    // The text: sideways in an outer Flickable, down in the ListView.
+    Flickable {
+        id: across
+        x: control.gutterWidth
+        width: control.width - control.gutterWidth
+        height: control.height
+        clip: true
+        contentWidth: control.rowWidth
+        contentHeight: height
+        flickableDirection: Flickable.HorizontalFlick
+        boundsBehavior: Flickable.StopAtBounds
+
+        ListView {
+            id: rows
+            width: control.rowWidth
+            height: across.height
+            model: control.lines
+            boundsBehavior: Flickable.StopAtBounds
+            cacheBuffer: 200
+            reuseItems: true
+            // On the view's right edge, not the list's: the list is as wide
+            // as the longest line, and its own edge is scrolled out of sight.
+            ScrollBar.vertical: ScrollBar {
+                parent: control
+                anchors.top: parent.top
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+            }
+            onContentYChanged: { if gutter.contentY != rows.contentY { gutter.contentY = rows.contentY } }
+            delegate: Item {
+                property int line: index + 1
+                width: control.rowWidth
+                height: control.lineHeight
+
+                readonly property bool picked: control.selectionFirst > 0 && line >= control.selectionFirst && line <= control.selectionLast
+                Rectangle {
+                    anchors.fill: parent
+                    visible: line == control.currentLine || picked
+                    color: line == control.currentLine ? control.currentColor : control.selectedColor
+                }
+                // The selected line while the view has the keyboard: a thin frame.
+                Rectangle {
+                    anchors.fill: parent
+                    visible: control.activeFocus && line == control.selectedLine
+                    color: "#00000000"
+                    border.width: 1
+                    border.color: control.arrowColor
+                }
+                // As wide as it draws, for rowWidth.
+                // (a charWidth settling after the row says so too: its first value is no change)
+                readonly property real drawn: pieceRow.width + control.charWidth * 2
+                onDrawnChanged: {
+                    if control.fontSize > 0 && pieceRow.width / control.fontSize > control.dil_widestEms {
+                        control.dil_widestEms = pieceRow.width / control.fontSize
+                    }
+                }
+                Row {
+                    id: pieceRow
+                    x: control.charWidth * 0.5
+                    height: parent.height
+                    Repeater {
+                        model: control.pieces(modelData)
+                        delegate: Text {
+                            height: control.lineHeight
+                            verticalAlignment: Text.AlignVCenter
+                            text: modelData.text
+                            color: modelData.color
+                            font.family: control.fontFamily
+                            font.pixelSize: control.fontSize
+                        }
+                    }
+                }
+                MouseArea {
+                    anchors.fill: parent
+                    onClicked: (mouse) => {
+                        control.forceActiveFocus()
+                        control.dil_select(line, (mouse.modifiers & Dil.ShiftModifier) != 0)
+                        control.lineClicked(line)
+                    }
+                    onDoubleClicked: control.lineDoubleClicked(line)
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,54 @@
+// ListView: isCurrentItem in a delegate, over a ListModel whose rows buttons append,
+// remove and move, with the current row and the position changed from outside.
+Screen : VerticalLayout {
+    id: root
+    property int taps: 0
+    property int pick: 2
+    spacing: 3
+
+    ListModel {
+        id: items
+        ListElement { name: "a" }
+        ListElement { name: "b" }
+        ListElement { name: "c" }
+        ListElement { name: "d" }
+        ListElement { name: "e" }
+        ListElement { name: "f" }
+    }
+
+    Text {
+        text: "append {items.count}"
+        onClicked: {
+            root.taps += 1
+            items.append({ name: "n{root.taps}" })
+        }
+    }
+    Text { text: "remove"; onClicked: { items.remove(1) } }
+    Text { text: "move"; onClicked: { items.move(0, 3, 1) } }
+    Text {
+        text: "next {list.currentIndex}"
+        onClicked: { list.incrementCurrentIndex() }
+    }
+    Text {
+        text: "pick {root.pick}"
+        onClicked: { list.currentIndex = root.pick }
+    }
+    Text { text: "end"; onClicked: { list.positionViewAtEnd() } }
+
+    ListView {
+        id: list
+        height: 110
+        for it in items {
+            Rectangle {
+                width: 150
+                height: 24
+                color: ListView.isCurrentItem ? "#30d0a0" : "#404050"
+                onClicked: { root.pick += 1 }
+                Text {
+                    text: ListView.isCurrentItem ? "> {it.name}" : "{it.name}"
+                    color: "#f0f0f0"
+                }
+            }
+        }
+    }
+}

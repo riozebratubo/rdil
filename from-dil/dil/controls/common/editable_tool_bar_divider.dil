@@ -1,0 +1,21 @@
+// EditableToolBarDivider -- where the default bar of an EditableToolBar has a
+// divider. Written among the bar's children, it is never shown itself: it
+// puts a "div" in the bar's default order (EditableToolBar.defaultOrder), and
+// the bar draws its own divider wherever the order, the user's or the
+// default, has one.
+//
+//     EditableToolBar {
+//         ToolButton { EditableToolBar.key: "back"; text: "Back" }
+//         EditableToolBarDivider {}
+//         ToolButton { EditableToolBar.key: "copy"; text: "Copy" }
+//     }
+
+native {
+#include "dil/runtime/dil_toolbar.h"
+}
+
+EditableToolBarDivider : Item {
+    EditableToolBar.dil_role: 6
+    width: 0
+    height: 0
+}

@@ -1,0 +1,12 @@
+// aim: create() of no view at the top of the component
+Screen : VerticalLayout {
+    id: root
+    property list<string> words: ["a", "b"]
+    DelegateModel {
+        id: dm
+        model: root.words
+        delegate: Text { text: modelData; implicitWidth: 60; implicitHeight: 18 }
+    }
+    TableView { height: 50; model: dm }
+    Text { text: "make"; onClicked: { let item = dm.items.create(1) } }
+}

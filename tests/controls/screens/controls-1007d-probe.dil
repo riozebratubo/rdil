@@ -1,0 +1,56 @@
+// Controls review PASS 9 (2026-10-07): geometry -- widths, paddings, where
+// the label lands. Each check states the expected behaviour; the dtest asserts it,
+// so a failure is a finding, not a regression.
+//
+//   bn   a Button narrower than its label: the elided label is drawn inside
+//        the padding (expected: the content item spans leftPadding..width-rightPadding,
+//        never left of the button).
+//   bw   a Button wider than its label: the label sits in the middle.
+//   tba  a TabButton outside a bar keeps its label's width, frame after frame
+//        (its text cap reads its own width, which must not feed back and shrink it).
+//   cbw  a CheckBox given extra width keeps its label at the leading edge,
+//        beside the indicator -- not centred in the leftover room.
+//   sww  a Switch given extra width, the same.
+
+ControlsProbe1007d : Item {
+    id: root
+
+    Button { id: bn; x: 10; y: 10; width: 140; text: "A very long caption indeed" }
+    readonly property real bnLeftPad: bn.leftPadding
+    readonly property real bnRightPad: bn.rightPadding
+
+    Button { id: bw; x: 10; y: 90; width: 300; text: "Save" }
+
+    TabButton { id: tba; x: 10; y: 170; height: 48; text: "A long standalone tab label" }
+    readonly property real tbaW: tba.width
+
+    CheckBox { id: cbw; x: 10; y: 240; width: 300; text: "Wrap long lines" }
+    readonly property real cbwLeftPad: cbw.leftPadding
+    readonly property real cbwInd: cbw.indicator.width
+    readonly property real cbwGap: cbw.spacing
+
+    Switch { id: sww; x: 10; y: 310; width: 300; text: "Mobile data" }
+    readonly property real swwLeftPad: sww.leftPadding
+    readonly property real swwInd: sww.indicator.width
+    readonly property real swwGap: sww.spacing
+
+    // ---- painted: the ripple against a rounded corner, a thick border ------
+    //
+    //   rip   a press beside a Button's rounded corner: the ripple stays
+    //         inside the silhouette (it used to show as a square block
+    //         over the curve).
+    //   bord  a 6 dp Rectangle border lies entirely inside the frame, as
+    //         it draws it (it used to reach 2.5 px outside).
+
+    Button { id: rip; x: 10; y: 500; width: 90; text: "Go" }
+    readonly property real ripRadius: rip.cornerRadius
+
+    Rectangle {
+        id: bord
+        x: 300; y: 500
+        width: 40; height: 40
+        color: "#00000000"
+        border.width: 6
+        border.color: "#FF0000FF"    // opaque red (DIL hex is RRGGBBAA)
+    }
+}

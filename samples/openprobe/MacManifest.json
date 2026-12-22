@@ -1,0 +1,24 @@
+{
+  "name": "OpenProbe",
+  "id": "org.dil.openprobe",
+  "bundle_id": "org.dil.openprobe",
+  "description": "OpenProbe",
+  "category": "public.app-category.utilities",
+  "copyright": "© OpenProbe",
+  "min_size": [
+    320,
+    400
+  ],
+  "default_size": [
+    640,
+    400
+  ],
+  "file_associations": [
+    {
+      "extension": ".dilnote",
+      "name": "DIL note",
+      "mime": "application/x-dilnote",
+      "role": "Viewer"
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+// quotes.req -- the one request Habits makes: a quote to start the day with.
+//
+// dilc compiles this into a class, and checks the screen's `Request { request:
+// "quote" }` against it: a misspelled field is a build error.
+
+Quote {
+    id: quote
+
+    url     "https://dummyjson.com/quotes/random"
+    header  string "Accept": "application/json"
+    timeout connect 10000 read 15000
+    retry   1
+
+    // {"id": 12, "quote": "...", "author": "..."}: the two members the screen
+    // shows, into a struct dilc writes. A missing member is "" rather than a
+    // failure, so a changed answer degrades instead of breaking.
+    result json object {
+        type "QuoteOfTheDay"
+        member string "quote": ""
+        member string "author": ""
+    }
+}

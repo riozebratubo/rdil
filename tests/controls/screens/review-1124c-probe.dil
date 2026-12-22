@@ -1,0 +1,64 @@
+// Controls review 2026-11-24c (pass 41, tests/regress/controls-1124c/findings.md):
+// driven by review_1124c_probe_dtest.cpp.
+// - A StackView pushing, or popping back to, a page written before the one on
+//   top slides it in over that one (it was drawn under it, then cut in).
+// - A wrapping Tumbler spun three rows still draws the row it leaves as it
+//   glides (rows faded by their index vanished on the first frame).
+// - A finger press is not hover: `hovered` stays false through it.
+// - A Popup fades in and out over Theme.popupEnterDuration/ExitDuration.
+// - A small rounded Rectangle draws the same wherever its sub-pixel place is.
+
+Review1124c : Item {
+    id: root
+    width: 600
+    height: 400
+
+    property int cmd: 0
+    onCmdChanged: { root.run(root.cmd) }
+    function run(n: int) {
+        if n == 1 { stack.push(pgC) }
+        if n == 2 { stack.push(pgB) }
+        if n == 3 { stack.pop() }
+        if n == 4 { tu.currentIndex = 3 }
+        if n == 5 { pop.open() }
+        if n == 6 { pop.close() }
+    }
+
+    readonly property bool btHovered: bt.hovered
+    readonly property bool btPressed: bt.pressed
+    readonly property bool popOpened: pop.opened
+    readonly property real enterMs: Theme.popupEnterDuration
+    readonly property real exitMs: Theme.popupExitDuration
+
+    Rectangle { anchors.fill: parent; color: Theme.window }
+
+    StackView {
+        id: stack
+        x: 10; y: 10; width: 200; height: 100
+        initialItem: pgA
+        // Written a, b, c: b is written before c, which it is pushed over.
+        Item { id: pgA; Rectangle { anchors.fill: parent; color: "#ff0000" } }
+        Item { id: pgB; Rectangle { anchors.fill: parent; color: "#00ff00" } }
+        Item { id: pgC; Rectangle { anchors.fill: parent; color: "#0000ff" } }
+    }
+
+    Tumbler {
+        id: tu
+        x: 250; y: 10
+        height: 150
+        model: ["Aa", "Bb", "Cc", "Dd", "Ee", "Ff", "Gg"]
+    }
+
+    Button { id: bt; x: 10; y: 200; text: "Press" }
+
+    Popup {
+        id: pop
+        x: 350; y: 200; width: 200; height: 120
+        color: "#ff00ff"
+        Label { text: "popup" }
+    }
+
+    // The same small rounded box at two sub-pixel places (read at 125%).
+    Rectangle { id: boxA; x: 10;   y: 300.0; width: 18; height: 18; radius: 2; border.width: 2; border.color: "#000000"; color: "transparent" }
+    Rectangle { id: boxB; x: 50.2; y: 300.4; width: 18; height: 18; radius: 2; border.width: 2; border.color: "#000000"; color: "transparent" }
+}

@@ -1,0 +1,49 @@
+// native1.dil with its bodies in C++: dilc's side of the screen parity check (gen.py).
+// Keep the two files alike but for the bodies.
+native {
+static int twice(int v) { return v * 2; }
+}
+
+Screen : VerticalLayout {
+    id: root
+    property string title: "hello"
+    property int taps: 0
+    property int heard: 0
+    callback poked(int)
+    callback told(string word, int k)
+    onTold: (word, k) => native {
+        self.set_title(std::string(self.title()) + " " + p_word + " " + std::to_string(p_k));
+    }
+
+    onPoked: (n) => { root.heard += n }
+
+    function titleLength() -> int reads(title) native {
+        return (int)self.title().size();
+    }
+
+    function pure(n: int) -> int reads() native {
+        return twice(n);
+    }
+
+    function poke(amount: int) native {
+        self.set_taps(self.taps() + amount);
+        self.emit_poked(self.taps());
+        band.radius = 4.0f * c.scale;
+    }
+
+    Rectangle {
+        id: band
+        width: 80
+        height: pure(10)
+        color: "#223344"
+        onClicked: { poke(1); told("t", root.taps) }
+    }
+
+    Text {
+        text: "{titleLength()} {pure(3)} {root.taps} {root.heard}"
+        onClicked: native {
+            self.set_taps(0);
+            self.set_title(std::string(self.title()) + "!");
+        }
+    }
+}

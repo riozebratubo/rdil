@@ -1,0 +1,22 @@
+// A screen that sends a declared request as it starts: what the preview's requests panel
+// and its log show (tools/net/preview-probe/probe.req).
+
+Probe : Rectangle {
+    id: root
+    width: 360
+    height: 640
+    color: "#FFFFFFFF"
+
+    property string answer: "asking..."
+
+    Request {
+        id: hello
+        request: "hello"
+        onFinished: { root.answer = "{status}: {result.text}" }
+        onFailed: { root.answer = "failed: {failure}" }
+    }
+
+    Text { x: 16; y: 16; width: 328; text: root.answer; wrapMode: Text.Wrap }
+
+    Component.onCompleted: { hello.send() }
+}

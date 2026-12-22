@@ -1,0 +1,416 @@
+// MenuItem: one line of a Menu.
+//
+//     Menu { MenuItem { text: "Copy"; onTriggered: { copy() } } }
+//
+// A row that is as wide as the menu, with the delegate's own background under
+// it. `checkable` puts a check box at its right-hand end, and a
+// checked one keeps it after the menu closes.
+//
+// Picking one closes the menu it is in,  -- the popup the row is
+// drawn in, whatever that menu's closePolicy -- so a MenuItem belongs in a
+// Menu: a row of a plain list is an ItemDelegate.
+//
+// Where the check goes is the style's: at the row's right-hand end, or (
+// Material) at its start, in front of the text, where `indicator:` -- a slot
+// as a property -- replaces the box the style draws. It is placed at the
+// row's start, centred on its height, and `indicatorWidth` / `indicatorHeight`
+// are the room it is given.
+
+import "item_delegate.dil"
+import "button_group.dil"
+
+native {
+#include "dil/runtime/dil_menubar.h"
+#include "dil/runtime/dil_popup.h"
+#include "dil/runtime/dil_nav.h"
+#include "dil/runtime/dil_i18n.h"
+#include "dil/runtime/dil_checkgroup.h"
+}
+
+MenuItem : Item {
+    id: control
+
+    property string text: ""
+    property string icon.source: ""
+    // DIL's: a glyph of an icon font in the picture's place (ButtonBase).
+    property string icon.glyph: ""
+    property string icon.family: ""
+    // The rest of icon group and `display`, as every control with a
+    // label has them (they were the row's defaults, out of a screen's reach).
+    property color  icon.color: control.textColor
+    property real   icon.width: Theme.iconSize
+    property real   icon.height: control.icon_width
+    property Display display: Display.TextBesideIcon
+    property bool   checkable: false
+    property bool   checked: false
+    property bool   highlighted: false
+    // AbstractButton's: a checkable item in a ButtonGroup
+    // (`ButtonGroup.group: sort`), or autoExclusive among the checkable items
+    // of its menu, is one of a set that keeps one checked -- radio-style
+    // menu choices.
+    property bool   autoExclusive: false
+    property ButtonGroup group
+
+    readonly property bool pressed: row.pressed
+    // `down`: drawn pressed; follows `pressed` unless given a value.
+    property bool          down: control.pressed
+    readonly property bool hovered: row.hovered
+    readonly property bool visualFocus: row.visualFocus
+    // Control.hoverEnabled: whether a mouse pointer over it shows.
+    property bool hoverEnabled: true
+
+    callback triggered()
+    // AbstractButton::clicked, which a MenuItem says before triggered.
+    // Without it `MenuItem { onClicked: ... }` -- what a screen brought over
+    // often writes -- was every element's plain tap handler, which
+    // the row's own press kept from ever hearing anything.
+    callback clicked()
+    callback toggled()
+    // The rest of AbstractButton, which a MenuItem is: the press let go
+    // or taken away, a double click, and pressAndHold -- which, heard, makes
+    // the release no pick (it was held).
+    callback released()
+    callback canceled()
+    callback doubleClicked()
+    callback pressAndHold()
+    // pressed(), as a press lands (the row's own, Button's rules).
+    callback pressed()
+
+    // The row a submenu opens from (dilc writes it for a `Menu { title }`
+    // inside a Menu): an arrow at its end, and picking it leaves the closing
+    // to the submenu it opens.
+    property bool dil_submenu: false
+
+    // A highlighted row's ink is the highlight's (Theme.delegateHighlightText),
+    // as a highlighted ItemDelegate's is: the two kinds of row read as one.
+    property color textColor: !control.enabled ? Theme.disabledText
+                            : control.dil_lit ? Theme.delegateHighlightText
+                                                  : Theme.onSurface
+    property real  fontSize: Theme.menuFontSize
+    // font group, as a child reads it (`font.pointSize: parent.font.pointSize`).
+    property real   font.pixelSize: control.fontSize
+    property string font.family: ""
+    property int    font.weight: 0
+    property bool   font.bold: control.font_weight > 500
+    property bool   font.italic: false
+    property bool   font.underline: false
+    property bool   font.strikeout: false
+    property string font.capitalization: "MixedCase"
+    property real   font.letterSpacing: 0
+    // Spacing: between the icon and the label.
+    property real   spacing: Theme.delegateSpacing
+
+    // What is written inside a MenuItem -- a Switch, say -- sits over the row
+    // from its top left corner, as it does in a control.
+    default property alias data: dilExtras.children
+
+    property real indicatorWidth:  Theme.indicatorSize
+    property real indicatorHeight: Theme.indicatorSize
+    readonly property bool leading: control.checkable && Theme.menuCheckLeading
+
+    // `mirrored`: laid out right to left, as a right-to-left language
+    // lays every screen out. The row's own layouts mirror by themselves; the
+    // raw x arithmetic here -- the check at the row's start, the submenu
+    // arrow at its end -- has to follow them.
+    readonly property bool mirrored: control.LayoutMirroring.enabled
+
+    // The leading check's room at the row's start, and the end's ordinary
+    // padding: which side is which turns over with the language.
+    readonly property real dil_leadPad: control.leading
+                                      ? control.horizontalPadding * 2 + control.indicatorWidth
+                                      : control.horizontalPadding
+
+    // A submenu row's trailing side keeps the arrow's room besides: the 5 dp
+    // arrow where it is drawn (Theme.menuItemPadding in from the edge) and a
+    // gap, as MenuItem pads its content by arrow.width + spacing (its
+    // Material spacing is the delegates' 16: Theme.delegateSpacing). A check
+    // at the row's end (checkable, the style's check not leading) keeps the
+    // box's room the same way the leading side does.
+    readonly property real dil_trailPad: control.dil_submenu
+                                       ? control.horizontalPadding + 5 + Theme.delegateSpacing
+                                       : control.checkable && !control.leading
+                                       ? control.horizontalPadding * 2 + control.indicatorWidth
+                                       : control.horizontalPadding
+
+    // Paddings, as a Control has them: the room between the row's edges
+    // and its text, the leading side taking the check's room as well when
+    // the check leads. Read by what is written inside (`implicitWidth:
+    // label.implicitWidth + leftPadding + rightPadding`) and given to the row.
+    property real padding: Theme.menuItemPadding
+    property real horizontalPadding: control.padding
+    // MenuItem pads its label above and below by menuItemVerticalPadding
+    // (Material: 12), not a list row's 8.
+    property real verticalPadding: Theme.menuItemVerticalPadding
+    property real leftPadding: control.mirrored ? control.dil_trailPad : control.dil_leadPad
+    property real rightPadding: control.mirrored ? control.dil_leadPad : control.dil_trailPad
+    property real topPadding: control.verticalPadding
+    property real bottomPadding: control.verticalPadding
+
+    width: fill
+    // max(background, content + paddings, indicator + paddings): a
+    // menuItemHeight row at least, and taller with its face, its icon or its
+    // check. The rows fill this box, so their own sizes never reach it (see
+    // DelayButton); the face is measured here, on a Text that is never shown.
+    implicitHeight: Math.max(Theme.menuItemHeight,
+                             Math.max(lineMeasure.implicitHeight,
+                                      Math.max((control.icon_source != "" || control.icon_glyph != "") && control.display != Display.TextOnly
+                                               ? control.icon_height : 0,
+                                               control.checkable ? control.indicatorHeight : 0))
+                             + control.topPadding + control.bottomPadding)
+    Text {
+        id: lineMeasure
+        visible: false
+        text: "Ag"
+        font.pixelSize: control.font_pixelSize
+        font.family: control.font_family
+    }
+    // content + paddings, what a Menu that grows to its items reads (the
+    // Menu's implicitWidth is its widest row's). Measured on a Text of its
+    // own: the row's label elides at the row's width, so its size never says
+    // more than the menu already gives it (review 2026-11-23f).
+    implicitWidth: control.leftPadding + control.rightPadding + textMeasure.implicitWidth
+                   + ((control.icon_source != "" || control.icon_glyph != "") && control.display != Display.TextOnly
+                      ? control.icon_width + control.spacing : 0)
+    Text {
+        id: textMeasure
+        visible: false
+        text: control.text
+        font.pixelSize: control.font_pixelSize
+        font.family: control.font_family
+        font.weight: control.font_weight
+        font.bold: control.font_bold
+        font.italic: control.font_italic
+        font.letterSpacing: control.font_letterSpacing
+        font.capitalization: control.font_capitalization
+    }
+
+    // The one row every kind of item is: a checkable one only adds the check
+    // box the indicator holder below draws beside it, rather than a whole
+    // second delegate built and hidden (controls audit 2026-10-18: the unused
+    // row was half a Menu's items and bytes).
+    ItemDelegate {
+        id: row
+        anchors.fill: parent
+        enabled: control.enabled
+        hoverEnabled: control.hoverEnabled
+        // A checkable item reads to a screen reader as its box would. The
+        // roles are written as text: the Accessible.* enum names only exist
+        // in an ACCESSIBILITY build, a string role works in both.
+        Accessible.role: control.checkable ? "CheckBox" : "Button"
+        Accessible.checkable: control.checkable
+        Accessible.checked: control.checked
+        text: control.text
+        icon.source: control.icon_source
+        icon.glyph: control.icon_glyph
+        icon.family: control.icon_family
+        icon.color: control.icon_color
+        icon.width: control.icon_width
+        icon.height: control.icon_height
+        display: control.display
+        highlighted: control.dil_lit
+        down: control.down
+        textColor: control.textColor
+        fontSize: control.font_pixelSize
+        font.family: control.font_family
+        font.weight: control.font_weight
+        font.bold: control.font_bold
+        font.italic: control.font_italic
+        font.underline: control.font_underline
+        font.strikeout: control.font_strikeout
+        font.capitalization: control.font_capitalization
+        font.letterSpacing: control.font_letterSpacing
+        spacing: control.spacing
+        cornerRadius: Theme.menuItemRadius
+        leftPadding: control.leftPadding
+        rightPadding: control.rightPadding
+        topPadding: control.topPadding
+        bottomPadding: control.bottomPadding
+        // A hold that was said is no pick (it was held).
+        dil_noClick: control.dil_holdSaid
+        onClicked:  { if !control.dil_holdSaid { control.dil_pick() } }
+        onPressed:  { control.pressed() }
+        onReleased: { control.released() }
+        onCanceled: { control.canceled() }
+        // The row sees this handler and holds its own click back on the
+        // second tap of a double; with nobody listening to the MenuItem's own
+        // doubleClicked that tap is an ordinary second pick (as
+        // trigger(touchDoubleClick)).
+        onDoubleClicked: {
+            if !control.dil_holdSaid && !control.dil_doubleWanted() { control.dil_pick() }
+            control.doubleClicked()
+        }
+    }
+
+    // What a pick does: the check turned over, the menu closed first -- so
+    // what the handler opens (a dialog) is not the popup on top that closing
+    // the menu would take down -- then triggered.
+    function dil_pick() {
+        control.dil_flip()
+        if !control.dil_submenu {
+            control.dil_dismiss()
+        }
+        control.clicked()
+        control.triggered()
+    }
+
+    // pressAndHold, said only when a screen listens for it, and then
+    // the press is not also a pick -- the rows are not given a handler for
+    // it, which would make them think someone always listens (see
+    // RoundButton). A press that wandered past the drag threshold is no hold.
+    property bool dil_holdSaid: false
+    readonly property bool dil_down: control.pressed
+    onDil_downChanged: { if control.dil_down { control.dil_holdSaid = false } }
+    Timer {
+        interval: row.dil_holdMs
+        running: control.pressed && !control.dil_holdSaid && !row.dil_holdDead
+        onTriggered: {
+            if control.hovered && control.dil_holdWanted() {
+                control.dil_holdSaid = true
+                control.pressAndHold()
+            }
+        }
+    }
+    function dil_holdWanted() -> bool native { return self.on_pressAndHold_ != nullptr || self.pressAndHold_signal().connected(); }
+    // Whether anyone hears doubleClicked, as asked.
+    function dil_doubleWanted() -> bool native { return self.on_doubleClicked_ != nullptr || self.doubleClicked_signal().connected(); }
+
+    // A submenu's arrow: material2's arrow indicator, a 5 by 10 triangle
+    // pointing on, at the row's end, in the text's colour. Mirrored it sits
+    // at the left and points left -- the half turn is the horizontal flip,
+    // since the triangle is its own mirror top to bottom.
+    Shape {
+        visible: control.dil_submenu
+        width: 5
+        height: 10
+        x: control.mirrored ? control.horizontalPadding : control.width - 5 - control.horizontalPadding
+        y: (control.height - 10) * 0.5
+        rotation: control.mirrored ? 180 : 0
+        ShapePath {
+            strokeColor: "#00000000"
+            fillColor: control.textColor
+            startX: 0; startY: 10
+            PathLine { x: 5; y: 5 }
+            PathLine { x: 0; y: 0 }
+        }
+    }
+
+    // The check beside the row -- at its start when the style's check leads,
+    // at its end otherwise -- the style's box, or the app's `indicator:`.
+    slot indicator: indicatorHolder
+
+    StackLayout {
+        id: indicatorHolder
+        // At the left edge when the check's side (leading, or the trailing
+        // side of a mirrored row) is the left one.
+        x: (control.leading != control.mirrored)
+         ? control.horizontalPadding
+         : control.width - control.indicatorWidth - control.horizontalPadding
+        y: (control.height - control.indicatorHeight) * 0.5
+        width: control.indicatorWidth
+        height: control.indicatorHeight
+        visible: control.checkable
+        clip: false
+        CheckIndicator {
+            checked: control.checked
+            active: control.enabled
+        }
+    }
+
+    // click(): as though the row were tapped -- the check toggled when
+    // it is checkable, the menu closed, then triggered. A disabled item's
+    // click() does nothing.
+    function click() {
+        if !control.enabled { return }
+        control.dil_pick()
+    }
+    // toggle(): the check turned over and nothing said.
+    function toggle() { control.checked = !control.checked }
+
+    // The check turned over by a pick -- unless it is the checked one of an
+    // exclusive set, which stays on (nextCheckState) -- and the group
+    // told it was clicked.
+    function dil_flip() {
+        if control.checkable && !control.dil_locked() {
+            control.checked = !control.checked
+            control.toggled()
+        }
+        if control.checkable { control.dil_clicked() }
+    }
+    function dil_locked() -> bool native { return dil::check_locked(&self); }
+    function dil_clicked() native { dil::check_clicked(&self); }
+    function dil_joinGroup() native {
+        dil::check_sync(&self, &self, &self.root(),
+                        +[](void* p_, bool v_) { static_cast<decltype(&self)>(p_)->set_checked(v_); },
+                        self.checked(), self.autoExclusive(), self.group());
+    }
+    onCheckedChanged:       { control.dil_joinGroup() }
+    onGroupChanged:         { control.dil_joinGroup() }
+    onAutoExclusiveChanged: { control.dil_joinGroup() }
+
+    // Closes the menu this row is in -- that one, whatever its closePolicy:
+    // the top popup that closes on Escape could be a menu that does not, or
+    // the dialog under it. A cascading submenu's row closes the menus it
+    // cascades from too, as a desktop's pick does.
+    function dil_dismiss() native {
+        dil::popup_close_chain(&self.root());
+    }
+
+    // The menu's keyboard (dil/runtime/dil_nav.h): the row joins the menu it
+    // is written in -- its root is a child of the menu's column -- which
+    // writes `highlighted` as the arrows move and clicks the row on Return.
+    // The pointer resting on the row moves the highlight to it.
+    function dil_joinMenu() native {
+        dil::menu_item_join(&self, &self.root(),
+            +[](void* p_, bool v_) { static_cast<decltype(&self)>(p_)->set_highlighted(v_); },
+            +[](void* p_, const dil::Ctx& c_) { static_cast<decltype(&self)>(p_)->fn_click(c_); },
+            +[](void* p_) -> bool { return static_cast<decltype(&self)>(p_)->dil_submenu(); });
+    }
+    function dil_hover() -> bool native { return dil::menu_item_hovered(&self); }
+    // In a Menu the Menu moves the highlight here; a row in no Menu -- in a
+    // Popup, say -- lights itself under the pointer.
+    property bool dil_loneLit: false
+    onHoveredChanged: {
+        if control.hovered { control.dil_loneLit = !control.dil_hover() }
+        else { control.dil_loneLit = false }
+    }
+    readonly property bool dil_lit: control.highlighted || (control.dil_loneLit && control.enabled)
+
+    // A host with a menu bar of its own (the Mac, dil_menubar.h): the row is one of its items when it is in a
+    // MenuBar's menu, picked there as a click here would pick it.
+    function dil_joinBar() native {
+        dil::menubar::Hooks h_;
+        h_.text      = +[](void* p_) -> std::string { return static_cast<decltype(&self)>(p_)->text(); };
+        h_.checkable = +[](void* p_) -> bool { return static_cast<decltype(&self)>(p_)->checkable(); };
+        h_.checked   = +[](void* p_) -> bool { return static_cast<decltype(&self)>(p_)->checked(); };
+        h_.submenu   = +[](void* p_) -> bool { return static_cast<decltype(&self)>(p_)->dil_submenu(); };
+        h_.trigger   = +[](void* p_) {
+            auto* s_ = static_cast<decltype(&self)>(p_);
+            if (s_->checkable() && !dil::check_locked(s_))
+            {
+                s_->set_checked(!s_->checked());
+                s_->emit_toggled();
+            }
+            if (s_->checkable())
+                dil::check_clicked(s_);
+            s_->emit_clicked();
+            s_->emit_triggered();
+        };
+        dil::menubar::join(dil::menubar::Kind::Item, &self, &self.root(), h_);
+    }
+
+    Component.onCompleted:   { control.dil_joinMenu(); control.dil_joinBar(); control.dil_joinGroup(); control.dil_focusSetup() }
+    // Its focus is the row's inside it, as RoundButton's is its Button's:
+    // forceActiveFocus() and `focus: true` land there (Space then picks it),
+    // and `activeFocus` says so when Tab brought it.
+    function dil_focusSetup() native { self.root().set_focus_proxy(&self.n_row_.root()); }
+    Component.onDestruction: native {
+        dil::check_leave(&self);
+        dil::menu_item_leave(&self);
+        dil::menubar::leave(&self);
+    }
+
+    Item {
+        id: dilExtras
+        anchors.fill: parent
+    }
+}

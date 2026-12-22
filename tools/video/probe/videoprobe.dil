@@ -1,0 +1,8 @@
+// A video filling the window ($VIDEO_PROBE_FILE).
+VideoProbe : ApplicationWindow {
+    id: w
+    width: 480
+    height: 360
+    property string file bind "(crate::file())"
+    Video { anchors.fill: parent; source: w.file }
+}

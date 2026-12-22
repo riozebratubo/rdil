@@ -1,0 +1,35 @@
+// A list, and a string, read through a handle.
+Card : Rectangle {
+    property list<int> xs: [1]
+    property string label: "a"
+    width: 10 + xs.length * 8
+    height: 10
+    color: "#30d0a0"
+    function grow() {
+        xs.append(xs.length)
+        label = label + "b"
+    }
+}
+
+Screen : VerticalLayout {
+    id: root
+    property int k: 0
+    property string seen: ""
+    property Card last
+    spacing: 4
+
+    Rectangle {
+        width: 60
+        height: 20
+        color: "#7a5af0"
+        onClicked: {
+            if !last.valid { last = Card.create(board) }
+            last.grow()
+            let copy = last.xs
+            root.k = copy.length + last.xs.length
+            root.seen = last.label
+        }
+    }
+    Column { id: board }
+    Text { text: "{root.k} {root.seen}" }
+}

@@ -1,0 +1,5 @@
+// expect: no property 'focusable'
+// flags: --accessibility
+Probe : Item {
+    Rectangle { Accessible.focusable: true; Accessible.name: "x" }
+}

@@ -1,0 +1,452 @@
+// Drawer: a panel that slides in from an edge of the screen.
+//
+//     Drawer {
+//         id: menu
+//         edge: "left"
+//         ColumnLayout {
+//             anchors.fill: parent
+//             Label { text: "Inbox" }
+//             Label { text: "Sent" }
+//         }
+//     }
+//     ToolButton { text: "Menu"; onClicked: { menu.open() } }
+//
+// It is always there: a strip `dragMargin` wide takes a drag -- along the
+// screen's edge while it is shut, along the panel's inner edge once it is in
+// -- which the panel follows, and letting go finishes the way the finger was
+// going: past halfway, or fast enough, opens it, and anything less puts it
+// back. `position` runs from 0 (shut) to 1 (open) and is what everything here
+// is drawn from, so a screen can follow it too.
+//
+// `edge` is "left", "right", "top" or "bottom" -- Dil.LeftEdge and the rest;
+// the first two are `drawerWidth` wide and as tall as the screen, the others
+// `drawerHeight` tall and as wide as it. `interactive` turns the drag off,
+// leaving open() and close(). While it is open what is under it hears nothing,
+// and a press on the dimmed part, or the back key, closes it.
+
+native {
+#include "dil/runtime/dil_popup.h"
+#include "dil/runtime/dil_focus.h"
+}
+
+Drawer : ControlBase {
+    id: control
+    overlay: true
+
+    default property alias content: column.children
+
+    property string edge: "left"
+    property real   drawerWidth: Theme.drawerWidth
+    property real   drawerHeight: control.height * 0.5
+    property bool   interactive: true
+    // The strip along the edge that takes a drag (by default its
+    // startDragDistance; a finger wants more).
+    property real   dragMargin: Theme.drawerDragMargin
+    property bool   modal: true
+    property bool   dim: control.modal
+    property real   scrimOpacity: Theme.scrimOpacity
+
+    // The padding family and `spacing` are ControlBase's.
+    padding: Theme.drawerPadding
+    spacing: Theme.drawerSpacing
+    property color color: Theme.drawerColor
+
+    // 0 shut, 1 open. Everything here is drawn from it. While a finger has it
+    // the panel follows a pixel for a pixel -- dragBy() writes it straight --
+    // and open(), close() and the settle after a drag slide it with slideTo()
+    // below, driven by hand rather than by a Behavior: a Behavior gated on
+    // `!dragger.active` read the gate a recompute late (the handler that
+    // settles runs inside the release, before any recompute), so the settle
+    // snapped and the first drag of a resting panel animated after the finger.
+    property real position: 0
+
+    // The slide. `dil_t` runs 0 to 1 and the position is put between where it
+    // set off and where it is going; 180 ms, as the Behavior was.
+    property real dil_from: 0
+    property real dil_to: 0
+    property real dil_t: 1
+
+    NumberAnimation {
+        id: settleAnim
+        target: control
+        property: "dil_t"
+        from: 0
+        to: 1
+        duration: 180
+        easing.type: Easing.OutCubic
+    }
+
+    onDil_tChanged: {
+        position = dil_from + (dil_to - dil_from) * dil_t
+    }
+
+    // Slides the panel to `to`, or leaves it be when it is already there.
+    function slideTo(to: real) {
+        if to > 0 {
+            dil_saidClosed = false
+            // Sent back in after it was told to go: the hide that was said
+            // is off, so the show is said again and `opened` once it is the
+            // whole way in (at once when it never left), as popups say
+            // them -- a screen that heard aboutToHide heard nothing more.
+            let again: bool = dil_saidHide
+            dil_saidHide = false
+            if !dil_saidShow || again {
+                dil_saidShow = true
+                aboutToShow()
+            }
+            if again {
+                dil_shown = false
+                if position >= 1 {
+                    dil_shown = true
+                    opened()
+                }
+            }
+        } else if position > 0 && !dil_saidHide {
+            dil_saidHide = true
+            aboutToHide()
+        } else if position == 0 && dil_saidShow {
+            // open() and close() in one handler: it never left the edge, so
+            // no change of `position` will say the rest. The show that was
+            // said is taken back in full (aboutToHide and closed);
+            // left latched, the next open() said no aboutToShow.
+            // (Or a drag took it to the edge and was let go in the same
+            // frame: the watcher below has not run yet, and is told that
+            // closed() was said.)
+            dil_saidShow = false
+            dil_saidClosed = true
+            aboutToHide()
+            closed()
+        }
+        settleAnim.stop()
+        dil_from = position
+        dil_to = to
+        if position == to { return }
+        dil_t = 0
+        settleAnim.restart()
+    }
+
+    // How it is raised off the screen, which is how big a shadow Material
+    // style gives it.
+    property real Material.elevation: Theme.drawerElevation
+
+    // Fully in. Popup: `opened` holds from the moment it has come the
+    // whole way in until it has gone the whole way out, and the signals mark
+    // those two moments -- nothing fires on the way, or for a drag that only
+    // wiggles an open drawer and lets it settle back.
+    readonly property bool opened: control.dil_shown
+    property bool dil_shown: false
+
+    // opened() and closed(): `onOpened` and `onClosed` on an instance.
+    // closed() is said whenever the panel has gone the whole way out, even
+    // from a drag that never got it the whole way in, as a drawer -- made
+    // visible by the drag -- says it.
+    callback opened()
+    callback closed()
+    // A Popup's aboutToShow and aboutToHide, as a Drawer says them: as it
+    // sets off in -- open() or a drag off the edge -- and as it sets off back
+    // out, by close(), Back, a press on the dimmed part or a drag let go.
+    callback aboutToShow()
+    callback aboutToHide()
+    property bool dil_saidShow: false
+    property bool dil_keysHeld: false
+    property bool dil_saidHide: false
+    property bool dil_saidClosed: false
+    readonly property bool fromRight: control.edge == "right"
+    readonly property bool horizontal: control.edge == "left" || control.edge == "right"
+    readonly property bool fromEnd: control.edge == "right" || control.edge == "bottom"
+
+    // The panel's size along the way it slides, and the screen's.
+    readonly property real extent: control.horizontal ? control.drawerWidth : control.drawerHeight
+    readonly property real span:   control.horizontal ? control.width : control.height
+
+    // Where the panel is along that way: off the screen at 0, against its edge at 1.
+    readonly property real panelPos: control.fromEnd
+                                   ? control.span - control.extent * control.position
+                                   : control.extent * (control.position - 1)
+
+    // It is the whole screen: the panel inside says where it sits.
+    width: fill
+    height: fill
+
+    slot contentItem: column
+    slot background: backgroundHolder
+
+    // What is under it, dimmed as it comes in. A modal drawer takes the press
+    // that closes it, so the screen underneath hears nothing; one that is not
+    // modal must not block what is under it (non-modal popups let input
+    // through), so the press is let go on to whatever it landed on and the
+    // drawer sets off shut on the press itself -- an area that did not take
+    // the press hears no click.
+    Rectangle {
+        anchors.fill: parent
+        color: Dil.alpha(Theme.scrim, control.dim ? control.scrimOpacity * control.position : 0)
+        visible: control.position > 0
+
+        MouseArea {
+            anchors.fill: parent
+            // Only an interactive drawer is shut by a press beside it, as
+            // The close policy asks `interactive`
+            // first): one that is not is the app's to open and close, and
+            // went shut under every tap on the screen behind it.
+            onPressed: {
+                if !control.modal {
+                    accepted = false
+                    if control.interactive { control.close() }
+                }
+            }
+            onClicked: { if control.interactive { control.close() } }
+        }
+    }
+
+    // The panel. The style's background reaches past the edge it comes from by
+    // its corner radius, so only the corners facing the screen are rounded.
+    Item {
+        id: panel
+        x: control.horizontal ? control.panelPos : 0
+        y: control.horizontal ? 0 : control.panelPos
+        width: control.horizontal ? control.drawerWidth : control.width
+        height: control.horizontal ? control.height : control.drawerHeight
+        clip: false
+
+        // The panel is solid to a press, as popups are: without this a
+        // tap on its padding, or anywhere no control of its own takes it, fell
+        // through to the scrim's MouseArea behind -- the whole screen -- and
+        // shut the drawer. First child, so everything in the panel is over it.
+        MouseArea {
+            anchors.fill: parent
+        }
+
+        StackLayout {
+            id: backgroundHolder
+            anchors.fill: parent
+            anchors.leftMargin:   control.edge == "left"   ? -Theme.drawerRadius : 0
+            anchors.rightMargin:  control.edge == "right"  ? -Theme.drawerRadius : 0
+            anchors.topMargin:    control.edge == "top"    ? -Theme.drawerRadius : 0
+            anchors.bottomMargin: control.edge == "bottom" ? -Theme.drawerRadius : 0
+            clip: false
+            PopupBackground {
+                fill: control.color
+                cornerRadius: Theme.drawerRadius
+                elevation: control.Material_elevation
+            }
+        }
+
+        VerticalLayout {
+            anchors.fill: parent
+            leftPadding: control.leftPadding
+            rightPadding: control.rightPadding
+            // A Drawer keeps its content a corner radius clear of the edges that
+            // are not the one it comes from.
+            topPadding: control.topPadding + (control.edge != "top" ? Theme.drawerRadius : 0)
+            bottomPadding: control.bottomPadding + (control.edge != "bottom" ? Theme.drawerRadius : 0)
+            clip: false
+            spacing: 0
+
+            // contentItem: a plain Item filling the padding. Its children
+            // say where they go -- x, y, anchors -- and one child alone sizes it.
+            Item {
+                id: column
+                width: fill
+                height: fill
+                Layout.fillHeight: true
+            }
+        }
+
+    }
+
+    // The strip that takes the drag: along the screen's edge while the drawer
+    // is shut, and along the panel's inner edge once it is in, so a drag
+    // either way is the same gesture and everything else in the panel is left
+    // to what is in it. A DragHandler, not a MouseArea: it watches the press
+    // passively and only takes the point once it has moved past the drag
+    // threshold along the way the panel slides, so a tap on the strip -- on
+    // app content along a shut drawer's edge, or on the panel's own inner
+    // 20 dp while it is out -- still lands where it was aimed, and a vertical
+    // drag still scrolls whatever list is under it.
+    Item {
+        id: edgeDrag
+        x: control.horizontal
+         ? (control.fromEnd ? Math.min(control.panelPos, control.width - control.dragMargin)
+                            : Math.max(control.panelPos + control.extent - control.dragMargin, 0))
+         : 0
+        y: control.horizontal
+         ? 0
+         : (control.fromEnd ? Math.min(control.panelPos, control.height - control.dragMargin)
+                            : Math.max(control.panelPos + control.extent - control.dragMargin, 0))
+        width: control.horizontal ? control.dragMargin : control.width
+        height: control.horizontal ? control.height : control.dragMargin
+
+        DragHandler {
+            id: dragger
+            target: null   // the drawer follows `position`, which onTranslationChanged works out
+            enabled: control.interactive
+            xAxis.enabled: control.horizontal
+            yAxis.enabled: !control.horizontal
+            onActiveChanged: {
+                if dragger.active {
+                    control.dil_stopSlide()
+                    control.grabPosition = control.position
+                    control.dil_hold()
+                } else {
+                    control.settle(control.horizontal ? centroid.velocity.x : centroid.velocity.y)
+                }
+            }
+            onTranslationChanged: {
+                control.dragBy(control.horizontal ? dragger.activeTranslation.x
+                                                  : dragger.activeTranslation.y)
+            }
+        }
+    }
+
+    // What the position was as the drag took the point; the translation counts
+    // from there, so the panel follows the finger a pixel for a pixel. A grab
+    // stops whatever slide was running (onActiveChanged above), so the panel
+    // is the finger's from the first move.
+    property real grabPosition: 0
+
+    function dil_stopSlide() {
+        settleAnim.stop()
+    }
+
+    function dragBy(d: real) {
+        let by: real = d / extent
+        let p: real = grabPosition + (fromEnd ? -by : by)
+        position = p < 0 ? 0 : p > 1 ? 1 : p
+    }
+
+    // Past halfway opens it, and so does letting go fast enough the way it was
+    // already going: 300 dp a second, which is a flick rather than a nudge.
+    function settle(velocity: real) {
+        let toward: real = fromEnd ? -velocity : velocity
+        if toward > 300 {
+            slideTo(1)
+        } else if toward < -300 {
+            slideTo(0)
+        } else {
+            slideTo(position > 0.5 ? 1 : 0)
+        }
+        dil_after()
+    }
+
+    function open() {
+        slideTo(1)
+        dil_hold()
+    }
+
+    function close() {
+        slideTo(0)
+        dil_after()
+    }
+
+    // The overlay layer is up whenever the drawer is: it is what draws the
+    // panel over the screen, and while it is open it takes every press.
+    function dil_hold() native {
+        dil::Popup& p_ = dil::popup_for(&self);
+        p_.content = &self.root();
+        p_.anchor  = nullptr;
+        p_.origin  = self.dil_overlay_parent_;
+        p_.place   = dil::Popup::Place::Fill;
+        p_.modal   = self.modal() && self.position() > 0.0;
+        p_.takes_keys = self.position() > 0.0;   // shut, the keys are the page's
+        p_.dismiss_on_press = false;   // the dimmed part takes that press itself
+        // Back closes a drawer that is out, by sliding it shut,
+        // and walks straight past one that is shut -- whose layer is only up
+        // so the strip along the edge can hear a drag. Before this, a shut
+        // drawer anywhere in the app ate one Back in every press it was asked.
+        // ...and only an interactive one, as a key press asks before it
+        // closes: one that is not is the app's to shut (its onBackPressed).
+        p_.close_on_escape = self.position() > 0.0 && self.interactive();
+        // Through a flag and its watcher rather than set_position(0): the
+        // slide is slideTo()'s, which a native callback cannot call itself.
+        p_.on_dismiss = +[](void* s_) { static_cast<decltype(&self)>(s_)->set_dil_dismissAsked(true); };
+        p_.ctx = &self;
+        p_.open();
+    }
+
+    // Back took the layer down (the popup closes itself before on_dismiss):
+    // the panel slides shut, and every step of the way holds the layer up
+    // again, so the slide is seen.
+    property bool dil_dismissAsked: false
+    onDil_dismissAskedChanged: {
+        if dil_dismissAsked {
+            dil_dismissAsked = false
+            close()
+        }
+    }
+
+    // Called once it has been told where to go: it stays up until it has
+    // slid out, which the next frame that sees position at 0 finishes.
+    function dil_after() native {
+        dil::popup_for(&self).open();
+    }
+
+    // While it is shut but able to be dragged, the layer stays up so the strip
+    // along the edge can hear a press; it is only let go when the drawer is
+    // shut and takes no drag. What is under it hears nothing only while it is
+    // actually in: a drawer that is shut is a strip along the edge and nothing
+    // else. The whole way in says opened(), the whole way out closed(), and
+    // nothing in between -- the watcher only runs on a change, so reaching 0
+    // means it was out, and dil_shown keeps a wiggle from saying opened() twice.
+    onPositionChanged: {
+        if position > 0 && !dil_saidShow {
+            dil_saidShow = true
+            aboutToShow()
+        }
+        if position == 0 {
+            dil_saidShow = false
+            dil_saidHide = false
+        }
+        // Its own flag: slideTo() says the show before the position moves.
+        if position > 0 && !dil_keysHeld { dil_keysHeld = true; dil_keys(true) }
+        if position == 0 && dil_keysHeld { dil_keysHeld = false; dil_keys(false) }
+        if position == 0 && !interactive { dil_drop() } else { dil_hold() }
+        if position >= 1 && !dil_shown {
+            dil_shown = true
+            opened()
+        } else {
+            if position == 0 {
+                dil_shown = false
+                if !dil_saidClosed { closed() }
+                dil_saidClosed = false
+            }
+        }
+    }
+    // Turned off while shut, the strip's layer goes too: it was only up for
+    // the drag (popup_any_open() would go on saying a popup is up).
+    onInteractiveChanged: {
+        if interactive { dil_hold() } else { if position == 0 { dil_drop() } else { dil_hold() } }
+    }
+
+    // The keyboard is the drawer's while it is out, as a Drawer's (focus:
+    // true) takes it -- Tab walked the page under an open drawer -- and the
+    // page's again once it is shut, when its layer may stay up for the strip
+    // along the edge. Not from something in it that asked for the focus.
+    function dil_keys(on: bool) native {
+        dil::Item& r_ = self.root();
+        if (on && !dil::focus::active(r_))
+            r_.force_active_focus();
+        else if (!on)
+        {
+            // Shut, nothing in it keeps focus: an editor inside that had it
+            // kept its caret and keyboard while the page's keys went on to
+            // what had focus before it opened (review 2026-11-21d #7). A
+            // closed Popup blurs its tree the same way; a Drawer is never
+            // closed as a Popup, only slid away.
+            dil::Item* a_ = dil::focus::active(r_);
+            if (a_ && a_ != &r_)
+            {
+                a_->set_focus(false);
+                a_->blur();
+            }
+            if (dil::focus::active(r_) == &r_)
+                r_.set_focus(false);
+        }
+    }
+
+    function dil_drop() native {
+        dil::popup_for(&self).close();
+    }
+
+    Component.onCompleted: { if interactive { dil_hold() } }
+    Component.onDestruction: native { dil::popup_drop(&self); }
+}

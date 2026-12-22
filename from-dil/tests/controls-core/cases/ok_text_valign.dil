@@ -1,0 +1,7 @@
+// expect: ok
+Screen : VerticalLayout {
+    id: root
+    Text { height: 60; text: "top" }
+    Text { height: 60; text: "middle"; verticalAlignment: "center" }
+    Text { height: 60; text: "bottom"; verticalAlignment: Dil.AlignBottom }
+}

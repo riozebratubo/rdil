@@ -1,0 +1,17 @@
+// Controls review 30 (2026-11-22) #1, driven by spinner_1122d_dtest.cpp under
+// -Style materialyou: the wavy BusySpinner's sweep eased per half, so it rests
+// at both ends instead of turning back at full speed.
+
+Spinner1122dProbe : Item {
+    id: root
+    width: 100
+    height: 100
+
+    BusySpinner {
+        id: sp
+        running: false
+        wavy: true
+    }
+    readonly property real sweep: sp.arcSweep
+    function setGrow(g: real) { sp.grow = g }
+}

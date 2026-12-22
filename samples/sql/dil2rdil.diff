@@ -1,0 +1,381 @@
+--- converted/app.rs
++++ hand/app.rs
+@@ -3,217 +3,162 @@
+ 
+ #![allow(dead_code, unused_imports, unused_parens, unused_assignments, non_snake_case, non_upper_case_globals, clippy::all)]
+ 
+-/// C++: `app::::default_dir` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
++// (finished by hand: the database is one thread-local the functions borrow whole, a
++// statement at a time; the C++'s `db()` opens it the first time it is asked)
++
++/// C++: `app::::default_dir`: the desktop's answer, for the preview; main.rs replaces it
++/// on the phone.
+ pub fn default_dir() -> String {
+-    // C++:     const char* t = getenv("TEMP");
+-    rdil::todo_cxx!("sql_app.cpp:24: a call to `getenv` (1 arguments)");
+-    // C++:     if (!t || !*t)
+-    // C++:         t = getenv("TMPDIR");
+-    rdil::todo_cxx!("sql_app.cpp:25: the variable `app::::default_dir::t`");
+-    // C++:     return t && *t ? t : ".";
+-    rdil::todo_cxx!("sql_app.cpp:27: the variable `app::::default_dir::t`");
++    let var = |n: &str| std::env::var(n).ok().filter(|v| !v.is_empty());
++    var("TEMP").or_else(|| var("TMPDIR")).unwrap_or_else(|| ".".to_string())
+ }
+ 
+-// C++: the global `app::dir` (dil2rdil). Borrowed for one expression at a time:
+-// `crate::app::DIR.with_borrow_mut(|dir| ..)`.
+ thread_local! {
+     pub static DIR: std::cell::RefCell<String> = std::cell::RefCell::new(crate::app::default_dir());
++    /// the one connection, opened the first time something needs it
++    pub static DB: std::cell::RefCell<rdil_sql::Database> = std::cell::RefCell::new(rdil_sql::Database::default());
++    static RUNS: std::cell::Cell<i64> = const { std::cell::Cell::new(-1) };
+ }
+ 
+-/// C++: `app::::now_ms` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn now_ms() -> f64 {
+-    // C++:     using clock = std::chrono::steady_clock;
+-    rdil::todo_cxx!("sql_app.cpp:38: a declaration that is not a variable");
+-    // C++:     return std::chrono::duration<double, std::milli>(clock::now().time_since_epoch()).count();
+-    rdil::todo_cxx!("sql_app.cpp:39: a cast to /* std::chrono::duration<double, std::ratio<1, 1000>> */ ()");
++fn now_ms() -> f64 {
++    thread_local! {
++        static T0: std::time::Instant = std::time::Instant::now();
++    }
++    T0.with(|t0| t0.elapsed().as_secs_f64() * 1000.0)
+ }
+ 
+-/// C++: `app::::format` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn format(mut fmt: &str, mut a: f64, mut b: f64) -> String {
+-    let mut buf: String = String::new();
+-    // C++:     snprintf(buf, sizeof buf, fmt, a, b);
+-    rdil::todo_cxx!("sql_app.cpp:45: snprintf with a format that is not a literal");
+-    return buf.clone();
++/// C++: `app::::db`: the connection, opened (and the schema made) the first time. It is
++/// used from the frame thread only, so it needs no lock; an app with a second thread opens
++/// a second connection for it, which is what WAL is for.
++fn with_db<R>(f: impl FnOnce(&mut rdil_sql::Database) -> R) -> R {
++    DB.with_borrow_mut(|database| {
++        if !database.is_open() {
++            let path = DIR.with_borrow(|dir| format!("{dir}/sql-sample.db"));
++            if database.open(&path, rdil_sql::Options::default()) {
++                database.exec("CREATE TABLE IF NOT EXISTS readings( id    INTEGER PRIMARY KEY, name  TEXT NOT NULL, value REAL NOT NULL, at    TEXT NOT NULL DEFAULT (datetime('now')))");
++                database.exec("CREATE INDEX IF NOT EXISTS readings_name ON readings(name)");
++                database.exec("CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY, v INTEGER NOT NULL)");
++            }
++        }
++        f(database)
++    })
+ }
+ 
+-/// C++: the start of `app::::db` (dil2rdil): run before each borrow of DB
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn db_init() {
+-    if crate::app::DB.with_borrow_mut(|db| !db.is_open()) {
+-        let mut path: String = crate::app::DIR.with_borrow_mut(|dir| format!("{}/sql-sample.db", dir.as_str()));
+-        // C++:         if (database.open(path.c_str()))
+-        // C++:         {
+-        // C++:             database.exec("CREATE TABLE IF NOT EXISTS readings("
+-        // C++:                           " id    INTEGER PRIMARY KEY,"
+-        // C++:                           " name  TEXT NOT NULL,"
+-        // C++:                           " value REAL NOT NULL,"
+-        // C++:                           " at    TEXT NOT NULL DEFAULT (datetime('now')))");
+-        // C++:             database.exec("CREATE INDEX IF NOT EXISTS readings_name ON readings(name)");
+-        // C++:             database.exec("CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY, v INTEGER NOT NULL)");
+-        // C++:         }
+-        rdil::todo_cxx!("sql_app.cpp:58: an expression libclang does not show");
+-    }
++/// The number a one-row, one-column query answers with.
++fn scalar(d: &mut rdil_sql::Database, sql: &str) -> i64 {
++    let mut st = d.prepare(sql);
++    if st.step() { st.int64(0) } else { 0 }
+ }
+ 
+-// C++: `app::::db`, which hands out a static of its own (dil2rdil): a thread-local, borrowed
+-// for one expression at a time: `crate::app::DB.with_borrow_mut(|db| ..)`.
+-thread_local! {
+-    pub static DB: std::cell::RefCell<rdil_sql::Database> = std::cell::RefCell::new(rdil_sql::Database::default());
++fn failure(d: &rdil_sql::Database) -> String {
++    format!("SQLite said: {}", d.error())
+ }
+ 
+-/// C++: `app::::scalar` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn scalar(d: &mut rdil_sql::Database, mut sql: &str) -> i64 {
+-    let mut st = d.prepare(sql);
+-    return if st.step() { st.int64(0) } else { 0 };
++pub fn info() -> String {
++    with_db(|d| {
++        if !d.is_open() {
++            return failure(d);
++        }
++        // An upsert with RETURNING: the count of starts is one statement.
++        if RUNS.with(std::cell::Cell::get) < 0 {
++            let mut st = d.prepare("INSERT INTO kv(k, v) VALUES('runs', 1) ON CONFLICT(k) DO UPDATE SET v = v + 1 RETURNING v");
++            RUNS.with(|r| r.set(if st.step() { st.int64(0) } else { 0 }));
++        }
++        let mut mode = String::new();
++        {
++            let mut st = d.prepare("PRAGMA journal_mode");
++            if st.step() {
++                mode = st.string(0);
++            }
++        }
++        let dir = DIR.with_borrow(|d| d.clone());
++        format!(
++            "SQLite {}, journal mode {mode}\n{dir}/sql-sample.db\nstarted {} time(s)\n{} rows",
++            rdil_sql::version(),
++            RUNS.with(std::cell::Cell::get),
++            scalar(d, "SELECT count(*) FROM readings")
++        )
++    })
+ }
+ 
+-/// C++: `app::::failure` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn failure(d: &rdil_sql::Database) -> String {
+-    return format!("SQLite said: {}", d.error());
++pub fn insert_rows(count: i32) -> String {
++    with_db(|d| {
++        if !d.is_open() {
++            return failure(d);
++        }
++        let started = now_ms();
++        {
++            let mut tx = rdil_sql::Transaction::new(d);
++            let mut st = tx.db().prepare("INSERT INTO readings(name, value) VALUES(?1, ?2)");
++            for i in 0..count {
++                st.bind_text(1, &format!("sensor-{:02}", i % 17));
++                st.bind_real(2, i as f64 * 0.37);
++                if !st.exec() {
++                    let e = st.error().to_string();
++                    drop(st);
++                    return format!("{}\n{e}", failure(tx.db()));
++                }
++                st.reset();
++            }
++            drop(st);
++            if !tx.commit() {
++                return failure(d);
++            }
++        }
++        let ms = now_ms() - started;
++        format!("inserted {count} rows in one transaction\n{:.1} ms, {:.0} rows a second", ms, if ms > 0.0 { count as f64 * 1000.0 / ms } else { 0.0 })
++    })
+ }
+ 
+-/// C++: `app::info` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn info() -> String {
+-    if { crate::app::db_init(); crate::app::DB.with_borrow_mut(|db| !db.is_open()) } {
+-        return { crate::app::db_init(); crate::app::DB.with_borrow_mut(|db| crate::app::failure(&*db)) };
+-    }
+-    thread_local! {
+-        static RUNS: std::cell::RefCell<i64> = std::cell::RefCell::new(-1);
+-    }
+-    if RUNS.with_borrow_mut(|runs| (*runs) < 0) {
+-        // C++:         dil::sql::Statement st = d.prepare("INSERT INTO kv(k, v) VALUES('runs', 1)"
+-        // C++:                                            " ON CONFLICT(k) DO UPDATE SET v = v + 1 RETURNING v");
+-        rdil::todo_cxx!("sql_app.cpp:96: a &str made");
+-        // C++:         runs = st.step() ? st.int64(0) : 0;
+-        rdil::todo_cxx!("sql_app.cpp:98: the variable `app::info::st`");
+-    }
+-    let mut mode: String = String::new();
+-    {
+-        // C++:         dil::sql::Statement st = d.prepare("PRAGMA journal_mode");
+-        rdil::todo_cxx!("sql_app.cpp:103: a &str made");
+-        // C++:         if (st.step())
+-        // C++:             mode = std::string(st.text(0));
+-        rdil::todo_cxx!("sql_app.cpp:104: the variable `app::info::st`");
+-    }
+-    let mut out: String = "SQLite ".to_string();
+-    out.push_str(rdil_sql::version().as_str());
+-    out.push_str(", journal mode ");
+-    out.push_str(&mode);
+-    crate::app::DIR.with_borrow_mut(|dir| out.push_str((format!("\n{}/sql-sample.db", dir.as_str())).as_str()));
+-    RUNS.with_borrow_mut(|runs| out.push_str((format!("\nstarted {} time(s)", ((*runs).to_string()).as_str())).as_str()));
+-    { crate::app::db_init(); crate::app::DB.with_borrow_mut(|db| out.push_str((format!("\n{} rows", ((crate::app::scalar(db, "SELECT count(*) FROM readings")).to_string()).as_str())).as_str())) };
+-    return out.clone();
++pub fn summarize() -> String {
++    with_db(|d| {
++        if !d.is_open() {
++            return failure(d);
++        }
++        let started = now_ms();
++        let mut out = String::new();
++        {
++            let mut st = d.prepare("SELECT name, count(*), round(avg(value), 2), max(value) FROM readings GROUP BY name ORDER BY name LIMIT 8");
++            if !st.ok() {
++                return st.error().to_string();
++            }
++            out.push_str("per sensor (first 8):\n");
++            while st.step() {
++                out.push_str(&format!("  {}  n={}  mean={:.2}  max={:.2}\n", st.string(0), st.int64(1), st.real(2), st.real(3)));
++            }
++        }
++        {
++            // A window function: a running sum over the last three readings.
++            let mut st = d.prepare("SELECT id, value, sum(value) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND CURRENT ROW) FROM readings ORDER BY id DESC LIMIT 3");
++            if !st.ok() {
++                return st.error().to_string();
++            }
++            out.push_str("newest three, with a running sum of three:\n");
++            while st.step() {
++                out.push_str(&format!("  #{}  {:.2}  sum {:.2}\n", st.int64(0), st.real(1), st.real(2)));
++            }
++        }
++        {
++            // A date function: SQLite works out the span of the rows' timestamps.
++            let mut st = d.prepare("SELECT min(at), max(at), round((julianday(max(at)) - julianday(min(at))) * 86400) FROM readings");
++            if st.ok() && st.step() && !st.is_null(0) {
++                out.push_str(&format!("from {} to {} UTC ({:.0} s)\n", st.string(0), st.string(1), st.real(2)));
++            }
++        }
++        out.push_str(&format!("queried in {:.1} ms", now_ms() - started));
++        out
++    })
+ }
+ 
+-/// C++: `app::insert_rows` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn insert_rows(mut count: i32) -> String {
+-    if { crate::app::db_init(); crate::app::DB.with_borrow_mut(|db| !db.is_open()) } {
+-        return { crate::app::db_init(); crate::app::DB.with_borrow_mut(|db| crate::app::failure(&*db)) };
+-    }
+-    let mut started: f64 = crate::app::now_ms();
+-    {
+-        // C++:         dil::sql::Transaction tx(d);
+-        rdil::todo_cxx!("sql_app.cpp:126: &mut rdil_sql::Database where &/* 'd mut Database */ () is wanted");
+-        // C++:         dil::sql::Statement   st = d.prepare("INSERT INTO readings(name, value) VALUES(?1, ?2)");
+-        rdil::todo_cxx!("sql_app.cpp:127: a &str made");
+-        {
+-            let mut i: i32 = 0;
+-            while i < count {
+-                let mut name: String = String::new();
+-                name = format!("sensor-{:02}", i % 17);
+-                // C++:             st.bind_text(1, name);
+-                rdil::todo_cxx!("sql_app.cpp:132: the variable `app::insert_rows::st`");
+-                // C++:             st.bind_real(2, i * 0.37);
+-                rdil::todo_cxx!("sql_app.cpp:133: the variable `app::insert_rows::st`");
+-                // C++:             if (!st.exec())
+-                // C++:                 return failure(d) + "\n" + std::string(st.error());
+-                rdil::todo_cxx!("sql_app.cpp:134: the variable `app::insert_rows::st`");
+-                // C++:             st.reset();
+-                rdil::todo_cxx!("sql_app.cpp:136: the variable `app::insert_rows::st`");
+-                i += 1;
+-            }
++pub fn clear_rows() -> String {
++    with_db(|d| {
++        if !d.is_open() {
++            return failure(d);
+         }
+-        // C++:         if (!tx.commit())
+-        // C++:             return failure(d);
+-        rdil::todo_cxx!("sql_app.cpp:138: the variable `app::insert_rows::tx`");
+-    }
+-    let mut ms: f64 = crate::app::now_ms() - started;
+-    return format!("inserted {} rows in one transaction\n{}", count.to_string().as_str(), (crate::app::format("%.1f ms, %.0f rows a second", ms, if ms > 0.0 { (((count) as f64) * 1000.0) / ms } else { 0.0 })).as_str());
++        let started = now_ms();
++        if !d.exec("DELETE FROM readings") || !d.exec("VACUUM") {
++            return failure(d);
++        }
++        format!("cleared in {:.1} ms", now_ms() - started)
++    })
+ }
+-
+-/// C++: `app::summarize` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn summarize() -> String {
+-    if { crate::app::db_init(); crate::app::DB.with_borrow_mut(|db| !db.is_open()) } {
+-        return { crate::app::db_init(); crate::app::DB.with_borrow_mut(|db| crate::app::failure(&*db)) };
+-    }
+-    let mut started: f64 = crate::app::now_ms();
+-    let mut out: String = String::new();
+-    {
+-        // C++:         dil::sql::Statement st = d.prepare("SELECT name, count(*), round(avg(value), 2), max(value)"
+-        // C++:                                            " FROM readings GROUP BY name ORDER BY name LIMIT 8");
+-        rdil::todo_cxx!("sql_app.cpp:157: a &str made");
+-        // C++:         if (!st.ok())
+-        // C++:             return st.error();
+-        rdil::todo_cxx!("sql_app.cpp:159: the variable `app::summarize::st`");
+-        out.push_str("per sensor (first 8):\n");
+-        // C++:         while (st.step())
+-        // C++:         {
+-        // C++:             out += "  " + std::string(st.text(0)) + "  n=" + std::to_string(st.int64(1)) +
+-        // C++:                    "  mean=" + format("%.2f", st.real(2)) + "  max=" + format("%.2f", st.real(3)) + "\n";
+-        // C++:         }
+-        rdil::todo_cxx!("sql_app.cpp:162: the variable `app::summarize::st`");
+-    }
+-    {
+-        // C++:         dil::sql::Statement st = d.prepare(
+-        // C++:             "SELECT id, value, sum(value) OVER (ORDER BY id ROWS BETWEEN 2 PRECEDING AND CURRENT ROW)"
+-        // C++:             " FROM readings ORDER BY id DESC LIMIT 3");
+-        rdil::todo_cxx!("sql_app.cpp:171: a &str made");
+-        // C++:         if (!st.ok())
+-        // C++:             return st.error();
+-        rdil::todo_cxx!("sql_app.cpp:174: the variable `app::summarize::st`");
+-        out.push_str("newest three, with a running sum of three:\n");
+-        // C++:         while (st.step())
+-        // C++:         {
+-        // C++:             out += "  #" + std::to_string(st.int64(0)) + "  " + format("%.2f", st.real(1)) + "  sum " +
+-        // C++:                    format("%.2f", st.real(2)) + "\n";
+-        // C++:         }
+-        rdil::todo_cxx!("sql_app.cpp:177: the variable `app::summarize::st`");
+-    }
+-    {
+-        // C++:         dil::sql::Statement st =
+-        // C++:             d.prepare("SELECT min(at), max(at), round((julianday(max(at)) - julianday(min(at))) * 86400)"
+-        // C++:                       " FROM readings");
+-        rdil::todo_cxx!("sql_app.cpp:186: a &str made");
+-        // C++:         if (st.ok() && st.step() && !st.is_null(0))
+-        // C++:         {
+-        // C++:             out += "from " + std::string(st.text(0)) + " to " + std::string(st.text(1)) + " UTC (" +
+-        // C++:                    format("%.0f", st.real(2)) + " s)\n";
+-        // C++:         }
+-        rdil::todo_cxx!("sql_app.cpp:189: the variable `app::summarize::st`");
+-    }
+-    // C++:     out += format("queried in %.1f ms", now_ms() - started);
+-    rdil::todo_cxx!("sql_app.cpp:196: an expression libclang does not show");
+-    return out.clone();
+-}
+-
+-/// C++: `app::clear_rows` (dil2rdil)
+-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+-pub fn clear_rows() -> String {
+-    if { crate::app::db_init(); crate::app::DB.with_borrow_mut(|db| !db.is_open()) } {
+-        return { crate::app::db_init(); crate::app::DB.with_borrow_mut(|db| crate::app::failure(&*db)) };
+-    }
+-    let mut started: f64 = crate::app::now_ms();
+-    if { crate::app::db_init(); crate::app::DB.with_borrow_mut(|db| (!(db.exec("DELETE FROM readings"))) || !db.exec("VACUUM")) } {
+-        return { crate::app::db_init(); crate::app::DB.with_borrow_mut(|db| crate::app::failure(&*db)) };
+-    }
+-    // C++:     return format("cleared in %.1f ms", now_ms() - started);
+-    rdil::todo_cxx!("sql_app.cpp:208: an expression libclang does not show");
+-}
+--- converted/dil2rdil-report.md
++++ hand/dil2rdil-report.md
+@@ -1,6 +1,6 @@
+ # dil2rdil report: ../dil/samples/sql
+ 
+-Converted to `build\dil2rdil\sql`.
++Converted to `build/dil2rdil/sql`.
+ 
+ | | count |
+ |---|---|
+--- converted/sql.dil
++++ hand/sql.dil
+@@ -7,12 +7,6 @@
+ // Nothing here needs a permission or a thread: the database is in the app's
+ // own storage and the work is a few milliseconds. An app with more than that
+ // opens a connection per thread, which is what dil::sql is built for.
+-
+-native {
+-// (dil2rdil: this block's C++ was)
+-// C++: #include "sql_app.h"
+-
+-}
+ 
+ Sql : Item {
+     id: app

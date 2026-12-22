@@ -1,0 +1,110 @@
+// RangeGroove -- what a RangeSlider draws, in the Material style: the
+// Slider's groove and two of its handles.
+//
+// A track with the part between the handles filled in the accent, and a
+// round handle at each end of it with the state layer (and its ripple) as a
+// touch-target circle round it, shown for the handle that is held, hovered
+// or focused -- the same handle a Slider draws, so a form with both shows
+// one kind of handle. Vertical, the track stands up and `first` is the
+// bottom end, as the RangeSlider maps a touch.
+
+import "state_layer.dil"
+
+RangeGroove : Item {
+    id: art
+
+    property real first: 0
+    property real second: 1
+    property bool vertical: false
+    property bool pressed: false
+    property bool firstPressed: false
+    property bool secondPressed: false
+    property bool hovered: false
+    property bool firstHovered: false
+    property bool secondHovered: false
+    property bool focused: false
+    property bool firstFocused: false
+    property bool secondFocused: false
+    property bool active: true
+    property real handleSize: Theme.handleSize
+    property real groove: Theme.trackThickness
+    // Step marks, one per step when the slider is discrete (RangeSlider.ticks):
+    // this style draws none.
+    property int  ticks: 0
+
+    readonly property real len: art.vertical ? art.height : art.width
+    readonly property real thick: art.vertical ? art.width : art.height
+    readonly property real half: art.handleSize * 0.5
+    readonly property real room: Math.max(0, art.len - art.handleSize)
+    readonly property real c1: art.half + art.room * art.first
+    readonly property real c2: art.half + art.room * art.second
+    readonly property real across: (art.thick - art.groove) * 0.5
+    readonly property real halo: Theme.touchTarget
+
+    readonly property color track: art.active ? Theme.trackColor : Theme.disabledContainer
+    readonly property color fill: art.active ? Theme.trackActiveColor : Theme.disabledIndicatorColor
+    readonly property color disc: art.active ? Theme.handleColor : Theme.disabledIndicatorColor
+
+    Rectangle {
+        x: art.vertical ? art.across : art.half
+        y: art.vertical ? art.half : art.across
+        width: art.vertical ? art.groove : art.room
+        height: art.vertical ? art.room : art.groove
+        radius: art.groove * 0.5
+        color: art.track
+    }
+    Rectangle {
+        x: art.vertical ? art.across : art.c1
+        y: art.vertical ? art.len - art.c2 : art.across
+        width: art.vertical ? art.groove : Math.max(0, art.c2 - art.c1)
+        height: art.vertical ? Math.max(0, art.c2 - art.c1) : art.groove
+        radius: art.groove * 0.5
+        color: art.fill
+    }
+
+    StateLayer {
+        x: art.vertical ? (art.thick - art.halo) * 0.5 : art.c1 - art.halo * 0.5
+        y: art.vertical ? art.len - art.c1 - art.halo * 0.5 : (art.thick - art.halo) * 0.5
+        width: art.halo
+        height: art.halo
+        cornerRadius: art.halo * 0.5
+        ink: art.fill
+        pressed: art.firstPressed
+        hovered: art.firstHovered
+        focused: art.firstFocused
+        active: art.active
+        pressX: art.halo * 0.5
+        pressY: art.halo * 0.5
+    }
+    StateLayer {
+        x: art.vertical ? (art.thick - art.halo) * 0.5 : art.c2 - art.halo * 0.5
+        y: art.vertical ? art.len - art.c2 - art.halo * 0.5 : (art.thick - art.halo) * 0.5
+        width: art.halo
+        height: art.halo
+        cornerRadius: art.halo * 0.5
+        ink: art.fill
+        pressed: art.secondPressed
+        hovered: art.secondHovered
+        focused: art.secondFocused
+        active: art.active
+        pressX: art.halo * 0.5
+        pressY: art.halo * 0.5
+    }
+
+    Rectangle {
+        x: art.vertical ? (art.thick - art.handleSize) * 0.5 : art.c1 - art.half
+        y: art.vertical ? art.len - art.c1 - art.half : (art.thick - art.handleSize) * 0.5
+        width: art.handleSize
+        height: art.handleSize
+        radius: art.half
+        color: art.disc
+    }
+    Rectangle {
+        x: art.vertical ? (art.thick - art.handleSize) * 0.5 : art.c2 - art.half
+        y: art.vertical ? art.len - art.c2 - art.half : (art.thick - art.handleSize) * 0.5
+        width: art.handleSize
+        height: art.handleSize
+        radius: art.half
+        color: art.disc
+    }
+}

@@ -1,0 +1,14 @@
+{
+  "name": "DIL Min",
+  "id": "demo",
+  "publisher": "",
+  "description": "DIL Min",
+  "min_size": [
+    320,
+    400
+  ],
+  "default_size": [
+    800,
+    600
+  ]
+}

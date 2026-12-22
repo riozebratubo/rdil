@@ -1,0 +1,191 @@
+// NavigationBarBase -- what NavigationBar, NavigationRail and NavigationSuite
+// share: a set of NavigationItems, one of them current, laid out as a row (a
+// bar along the bottom) or a column (a rail along the start edge).
+//
+// The items find the bar the way tabs find a TabBar (dil/runtime/dil_nav.h):
+// they are children of its grid, and where each is among them is its index.
+// The bar also tells them whether it is a rail and which labels it shows
+// (tab_bar_set_flag), and each item lays itself out from that.
+//
+// Not used on its own: write one of the three.
+
+native {
+#include "dil/runtime/dil_nav.h"
+}
+
+NavigationBarBase : Item {
+    id: control
+
+    default property alias items: grid.children
+
+    property int currentIndex: 0
+    // How many items there are, counted once the bar is built.
+    property int count: 0
+
+    // A rail (a column along the start edge) or a bar (a row along the bottom).
+    property bool vertical: false
+
+    // "always", "selected" or "never": which items show their label.
+    property string labelVisibility: control.vertical ? Theme.navRailLabelVisibility
+                                                      : Theme.navBarLabelVisibility
+    property color color: control.vertical ? Theme.navRailColor : Theme.navBarColor
+    property color dividerColor: control.vertical ? Theme.navRailDivider : Theme.navBarDivider
+    // A rail's items from the top (Material 3: under its header, or 44 dp
+    // down), or centred down its height.
+    property string railAlignment: "top"
+
+    // How deep the bar is across the way it runs: a bar's height, a rail's width.
+    readonly property real barExtent: control.vertical ? Theme.navRailWidth : Theme.navBarHeight
+    readonly property bool mirrored: control.LayoutMirroring.enabled
+
+    // Inside a NavigationSuite the bar is one part of a bigger box; on its
+    // own it is the whole of itself.
+    property bool dil_suite: false
+
+    // Room kept clear of the system's bars inside the bar's own box (a
+    // NavigationBar given to a footer, in an edge-to-edge window): the
+    // background reaches the edges, the items stay inside.
+    property real dil_padBottom: 0
+    property real dil_padLeft: 0
+    property real dil_padRight: 0
+
+    // Its own size across the way it runs, here on the base: without it a
+    // NavigationBar given to a window's `footer:` measured its children, whose
+    // heights follow its own -- a layout cycle through the window's body
+    // margin (review 2026-11-23).
+    implicitHeight: control.vertical ? 0 : Theme.navBarHeight + control.dil_padBottom
+    implicitWidth: control.vertical ? Theme.navRailWidth : 0
+
+    slot background: backgroundHolder
+    // A rail's header: a menu button or a floating action button above the
+    // items (Material 3's rail). A bar has none.
+    slot header: headerHolder
+
+    // A NavigationSuite's page (its `content` slot): what the bar or rail
+    // leaves. Empty and unseen in a bar or a rail of its own.
+    StackLayout {
+        id: contentHolder
+        visible: control.dil_suite
+        x: control.vertical && !control.mirrored ? control.barExtent : 0
+        y: 0
+        width: !control.dil_suite ? 0 : control.vertical ? control.width - control.barExtent : control.width
+        height: !control.dil_suite ? 0 : control.vertical ? control.height : control.height - control.barExtent
+        clip: true
+    }
+
+    Item {
+        id: barBox
+        x: !control.dil_suite ? 0
+         : control.vertical ? (control.mirrored ? control.width - control.barExtent : 0) : 0
+        y: control.dil_suite && !control.vertical ? control.height - control.barExtent : 0
+        width: control.dil_suite && control.vertical ? control.barExtent : control.width
+        height: control.dil_suite && !control.vertical ? control.barExtent : control.height
+        clip: false
+
+        StackLayout {
+            id: backgroundHolder
+            anchors.fill: parent
+            clip: false
+            Rectangle { color: control.color }
+        }
+
+        // The hairline between the bar and the page: along a bar's top, down
+        // a rail's inner edge.
+        Rectangle {
+            visible: control.dividerColor.a > 0
+            color: control.dividerColor
+            x: !control.vertical ? 0 : control.mirrored ? 0 : barBox.width - 1px
+            y: 0
+            width: control.vertical ? 1px : barBox.width
+            height: control.vertical ? barBox.height : 1px
+        }
+
+        StackLayout {
+            id: headerHolder
+            visible: control.vertical
+            x: 0
+            y: Theme.navRailSpacing
+            width: barBox.width
+            height: content
+            alignment: "center"
+            clip: false
+        }
+
+        readonly property real dil_headerH: control.vertical && headerHolder.implicitHeight > 0
+            ? headerHolder.implicitHeight + Theme.navRailSpacing * 2 : 0
+        readonly property real dil_railH: control.count * Theme.navRailItemHeight
+            + Math.max(0, control.count - 1) * Theme.navRailSpacing
+
+        GridLayout {
+            id: grid
+            LayoutMirroring.enabled: control.mirrored
+            columns: control.vertical ? 1 : Math.max(1, control.count)
+            columnSpacing: 0
+            rowSpacing: control.vertical ? Theme.navRailSpacing : 0
+            uniformCellSizes: true
+            x: control.dil_padLeft
+            y: !control.vertical ? 0
+             : control.railAlignment == "center" ? Math.max(barBox.dil_headerH, (barBox.height - barBox.dil_railH) * 0.5)
+             : barBox.dil_headerH > 0 ? barBox.dil_headerH : Theme.navRailTopPadding
+            width: barBox.width - control.dil_padLeft - control.dil_padRight
+            height: control.vertical ? barBox.dil_railH : barBox.height - control.dil_padBottom
+            clip: false
+        }
+    }
+
+    // ---- the items, as a TabBar keeps its tabs --------------------------------
+
+    property int dil_rev: 0
+    onDil_revChanged: {
+        control.count = control.dil_count()
+        if control.count == 0 {
+            if control.currentIndex != -1 { control.currentIndex = -1 }
+        } else if control.currentIndex < 0 {
+            control.currentIndex = 0
+        } else if control.currentIndex > control.count - 1 {
+            control.currentIndex = control.count - 1
+        }
+        control.dil_current()
+        control.dil_sayFlag()
+    }
+
+    // Bit 0: a rail; bits 1-2: the label rule (navigation_item.dil reads them).
+    readonly property int dil_flag: (control.vertical ? 1 : 0)
+        + 2 * (control.labelVisibility == "selected" ? 1 : control.labelVisibility == "never" ? 2 : 0)
+    onDil_flagChanged: { control.dil_sayFlag() }
+
+    function dil_sayFlag() native {
+        dil::tab_bar_set_flag(&self, (int)self.dil_flag());
+    }
+    function dil_count() -> int native {
+        return dil::tab_bar_count(&self);
+    }
+    function dil_join() native {
+        dil::tab_bar_join(&self, &grid,
+                          +[](void* p_, int i_)
+                            { static_cast<decltype(&self)>(p_)->set_currentIndex(i_); });
+        self.set_count(dil::tab_bar_count(&self));
+        dil::tab_bar_current(&self, self.currentIndex());
+    }
+    function dil_current() native {
+        dil::tab_bar_current(&self, self.currentIndex());
+    }
+    function dil_watch() native {
+        dil::tab_bar_watch(&self, grid, +[](void* p_, int n_) {
+            (void)n_;
+            auto* b_ = static_cast<decltype(&self)>(p_);
+            b_->set_dil_rev(b_->dil_rev() + 1);
+        });
+    }
+
+    Component.onCompleted: {
+        control.dil_join()
+        control.dil_watch()
+        control.dil_sayFlag()
+    }
+    onCurrentIndexChanged: { control.dil_current() }
+    Component.onDestruction: native {
+        dil::tab_bar_unwatch(&self);
+        dil::tab_bar_leave(&self);
+    }
+}

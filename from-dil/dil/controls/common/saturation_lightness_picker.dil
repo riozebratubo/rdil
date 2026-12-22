@@ -1,0 +1,141 @@
+// SaturationLightnessPicker -- the big square of a colour dialog: one hue, with
+// lightness running left to right and saturation from full at the top to none at
+// the bottom, and a ring where the colour is.
+//
+//     SaturationLightnessPicker {
+//         hue: h; saturation: s; lightness: l; color: current
+//         onPicked: { s = sat; l = light }
+//     }
+//
+// The square is a fragment shader (CSS's HSL to RGB), so it costs one quad
+// and no image. Like the PickerSlider it writes nothing: `picked` says, as
+// `sat` and `light`, the saturation and lightness of the point pressed or
+// dragged over.
+
+SaturationLightnessPicker : Item {
+    id: control
+
+    property real hue: 0
+    property real saturation: 0
+    property real lightness: 0
+    // What the ring is filled with: the colour that is picked.
+    property color color: "#000000"
+    property bool hoverEnabled: true
+
+    readonly property bool pressed: area.pressed
+    // The square's, or one of its screen-reader nodes' (below).
+    readonly property bool visualFocus: control.activeFocus || satNode.activeFocus || lightNode.activeFocus
+
+    callback picked(real sat, real light)
+
+    width: fill
+    height: fill
+    minHeight: 32
+    activeFocusOnTab: true
+
+    // Not a slider itself: one value is all a screen reader's slider steps,
+    // so each of the two has a node of its own over the square.
+    Item {
+        id: satNode
+        anchors.fill: parent
+        Accessible.role: Accessible.Slider
+        Accessible.name: dTr("Saturation")
+        Accessible.description: "{Math.round(control.saturation * 100)}%"
+        Keys.onPressed: {
+            if key == Dil.Key_Plus || key == Dil.Key_Minus {
+                control.nudge(key == Dil.Key_Plus ? 0.1 : -0.1, 0)
+                accepted = true
+            }
+        }
+    }
+    Item {
+        id: lightNode
+        anchors.fill: parent
+        Accessible.role: Accessible.Slider
+        Accessible.name: dTr("Lightness")
+        Accessible.description: "{Math.round(control.lightness * 100)}%"
+        Keys.onPressed: {
+            if key == Dil.Key_Plus || key == Dil.Key_Minus {
+                control.nudge(0, key == Dil.Key_Plus ? 0.1 : -0.1)
+                accepted = true
+            }
+        }
+    }
+
+    Rectangle {
+        anchors.fill: parent
+        color: "#000000"
+
+        ShaderEffect {
+            u0: control.hue
+            fragment {
+                void main()
+                {
+                    // CSS Color's hslToRgb: the hue as twelfths of a turn,
+                    // red, green and blue read at 0, 8 and 4 along it.
+                    float s = 1.0 - dil_TexCoord0.y;
+                    float l = dil_TexCoord0.x;
+                    vec3 k = mod(vec3(0.0, 8.0, 4.0) + u0 * 12.0, 12.0);
+                    float a = s * min(l, 1.0 - l);
+                    vec3 rgb = vec3(l) - a * clamp(min(k - 3.0, 9.0 - k), -1.0, 1.0);
+                    fColor = vec4(rgb, 1.0);
+                }
+            }
+        }
+    }
+
+    PickerHandle {
+        x: control.lightness * control.width - 9
+        y: (1 - control.saturation) * control.height - 9
+        pressed: control.pressed
+        focused: control.visualFocus
+        handleColor: control.color
+    }
+
+    MouseArea {
+        id: area
+        anchors.fill: parent
+        hoverEnabled: control.hoverEnabled
+        preventStealing: true
+        onPressed:         { control.pick(x, y) }
+        onPositionChanged: { if area.pressed { control.pick(x, y) } }
+        onReleased:        { control.pick(x, y) }
+    }
+
+    // Taken only while the point can move that way: at an edge the key goes
+    // on to what is around, as a Slider's does. Arrows step 10 %, Shift+arrow
+    // 1 %; Page Up / Page Down step the saturation 10 %, Home and End take
+    // the lightness to 0 and 1 (review 2026-11-21).
+    Keys.onPressed: { accepted = control.dil_key(key, modifiers) }
+
+    function dil_key(key: int, modifiers: int) -> bool {
+        let st: real = (modifiers & Dil.ShiftModifier) != 0 ? 0.01 : 0.1
+        if key == Dil.Key_Left { return control.nudge(0, -st) }
+        if key == Dil.Key_Right { return control.nudge(0, st) }
+        if key == Dil.Key_Down { return control.nudge(-st, 0) }
+        if key == Dil.Key_Up { return control.nudge(st, 0) }
+        if key == Dil.Key_PageDown { return control.nudge(-0.1, 0) }
+        if key == Dil.Key_PageUp { return control.nudge(0.1, 0) }
+        if key == Dil.Key_Home { return control.nudge(0, -1) }
+        if key == Dil.Key_End { return control.nudge(0, 1) }
+        return false
+    }
+
+    // colorAt: the point, held inside the square, as a saturation and a
+    // lightness.
+    function pick(x: real, y: real) {
+        if control.width <= 0 || control.height <= 0 { return }
+        let px: real = Math.min(control.width, Math.max(0, x))
+        let py: real = Math.min(control.height, Math.max(0, y))
+        control.picked(1 - py / control.height, px / control.width)
+    }
+
+    // Whether the point moved.
+    function nudge(ds: real, dl: real) -> bool {
+        let s: real = Math.min(1, Math.max(0, control.saturation + ds))
+        let l: real = Math.min(1, Math.max(0, control.lightness + dl))
+        if s == control.saturation && l == control.lightness { return false }
+        control.picked(s, l)
+        return true
+    }
+}

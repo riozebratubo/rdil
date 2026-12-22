@@ -1,0 +1,82 @@
+// R15 (rdil's copy of tests/debugger-lines/kinds): one of every kind of DIL code a debugger
+// steps through, with the native body in Rust.
+// check_lines.py checks that each line marked `// L` below has rows in the .dilmap,
+// and with a binary that the .rs lines they map to are in its line table.
+
+Kinds : Item {
+    id: root
+
+    property int taps: 0
+    property int total: 0
+    property string page: "a"
+    property string mirror: ""
+    property int doubled: taps * 2                                  // L binding on a property
+    property string label: {                                        // L block binding
+        if (taps > 3)                                               // L
+            return "many"                                           // L
+        return "few"                                                // L
+    }
+
+    signal poked(n: int)
+
+    function sum(n: int) -> int {
+        var s = 0                                                   // L let
+        for i in 0..n {                                             // L for
+            s += i                                                  // L assign
+        }
+        var k = n                                                   // L
+        while k > 0 {                                               // L while
+            k -= 1                                                  // L
+        }
+        if s > 10 {                                                 // L if
+            return s                                                // L return
+        } else {
+            return 0                                                // L
+        }
+    }
+
+    function hash() -> int reads(page) native {
+        let mut h: i32 = 0;                                         // L native
+        for ch in self.page().bytes() {
+            h = h.wrapping_mul(31).wrapping_add(ch as i32);
+        }
+        h
+    }
+
+    onTapsChanged: {
+        total = sum(taps)                                           // L onXChanged
+    }
+
+    Component.onCompleted: {
+        taps = 1                                                    // L onCompleted
+        mirror = page                                               // L
+    }
+
+    Text {
+        id: caption
+        text: root.label + " " + root.doubled                       // L element binding
+        color: root.taps > 2 ? "#ff0000" : "#000000"                // L
+    }
+
+    Text {
+        id: twin
+        text <=> root.mirror                                        // two-way
+    }
+
+    MouseArea {
+        anchors.fill: parent
+        onClicked: {
+            root.poked(1)                                           // L handler
+            root.taps += 1                                          // L
+            caption.text = "tapped " + root.hash()                  // L
+        }
+    }
+
+    states: [
+        State {
+            name: "busy"
+            when: root.taps > 5
+            StateChangeScript { name: "note"; script: { root.total += 100 } }   // L script
+        }
+    ]
+}

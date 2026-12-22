@@ -1,0 +1,182 @@
+// The Material You style's showcase: samples/demo's controls gallery, built
+// with STYLE materialyou, under a card that shows the scheme's roles and lets
+// its inputs be changed while running -- the seed, the variant, the contrast
+// level, the colour spec and light or dark.
+//
+// On an Android 12+ phone the scheme starts as the phone's own (its
+// wallpaper's); picking a seed swaps to one made from that colour, and
+// "Phone" swaps back.
+
+import "../demo/controls_gallery.dil"
+
+// One role: a chip of its colour, its name under it.
+RoleChip : VerticalLayout {
+    property color tint: "#000000"
+    property string label: ""
+    spacing: 2
+    width: 56
+    Rectangle {
+        width: 56
+        height: 32
+        radius: Theme.shapeSmall
+        color: tint
+        border.color: Theme.outlineVariant
+        border.width: 1
+    }
+    Text {
+        text: label
+        color: Theme.onSurfaceVariant
+        font.pixelSize: 9
+        horizontalAlignment: "center"
+        width: 56
+        elide: Text.ElideRight
+    }
+}
+
+// A seed to pick: a round swatch, ringed while it is the one in use.
+SeedDot : Rectangle {
+    id: dot
+    property color seed: "#6750a4"
+    width: 32
+    height: 32
+    radius: 16
+    color: dot.seed
+    border.width: Theme.seedColor == dot.seed ? 3 : 0
+    border.color: Theme.onSurface
+    MouseArea {
+        anchors.fill: parent
+        onClicked: { Theme.seedColor = dot.seed }
+    }
+}
+
+MaterialYouGallery : ApplicationWindow {
+    id: root
+    title: "Material You"
+
+    VerticalLayout {
+        width: fill
+        height: fill
+        padding: 12
+        spacing: 12
+
+        Rectangle {
+            width: fill
+            color: Theme.surfaceContainer
+            radius: Theme.shapeExtraLarge
+
+            VerticalLayout {
+                width: fill
+                padding: 16
+                spacing: 10
+
+                Text {
+                    text: "Material You -- {Theme.dark ? \"dark\" : \"light\"}, {Theme.variant}, spec {Theme.specVersion}"
+                    color: Theme.onSurface
+                    font.pixelSize: Theme.titleFontSize
+                    font.weight: 500
+                    width: fill
+                    elide: Text.ElideRight
+                }
+                Text {
+                    text: Theme.systemScheme ? "Colours: the phone's own (wallpaper)" : "Colours: made from the seed"
+                    color: Theme.onSurfaceVariant
+                    font.pixelSize: Theme.smallFontSize
+                }
+
+                Flow {
+                    width: fill
+                    spacing: 6
+                    RoleChip { tint: Theme.primary; label: "primary" }
+                    RoleChip { tint: Theme.primaryContainer; label: "primaryC" }
+                    RoleChip { tint: Theme.secondary; label: "secondary" }
+                    RoleChip { tint: Theme.secondaryContainer; label: "secondaryC" }
+                    RoleChip { tint: Theme.tertiary; label: "tertiary" }
+                    RoleChip { tint: Theme.tertiaryContainer; label: "tertiaryC" }
+                    RoleChip { tint: Theme.error; label: "error" }
+                    RoleChip { tint: Theme.surfaceContainerLowest; label: "lowest" }
+                    RoleChip { tint: Theme.surfaceContainerLow; label: "low" }
+                    RoleChip { tint: Theme.surfaceContainerHigh; label: "high" }
+                    RoleChip { tint: Theme.surfaceContainerHighest; label: "highest" }
+                    RoleChip { tint: Theme.inverseSurface; label: "inverse" }
+                }
+
+                // The seed.
+                Flow {
+                    width: fill
+                    spacing: 8
+                    SeedDot { seed: "#6750a4" }
+                    SeedDot { seed: "#0b57d0" }
+                    SeedDot { seed: "#006a6a" }
+                    SeedDot { seed: "#386a20" }
+                    SeedDot { seed: "#f0b400" }
+                    SeedDot { seed: "#b3261e" }
+                    SeedDot { seed: "#e8547a" }
+                    SeedDot { seed: "#795548" }
+                    Button {
+                        text: "Phone"
+                        flat: true
+                        onClicked: { Theme.seedColor = "#00000000" }
+                    }
+                }
+
+                // The variant.
+                Flow {
+                    width: fill
+                    spacing: 6
+                    Button { text: "Tonal spot"; highlighted: Theme.variant == "tonalSpot"; onClicked: { Theme.variant = "tonalSpot" } }
+                    Button { text: "Neutral"; highlighted: Theme.variant == "neutral"; onClicked: { Theme.variant = "neutral" } }
+                    Button { text: "Vibrant"; highlighted: Theme.variant == "vibrant"; onClicked: { Theme.variant = "vibrant" } }
+                    Button { text: "Expressive"; highlighted: Theme.variant == "expressive"; onClicked: { Theme.variant = "expressive" } }
+                    Button { text: "Fidelity"; highlighted: Theme.variant == "fidelity"; onClicked: { Theme.variant = "fidelity" } }
+                    Button { text: "Content"; highlighted: Theme.variant == "content"; onClicked: { Theme.variant = "content" } }
+                    Button { text: "Monochrome"; highlighted: Theme.variant == "monochrome"; onClicked: { Theme.variant = "monochrome" } }
+                    Button { text: "Rainbow"; highlighted: Theme.variant == "rainbow"; onClicked: { Theme.variant = "rainbow" } }
+                    Button { text: "Fruit salad"; highlighted: Theme.variant == "fruitSalad"; onClicked: { Theme.variant = "fruitSalad" } }
+                }
+
+                HorizontalLayout {
+                    width: fill
+                    spacing: 12
+                    Text {
+                        text: "Contrast {Theme.contrastLevel}"
+                        color: Theme.onSurface
+                        font.pixelSize: Theme.fontSize
+                        width: 96
+                    }
+                    Slider {
+                        width: fill
+                        from: -1
+                        to: 1
+                        stepSize: 0.5
+                        snapMode: Slider.SnapAlways
+                        value: Theme.contrastLevel
+                        onMoved: { Theme.contrastLevel = value }
+                    }
+                }
+
+                Flow {
+                    width: fill
+                    spacing: 16
+                    Switch {
+                        text: "Dark"
+                        checked: Theme.dark
+                        onToggled: {
+                            Theme.followSystemDark = false
+                            Theme.dark = checked
+                        }
+                    }
+                    Switch {
+                        text: "2025 spec"
+                        checked: Theme.specVersion == 2025
+                        onToggled: { Theme.specVersion = checked ? 2025 : 2021 }
+                    }
+                }
+            }
+        }
+
+        ControlsGallery {
+            width: fill
+            stretch: 1
+        }
+    }
+}

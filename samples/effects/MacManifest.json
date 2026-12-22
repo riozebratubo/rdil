@@ -1,0 +1,16 @@
+{
+  "name": "Effects",
+  "id": "org.dil.effects",
+  "bundle_id": "org.dil.effects",
+  "description": "Effects",
+  "category": "public.app-category.utilities",
+  "copyright": "© Effects",
+  "min_size": [
+    320,
+    400
+  ],
+  "default_size": [
+    720,
+    480
+  ]
+}

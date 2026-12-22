@@ -1,0 +1,14 @@
+{
+  "name": "Notes",
+  "id": "notes",
+  "publisher": "",
+  "description": "Notes",
+  "min_size": [
+    320,
+    400
+  ],
+  "default_size": [
+    800,
+    600
+  ]
+}

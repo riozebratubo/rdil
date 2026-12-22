@@ -1,0 +1,44 @@
+// One note on the demo screen's notes board. The board creates each
+// while running -- NoteCard.create(noteBoard, { serial: n }) -- connects to its
+// closed signal, and destroys it when its close button is tapped.
+
+NoteCard : Rectangle {
+    id: card
+
+    required property int serial
+    property string title: "note"
+    property color  tint:  "#3a2f5a"
+
+    // Tapped its close button: whoever created it decides what that means.
+    signal closed()
+
+    width: 104
+    height: 44
+    radius: 6
+    color: tint
+
+    Text {
+        x: 8
+        y: 13
+        text: "{card.title} {card.serial}"
+        color: "#e8e8ee"
+        font.pixelSize: 13
+    }
+
+    Rectangle {
+        x: 72
+        y: 8
+        width: 28
+        height: 28
+        radius: 14
+        color: "#1c1826"
+        onClicked: closed()
+
+        Text {
+            anchors.centerIn: parent
+            text: "x"
+            color: "#e8e8ee"
+            font.pixelSize: 13
+        }
+    }
+}

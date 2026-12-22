@@ -1,0 +1,481 @@
+// RangeSlider: two handles picking a range.
+//
+//     RangeSlider {
+//         from: 0; to: 100
+//         first.value: 20
+//         second.value: 80
+//         onMoved: { lo = first.value; hi = second.value }
+//     }
+//
+// `first` and `second` are grouped properties: `first.value` and
+// `first.position`, which is where the handle is from 0 to 1. Whichever handle
+// the finger is nearer is the one it moves, and neither passes the other.
+// `from` may be more than `to`: the range then runs backwards.
+//
+// The arrow keys move one handle: the one the finger last took, or the one
+// Tab moved to -- Tab goes from the first handle to the second before it
+// leaves the slider, Backtab back, as each handle takes the focus in
+// turn. Focus that comes forwards starts on the first, and backwards
+// (Shift+Tab from what follows) on the second. A screen reader sees
+// two sliders, one a handle, each stepped on its own (TalkBack's swipe up or
+// down). Right to left it runs from the right, and
+// `orientation: Dil.Vertical` (or `vertical: true`) stands it up, the start
+// at the bottom.
+
+native {
+#include "dil/runtime/dil_i18n.h"
+#include "dil/runtime/dil_input.h"
+}
+
+RangeSlider : Item {
+    id: control
+
+    // Control.hoverEnabled: whether a mouse pointer over it shows.
+    property bool hoverEnabled: true
+
+    property real from: 0
+    property real to: 1
+    property real stepSize: 0
+    enum SnapMode { NoSnap = 0, SnapAlways = 1, SnapOnRelease = 2 }
+    property int  snapMode: RangeSlider.NoSnap
+    property bool snapAlways: false
+    // the values follow the finger; off, the held one is only set as
+    // the finger lets go, though its position -- and so its handle --
+    // follows either way.
+    property bool live: true
+    // orientation (Dil.Horizontal, Dil.Vertical); `vertical` is DIL's own
+    // spelling and follows it unless written itself. A vertical range
+    // slider's start is its bottom end, as a vertical Slider's is.
+    property int  orientation: Dil.Horizontal
+    property bool vertical: control.orientation == Dil.Vertical
+    readonly property bool horizontal: !control.vertical
+
+    property real first.value: 0
+    property real second.value: 1
+
+    readonly property real span: control.to - control.from
+    // Where each handle is, 0 to 1: the held one follows the finger, as
+    // positions do, and otherwise each is worked out from its value.
+    property real dil_dragPos: 0
+    readonly property real dil_firstValuePos: control.span == 0 ? 0
+        : Math.min(1, Math.max(0, (control.first_value - control.from) / control.span))
+    readonly property real dil_secondValuePos: control.span == 0 ? 0
+        : Math.min(1, Math.max(0, (control.second_value - control.from) / control.span))
+    readonly property real first.position: area.pressed && control.holding == 1
+        ? control.dil_dragPos : control.dil_firstValuePos
+    readonly property real second.position: area.pressed && control.holding == 2
+        ? control.dil_dragPos : control.dil_secondValuePos
+
+    readonly property bool pressed: area.pressed || control.dil_keyHeld
+    // first.pressed and second.pressed: whether a finger has that
+    // handle -- or an arrow key held, which holds the focused handle
+    // pressed through (keyPressEvent's setPressed(true)); here the key
+    // handle is the one the finger last took.
+    readonly property bool first.pressed: (area.pressed && control.holding == 1) ||
+                                          (control.dil_keyHeld && control.dil_keyHandle == 1)
+    readonly property bool second.pressed: (area.pressed && control.holding == 2) ||
+                                           (control.dil_keyHeld && control.dil_keyHandle == 2)
+    readonly property bool hovered: area.hovered
+    // first.hovered and second.hovered: the handle the pointer is nearer
+    // (the held one while a finger is down), so each handle shows its own
+    // halo, as each of SliderHandles does.
+    readonly property int  dil_near: area.containsMouse ? control.nearest(area.mouseX, area.mouseY) : 0
+    readonly property bool first.hovered: control.hovered && (area.pressed ? control.holding == 1 : control.dil_near == 1)
+    readonly property bool second.hovered: control.hovered && (area.pressed ? control.holding == 2 : control.dil_near == 2)
+    // The slider's, or one of its handles' screen-reader nodes'.
+    readonly property bool visualFocus: control.activeFocus || firstNode.activeFocus || secondNode.activeFocus
+    // Here the keys' handle shows the focus.
+    readonly property bool first.focused: control.visualFocus && control.dil_keyHandle == 1
+    readonly property bool second.focused: control.visualFocus && control.dil_keyHandle == 2
+
+    // `mirrored`: laid out right to left with the language, where a
+    // horizontal slider's start is its right-hand end; a vertical one is
+    // left alone.
+    readonly property bool mirrored: control.LayoutMirroring.enabled
+    readonly property bool dil_flip: control.mirrored && !control.vertical
+    // The least and most a value may be, whichever way the range runs.
+    readonly property real dil_lo: Math.min(control.from, control.to)
+    readonly property real dil_hi: Math.max(control.from, control.to)
+
+    callback moved()
+
+    property real handleSize: Theme.handleSize
+    property real groove: Theme.trackThickness
+    // Padding: how far in from either end the handles' travel begins
+    // (Material RangeSlider pads 6; the other styles none).
+    property real padding: Theme.sliderPadding
+
+    // How many step marks a style may draw along the track: the rule for a
+    // discrete RangeSlider, the Slider's (a positive stepSize, SnapAlways, a
+    // whole number of steps, fewer than the track is long over thick), one
+    // mark a step with both ends counted. 0 otherwise.
+    readonly property real steps: control.stepSize > 0 ? Math.abs(control.span) / control.stepSize : 0
+    readonly property int  ticks: control.stepSize > 0
+                                  && (control.snapMode == RangeSlider.SnapAlways || control.snapAlways)
+                                  && Math.abs(Math.round(control.steps) - control.steps) < 0.000001
+                                  && Math.floor(control.steps) < (control.vertical ? control.height : control.width) / control.groove
+                                  ? Math.floor(control.steps) + 1 : 0
+
+    // The size it asks for, not the least it takes, as the Slider's (it gives
+    // both the same implicit 200): one dropped into a Row sits beside its
+    // neighbours rather than filling it; `width: fill` says otherwise.
+    width: content
+    height: content
+    implicitWidth: control.vertical ? Theme.touchTarget : Theme.sliderLength
+    implicitHeight: control.vertical ? Theme.sliderLength : Theme.touchTarget
+    activeFocusOnTab: true
+
+    // Not a slider itself: a node for each handle, below, is.
+    Accessible.description: "{control.first_value} {control.second_value}"
+
+    slot handle: grooveHolder
+
+    StackLayout {
+        id: grooveHolder
+        anchors.fill: parent
+        // Inside the padding along the way it runs.
+        anchors.leftMargin: control.vertical ? 0 : control.padding
+        anchors.rightMargin: control.vertical ? 0 : control.padding
+        anchors.topMargin: control.vertical ? control.padding : 0
+        anchors.bottomMargin: control.vertical ? control.padding : 0
+        clip: false
+        Item {
+            id: grooveArtTurn
+            // Turned over right to left: the art runs from the left.
+            transform: Scale { xScale: control.dil_flip ? -1 : 1; origin.x: grooveArtTurn.width * 0.5 }
+            RangeGroove {
+                id: grooveArt
+                anchors.fill: parent
+                first: control.first_position
+                second: control.second_position
+                vertical: control.vertical
+                pressed: control.pressed
+                firstPressed: control.first_pressed
+                secondPressed: control.second_pressed
+                hovered: control.hovered
+                firstHovered: control.first_hovered
+                secondHovered: control.second_hovered
+                focused: control.visualFocus
+                firstFocused: control.first_focused
+                secondFocused: control.second_focused
+                active: control.enabled
+                handleSize: control.handleSize
+                groove: control.groove
+                ticks: control.ticks
+            }
+        }
+    }
+
+    // Which handle the finger took: 1 first, 2 second, 0 none yet; and the
+    // one the keys move, which is the last one taken (or Tabbed to).
+    property int holding: 0
+    property int dil_keyHandle: 1
+    // Come to backwards, the second handle is the first stop: starting on
+    // the first, the next Shift+Tab left the slider and the second handle was
+    // never reached going that way (review 2026-11-11).
+    function dil_cameBack() -> bool native {
+        return dil::focus_arrival() < 0;
+    }
+    onVisualFocusChanged: {
+        if !control.visualFocus { control.dil_keyHandle = 1 }
+        else if control.activeFocus && control.dil_cameBack() { control.dil_keyHandle = 2 }
+    }
+    Keys.onTabPressed:     { accepted = false; if control.dil_keyHandle == 1 { control.dil_keyHandle = 2; accepted = true } }
+    Keys.onBacktabPressed: { accepted = false; if control.dil_keyHandle == 2 { control.dil_keyHandle = 1; accepted = true } }
+
+    // A screen reader's sliders, one over each handle: adjusting one steps
+    // that handle (dil::a11y::adjust_item offers it Plus or Minus); with the
+    // focus on one, the arrows move that handle as well.
+    readonly property real dil_room: (control.vertical ? control.height : control.width)
+                                     - control.handleSize - control.padding * 2
+    function dil_nodeAlong(p: real) -> real {
+        let t: real = control.dil_flip ? 1 - p : p
+        return control.padding + control.handleSize * 0.5 + t * Math.max(0, control.dil_room)
+    }
+    Item {
+        id: firstNode
+        width: control.vertical ? control.width : control.handleSize
+        height: control.vertical ? control.handleSize : control.height
+        x: control.vertical ? 0 : control.dil_nodeAlong(control.first_position) - control.handleSize * 0.5
+        y: control.vertical ? control.height - control.dil_nodeAlong(control.first_position) - control.handleSize * 0.5 : 0
+        Accessible.role: Accessible.Slider
+        Accessible.name: dTr("Range start")
+        Accessible.description: "{control.first_value}"
+        onActiveFocusChanged: { if firstNode.activeFocus { control.dil_keyHandle = 1 } }
+        Keys.onPressed: {
+            if key == Dil.Key_Plus || key == Dil.Key_Minus {
+                control.dil_keyHandle = 1
+                control.dil_nudge(key == Dil.Key_Plus ? 1 : -1)
+                accepted = true
+            }
+        }
+    }
+    Item {
+        id: secondNode
+        width: control.vertical ? control.width : control.handleSize
+        height: control.vertical ? control.handleSize : control.height
+        x: control.vertical ? 0 : control.dil_nodeAlong(control.second_position) - control.handleSize * 0.5
+        y: control.vertical ? control.height - control.dil_nodeAlong(control.second_position) - control.handleSize * 0.5 : 0
+        Accessible.role: Accessible.Slider
+        Accessible.name: dTr("Range end")
+        Accessible.description: "{control.second_value}"
+        onActiveFocusChanged: { if secondNode.activeFocus { control.dil_keyHandle = 2 } }
+        Keys.onPressed: {
+            if key == Dil.Key_Plus || key == Dil.Key_Minus {
+                control.dil_keyHandle = 2
+                control.dil_nudge(key == Dil.Key_Plus ? 1 : -1)
+                accepted = true
+            }
+        }
+    }
+
+    // Left and Right along a horizontal one (swapped when mirrored),
+    // Up and Down along a vertical one; a step of `stepSize`, or 0.1 when
+    // there is none. The key handle shows pressed while the key is down, as
+    // a focused handle does.
+    property bool dil_keyHeld: false
+    // A Keys.on<Key>Pressed handler starts accepted: each one
+    // below that may pass its key on says `accepted = false` first, or the
+    // key it leaves alone never reaches what is around (a list, a dialog's
+    // Back, KeyNavigation).
+    Keys.onLeftPressed: {
+        accepted = false
+        if !control.vertical { control.dil_keyHeld = true; control.dil_nudge(control.mirrored ? 1 : -1); accepted = true }
+    }
+    Keys.onRightPressed: {
+        accepted = false
+        if !control.vertical { control.dil_keyHeld = true; control.dil_nudge(control.mirrored ? -1 : 1); accepted = true }
+    }
+    Keys.onDownPressed: { accepted = false; if control.vertical { control.dil_keyHeld = true; control.dil_nudge(-1); accepted = true } }
+    Keys.onUpPressed:   { accepted = false; if control.vertical { control.dil_keyHeld = true; control.dil_nudge(1);  accepted = true } }
+    Keys.onReleased: {
+        if control.dil_keyHeld &&
+           (key == Dil.Key_Left || key == Dil.Key_Right || key == Dil.Key_Up || key == Dil.Key_Down) {
+            control.dil_keyHeld = false
+            accepted = true
+        }
+    }
+
+    function dil_nudge(by: int) {
+        let step: real = control.stepSize > 0 ? control.stepSize : 0.1
+        let d: real = (control.to >= control.from ? by : -by) * step
+        if control.dil_keyHandle == 1 {
+            let n: real = Math.max(control.dil_lo, Math.min(control.dil_hi, control.first_value + d))
+            n = control.to >= control.from ? Math.min(n, control.second_value) : Math.max(n, control.second_value)
+            if n != control.first_value {
+                control.first_value = n
+                control.moved()
+            }
+        } else {
+            let n: real = Math.max(control.dil_lo, Math.min(control.dil_hi, control.second_value + d))
+            n = control.to >= control.from ? Math.max(n, control.first_value) : Math.min(n, control.first_value)
+            if n != control.second_value {
+                control.second_value = n
+                control.moved()
+            }
+        }
+    }
+
+    // The finger, as RangeSlider takes one on a touch screen (see
+    // Slider): the press only picks the handle; the drag threshold along
+    // the axis takes the gesture, a drag across is the page's; letting go
+    // sets the held handle where the finger is.
+    property bool dil_taken: false
+    property real dil_pressX: 0
+    property real dil_pressY: 0
+    MouseArea {
+        id: area
+        anchors.fill: parent
+        hoverEnabled: control.hoverEnabled
+        // The list around hears each move first: past the slop along the
+        // axis the press is kept from it on that very move, or a page that
+        // scrolls the same way (a SwipeView) took every drag.
+        keepAxis: control.vertical ? Drag.YAxis : Drag.XAxis
+        onPressed: {
+            control.dil_taken = false
+            area.preventStealing = false
+            control.dil_pressX = x
+            control.dil_pressY = y
+            let t: real = control.at(x, y)
+            // Whichever handle is nearer. At the same distance -- overlapping
+            // handles, or a press exactly midway -- a press beyond the pair
+            // takes the second handle, to break the tie: always taking the
+            // first left two handles parked at `from` stuck for good, since
+            // the first can never pass the second.
+            let d1: real = Math.abs(t - control.first_position)
+            let d2: real = Math.abs(t - control.second_position)
+            control.holding = d1 < d2 ? 1
+                            : d2 < d1 ? 2
+                            : t > control.second_position ? 2 : 1
+            control.dil_keyHandle = control.holding
+            // The held handle stays put: its position reads dil_dragPos.
+            control.dil_dragPos = control.holding == 1 ? control.dil_firstValuePos
+                                                       : control.dil_secondValuePos
+        }
+        onPositionChanged: {
+            if !area.pressed { return }
+            if !control.dil_taken {
+                let along: real = Math.abs(control.vertical ? y - control.dil_pressY : x - control.dil_pressX)
+                if along <= control.dil_slop() { return }
+                control.dil_taken = true
+                area.preventStealing = true
+            }
+            control.moveTo(control.at(x, y))
+        }
+        onReleased: {
+            area.preventStealing = false
+            control.moveTo(control.at(x, y))
+            control.settle()
+            control.holding = 0
+        }
+        // A grab taken away: an untaken press the list stole changes
+        // nothing; a taken drag settles like a release, so SnapOnRelease
+        // does not leave the held handle off its steps.
+        onCanceled: {
+            area.preventStealing = false
+            if control.dil_taken { control.settle() }
+            control.holding = 0
+        }
+    }
+    // The runtime's own touch slop, in dp.
+    function dil_slop() -> real native {
+        return dil::drag_threshold(c) / (c.scale > 0.0f ? c.scale : 1.0f);
+    }
+
+    // Which handle a point is nearer, 1 or 2 (the tie broken as a press is).
+    function nearest(x: real, y: real) -> int {
+        let t: real = control.at(x, y)
+        let d1: real = Math.abs(t - control.first_position)
+        let d2: real = Math.abs(t - control.second_position)
+        if d1 < d2 { return 1 }
+        if d2 < d1 { return 2 }
+        return t > control.second_position ? 2 : 1
+    }
+
+    // Where along the groove a point is, from 0 to 1: a vertical slider's
+    // start is its bottom end, and a mirrored horizontal one's its right.
+    function at(x: real, y: real) -> real {
+        let half: real = control.handleSize * 0.5
+        let room: real = (control.vertical ? control.height : control.width) - control.handleSize - control.padding * 2
+        if room <= 0 { return 0 }
+        let along: real = (control.vertical ? (control.height - y - half) : (x - half)) - control.padding
+        let t: real = Math.min(1, Math.max(0, along / room))
+        return control.dil_flip ? 1 - t : t
+    }
+
+    // What the held handle may reach: inside the range and never past the
+    // other handle -- "past" read along the range, so a backwards one
+    // (from > to) keeps its handles in order too.
+    function dil_clamped(want: real) -> real {
+        let fwd: bool = control.to >= control.from
+        let v: real = Math.max(control.dil_lo, Math.min(control.dil_hi, want))
+        if control.holding == 1 {
+            return fwd ? Math.min(v, control.second_value) : Math.max(v, control.second_value)
+        }
+        return fwd ? Math.max(v, control.first_value) : Math.min(v, control.first_value)
+    }
+
+    function moveTo(t: real) {
+        let want: real = control.from + t * control.span
+        if control.snapAlways || control.snapMode == RangeSlider.SnapAlways {
+            want = control.snapped(want)
+        }
+        want = control.dil_clamped(want)
+        let p: real = control.span == 0 ? 0 : (want - control.from) / control.span
+        if control.live {
+            control.dil_put(want)
+        } else if p != control.dil_dragPos {
+            control.moved()
+        }
+        control.dil_dragPos = p
+    }
+
+    // The held handle's value to `want`, clamped the same way.
+    function dil_put(want: real) {
+        let n: real = control.dil_clamped(want)
+        if control.holding == 1 {
+            if n != control.first_value {
+                control.first_value = n
+                control.moved()
+            }
+        } else {
+            if n != control.second_value {
+                control.second_value = n
+                control.moved()
+            }
+        }
+    }
+
+    // Letting go: the held handle settles where the finger left it, snapped
+    // to a step for SnapOnRelease (and SnapAlways, which was snapping all
+    // along) and left alone for NoSnap. A range slider that
+    // is not live sets the held value here and nowhere else.
+    function settle() {
+        if control.holding == 0 { return }
+        let want: real = control.from + control.dil_dragPos * control.span
+        if control.snapAlways || control.snapMode != RangeSlider.NoSnap {
+            want = control.snapped(want)
+        }
+        control.dil_put(want)
+    }
+
+    function snapped(v: real) -> real {
+        if control.stepSize <= 0 { return v }
+        return control.from + Math.round((v - control.from) / control.stepSize) * control.stepSize
+    }
+
+    // A value written out of bounds is brought back by clamping the WRITTEN
+    // handle, as writing a value does: first lives between `from` and second,
+    // second between first and `to` (whichever way the range runs) -- so
+    // second written below first comes back up to first, and first stays.
+    // The watchers run after the write's recompute and are idempotent, so a
+    // value the sweep below already fixed passes through unchanged.
+    // setValues(): both at once, each bounded to the range and then the
+    // first kept on its side of the second -- for moving a whole range past
+    // where the other handle is now, which one write after the other cannot
+    // do (10..20 to 50..90 would stop the first at 20). Written in the order
+    // that never crosses the handle still to move.
+    function setValues(firstValue: real, secondValue: real) {
+        let fwd: bool = control.to >= control.from
+        let f: real = Math.max(control.dil_lo, Math.min(control.dil_hi, firstValue))
+        let s: real = Math.max(control.dil_lo, Math.min(control.dil_hi, secondValue))
+        if fwd { if f > s { f = s } } else { if s > f { s = f } }
+        if fwd ? f > control.second_value : f < control.second_value {
+            control.second_value = s
+            control.first_value = f
+        } else {
+            control.first_value = f
+            control.second_value = s
+        }
+    }
+
+    onFirst_valueChanged:  { control.dil_boundFirst() }
+    onSecond_valueChanged: { control.dil_boundSecond() }
+    onFromChanged:         { control.dil_bound() }
+    onToChanged:           { control.dil_bound() }
+    Component.onCompleted: { control.dil_bound() }
+    function dil_boundFirst() {
+        let n: real = Math.max(control.dil_lo, Math.min(control.dil_hi, control.first_value))
+        n = control.to >= control.from ? Math.min(n, control.second_value) : Math.max(n, control.second_value)
+        if n != control.first_value { control.first_value = n }
+    }
+    function dil_boundSecond() {
+        let n: real = Math.max(control.dil_lo, Math.min(control.dil_hi, control.second_value))
+        n = control.to >= control.from ? Math.max(n, control.first_value) : Math.min(n, control.first_value)
+        if n != control.second_value { control.second_value = n }
+    }
+    // The range moving under the pair, and the first look at what an instance
+    // wrote: both values into the range, then the order kept -- here there is
+    // no "written one" to prefer, so a collision parks both on second.
+    function dil_bound() {
+        let lo: real = control.dil_lo
+        let hi: real = control.dil_hi
+        if control.second_value < lo { control.second_value = lo } else if control.second_value > hi { control.second_value = hi }
+        if control.first_value < lo { control.first_value = lo } else if control.first_value > hi { control.first_value = hi }
+        if control.from <= control.to {
+            if control.first_value > control.second_value { control.first_value = control.second_value }
+        } else {
+            if control.first_value < control.second_value { control.first_value = control.second_value }
+        }
+    }
+}

@@ -1,0 +1,28 @@
+// The preview's requests panel, checked (R14a): two blocks against httpbin.org, one with
+// fields the panel offers to fill.
+//
+//     .\rust\tools\preview.ps1 -App tools\net\preview-probe --shot-window --shot probe.bmp --shot-delay 4
+
+Api {
+    id: api
+    base    "https://httpbin.org/"
+    timeout connect 15000 read 30000
+}
+
+Hello {
+    id: hello
+    use request Api
+    url  "get"
+    param get string "who": "rdil"
+    header string "X-Probe": "panel"
+    result string
+}
+
+Echo {
+    id: echo
+    use request Api
+    url  "post"
+    verb post
+    param post int "n": 7
+    result string
+}

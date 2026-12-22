@@ -1,0 +1,14 @@
+// aim: sections over this model or role
+struct Row { name: string; n: int }
+Screen : VerticalLayout {
+    id: root
+    property list<Row> rows: [Row { name: "a" }]
+    SortFilterModel { id: sf; model: root.rows; sortRole: "name" }
+    ListView {
+        height: 50
+        model: sf
+        section.property: "name"
+        section.delegate: Text { text: section }
+        delegate: Text { text: model.name }
+    }
+}

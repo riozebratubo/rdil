@@ -1,0 +1,16 @@
+[package]
+name = "qry-emit-check"
+description = "Compiles every .rs rdilc wrote into a folder of .qry output (RDIL_QRY_GEN): the error suite's good cases"
+version = "0.0.0"
+edition = "2024"
+publish = false
+build = "build.rs"
+
+[lib]
+path = "lib.rs"
+
+[dependencies]
+rdil-sql = { path = "../../../crates/rdil-sql" }
+rdil-ui = { path = "../../../crates/rdil-ui" }
+
+[workspace]

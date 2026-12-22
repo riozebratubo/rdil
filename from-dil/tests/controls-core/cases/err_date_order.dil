@@ -1,0 +1,7 @@
+// expect: orders numbers, strings and dates, not point
+// Only a date is ordered among the values that hold more than one thing.
+Points : Text {
+    property point a: Dil.point(1, 2)
+    property point b: Dil.point(3, 4)
+    text: a < b ? "first" : "second"
+}

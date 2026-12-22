@@ -1,0 +1,156 @@
+// dil::windows and the Windows global (2026-10-27): windows created while
+// running, the registry, ownership, modality, requests and remembering.
+
+global Tally {
+    property int inits: 0
+    property int closings: 0
+}
+
+// A component built on Window, with handlers of its own beside the base's.
+DocWin : Window {
+    id: dw
+    required property int serial
+    property bool veto: false
+    title: "doc {serial}"
+    width: 300
+    height: 200
+    destroyOnClose: true
+    Component.onCompleted: { Tally.inits += 1 }
+    onClosing: (close) => {
+        Tally.closings += 1
+        if dw.veto {
+            close.accepted = false
+        }
+    }
+    Label { text: "doc {dw.serial}" }
+}
+
+WindowsProbe : Item {
+    id: root
+    width: 400
+    height: 300
+
+    property DocWin last
+    property int made: 0
+
+    // What bindings see of the registry.
+    property int open: Windows.count
+    property int listed: Windows.all().length
+    property int up: Windows.shown().length
+    property Window front: Windows.active()
+    property string frontTitle: Windows.titleOf(Windows.active())
+    property bool appHasKeys: Windows.appActive()
+    property Window held: last
+    property Window none   // never set: the app's own window
+    property string heldTitle: held.title
+    property int changes: 0
+
+    Connections {
+        target: Windows
+        function onRevisionChanged() { root.changes += 1 }
+    }
+
+    Item { id: box }
+
+    // Windows a delegate makes, one per name.
+    property list<string> names: []
+    Item {
+        id: repBox
+        Repeater {
+            model: root.names
+            delegate: Window { title: "rep " + modelData }
+        }
+    }
+    Instantiator {
+        model: root.names
+        delegate: Window { title: "inst " + modelData }
+    }
+    function addNames() { root.names = ["a", "b"] }
+
+    Window {
+        id: tool
+        title: "Tool"
+        width: 200
+        height: 100
+        Window {
+            id: inner
+            title: "Inner"
+            modality: Dil.WindowModal
+        }
+    }
+    Window { id: free; title: "Free"; independent: true }
+    Window { id: given; title: "Given"; transientParent: tool }
+    Window { id: kept; title: "Kept"; rememberAs: "kept"; width: 320; height: 240 }
+    Window { id: appModal; title: "AppModal"; modality: Dil.ApplicationModal; transientParent: tool }
+    Window { id: appModal2; title: "AppModal2"; modality: Dil.ApplicationModal }
+    // Belongs to appModal2, the newest modal one: works while both are up.
+    Window { id: helper; title: "Helper"; transientParent: appModal2 }
+
+    function openDoc() {
+        root.made += 1
+        root.last = DocWin.create(box, { serial: root.made })
+        root.last.show()
+    }
+    function vetoLast() {
+        let d = root.last
+        d.veto = true
+    }
+    function closeLastThroughWindows() { Windows.close(root.last) }
+    // Made and not kept: windows that may land where a destroyed one was.
+    function makeOthers() {
+        for i in 0..5 {
+            let d = DocWin.create(box, { serial: 100 + i })
+            d.show()
+        }
+    }
+    // Asked twice in one handler: the last one is what happens.
+    function hideThenShowTool() {
+        Windows.hide(tool)
+        Windows.show(tool)
+    }
+    function showAppModal2() { appModal2.show() }
+    function showHelper() { helper.show() }
+    property bool helperBlocked: false
+    property bool appModalBlocked: false
+    property bool appModal2Blocked: false
+    function closeAll() { Windows.closeAll() }
+    function hideAll() { Windows.hideAll() }
+    function showTool() { tool.show() }
+    function showInner() { inner.show() }
+    function showFree() { free.show() }
+    function showGiven() { given.show() }
+    function showKept() { kept.show() }
+    function hideKept() { kept.hide() }
+    function showAppModal() { appModal.show() }
+    function hideAppModal() { appModal.hide() }
+    function hideTool() { tool.hide() }
+    function showToolThroughWindows() { Windows.show(Windows.find("Tool")) }
+    function cascade() { Windows.cascade(30) }
+
+    // Read in a handler, as a binding cannot read through a call.
+    property bool innerOwnedByTool: false
+    property bool givenOwnedByTool: false
+    property bool freeIndependent: false
+    property bool toolOwnedByApp: false
+    property bool toolBlocked: false
+    property bool freeBlocked: false
+    property bool keptBlocked: false
+    property bool innerBlocked: false
+    property bool appBlocked: false
+    function readOwners() {
+        root.innerOwnedByTool = Windows.owner(inner) == tool
+        root.givenOwnedByTool = Windows.owner(given) == tool
+        root.freeIndependent = Windows.isIndependent(free) && Windows.owner(free) == root.none
+        root.toolOwnedByApp = Windows.owner(tool) == root.none && !Windows.isIndependent(tool)
+    }
+    function readBlocked() {
+        root.toolBlocked = Windows.isBlocked(tool)
+        root.freeBlocked = Windows.isBlocked(free)
+        root.keptBlocked = Windows.isBlocked(kept)
+        root.innerBlocked = Windows.isBlocked(inner)
+        root.appBlocked = Windows.isBlocked(root.none)
+        root.appModalBlocked = Windows.isBlocked(appModal)
+        root.appModal2Blocked = Windows.isBlocked(appModal2)
+        root.helperBlocked = Windows.isBlocked(helper)
+    }
+}

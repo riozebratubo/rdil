@@ -1,0 +1,29 @@
+// Keys handlers inside a repeated block: the focused copy's hear the key, and say which
+// copy they are.
+Screen : VerticalLayout {
+    id: root
+    property int rows: 3
+    property int last: -1
+    property int keys: 0
+    spacing: 2
+
+    for i in root.rows {
+        Rectangle {
+            width: 80 + i * 10
+            height: 18
+            color: "#30d0a0"
+            focus: i == 1
+            Keys.onPressed: {
+                root.last = i
+                root.keys += 1
+            }
+            Keys.onReturnPressed: { root.keys += 100 }
+            MouseArea {
+                width: 60
+                height: 18
+                onClicked: { root.rows = root.rows % 4 + 1 }
+            }
+        }
+    }
+    Text { text: "{root.last} {root.keys} {root.rows}" }
+}

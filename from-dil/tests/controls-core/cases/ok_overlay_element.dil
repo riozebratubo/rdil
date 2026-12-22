@@ -1,0 +1,20 @@
+// expect: ok
+// style: both
+// `overlay: true` takes an element out of its parent's layout: the parent
+// neither places nor paints it, and whoever opens it says where it goes.
+Screen : VerticalLayout {
+    id: root
+    property bool showing: false
+
+    Button { text: "Open"; onClicked: { root.showing = true } }
+
+    Rectangle {
+        id: sheet
+        overlay: true
+        width: 200
+        height: 120
+        color: Theme.surfaceContainerHigh
+        visible: root.showing
+        Text { anchors.centerIn: parent; text: "over the screen"; color: Theme.onSurface }
+    }
+}

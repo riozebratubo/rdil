@@ -1,0 +1,9 @@
+// expect: 'A.twice' is computed from other global properties, so it cannot be assigned
+global A {
+    property real one: 1
+    property real twice: one * 2
+}
+Screen : VerticalLayout {
+    id: root
+    Rectangle { height: A.twice; onClicked: { A.twice = 3 } }
+}

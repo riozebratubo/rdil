@@ -1,0 +1,6 @@
+// expect: writes a date as Locale.LongFormat
+// The second argument of Dil.formatDate is a format, not a colour or a number list.
+Day : Text {
+    property date opened: Date.now()
+    text: Dil.formatDate(opened, true)
+}

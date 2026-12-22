@@ -1,0 +1,39 @@
+// A probe for v10: a Flow of buttons that has to wrap inside a ScrollView,
+// which is what the gallery's last row is. Driven by flow-probe.cpp.
+FlowProbe : ScrollView {
+    id: view
+
+    VerticalLayout {
+        id: column
+        width: fill
+        padding: 10
+        spacing: 10
+
+        Rectangle {
+            id: filler
+            width: fill
+            height: 600
+            color: "#222222"
+        }
+
+        Flow {
+            id: row
+            width: fill
+            spacing: 8
+
+            Button { id: b1; text: "A colour" }
+            Button { id: b2; text: "Own background" }
+            Button {
+                id: b3
+                text: "Own label"
+                contentItem: Text {
+                    text: "{b3.text} 0"
+                    color: "#ffffff"
+                    font.pixelSize: 20
+                    horizontalAlignment: "center"
+                    verticalAlignment: "center"
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,33 @@
+// Buttons and what they share (ButtonBase): a press, a click, a toggle, hover, Space,
+// and the label's parts.
+Screen : VerticalLayout {
+    id: root
+    property string title: "Save"
+    property int clicks: 0
+    property bool on: false
+    property bool can: true
+    spacing: 6
+
+    Button {
+        text: root.title
+        enabled: root.can
+        onClicked: { root.clicks += 1 }
+    }
+    Button {
+        text: "Toggle"
+        checkable: true
+        checked: root.on
+        onToggled: { root.clicks += 10 }
+    }
+    Button {
+        text: "Hold"
+        autoRepeat: true
+        onClicked: { root.clicks += 100 }
+        onPressAndHold: { root.clicks += 1000 }
+    }
+    Button { text: "&Delete"; flat: true; onDoubleClicked: { root.clicks += 7 } }
+    ToolButton { text: "T"; onClicked: { root.clicks -= 1 } }
+    RoundButton { text: "+"; onClicked: { root.clicks += 2 } }
+    AbstractButton { text: "plain"; onClicked: { root.clicks += 3 } }
+    Label { text: "{root.clicks}" }
+}

@@ -1,0 +1,16 @@
+[package]
+name = "rdil-color"
+description = "rdil's dynamic colour (DIL's dil/color): Material 3 colour schemes made from one seed colour, on a Rust port of Material Color Utilities' HCT core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+
+[lints]
+workspace = true

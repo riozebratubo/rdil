@@ -1,0 +1,15 @@
+Database {
+    id: notes
+    Migration { version: 1; sql: "CREATE TABLE IF NOT EXISTS note(
+        id INTEGER PRIMARY KEY,
+          text TEXT)" }
+}
+
+Notes {
+  table: "note"
+    AllNotes {
+        query: "SELECT id, text
+                FROM {{table}}"
+        returns:list
+    }
+}

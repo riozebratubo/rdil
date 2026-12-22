@@ -1,0 +1,205 @@
+// ColorPicker -- the body of the ColorDialog as an element of its own, for a
+// colour picked in place (a settings page, a side panel) rather than in a
+// dialog: the square to pick the saturation and lightness in, the hue strip,
+// an alpha strip when asked for, and the colour typed as Hex, RGB, HSV or HSL.
+//
+//     ColorPicker {
+//         id: accent
+//         selectedColor: settings.accent
+//         onEdited: { settings.accent = accent.selectedColor }
+//     }
+//
+// `selectedColor` is what it shows and what it picks. Written from outside it
+// is taken in; a person's pick writes it and says `edited` (once per change,
+// not when the colour is written from outside), and a binding on it is kept,
+// as a control keeps its bindings in DIL. `showAlpha` adds the alpha strip and
+// the alpha fields; `showInputs: false` leaves the typed row out. The square is
+// `squareHeight` tall and as wide as the picker less 12 dp each side (12 dp
+// above it too), so its handle stays inside the picker. Arrows move the point
+// or a strip's handle 10 %, Shift+arrow 1 % (a degree on the hue strip),
+// Page Up / Page Down 10 %, Home and End to the ends. The colour is kept as hue,
+// saturation, lightness and alpha, as ColorDialog keeps it, so a grey does
+// not send the hue strip back to red. The ColorDialog is this inside a Dialog.
+
+native {
+#include "dil/runtime/dil_colorpick.h"
+}
+
+ColorPicker : VerticalLayout {
+    id: control
+
+    property color selectedColor: "#ffffff"
+    property bool showAlpha: false
+    property bool showInputs: true
+    property real squareHeight: 200
+
+    callback edited()
+
+    // The colour as it is held, each 0 to 1. Read them; a pick writes them.
+    readonly property real hue: control.dil_h
+    readonly property real saturation: control.dil_s
+    readonly property real lightness: control.dil_l
+    readonly property real alpha: control.dil_a
+
+    property real dil_h: 0
+    property real dil_s: 0
+    property real dil_l: 1
+    property real dil_a: 1
+
+    width: fill
+    height: content
+    spacing: 0
+
+    onSelectedColorChanged: { control.adopt() }
+    Component.onCompleted: { control.adopt() }
+
+    // A colour written from outside: taken in, unless it is the one already held
+    // (which would move the hue of a grey and feed itself back).
+    function adopt() {
+        let c: color = control.selectedColor
+        if control.dil_same(control.dil_h, control.dil_s, control.dil_l, control.dil_a, c) { return }
+        let keep: real = control.dil_h
+        control.dil_h = control.dil_hslOf(c, keep, 0)
+        control.dil_s = control.dil_hslOf(c, keep, 1)
+        control.dil_l = control.dil_hslOf(c, keep, 2)
+        control.dil_a = control.dil_hslOf(c, keep, 3)
+    }
+
+    // Something in the picker picked a colour: all four are set, the colour they
+    // make becomes `selectedColor`, and `edited` says so when that changed it.
+    // (Written here, not in the native helpers: dilc sees a write only in DIL,
+    // and a binding on `selectedColor` outside would not hear one made there.)
+    function pick(h: real, s: real, l: real, a: real) {
+        let before: color = control.selectedColor
+        control.dil_h = h
+        control.dil_s = s
+        control.dil_l = l
+        control.dil_a = a
+        control.selectedColor = control.dil_rgbaOf(h, s, l, a)
+        if !Dil.colorEqual(before, control.selectedColor) {
+            control.edited()
+        }
+    }
+
+    // The colour the four make, as the square and the strips draw it.
+    function dil_rgbaOf(h: real, s: real, l: real, a: real) -> color native {
+        using namespace dil::colorpick;
+        const Rgba r_ = to_rgba(Hsl{ (float)h, (float)s, (float)l, (float)a });
+        return dil::Color::rgba((uint8_t)r_.r, (uint8_t)r_.g, (uint8_t)r_.b, (uint8_t)r_.a);
+    }
+
+    // Whether the four already make `k`.
+    function dil_same(h: real, s: real, l: real, a: real, k: color) -> bool native {
+        using namespace dil::colorpick;
+        const Rgba r_ = to_rgba(Hsl{ (float)h, (float)s, (float)l, (float)a });
+        return dil::Color::rgba((uint8_t)r_.r, (uint8_t)r_.g, (uint8_t)r_.b, (uint8_t)r_.a) == k;
+    }
+
+    // One of `k`'s hue (0), saturation (1), lightness (2) or alpha (3), a grey
+    // keeping the hue `keep`.
+    function dil_hslOf(k: color, keep: real, which: int) -> real native {
+        using namespace dil::colorpick;
+        const uint32_t u_ = k.u32();
+        const Hsl n_ = from_rgba(Rgba{ (int)(u_ & 0xFFu), (int)((u_ >> 8) & 0xFFu),
+                                       (int)((u_ >> 16) & 0xFFu), (int)((u_ >> 24) & 0xFFu) },
+                                 (float)keep);
+        return which == 0 ? n_.h : which == 1 ? n_.s : which == 2 ? n_.l : n_.a;
+    }
+
+    // The square, 12 dp in from the sides and the top as the strips under it
+    // are: its handle reaches 8 dp past the square's edge at the corners, and
+    // edge to edge it was cut off by whatever clipped the picker (review
+    // 2026-11-21).
+    Item {
+        width: fill
+        height: control.squareHeight + 12
+    SaturationLightnessPicker {
+        x: 12
+        y: 12
+        width: parent.width - 24
+        height: control.squareHeight
+        hue: control.hue
+        saturation: control.saturation
+        lightness: control.lightness
+        color: control.selectedColor
+        Accessible.name: dTr("Saturation and lightness")
+        onPicked: { control.pick(control.hue, sat, light, control.alpha) }
+    }
+    }
+
+    VerticalLayout {
+        width: fill
+        height: content
+        spacing: 12
+        topPadding: 12
+        leftPadding: 12
+        rightPadding: 12
+        bottomPadding: 12
+
+        PickerSlider {
+            position: control.hue
+            // Shift+arrow: one degree.
+            fineStep: 1 / 360
+            Accessible.name: dTr("Hue")
+            onPicked: { control.pick(value, control.saturation, control.lightness, control.alpha) }
+            track: Rectangle {
+                radius: 10
+                color: "#00000000"
+                border.width: 2
+                border.color: "#a0a0a0"
+                Rectangle {
+                    anchors.fill: parent
+                    anchors.margins: 4
+                    radius: 10
+                    gradient: Gradient {
+                        angle: 90
+                        GradientStop { position: 0;        color: "#ff0000" }
+                        GradientStop { position: 0.166666; color: "#ffff00" }
+                        GradientStop { position: 0.333333; color: "#00ff00" }
+                        GradientStop { position: 0.5;      color: "#00ffff" }
+                        GradientStop { position: 0.666666; color: "#0000ff" }
+                        GradientStop { position: 0.833333; color: "#ff00ff" }
+                        GradientStop { position: 1;        color: "#ff0000" }
+                    }
+                }
+            }
+        }
+
+        PickerSlider {
+            visible: control.showAlpha
+            position: control.alpha
+            Accessible.name: dTr("Alpha")
+            onPicked: { control.pick(control.hue, control.saturation, control.lightness, value) }
+            track: Rectangle {
+                radius: 10
+                color: "#00000000"
+                border.width: 2
+                border.color: "#a0a0a0"
+                Checkers {
+                    anchors.fill: parent
+                    anchors.margins: 4
+                }
+                Rectangle {
+                    anchors.fill: parent
+                    anchors.margins: 4
+                    radius: 10
+                    gradient: Gradient {
+                        angle: 90
+                        GradientStop { position: 0; color: "#00000000" }
+                        GradientStop { position: 1; color: Dil.rgba(control.selectedColor.r, control.selectedColor.g, control.selectedColor.b, 1) }
+                    }
+                }
+            }
+        }
+
+        ColorInputs {
+            visible: control.showInputs
+            hue: control.hue
+            saturation: control.saturation
+            lightness: control.lightness
+            alpha: control.alpha
+            showAlpha: control.showAlpha
+            onColorModified: { control.pick(h, s, l, a) }
+        }
+    }
+}

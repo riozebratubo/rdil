@@ -1,0 +1,43 @@
+// Probe (2026-12-13): a Menu opened and closed by a Timer, no input, to compare how
+// rdil and DIL pace a popup's show/hide animation (DIL_FRAMES=1 on both). The same
+// file builds with dilc (DIL's samples layout) and rdilc.
+
+Menuanim : Item {
+    id: root
+    width: 640
+    height: 480
+
+    property int cycles: 0
+
+    Rectangle { anchors.fill: parent; color: "#303030" }
+
+    Button {
+        id: opener
+        x: 40
+        y: 40
+        text: "File"
+    }
+
+    Menu {
+        id: menu
+        MenuItem { text: "New" }
+        MenuItem { text: "Open" }
+        MenuItem { text: "Save" }
+        MenuItem { text: "Save as" }
+        MenuItem { text: "Quit" }
+    }
+
+    Timer {
+        interval: 700
+        repeat: true
+        running: true
+        onTriggered: {
+            if (menu.visible) {
+                menu.close()
+            } else {
+                menu.popup(opener.x, opener.y + opener.height)
+                root.cycles = root.cycles + 1
+            }
+        }
+    }
+}

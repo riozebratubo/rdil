@@ -1,0 +1,583 @@
+// req_test.req -- what the .req unit test compiles.
+//
+// Every block here points at tests/net-core/net_fake_backend.h, which is a
+// server made of if-statements: /ok answers "hello", /echo sends the request's
+// body back, /big/<n> sends n bytes, /status/<code> answers with that code,
+// /redirect/<n> redirects n times, /flaky/<n> fails n times and then works,
+// and /seen records what the last request carried. So everything below is
+// testable with no network in the room.
+//
+// It is also the worked example of the language: base and url, all four kinds
+// of field, the five types, mangling and `as`, required fields, `use` in its
+// three forms, interpolation with its builtins, and every settings line.
+
+native {
+// The app's own types a result maps into (app::Person, app::Address, app::Tag,
+// app::Contact, app::contacts()) are the test crate's: lib.rs, `pub mod app`.
+}
+
+//-----------------------------------------------------------------------------
+// The block every other one reuses. It declares no url, so it has no send().
+//-----------------------------------------------------------------------------
+
+Common {
+    id: common
+
+    base    "http://fake.invalid/"
+    header  string "Accept": "application/json"
+    timeout connect 1500 read 2500
+    retry   0
+    cookies off
+    tls     cleartext on              // the fake backend is plain http
+
+    header  string "Apply-X": ""      // overridden by GetOk below
+    param   string "Token": null      // interpolation only; left out when unset
+}
+
+//-----------------------------------------------------------------------------
+// The plain ones
+//-----------------------------------------------------------------------------
+
+GetOk {
+    id: ok
+    use request Common
+    url  "ok"
+
+    header string "Apply-X": "mine"   // an own declaration beats a reused one
+    header int    "Mode": 4
+    header string "X-Api-Key": "" as key
+
+    result string
+}
+
+GetBytes {
+    id: bytes
+    use request Common
+    url "big/2048"
+    result bytearray
+}
+
+// No result clause: the facts, and the raw body.
+HeadOk {
+    id: headok
+    use request Common
+    url  "ok"
+    verb head
+}
+
+//-----------------------------------------------------------------------------
+// Fields, in all four kinds and all five types
+//-----------------------------------------------------------------------------
+
+Query {
+    id: query
+    use request Common
+    url "ok"
+
+    param get string       "q"
+    param get int          "page":    1
+    param get real         "ratio":   0.5
+    param get bool         "verbose": false
+    param get list<string> "tag":     ["red", "green"]
+    param get string       "opt":     null      // left out when unset
+
+    result string
+}
+
+// {Name} in a url, percent-encoded on the way in, and a field that is only
+// there to be interpolated.
+Person {
+    id: person
+    use request Common
+    url   "people/{Number}/{id}"
+    param string "Number"                       // required: no default
+    result string
+}
+
+// A POST whose params become an application/x-www-form-urlencoded body.
+PostThing {
+    id: post
+    use request Common
+    url  "echo"
+    verb post
+
+    param post string "name"
+    param post int    "age": 7
+    result string
+}
+
+//-----------------------------------------------------------------------------
+// `use` in its three forms, and what a reused declaration does
+//-----------------------------------------------------------------------------
+
+Required {
+    id: required
+    header string "NoDefault"        // required here
+    param  get string "Also"         // and here
+}
+
+// Question 5, answered: a block that gives a reused required field a default
+// satisfies it, and sending without setting it sends the default.
+Relaxed {
+    id: relaxed
+    use request Common
+    use request Required
+    url    "ok"
+    header string "NoDefault": "filled in"
+    param  get string "Also": "too"
+    result string
+}
+
+// Only the headers, so "Also" does not come along.
+HeadersOnly {
+    id: headersonly
+    use request Common
+    use headers Required
+    url    "ok"
+    header string "NoDefault": "h"
+    result string
+}
+
+// Only the params, so "NoDefault" does not.
+ParamsOnly {
+    id: paramsonly
+    use request Common
+    use params Required
+    url   "ok"
+    param get string "Also": "p"
+    result string
+}
+
+//-----------------------------------------------------------------------------
+// The settings
+//-----------------------------------------------------------------------------
+
+Flaky {
+    id: flaky
+    use request Common
+    url   "flaky/2"
+    retry 3
+    result string
+}
+
+NotFound {
+    id: notfound
+    use request Common
+    url "status/404"
+    result string
+}
+
+Redirected {
+    id: redirected
+    use request Common
+    url       "redirect/2"
+    redirects 5
+    result string
+}
+
+NoRedirect {
+    id: noredirect
+    use request Common
+    url       "redirect/2"
+    redirects off
+    result string
+}
+
+Authed {
+    id: authed
+    use request Common
+    url  "ok"
+    auth bearer "{Token}"            // the interpolation-only param, on the wire
+    agent "dil-req-test/1.0"
+    result string
+}
+
+// D4: Digest, `any`, and the two-phase timeout
+DigestAuthed {
+    id: digestauthed
+    use request Common
+    url  "ok"
+    auth digest "calibre" "{Token}"
+    timeout first-byte 600000 stall 60000
+    result string
+}
+
+AnyAuthed {
+    id: anyauthed
+    use request Common
+    url  "ok"
+    auth any "calibre" "secret"
+    timeout stall 4000
+    result string
+}
+
+Quiet {
+    id: quiet
+    use request Common
+    url "big/4096"
+    discard body                     // the payload only, not a second copy
+    result string
+}
+
+// A url of its own rather than one joined to a base, and a header whose name
+// needs mangling twice over.
+Absolute {
+    id: absolute
+    url    "http://fake.invalid/ok"
+    tls    cleartext on
+    header string "X-Two-Words": "yes"
+    result string
+}
+
+// A whole address the app built itself: `raw` puts it in unescaped, where an
+// ordinary {Name} would have its ':' and '/' escaped. An app's port, for
+// calibre.req's library root (scheme, host, port and a URL prefix).
+RawBase {
+    id: rawbase
+    param raw string "Root"
+    param     string "Leaf": "a b/c"
+    base   "{Root}/"
+    url    "ajax/{Leaf}"
+    tls    cleartext on
+    result string
+}
+
+//-----------------------------------------------------------------------------
+// The json results
+//-----------------------------------------------------------------------------
+
+// Untyped: the document as it came. Nesting and types survive, and reading it
+// cannot fail.
+Raw {
+    id: raw
+    use request Common
+    url "json/anything"
+    result json object
+}
+
+// Typed, into classes the app already has: a struct written through its
+// fields, a class with nothing but setters, and one of each in Person.
+GetPerson {
+    id: getperson
+    use request Common
+    url "json/person"
+
+    result json object {
+        type native "app::Person"
+
+        member int    "age"      path "/person/age"        // set_age(), and required
+        member string "name"     path "/person/name"       // a plain field
+        member real   "score"    path "/person/score"
+        member bool   "active"   path "/person/active"
+        member string "nickname" path "/person/nickname": null   // left as it was
+        member int    "rank"     path "/person/rank": 9          // the default, when absent
+
+        // A nested object, into a class that has only setters. The members'
+        // paths are relative to it, and default to their own names.
+        member object<app::Address> "home" path "/person/home" {
+            type native "app::Address"
+            member string "city"
+            member string "zip": "none"
+        }
+
+        // A list of objects; each member's path is relative to its element.
+        member list<app::Tag> "tags" path "/person/tags" {
+            type native "app::Tag"
+            member string "name"
+            member int    "weight": 0
+        }
+
+        member list<string> "words" path "/person/words"
+    }
+}
+
+// The same mapping, reused whole through `use`, against answers that are
+// wrong in one way each.
+Loose     { id: loose     use request GetPerson url "json/loose" }     // quoted numbers, 1 for true
+LooseNull { id: loosenull use request GetPerson url "json/null" }      // null is absent
+NoMember  { id: nomember  use request GetPerson url "json/nomember" }  // no "age"
+BadMember { id: badmember use request GetPerson url "json/wrong" }     // "age" is an object
+BadJson   { id: badjson   use request GetPerson url "json/bad" }       // not json at all
+NotObject { id: notobject use request GetPerson url "json/notobject" } // the document is a list
+
+// A mapped result and `discard body`: the payload only, not a second copy.
+QuietPerson {
+    id: quietperson
+    use request GetPerson
+    url "json/person"
+    discard body
+}
+
+// A struct dilc writes, holding another one.
+GetHello {
+    id: hello
+    use request Common
+    url "json/anything"
+
+    result json object {
+        type "Hello"
+        member string "hello"
+        member int    "n"
+        member object "deep" path "/deep" {
+            type "Deep"
+            member list<string> "list"    // [1, 2, 3] read as strings
+        }
+    }
+}
+
+// An array, into a std::vector<T>.
+ListPeople {
+    id: people
+    use request Common
+    url "json/people"
+
+    result json array path "/people" {
+        type native "app::Contact"
+        member string "id"
+        member string "name"
+        member int    "age": 0
+    }
+}
+
+// ...and straight into a model, replacing every row.
+FillContacts {
+    id: fill
+    use request Common
+    url "json/people"
+
+    result json array path "/people" into model "app::contacts()" {
+        type native "app::Contact"
+        member string "id"
+        member string "name"
+        member int    "age": 0
+    }
+}
+
+// ...or merged by a key, so a row that is still there keeps its place.
+MergeContacts {
+    id: merge
+    use request Common
+    url "json/people2"
+
+    result json array path "/people" into model "app::contacts()" key "id" {
+        type native "app::Contact"
+        member string "id"
+        member string "name"
+        member int    "age": 0
+    }
+}
+
+// The array is not where the path says.
+NoArray { id: noarray use request ListPeople url "json/nopeople" }
+
+// One row of it will not map, which fails the answer rather than half of it.
+BadRow  { id: badrow  use request ListPeople url "json/badrow" }
+
+//-----------------------------------------------------------------------------
+// The bodies
+//-----------------------------------------------------------------------------
+//
+// PostThing above is the default form body. These are the four other shapes,
+// all against /echo, which sends back exactly what it was given.
+
+// The post params as one JSON object, in their declared types.
+PostJson {
+    id: postjson
+    use request Common
+    url  "echo"
+    verb post
+
+    param post string       "name"
+    param post int          "age":  7
+    param post bool         "ok":   true
+    param post real         "size": 1.5
+    param post list<string> "tag":  ["red", "green"]
+
+    body json
+    result string
+}
+
+// The whole body, written by the block and interpolated.
+PostRaw {
+    id: postraw
+    use request Common
+    url  "echo"
+    verb post
+
+    param string "Number"                  // interpolation only
+    body raw "hello {Number}" type "text/plain; charset=utf-8"
+    result string
+}
+
+// ...and the same with no `type`, which is that one by default.
+PostRawPlain {
+    id: postrawplain
+    use request Common
+    url  "echo"
+    verb post
+    body raw "plain"
+    result string
+}
+
+// A file on disk, read as it is sent. The path is a field, so the test can
+// point it at something it wrote itself.
+PostFile {
+    id: postfile
+    use request Common
+    url  "echo"
+    verb post
+
+    param string "Path"
+    body file "{Path}"
+    result string
+}
+
+// multipart/form-data: a part per post param, and a file part per `file`
+// field.
+PostMultipart {
+    id: postmulti
+    use request Common
+    url  "echo"
+    verb post
+
+    param post string "note": "from DIL"
+    param post file   "photo" type "image/png"
+
+    body multipart
+    result string
+}
+
+// dilc review 2026-10-19 RN-5 (user decision): a declared type after json,
+// form and multipart -- the runtime sends it instead of the kind's own.
+PostJsonTyped {
+    id: postjsontyped
+    use request Common
+    url  "echo"
+    verb post
+    param post int "n": 1
+    body json type "application/vnd.api+json"
+    result string
+}
+PostFormTyped {
+    id: postformtyped
+    use request Common
+    url  "echo"
+    verb post
+    param post string "q": "a"
+    body form type "application/x-www-form-urlencoded; charset=utf-8"
+    result string
+}
+PostMultiTyped {
+    id: postmultityped
+    use request Common
+    url  "echo"
+    verb post
+    param post string "note": "n"
+    body multipart type "multipart/related"
+    result string
+}
+
+// A PUT carries a body too.
+PutRaw {
+    id: putraw
+    use request Common
+    url  "echo"
+    verb put
+    body raw "put me"
+    result string
+}
+
+//-----------------------------------------------------------------------------
+// The file results
+//-----------------------------------------------------------------------------
+
+// Straight to disk: the bytes are written as they arrive and the Result holds
+// the path rather than the payload.
+GetFile {
+    id: getfile
+    use request Common
+    url "big/4096"
+
+    param raw string "Dir"                 // where the test wants it: an absolute
+                                           // directory, so raw -- a bound value
+                                           // in a file result loses its separators
+    param string "Name": "answer.bin"
+    // A builtin and a field in one name. A default is used as it stands --
+    // interpolation is one level deep -- so the {id} belongs here and not in
+    // the default above.
+    result file "{Dir}" "{id}-{Name}"
+}
+
+// The same, under one of the platform's own directories -- nothing has to be
+// called for {cache} to mean something.
+CacheFile {
+    id: cachefile
+    use request Common
+    url "big/1024"
+    result file "{cache}/dil-req-test" "cached.bin"
+}
+
+// A name made of a value the caller set, which loses its path separators on
+// the way in: a field names a file and never a directory.
+NamedFile {
+    id: namedfile
+    use request Common
+    url "big/64"
+
+    param raw string "Dir"
+    param string "Leaf"
+    result file "{Dir}" "{Leaf}.bin"
+}
+
+// A directory that cannot be made: the failure happens before the wire.
+BadDir {
+    id: baddir
+    use request Common
+    url "ok"
+
+    param raw string "Dir"
+    result file "{Dir}" "x.bin"
+}
+
+// An answer that is not a 2xx still writes nothing, and says why.
+MissingFile {
+    id: missingfile
+    use request Common
+    url "status/404"
+
+    param raw string "Dir"
+    result file "{Dir}" "never.bin"
+}
+
+// review 2026-11-02e: a value that is "." or ".." -- alone, or with its
+// neighbour -- names no directory above the one the template named.
+DotFile {
+    id: dotfile
+    use request Common
+    url "big/64"
+
+    param raw string "Dir"
+    param string "A"
+    param string "B": ""
+    param string "Leaf"
+    result file "{Dir}/{A}{B}" "{Leaf}"
+}
+
+// review 2026-11-08: an int default at the ends of a 64-bit int. It was read
+// through the token's double, so 9223372036854775807 was refused, 2^53 + 1 came
+// out rounded, and -9223372036854775808 as a member default wrote C++ that does
+// not compile.
+IntEdges {
+    id: intedges
+    use request Common
+    url "json/hello"
+
+    param get int "hi":  9223372036854775807
+    param get int "lo":  -9223372036854775808
+    param get int "odd": 9007199254740993
+    result json object {
+        type "Edges"
+        member int "hi": 9223372036854775807
+        member int "lo": -9223372036854775808
+    }
+}

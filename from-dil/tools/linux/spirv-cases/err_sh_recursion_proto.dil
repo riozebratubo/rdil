@@ -1,0 +1,15 @@
+// expect: recursion (
+// SH-4: recursion through a prototype (spirv-val, GL link, fxc X3500 refused it).
+Case : Item {
+    Rectangle {
+        width: 40; height: 40
+        ShaderEffect {
+            u0: 0.5
+            fragment {
+                float f(float x);
+                float f(float x) { return x < 0.1 ? x : f(x - 0.1); }
+                void main() { fColor = vec4(f(u0)); }
+            }
+        }
+    }
+}

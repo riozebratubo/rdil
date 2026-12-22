@@ -1,0 +1,150 @@
+// Controls review PASS 21 (2026-10-21): the fourth look the same day, at the
+// containers and the controls passes 18-20 did not read for logic (SplitView
+// past its orientation's type, Page, GroupBox, Pane, TextField's floating
+// label, RoundButton's size). Each check states the control's own documented
+// contract (or the expected behaviour); the dtest asserts it. A failure is a finding.
+//
+//   svo   SplitView: `orientation` flipped to Dil.Vertical at run time stacks
+//         the panes down (its header: "Dil.Horizontal ... or Dil.Vertical").
+//   sva   ... and a pane's SplitView.preferredHeight written after the flip is
+//         taken ("a handler may write them at any time: the panes are placed
+//         again the frame after").
+//   pgs   Page: `spacing` written puts that room between the header and the
+//         content (a relayout).
+//   gbh   GroupBox given a height: its content item fills it less the title
+//         and the paddings, as a Pane's and a Frame's do (the availableHeight).
+//   pnh   Pane given a height: the same (the control case).
+//   tfl   TextField's floating label (the styles that float one): a long
+//         placeholder stays inside the field (MaterialPlaceholderText is
+//         `width: availableWidth; elide: Text.ElideRight`).
+//   rbs   RoundButton with a short label: `size` tall, as usual (pass 17's
+//         pre-existing material2 note: 64, not 52).
+
+ControlsProbe1021e : Item {
+    id: root
+
+    Rectangle { anchors.fill: parent; color: Theme.surface }
+
+    // ---- svo / sva -----------------------------------------------------------------
+    property int splitOri: Dil.Horizontal
+    SplitView {
+        id: sv
+        x: 10; y: 10; width: 300; height: 200
+        orientation: root.splitOri
+        Rectangle { id: sp1; color: "#c04040"; SplitView.preferredWidth: 100; SplitView.preferredHeight: 60 }
+        Rectangle { id: sp2; color: "#4040c0"; SplitView.fillWidth: true; SplitView.fillHeight: true }
+    }
+    function splitVertical() { root.splitOri = Dil.Vertical }
+    function splitAsk() { sp1.SplitView.preferredHeight = 120 }
+
+    // ---- pgs -----------------------------------------------------------------------
+    Page {
+        id: pg
+        x: 10; y: 230; width: 300; height: 200
+        spacing: 10
+        header: ToolBar { id: pgHead }
+        Item { id: pgBody; anchors.fill: parent }
+    }
+
+    // ---- gbh / pnh -----------------------------------------------------------------
+    GroupBox {
+        id: gb
+        x: 10; y: 450; width: 300; height: 200
+        title: "Group"
+        Item { id: gbBody; anchors.fill: parent }
+    }
+    readonly property real gbBottomPad: gb.bottomPadding
+    Pane {
+        id: pn
+        x: 330; y: 450; width: 300; height: 200
+        Item { id: pnBody; anchors.fill: parent }
+    }
+    readonly property real pnBottomPad: pn.bottomPadding
+
+    // ---- tfl -----------------------------------------------------------------------
+    readonly property bool floats: Theme.textFieldFloatingLabel
+    TextField {
+        id: tf
+        x: 330; y: 10; width: 150
+        placeholderText: "Search for books, authors and series"
+    }
+    readonly property real tfRightPad: tf.rightPadding
+
+    // ---- rbs -----------------------------------------------------------------------
+    RoundButton { id: rb; x: 330; y: 100; text: "+" }
+    readonly property real rbSize: rb.size
+}
+
+// ---- the fixes' own checks (2026-10-21, after the review) -----------------------
+//   mba   MenuBarItem opens the Menu written in it, with no onClicked.
+//   mbh   with one bar menu open, the mouse resting on another item opens its menu.
+//   mbk   Left/Right in an open bar menu go to the menu beside it, first row lit.
+//   mbt   Alt tapped / F10: the keyboard on the bar's first item; Right moves,
+//         Down opens with the first row lit; Escape on the bar gives the
+//         keyboard back to the field that had it.
+//   tbx   TabButtons in a Row (no TabBar) uncheck each other (autoExclusive).
+//   gbg   GroupBox takes a `background:` element, drawn the frame's size.
+ControlsProbe1021eFix : Item {
+    id: root
+    Rectangle { anchors.fill: parent; color: Theme.surface }
+
+    MenuBar {
+        id: mb
+        x: 0; y: 0; width: 400
+        MenuBarItem {
+            id: mbFile
+            text: "File"
+            Menu {
+                id: fileMenu
+                MenuItem { text: "New" }
+                MenuItem { text: "Open" }
+            }
+        }
+        MenuBarItem {
+            id: mbEdit
+            text: "Edit"
+            Menu {
+                id: editMenu
+                MenuItem { text: "Cut" }
+                MenuItem { text: "Paste" }
+            }
+        }
+    }
+    readonly property bool fileOpen: fileMenu.opened
+    readonly property bool fileMenuFocus: fileMenu.activeFocus
+    readonly property int  fileIndex: fileMenu.currentIndex
+    readonly property bool editOpen: editMenu.opened
+    readonly property int  editIndex: editMenu.currentIndex
+    readonly property bool fileFocus: mbFile.visualFocus
+    readonly property bool editFocus: mbEdit.visualFocus
+    readonly property bool editHover: mbEdit.hovered
+    function closeMenus() { fileMenu.close(); editMenu.close() }
+    function openFile() { fileMenu.open() }
+
+    Button {
+        id: plainBtn
+        x: 250; y: 400; text: "More"
+        onClicked: { plainMenu.open() }
+        Menu { id: plainMenu; MenuItem { text: "A" }; MenuItem { text: "B" } }
+    }
+    readonly property int plainIndex: plainMenu.currentIndex
+    readonly property bool plainOpen: plainMenu.opened
+    TextField { id: fld; x: 10; y: 400; width: 200 }
+    readonly property bool fldFocus: fld.visualFocus
+    function focusField() { fld.forceActiveFocus() }
+
+    Row {
+        x: 10; y: 480
+        TabButton { id: tx1; text: "One"; checked: true }
+        TabButton { id: tx2; text: "Two" }
+    }
+    readonly property bool tx1On: tx1.checked
+    readonly property bool tx2On: tx2.checked
+
+    GroupBox {
+        id: gbx
+        x: 10; y: 540; width: 300; height: 140
+        title: "Group"
+        background: Rectangle { id: gbxBg; color: "#40c04040" }
+    }
+}

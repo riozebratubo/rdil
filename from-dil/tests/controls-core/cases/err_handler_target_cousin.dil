@@ -1,0 +1,12 @@
+// expect: is no item this handler can move
+// A target inside another repeated block has no one of it to move.
+Dragging : Item {
+    for i in 0..3 {
+        Rectangle { id: cell; width: 20; height: 20 }
+    }
+    Rectangle {
+        width: 20
+        height: 20
+        DragHandler { target: cell }
+    }
+}

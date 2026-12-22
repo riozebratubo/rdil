@@ -1,0 +1,87 @@
+[
+  {
+    "label": "rdil: check this file",
+    "command": "@RDILC@",
+    "args": ["--check", "--lint", "$ZED_FILE"],
+    "reveal": "always",
+    "use_new_terminal": false
+  },
+  {
+    "label": "rdil: check whole app",
+    "command": "@RDILC@",
+    "args": ["--check-app", "--all", "--lint", "$ZED_FILE"],
+    "reveal": "always",
+    "use_new_terminal": false
+  },
+  {
+    "label": "rdil: format this file",
+    "command": "@RDILC@",
+    "args": ["--format", "--write", "$ZED_FILE"],
+    "reveal": "never",
+    "use_new_terminal": false
+  },
+  {
+    "label": "rdil: build APK (this app)",
+    "command": "pwsh",
+    "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "@RUST@/zed/tools/rdil-task.ps1", "build", "$ZED_FILE"],
+    "reveal": "always",
+    "use_new_terminal": false
+  },
+  {
+    "label": "rdil: build Windows exe (this app)",
+    "command": "pwsh",
+    "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "@RUST@/zed/tools/rdil-task.ps1", "buildwin", "$ZED_FILE"],
+    "reveal": "always",
+    "use_new_terminal": false
+  },
+  {
+    "label": "rdil: build + install on phone",
+    "command": "pwsh",
+    "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "@RUST@/zed/tools/rdil-task.ps1", "install", "$ZED_FILE"],
+    "reveal": "always",
+    "use_new_terminal": false
+  },
+  {
+    "label": "rdil: desktop preview (hot reload on save)",
+    "command": "pwsh",
+    "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "@RUST@/zed/tools/rdil-task.ps1", "preview", "$ZED_FILE"],
+    "reveal": "no_focus",
+    "use_new_terminal": true,
+    "allow_concurrent_runs": false
+  },
+  {
+    "label": "rdil: preview screenshot",
+    "command": "pwsh",
+    "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "@RUST@/zed/tools/rdil-task.ps1", "shot", "$ZED_FILE"],
+    "reveal": "always",
+    "use_new_terminal": false
+  },
+  {
+    "label": "rdil: debugger (this app)",
+    "command": "pwsh",
+    "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "@RUST@/zed/tools/rdil-task.ps1", "debug", "$ZED_FILE"],
+    "reveal": "no_focus",
+    "use_new_terminal": true
+  },
+  {
+    "label": "rdil: phone log (this app)",
+    "command": "pwsh",
+    "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "@RUST@/zed/tools/rdil-task.ps1", "logcat-app", "$ZED_FILE"],
+    "reveal": "always",
+    "use_new_terminal": true
+  },
+  {
+    "label": "rdil: phone log (all apps)",
+    "command": "pwsh",
+    "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "@RUST@/zed/tools/rdil-task.ps1", "logcat", "$ZED_FILE"],
+    "reveal": "always",
+    "use_new_terminal": true
+  },
+  {
+    "label": "rdil: rebuild rdilc",
+    "command": "cargo",
+    "args": ["build", "-p", "rdilc", "--release", "--manifest-path", "@RUST@/Cargo.toml"],
+    "reveal": "always",
+    "use_new_terminal": false
+  }
+]

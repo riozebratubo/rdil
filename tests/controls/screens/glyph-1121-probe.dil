@@ -1,0 +1,24 @@
+// icon.glyph / icon.family (2026-11-21): a glyph of an
+// icon font drawn in the picture's place on a control's label.
+// Driven by glyph_1121_probe_dtest.cpp.
+Glyph1121 : Column {
+    id: root
+    width: 400
+    spacing: 4
+
+    // A menu row with a glyph beside its text.
+    Menu { id: m; MenuItem { id: mi; text: "Settings"; icon.glyph: ""; icon.family: "SegoeIcons"; icon.width: 16 } }
+    // The same row as a plain ItemDelegate, to read it laid out in the page.
+    ItemDelegate { id: idg; width: 300; text: "Edit"; icon.glyph: ""; icon.width: 16 }
+    // Without any icon: the text where an iconless row puts it.
+    ItemDelegate { id: idn; width: 300; text: "Edit" }
+    // A button with only the glyph, in a colour of its own.
+    Button { id: bg; icon.glyph: ""; icon.color: "#ff0000"; display: Display.IconOnly }
+    // A picture given as well wins: the glyph is not drawn.
+    ItemDelegate { id: both; width: 300; text: "Both"; icon.source: "svgs/square.svg"; icon.glyph: "" }
+    // A glyph given later is drawn from then on.
+    ItemDelegate { id: late; width: 300; text: "Late" }
+
+    function giveLate() { late.icon.glyph = "" }
+    function openMenu() { m.open() }
+}

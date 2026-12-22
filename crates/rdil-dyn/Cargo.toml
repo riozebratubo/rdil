@@ -1,0 +1,18 @@
+[package]
+name = "rdil-dyn"
+description = "rdil's dynamic layouts from data (DIL's dil::dyn): JSON documents built into trees, signed documents (Ed25519), documents fetched"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+rdil-ui = { path = "../rdil-ui" }
+rdil-net = { path = "../rdil-net" }
+
+[lints]
+workspace = true
