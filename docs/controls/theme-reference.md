@@ -12,7 +12,7 @@ is a plain value an app may set (`Theme.dark = true`, `Theme.accentLight =
 "#00897b"`), and an expression is worked out from the others, so it follows
 them. See [Styles and the Theme](01-styles-and-theme.md) for how to use them.
 
-## Shared by every style (431 properties)
+## Shared by every style (433 properties)
 
 | property | type | material | simple | material2 | fluent | cupertino | materialyou |
 |---|---|---|---|---|---|---|---|
@@ -327,6 +327,8 @@ them. See [Styles and the Theme](01-styles-and-theme.md) for how to use them.
 | `drawerDragMargin` | real | `20` | `20` | `20` | `20` | `20` | `20` |
 | `toolTipColor` | color | `inverseSurface` | `inverseSurface` | `toolTipBase` | `flyoutFill` | `dark ? "#48484a" : "#2c2c2e"` | `inverseSurface` |
 | `toolTipTextColor` | color | `inverseOnSurface` | `inverseOnSurface` | `toolTipText` | `textPrimary` | `"#ffffff"` | `inverseOnSurface` |
+| `toolTipOutline` | color | `"#00000000"` | `"#00000000"` | `"#00000000"` | `dark ? "#ffffff24" : "#00000024"` | `"#00000000"` | `"#00000000"` |
+| `toolTipOutlineWidth` | real | `0` | `0` | `0` | `1` | `0` | `0` |
 | `toolTipRadius` | real | `4` | `6` | `4` | `controlRadius` | `8` | `shapeExtraSmall` |
 | `toolTipPadding` | real | `8` | `8` | `8` | `8` | `8` | `8` |
 | `popupEnterDuration` | real | `220` | `0` | `150` | `83` | `200` | `220` |

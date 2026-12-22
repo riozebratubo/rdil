@@ -470,6 +470,8 @@ struct MenuItemEntry {
     click: Fire,
     /// `() -> bool`: whether it opens a submenu
     submenu: Fire,
+    /// `() -> string`: its label, `&` and all
+    text: Fire,
     /// The row the menu's currentIndex names (menu_current): a row that goes while it is
     /// takes the highlight with it (menu_item_leave).
     lit: bool,
@@ -502,14 +504,14 @@ fn menu_of_item(cx: &Cx, e: &MenuItemEntry) -> Option<MenuEntry> {
 }
 
 /// A MenuItem says it is there: `item` is the row it contributes to its menu's column.
-pub fn menu_item_join(cx: &mut Cx, me: ItemId, item: ItemId, set_highlighted: Fire, click: Fire, submenu: Fire) {
+pub fn menu_item_join(cx: &mut Cx, me: ItemId, item: ItemId, set_highlighted: Fire, click: Fire, submenu: Fire, text: Fire) {
     if let Some(&i) = cx.nav.menu_item_at.get(&me) {
         let e = &mut cx.nav.menu_items[i];
-        (e.item, e.set_highlighted, e.click, e.submenu) = (item, set_highlighted, click, submenu);
+        (e.item, e.set_highlighted, e.click, e.submenu, e.text) = (item, set_highlighted, click, submenu, text);
         return;
     }
     cx.nav.menu_item_at.insert(me, cx.nav.menu_items.len());
-    cx.nav.menu_items.push(MenuItemEntry { me, item, set_highlighted, click, submenu, lit: false });
+    cx.nav.menu_items.push(MenuItemEntry { me, item, set_highlighted, click, submenu, text, lit: false });
 }
 
 pub fn menu_item_leave(cx: &mut Cx, d: Dispatch<'_>, me: ItemId) {
@@ -629,6 +631,17 @@ pub fn menu_row_submenu(cx: &mut Cx, d: Dispatch<'_>, me: ItemId, index: i32) ->
     match menu_row(cx, &m, index) {
         Some(e) => call(cx, d, Some(e.submenu), Call::new()).ret_bool(),
         None => false,
+    }
+}
+
+/// The label of the row `index`, its `&` and all: what a typed letter is looked for in. ""
+/// for a row that cannot be picked (a separator, one that is disabled or hidden) and past
+/// the end.
+pub fn menu_row_text(cx: &mut Cx, d: Dispatch<'_>, me: ItemId, index: i32) -> String {
+    let Some(m) = cx.nav.menu(me) else { return String::new() };
+    match menu_row(cx, &m, index) {
+        Some(e) if cx.tree.get(e.item).is_some_and(|r| r.visible && r.enabled) => call(cx, d, Some(e.text), Call::new()).ret_text,
+        _ => String::new(),
     }
 }
 

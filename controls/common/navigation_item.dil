@@ -173,7 +173,13 @@ NavigationItem : ButtonBase {
                 color: control.textColor
                 font.pixelSize: control.font_pixelSize
                 font.family: control.font_family
-                font.weight: control.font_weight
+                // The whole font group, as a button's label takes it.
+                font.weight: control.dil_shownWeight
+                font.italic: control.font_italic
+                font.underline: control.font_underline
+                font.strikeout: control.font_strikeout
+                font.capitalization: control.font_capitalization
+                font.letterSpacing: control.font_letterSpacing
                 horizontalAlignment: Text.AlignHCenter
                 elide: Text.ElideRight
                 width: Math.max(1, control.width - 4)

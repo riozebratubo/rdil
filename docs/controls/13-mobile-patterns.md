@@ -107,6 +107,8 @@ Page {
   call `expand()` or `collapse()`.
 - Let go part way, it settles to the nearer end (enterAlways anywhere;
   exitUntilCollapsed while the list is at its top).
+- The mouse wheel moves it as a finger does; the app scrolling the list itself
+  (`positionViewAtIndex`, the list's keys) does not.
 
 The bar takes the part of the scroll it uses, as Android's nested scrolling
 does, so rows follow the finger exactly while the bar changes height above

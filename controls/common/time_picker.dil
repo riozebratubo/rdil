@@ -438,6 +438,7 @@ TimePicker : Item {
             // The hour first in every language, as the boxes above.
             LayoutMirroring.enabled: false
             SpinBox {
+                Accessible.name: dTr("Hour")
                 from: control.is24Hour ? 0 : 1
                 to: control.is24Hour ? 23 : 12
                 value: control.is24Hour ? control.hour : control.hour12
@@ -461,6 +462,7 @@ TimePicker : Item {
                 fontSize: Theme.titleFontSize
             }
             SpinBox {
+                Accessible.name: dTr("Minute")
                 from: 0
                 to: 59
                 value: control.minute

@@ -138,7 +138,8 @@ thing:
   whether the mouse wheel over it steps it. Off unless you turn it on, as in
   Others differ -- a control in a page that scrolls would otherwise take the wheel from
   the page. A touchpad's small parts of a notch are gathered: a SpinBox, a
-  ComboBox, a Tumbler and a TabBar step once per whole notch.
+  ComboBox, a Tumbler and a TabBar step once per whole notch, as do a Slider
+  and a Dial with a `stepSize` (with none they follow the parts smoothly).
 - **`topInset`**, **`bottomInset`**, **`leftInset`**, **`rightInset`** on
   buttons: how far the artwork is drawn in from the box the finger can press.
 - **Colours** with rdil's plain names -- `background`, `textColor`, `color`,

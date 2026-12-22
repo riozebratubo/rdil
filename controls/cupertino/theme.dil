@@ -616,6 +616,8 @@ global Theme {
     property real  drawerDragMargin:     20
     property color toolTipColor:         dark ? "#48484a" : "#2c2c2e"
     property color toolTipTextColor:     "#ffffff"
+    property color toolTipOutline:       "#00000000"
+    property real  toolTipOutlineWidth:  0
     property real  toolTipRadius:        8
     property real  toolTipPadding:       8
     // How a Popup, Dialog, Menu and ComboBox list come and go (the enter

@@ -556,6 +556,10 @@ first row highlighted; Left in a submenu closes it and reopens the menu it came
 from on that row. Right to left, the two swap. The pointer resting on a row
 highlights it. `currentIndex` is the row the keyboard is on.
 
+A letter picks the item whose mnemonic it is (`"&Copy"`: C; not on the Mac or
+iOS). When several items mark it, or none does and some start with it, it moves
+the highlight to the next of them.
+
 | Menu property | default | |
 |---|---|---|
 | `menuWidth` | `Theme.menuWidth` | |

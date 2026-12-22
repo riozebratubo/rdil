@@ -89,6 +89,9 @@ ToolTip : ControlBase {
         Rectangle {
             color: control.color
             radius: control.cornerRadius
+            // Only Fluent's tip has one: the others are dark on a light page.
+            border.width: Theme.toolTipOutlineWidth
+            border.color: Theme.toolTipOutline
         }
     }
 

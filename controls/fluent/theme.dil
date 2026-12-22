@@ -649,6 +649,10 @@ global Theme {
     property real  drawerDragMargin:     20
     property color toolTipColor:         flyoutFill
     property color toolTipTextColor:     textPrimary
+    // The tip's edge: its fill is a shade off the window's, and with no shadow
+    // under it flyoutStroke alone was too faint to end it (review 2026-12-22).
+    property color toolTipOutline:       dark ? "#ffffff24" : "#00000024"
+    property real  toolTipOutlineWidth:  1
     property real  toolTipRadius:        controlRadius
     property real  toolTipPadding:       8
     // How a Popup, Dialog, Menu and ComboBox list come and go (the enter

@@ -31,9 +31,11 @@
 // the rows follow the finger exactly while the bar changes height above them.
 // `scrollTarget` is any Flickable -- a ListView, a GridView, a ScrollView.
 //
-// Only a finger or a fling moves it: the app scrolling the list itself
+// A finger, a fling or the wheel moves it: the app scrolling the list itself
 // (positionViewAtIndex, a ListView's keys) leaves the bar be, so the list
-// lands where it was sent. A list that stops at its bounds
+// lands where it was sent. A wheel turned back with the list at its top grows
+// the bar (dil::Flickable::nested_wheel_top), and one that leaves it part way
+// settles as a finger's does, once it rests (review 2026-12-22). A list that stops at its bounds
 // (Flickable.StopAtBounds) hands its pull at the top over all the same
 // (dil::Flickable::nested_pull_top). An enterAlways bar stays away while the
 // list springs back from past its end.
@@ -198,16 +200,18 @@ LargeTopAppBar : Item {
         control.dil_lastY = y
         if d == 0 { return }
         // Bit 0: a finger or a fling moves it; bit 1: a finger; bit 2: it
-        // stops at its bounds. Not moving, the app scrolled it: the bar
-        // leaves it be.
+        // stops at its bounds; bit 3: the wheel moved it. Neither moving nor
+        // wheeled, the app scrolled it: the bar leaves it be.
         let info: int = control.dil_listInfo()
         if control.pinned || control.dil_range <= 0 {
             // Nothing to take: a list that stops at its bounds goes back.
             if y < 0 && Math.floor(info / 2) % 2 == 1 && Math.floor(info / 4) % 2 == 1 { control.dil_shiftList(-y) }
             return
         }
-        if (info % 2) == 0 { return }
+        let wheeled: bool = info >= 8
+        if (info % 2) == 0 && !wheeled { return }
         snapAnim.stop()
+        if wheeled { wheelRest.restart() }
         if d > 0 {
             // Up: the bar shrinks first, by as much of the move as it can,
             // and the list gives that much back. Never below the list's top:
@@ -252,7 +256,14 @@ LargeTopAppBar : Item {
     // Let go part way, an enterAlways bar settles to whichever end is nearer;
     // a collapsing one too, while its list is at the top.
     readonly property bool dil_moving: control.scrollTarget.moving
-    onDil_movingChanged: { if !control.dil_moving { control.dil_settle() } }
+    onDil_movingChanged: { if !control.dil_moving && !wheelRest.running { control.dil_settle() } }
+    // A wheel has no letting go: it is over once no notch has come for a
+    // moment. Settled at each notch, a touchpad's small ones were pulled back.
+    Timer {
+        id: wheelRest
+        interval: 250
+        onTriggered: { if !control.dil_moving { control.dil_settle() } }
+    }
     function dil_settle() {
         if control.pinned || control.offset <= 0 || control.offset >= control.dil_range { return }
         if !control.enterAlways && control.dil_y > 0.5 { return }
@@ -289,7 +300,22 @@ LargeTopAppBar : Item {
     function dil_listInfo() -> int native {
         let Some(f) = self.scroll_target().and_then(|it| self.cx().tree.flickable(it)) else { return 0 };
         let stops = matches!(f.bounds_behavior, rdil_ui::flick::Bounds::StopAtBounds | rdil_ui::flick::Bounds::OvershootBounds);
-        return i32::from(f.moving_v()) + 2 * i32::from(f.dragging_v()) + 4 * i32::from(stops);
+        let (info, wheels) = (i32::from(f.moving_v()) + 2 * i32::from(f.dragging_v()) + 4 * i32::from(stops), f.wheels_y);
+        let wheeled = wheels != self.dil_wheels_seen_();
+        self.set_dil_wheels_seen_(wheels);
+        return info + 8 * i32::from(wheeled);
+    }
+    // The list's wheel notches (Flickable::wheels_y) when last looked at.
+    property int dil_wheelsSeen: 0
+
+    // The list told how far a wheel turned back at its top may go past it:
+    // what the bar has to grow back.
+    onOffsetChanged: { control.dil_wheelRoom() }
+    function dil_wheelRoom() native {
+        let (held, room) = (self.dil_held_list_(), self.offset() as f32);
+        if let Some(f) = held.and_then(|it| self.cx().tree.flickable_mut(it)) {
+            f.nested_wheel_top = room;
+        }
     }
     // Where the list's end is, in dp: past it, it is springing back.
     function dil_endY() -> real native {
@@ -311,19 +337,25 @@ LargeTopAppBar : Item {
         if was == now {
             return;
         }
+        let room = self.offset() as f32;
+        let mut wheels = 0;
         let t = &mut self.cx().tree;
         if let Some(old) = was {
             t.flick_forget_gone(old, me);
             if let Some(f) = t.flickable_mut(old) {
                 f.nested_pull_top -= 1;
+                f.nested_wheel_top = 0.0;
             }
         }
         if let Some(new) = now {
             t.flick_on_gone(new, me, gone);
             if let Some(f) = t.flickable_mut(new) {
                 f.nested_pull_top += 1;
+                f.nested_wheel_top = room;
+                wheels = f.wheels_y;
             }
         }
+        self.set_dil_wheels_seen_(wheels);
         self.set_dil_held_list_(now);
     }
     Component.onDestruction: native {
@@ -333,6 +365,7 @@ LargeTopAppBar : Item {
             t.flick_forget_gone(old, me);
             if let Some(f) = t.flickable_mut(old) {
                 f.nested_pull_top -= 1;
+                f.nested_wheel_top = 0.0;
             }
         }
     }

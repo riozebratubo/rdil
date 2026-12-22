@@ -378,10 +378,11 @@ MenuItem : Item {
     // writes `highlighted` as the arrows move and clicks the row on Return.
     // The pointer resting on the row moves the highlight to it.
     function dil_joinMenu() native {
-        // (D59: DIL's hands the registry three lambdas)
+        // (D59: DIL's hands the registry four lambdas)
         let me = self.dil_root_item();
         let (lit, click, submenu) = (self.fire_dil_set_highlighted_(), self.fire_click(), self.fire_dil_has_submenu_());
-        rdil_ui::nav::menu_item_join(self.cx(), me, me, lit, click, submenu);
+        let text = self.fire_dil_bar_text_();
+        rdil_ui::nav::menu_item_join(self.cx(), me, me, lit, click, submenu, text);
     }
     function dil_hover() -> bool native {
         let me = self.dil_root_item();

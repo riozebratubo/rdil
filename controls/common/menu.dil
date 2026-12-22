@@ -250,7 +250,67 @@ Menu : ControlBase {
             control.dil_reveal()
             accepted = true
         }
+        // A letter, as a desktop's menu takes it. Not one still held from what
+        // opened the menu, nor a shortcut's.
+        if text != "" && key != Dil.Key_Space && !isAutoRepeat && (modifiers & (Dil.ControlModifier | Dil.MetaModifier)) == 0 {
+            if control.dil_typed(text) { accepted = true }
+        }
     }
+
+    // The row whose mnemonic ("&Copy": C) was typed is picked; when several
+    // rows mark that letter, or none does and labels start with it, the
+    // highlight goes to the next of them, round and round. Whether there was
+    // one: any other letter is left alone (review 2026-12-22).
+    function dil_typed(typed: string) -> bool {
+        let count: int = control.dil_rowCount()
+        if count <= 0 { return false }
+        let want: string = typed.toLowerCase()
+        let start: int = Math.max(control.currentIndex, -1) + 1
+        let marked: int = -1
+        let marks: int = 0
+        let begins: int = -1
+        for n in 0..count {
+            let i: int = (start + n) % count
+            let label: string = control.dil_rowText(i)
+            if label != "" {
+                if control.dil_letter(label).toLowerCase() == want {
+                    if marks == 0 { marked = i }
+                    marks += 1
+                }
+                if begins < 0 && control.dil_shown(label).toLowerCase().startsWith(want) { begins = i }
+            }
+        }
+        let to: int = marks > 0 ? marked : begins
+        if to < 0 { return false }
+        control.currentIndex = to
+        control.dil_reveal()
+        if marks == 1 { control.dil_trigger(to) }
+        return true
+    }
+    // How many rows the column has, separators among them, and row `i`'s label
+    // ("" for one that cannot be picked).
+    function dil_rowCount() -> int native {
+        let column = self.column_item();
+        let t = &self.cx().tree;
+        let mut n = 0;
+        while rdil_ui::nav::tab_bar_item(t, column, n).is_some() {
+            n += 1;
+        }
+        return n;
+    }
+    function dil_rowText(i: int) -> string native {
+        let me = self.dil_root_item();
+        return self.with_dispatch(|cx, d| rdil_ui::nav::menu_row_text(cx, d, me, i));
+    }
+    // The Mac and iOS have no mnemonics (as a Dialog's buttons).
+    function dil_letter(t: string) -> string native {
+        if matches!(rdil_ui::screen::platform::os_name(self.cx()), "osx" | "ios") {
+            return String::new();
+        }
+        return rdil_ui::mnemonic::letter(&t).to_string();
+    }
+    function dil_shown(t: string) -> string native { return rdil_ui::mnemonic::shown(&t); }
+
     Keys.onReleased: {
         if key == Dil.Key_Space && !isAutoRepeat && control.dil_spaceHeld {
             control.dil_spaceHeld = false
@@ -274,8 +334,19 @@ Menu : ControlBase {
         if top < 0 { return }
         let h: real = dil_rowHeight(currentIndex)
         let viewH: real = control.height
-        if top + h > sv.offset + viewH { control.dil_keyed = true; sv.offset = top + h - viewH }
-        if top < sv.offset { control.dil_keyed = true; sv.offset = top }
+        let want: real = sv.offset
+        if top + h > want + viewH { want = top + h - viewH }
+        if top < want { want = top }
+        // The first and the last row bring what is past them -- the menu's
+        // padding, a header -- while they stay in view: it was left scrolled
+        // off, the row hard against the card's edge (review 2026-12-22).
+        let end: real = Math.max(0, column.height - viewH)
+        if currentIndex == control.dil_step(0) && top + h <= viewH {
+            want = 0
+        } else if currentIndex == control.dil_stepEnd() && top >= end {
+            want = end
+        }
+        if want != sv.offset { control.dil_keyed = true; sv.offset = want }
     }
 
     // Rows the keys scrolled under a resting pointer are hovered though it

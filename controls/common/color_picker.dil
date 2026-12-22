@@ -175,6 +175,9 @@ ColorPicker : VerticalLayout {
                 Checkers {
                     anchors.fill: parent
                     anchors.margins: 4
+                    // Round as the colour over them: square, their corners
+                    // showed past it (review 2026-12-22).
+                    radius: 10
                 }
                 Rectangle {
                     anchors.fill: parent

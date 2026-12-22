@@ -55,8 +55,8 @@ SplitView : Item {
     property real  gripPressedThickness: Theme.splitGripPressedThickness
 
     // How far either side of the drawn handle still takes a press, in dp: a
-    // thin line is fiddly to hit.
-    property real handleGrabMargin: 0
+    // thin line is fiddly to hit, so one under 8 dp is grabbed as if it were 8.
+    property real handleGrabMargin: Math.max(0, (8 - control.handleWidth) * 0.5)
 
     // The handle under the pointer, and the one being dragged; -1 for none.
     property int hoveredHandle: -1

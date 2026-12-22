@@ -438,8 +438,15 @@ CodeView : Item {
                 readonly property bool picked: control.selectionFirst > 0 && line >= control.selectionFirst && line <= control.selectionLast
                 Rectangle {
                     anchors.fill: parent
-                    visible: line == control.currentLine || picked
-                    color: line == control.currentLine ? control.currentColor : control.selectedColor
+                    visible: line == control.currentLine
+                    color: control.currentColor
+                }
+                // Over the current line's too: inside a selection that line
+                // looked left out of it (review 2026-12-22).
+                Rectangle {
+                    anchors.fill: parent
+                    visible: picked
+                    color: control.selectedColor
                 }
                 // The selected line while the view has the keyboard: a thin frame.
                 Rectangle {

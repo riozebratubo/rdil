@@ -283,6 +283,14 @@ pub struct Flickable {
     /// Set by a control that takes a pull down at the top for itself: a drag down at the
     /// start is this view's and goes past it even when it stops at its bounds. A count.
     pub nested_pull_top: i32,
+    /// How much of a wheel turned back at the start such a control still takes, in dp
+    /// (LargeTopAppBar: what it has shrunk by): contentY goes below 0 by no more than that,
+    /// for the control to put back in the same frame. 0: a wheel at the start is whatever
+    /// holds this view's.
+    pub nested_wheel_top: f32,
+    /// Counts the vertical wheel notches taken: a wheel leaves no motion behind, so this is
+    /// how such a control tells one from the app scrolling the view.
+    pub wheels_y: i32,
     // Pull to refresh: on, a drag down at the top end pulls; let go past the threshold and
     // refresh_count() moves on -- what `onRefresh` hears -- and the indicator holds at the
     // threshold for as long as `refreshing` (the app's) says, then goes.
@@ -355,6 +363,8 @@ impl Default for Flickable {
             bounds_behavior: Bounds::DragAndOvershootBounds,
             nested_hand_off: false,
             nested_pull_top: 0,
+            nested_wheel_top: 0.0,
+            wheels_y: 0,
             pull_refresh: false,
             refreshing: false,
             pull_paints: true,
@@ -1907,8 +1917,10 @@ pub(crate) fn wheel(cx: &mut Cx, h: HandlerId, c: &Ctx, e: &InputEvent) -> bool 
         return false;
     }
     let pos = if vertical { f.v.pos } else { f.h.pos };
+    // what a control above takes of a wheel past the start, in px (nested_wheel_top)
+    let past = if vertical { f.nested_wheel_top.max(0.0) * if c.scale > 0.0 { c.scale } else { 1.0 } } else { 0.0 };
     // at that end already: whatever holds this one may scroll instead
-    if (n > 0.0 && pos <= 0.0) || (n < 0.0 && pos >= max) {
+    if (n > 0.0 && pos <= 0.0 && past <= 0.0) || (n < 0.0 && pos >= max) {
         return false;
     }
     // A wheel is a jump, not a throw: no velocity is left behind, and a notch during a
@@ -1923,8 +1935,18 @@ pub(crate) fn wheel(cx: &mut Cx, h: HandlerId, c: &Ctx, e: &InputEvent) -> bool 
     }
     let Some(f) = cx.tree.flickable_mut(it) else { return false };
     let m = if vertical { &mut f.v } else { &mut f.h };
-    m.pos = inside(m.pos - n * notch, max);
+    let to = m.pos - n * notch;
+    m.pos = if n > 0.0 && to < 0.0 { to.max(-past) } else { inside(to, max) };
     m.halt();
     f.wheel_serial += 1;
+    if vertical {
+        f.wheels_y = f.wheels_y.wrapping_add(1);
+        // The control above takes its part before this frame is laid out: seen only after
+        // the tick, the rows jumped by it for a frame.
+        if f.nested_pull_top > 0 {
+            f.serial = next_serial(f.serial);
+            cx.tree.want_next_frame();
+        }
+    }
     true
 }

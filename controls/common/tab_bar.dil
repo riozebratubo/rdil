@@ -77,23 +77,58 @@ TabBar : Item {
     property real dil_indX: 0
     property real dil_indW: 0
 
+    // The slide: from where the line was drawn (dil_from...) to the slot, its
+    // place and its width together, and only for a change of tab. Anything
+    // else that moves the slot -- the bar resized, a tab come or gone -- puts
+    // the line there at once: it trailed behind a window being resized, and
+    // jumped to a wider tab's width before it got there (review 2026-12-22).
+    property real dil_fromX: 0
+    property real dil_fromW: 0
+    property real dil_slide: 1
+    readonly property real dil_lineX: control.dil_fromX + (control.dil_indX - control.dil_fromX) * control.dil_slide
+    readonly property real dil_lineW: control.dil_fromW + (control.dil_indW - control.dil_fromW) * control.dil_slide
+    NumberAnimation {
+        id: slideAnim
+        target: control
+        property: "dil_slide"
+        from: 0
+        to: 1
+        duration: 150
+        easing.type: Easing.OutCubic
+    }
+    function dil_slideTo() {
+        let x: real = control.dil_lineX
+        let w: real = control.dil_lineW
+        let shown: bool = control.dil_slot >= 0 && w > 0
+        control.dil_stopSlide()
+        control.dil_current()
+        if shown && control.dil_slot >= 0 && (x != control.dil_indX || w != control.dil_indW) {
+            control.dil_fromX = x
+            control.dil_fromW = w
+            control.dil_slide = 0
+            slideAnim.restart()
+        }
+    }
+    function dil_stopSlide() {
+        slideAnim.stop()
+        control.dil_slide = 1
+    }
+
     Rectangle {
         id: indicator
         visible: control.dil_slot >= 0
-        x: control.mirrored ? control.width - control.dil_indW - control.dil_indX : control.dil_indX
+        x: control.mirrored ? control.width - control.dil_lineW - control.dil_lineX : control.dil_lineX
         y: control.position == TabBar.Footer ? 0 : control.height - control.indicatorHeight
-        width: control.dil_indW
+        width: control.dil_lineW
         height: control.indicatorHeight
         color: control.indicatorColor
-
-        Behavior on x { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
     }
 
     // The row's width, watched: the tabs are shared out from it, so they are
     // shared out again whenever it changes, and the line placed again.
     property real barWidth: row.width
-    onBarWidthChanged: { control.dil_spread(); control.dil_slots() }
-    onSpacingChanged:  { control.dil_slots() }
+    onBarWidthChanged: { control.dil_stopSlide(); control.dil_spread(); control.dil_slots() }
+    onSpacingChanged:  { control.dil_stopSlide(); control.dil_slots() }
 
     // The tabs themselves, watched (dil_watch below): one added or taken away
     // at run time -- a repeater over a list that changed -- is a new count, and
@@ -102,6 +137,7 @@ TabBar : Item {
     // and widths until something resized it.
     property int dil_tabRev: 0
     onDil_tabRevChanged: {
+        control.dil_stopSlide()
         control.dil_spread()
         // The container walks the index with the tabs: a bar emptied by its
         // repeater has no current tab (-1), the first tab added to an empty
@@ -206,7 +242,7 @@ TabBar : Item {
         control.dil_watch()
         control.dil_slots()
     }
-    onCurrentIndexChanged:    { control.dil_current() }
+    onCurrentIndexChanged:    { control.dil_slideTo() }
     Component.onDestruction:  native {
         let me = self.dil_root_item();
         rdil_ui::nav::tab_bar_unwatch(self.cx(), me);

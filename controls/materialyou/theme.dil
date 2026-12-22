@@ -663,6 +663,8 @@ global Theme {
     property real  drawerDragMargin:     20
     property color toolTipColor:         inverseSurface
     property color toolTipTextColor:     inverseOnSurface
+    property color toolTipOutline:       "#00000000"
+    property real  toolTipOutlineWidth:  0
     property real  toolTipRadius:        shapeExtraSmall
     property real  toolTipPadding:       8
     // How a Popup, Dialog, Menu and ComboBox list come and go (the enter

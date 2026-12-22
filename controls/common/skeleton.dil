@@ -93,7 +93,8 @@ Skeleton : Item {
             anchors.fill: parent
             for i in 0..control.lines {
                 SkeletonBone {
-                    x: 0
+                    // From the right, right to left, as the text it stands for.
+                    x: control.LayoutMirroring.enabled ? control.width - width : 0
                     y: i * (control.lineHeight + control.lineSpacing)
                     width: i == control.lines - 1 && control.lines > 1
                          ? control.width * control.lastLineWidth : control.width

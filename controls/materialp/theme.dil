@@ -477,6 +477,8 @@ global Theme {
     property real  drawerDragMargin:     20
     property color toolTipColor:         toolTipBase
     property color toolTipTextColor:     toolTipText
+    property color toolTipOutline:       "#00000000"
+    property real  toolTipOutlineWidth:  0
     property real  toolTipRadius:        2
     property real  toolTipPadding:       8
     // Menus and dialogs grow from 0.8 as they fade in (150 ms), and fade out

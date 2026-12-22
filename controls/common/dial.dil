@@ -311,10 +311,28 @@ Dial : Item {
         }
     }
     // A notch away from the person is a step toward `to`, as an Up key is;
-    // said `moved`, as a key's step is.
+    // said `moved`, as a key's step is. With a stepSize only whole steps, so a
+    // touchpad's parts of a notch leave the value on a step (review
+    // 2026-12-22); with none it follows them smoothly.
     function dil_wheel(notches: real) {
         if !control.enabled || notches == 0 { return }
         let step: real = control.dil_step()
-        control.set(control.value + (control.to >= control.from ? notches : -notches) * step)
+        if control.stepSize > 0 {
+            let whole: int = control.dil_wheelSteps(notches)
+            if whole != 0 { control.nudge(whole) }
+        } else {
+            control.set(control.value + (control.to >= control.from ? notches : -notches) * step)
+        }
+    }
+    // The parts are gathered until they make a whole notch (as TabBar gathers
+    // them), and a turn the other way starts over.
+    property real dil_wheelAcc: 0
+    function dil_wheelSteps(notches: real) -> int {
+        if (control.dil_wheelAcc > 0) != (notches > 0) { control.dil_wheelAcc = 0 }
+        control.dil_wheelAcc += notches
+        let n: int = control.dil_wheelAcc > 0 ? Math.floor(control.dil_wheelAcc + 0.0001)
+                                              : Math.ceil(control.dil_wheelAcc - 0.0001)
+        control.dil_wheelAcc -= n
+        return n
     }
 }

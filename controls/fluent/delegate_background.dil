@@ -85,8 +85,13 @@ DelegateBackground : Item {
             radius: 1.5
             color: art.active ? Theme.comboCurrentPill : Theme.accentFillDisabled
         }
+        // Its rim ends at the row's top and bottom: round the patch itself it
+        // ran 1 dp past them, where the row, or the list, cuts it off
+        // (review 2026-12-22).
         FocusRing {
             anchors.fill: parent
+            anchors.topMargin: Math.max(0, Theme.focusRingMargin - 2)
+            anchors.bottomMargin: Math.max(0, Theme.focusRingMargin - 2)
             shown: art.focused && art.active
             cornerRadius: art.r
         }

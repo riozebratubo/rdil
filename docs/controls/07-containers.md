@@ -378,8 +378,8 @@ block.
 `handleWidth`, `handleColor`, `handleHoverColor`, `handlePressedColor`, the grip
 across its middle (`gripColor`, `gripLength`, `gripThickness`,
 `gripPressedLength`, `gripPressedThickness`) and `handleGrabMargin`, how far
-past the drawn line a finger still grabs it. `interactive: false` freezes the
-panes. `hoveredHandle`, `draggedHandle` and `count` read back what is
+past the drawn line a finger still grabs it (unset, a handle thinner than 8 is
+grabbed as if it were 8). `interactive: false` freezes the panes. `hoveredHandle`, `draggedHandle` and `count` read back what is
 happening.
 
 ## ScrollView

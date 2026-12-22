@@ -112,8 +112,10 @@ DatePickerDialog : Item {
     // minute without showSeconds, and never with milliseconds: the picker
     // has no box for them (review 2026-11-23b). The typed fields are written
     // from it even when one has the focus: OK would otherwise take the text
-    // left there over Today.
+    // left there over Today. The page of years, when it is up, gives way to
+    // the days: Today showed nothing under it (review 2026-12-22).
     function dil_today() {
+        picker.dil_years = false
         if control.range {
             picker.pick(Date.today())
         } else if control.showTime {
