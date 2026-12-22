@@ -522,6 +522,14 @@ ComboBox : ControlBase {
                         id: rowHolder
                         Layout.fillWidth: true
                         height: control.rowHeight
+                        // The pointer moves the highlight. Heard by the holder
+                        // and not by the ItemDelegate below, which a screen's
+                        // own `delegate:` takes the place of: its rows never
+                        // moved highlightedIndex, so hovering them lit nothing.
+                        HoverHandler {
+                            id: rowHover
+                            onHoveredChanged: { if rowHover.hovered { control.highlightedIndex = i } }
+                        }
                         // The lit row: the one the arrows or the pointer are
                         // on while the list is open (the current one, as the
                         // list opens). Where the style keeps its fill on the
@@ -552,8 +560,6 @@ ComboBox : ControlBase {
                             font.family: control.font_family
                             font.weight: 0      // MenuItem: the 16 of a menu, not the 14 medium of a list
                             cornerRadius: Theme.comboRowRadius
-                            // The pointer moves the highlight.
-                            onHoveredChanged: { if hovered { control.highlightedIndex = i } }
                             onClicked: { control.pick(i) }
 
                             // The current row's check, in the check's room at

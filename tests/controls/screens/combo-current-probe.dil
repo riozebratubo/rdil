@@ -18,6 +18,25 @@ ComboCurrentProbe : Item {
             currentIndex: 1
         }
     }
+    // Rows of the screen's own: the pointer moves the highlight over these too.
+    Column {
+        x: 20; y: 80
+        ComboBox {
+            id: own
+            width: 240
+            model: ["Small", "Medium", "Large", "Huge", "Enormous"]
+            currentIndex: 1
+            delegate: ItemDelegate {
+                highlighted: own.highlightedIndex == index
+                text: own.model[index]
+                onHoveredChanged: { if hovered { root.over = index } }
+            }
+        }
+    }
+    property int over: -1   // the row the pointer says it is on
+    readonly property bool ownOpen: own.opened
+    readonly property int  ownLit: own.highlightedIndex
+    function openOwn()      { own.open() }
     readonly property bool isOpen: box.opened
     readonly property int  lit: box.highlightedIndex
     function openIt()       { box.open() }
