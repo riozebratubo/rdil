@@ -244,17 +244,40 @@ RangeSlider : Item {
     }
     Keys.onDownPressed: { accepted = false; if control.vertical { control.dil_keyHeld = true; control.dil_nudge(-1); accepted = true } }
     Keys.onUpPressed:   { accepted = false; if control.vertical { control.dil_keyHeld = true; control.dil_nudge(1);  accepted = true } }
+    // Home and End go to `from` and `to` -- or to the other handle, which none
+    // passes -- and Page Up and Page Down a fifth of the range, in whole
+    // steps, as a Slider's do (review 2026-12-22).
+    Keys.onPressed: {
+        let span: real = Math.abs(control.to - control.from)
+        if key == Dil.Key_Home { control.dil_keyHeld = true; control.dil_moveKeyed(-span); accepted = true }
+        else if key == Dil.Key_End { control.dil_keyHeld = true; control.dil_moveKeyed(span); accepted = true }
+        else if key == Dil.Key_PageUp { control.dil_keyHeld = true; control.dil_moveKeyed(control.dil_pageStep()); accepted = true }
+        else if key == Dil.Key_PageDown { control.dil_keyHeld = true; control.dil_moveKeyed(-control.dil_pageStep()); accepted = true }
+    }
     Keys.onReleased: {
         if control.dil_keyHeld &&
-           (key == Dil.Key_Left || key == Dil.Key_Right || key == Dil.Key_Up || key == Dil.Key_Down) {
+           (key == Dil.Key_Left || key == Dil.Key_Right || key == Dil.Key_Up || key == Dil.Key_Down ||
+            key == Dil.Key_Home || key == Dil.Key_End || key == Dil.Key_PageUp || key == Dil.Key_PageDown) {
             control.dil_keyHeld = false
             accepted = true
         }
     }
 
+    function dil_step() -> real {
+        return control.stepSize > 0 ? control.stepSize : Math.abs(control.to - control.from) * 0.1
+    }
+    function dil_pageStep() -> real {
+        let step: real = control.dil_step()
+        if step <= 0 { return 0 }
+        return Math.max(1, Math.round(Math.abs(control.to - control.from) * 0.2 / step)) * step
+    }
     function dil_nudge(by: int) {
-        let step: real = control.stepSize > 0 ? control.stepSize : Math.abs(control.to - control.from) * 0.1
-        let d: real = (control.to >= control.from ? by : -by) * step
+        control.dil_moveKeyed(by * control.dil_step())
+    }
+    // The keys' handle moved by `along`, toward `to` when it is above 0: held
+    // inside the range and never past the other handle.
+    function dil_moveKeyed(along: real) {
+        let d: real = control.to >= control.from ? along : -along
         if control.dil_keyHandle == 1 {
             let n: real = Math.max(control.dil_lo, Math.min(control.dil_hi, control.first_value + d))
             n = control.to >= control.from ? Math.min(n, control.second_value) : Math.max(n, control.second_value)

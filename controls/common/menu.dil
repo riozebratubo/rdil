@@ -109,6 +109,7 @@ Menu : ControlBase {
     onOpenedChanged: {
         control.dil_keyed = false
         control.dil_heldRow = -1
+        control.dil_barShown(control.opened)
         if control.opened {
             // At its top, however far the last showing was scrolled.
             sv.offset = 0
@@ -123,6 +124,11 @@ Menu : ControlBase {
     function dil_barClosed() native {
         let me = self.dil_root_item();
         self.with_dispatch(|cx, d| rdil_ui::menubar::menu_closed(cx, d, me));
+    }
+    // Its MenuBarItem is drawn pressed while it is open.
+    function dil_barShown(open: bool) native {
+        let me = self.dil_root_item();
+        self.with_dispatch(|cx, d| rdil_ui::menubar::menu_shown(cx, d, me, open));
     }
 
     // Menu.title: the text of the row a submenu is opened from.

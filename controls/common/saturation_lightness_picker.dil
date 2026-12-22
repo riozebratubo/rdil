@@ -32,6 +32,8 @@ SaturationLightnessPicker : Item {
     height: fill
     minHeight: 32
     activeFocusOnTab: true
+    // Greyed out while disabled, itself or the picker around it (review 2026-12-22).
+    opacity: control.enabled ? 1.0 : 0.5
 
     // Not a slider itself: one value is all a screen reader's slider steps,
     // so each of the two has a node of its own over the square.

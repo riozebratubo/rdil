@@ -397,7 +397,7 @@ first row highlighted, round the ends. **Alt** tapped alone or **F10** puts the
 keyboard on the first item: Left and Right move along the bar, Down, Return
 and Space open the item's menu with its first row highlighted, Escape -- or
 Alt again -- gives the keyboard back to what had it, as does a bar menu
-closing.
+closing. The item whose menu is open is drawn pressed until it closes.
 
 On the Mac, where the system has the menu bar, the menus go **there** and
 nothing is drawn in the window. MenuBar takes `color`, `padding` and `spacing`;

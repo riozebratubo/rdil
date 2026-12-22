@@ -289,7 +289,9 @@ Tasks : Item {
 
 `swipeOpen(toRight)` and `swipeClose()` -- rdil's names for the
 `swipe.open()` and `swipe.close()` -- do it from a handler; `swipeOpen(true)`
-slides the row right and shows `swipe.left`.
+slides the row right and shows `swipe.left`. From the keyboard, Left and Right
+slide the row that has the focus the way they point, and back; Tab goes on from
+an open row to what its side holds.
 
 A control a screen puts in a SwipeDelegate's own `contentItem` -- a CheckBox,
 a Button -- takes its own taps; a tap anywhere else on the row

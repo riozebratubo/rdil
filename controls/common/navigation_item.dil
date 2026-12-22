@@ -101,6 +101,19 @@ NavigationItem : ButtonBase {
         anchors.fill: parent
         clip: false
         Item {
+            // Material 3's pill, behind the icon -- and under the state layer,
+            // which is drawn on it: over it, the pill hid the hover, the press
+            // and the focus of the item that is on (review 2026-12-22).
+            Rectangle {
+                visible: control.dil_pill && control.dil_grow > 0
+                width: control.dil_indW * control.dil_grow
+                height: Theme.navIndicatorHeight
+                x: control.dil_iconCX - width * 0.5
+                y: control.dil_blockY
+                radius: Theme.navIndicatorRadius
+                color: Theme.navIndicatorColor
+            }
+
             // The state layer: on the pill where there is one (Material 3
             // lights the pill, not the whole item), else the whole item.
             StateLayer {
@@ -125,17 +138,6 @@ NavigationItem : ButtonBase {
         anchors.fill: parent
         clip: false
         Item {
-            // Material 3's pill, under the icon.
-            Rectangle {
-                visible: control.dil_pill && control.dil_grow > 0
-                width: control.dil_indW * control.dil_grow
-                height: Theme.navIndicatorHeight
-                x: control.dil_iconCX - width * 0.5
-                y: control.dil_blockY
-                radius: Theme.navIndicatorRadius
-                color: Theme.navIndicatorColor
-            }
-
             // Fluent's line: under the item in a bar, at its start in a rail.
             Rectangle {
                 visible: control.dil_mark == "line" && control.checked

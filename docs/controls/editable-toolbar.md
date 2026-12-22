@@ -154,7 +154,7 @@ So saving only the order would be wrong: without `known`, the bar cannot tell
 | `moreGlyph`, `menuGlyph` | `""` | the ⋯ and ☰ buttons; empty: three dots / three bars, drawn |
 | `editGlyph`, `saveGlyph`, `discardGlyph`, `resetGlyph`, `deleteGlyph`, `insertGlyph`, `dividerGlyph` | `""` | the built-in menu rows; empty: no glyph |
 | `menuWidth` | 260 | every built-in menu |
-| `moreText`, `menuText`, `editText`, `saveText`, `discardText`, `resetText`, `deleteText`, `insertText`, `insertDividerText`, `dividerText`, `noneDeletedText` | English | the built-in words: give them `dTr(...)` to translate |
+| `moreText`, `menuText`, `editText`, `saveText`, `discardText`, `resetText`, `deleteText`, `insertText`, `insertDividerText`, `dividerText`, `noneDeletedText` | English, through `dTr()` | the built-in words: translate them in the app's catalog, or write your own |
 
 ## Callbacks and functions
 
@@ -187,6 +187,9 @@ While `editing`:
   divider**, then `pieceMenuRows`. What is inserted goes right after the
   piece clicked, or between the two pieces around the click when it was on
   none (first, before them all; last, past them);
+- from the **keyboard** the pieces are one Tab stop: Left and Right, Home and
+  End go from piece to piece, with Ctrl they move the piece, Delete takes it
+  out, and Return, Space, the Menu key or Shift+F10 opens the piece menu;
 - every piece is shown and ⋯ is not. In a window too narrow for them, the end
   items stay pinned at the right-hand edge over the pieces, on a backdrop of
   the bar's `color`, and what is past them is cut at the edge;
@@ -281,7 +284,6 @@ EditableToolBarModel {
 - Right to left (`LayoutMirroring`, or a right-to-left locale), the end items
   are at the left-hand end and the pieces run from the right; this is covered
   by the probe only, not yet looked at in an app.
-- Arranging is by pointer only: there is no keyboard way to move a piece.
 - ⋯ and ☰ are the style's `ToolButton`s: in a bar of smaller custom buttons
   (an app's 32 dp ones) they are a little wider than the rest.
 - An app that works out sizes of its own from the bar's (an app's path width)

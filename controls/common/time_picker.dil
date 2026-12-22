@@ -157,9 +157,12 @@ TimePicker : Item {
         spacing: 20
 
         // ---- the time, as the two buttons ----------------------------------------
+        // Dimmed while disabled, as the dial is; the keyboard's spin boxes
+        // grey themselves (review 2026-12-22).
         Row {
             anchors.horizontalCenter: parent.horizontalCenter
             spacing: 6
+            opacity: control.enabled ? 1.0 : 0.5
 
             // The four boxes are Tab stops, as Material's are: Up and Down step
             // the hour or the minute, Space or Return on one picks its mode,
@@ -311,6 +314,7 @@ TimePicker : Item {
             anchors.horizontalCenter: parent.horizontalCenter
             width: control.dialSize
             height: control.dialSize
+            opacity: control.enabled ? 1.0 : 0.5
 
             Rectangle {
                 anchors.fill: parent

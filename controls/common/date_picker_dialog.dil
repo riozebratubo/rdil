@@ -14,7 +14,7 @@
 // DateRangePickerDialog) follow what is picked while it is open; rejected
 // (Cancel, Escape, a press outside, Back) they go back to what they were as it
 // opened. OK is greyed while the picker holds no whole answer (a range with
-// one end, a typed text that is not a date). The month shown on opening is the
+// one end, a typed text that is not a date, a day outside the limits). The month shown on opening is the
 // picked day's, or today's when there is none. `minimumDate`, `maximumDate`,
 // `showTime`, `showSeconds`, `inputMode`, `showModeToggle`,
 // `adjacentDaysSelectable`, `inputFormat`, `cellSize` and `fontSize` are the
@@ -188,7 +188,19 @@ DatePickerDialog : Item {
             }
         }
 
+        // Taller than the screen leaves -- a phone on its side, a short
+        // window -- it scrolls between the date and the buttons, as a
+        // MessageDialog's text does (review 2026-12-22: the last weeks and
+        // Today ran on under the buttons and out of the dialog).
+        ScrollView {
+            id: scroller
+            width: parent.width
+            height: Math.min(body.height, Math.max(48, Screen.height - 2 * Theme.popupMargin
+                             - dlg.implicitHeaderHeight - dlg.implicitFooterHeight
+                             - dlg.topPadding - dlg.bottomPadding))
+
         Column {
+            id: body
             spacing: 4
             DatePicker {
                 id: picker
@@ -208,8 +220,9 @@ DatePickerDialog : Item {
                 fontSize: control.fontSize
                 previousMonthText: control.previousMonthText
                 nextMonthText: control.nextMonthText
-                // Nothing under a dialog scrolls: the wheel turns the month.
-                wheelEnabled: true
+                // Nothing under a dialog scrolls: the wheel turns the month --
+                // unless the dialog itself has to scroll.
+                wheelEnabled: body.height <= scroller.height + 0.5
                 onEdited: {
                     control.selectedDate = picker.selectedDate
                     control.startDate = picker.startDate
@@ -223,6 +236,7 @@ DatePickerDialog : Item {
                 enabled: picker.todayAllowed
                 onClicked: { control.dil_today() }
             }
+        }
         }
     }
 }

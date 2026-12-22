@@ -43,6 +43,8 @@ ColorPickerSwatches : Item {
     implicitWidth: Math.max(0, Math.min(control.cells, control.cols) * control.step - control.spacing)
     implicitHeight: Math.max(0, control.rows * control.step - control.spacing)
     clip: false
+    // Greyed out while the palette is disabled (review 2026-12-22).
+    opacity: control.enabled ? 1.0 : 0.5
 
     function hex2(v: real) -> string {
         let n: int = Math.round(Math.min(1, Math.max(0, v)) * 255)

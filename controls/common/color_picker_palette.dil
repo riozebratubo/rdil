@@ -348,6 +348,7 @@ ColorPickerPalette : Item {
             // an empty outline when nothing is (and there is no placeholder).
             Item {
                 visible: !control.dil_showPlaceholder
+                opacity: control.enabled ? 1.0 : 0.5
                 x: control.mirrored ? parent.width - control.dil_padX - control.dil_chipSize : control.dil_padX
                 anchors.verticalCenter: parent.verticalCenter
                 width: control.dil_chipSize

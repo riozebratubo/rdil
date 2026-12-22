@@ -428,7 +428,8 @@ Accent : Item {
 what it opens on -- so write it before `open()`, and read it in `onAccepted`.
 `options` takes `ColorDialog.ShowAlphaChannel` adds the alpha strip and a
 field for it; `ColorDialog.NoButtons` leaves Cancel and OK out (the dialog is
-then closed by the app or by a press outside). The colour is kept as hue,
+then closed by the app or by a press outside). Enter is OK, as in any dialog
+(not with `NoButtons`). The colour is kept as hue,
 saturation, lightness and alpha (`hue`, `saturation`, `lightness`, `alpha`),
 as is kept, so a grey does not send the hue strip back to red. There is no
 eye-dropper: Android has none.

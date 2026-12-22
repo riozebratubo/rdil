@@ -333,6 +333,13 @@ CodeView : Item {
     FontMetrics { id: fm; font.family: control.fontFamily; font.pixelSize: control.fontSize }
     TextMetrics { id: tm; text: "MMMMMMMMMM"; font.family: control.fontFamily; font.pixelSize: control.fontSize }
 
+    // Code runs left to right in every language: the gutter at the left, a
+    // line's pieces in their order and the scroll bar at the right, whatever
+    // way the app's language goes (review 2026-12-22: right to left the
+    // coloured pieces of a line were laid out back to front).
+    LayoutMirroring.enabled: false
+    LayoutMirroring.childrenInherit: true
+
     Rectangle { anchors.fill: parent; color: control.background }
 
     // The gutter: numbers and markers, a view of its own that follows the

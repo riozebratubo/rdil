@@ -60,6 +60,7 @@ IconLabel : Item {
     function dil_mnBefore(t: string) -> string reads() native { return rdil_ui::mnemonic::before(&t); }
     function dil_mnLetter(t: string) -> string reads() native { return rdil_ui::mnemonic::letter(&t).to_string(); }
     function dil_mnShown(t: string) -> string reads() native { return rdil_ui::mnemonic::shown(&t); }
+    function dil_mnRtl(t: string) -> bool reads() native { return rdil_ui::mnemonic::rtl(&t); }
 
     readonly property bool showIcon: (label.iconSource != "" || label.iconGlyph != "") &&
                                      label.display != Display.TextOnly
@@ -242,7 +243,10 @@ IconLabel : Item {
                 visible: label.showMnemonic && label.showText
                          && (label.dil_drawnTextW >= body.implicitWidth - 0.5
                              || mnChar.advanceWidth <= label.dil_drawnTextW - mnDots.advanceWidth)
-                x: mnPre.advanceWidth
+                // A text written right to left starts at its right end, and
+                // what is before the letter is to the right of it (review
+                // 2026-12-22: the line was under another letter).
+                x: label.dil_mnRtl(label.text) ? label.dil_drawnTextW - mnChar.advanceWidth : mnPre.advanceWidth
                 y: Math.round(mnFont.ascent) + 1
                 // Less the spacing after the letter, which is not the letter.
                 width: Math.max(1, mnChar.advanceWidth - mnPre.advanceWidth - label.fontLetterSpacing)

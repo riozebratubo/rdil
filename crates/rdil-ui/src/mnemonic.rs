@@ -66,6 +66,34 @@ pub fn letter(text: &str) -> &str {
     }
 }
 
+/// Whether the label is drawn right to left: its first letter is Hebrew, Arabic or another
+/// script written that way. The text before the mark is then to the right of the marked
+/// character, and the underline is measured from that end (review 2026-12-22).
+pub fn rtl(text: &str) -> bool {
+    for ch in text.chars() {
+        match ch as u32 {
+            // The Arabic blocks' digits and marks say no direction of their own.
+            0x0660..=0x0669 | 0x06F0..=0x06F9 | 0x064B..=0x065F | 0x0591..=0x05BD | 0x060C => {}
+            0x0590..=0x08FF
+            | 0x200F
+            | 0xFB1D..=0xFDFF
+            | 0xFE70..=0xFEFE
+            | 0x10800..=0x10FFF
+            | 0x1E800..=0x1EFFF => return true,
+            // A letter of any other script; signs and punctuation (Latin-1's, the general
+            // blocks', the pictures) are passed over.
+            0x41..=0x5A
+            | 0x61..=0x7A
+            | 0xC0..=0x1FFF
+            | 0x200E
+            | 0x3005..=0xFB1C
+            | 0x20000..=0xDFFFF => return false,
+            _ => {}
+        }
+    }
+    false
+}
+
 /// The key code (an ASCII letter's upper case, a digit) a press must have to be the
 /// mnemonic; 0 for none or a character past ASCII.
 pub fn key(text: &str) -> i32 {
@@ -110,5 +138,15 @@ mod tests {
         assert_eq!(key("&7 days"), '7' as i32);
         assert_eq!(key("none"), 0);
         assert_eq!(find("trailing &"), None);
+    }
+
+    #[test]
+    fn the_first_letter_says_the_direction() {
+        assert!(rtl("\u{5e9}\u{5de}\u{5d9}\u{5e8}\u{5d4} (&S)"));
+        assert!(rtl("1. \u{62d}\u{641}\u{638} (&S)"));
+        assert!(!rtl("&Save"));
+        assert!(!rtl("&Save \u{62d}\u{641}\u{638}"));
+        assert!(!rtl("&1"));
+        assert!(!rtl(""));
     }
 }

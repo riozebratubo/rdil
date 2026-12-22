@@ -287,8 +287,12 @@ AutocompleteField : ControlBase {
     readonly property real dil_listWant: control.maxPopupHeight > 0
         ? Math.min(control.maxPopupHeight, control.count * control.rowHeight + Theme.comboPopupPadding * 2)
         : control.count * control.rowHeight + Theme.comboPopupPadding * 2
+    // More rows than the list shows: more than its cap asks for, or more than
+    // the screen left it (its placed height, once placed), as a ComboBox's:
+    // in a short window the bar sat over the rows (review 2026-12-22).
     readonly property bool dil_listScrolls: control.opened &&
-        control.count * control.rowHeight + Theme.comboPopupPadding * 2 > control.dil_listWant + 0.5
+        (control.count * control.rowHeight + Theme.comboPopupPadding * 2 > control.dil_listWant + 0.5 ||
+         (list.height > 0 && control.dil_listWant > list.height + 0.5))
 
     // The rows are a ListView's: only those in sight are made, however many
     // match (review 2026-11-23 -- a `for` made one per match, every key).
@@ -328,7 +332,9 @@ AutocompleteField : ControlBase {
                 height: control.rowHeight
                 StackLayout {
                     id: rowHolder
-                    x: Theme.comboRowInset
+                    // The bar's room on the side the bar is: the left, right
+                    // to left (review 2026-12-22).
+                    x: Theme.comboRowInset + (control.dil_listScrolls && control.LayoutMirroring.enabled ? 8 : 0)
                     width: rowsView.width - Theme.comboRowInset * 2 - (control.dil_listScrolls ? 8 : 0)
                     height: control.rowHeight
                     ItemDelegate {

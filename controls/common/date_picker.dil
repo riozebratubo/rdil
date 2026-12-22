@@ -21,7 +21,8 @@
 // start starts again from it), a third starts a new range; the days between
 // are banded. `startDate` and `endDate` are the range, `endDate` invalid while
 // only the start is picked. `valid` says the picker holds a whole answer: a
-// day picked, the range's two ends, the typed text a date in range.
+// day picked, the range's two ends, the typed text a date in range -- each
+// inside the limits, also a date written from outside (today, before any pick).
 //
 // Keys on the grid (it is a Tab stop): the arrows move a day or a week,
 // Page Up / Page Down a month (with Shift a year), Home / End the month's first
@@ -102,15 +103,25 @@ DatePicker : Item {
 
     callback edited()
 
-    // A whole answer: a day (two in range mode), and what is typed a date.
+    // A whole answer: a day (two in range mode) the limits allow, and what is
+    // typed a date. The limits count here too: selectedDate starts as today,
+    // and OK took a today the grid greyed out (review 2026-12-22).
     readonly property bool valid: control.dil_textOk &&
-        (control.range ? control.startDate.isValid() && control.endDate.isValid() : control.selectedDate.isValid())
+        (control.range ? control.dil_allowed(control.startDate) && control.dil_allowed(control.endDate)
+                       : control.dil_allowed(control.selectedDate))
     // Why the typed text is not taken ("" when it is, or nothing is typed).
     readonly property string inputError: control.dil_error1 != "" ? control.dil_error1 : control.dil_error2
 
     // Today may be picked (a Today button's enabled).
     readonly property bool todayAllowed: (!control.minimumDate.isValid() || Date.today() >= control.minimumDate.startOfDay()) &&
                                          (!control.maximumDate.isValid() || Date.today() <= control.maximumDate.startOfDay())
+
+    // Disabled: the picker's own words and strokes in the style's disabled
+    // colour, and the days and the years dimmed whole (`pages`, below). The
+    // buttons, the fields and the time's boxes grey themselves (review
+    // 2026-12-22: a disabled picker looked like a live one).
+    readonly property color dil_headerInk: control.enabled ? Theme.datePickerHeaderColor : Theme.datePickerDisabledColor
+    readonly property color dil_smallInk: control.enabled ? Theme.datePickerWeekdayColor : Theme.datePickerDisabledColor
 
     // The page shown in calendar mode: the month's days, or the years.
     property bool dil_years: false
@@ -670,7 +681,7 @@ DatePicker : Item {
                                                 : "{Date.monthName(control.shownMonth)} {control.shownYear}"
                         fontSize: control.headerFontSize
                         font.weight: 600
-                        color: Theme.datePickerHeaderColor
+                        color: control.dil_headerInk
                     }
                     // A small chevron: down for the years, up back to the days.
                     Shape {
@@ -678,7 +689,7 @@ DatePicker : Item {
                         width: 10
                         height: 6
                         ShapePath {
-                            strokeColor: Theme.datePickerHeaderColor
+                            strokeColor: control.dil_headerInk
                             strokeWidth: 1.5
                             fillColor: "#00000000"
                             startX: 1
@@ -698,7 +709,7 @@ DatePicker : Item {
                 text: control.range ? dTr("Type the dates") : dTr("Type the date")
                 fontSize: control.headerFontSize
                 font.weight: 600
-                color: Theme.datePickerHeaderColor
+                color: control.dil_headerInk
                 elide: "ElideRight"
             }
             ToolButton {
@@ -785,7 +796,7 @@ DatePicker : Item {
                         width: 16
                         height: 16
                         ShapePath {
-                            strokeColor: Theme.datePickerHeaderColor
+                            strokeColor: control.dil_headerInk
                             strokeWidth: 1.5
                             fillColor: "#00000000"
                             startX: 2
@@ -804,7 +815,7 @@ DatePicker : Item {
                         width: 16
                         height: 16
                         ShapePath {
-                            strokeColor: Theme.datePickerHeaderColor
+                            strokeColor: control.dil_headerInk
                             strokeWidth: 1.5
                             fillColor: "#00000000"
                             startX: 1.5
@@ -833,6 +844,7 @@ DatePicker : Item {
             id: pages
             visible: control.inputMode == "calendar"
             activeFocusOnTab: control.inputMode == "calendar"
+            opacity: control.enabled ? 1.0 : 0.5
             Accessible.name: control.dil_years ? "{control.dil_yearBase} – {control.dil_yearBase + 15}"
                                                : "{Date.monthName(control.shownMonth)} {control.shownYear}"
             Keys.onPressed: {
@@ -1027,7 +1039,7 @@ DatePicker : Item {
                 visible: control.range
                 text: dTr("Start")
                 fontSize: Math.max(8, control.fontSize - 2)
-                color: Theme.datePickerWeekdayColor
+                color: control.dil_smallInk
             }
             TextField {
                 id: field1
@@ -1047,7 +1059,7 @@ DatePicker : Item {
                 visible: control.range
                 text: dTr("End")
                 fontSize: Math.max(8, control.fontSize - 2)
-                color: Theme.datePickerWeekdayColor
+                color: control.dil_smallInk
             }
             TextField {
                 id: field2
@@ -1073,7 +1085,7 @@ DatePicker : Item {
             Label {
                 text: dTr("Time")
                 fontSize: Math.max(8, control.fontSize - 2)
-                color: Theme.datePickerWeekdayColor
+                color: control.dil_smallInk
             }
             TimeSpinner {
                 id: spin
@@ -1082,7 +1094,9 @@ DatePicker : Item {
                 boxWidth: control.timeBoxWidth
                 stacked: control.dil_timeStacked
                 onEdited: {
-                    let d = control.selectedDate.isValid() ? control.selectedDate : Date.today()
+                    // No day yet: today, or the nearest day the limits allow
+                    // (review 2026-12-22: a time picked a day they grey out).
+                    let d = control.selectedDate.isValid() ? control.selectedDate : control.dil_clamp(Date.today())
                     control.selectedDate = Date.ymd(d.getFullYear(), d.getMonth(), d.getDate(), spin.hour, spin.minute, spin.second)
                     control.edited()
                 }

@@ -397,9 +397,12 @@ Dialog : ControlBase {
         return flag == Dialog.Ok || flag == Dialog.Save || flag == Dialog.SaveAll || flag == Dialog.Open ||
                flag == Dialog.Yes || flag == Dialog.YesToAll || flag == Dialog.Retry || flag == Dialog.Ignore
     }
+    // A `footer:` with an accepting button of its own (a ColorDialog's OK):
+    // Enter from outside the buttons accepts, as with acceptText.
+    property bool dil_ownAccept: false
     // Enter from outside the buttons: what the accepting button does.
     function dil_pressDefault() {
-        if control.acceptText != "" {
+        if control.acceptText != "" || control.dil_ownAccept {
             control.accept()
             return
         }

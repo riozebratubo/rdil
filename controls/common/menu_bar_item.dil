@@ -8,7 +8,8 @@
 // The Menu written inside it opens under it when it is clicked
 // MenuBarItem opens its `menu` (an `onClicked` that opens it too still
 // works: an open menu is left open). While a menu of the same bar is open,
-// the pointer resting on this item opens its menu instead. With the keyboard
+// the pointer resting on this item opens its menu instead. It is drawn pressed
+// (`down`) for as long as its menu is open. With the keyboard
 // on the bar (Alt or F10, see MenuBar) Left and Right move along it, and
 // Down, Return or Space open the menu with its first row highlighted.
 
@@ -37,10 +38,16 @@ MenuBarItem : Button {
     bottomInset: 0
     minWidth: 40
 
+    // Drawn pressed while its Menu is open, wherever the pointer is, as a
+    // desktop's bar marks the menu that is up (review 2026-12-22).
+    property bool dil_menuOpen: false
+    down: control.pressed || control.dil_menuOpen
+
     // One of the menus of a host's own menu bar (the Mac, dil_menubar.h), named by `text`.
     // What the bar's registry calls (D59: DIL's hands it lambdas).
     function dil_barText() -> string { return text }
     function dil_barHasFocus() -> bool { return visualFocus }
+    function dil_barMenu(open: bool) { dil_menuOpen = open }
     function dil_barFocus() native {
         let me = self.dil_root_item();
         self.cx().tree.force_active_focus(me);
@@ -53,6 +60,7 @@ MenuBarItem : Button {
             text: Some(self.fire_dil_bar_text_()),
             focus: Some(self.fire_dil_bar_focus_()),
             has_focus: Some(self.fire_dil_bar_has_focus_()),
+            menu_shown: Some(self.fire_dil_bar_menu_()),
             ..Default::default()
         };
         rdil_ui::menubar::join(self.cx(), rdil_ui::menubar::Kind::BarItem, me, hooks, None);

@@ -30,6 +30,8 @@ PickerSlider : Item {
     width: fill
     height: 20
     activeFocusOnTab: true
+    // Greyed out while disabled, itself or the picker around it (review 2026-12-22).
+    opacity: control.enabled ? 1.0 : 0.5
 
     Accessible.role: Accessible.Slider
     Accessible.description: "{Math.round(control.position * 100)}%"

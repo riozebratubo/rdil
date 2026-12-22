@@ -39,6 +39,10 @@ TimeSpinner : Row {
     readonly property int  hour12: control.dil_h % 12 == 0 ? 12 : control.dil_h % 12
 
     spacing: 4
+    // Hour, minute, second: left to right in every language, as a time is
+    // written and as TimePicker's boxes go (review 2026-12-22: right to left
+    // they read second, minute, hour).
+    LayoutMirroring.enabled: false
 
     function dil_set(h: int, m: int, s: int) {
         if h != control.hour || m != control.minute || s != control.second {

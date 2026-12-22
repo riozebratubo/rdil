@@ -17,7 +17,7 @@
 // adds the alpha strip and a field for it, `ColorDialog.NoButtons` leaves Cancel and
 // OK out (the dialog is then closed by the app or by a press outside it). The
 // eye-dropper is not made: it is hidden on Android. `okText` and `cancelText` are the
-// buttons' words. The colour is kept as hue, saturation, lightness and alpha, as
+// buttons' words; Enter is OK, as in any dialog. The colour is kept as hue, saturation, lightness and alpha, as
 // The hue is kept, so a grey does not send the hue strip back to red. The body is a
 // ColorPicker (color_picker.dil), the same picker an app can put in place.
 //
@@ -104,6 +104,9 @@ ColorDialog : Item {
         scrimOpacity: 0.5
         cornerRadius: 2
         Material.elevation: 24
+        // Its buttons are its own footer's, which the Dialog cannot see:
+        // Enter did nothing here (review 2026-12-22).
+        dil_ownAccept: !control.noButtons
         onAccepted: { control.accepted() }
         onRejected: {
             control.selectedColor = control.dil_atOpen
@@ -192,6 +195,11 @@ ColorDialog : Item {
                     highlighted: yes
                     Material.foreground: Theme.dialogButtonColor
                     onClicked: { if yes { dlg.accept() } else { dlg.reject() } }
+                    // OK has the keyboard as the dialog opens, where a
+                    // Dialog's own accepting button does.
+                    readonly property bool dil_isDefault: yes && !control.noButtons
+                    readonly property int dil_focusTick: dlg.dil_defaultTick
+                    onDil_focusTickChanged: { if dil_isDefault { forceActiveFocus() } }
                 }
                 Button {
                     readonly property bool yes: !dlg.dil_acceptFirst
@@ -200,6 +208,9 @@ ColorDialog : Item {
                     highlighted: yes
                     Material.foreground: Theme.dialogButtonColor
                     onClicked: { if yes { dlg.accept() } else { dlg.reject() } }
+                    readonly property bool dil_isDefault: yes && !control.noButtons
+                    readonly property int dil_focusTick: dlg.dil_defaultTick
+                    onDil_focusTickChanged: { if dil_isDefault { forceActiveFocus() } }
                 }
             }
         }

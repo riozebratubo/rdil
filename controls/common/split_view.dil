@@ -29,6 +29,9 @@
 // `gripPressed...` while dragged; material2's), and how far past the drawn
 // line a finger still grabs it (`handleGrabMargin`).
 //
+// Each handle is a Tab stop while `interactive`: the arrows along the split
+// move it 16 dp, Home and End as far as the panes on its two sides let it.
+//
 // `orientation` is Dil.Horizontal (panes across, the default) or
 // Dil.Vertical (panes down). It was a string once; one is now an error, not
 // a silent "2" read as horizontal.
@@ -89,6 +92,27 @@ SplitView : Item {
                      : control.hoveredHandle == i ? control.handleHoverColor
                      : control.handleColor
                 animate color { duration: 120ms }
+
+                // From the keyboard (review 2026-12-22: only a pointer could
+                // move a boundary): each handle is a Tab stop, and the arrows
+                // move it the way they point, Home and End as far as the
+                // panes let it.
+                activeFocusOnTab: control.interactive
+                Accessible.role: Accessible.Slider
+                Accessible.name: dTr("Divider")
+                Keys.onPressed: { accepted = control.dil_key(i, key) }
+                readonly property bool keyed: activeFocus
+                // The keyboard's mark: a line in the accent, thick enough to
+                // see on a handle a pixel wide.
+                Rectangle {
+                    visible: keyed
+                    anchors.fill: parent
+                    anchors.leftMargin:   control.horizontal ? Math.min(0, (control.handleWidth - 3) * 0.5) : 0
+                    anchors.rightMargin:  control.horizontal ? Math.min(0, (control.handleWidth - 3) * 0.5) : 0
+                    anchors.topMargin:    control.horizontal ? 0 : Math.min(0, (control.handleWidth - 3) * 0.5)
+                    anchors.bottomMargin: control.horizontal ? 0 : Math.min(0, (control.handleWidth - 3) * 0.5)
+                    color: Theme.accent
+                }
 
                 // The grip: a short line across the middle of the handle
                 // Material's sign that it can be dragged. Held, it shrinks to a
@@ -174,6 +198,23 @@ SplitView : Item {
     function moveBy(i: int, dx: real, dy: real) {
         dil_drag(i, horizontal ? dx : dy)
         dil_place()
+    }
+
+    // A key on handle `i`: the boundary moved 16 dp, or all the way (the
+    // panes' own limits stop it). The panes run left to right in every
+    // language, so Right is always toward the right. Whether it took the key.
+    function dil_key(i: int, key: int) -> bool {
+        if !control.interactive { return false }
+        let far: real = control.horizontal ? panes.width : panes.height
+        var by: real = 0
+        if key == Dil.Key_Home { by = -far }
+        else if key == Dil.Key_End { by = far }
+        else if key == (control.horizontal ? Dil.Key_Left : Dil.Key_Up) || key == Dil.Key_Minus { by = -16 }
+        else if key == (control.horizontal ? Dil.Key_Right : Dil.Key_Down) || key == Dil.Key_Plus { by = 16 }
+        else { return false }
+        control.dil_grab(i)
+        control.moveBy(i, by, by)
+        return true
     }
 
     // The box's size, watched: the panes are shared out from it.

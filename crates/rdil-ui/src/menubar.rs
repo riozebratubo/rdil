@@ -56,6 +56,8 @@ pub struct Hooks {
     pub focus: Option<Fire>,
     /// `() -> bool`
     pub has_focus: Option<Fire>,
+    /// `(open: bool)`: its Menu has opened or closed, for its look
+    pub menu_shown: Option<Fire>,
 }
 
 /// One menu or item as a host's own menu bar shows it.
@@ -408,6 +410,17 @@ pub fn leave_keys(cx: &mut Cx) {
 /// from it).
 pub fn keys_on(cx: &Cx) -> bool {
     cx.menubars.keys_on
+}
+
+/// A Menu opened or closed: when it is a bar's, its item is told, and stays lit while the
+/// menu is up (review 2026-12-22: nothing showed whose menu it was once the pointer had
+/// moved into it).
+pub fn menu_shown(cx: &mut Cx, d: Dispatch<'_>, menu: ItemId, open: bool) {
+    let item = item_of_menu(cx, index_of(cx, menu));
+    let shown = item.and_then(|i| cx.menubars.entries.get(i)).and_then(|e| e.hooks.menu_shown);
+    if shown.is_some() {
+        call(cx, d, shown, Call::new().flag(open));
+    }
 }
 
 /// A bar's Menu closed: from the keyboard's bar mode, that ends it -- unless another menu

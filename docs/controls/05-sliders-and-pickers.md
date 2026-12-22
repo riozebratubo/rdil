@@ -152,8 +152,9 @@ for a slider on a coloured bar.
 Functions `increase()`, `decrease()` (a step -- 0.1 of the range with no
 `stepSize` -- with no `moved`). Callback `moved`. Slot `handle` (the groove and
 the handle together; the style's is `SliderGroove`). Keys: Left and Right along
-a horizontal one (swapped right to left), Up and Down along a vertical one.
-Accessible role `Slider`.
+a horizontal one (swapped right to left), Up and Down along a vertical one; Home
+and End go to `from` and `to`, Page Up and Page Down a fifth of the range, in
+whole steps. Accessible role `Slider`.
 
 ## RangeSlider
 
@@ -185,7 +186,8 @@ A grouped property is read through the control's id even inside its own
 handler -- `range.first.value`, not `first.value`.
 
 Whichever handle the finger lands nearer is the one it moves, and **neither
-passes the other**. The arrow keys move one handle, which shows the focus:
+passes the other**. A Slider's keys (the arrows, Home and End, Page Up and
+Page Down) move one handle, which shows the focus:
 the one the finger last took, or the one Tab moved to. Tab goes from the first
 handle to the second before it leaves the slider, and Backtab goes back, as
 Each handle take the focus in turn. When the focus comes back, it starts

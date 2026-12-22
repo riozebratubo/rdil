@@ -16,7 +16,9 @@
 // `swipe.left`. Only one row is open at a time:
 // opening one closes the last. What a side holds takes its own presses once it
 // is showing -- `swipe.right: Button { text: "Delete"; onClicked: { remove() } }`
-// -- and a press on the rest of it drags or closes the row.
+// -- and a press on the rest of it drags or closes the row. From the keyboard
+// Left and Right slide the row the way they point and back, and Tab goes on
+// from an open row to what the side holds.
 //
 // The gesture is arbitrated the way Android's ItemTouchHelper does it inside a
 // RecyclerView. Once the finger has passed the touch slop, the axis it has
@@ -365,7 +367,31 @@ SwipeDelegate : ControlBase {
             control.dil_pressY = control.height * 0.5
             control.pressed()
             accepted = true
+        } else if (key == Dil.Key_Left || key == Dil.Key_Right) &&
+                  (modifiers == Dil.NoModifier || modifiers == Dil.KeypadModifier) {
+            accepted = control.dil_swipeKey(key == Dil.Key_Right)
         }
+    }
+    // Left and Right slide the row the way they point, as a finger does, and
+    // the other one brings it back (review 2026-12-22: what a side holds had
+    // no way in but a swipe). Whether it took the key: a side with nothing on
+    // it leaves the key to what is around. The keys of a button on an open
+    // side come here too, when the button leaves them; the row has the
+    // keyboard again as it closes, the side being gone.
+    function dil_swipeKey(toRight: bool) -> bool {
+        let at: real = settleAnim.running ? settleTo : swipe_position
+        if at == 0 {
+            if !control.activeFocus { return false }
+            dil_sides()
+            if toRight && !dil_canLeft { return false }
+            if !toRight && !dil_canRight { return false }
+            swipeOpen(toRight)
+            return true
+        }
+        if (at > 0) == toRight { return control.activeFocus }
+        if !control.activeFocus { control.forceActiveFocus() }
+        swipeClose()
+        return true
     }
     Keys.onReleased: {
         if key == Dil.Key_Space && !isAutoRepeat && control.dil_spaceHeld {

@@ -368,6 +368,10 @@ SplitView (`Workbench : SplitView { Pane { SplitView.preferredHeight: ... } }`)
 rdilc does not see a SplitView parent and refuses them, so the root here is a
 plain Item.
 
+From the keyboard each handle is a Tab stop (unless `interactive` is false):
+the arrows along the split move it 16 dp, Home and End as far as the panes on
+its two sides let it.
+
 `orientation` is `Dil.Horizontal` (panes across, the default) or
 `Dil.Vertical`. Changed at run time, the panes are shared out again along the
 new axis from what they ask for.

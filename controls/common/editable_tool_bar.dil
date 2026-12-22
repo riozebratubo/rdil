@@ -35,7 +35,10 @@
 // follows the pointer and the others move aside, a right click (or a long
 // press) offers Delete, Insert button ▸ and Insert divider. save(), discard()
 // and reset() end or undo it; Escape discards and Ctrl+S saves
-// (editShortcuts). `menuButton: true` puts a ☰ at the end with those, and the
+// (editShortcuts). From the keyboard the pieces are one Tab stop while they are
+// arranged: Left and Right, Home and End go from piece to piece, with Ctrl they
+// move the piece, Delete takes it out, and Return, Space or the Menu key opens
+// the same menu a right click does. `menuButton: true` puts a ☰ at the end with those, and the
 // app's own rows (menuRows) under them.
 //
 // The pieces stay the children the screen wrote: the order is applied to the
@@ -86,18 +89,19 @@ EditableToolBar : ControlBase {
     property string dividerGlyph: ""
     property real   menuWidth: 260
 
-    // The words of the built-in buttons and menus.
-    property string moreText: "More"
-    property string menuText: "Menu"
-    property string editText: "Edit buttons"
-    property string saveText: "Save changes"
-    property string discardText: "Discard changes"
-    property string resetText: "Reset to default"
-    property string deleteText: "Delete"
-    property string insertText: "Insert button"
-    property string insertDividerText: "Insert divider"
-    property string dividerText: "Divider"
-    property string noneDeletedText: "Every button is in the bar"
+    // The words of the built-in buttons and menus, through dTr() for the
+    // app's catalog, as every control's are (review 2026-12-22).
+    property string moreText: dTr("More")
+    property string menuText: dTr("Menu")
+    property string editText: dTr("Edit buttons")
+    property string saveText: dTr("Save changes")
+    property string discardText: dTr("Discard changes")
+    property string resetText: dTr("Reset to default")
+    property string deleteText: dTr("Delete")
+    property string insertText: dTr("Insert button")
+    property string insertDividerText: dTr("Insert divider")
+    property string dividerText: dTr("Divider")
+    property string noneDeletedText: dTr("Every button is in the bar")
 
     // ---- the arrangement ---------------------------------------------------------
     property list<string> order: []
@@ -175,7 +179,63 @@ EditableToolBar : ControlBase {
     readonly property real dil_editRight: control.dil_editRightDp(control.dil_version, control.width)
     readonly property bool dil_editRtl: control.dil_rtl(control.dil_version)
 
+    // ---- arranging from the keyboard (review 2026-12-22: only a pointer could) ----
+    // Whether editArea took `key`. Left and Right as they look: right to left,
+    // the next piece is the one to the left.
+    function dil_editKey(key: int, modifiers: int) -> bool {
+        let n: int = control.dil_editKeys.length
+        if n == 0 || editArea.moving { return false }
+        let ctrl: bool = (modifiers & Dil.ControlModifier) != 0
+        let on: int = control.dil_editRtl ? -1 : 1
+        if key == Dil.Key_Right { control.dil_editGo(on, ctrl); return true }
+        if key == Dil.Key_Left { control.dil_editGo(-on, ctrl); return true }
+        if key == Dil.Key_Home { control.dil_editGo(-n, ctrl); return true }
+        if key == Dil.Key_End { control.dil_editGo(n, ctrl); return true }
+        if editArea.at < 0 || editArea.at >= n { return false }
+        if key == Dil.Key_Delete || key == Dil.Key_Backspace {
+            if control.dil_deletable(control.dil_editKeys[editArea.at], control.dil_version) {
+                control.dil_editKeys = control.dil_removed(control.dil_editKeys, editArea.at)
+                editArea.at = Math.min(editArea.at, n - 2)
+            }
+            return true
+        }
+        if key == Dil.Key_Return || key == Dil.Key_Enter || key == Dil.Key_Space || key == Dil.Key_Menu ||
+           (key == Dil.Key_F10 && (modifiers & Dil.ShiftModifier) != 0) {
+            let b = control.dil_span(editArea.at)
+            editArea.menuAt = editArea.at
+            editArea.menuSlot = editArea.at + 1
+            pieceMenu.popup(editArea, Math.max(0, b[0] - editArea.x), b[1] + b[3])
+            return true
+        }
+        return false
+    }
+    // The keyboard `by` pieces on, no further than the ends -- or, `carry`,
+    // the piece it is on taken there with it.
+    function dil_editGo(by: int, carry: bool) {
+        let last: int = control.dil_editKeys.length - 1
+        let from: int = Math.max(0, Math.min(last, editArea.at))
+        let to: int = Math.max(0, Math.min(last, from + by))
+        if carry && to != from {
+            control.dil_editKeys = control.dil_moved(control.dil_editKeys, from, to)
+        }
+        editArea.at = to
+        control.dil_markAt()
+    }
+    // The mark put on the piece the keyboard is on: its box is the layout's,
+    // which nothing here hears change, so it is asked while the mark is up.
+    function dil_markAt() {
+        let last: int = control.dil_editKeys.length - 1
+        if editArea.at > last { editArea.at = last }
+        let b = control.dil_span(editArea.at)
+        keyMark.shown = editArea.at >= 0 && b[2] > 0
+        keyMark.x = b[0]
+        keyMark.y = b[1]
+        keyMark.width = b[2]
+        keyMark.height = b[3]
+    }
+
     function dil_endEdit() {
+        editArea.at = -1
         control.dil_dragEnd()
         control.dil_editing = false
         control.dil_push()
@@ -480,6 +540,17 @@ EditableToolBar : ControlBase {
         property real ghostX: 0     // in the bar's dp
         property int  menuAt: -1    // the piece the menu is about (-1: none)
         property int  menuSlot: 0   // where the menu puts a piece in the order
+        property int  at: -1        // the piece the keyboard is on
+        activeFocusOnTab: control.dil_editing
+        Accessible.name: control.editText
+        Accessible.description: editArea.at >= 0 && editArea.at < control.keys.length ? control.pieceText(control.keys[editArea.at]) : ""
+        onActiveFocusChanged: {
+            if editArea.activeFocus && control.dil_editing {
+                if editArea.at < 0 { editArea.at = 0 }
+                control.dil_markAt()
+            }
+        }
+        Keys.onPressed: { accepted = control.dil_editKey(key, modifiers) }
         onPressed: (mouse) => {
             if mouse.button == Dil.RightButton { return }
             editArea.held = control.dil_pieceAt(mouse.x)
@@ -532,6 +603,28 @@ EditableToolBar : ControlBase {
         }
         ToolTip.visible: editArea.containsMouse && editArea.hover >= 0 && !editArea.moving
         ToolTip.text: editArea.hover >= 0 && editArea.hover < control.keys.length ? control.pieceText(control.keys[editArea.hover]) : ""
+    }
+
+    // Round the piece the keyboard is on (dil_markAt).
+    Rectangle {
+        id: keyMark
+        property bool shown: false
+        visible: keyMark.shown && control.dil_editing && editArea.activeFocus && !editArea.moving
+        z: 2
+        x: 0
+        y: 0
+        width: 0
+        height: 0
+        radius: control.outlineRadius
+        color: "#00000000"
+        border.width: 2
+        border.color: Theme.accent
+    }
+    Timer {
+        interval: 50
+        repeat: true
+        running: control.dil_editing && editArea.activeFocus
+        onTriggered: { control.dil_markAt() }
     }
 
     // The piece being dragged, under the pointer; its place in the bar is drawn faint.
