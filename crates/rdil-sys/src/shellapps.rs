@@ -130,6 +130,17 @@ pub fn known_folder(which: KnownFolder) -> Option<PathBuf> {
 /// What a .lnk points at, environment variables expanded; None when it cannot be read or
 /// points at no file (a shortcut to a shell object).
 pub fn shortcut_target(link: &Path) -> Option<String> {
+    shortcut_target_of(link, false)
+}
+
+/// As [`shortcut_target`], and a target that is no longer there (moved or renamed since the
+/// shortcut was made) is found again as the shell finds it: link tracking, then a short
+/// search, a second at most, with no box and the shortcut left unwritten.
+pub fn shortcut_target_found(link: &Path) -> Option<String> {
+    shortcut_target_of(link, true)
+}
+
+fn shortcut_target_of(link: &Path, find_moved: bool) -> Option<String> {
     let shell_link = Com::create(&CLSID_SHELL_LINK, &IID_SHELL_LINK_W, true).ok()?;
     let mut file: Obj = null_mut();
     // SAFETY: IUnknown::QueryInterface (slot 0) on a live object.
@@ -147,7 +158,23 @@ pub fn shortcut_target(link: &Path) -> Option<String> {
     if hr < 0 || target.is_empty() {
         return None;
     }
-    Some(crate::deskctl::expand_environment(&target))
+    let target = crate::deskctl::expand_environment(&target);
+    if find_moved && !Path::new(&target).exists() {
+        // SLR_NO_UI | SLR_NOUPDATE, the time allowed (ms) in the high word
+        const FLAGS: u32 = 0x1 | 0x8 | (1000 << 16);
+        // SAFETY: IShellLinkW::Resolve (slot 19) with no owner window: SLR_NO_UI shows none.
+        let found = unsafe { slot::<unsafe extern "system" fn(Obj, *mut c_void, u32) -> i32>(shell_link.0, 19)(shell_link.0, null_mut(), FLAGS) } >= 0;
+        if found {
+            let mut again = vec![0u16; 1024];
+            // SAFETY: IShellLinkW::GetPath (slot 3), as above.
+            let hr = unsafe { slot::<unsafe extern "system" fn(Obj, *mut u16, i32, *mut c_void, u32) -> i32>(shell_link.0, 3)(shell_link.0, again.as_mut_ptr(), again.len() as i32, null_mut(), SLGP_RAWPATH) };
+            let moved = narrow(&again);
+            if hr >= 0 && !moved.is_empty() {
+                return Some(crate::deskctl::expand_environment(&moved));
+            }
+        }
+    }
+    Some(target)
 }
 
 /// The packaged (Store) applications of the Apps folder: (display name, the id after
