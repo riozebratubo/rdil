@@ -14,7 +14,7 @@
 mod damage;
 mod list;
 
-pub use damage::{CachedLayerSlot, DamageTracker, HeldTarget, layer_identity, layer_keys, match_layers, solid_color_at};
+pub use damage::{CachedLayerSlot, DamageTracker, FrameDamage, HeldTarget, LayerPlan, give_layer_plan, layer_identity, layer_keys, match_layers, match_layers_in, solid_color_at, take_layer_plan};
 pub use list::{DrawList, Flush, ReplaySpan};
 
 use std::cell::{Cell, RefCell};

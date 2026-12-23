@@ -13,8 +13,8 @@
 
 use super::{Format, FrameStats};
 use crate::draw::{
-    BLUR_REACH, BackdropRegion, BlendFactor, BlendMode, CachedLayerSlot, CustomEffect, DrawCmd, DrawList, EffectKind, EffectParams, HeldTarget, Sampler, StencilMode, TextureId, VARIANT_COUNT, Variant, VariantParams, Vec2, backdrop_params,
-    backdrop_region, blend_needs_shader, draw_shared, effect_mesh, f2i, layer_keys, match_layers, note_texture, pass_levels, porter_duff, run_before_render, scale_columns_dp, set_draw_shared, variant_shader,
+    BLUR_REACH, BackdropRegion, BlendFactor, BlendMode, CachedLayerSlot, CustomEffect, DrawCmd, DrawList, EffectKind, EffectParams, HeldTarget, LayerPlan, Sampler, StencilMode, TextureId, VARIANT_COUNT, Variant, VariantParams, Vec2, backdrop_params,
+    backdrop_region, blend_needs_shader, draw_shared, effect_mesh, f2i, give_layer_plan, match_layers_in, note_texture, porter_duff, run_before_render, scale_columns_dp, set_draw_shared, take_layer_plan, variant_shader,
 };
 use rdil_core::pod::bytes_of;
 use rdil_sys::gl::{self as gl, Gl};
@@ -1269,31 +1269,21 @@ fn render_frame(g: &Gl, b: &mut Backend, dl: &DrawList, fb_w: i32, fb_h: i32) {
     let n = if DrawList::layered() { passes.len() } else { passes.len().min(1) };
     // which target each pass ended up in, as an index into the targets; -1 is "the
     // screen", or "there was no room"
-    let mut made = vec![-1i32; n];
-    let mut levels = Vec::new();
-    pass_levels(passes, &mut levels);
+    // (`made`: -1 is "the screen", or "there was no room")
 
     // -- which layers are the same as last frame --
+    // The frame's plan (draw::LayerPlan): which commands each pass holds, what draws each
+    // back and every layer's key -- worked out once, by the damage tracker when it ran,
+    // and kept between frames so a frame allocates nothing.
     let (vtx, idx) = (dl.vertices(), dl.indices());
-    let mut of_pass: Vec<Vec<i32>> = vec![Vec::new(); n];
-    let mut back_by = vec![-1i32; n];
-    for (ci, c) in cmds.iter().enumerate() {
-        if c.pass >= 0 && (c.pass as usize) < n {
-            of_pass[c.pass as usize].push(ci as i32);
-        }
-        if c.tex_pass > 0 && (c.tex_pass as usize) < n {
-            back_by[c.tex_pass as usize] = ci as i32;
-        }
-    }
-    let mut key = vec![0u64; n];
-    let mut hit = vec![false; n];
-    layer_keys(dl, &of_pass, &back_by, &mut key);
+    let mut plan = take_layer_plan(dl);
     // last frame's texture for every layer whose key holds, found by what drew it
     if DrawList::layered() {
-        match_layers(dl, &key, &mut b.cache, &mut b.targets, &mut hit, &mut made);
+        match_layers_in(dl, &mut plan, &mut b.cache, &mut b.targets);
     }
+    let LayerPlan { of_pass, back_by, key, made, hit, levels, .. } = &mut plan;
 
-    for &level in &levels {
+    for &level in levels.iter() {
         for pi in 0..n {
             let p = passes[pi];
             if p.depth != level {
@@ -1739,6 +1729,7 @@ fn render_frame(g: &Gl, b: &mut Backend, dl: &DrawList, fb_w: i32, fb_h: i32) {
         b.cache[pi].target = made[pi];
         b.targets[made[pi] as usize].held = true;
     }
+    give_layer_plan(plan);
     trim_targets(g, b);
 
     // -- put it back --

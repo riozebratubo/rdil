@@ -547,6 +547,11 @@ FormatMenu : Item {
 }
 ```
 
+A component based on Menu is a Menu here too, as the submenu (`PowerMenu {
+title: "Power" }`, with `PowerMenu : Menu { }`) or as the menu that holds it.
+The `title` is written where the submenu is used: one set only inside the
+component makes no row.
+
 ### Keyboard
 
 The menu takes the keyboard as it opens. Nothing is highlighted until a key

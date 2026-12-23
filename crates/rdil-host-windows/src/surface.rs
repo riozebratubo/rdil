@@ -272,6 +272,13 @@ impl Surface {
         self.d3d.and_then(gpu::d3d11::frame_wait_handle)
     }
 
+    /// Whether the last present showed nothing because nothing takes the window's frames
+    /// (the screen locked, the display off; Direct3D 11): it did not wait for the display,
+    /// so the host holds the next frame itself.
+    pub fn occluded(&self) -> bool {
+        self.d3d.is_some_and(gpu::d3d11::occluded)
+    }
+
     pub fn frame_waited(&self) {
         if let Some(id) = self.d3d {
             gpu::d3d11::frame_waited(id);

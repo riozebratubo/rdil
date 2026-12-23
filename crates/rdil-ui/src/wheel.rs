@@ -50,6 +50,8 @@ pub struct HoverHandler {
     hovered: bool,
     px: f32,
     py: f32,
+    /// where the pointer was when `px`, `py` were last worked out, as it came in
+    raw: (f32, f32),
 }
 
 impl HoverHandler {
@@ -107,8 +109,20 @@ pub(crate) fn wheel(cx: &mut Cx, d: Dispatch<'_>, h: HandlerId, c: &Ctx, e: &Inp
 }
 
 pub(crate) fn hover(cx: &mut Cx, d: Dispatch<'_>, h: HandlerId, p: Vec2, inside: bool) {
+    // From the corner of the item the handler is on, as the controls that read `point` take
+    // it (a ComboBox's or a Menu's list works out the row under the pointer from it): what
+    // came in is only turned back through the item's transforms, so a handler on an item
+    // away from the window's corner reported the pointer that much further on, and a list
+    // not in a window of its own highlighted the row two below the one under the pointer.
+    // Worked out when the pointer moves, not at every pass: an item that moves under a
+    // resting pointer -- a list opening there -- is not the pointer moving, and must not
+    // take the highlight from the keys.
+    let origin = cx.tree.handler(h).and_then(|hd| hd.parent).map(|it| cx.tree.frame(it));
     let Some(What::Hover(x)) = cx.tree.handler_mut(h).map(|hd| &mut hd.what) else { return };
-    (x.px, x.py) = (p.x, p.y);
+    if (p.x, p.y) != x.raw {
+        x.raw = (p.x, p.y);
+        (x.px, x.py) = origin.map_or((p.x, p.y), |f| (p.x - f.x, p.y - f.y));
+    }
     if inside == x.hovered {
         return;
     }

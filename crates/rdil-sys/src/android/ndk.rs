@@ -88,6 +88,8 @@ unsafe extern "C" {
     pub(super) fn AMotionEvent_getAxisValue(e: *const c_void, axis: i32, i: usize) -> f32;
 
     pub(super) fn ANativeWindow_setBuffersGeometry(w: *mut c_void, width: i32, height: i32, format: i32) -> i32;
+    pub(super) fn ANativeWindow_getWidth(w: *mut c_void) -> i32;
+    pub(super) fn ANativeWindow_getHeight(w: *mut c_void) -> i32;
 
     fn AConfiguration_new() -> *mut c_void;
     fn AConfiguration_delete(c: *mut c_void);
@@ -130,6 +132,7 @@ unsafe extern "C" {
     fn sysconf(name: c_int) -> c_long;
     fn gettid() -> c_int;
     fn sched_setaffinity(pid: c_int, size: usize, set: *const c_void) -> c_int;
+    fn sched_getaffinity(pid: c_int, size: usize, set: *mut c_void) -> c_int;
     fn mallinfo() -> MallInfo;
     fn uname(u: *mut UtsName) -> c_int;
 }
@@ -406,12 +409,15 @@ pub mod vsync {
     type Get = unsafe extern "C" fn() -> *mut c_void;
     type Post64 = unsafe extern "C" fn(*mut c_void, unsafe extern "C" fn(i64, *mut c_void), *mut c_void);
     type PostLong = unsafe extern "C" fn(*mut c_void, unsafe extern "C" fn(c_long, *mut c_void), *mut c_void);
+    type RegisterRate = unsafe extern "C" fn(*mut c_void, unsafe extern "C" fn(i64, *mut c_void), *mut c_void);
 
     #[derive(Clone, Copy)]
     struct Api {
         get: Get,
         post64: Option<Post64>,
         post_long: Option<PostLong>,
+        /// AChoreographer_registerRefreshRateCallback (API 30)
+        register_rate: Option<RegisterRate>,
     }
 
     thread_local! {
@@ -420,11 +426,42 @@ pub mod vsync {
         static PENDING: Cell<bool> = const { Cell::new(false) };
         static LAST: Cell<f64> = const { Cell::new(0.0) };
         static HEARD: Cell<u32> = const { Cell::new(0) };
+        /// the display's refresh period, seconds; 0 until it is known
+        static PERIOD: Cell<f64> = const { Cell::new(0.0) };
+        /// the choreographer was asked to say it, and has
+        static RATE_ASKED: Cell<bool> = const { Cell::new(false) };
+        static RATE_TOLD: Cell<bool> = const { Cell::new(false) };
+    }
+
+    unsafe extern "C" fn rate(period_ns: i64, _: *mut c_void) {
+        if period_ns > 2_000_000 && period_ns < 100_000_000 {
+            PERIOD.with(|p| p.set(period_ns as f64 / 1e9));
+            RATE_TOLD.with(|t| t.set(true));
+        }
     }
 
     unsafe extern "C" fn heard64(ns: i64, _: *mut c_void) {
+        let t = ns as f64 / 1e9;
+        let last = LAST.with(Cell::get);
+        // (told by the choreographer: not guessed)
+        if !RATE_TOLD.with(Cell::get) && last > 0.0 {
+            let d = t - last;
+            if d > 0.002 && d < 0.1 {
+                // Shorter than what is known: that is the period. About the same: followed
+                // (a little, each time). A multiple of it: a vsync or more went unheard
+                // between the two, which says nothing.
+                PERIOD.with(|p| {
+                    let known = p.get();
+                    if known <= 0.0 || d < 0.8 * known {
+                        p.set(d);
+                    } else if d < 1.2 * known {
+                        p.set(known + 0.1 * (d - known));
+                    }
+                });
+            }
+        }
         PENDING.with(|p| p.set(false));
-        LAST.with(|l| l.set(ns as f64 / 1e9));
+        LAST.with(|l| l.set(t));
         HEARD.with(|h| h.set(h.get().wrapping_add(1)));
     }
 
@@ -442,21 +479,34 @@ pub mod vsync {
         }
         // SAFETY: each non-null symbol is the function of that name, whose signature is
         // android/choreographer.h's.
-        unsafe { Some(Api { get: core::mem::transmute::<*mut c_void, Get>(get), post64: p64.map(|p| core::mem::transmute::<*mut c_void, Post64>(p)), post_long: plong.map(|p| core::mem::transmute::<*mut c_void, PostLong>(p)) }) }
+        unsafe {
+            Some(Api {
+                get: core::mem::transmute::<*mut c_void, Get>(get),
+                post64: p64.map(|p| core::mem::transmute::<*mut c_void, Post64>(p)),
+                post_long: plong.map(|p| core::mem::transmute::<*mut c_void, PostLong>(p)),
+                register_rate: libandroid(c"AChoreographer_registerRefreshRateCallback").map(|p| core::mem::transmute::<*mut c_void, RegisterRate>(p)),
+            })
+        }
     }
 
-    /// Asks for the next vsync's time; nothing where the platform cannot say.
-    pub fn ask() {
-        let Some(api) = API.with(|a| *a.get_or_init(look)) else { return };
+    /// Asks for the next vsync's time. False where the platform cannot say: no callback is
+    /// coming.
+    pub fn ask() -> bool {
+        let Some(api) = API.with(|a| *a.get_or_init(look)) else { return false };
         if PENDING.with(Cell::get) {
-            return;
+            return true;
         }
         // SAFETY: this thread has a looper (the glue prepared it), so it has a
         // choreographer; the callbacks touch only this thread's cells.
         unsafe {
             let ch = (api.get)();
             if ch.is_null() {
-                return;
+                return false;
+            }
+            if let Some(f) = api.register_rate
+                && !RATE_ASKED.with(|a| a.replace(true))
+            {
+                f(ch, rate, core::ptr::null_mut());
             }
             PENDING.with(|p| p.set(true));
             if let Some(f) = api.post64 {
@@ -465,6 +515,7 @@ pub mod vsync {
                 f(ch, heard_long, core::ptr::null_mut());
             }
         }
+        true
     }
 
     /// The latest vsync heard, seconds; 0 before the first.
@@ -475,6 +526,18 @@ pub mod vsync {
     /// How many have been heard.
     pub fn heard() -> u32 {
         HEARD.with(Cell::get)
+    }
+
+    /// The display's refresh period, seconds; 0 until it is known. A host used to learn it
+    /// from its frames' own steps, which is the frames' rate, not the display's: an app
+    /// whose frames took two periods each taught it a period twice too long, and what is
+    /// sized by the period -- the performance hint's target, a skipped frame's hold, whether
+    /// frames can keep up at all -- was sized wrong. The choreographer says it where it can
+    /// (AChoreographer_registerRefreshRateCallback, API 30), and again when the display
+    /// changes rate; before that, and where it cannot, the vsyncs' own times do -- the
+    /// shortest step between two of them, since every other is a whole number of those.
+    pub fn period() -> f64 {
+        PERIOD.with(Cell::get)
     }
 }
 
@@ -603,19 +666,55 @@ impl Drop for HintSessionOf {
 
 // ---- the cores ------------------------------------------------------------------------------
 
-/// Keeps the calling thread on the cores whose index is in `cores` (sched_setaffinity).
-/// False when the system refuses.
-pub fn set_affinity(cores: &[usize]) -> bool {
-    // bionic's cpu_set_t: 1024 bits on a 64-bit build, 32 on a 32-bit one
-    const WORDS: usize = if cfg!(target_pointer_width = "64") { 16 } else { 1 };
-    let mut set = [0usize; WORDS];
+// bionic's cpu_set_t: 1024 bits on a 64-bit build, 32 on a 32-bit one
+const SET_WORDS: usize = if cfg!(target_pointer_width = "64") { 16 } else { 1 };
+type CpuSet = [usize; SET_WORDS];
+
+fn cpu_set(cores: &[usize]) -> CpuSet {
+    let mut set = [0usize; SET_WORDS];
     for &c in cores {
         if let Some(w) = set.get_mut(c / usize::BITS as usize) {
             *w |= 1 << (c % usize::BITS as usize);
         }
     }
+    set
+}
+
+/// The set thread `tid` may run on (0: the calling thread); None when the system does not say.
+fn affinity_of(tid: c_int) -> Option<CpuSet> {
+    let mut set = [0usize; SET_WORDS];
+    // SAFETY: a set of its own size to fill.
+    (unsafe { sched_getaffinity(tid, size_of_val(&set), set.as_mut_ptr().cast()) } == 0).then_some(set)
+}
+
+/// Keeps the calling thread on the cores whose index is in `cores` (sched_setaffinity).
+/// False when the system refuses.
+pub fn set_affinity(cores: &[usize]) -> bool {
+    let set = cpu_set(cores);
     // SAFETY: the calling thread, and a set of its own size.
     unsafe { sched_setaffinity(0, size_of_val(&set), set.as_ptr().cast()) == 0 }
+}
+
+/// The cores the calling thread may run on (sched_getaffinity); None when the system does
+/// not say.
+pub fn affinity() -> Option<Vec<usize>> {
+    let set = affinity_of(0)?;
+    Some((0..SET_WORDS * usize::BITS as usize).filter(|c| set[c / usize::BITS as usize] >> (c % usize::BITS as usize) & 1 != 0).collect())
+}
+
+/// Gives every other thread of the process that is kept on exactly the cores `from` the
+/// cores `to`: a thread is born with the set of the thread that started it, and keeps it.
+pub fn free_threads(from: &[usize], to: &[usize]) {
+    let (from, to) = (cpu_set(from), cpu_set(to));
+    // SAFETY: no arguments.
+    let me = unsafe { gettid() };
+    let Ok(tasks) = std::fs::read_dir("/proc/self/task") else { return };
+    for tid in tasks.flatten().filter_map(|e| e.file_name().to_str()?.parse::<c_int>().ok()) {
+        if tid > 0 && tid != me && affinity_of(tid) == Some(from) {
+            // SAFETY: a thread of this process, and a set of its own size; refused, it stays.
+            unsafe { sched_setaffinity(tid, size_of_val(&to), to.as_ptr().cast()) };
+        }
+    }
 }
 
 // ---- events -----------------------------------------------------------------------------------

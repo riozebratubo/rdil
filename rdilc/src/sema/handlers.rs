@@ -253,7 +253,7 @@ impl Sema<'_> {
             env.params = Some(Rc::new(callback_decl(f, sig).params.clone()));
             env.keys_params = kind == HandlerKind::Keys && sig == keys_signal_ref();
         }
-        if kind == HandlerKind::BackPressed {
+        if matches!(kind, HandlerKind::BackPressed | HandlerKind::AppClosing) {
             env.handler_ret = Type::of(TypeKind::Bool);
         }
         // onDestruction: what it writes through a call of the component's own functions,
@@ -699,7 +699,7 @@ impl Sema<'_> {
         }
 
         // The platform's own three, on the root.
-        if matches!(hname.as_str(), "onActivated" | "onSuspended" | "onBackPressed") {
+        if matches!(hname.as_str(), "onActivated" | "onSuspended" | "onBackPressed" | "onAppClosing") {
             if !is_root {
                 self.d.error(hloc, format!("'{hname}' belongs to the component, so write it on its root element"));
                 return false;
@@ -707,6 +707,7 @@ impl Sema<'_> {
             set!(kind = match hname.as_str() {
                 "onActivated" => HandlerKind::Activated,
                 "onSuspended" => HandlerKind::Suspended,
+                "onAppClosing" => HandlerKind::AppClosing,
                 _ => HandlerKind::BackPressed,
             });
             return true;

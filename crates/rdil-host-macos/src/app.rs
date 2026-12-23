@@ -913,6 +913,9 @@ impl AppLoop {
             self.save_geometry();
         }
         self.lifecycle();
+        // the user's close: the window's onClosing is asked in the next frame, and may
+        // refuse it; the close goes on from there
+        let close = close && !rdil_ui::app_window::close_asked(&mut self.cx);
         if close {
             // a tray icon is up and asked for it: the close hides the window
             if rdil_ui::app_window::close_hides(&self.cx) {

@@ -1,0 +1,87 @@
+// A component based on Menu is a Menu to rdilc, whichever side of a rule it is
+// on: an Instantiator in one makes rows of the menu (its copies were nobody's
+// children, and the menu showed none), and one with a title in a menu is a
+// submenu (it had no row). Each menu here is written twice, plainly and
+// through a component: the two must come out the same height. Driven by
+// menu_based_test.rs.
+
+BasedMenu : Menu {
+    id: basedMenu
+    MenuItem { text: "First" }
+}
+
+// Rows in the component itself, two bases down.
+BasedRowsMenu : BasedMenu {
+    id: basedRows
+    Instantiator {
+        model: 3
+        delegate: MenuItem { text: "Row " + index }
+    }
+}
+
+BasedSubMenu : Menu {
+    id: basedSub
+    MenuItem { text: "Inside" }
+}
+
+MenuBasedProbe : Item {
+    id: root
+    width: 800
+    height: 800
+
+    Rectangle { anchors.fill: parent; color: Theme.window }
+
+    // Four rows.
+    Menu {
+        id: plainRows
+        MenuItem { text: "First" }
+        Instantiator {
+            model: 3
+            delegate: MenuItem { text: "Row " + index }
+        }
+    }
+    BasedMenu {
+        id: usedRows
+        Instantiator {
+            model: 3
+            delegate: MenuItem { text: "Row " + index }
+        }
+    }
+    BasedRowsMenu { id: ownRows }
+
+    // Two rows, the second a submenu's.
+    Menu {
+        id: plainSub
+        MenuItem { text: "First" }
+        Menu {
+            title: "More"
+            MenuItem { text: "Inside" }
+        }
+    }
+    Menu {
+        id: basedInPlain
+        MenuItem { text: "First" }
+        BasedSubMenu { title: "More" }
+    }
+    BasedMenu {
+        id: plainInBased
+        Menu {
+            title: "More"
+            MenuItem { text: "Inside" }
+        }
+    }
+    BasedMenu {
+        id: basedInBased
+        BasedSubMenu { title: "More" }
+    }
+
+    function openMenu(which: int) {
+        if (which == 0) { plainRows.popup(100, 100) }
+        else if (which == 1) { usedRows.popup(100, 100) }
+        else if (which == 2) { ownRows.popup(100, 100) }
+        else if (which == 3) { plainSub.popup(100, 100) }
+        else if (which == 4) { basedInPlain.popup(100, 100) }
+        else if (which == 5) { plainInBased.popup(100, 100) }
+        else { basedInBased.popup(100, 100) }
+    }
+}

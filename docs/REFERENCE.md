@@ -8775,6 +8775,50 @@ MainScreen : VerticalLayout {
 The order is fixed by kind rather than by which was used first. Escape is Back
 in the preview.
 
+**Closing the app's window.** On the desktop the user closing the window -- its
+close button, Alt+F4, the taskbar -- asks the ApplicationWindow's `onClosing`
+first, as a `Window`'s is asked, and `close.accepted = false` keeps the window
+up: the place to ask about unsaved work. `close()` on the window closes it as
+the close button would, `onClosing` asked again, so an app that refused calls
+it once it has its answer:
+
+```dil
+Main : ApplicationWindow {
+    id: main
+    property bool edited: false
+
+    onClosing: (close) => {
+        if (edited) {
+            close.accepted = false
+            saveFirst.open()          // Save / Discard / Cancel
+        }
+    }
+
+    function save() { edited = false }
+
+    Dialog {
+        id: saveFirst
+        title: "Save the changes?"
+        standardButtons: Dialog.Save | Dialog.Discard | Dialog.Cancel
+        onAccepted: {
+            save()
+            main.close()              // asks onClosing again: nothing unsaved now
+        }
+        onDiscarded: {
+            main.edited = false
+            main.close()
+        }
+    }
+}
+```
+
+A quit that is not the user's close (`app_window::quit()`, a tray's Exit) asks
+nothing. With a tray icon keeping the app running, a close that is not refused
+hides the window, as before. On a phone the system ends the app and `close()`
+does nothing; there `onClosing` is the screen's word on Back, as it is on the
+desktop too when the root has no `onBackPressed` of its own -- with one, Back
+goes to `onBackPressed` and `onClosing` hears the window's close alone.
+
 **The host's half.** `crates/rdil-ui/src/screen.rs` is what a host pushes into, and
 `rdil-ui` does it for both platforms:
 

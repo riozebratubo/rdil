@@ -194,7 +194,7 @@ impl World {
         self.sys.natives.take_requests(&mut self.cx, &mut self.sys.cursors);
         let bg = rdil_ui::screen::window_look(&self.cx).window;
         let scale = self.desktop.scale();
-        self.sys.natives.draw(&mut self.cx, screen, self.window.0, &self.surface.0, scale, 96, t, self.dt as f32, bg, &mut self.sys.cursors);
+        self.sys.natives.draw(&mut self.cx, screen, self.window.0, &self.surface.0, scale, 96, t, self.dt as f32, bg, &mut self.sys.cursors, 0);
         rdil_render::font::set_frame_scale(scale);
     }
 }

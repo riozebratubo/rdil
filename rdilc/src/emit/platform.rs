@@ -61,7 +61,7 @@ impl Emitter<'_> {
     }
 
     pub(super) fn is_lifecycle(h: &Handler) -> bool {
-        matches!(h.kind, HandlerKind::Activated | HandlerKind::Suspended | HandlerKind::BackPressed)
+        matches!(h.kind, HandlerKind::Activated | HandlerKind::Suspended | HandlerKind::BackPressed | HandlerKind::AppClosing)
     }
 
     fn lifecycle(handlers: &[(&Element, &Handler)], kind: HandlerKind) -> Option<i32> {
@@ -91,6 +91,14 @@ impl Emitter<'_> {
         }
         if let Some(i) = Self::lifecycle(handlers, HandlerKind::BackPressed) {
             let _ = writeln!(o, "        cx.tree.set_screen_back({root}, Fire {{ owner: self.owner, index: {i} }});");
+        }
+        // The app window's onClosing: the host asks it when the user closes the window.
+        // With no onBackPressed written beside it, it is the screen's word on Back as well.
+        if let Some(i) = Self::lifecycle(handlers, HandlerKind::AppClosing) {
+            let _ = writeln!(o, "        cx.tree.set_close_query({root}, Fire {{ owner: self.owner, index: {i} }});");
+            if Self::lifecycle(handlers, HandlerKind::BackPressed).is_none() {
+                let _ = writeln!(o, "        cx.tree.set_screen_back({root}, Fire {{ owner: self.owner, index: {i} }});");
+            }
         }
         o
     }
@@ -122,6 +130,11 @@ impl Emitter<'_> {
 
     /// onBackPressed's arm of dispatch(): whether it took the key goes back to the routing.
     pub(super) fn back_arm(handlers: &[(&Element, &Handler)]) -> String {
-        Self::lifecycle(handlers, HandlerKind::BackPressed).map_or_else(String::new, |i| format!("                {i} => {{ let dil_took = self.h{i}(cx, c, up); *args = Args::Accept(dil_took); }}\n"))
+        // onClosing on the app's window answers the same way: whether it refuses.
+        [HandlerKind::BackPressed, HandlerKind::AppClosing]
+            .into_iter()
+            .filter_map(|kind| Self::lifecycle(handlers, kind))
+            .map(|i| format!("                {i} => {{ let dil_took = self.h{i}(cx, c, up); *args = Args::Accept(dil_took); }}\n"))
+            .collect()
     }
 }

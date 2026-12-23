@@ -21,6 +21,17 @@ pub(crate) struct Egl {
     pub(crate) damage: Damage,
 }
 
+/// What became of a frame handed to the display ([`Egl::swap`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Swap {
+    Shown,
+    /// the context was lost after all (the system reclaimed it, the GPU was reset)
+    Lost,
+    /// not shown for another reason, EGL's error: a window on its way out, a buffer that
+    /// could not be had
+    Failed(i32),
+}
+
 /// What [`Egl::open`] did.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Opened {
@@ -157,14 +168,19 @@ impl Egl {
         }
     }
 
-    /// Shows the frame; `changed` is what it changed, None for all of it. False: the
-    /// context was lost after all (the system reclaimed it, the GPU was reset).
-    pub(crate) fn swap(&self, changed: Option<egl::GlRect>) -> bool {
-        let (Some(d), Some(s)) = (&self.display, self.surface) else { return true };
+    /// Shows the frame; `changed` is what it changed, None for all of it.
+    pub(crate) fn swap(&self, changed: Option<egl::GlRect>) -> Swap {
+        let (Some(d), Some(s)) = (&self.display, self.surface) else { return Swap::Shown };
         let shown = match changed {
             Some(r) => d.swap_with_damage(&self.damage, s, r),
             None => d.swap(s),
         };
-        shown || egl::error() != egl::CONTEXT_LOST
+        if shown {
+            return Swap::Shown;
+        }
+        match egl::error() {
+            egl::CONTEXT_LOST => Swap::Lost,
+            why => Swap::Failed(why),
+        }
     }
 }

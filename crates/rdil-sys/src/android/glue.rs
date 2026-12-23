@@ -439,6 +439,12 @@ impl Window<'_> {
         // SAFETY: a live window; 0 x 0 keeps its own size.
         unsafe { ANativeWindow_setBuffersGeometry(self.0, 0, 0, format) };
     }
+    /// The window's size, px, as of the last frame handed over: a surface made for it takes
+    /// a new one only with the frame after.
+    pub fn size(&self) -> (i32, i32) {
+        // SAFETY: a live window.
+        unsafe { (ANativeWindow_getWidth(self.0), ANativeWindow_getHeight(self.0)) }
+    }
 }
 
 /// The frame thread's end of the glue (the NDK's android_app).

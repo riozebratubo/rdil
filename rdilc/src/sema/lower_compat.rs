@@ -244,8 +244,11 @@ fn closing_visit(f: &mut File, ci: usize, e: ElemId) {
             h.name = "dil_closing".into();
             h.function_value = true;
         } else if is_root && (kind == "ApplicationWindow" || app_base) {
+            // the app's window: asked when the user closes it (the host, through
+            // app_window), and -- with no onBackPressed of its own on the root -- at Back
+            // too, as a phone closes one
             lower_closing(h, true);
-            h.name = "onBackPressed".into();
+            h.name = "onAppClosing".into();
         }
     }
     for ch in f.elem(e).children.clone() {

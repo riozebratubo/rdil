@@ -854,6 +854,8 @@ pub enum HandlerKind {
     Activated,
     Suspended,
     BackPressed,
+    /// onClosing on the app's window: returns whether it refuses the close
+    AppClosing,
     Triggered,
     Keys,
     StateScript,
@@ -1111,6 +1113,11 @@ pub struct Element {
     pub material: Vec<Assignment>,
     /// the kind as written, when that was another name for it (ColumnLayout)
     pub spelled: String,
+    /// an Instantiator written in a Menu, or in a component based on one: a Repeater,
+    /// whose copies are the menu's rows (sema's handler_events). Set by the loader before
+    /// the bases are merged: merged, a component's root is no longer the Menu it was
+    /// written as
+    pub in_menu: bool,
 
     // sema: anchors
     pub anchor: [AnchorEdge; 7],
@@ -1358,6 +1365,7 @@ impl Default for Element {
             kind: String::new(),
             material: Vec::new(),
             spelled: String::new(),
+            in_menu: false,
             anchor: [AnchorEdge::default(); 7],
             has_anchors: false,
             anchor_choices: Default::default(),

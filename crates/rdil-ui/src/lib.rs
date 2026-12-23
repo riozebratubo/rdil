@@ -74,6 +74,9 @@ pub mod nav;
 pub mod navigator;
 pub mod menubar;
 pub mod phase;
+/// What every host's frame loop does the same way: the frame log, the pace trace and the
+/// debug switches.
+pub mod hostloop;
 pub mod pick;
 pub mod file_dialog;
 pub mod toolbar;

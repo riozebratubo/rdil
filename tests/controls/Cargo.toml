@@ -103,6 +103,11 @@ path = "menu_hidden_row_test.rs"
 harness = false
 
 [[test]]
+name = "menu_based_test"
+path = "menu_based_test.rs"
+harness = false
+
+[[test]]
 name = "delay_link_test"
 path = "delay_link_test.rs"
 harness = false

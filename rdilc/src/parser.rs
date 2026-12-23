@@ -121,6 +121,51 @@ fn push_utf8(out: &mut Vec<u8>, cp: u32) {
     }
 }
 
+/// Whether `title` is written on an element: what makes a Menu inside a Menu a submenu,
+/// and one in a MenuBar an entry.
+pub fn has_title(el: &Element) -> bool {
+    el.props.iter().any(|a| a.name == "title")
+}
+
+/// A menu with a title, wrapped in the entry that opens it: a MenuBarItem in a MenuBar
+/// (`bar`), else a MenuItem, a submenu's row. Gives the entry back, the menu inside it.
+/// `id`: the menu's, when it was written without one.
+pub fn wrap_titled_menu(arena: &mut Vec<Element>, child: ElemId, bar: bool, id: &str) -> ElemId {
+    let c = &mut arena[child.idx()];
+    let Some(title) = c.props.iter().position(|a| a.name == "title") else { return child };
+    if c.id.is_empty() {
+        // (sema exempts the dil_submenu_ prefix from the reserved-name rule)
+        c.id = id.into();
+    }
+    let (cloc, tok_begin, cid) = (c.loc, c.tok_begin, c.id.clone());
+    let t = c.props.remove(title);
+    let mut props = vec![Assignment::new(t.loc, "text", t.value)];
+    if !bar {
+        let mut sub = Expr::new(ExprKind::BoolLit, cloc);
+        sub.bval = true;
+        props.push(Assignment::new(cloc, "dil_submenu", Some(Box::new(sub))));
+    }
+    // `visible` and `enabled` written on the menu are its entry's
+    let (entrys, kept): (Vec<_>, Vec<_>) = std::mem::take(&mut c.props).into_iter().partition(|a| a.name == "visible" || a.name == "enabled");
+    c.props = kept;
+    props.extend(entrys);
+
+    let mut h = Handler::new(cloc, if bar { "onClicked" } else { "onTriggered" });
+    let mut call = Expr::new(ExprKind::Call, cloc);
+    call.text = if bar { "open" } else { "dil_openSubmenu" }.into();
+    call.qual = cid.clone();
+    let mut obj = Expr::new(ExprKind::Ident, cloc);
+    obj.text = cid;
+    call.object = Some(Box::new(obj));
+    let mut st = Stmt::new(StmtKind::Expr, cloc);
+    st.value = Some(Box::new(call));
+    h.body.stmts.push(st);
+
+    let kind = if bar { "MenuBarItem" } else { "MenuItem" };
+    arena.push(Element { loc: cloc, kind: kind.into(), tok_begin, props, handlers: vec![h], children: vec![child], ..Element::default() });
+    ElemId(arena.len() as u32 - 1)
+}
+
 /// A string token's raw body with its escapes decoded. `js`: an expression's string
 /// literal, read as JavaScript  reads one -- \b \f \v, a line continued by a
 /// backslash, any other escaped character as itself. Off for the strings that name a
@@ -2218,72 +2263,37 @@ impl<'t, 'd> Parser<'t, 'd> {
         }
     }
 
-    /// A Menu with a title, written inside a MenuBar (`entry_kind` "MenuBarItem", handler
-    /// "onClicked", opener "open") or inside a Menu ("MenuItem", "onTriggered",
-    /// "dil_openSubmenu", and `dil_submenu: true` on the row): wrapped in that entry,
-    /// which opens it. One body for dilc's nest_bar_menus() and nest_submenus().
-    fn nest_menus(&mut self, el: ElemId, entry_kind: &str, handler: &str, opener: &str, submenu: bool) {
+    /// The Menus with a title written straight in `el`, each wrapped in the entry that opens
+    /// it (wrap_titled_menu). Only what is written `Menu` is known here, one file being
+    /// read: a component based on Menu, on either side, is the loader's
+    /// (nest_derived_menus). One body for dilc's nest_bar_menus() and nest_submenus().
+    fn nest_menus(&mut self, el: ElemId, bar: bool) {
         for ci in 0..self.f.elem(el).children.len() {
             let child = self.f.elem(el).children[ci];
-            if self.f.elem(child).kind != "Menu" {
+            if self.f.elem(child).kind != "Menu" || !has_title(self.f.elem(child)) {
                 continue;
             }
-            let Some(title) = self.f.elem(child).props.iter().position(|a| a.name == "title") else { continue };
+            let mut id = String::new();
             if self.f.elem(child).id.is_empty() {
-                // (sema exempts the dil_submenu_ prefix from the reserved-name rule)
-                let n = self.submenus;
+                id = format!("dil_submenu_{}", self.submenus);
                 self.submenus += 1;
-                self.f.elem_mut(child).id = format!("dil_submenu_{n}");
             }
-            let cloc = self.f.elem(child).loc;
-            let mut sub = self.make(ExprKind::BoolLit, cloc);
-            sub.bval = true;
-            let c = self.f.elem_mut(child);
-            let (ctb, cid) = (c.tok_begin, c.id.clone());
-            let t = c.props.remove(title);
-            let mut props = vec![Assignment::new(t.loc, "text", t.value)];
-            if submenu {
-                props.push(Assignment::new(cloc, "dil_submenu", Some(Box::new(sub))));
-            }
-            // `visible` and `enabled` written on the menu are its entry's
-            let mut kept = Vec::new();
-            for a in std::mem::take(&mut c.props) {
-                if a.name == "visible" || a.name == "enabled" {
-                    props.push(a);
-                } else {
-                    kept.push(a);
-                }
-            }
-            c.props = kept;
-
-            let mut h = Handler::new(cloc, handler);
-            let mut call = self.make(ExprKind::Call, cloc);
-            call.text = opener.into();
-            call.qual = cid.clone();
-            let mut obj = self.make(ExprKind::Ident, cloc);
-            obj.text = cid;
-            call.object = Some(Box::new(obj));
-            let mut st = Stmt::new(StmtKind::Expr, cloc);
-            st.value = Some(Box::new(call));
-            h.body.stmts.push(st);
-
-            let item = Element { loc: cloc, kind: entry_kind.into(), tok_begin: ctb, props, handlers: vec![h], children: vec![child], ..Element::default() };
-            let item = self.f.add_element(item);
-            self.f.elem_mut(el).children[ci] = item;
+            let entry = wrap_titled_menu(&mut self.f.elements, child, bar, &id);
+            self.f.elem_mut(el).children[ci] = entry;
         }
     }
 
     /// MenuBar takes Menus: `MenuBar { Menu { title: "&File" ... } }` becomes
     /// `MenuBarItem { text: "&File"; onClicked: m.open(); Menu { id: m ... } }`.
     fn nest_bar_menus(&mut self, el: ElemId) {
-        self.nest_menus(el, "MenuBarItem", "onClicked", "open", false)
+        self.nest_menus(el, true)
     }
 
     /// A submenu, `Menu { title: "Save" ... }` inside a Menu, becomes
     /// `MenuItem { text: "Save"; dil_submenu: true; onTriggered: sub.dil_openSubmenu()
     /// Menu { id: sub ... } }`.
     fn nest_submenus(&mut self, el: ElemId) {
-        self.nest_menus(el, "MenuItem", "onTriggered", "dil_openSubmenu", true)
+        self.nest_menus(el, false)
     }
 
     /// The one-element body of a repeated or `if` block: its elements, each a child.

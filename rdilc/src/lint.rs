@@ -1181,6 +1181,7 @@ impl<'a> Linter<'a> {
                     && !h.is_native
                     && h.kind != HandlerKind::FuncOverride
                     && h.kind != HandlerKind::BackPressed
+                    && h.kind != HandlerKind::AppClosing
                 {
                     self.say(
                         "empty-handler",

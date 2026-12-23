@@ -41,6 +41,15 @@ ApplicationWindow : Item {
     // The caption of the window it is in: the app's own (dil_window's main
     // state, which each desktop host applies at its next frame; "" there is
     // the manifest's name), or a Window { }'s when it is written inside one.
+    // Closes the app's window as its close button does: onClosing is asked
+    // first and may refuse; then the window is hidden where a tray icon keeps
+    // the app running, else the app ends. For an app that refused a close to
+    // ask about unsaved work, once it has its answer. Nothing where the
+    // system ends the app (a phone).
+    function close() native {
+        rdil_ui::app_window::close(self.cx());
+    }
+
     onTitleChanged: { window.dil_title() }
     function dil_title() native {
         let (me, t) = (self.dil_root_item(), self.title().to_string());

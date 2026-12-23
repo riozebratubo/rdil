@@ -13,7 +13,7 @@ use crate::ast::*;
 use crate::diag::{Diags, Loc, register_loc_file};
 use crate::inherit::inherit;
 use crate::lexer::{LexOptions, Token, lex};
-use crate::parser::{NEST_COMPILING, parse_into};
+use crate::parser::{NEST_COMPILING, has_title, parse_into, wrap_titled_menu};
 use crate::sema::element_tables::runtime_class;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Component as PathPart, Path, PathBuf};
@@ -424,6 +424,8 @@ static CONTROL_MEMO: Mutex<(String, BTreeMap<String, PathBuf>)> = Mutex::new((St
 struct FileIndex {
     ok: bool,
     components: Vec<String>,
+    /// what each of `components` is based on
+    bases: Vec<String>,
     imports: Vec<String>,
 }
 
@@ -779,6 +781,11 @@ fn component_file(name: &str, path: &Path, file: &File, seen: &mut Vec<PathBuf>,
     component_in_imports(name, path, &imports, seen, a)
 }
 
+/// A file's key in FILE_INDEX, as same_path() compares.
+fn index_key(p: &Path) -> String {
+    if cfg!(windows) { generic_string(p).to_lowercase() } else { generic_string(p) }
+}
+
 /// The same search through `path`'s imports, read from the run's index.
 fn component_in_imports(name: &str, path: &Path, imports: &[String], seen: &mut Vec<PathBuf>, a: &mut Vec<Element>) -> PathBuf {
     for imp in imports {
@@ -787,8 +794,7 @@ fn component_in_imports(name: &str, path: &Path, imports: &[String], seen: &mut 
             continue;
         }
         seen.push(target.clone());
-        // keyed as same_path() compares
-        let key = if cfg!(windows) { generic_string(&target).to_lowercase() } else { generic_string(&target) };
+        let key = index_key(&target);
         let ix = {
             let known = FILE_INDEX.lock().unwrap_or_else(|e| e.into_inner()).get(&key).cloned();
             match known {
@@ -801,6 +807,7 @@ fn component_in_imports(name: &str, path: &Path, imports: &[String], seen: &mut 
                     let ix = FileIndex {
                         ok,
                         components: theirs.components.iter().map(|c| c.name.clone()).collect(),
+                        bases: theirs.components.iter().map(|c| c.base.clone()).collect(),
                         imports: theirs.imports.iter().map(|i| i.path.clone()).collect(),
                     };
                     FILE_INDEX.lock().unwrap_or_else(|e| e.into_inner()).insert(key, ix.clone());
@@ -839,6 +846,111 @@ fn prepend_natives(file: &mut File, blocks: &[NativeBlock]) {
     file.native = file.natives.iter().map(|nb| nb.text.as_str()).collect::<Vec<_>>().join("\n");
 }
 
+/// "Menu" or "MenuBar" when that is what an element of `kind`, written in `file` at
+/// `path`, is or is based on, through however many components; "" when it is neither.
+fn menu_family(kind: &str, path: &Path, file: &File, a: &mut Vec<Element>) -> &'static str {
+    fn menu(k: &str) -> Option<&'static str> {
+        match k {
+            "Menu" => Some("Menu"),
+            "MenuBar" => Some("MenuBar"),
+            _ => None,
+        }
+    }
+    let mut kind = kind.to_string();
+    // through this file's own components first; one whose bases are merged already says
+    // them in `ancestors`
+    for _ in 0..=16 {
+        if let Some(m) = menu(&kind) {
+            return m;
+        }
+        if kind.is_empty() || runtime_class(&kind).is_some() {
+            return "";
+        }
+        let Some(own) = file.components.iter().rfind(|c| c.name == kind) else { break };
+        if let Some(m) = own.ancestors.iter().find_map(|n| menu(n)) {
+            return m;
+        }
+        if own.base == kind {
+            return "";
+        }
+        kind = own.base.clone();
+    }
+    // then the files it imports, each name looked up from the file that says it
+    let mut imports: Vec<String> = file.imports.iter().map(|i| i.path.clone()).collect();
+    let mut from = path.to_path_buf();
+    let index = |p: &Path| FILE_INDEX.lock().unwrap_or_else(|e| e.into_inner()).get(&index_key(p)).cloned();
+    for depth in 0..=16 {
+        if let Some(m) = menu(&kind) {
+            return m;
+        }
+        if kind.is_empty() || runtime_class(&kind).is_some() {
+            return "";
+        }
+        // in the file the last one was found in, else in what that imports
+        let here = if depth > 0 { index(&from).filter(|ix| ix.components.contains(&kind)) } else { None };
+        let ix = match here {
+            Some(ix) => ix,
+            None => {
+                from = component_in_imports(&kind, &from, &imports, &mut Vec::new(), a);
+                match index(&from) {
+                    Some(ix) if !from.as_os_str().is_empty() => ix,
+                    _ => return "",
+                }
+            }
+        };
+        let base = ix.components.iter().position(|c| *c == kind).map(|n| ix.bases[n].clone()).unwrap_or_default();
+        if base == kind {
+            return "";
+        }
+        kind = base;
+        imports = ix.imports;
+    }
+    ""
+}
+
+/// What the parser does for elements written `Menu`, for components based on one, which
+/// only the loader can tell: `BarMenu : Menu { }`, `PowerMenu : Menu { }`.
+///   - A menu with a title in a menu is a submenu, and in a MenuBar an entry, whichever of
+///     the two is a component. It had no entry: nothing showed it.
+///   - An Instantiator in a menu is a Repeater (Element::in_menu). Its copies were nobody's
+///     children, and the menu showed none of them.
+/// Before the component's bases are merged in: its root is still written as what it is
+/// based on.
+fn nest_derived_menus(el: ElemId, path: &Path, file: &File, ids: &str, known: &mut BTreeMap<String, &'static str>, made: &mut i32, a: &mut Vec<Element>) {
+    fn family(kind: &str, path: &Path, file: &File, known: &mut BTreeMap<String, &'static str>, a: &mut Vec<Element>) -> &'static str {
+        if let Some(m) = known.get(kind).copied() {
+            return m;
+        }
+        let m = menu_family(kind, path, file, a);
+        known.insert(kind.to_string(), m);
+        m
+    }
+    let el_kind = a[el.idx()].kind.clone();
+    for ci in 0..a[el.idx()].children.len() {
+        let child = a[el.idx()].children[ci];
+        let c = &a[child.idx()];
+        let plain = c.slot_name.is_empty() && c.attached_as.is_empty();
+        let (kind, titled, unnamed) = (c.kind.clone(), has_title(c), c.id.is_empty());
+        if plain && kind == "Instantiator" {
+            a[child.idx()].in_menu = family(&el_kind, path, file, known, a) == "Menu";
+        } else if plain && titled {
+            let outer = family(&el_kind, path, file, known, a);
+            if !outer.is_empty() && family(&kind, path, file, known, a) == "Menu" {
+                // (`ids` names the component: a base's ids and its derived one's become
+                // one tree, where no two may be the same)
+                let mut id = String::new();
+                if unnamed {
+                    id = format!("{ids}{made}");
+                    *made += 1;
+                }
+                let entry = wrap_titled_menu(a, child, outer == "MenuBar", &id);
+                a[el.idx()].children[ci] = entry;
+            }
+        }
+        nest_derived_menus(child, path, file, ids, known, made, a);
+    }
+}
+
 /// Merges the component each component is based on into it, for every component whose base
 /// is not an element DIL has built in. `bases` gets the files the merged bodies came from.
 /// `chain` is the components being merged, outermost first.
@@ -861,6 +973,10 @@ fn merge_bases(
     if depth > 16 {
         own.error(c.loc, format!("'{}' is based on a chain of more than 16 components", c.name));
         return false;
+    }
+    if let Some(root) = c.root {
+        let ids = format!("dil_submenu_{}_", c.name);
+        nest_derived_menus(root, path, file, &ids, &mut BTreeMap::new(), &mut 0, a);
     }
     chain.push(c.name.clone());
     let r = merge_bases_in(c, path, file, own, bases, depth, chain, a);

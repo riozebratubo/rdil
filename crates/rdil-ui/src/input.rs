@@ -1498,6 +1498,8 @@ pub fn route_input(cx: &mut Cx, c: &Ctx, root: ItemId, d: Dispatch<'_>) {
     while let Some((f, mut args)) = cx.tree.take_fired() {
         d(cx, f, &mut args);
     }
+    // the user closed the app's window since the last frame: its onClosing has its say
+    crate::app_window::run_close_request(cx, d);
     let events = std::mem::take(&mut cx.tree.input.queue);
     let mut hovered_this_frame = false;
     cx.tree.input.hover_root = None;

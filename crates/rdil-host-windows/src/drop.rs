@@ -100,7 +100,7 @@ impl Target {
         crate::app::with_host(|l| {
             let root = window.and_then(|id| rdil_ui::window::state(&l.cx, id)).and_then(|s| s.root);
             let r = f(&mut l.cx.tree, root);
-            l.dirty = true;
+            l.sched.dirty = true;
             r
         })
     }

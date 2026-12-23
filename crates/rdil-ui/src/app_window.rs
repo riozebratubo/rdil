@@ -7,6 +7,7 @@
 //! reaches its own window without the context.
 
 use crate::cx::Cx;
+use crate::input::{Args, Dispatch};
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Hooks {
@@ -25,6 +26,9 @@ pub(crate) struct AppWindow {
     close_hides: bool,
     start_hidden: bool,
     guard: Option<fn(&Cx) -> bool>,
+    /// the user closed the window, or the app asked to: its onClosing is asked at the top
+    /// of the next frame (run_close_request())
+    close_pending: bool,
 }
 
 /// The host's, once.
@@ -72,6 +76,54 @@ pub fn close_hides(cx: &Cx) -> bool {
 /// tray sets it to "an icon is in the tray").
 pub fn set_close_hides_guard(cx: &mut Cx, ok: Option<fn(&Cx) -> bool>) {
     cx.app_window.guard = ok;
+}
+
+/// Asked by the host as the user closes the window (its close button, Alt+F4), before
+/// close_hides(): true and the window stays as it is for now -- the app's window has an
+/// onClosing, which is asked at the top of the next frame (a handler runs in a frame) and
+/// may refuse; when it does not, the close goes on from there (hidden where close_hides()
+/// says so, else quit()). False with no onClosing: the host closes as it always did. A
+/// quit is not a user's close, and the host does not ask.
+pub fn close_asked(cx: &mut Cx) -> bool {
+    if cx.tree.close_query().is_none() {
+        return false;
+    }
+    cx.app_window.close_pending = true;
+    cx.want_frame_in(0.0);
+    true
+}
+
+/// What the user's close does, asked by the app itself (ApplicationWindow's close()):
+/// onClosing first, in the next frame, then hidden where close_hides() says so, else the
+/// app ends.
+pub fn close(cx: &mut Cx) {
+    if !close_asked(cx) {
+        finish_close(cx);
+    }
+}
+
+fn finish_close(cx: &Cx) {
+    if close_hides(cx) {
+        hide(cx);
+    } else {
+        quit(cx);
+    }
+}
+
+/// At the top of a frame (route_input()): a close that was asked for is put to the
+/// window's onClosing, and goes on when it does not refuse.
+pub(crate) fn run_close_request(cx: &mut Cx, d: Dispatch<'_>) {
+    if !std::mem::take(&mut cx.app_window.close_pending) {
+        return;
+    }
+    if let Some(f) = cx.tree.close_query() {
+        let mut args = Args::Accept(false);
+        d(cx, f, &mut args);
+        if args == Args::Accept(true) {
+            return; // refused: the window stays up
+        }
+    }
+    finish_close(cx);
 }
 
 /// Before run(): the window is not shown when the app starts.

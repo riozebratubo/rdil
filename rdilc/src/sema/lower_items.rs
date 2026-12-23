@@ -222,9 +222,10 @@ impl Sema<'_> {
     }
 
     fn events_down(&mut self, f: &mut File, e: ElemId, parent: Option<ElemId>, grand: Option<ElemId>) {
-        // an Instantiator in a Menu is a Repeater, and its insertItem()/removeItem() calls
+        // an Instantiator in a Menu -- or in a component based on one (in_menu: the
+        // loader's nest_derived_menus) -- is a Repeater, and its insertItem()/removeItem() calls
         // have nothing left to do (review 2026-11-14d)
-        if f.elem(e).kind == "Instantiator" && parent.is_some_and(|p| f.elem(p).kind == "Menu") {
+        if f.elem(e).kind == "Instantiator" && (f.elem(e).in_menu || parent.is_some_and(|p| f.elem(p).kind == "Menu")) {
             let el = f.elem_mut(e);
             el.kind = "Repeater".into();
             let mut i = 0;

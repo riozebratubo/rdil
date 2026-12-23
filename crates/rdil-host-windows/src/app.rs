@@ -19,8 +19,10 @@ use crate::desktop::{self, Desktop};
 use crate::options::Options;
 use crate::surface::{Api, Surface, SurfaceOptions};
 use crate::win32::{self, Chars, Cursors, Ime, KeyOptions, MouseState, PointerInput, SystemTheme, Touches};
-use rdil_render::draw::{ClipRect, DamageTracker, DrawList, set_draw_shared};
+use rdil_core::pacing::{FrameSchedule, NEVER};
+use rdil_render::draw::{DamageTracker, DrawList, FrameDamage};
 use rdil_sys::win::{self as w, Hwnd, Msg, Reply};
+use rdil_ui::hostloop::{FrameLog, PaceTrace, Paced, Switches, Why};
 use rdil_ui::{Component, Ctx, Cx, ItemId, Rect};
 use std::cell::{Cell, RefCell};
 use std::process::ExitCode;
@@ -58,7 +60,6 @@ const CLAMP_SIZE_MSG: u32 = w::WM_APP + 0x41;
 /// that saw them.
 const FIT_ROOT_MSG: u32 = w::WM_APP + 0x42;
 const MODAL_FRAME_TIMER: usize = 0xD11F;
-const NEVER: f64 = f64::INFINITY;
 
 // The settings keys of the window's remembered geometry; the store is the one
 // `persist property` uses.
@@ -96,32 +97,37 @@ pub(crate) struct AppLoop {
     fb_h: i32,
     dpi: i32,
 
-    pub(crate) dirty: bool,
+    /// dirty / next / at / hold_until / fast_next, as every host's (rdil-core's
+    /// FrameSchedule). Its times are seconds on the Cx's clock (cx_now(), what the frames'
+    /// `now` is) -- not now_seconds() (QPC since boot): read against that, a Timer's
+    /// deadline was always past and the loop built ~30,000 frames a second until it fired
+    /// (2026-12-13). A frame that changed nothing is not presented, and presenting is what
+    /// held the loop to the display: a skipped frame that wants the next is held a refresh
+    /// period, by the clock -- this host is told of no vsync.
+    pub(crate) sched: FrameSchedule,
     /// the monitors changed (or were never read): the screens list is read again
     pub(crate) displays_changed: bool,
-    next: bool,
-    /// seconds on the Cx's clock (cx_now(), what the frames' `now` is); NEVER for no time.
-    /// Not now_seconds() (QPC since boot): read against that, a Timer's deadline was
-    /// always past and the loop built ~30,000 frames a second until it fired (2026-12-13).
-    at: f64,
-    /// A frame that changed nothing is not presented, and presenting is what held the
-    /// loop to the display: a skipped frame that wants the next holds it a refresh period.
-    /// The Cx's clock too.
-    hold_until: f64,
     /// the wake was a posted task's
     posted: bool,
-    fast_next: bool,
-    fast_fb: (i32, i32),
-    /// DIL_FRAMES / DIL_FORCE_BUILD (frames.rs)
-    frame_log: crate::frames::FrameLog,
+    /// presents that failed, or showed nothing, in a row: how long the next try waits. A
+    /// present that failed for a reason the next frame did not mend was tried again at
+    /// once, for as long as it failed.
+    retry: rdil_core::pacing::PresentRetry,
+    /// The frame log and the debug switches, as every host's (rdil-ui's hostloop). The
+    /// switches are environment variables here, DIL_<NAME> for the switch <name> --
+    /// DIL_FRAMES=1, DIL_FORCE=2, DIL_PACE=1, DIL_PARTIAL=0, DIL_FAST=0, DIL_DIVISOR=0,
+    /// DIL_CACHE=0, DIL_DYNCACHE=0, DIL_LAYOUT=0, DIL_FLICK=1, DIL_THEME=dark, DIL_MEM=1 --
+    /// read once, as the loop starts (switch_from_env; the names they had before this
+    /// host shared them still work).
+    frame_log: FrameLog,
+    switches: Switches,
     pacer: rdil_core::pacing::FramePacer,
     /// Frames that cannot keep up with the display are shown for two refreshes each (or
     /// three, or four), evenly, and the animations stepped by as much (rdil-core's
     /// FrameDivisor): the presents take the divisor as their sync interval, and the pacer
     /// snaps the steps to as many periods (its period stays the display's own).
-    /// DIL_NO_DIVISOR=1: every refresh whatever the frames cost, as before.
+    /// The `divisor` switch off (DIL_DIVISOR=0): every refresh whatever the frames cost.
     divisor: rdil_core::pacing::FrameDivisor,
-    divisor_on: bool,
     /// the display's own period, last read
     refresh: f64,
     /// when the frame before this one began (the Cx's clock)
@@ -131,12 +137,13 @@ pub(crate) struct AppLoop {
     /// DIL_FRAME_COST_MS=<ms>: every frame takes this much longer (a busy loop), to see
     /// how a slow app is paced without having one (tests); seconds
     test_cost: f64,
-    /// DIL_TRACE_PACE=1 (trace_frame)
-    trace_pace: bool,
+    /// the `pace` switch (DIL_PACE=1): a line a frame (trace_frame)
+    pace_trace: PaceTrace,
     /// the loop waited for the display before this frame
     waited: bool,
+    /// what changed from one frame to the next; only that is drawn unless the `partial`
+    /// switch is off (DIL_PARTIAL=0: whole frames)
     damage: DamageTracker,
-    partial_ok: bool,
     in_frame: bool,
     /// inside the border-drag modal loop
     sizing: bool,
@@ -256,6 +263,27 @@ fn drain_queued() {
     }
 }
 
+/// A debug switch's value from the environment: DIL_<NAME> for the switch <name>, or the
+/// name it had before this host shared them (one that turned something off reads as "0").
+fn switch_from_env(name: &str) -> String {
+    let var = |n: &str| std::env::var(n).ok();
+    let set = |n: &str, as_: &str| std::env::var_os(n).map(|_| as_.to_string());
+    let v = var(&format!("DIL_{}", name.to_ascii_uppercase())).or_else(|| match name {
+        "force" => var("DIL_FORCE_BUILD"),
+        "pace" => set("DIL_TRACE_PACE", "1"),
+        "partial" => set("DIL_NO_PARTIAL", "0"),
+        "fast" => set("DIL_NO_FAST", "0"),
+        "divisor" => set("DIL_NO_DIVISOR", "0"),
+        _ => None,
+    });
+    match v {
+        // (DIL_FRAMES set to nothing at all was "on" before: it still is)
+        Some(v) if v.is_empty() && name == "frames" => "1".into(),
+        Some(v) => v,
+        None => String::new(),
+    }
+}
+
 fn now_seconds() -> f64 {
     w::now_seconds()
 }
@@ -304,7 +332,7 @@ fn run_drag_out(h: Hwnd) -> Reply {
         if out.is_some() {
             l.cx.tree.drag_out_ended_action(effect as i32);
         }
-        l.dirty = true;
+        l.sched.dirty = true;
     });
     Reply::Value(0)
 }
@@ -442,17 +470,17 @@ impl AppLoop {
         }
         let r = self.natives.on_message(&mut self.cx, k, h, msg, wp, lp, m, scale, dpi, &mut self.cursors, &mut dirty, &mut sizing);
         if dirty {
-            self.dirty = true;
+            self.sched.dirty = true;
         }
         // a Window's border dragged (Windows' modal loop runs, not ours): a resize drawn
         // at once with the frames it takes to settle, otherwise a frame when one is due
         match sizing {
             Some(true) if !self.in_frame => {
                 self.after_messages();
-                self.dirty = true;
+                self.sched.dirty = true;
                 self.draw_frame();
                 let mut extra = 0;
-                while self.next && extra < 3 {
+                while self.sched.next && extra < 3 {
                     self.draw_frame();
                     extra += 1;
                 }
@@ -480,16 +508,16 @@ impl AppLoop {
         let bg = rdil_ui::screen::window_look(&self.cx).window;
         let next = self.natives.draw(&mut self.cx, screen, self.hwnd, main, self.desktop.scale(), self.dpi, now, self.dt, bg, &mut self.cursors, pace);
         if next {
-            self.next = true;
+            self.sched.next = true;
             // what moves in it is drawn by full frames (DIL's draw_windows): a fast frame
             // draws no other window, so a menu growing in its own window while its opener's
             // ripple ran fast was drawn only when a fast frame happened to be refused --
             // a few uneven steps of its show/hide (2026-12-13)
-            self.fast_next = false;
+            self.sched.fast_next = false;
         }
         // a new window held back (hold_first_show): looked at again when its hold ends
         if let Some(t) = self.natives.held_at.take() {
-            self.at = self.at.min(t);
+            self.sched.at = self.sched.at.min(t);
         }
         self.natives.paced
     }
@@ -569,7 +597,7 @@ impl AppLoop {
         self.desktop.accent = now.accent;
         self.desktop.accent_palette = now.accent_palette;
         w::set_title_bar_dark(self.hwnd, now.dark);
-        self.dirty = true;
+        self.sched.dirty = true;
     }
 
     fn apply_execution_state(&self) {
@@ -600,7 +628,7 @@ impl AppLoop {
             w::set_window_pos(h, 0, 0, 0, 0, 0, w::SWP_NOMOVE | w::SWP_NOSIZE | w::SWP_NOZORDER | w::SWP_NOOWNERZORDER | w::SWP_FRAMECHANGED);
         }
         self.full = on;
-        self.dirty = true;
+        self.sched.dirty = true;
     }
 
     /// What the runtime asked of the host meanwhile.
@@ -608,7 +636,7 @@ impl AppLoop {
         let answers = std::mem::take(&mut *self.picks.borrow_mut());
         for (ticket, r) in answers {
             rdil_ui::pick::answer(&mut self.cx, ticket, r);
-            self.next = true;
+            self.sched.next = true;
         }
         let reqs = std::mem::take(&mut *self.requests.borrow_mut());
         for r in reqs {
@@ -625,7 +653,7 @@ impl AppLoop {
                     };
                     if !h.is_null() {
                         crate::screens::move_window(h, i);
-                        self.dirty = true;
+                        self.sched.dirty = true;
                     }
                 }
             }
@@ -678,7 +706,7 @@ impl AppLoop {
         if let Some(m) = m.as_deref()
             && win32::pointer_message(m, &mut self.mouse)
         {
-            self.dirty = true;
+            self.sched.dirty = true;
             // enter/leave for hover: ask Windows to tell us when the pointer goes
             if msg == w::WM_MOUSEMOVE && !self.tracking {
                 self.tracking = w::track_leave(h);
@@ -691,13 +719,13 @@ impl AppLoop {
         if let Some(m) = m.as_deref()
             && win32::touch_message(m, t, &mut self.touches, &mut self.cx.tree, self.opt.log_input)
         {
-            self.dirty = true;
+            self.sched.dirty = true;
             return Reply::Value(0);
         }
         // the input method: an editor's preedit and result, inline
         if let Some(m) = m.as_deref() {
             if let Some(r) = self.ime.message(m, &mut self.cx.tree) {
-                self.dirty = true;
+                self.sched.dirty = true;
                 return Reply::Value(r);
             }
             if msg == w::WM_IME_SETCONTEXT {
@@ -717,7 +745,7 @@ impl AppLoop {
                     self.cx.tree.leave(t);
                     self.mouse_state.hovering = false;
                 }
-                self.dirty = true;
+                self.sched.dirty = true;
                 return Reply::Value(0);
             }
             w::WM_XBUTTONDOWN | w::WM_XBUTTONUP => {
@@ -727,7 +755,7 @@ impl AppLoop {
                     if self.opt.log_input {
                         rdil_core::log::info("rdilapp", &format!("mouse X1 {} -> Key_Back", if msg == w::WM_XBUTTONDOWN { "down" } else { "up" }));
                     }
-                    self.dirty = true;
+                    self.sched.dirty = true;
                     return Reply::Value(1);
                 }
             }
@@ -741,13 +769,13 @@ impl AppLoop {
                 }
                 win32::size_lifecycle(&mut self.cx, h, wp);
                 self.apply_execution_state();
-                self.dirty = true;
+                self.sched.dirty = true;
                 // inside the border-drag modal loop nothing else runs: draw now, with the
                 // frames a resize takes to settle
                 if self.sizing && wp != w::SIZE_MINIMIZED && !self.in_frame {
                     self.draw_frame();
                     let mut extra = 0;
-                    while self.next && extra < 3 {
+                    while self.sched.next && extra < 3 {
                         self.draw_frame();
                         extra += 1;
                     }
@@ -765,7 +793,7 @@ impl AppLoop {
                 crate::windows::modal_frames_stop(h, MODAL_FRAME_TIMER);
                 self.sizing = false;
                 self.save_geometry();
-                self.dirty = true;
+                self.sched.dirty = true;
                 return Reply::Value(0);
             }
             // the system menu (a right click on the title bar, Alt+Space): another loop of
@@ -779,7 +807,7 @@ impl AppLoop {
                 if !self.sizing {
                     crate::windows::modal_frames_stop(h, MODAL_FRAME_TIMER);
                 }
-                self.dirty = true;
+                self.sched.dirty = true;
             }
             w::WM_TIMER => {
                 if wp == MODAL_FRAME_TIMER {
@@ -811,7 +839,7 @@ impl AppLoop {
                 return Reply::Value(0);
             }
             DISMISS_POPUPS_MSG => {
-                self.dirty = true;
+                self.sched.dirty = true;
                 return Reply::Value(0);
             }
             FIT_ROOT_MSG => {
@@ -838,13 +866,13 @@ impl AppLoop {
                 if let Some(r) = m.and_then(|m| m.dpi_rect()) {
                     w::set_window_pos(h, 0, r.left, r.top, r.width(), r.height(), w::SWP_NOZORDER | w::SWP_NOACTIVATE);
                 }
-                self.dirty = true;
+                self.sched.dirty = true;
                 return Reply::Value(0);
             }
             w::WM_ACTIVATE => {
                 win32::activate_lifecycle(&mut self.cx, wp, lp, None);
                 self.apply_execution_state();
-                self.dirty = true;
+                self.sched.dirty = true;
                 if wp & 0xFFFF == w::WA_INACTIVE {
                     self.save_geometry();
                 }
@@ -860,11 +888,11 @@ impl AppLoop {
             }
             w::WM_ACTIVATEAPP => {
                 if wp == 0 {
-                    self.dirty = true;
+                    self.sched.dirty = true;
                 }
             }
             w::WM_NCLBUTTONDOWN | w::WM_NCRBUTTONDOWN | w::WM_MOVE => {
-                self.dirty = true;
+                self.sched.dirty = true;
                 // A press on the frame: Windows holds the thread from here until it knows
                 // what the press is (a drag begun, a click on a title bar's button let go)
                 // -- frames by the timer meanwhile, where that loop dispatches it; its
@@ -875,7 +903,7 @@ impl AppLoop {
             }
             w::WM_DISPLAYCHANGE => {
                 self.displays_changed = true;
-                self.dirty = true;
+                self.sched.dirty = true;
                 // (...and a device drawing in software for want of a hardware one looks
                 // for it again)
                 if let Some(s) = self.surface.as_ref() {
@@ -888,7 +916,7 @@ impl AppLoop {
                     let hook = COPY_HOOKS.lock().unwrap_or_else(|p| p.into_inner()).iter().find(|x| x.0 == n).map(|x| x.1);
                     if let Some(f) = hook {
                         f(&mut self.cx, d);
-                        self.dirty = true;
+                        self.sched.dirty = true;
                         return Reply::Value(1);
                     }
                 }
@@ -896,17 +924,17 @@ impl AppLoop {
                 if let Some(path) = m.as_deref().and_then(|m| m.copy_data()).and_then(|(n, d)| crate::instance::copied_file(n, d)) {
                     if rdil_ui::inbound::is_link(&path) {
                         rdil_ui::inbound::deliver_link(&path, false);
-                        self.dirty = true;
+                        self.sched.dirty = true;
                     } else if !path.is_empty() {
                         rdil_ui::screen::platform::deliver_open_file(&mut self.cx, &path);
-                        self.dirty = true;
+                        self.sched.dirty = true;
                     }
                     return Reply::Value(1);
                 }
             }
             w::WM_TIMECHANGE => {
                 rdil_ui::screen::platform::clock_changed(&mut self.cx);
-                self.dirty = true;
+                self.sched.dirty = true;
                 return Reply::Value(0);
             }
             w::WM_SETTINGCHANGE | w::WM_THEMECHANGED | w::WM_DWMCOLORIZATIONCOLORCHANGED => {
@@ -923,7 +951,7 @@ impl AppLoop {
                 if !tags.is_empty() && tags != rdil_text::i18n::system_languages() {
                     rdil_text::i18n::system_languages_changed(&tags);
                 }
-                self.dirty = true;
+                self.sched.dirty = true;
                 return Reply::Value(0);
             }
             w::WM_KEYDOWN | w::WM_SYSKEYDOWN => {
@@ -931,7 +959,7 @@ impl AppLoop {
                 if !repeat && wp == w::VK_F11 {
                     let on = !rdil_ui::screen::platform::full_screen(&self.cx);
                     rdil_ui::screen::platform::set_full_screen(&mut self.cx, on);
-                    self.dirty = true;
+                    self.sched.dirty = true;
                     return Reply::Value(0);
                 }
                 if let Some(m) = m.as_deref() {
@@ -940,7 +968,7 @@ impl AppLoop {
                         rdil_core::log::info("rdilapp", &format!("key down vk 0x{wp:02x} -> key 0x{key:x}"));
                     }
                 }
-                self.dirty = true;
+                self.sched.dirty = true;
                 // Alt+F4 and the system menu keys still reach DefWindowProc
                 if msg == w::WM_SYSKEYDOWN && (wp == w::VK_F4 || wp == w::VK_SPACE) {
                     return Reply::Default;
@@ -951,7 +979,7 @@ impl AppLoop {
                 if let Some(m) = m.as_deref() {
                     win32::char_message(m, &mut self.chars, &mut self.cx.tree);
                 }
-                self.dirty = true;
+                self.sched.dirty = true;
                 return Reply::Value(0);
             }
             w::WM_KEYUP | w::WM_SYSKEYUP => {
@@ -961,7 +989,7 @@ impl AppLoop {
                 if let Some(m) = m.as_deref() {
                     win32::key_message(m, &mut self.chars, KeyOptions { back_keys: true, ..KeyOptions::default() }, &mut self.cx.tree);
                 }
-                self.dirty = true;
+                self.sched.dirty = true;
                 return Reply::Value(0);
             }
             w::WM_SYSCOMMAND => {
@@ -970,7 +998,7 @@ impl AppLoop {
                 }
             }
             w::WM_NULL => {
-                self.dirty = true;
+                self.sched.dirty = true;
                 return Reply::Value(0);
             }
             w::WM_ERASEBKGND => return Reply::Value(1), // the frame paints every pixel
@@ -978,10 +1006,16 @@ impl AppLoop {
                 if let Some(m) = m.as_deref() {
                     m.validate_paint();
                 }
-                self.dirty = true;
+                self.sched.dirty = true;
                 return Reply::Value(0);
             }
             w::WM_CLOSE => {
+                // the user's close (not a quit): the window's onClosing is asked in the
+                // next frame, and may refuse it; the close goes on from there
+                if !REALLY_QUIT.with(Cell::get) && rdil_ui::app_window::close_asked(&mut self.cx) {
+                    self.sched.dirty = true;
+                    return Reply::Value(0);
+                }
                 self.save_geometry();
                 // a tray icon is up and asked for it: the user's close hides the window;
                 // only a quit ends the app
@@ -1008,7 +1042,7 @@ impl AppLoop {
     /// A full frame's work, up to what it drew: the frame tasks, the app's own callback,
     /// the scripted input, the screen built, and what it asks of the next frame. Answers
     /// the window colour the frame is drawn on (0xAABBGGRR).
-    fn build_frame(&mut self, now: f64, why: crate::frames::Why) -> u32 {
+    fn build_frame(&mut self, now: f64, why: Why) -> u32 {
         let b0 = now_seconds();
         self.frame_log.before_build(&mut self.cx.tree);
         // the screens there are, and which one each window is on
@@ -1045,13 +1079,13 @@ impl AppLoop {
             self.mouse.changes.push(win32::Change { down: true, x, y, button: rdil_ui::input::LEFT_BUTTON, mods: -1 });
             self.mouse.changes.push(win32::Change { down: false, x, y, button: rdil_ui::input::LEFT_BUTTON, mods: -1 });
             (self.mouse.x, self.mouse.y, self.mouse.valid) = (x, y, true);
-            self.next = true;
+            self.sched.next = true;
         }
         // --hover: the pointer moved there with no button held, after any --click
         if self.opt.clicks.is_empty() && !self.opt.hovers.is_empty() && self.frames >= 3 {
             let (x, y) = self.opt.hovers.remove(0);
             (self.mouse.x, self.mouse.y, self.mouse.valid) = (x, y, true);
-            self.next = true;
+            self.sched.next = true;
         }
         // --ime-sim: what an input method does, through IMM32 itself
         if !self.opt.ime_sim.is_empty() && self.frames == 10 {
@@ -1088,10 +1122,10 @@ impl AppLoop {
         self.take_wants(now);
         // a client's tap is pressed in the next frame, which it must get
         if tapped {
-            self.next = true;
-            self.fast_next = false;
+            self.sched.next = true;
+            self.sched.fast_next = false;
         }
-        self.fast_fb = (self.fb_w, self.fb_h);
+        self.sched.fast_fb = (self.fb_w, self.fb_h);
 
         // --check-layout: what this frame's incremental pass placed differently
         let mism = self.cx.tree.layout_mismatches();
@@ -1107,7 +1141,7 @@ impl AppLoop {
         if factor != self.asked_factor {
             self.asked_factor = factor;
             self.desktop.set_desktop_factor(factor);
-            self.next = true;
+            self.sched.next = true;
         }
 
         // ApplicationWindow's minimumWidth and the rest: the window is put inside them
@@ -1186,29 +1220,14 @@ impl AppLoop {
     /// What the frame asked of the next: `next` (as soon as may be), `at` (a time), and
     /// whether only fast animations asked.
     fn take_wants(&mut self, now: f64) {
-        let wanted = self.cx.frame_wanted_in();
-        self.fast_next = self.cx.fast_only();
-        match wanted {
-            Some(ms) if ms <= 0.5 => {
-                self.next = true;
-                self.at = NEVER;
-            }
-            Some(ms) => {
-                self.next = false;
-                self.at = now + ms / 1000.0;
-            }
-            None => {
-                self.next = false;
-                self.at = NEVER;
-            }
-        }
+        self.sched.take(self.cx.frame_wanted_in(), self.cx.fast_only(), now);
     }
 
     /// The client area made fit_w x fit_h px (0: that side as it is), the frame around it
     /// kept, and the window kept on its monitor's work area.
     fn fit_to_root(&mut self) {
         self.fit_pending = false;
-        self.dirty = true;
+        self.sched.dirty = true;
         if !self.first_shown {
             self.damage.reset();
         }
@@ -1244,30 +1263,16 @@ impl AppLoop {
     /// DIL_TRACE_PACE=1: a log line a frame -- how long after the one before it began, its
     /// dt, whether the loop waited for the display first, what became of it (shown,
     /// skipped) and how long its present took.
-    fn trace_frame(&self, gap: f64, dt: f32, what: &str, present_ms: f64) {
-        if !self.trace_pace {
-            return;
-        }
-        use rdil_core::text::fixed;
-        rdil_core::log::info(
-            "rdilapp",
-            &format!(
-                "pace +{:>6} ms dt {:>6} {} {what:<7} present {:>5} ms{}{}",
-                fixed(gap * 1000.0, 2),
-                fixed(f64::from(dt) * 1000.0, 2),
-                if self.waited { "waited" } else { "nowait" },
-                fixed(present_ms, 2),
-                if self.next { " next" } else { "" },
-                if self.held() { " held" } else { "" }
-            ),
-        );
+    fn trace_frame(&mut self, start: f64, dt: f32, what: &str, present_ms: f64) {
+        let f = Paced { start, dt, waited: self.waited, what, present_ms, next: self.sched.next, held: self.held() };
+        self.pace_trace.frame("rdilapp", f);
     }
 
     /// A frame took `seconds` of this thread to make. Of a run of frames (an animation, a
     /// drag): the divisor is judged again -- a frame on its own, after a quiet spell, says
     /// nothing about whether frames can keep up.
     fn note_cost(&mut self, seconds: f64) {
-        if !self.divisor_on || !self.in_run || self.refresh <= 0.0 {
+        if !self.switches.divisor || !self.in_run || self.refresh <= 0.0 {
             return;
         }
         let was = self.divisor.divisor();
@@ -1279,11 +1284,11 @@ impl AppLoop {
     }
 
     fn held(&self) -> bool {
-        self.hold_until > 0.0 && self.cx_now() < self.hold_until
+        self.sched.held(self.cx_now())
     }
 
     pub(crate) fn frame_due(&self) -> bool {
-        self.dirty || (self.next && !self.held()) || (self.at < NEVER && self.cx_now() >= self.at)
+        self.sched.due(self.cx_now())
     }
 
     /// What the loop looks at once the waiting messages are dispatched, before it asks
@@ -1292,17 +1297,11 @@ impl AppLoop {
     /// handler asked for outside a frame waited there for the drag to end.
     fn after_messages(&mut self) {
         if take_woken() {
-            self.dirty = true;
+            self.sched.dirty = true;
             self.posted = true;
         }
         // something those messages ran wants a frame (asked for outside a frame)
-        if let Some(ms) = self.cx.frame_wanted_in() {
-            if ms <= 0.5 {
-                self.next = true;
-            } else {
-                self.at = self.at.min(self.cx_now() + ms / 1000.0);
-            }
-        }
+        self.sched.asked_between_frames(self.cx.frame_wanted_in(), self.cx_now());
     }
 
     /// The frame loop's turn from inside a loop of Windows' own (a border or title bar
@@ -1341,37 +1340,12 @@ impl AppLoop {
     /// How long the loop may sleep, exactly, in seconds: 0 for not at all, None for no
     /// limit (sleep_ms() is this in whole milliseconds, rounded up).
     fn sleep_seconds(&self) -> Option<f64> {
-        if self.dirty {
-            return Some(0.0);
-        }
-        let until = if self.next { if self.held() { self.hold_until } else { 0.0 } } else { self.at };
-        if self.next && until <= 0.0 {
-            return Some(0.0);
-        }
-        if until >= NEVER {
-            return None;
-        }
-        Some((until.min(self.at) - self.cx_now()).max(0.0))
+        self.sched.sleep_seconds(self.cx_now())
     }
 
     /// How long the loop may sleep: None for no limit.
     fn sleep_ms(&self) -> Option<u32> {
-        if self.dirty {
-            return Some(0);
-        }
-        let until = if self.next { if self.held() { self.hold_until } else { 0.0 } } else { self.at };
-        if self.next && until <= 0.0 {
-            return Some(0);
-        }
-        if until >= NEVER {
-            return None;
-        }
-        let soonest = until.min(self.at);
-        let ms = (soonest - self.cx_now()) * 1000.0;
-        if ms <= 0.0 {
-            return Some(0);
-        }
-        Some(if ms > 3_600_000.0 { 3_600_000 } else { ms.ceil() as u32 })
+        self.sched.sleep_ms(self.cx_now())
     }
 
     pub(crate) fn draw_frame(&mut self) {
@@ -1389,7 +1363,6 @@ impl AppLoop {
             // Nothing to draw into (minimised): what arrived off the frame thread still
             // runs, and the loop then sleeps until the soonest of it is due. Returning
             // with `dirty` still set spun a core for as long as the window was down.
-            self.dirty = false;
             self.posted = false;
             self.in_frame = true;
             let now = self.cx_now();
@@ -1398,23 +1371,15 @@ impl AppLoop {
             // the live inspector's requests, in a debug build (rdil_ui::inspect)
             rdil_ui::inspect::frame(&mut self.cx, self.screen.as_deref_mut());
             rdil_core::timer::run_due_timers(&mut self.cx);
-            self.fast_next = false;
-            self.hold_until = 0.0;
-            let wanted = self.cx.frame_wanted_in();
-            self.next = false;
-            self.at = NEVER;
-            if let Some(ms) = wanted {
-                // a task asking for the next frame is looked at again a refresh period
-                // later, not at once
-                let p = if self.pacer.period() > 0.0 { self.pacer.period() } else { 1.0 / 60.0 };
-                self.at = now + (ms / 1000.0).max(p);
-            }
+            // a task asking for the next frame is looked at again a refresh period later,
+            // not at once
+            let p = if self.pacer.period() > 0.0 { self.pacer.period() } else { 1.0 / 60.0 };
+            self.sched.take_idle(self.cx.frame_wanted_in(), now, p);
             self.in_frame = false;
             return;
         }
         self.in_frame = true;
-        let woken = self.dirty;
-        self.dirty = false;
+        let woken = std::mem::take(&mut self.sched.dirty);
 
         let now = self.cx_now();
         // the wall clock snapped to the refresh period (dil_pacing.h, P13); not DWM's vblank
@@ -1442,10 +1407,8 @@ impl AppLoop {
         if self.in_run && self.refresh > 0.0 && now - self.prev_start < step {
             dt = step as f32;
         }
-        let trace_gap = now - self.prev_start;
         self.prev_start = now;
-        self.frame_log.dt_ms += f64::from(dt) * 1000.0;
-        self.frame_log.divisor = self.divisor.divisor();
+        self.frame_log.paced(self.divisor.divisor(), f64::from(dt) * 1000.0);
         // what the frame costs this thread is counted from here (not from `now`, the Cx's
         // clock, which a frame reads once)
         let c0 = now_seconds();
@@ -1459,10 +1422,11 @@ impl AppLoop {
 
         // Only fast animations asked for this frame and nothing woke the window: last
         // frame's draw list, with what they move rewritten ("Fast frames").
-        let due = self.at < NEVER && now >= self.at
+        let due = self.sched.timed(now)
             // a deadline asked at a time, which "the next frame" hid (R18)
             || self.cx.frame_due_in().is_some_and(|ms| ms <= 0.5);
-        let try_fast = self.fast_next && !woken && !due && self.per_frame.is_none() && (self.fb_w, self.fb_h) == self.fast_fb && self.opt.clicks.is_empty() && self.opt.hovers.is_empty() && self.opt.shot.is_empty();
+        let scripted = !self.opt.clicks.is_empty() || !self.opt.hovers.is_empty() || !self.opt.shot.is_empty();
+        let try_fast = self.sched.may_fast(woken, due, (self.fb_w, self.fb_h), self.per_frame.is_some() || scripted);
         let mut fast = false;
         if try_fast && let Some(s) = self.screen.as_mut() {
             let display = Rect::new(0.0, 0.0, self.fb_w as f32, self.fb_h as f32);
@@ -1471,50 +1435,48 @@ impl AppLoop {
             let f0 = now_seconds();
             fast = s.fast_frame(&mut self.cx, &c, &mut dl);
             self.dl = dl;
+            self.frame_log.fast_frame((now_seconds() - f0) * 1000.0, fast);
             if fast {
-                self.frame_log.fast_drawn((now_seconds() - f0) * 1000.0);
-            } else {
-                self.frame_log.refused += 1;
-            }
-            if fast {
+                // `at` stays the last full frame's, unless something sooner was asked
                 self.cx.take_tree_wants(now);
-                let at = self.at;
-                self.take_wants(now);
-                self.at = self.at.min(at);
+                self.sched.take_fast(self.cx.frame_wanted_in(), self.cx.fast_only(), now);
             }
         }
         let why = if self.posted {
-            crate::frames::Why::Post
+            Why::Post
         } else if woken {
-            crate::frames::Why::Msg
+            Why::Msg
         } else if due {
-            crate::frames::Why::Due
+            Why::Due
         } else {
-            crate::frames::Why::Asked
+            Why::Asked
         };
+        let b0 = now_seconds();
         let bg = if fast { rdil_ui::screen::window_look(&self.cx).window } else { self.build_frame(now, why) };
+        let build_ms = if fast { 0.0 } else { (now_seconds() - b0) * 1000.0 };
         self.posted = false;
         // DIL_FORCE_BUILD: every frame built (2 and up: drawn whole)
         if !fast && self.frame_log.force > 0 {
-            (self.next, self.fast_next) = (true, false);
+            (self.sched.next, self.sched.fast_next) = (true, false);
             if self.frame_log.force >= 2 {
                 self.damage.reset();
             }
         }
 
         // P14: what changed since the frame shown last. Nothing: the window shows this
-        // frame already.
+        // frame already. (The sequence is every host's: rdil-render's FrameDamage.)
         let d0 = now_seconds();
-        let (changed, all) = if fast { self.damage.known(self.cx.tree.fast_frame_damage()) } else { self.damage.frame(&self.dl, self.fb_w, self.fb_h, bg) };
-        self.frame_log.damage_ms += (now_seconds() - d0) * 1000.0;
+        let fast_damage = fast.then(|| self.cx.tree.fast_frame_damage());
+        let mut dmg = FrameDamage::begin(&mut self.damage, fast_damage, &self.dl, self.fb_w, self.fb_h, bg);
+        self.frame_log.damage((now_seconds() - d0) * 1000.0);
         let shooting = !self.opt.shot.is_empty();
         let losing = self.opt.lose_at > 0 && self.frames == self.opt.lose_at;
-        let unchanged = !all && changed.empty() && !shooting && !losing;
+        let unchanged = dmg.unchanged() && !shooting && !losing;
         if unchanged || main_down {
-            self.frame_log.skipped += 1;
+            self.frame_log.skipped();
             self.frame_log.tick(now_seconds() * 1000.0);
             if unchanged {
-                self.damage.not_shown();
+                dmg.skipped(&mut self.damage);
             } else {
                 // worked out and not shown: nothing to compare the next with
                 self.damage.reset();
@@ -1526,32 +1488,33 @@ impl AppLoop {
             let paced = self.other_windows(now, fast, self.divisor.divisor());
             // (a window that waited for the display in there: its wait is no cost)
             self.note_cost((c1 - c0) + if paced { 0.0 } else { now_seconds() - c1 });
-            self.trace_frame(trace_gap, dt, if main_down { "down" } else { "skipped" }, 0.0);
-            self.hold_until = 0.0;
-            if self.next && !paced {
+            self.sched.release();
+            // (as long as a shown frame would have stayed up: `divisor` refreshes)
+            if self.sched.next && !paced {
                 let p = if self.pacer.period() > 0.0 { self.pacer.period() } else { 1.0 / 60.0 };
-                self.hold_until = now + p;
+                self.sched.hold(now + p * f64::from(self.divisor.divisor()));
             }
+            self.trace_frame(now, dt, if main_down { "down" } else { "skipped" }, 0.0);
             self.run_requests();
             self.in_frame = false;
             return;
         }
-        self.hold_until = 0.0;
+        self.sched.release();
         // The graphics device still being made on its thread: this frame is not drawn, nor
         // its windows', and the loop goes on meanwhile. That thread wakes the loop when it
         // is done, and the next frame is drawn whole.
         if rdil_render::gpu::d3d11::device_pending() {
             self.damage.reset();
-            self.next = false;
-            self.fast_next = false;
-            self.at = NEVER;
+            self.sched.next = false;
+            self.sched.fast_next = false;
+            self.sched.at = NEVER;
             // (what the frame asked of the host is still done: it waited for a later frame)
             self.run_requests();
             self.in_frame = false;
             return;
         }
-        let age = if self.partial_ok { self.surface.as_ref().map_or(0, |s| s.buffer_age()) } else { 0 };
-        let (need, all) = if all { (ClipRect::default(), true) } else { self.damage.for_age(age) };
+        let age = if self.switches.partial { self.surface.as_ref().map_or(0, |s| s.buffer_age()) } else { 0 };
+        dmg.age(&self.damage, age);
 
         let (cr, cg, cb) = ((bg & 0xFF) as f32 / 255.0, ((bg >> 8) & 0xFF) as f32 / 255.0, ((bg >> 16) & 0xFF) as f32 / 255.0);
         let (fw, fh) = (self.fb_w, self.fb_h);
@@ -1561,32 +1524,28 @@ impl AppLoop {
         // had to make again is lost too, for this frame: it was built against the old
         // one's textures (the atlas pages are made again at the next frame's top), and a
         // partial frame after it would never repaint what it drew wrong
-        let begun = surface.begin(fw, fh, cr, cg, cb, !all);
+        let begun = surface.begin(fw, fh, cr, cg, cb, !dmg.all);
         if !begun || rdil_render::gpu::generation() != generation {
             self.damage.reset();
-            self.next = true;
+            self.sched.next = true;
             // Nothing to draw into, and no telling for how long (no device could be made
             // again, no swap chain for the window): tried again in a while, not at once --
             // `next` alone had the loop try without a pause, a core spent for as long as it
             // went on. (A device that was made again is drawn with at once: that is the
             // other half of the test.)
             if !begun {
-                self.hold_until = now + 0.1;
+                self.sched.hold(now + 0.1);
             }
             self.run_requests();
             self.in_frame = false;
             return;
         }
-        set_draw_shared(|s| {
-            s.partial = !all;
-            s.damage = need;
-            s.clear = [cr, cg, cb, 1.0];
-        });
+        // only the damage is drawn when the buffer kept the rest, cleared first by the backend
+        dmg.draw_begin(Some([cr, cg, cb, 1.0]));
         let g0 = now_seconds();
         surface.render(&self.dl, fw, fh);
-        set_draw_shared(|s| s.partial = false);
-        self.frame_log.shown((now_seconds() - g0) * 1000.0);
-        self.frame_log.tick(now_seconds() * 1000.0);
+        dmg.draw_end();
+        let gpu_ms = (now_seconds() - g0) * 1000.0;
 
         if self.frames <= 3 {
             start_mark(&format!("frame {} drawn", self.frames));
@@ -1604,7 +1563,7 @@ impl AppLoop {
         // --shot: an idle app draws nothing, so keep drawing until the settled frame that
         // is the picture
         if shooting {
-            self.next = true;
+            self.sched.next = true;
             self.frames_shot += 1;
             if self.frames_shot >= self.opt.shot_frames {
                 let ok = match surface.read(0, 0, fw, fh) {
@@ -1631,20 +1590,45 @@ impl AppLoop {
         // (shown for `divisor` refreshes when the frames cannot keep up with one)
         let k = self.divisor.divisor();
         let c1 = now_seconds();
-        let presented = surface.present_sync(if all { None } else { Some(&changed) }, (k > 1).then_some(k));
+        let presented = surface.present_sync(dmg.dirty(), (k > 1).then_some(k));
         let c2 = now_seconds();
+        // Nothing takes the window's frames -- the screen is locked, the display off: the
+        // present came straight back, having waited for nothing, and with an animation
+        // running the loop built and presented without a pause, a core for as long as it
+        // lasted. Its frames come a few a second now, each a whole one (what the buffers
+        // hold is no longer known).
+        let occluded = presented && surface.occluded();
         if !presented {
-            self.next = true; // device lost: draw again once it has been made again
+            // Device lost: drawn again once it has been made again -- at once the first
+            // time, then not back to back (PresentRetry), for a present that fails for a
+            // reason the next frame does not mend.
+            self.sched.next = true;
             self.damage.reset();
+            let wait = self.retry.failed();
+            if wait > 0.0 {
+                self.sched.hold(now + (c2 - c0) + wait);
+            }
         } else {
+            self.retry.shown();
             self.cx.note_frame_shown();
+            if occluded {
+                self.damage.reset();
+                if self.sched.next {
+                    self.sched.hold(now + (c2 - c0) + 0.25);
+                }
+            }
+        }
+        self.frame_log.shown(build_ms, gpu_ms, (c2 - c1) * 1000.0, !dmg.all, dmg.share(fw, fh));
+        self.frame_log.tick(now_seconds() * 1000.0);
+        if std::mem::take(&mut self.switches.mem_changed) {
+            rdil_ui::hostloop::log_memory(&self.cx, &self.dl, None);
         }
         self.run_requests();
         self.other_windows(now, fast, 0);
         // what the frame cost this thread: all of it but the present, which may have
         // waited for the display
         self.note_cost((c1 - c0) + (now_seconds() - c2));
-        self.trace_frame(trace_gap, dt, if fast { "fast" } else { "shown" }, (c2 - c1) * 1000.0);
+        self.trace_frame(now, dt, if fast { "fast" } else { "shown" }, (c2 - c1) * 1000.0);
 
         // the first show waits for a size the root asked for
         if !self.first_shown && !self.fit_pending {
@@ -1745,7 +1729,7 @@ impl Application {
             let screen = make(&mut l.cx);
             l.screen = Some(screen);
             l.per_frame = per_frame;
-            l.dirty = true;
+            l.sched.dirty = true;
         });
         start_mark("the screen made; the loop");
         // A frame that is due waits for the display first, here, along with the messages --
@@ -2023,26 +2007,21 @@ pub fn start(info: &'static AppInfo, init: fn(&mut Cx), main: impl FnOnce(&mut A
         fb_w: 0,
         fb_h: 0,
         dpi: 96,
-        dirty: true,
+        sched: FrameSchedule::new(),
         displays_changed: true,
-        next: false,
-        at: NEVER,
-        hold_until: 0.0,
         posted: false,
-        fast_next: false,
-        fast_fb: (0, 0),
-        frame_log: crate::frames::FrameLog::from_env(),
+        retry: rdil_core::pacing::PresentRetry::default(),
+        frame_log: FrameLog::default(),
+        switches: Switches::default(),
         pacer: rdil_core::pacing::FramePacer::new(),
         divisor: rdil_core::pacing::FrameDivisor::new(),
-        divisor_on: std::env::var_os("DIL_NO_DIVISOR").is_none(),
         refresh: 0.0,
         prev_start: 0.0,
         in_run: false,
-        trace_pace: std::env::var_os("DIL_TRACE_PACE").is_some(),
+        pace_trace: PaceTrace::default(),
         waited: false,
         test_cost: std::env::var("DIL_FRAME_COST_MS").ok().and_then(|v| v.trim().parse::<f64>().ok()).map_or(0.0, |ms| ms / 1000.0),
         damage: DamageTracker::default(),
-        partial_ok: std::env::var_os("DIL_NO_PARTIAL").is_none(),
         in_frame: false,
         sizing: false,
         menu_loop: false,
@@ -2082,6 +2061,12 @@ pub fn start(info: &'static AppInfo, init: fn(&mut Cx), main: impl FnOnce(&mut A
         picks,
         natives: crate::windows::Natives::default(),
     };
+    let mut l = l;
+    // the debug switches, once: the environment does not change
+    l.switches.flick = Some(|line| rdil_core::log::info("dilflick", line));
+    l.switches.read(&mut l.cx, switch_from_env);
+    l.frame_log.set(&l.switches);
+    l.pace_trace.on = l.switches.pace;
     HOST.with(|h| *h.borrow_mut() = Some(Box::new(l)));
 
     // The window: the manifest's default size (dp) at the monitor's DPI, or the

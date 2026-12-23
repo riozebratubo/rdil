@@ -5713,7 +5713,7 @@ rdil_test::rdil_test_rows!({name}, {}, {row}, [{}], |dil_row| {{
                 if h.kind != HandlerKind::Clicked && h.kind != HandlerKind::FuncOverride && h.kind != HandlerKind::StackEvent && h.kind != HandlerKind::ViewEvent && !Self::table_signal(e, h) && !Self::block_signal(e, h) && !Self::group_signal(e, h) && !global_watch && !polled && !signal && !own && !heard && !keys && !watch && !completed && !((Self::is_lifecycle(h) || h.kind == HandlerKind::Destruction) && written.owning_repeat.is_none() && !h.has_param_list) && Self::elem_signal(e, h).is_none() {
                     self.todo(&format!("a handler of this kind ({:?} on {} field={} own={} global={} params={} inst={} prop={})", h.kind, e.kind, h.rt_field, h.own_signal, h.signal_global.is_some(), h.has_param_list, e.instance_of.is_some(), h.prop.is_some()));
                 }
-                if h.is_native && matches!(h.kind, HandlerKind::Keys | HandlerKind::BackPressed) {
+                if h.is_native && matches!(h.kind, HandlerKind::Keys | HandlerKind::BackPressed | HandlerKind::AppClosing) {
                     self.todo("a native handler in a repeated block, or one with parameters");
                 }
             }
@@ -7140,7 +7140,7 @@ rdil_test::rdil_test_rows!({name}, {}, {row}, [{}], |dil_row| {{
                 self.cur_from.set(e.instance_of);
             }
             // onBackPressed answers whether it took the key: falling off the end, it did not
-            let back = h.kind == HandlerKind::BackPressed;
+            let back = matches!(h.kind, HandlerKind::BackPressed | HandlerKind::AppClosing);
             *self.cur_ret.borrow_mut() = back.then(|| Type::of(TypeKind::Bool)).or_else(|| answers.clone());
             let _ = writeln!(o, "    #[allow(unused_variables, unused_mut, unused_assignments, unreachable_code, non_local_definitions, clippy::all)]\n    fn h{}(&mut self, cx: &mut Cx, c: &Ctx, up: &mut dyn {name}Up{params}){} {{", h.index, if back { " -> bool".to_string() } else { answers.as_ref().map_or(String::new(), |t| format!(" -> {}", self.rust_type(t))) });
             if h.kind == HandlerKind::Keys {

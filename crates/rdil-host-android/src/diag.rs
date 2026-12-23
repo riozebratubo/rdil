@@ -1,31 +1,44 @@
 //! The host's logs and debug switches (DIL's dil_app_android.cpp, "Frame timings and debug
-//! switches"), under DIL's own tags and properties, so the same device scripts read both:
+//! switches"), under DIL's own tags and properties, so the same device scripts read both.
 //!
-//! - `debug.dil.frames 1`          frame timings, a line a second under "dilframe" (a
+//! The frame log and the switches are every host's (rdil-ui's `hostloop`); here a switch is
+//! a system property, `debug.dil.<name>` for the switch `<name>`:
+//!
+//! - `debug.dil.frames 1`          frame timings, a few lines a second under "dilframe" (a
 //!   second with frames: an idle screen logs nothing, since it draws nothing)
 //! - `debug.dil.force 1|2|3`       every frame built; 2 and drawn whole; 3 and every
 //!   layout and recording thrown away first
-//! - `debug.dil.theme dark|light`  `Theme.dark` from outside
-//! - `debug.dil.mem <anything>`    the memory rdil holds, under "dilmem"
+//! - `debug.dil.pace 1`            a line a frame: how it was paced
+//! - `debug.dil.partial 0|1`       only what changed drawn, or whole frames (P14)
+//! - `debug.dil.fast 0|1`          fast frames, or every frame built
+//! - `debug.dil.divisor 0|1`       frames that cannot keep up shown every second (third,
+//!   fourth) vsync, evenly, or one started at every vsync whatever they cost
 //! - `debug.dil.cache 0|1`         static subtrees drawn from their recordings, or not
 //! - `debug.dil.dyncache 0|1`      any subtree that drew the same twice, or static ones
 //! - `debug.dil.layout 0|1`        only what changed laid out, or the whole tree
-//! - `debug.dil.partial 0|1`       only what changed drawn, or whole frames (P14)
-//! - `debug.dil.fast 0|1`          fast frames, or every frame built
 //! - `debug.dil.flick 0|1`         every Flickable's motion, under "dilflick"
-//! - `debug.dil.bigcores 0|1`      see [`PerfHint`]
+//! - `debug.dil.theme dark|light`  `Theme.dark` from outside
+//! - `debug.dil.mem <anything>`    the memory rdil holds, under "dilmem"
 //!
-//! Set with `adb shell setprop`. Read on every frame drawn (a property is a shared-memory
-//! read) and acted on when one changes: an idle app draws nothing, so a check sets the
-//! property and then wakes the app with any input.
+//! and this host's own:
+//!
+//! - `debug.dil.vsyncpace 0|1`     each frame started when a vsync is heard, or the moment
+//!   it is asked for
+//! - `debug.dil.bigcores 0|1`      see [`PerfHint`]
+//! - `debug.dil.cost <ms>`         for tests: every frame takes this much longer (a busy
+//!   loop), to see how a slow app is paced without having one
+//!
+//! Set with `adb shell setprop`. Read a few times a second in which frames are made (a
+//! property is a shared-memory read) and acted on when one changes: an idle app draws
+//! nothing, so a check sets the property and then wakes the app with any input.
 
 use rdil_core::log::Level;
 use rdil_core::trace;
-use rdil_render::draw::{DrawCmd, DrawIdx, DrawList, DrawVert};
+use rdil_render::draw::DrawList;
 use rdil_sys::android::ndk::{self, HintSessionOf, Priority, log_write};
 use rdil_sys::time::system_property;
 use rdil_ui::Cx;
-use rdil_ui::phase;
+use rdil_ui::hostloop::{FrameLog, Switches};
 
 fn sink(level: Level, tag: &str, text: &str) {
     let p = match level {
@@ -51,181 +64,46 @@ fn prop(name: &str) -> String {
     system_property(name).unwrap_or_default()
 }
 
-// ---- frame timings --------------------------------------------------------------------------------
-
-/// Why a frame was built.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Why {
-    Woke,
-    Due,
-    Asked,
-}
-
-#[derive(Debug, Default)]
-pub(crate) struct FrameLog {
-    pub on: bool,
-    /// debug.dil.force
-    pub force: i32,
-    /// when this second began, and when the properties were last read (ms)
-    window: f64,
-    checked: f64,
-    frames: i32,
-    /// over 12 ms before the swap
-    slow: i32,
-    pub partial: i32,
-    /// unchanged: neither drawn nor swapped
-    pub skipped: i32,
-    pub fast: i32,
-    /// screens built, drawn or not: what costs the CPU
-    built: i32,
-    built_sum: f64,
-    why: [i32; 3],
-    /// a fast frame was tried, and refused
-    pub refused: i32,
-    /// the share of the screen drawn, summed
-    pub area: f64,
-    build_sum: f64,
-    build_max: f64,
-    gpu_max: f64,
-    swap_max: f64,
-    all_max: f64,
-    pub damage_sum: f64,
-    verts: usize,
-    cmds: usize,
-}
-
-impl FrameLog {
-    pub(crate) fn built(&mut self, ms: f64, why: Why, dl: &DrawList) {
-        self.built += 1;
-        self.built_sum += ms;
-        self.why[why as usize] += 1;
-        self.verts += dl.vertices().len();
-        self.cmds += dl.commands().len();
-    }
-
-    pub(crate) fn add(&mut self, build: f64, gpu: f64, swap: f64) {
-        self.frames += 1;
-        self.build_sum += build;
-        self.build_max = self.build_max.max(build);
-        self.gpu_max = self.gpu_max.max(gpu);
-        self.swap_max = self.swap_max.max(swap);
-        self.all_max = self.all_max.max(build + gpu);
-        if build + gpu > 12.0 {
-            self.slow += 1;
-        }
-    }
-
-    pub(crate) fn tick(&mut self, now: f64) {
-        if now - self.checked > 1000.0 {
-            self.checked = now;
-            self.on = prop("debug.dil.frames").starts_with('1');
-            self.force = prop("debug.dil.force").parse().unwrap_or(0);
-            phase::set_on(self.on);
-        }
-        if now - self.window < 1000.0 {
-            return;
-        }
-        let st = phase::take();
-        if self.on && (self.frames > 0 || self.fast > 0 || self.built > 0) {
-            let n = self.frames.max(1) as f64;
-            let [woke, due, asked] = self.why;
-            info(
-                "dilframe",
-                &format!(
-                    "frames {} slow {} build avg {} max {} gpu max {} swap max {} cpu max {} | partial {} skipped {} drawn {}% of the screen | fast {} | built {} ({} ms) woke {woke} due {due} asked {asked} refused {}",
-                    self.frames, self.slow, rdil_core::text::fixed((self.build_sum / n) as f64, 2), rdil_core::text::fixed((self.build_max) as f64, 2), rdil_core::text::fixed((self.gpu_max) as f64, 2), rdil_core::text::fixed((self.swap_max) as f64, 2), rdil_core::text::fixed((self.all_max) as f64, 2), self.partial, self.skipped, rdil_core::text::fixed((if self.frames > 0 { 100.0 * self.area / n } else { 0.0 }) as f64, 0), self.fast, self.built, rdil_core::text::fixed((self.built_sum) as f64, 1), self.refused
-                ),
-            );
-            if self.built > 0 && st.builds > 0 {
-                let b = st.builds as f64;
-                let steps: String = phase::NAMES.iter().zip(st.ms).map(|(n, ms)| format!(" {n} {}", rdil_core::text::fixed((ms / b) as f64, 3))).collect();
-                info("dilframe", &format!("steps per build (ms):{steps}"));
-                let one = |p: phase::Phase| st.ms[p as usize] / b;
-                info(
-                    "dilframe",
-                    &format!(
-                        "phases per build: input {} layout {} paint {} end {} | damage {} ms | verts {} cmds {} per end",
-                        rdil_core::text::fixed((one(phase::Phase::Input)) as f64, 3),
-                        rdil_core::text::fixed((st.layout_ms / b) as f64, 3),
-                        rdil_core::text::fixed((one(phase::Phase::Render)) as f64, 3),
-                        rdil_core::text::fixed((one(phase::Phase::End)) as f64, 3),
-                        rdil_core::text::fixed((self.damage_sum / b) as f64, 3),
-                        self.verts / self.built as usize,
-                        self.cmds / self.built as usize
-                    ),
-                );
-            }
-        }
-        *self = FrameLog { on: self.on, force: self.force, window: now, checked: self.checked, ..FrameLog::default() };
-    }
-}
-
 // ---- the switches -------------------------------------------------------------------------------------
-
-/// What rdil itself holds on the CPU side, besides what `dumpsys meminfo` sees.
-fn log_memory(cx: &Cx, dl: &DrawList) {
-    let a = rdil_render::font::atlas_stats();
-    let (v, i, c) = (dl.vertices().len(), dl.indices().len(), dl.commands().len());
-    let draw = v * size_of::<DrawVert>() + i * size_of::<DrawIdx>() + c * size_of::<DrawCmd>();
-    info(
-        "dilmem",
-        &format!(
-            "items {} | draw list {draw} B ({v} vtx, {i} idx, {c} cmds) | atlas {} pages {}x{} = {} B, {} glyphs, {} faces | recordings {} B | malloc in use {} B",
-            cx.tree.item_count(),
-            a.pages,
-            a.page_w,
-            a.page_h,
-            a.pages as usize * a.page_w as usize * a.page_h as usize,
-            a.glyphs,
-            a.faces,
-            cx.tree.paint_cache_counters().bytes,
-            ndk::malloc_in_use()
-        ),
-    );
-}
 
 fn flick_line(line: &str) {
     info("dilflick", line);
 }
 
+/// The debug switches as system properties: the shared ones ([`Switches`], `debug.dil.<name>`
+/// for the switch `<name>`) and this host's own.
 #[derive(Debug)]
-pub(crate) struct DebugProps {
-    last: [String; 8],
-    /// partial redraw allowed
-    pub partial: bool,
+pub(crate) struct Props {
+    pub s: Switches,
+    /// debug.dil.vsyncpace: frames start at a vsync
+    pub pace_vsync: bool,
+    /// debug.dil.cost: every frame takes this much longer (ms), for tests
+    pub cost_ms: f64,
+    /// when they were last read (ms)
+    read_ms: f64,
 }
 
-impl Default for DebugProps {
-    fn default() -> DebugProps {
-        DebugProps { last: Default::default(), partial: true }
+impl Default for Props {
+    fn default() -> Props {
+        let mut s = Switches::default();
+        s.flick = Some(flick_line);
+        Props { s, pace_vsync: true, cost_ms: 0.0, read_ms: f64::NEG_INFINITY }
     }
 }
 
-impl DebugProps {
-    pub(crate) fn tick(&mut self, cx: &mut Cx, dl: &DrawList) {
-        const NAMES: [&str; 8] = ["debug.dil.theme", "debug.dil.mem", "debug.dil.cache", "debug.dil.layout", "debug.dil.dyncache", "debug.dil.partial", "debug.dil.fast", "debug.dil.flick"];
-        for (i, name) in NAMES.iter().enumerate() {
-            let v = prop(name);
-            if v == self.last[i] {
-                continue;
-            }
-            self.last[i].clone_from(&v);
-            let on = !v.starts_with('0');
-            match i {
-                7 => cx.tree.set_flick_trace(if v.is_empty() || !on { None } else { Some(flick_line) }),
-                _ if v.is_empty() => {}
-                0 => {
-                    if v == "dark" || v == "light" {
-                        rdil_ui::screen::set_theme_dark(cx, v == "dark");
-                    }
-                }
-                1 => log_memory(cx, dl),
-                2 => cx.tree.set_paint_caching(on),
-                3 => cx.tree.set_incremental_layout(on),
-                4 => cx.tree.set_dynamic_paint_caching(on),
-                5 => self.partial = on,
-                _ => cx.tree.set_fast_frames(on),
-            }
+impl Props {
+    /// Read a few times a second in which frames are made, and acted on when one changes.
+    pub(crate) fn tick(&mut self, cx: &mut Cx, dl: &DrawList, log: &mut FrameLog, now_ms: f64) {
+        if now_ms - self.read_ms < 250.0 {
+            return;
+        }
+        self.read_ms = now_ms;
+        self.s.read(cx, |name| prop(&format!("debug.dil.{name}")));
+        log.set(&self.s);
+        self.pace_vsync = !prop("debug.dil.vsyncpace").starts_with('0');
+        self.cost_ms = prop("debug.dil.cost").trim().parse().unwrap_or(0.0);
+        if std::mem::take(&mut self.s.mem_changed) {
+            rdil_ui::hostloop::log_memory(cx, dl, Some(ndk::malloc_in_use()));
         }
     }
 }
@@ -262,6 +140,8 @@ pub(crate) struct PerfHint {
     big: Vec<usize>,
     pinned: bool,
     until_ms: f64,
+    /// when the other threads were last looked over ([`PerfHint::free_others`])
+    swept_ms: f64,
     prop_ms: f64,
     /// None by itself (no session), else never or always
     mode: Option<bool>,
@@ -271,7 +151,7 @@ pub(crate) struct PerfHint {
 
 impl Default for PerfHint {
     fn default() -> PerfHint {
-        PerfHint { looked: false, session: None, target: 0, all: Vec::new(), big: Vec::new(), pinned: false, until_ms: 0.0, prop_ms: f64::NEG_INFINITY, mode: None, hold_ms: 1000.0, heavy_div: 3.0 }
+        PerfHint { looked: false, session: None, target: 0, all: Vec::new(), big: Vec::new(), pinned: false, until_ms: 0.0, swept_ms: 0.0, prop_ms: f64::NEG_INFINITY, mode: None, hold_ms: 1000.0, heavy_div: 3.0 }
     }
 }
 
@@ -283,8 +163,17 @@ impl PerfHint {
         if lo <= 0 || hi <= lo {
             return; // all the same, or unreadable
         }
-        self.all = (0..caps.len()).collect();
-        self.big = (0..caps.len()).filter(|&i| caps[i] > lo).collect();
+        // what the thread may run on as it is: what it goes back to, and the most the bigger
+        // cores are chosen from
+        let Some(all) = ndk::affinity() else { return };
+        self.all = all.into_iter().filter(|&i| i < caps.len()).collect();
+        self.big = self.all.iter().copied().filter(|&i| caps[i] > lo).collect();
+        if self.big.len() == self.all.len() {
+            self.big.clear();
+        }
+        if self.big.is_empty() {
+            return;
+        }
         crate::logi(&format!("frame thread: {} of {} cores kept for heavy frames (no performance hint)", self.big.len(), caps.len()));
     }
 
@@ -295,12 +184,46 @@ impl PerfHint {
         if ndk::set_affinity(if on { &self.big } else { &self.all }) {
             self.pinned = on;
             trace::counter("dil big cores", on as i64);
+            if !on {
+                self.free_others();
+            }
         } else if on {
             self.big.clear(); // refused: not asked again
         }
     }
 
-    /// One frame's work, start to swap, at `now_ms`.
+    /// A thread started by the frame thread while it is kept on the bigger cores is born
+    /// kept on them, and nothing ever lets it go: a worker, a decoder, a Java thread made
+    /// under a JNI call. So each other thread of the process found with exactly that set is
+    /// given the whole one back -- when the frame thread is let go itself, and once a second
+    /// while it is kept.
+    fn free_others(&mut self) {
+        self.swept_ms = ndk::now_seconds() * 1000.0;
+        if !self.big.is_empty() {
+            ndk::free_threads(&self.big, &self.all);
+        }
+    }
+
+    /// Kept on the bigger cores until when (ms): what the loop's sleep is cut short for, so
+    /// a thread gone idle is let go too.
+    pub(crate) fn kept_until(&self) -> Option<f64> {
+        self.pinned.then_some(self.until_ms)
+    }
+
+    /// No frame was shown: the thread is let go once its time has passed.
+    pub(crate) fn rest(&mut self, now_ms: f64) {
+        if !self.pinned {
+            return;
+        }
+        if now_ms > self.until_ms {
+            self.pin(false);
+        } else if now_ms - self.swept_ms > 1000.0 {
+            self.free_others();
+        }
+    }
+
+    /// One frame's work -- built, drawn and handed to the display, without any wait for the
+    /// display itself -- at `now_ms`.
     pub(crate) fn frame(&mut self, work_ms: f64, period_s: f64, now_ms: f64) {
         if now_ms - self.prop_ms > 1000.0 {
             self.prop_ms = now_ms;
@@ -325,8 +248,11 @@ impl PerfHint {
         if work_ms >= period * 1000.0 / self.heavy_div {
             self.until_ms = now_ms + self.hold_ms;
             self.pin(true);
-        } else if self.pinned && now_ms > self.until_ms {
-            self.pin(false);
+            if self.pinned && now_ms - self.swept_ms > 1000.0 {
+                self.free_others();
+            }
+        } else {
+            self.rest(now_ms);
         }
     }
 

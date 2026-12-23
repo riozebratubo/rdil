@@ -12,8 +12,8 @@
 //! through draw_into().
 use super::{Format, FrameStats};
 use crate::draw::{
-    BLUR_REACH, BackdropRegion, BlendFactor, BlendMode, CachedLayerSlot, ClipRect, CustomEffect, DrawCmd, DrawList, DrawVert, EffectKind, EffectParams, HeldTarget, Sampler, StencilMode, TextureId, VARIANT_COUNT, Variant, VariantParams, Vec2,
-    backdrop_params, backdrop_region, blend_needs_shader, draw_shared, effect_mesh, f2i, layer_keys, match_layers, note_texture, pass_levels, porter_duff, run_before_render, scale_columns_dp, set_draw_shared, variant_shader,
+    BLUR_REACH, BackdropRegion, BlendFactor, BlendMode, CachedLayerSlot, ClipRect, CustomEffect, DrawCmd, DrawList, DrawVert, EffectKind, EffectParams, HeldTarget, LayerPlan, Sampler, StencilMode, TextureId, VARIANT_COUNT, Variant, VariantParams, Vec2,
+    backdrop_params, backdrop_region, blend_needs_shader, draw_shared, effect_mesh, f2i, give_layer_plan, match_layers_in, note_texture, porter_duff, run_before_render, scale_columns_dp, set_draw_shared, take_layer_plan, variant_shader,
 };
 
 use rdil_core::pod::bytes_of;
@@ -193,6 +193,8 @@ struct WindowTarget {
     /// A wait came through and took the one frame the chain allows; a Present gives it
     /// back. Nobody waits again before (the wait would never end).
     frame_token: bool,
+    /// the last present came straight back with nothing shown (present_sync())
+    occluded: bool,
     /// how many frames the chain was told it may have in flight (make_swap)
     frame_latency: u32,
 }
@@ -1292,33 +1294,20 @@ fn render_into(b: &mut Backend, dl: &DrawList, screen: &RenderTargetView, fb_w: 
         t.busy = false;
     }
     b.stats = FrameStats::default();
-    let mut made = vec![-1i32; n];
-    // the depths there are, deepest first: not every number down from the deepest, which
-    // is past 1000 with a detached layer
-    let mut levels = Vec::new();
-    pass_levels(passes, &mut levels);
-    let mut of_pass: Vec<Vec<i32>> = vec![Vec::new(); n];
-    let mut back_by = vec![-1i32; n];
-    for (ci, c) in cmds.iter().enumerate() {
-        if c.pass >= 0 && (c.pass as usize) < n {
-            of_pass[c.pass as usize].push(ci as i32);
-        }
-        if c.tex_pass > 0 && (c.tex_pass as usize) < n {
-            back_by[c.tex_pass as usize] = ci as i32;
-        }
-    }
-    // which layers are the same as last frame: the same key as gl.rs's
-    let mut key = vec![0u64; n];
-    let mut hit = vec![false; n];
-    layer_keys(dl, &of_pass, &back_by, &mut key);
+    // The frame's plan (draw::LayerPlan): which commands each pass holds, what draws each
+    // back, every layer's key (the same as gl.rs's) and the depths there are, deepest
+    // first -- worked out once, by the damage tracker when it ran, and kept between frames
+    // so a frame allocates nothing.
+    let mut plan = take_layer_plan(dl);
     // last frame's texture for every layer whose key holds, found by what drew it rather
     // than by its number this frame
     if DrawList::layered() {
-        match_layers(dl, &key, &mut b.cache, &mut b.targets, &mut hit, &mut made);
+        match_layers_in(dl, &mut plan, &mut b.cache, &mut b.targets);
     }
+    let LayerPlan { of_pass, back_by, key, made, hit, levels, .. } = &mut plan;
     let sh = draw_shared();
     let plain = ConstArgs::default();
-    for &level in &levels {
+    for &level in levels.iter() {
         for pi in 0..n {
             let p = passes[pi];
             if p.depth != level {
@@ -1368,6 +1357,11 @@ fn render_into(b: &mut Backend, dl: &DrawList, screen: &RenderTargetView, fb_w: 
             let (mut last_premul, mut last_r8) = (-1.0f32, -1.0f32);
             let mut consts_set = false; // the pass's projection is in the buffer
             let mut bound_sampler = Sampler::Linear;
+            // Bound already, so a run of commands on one texture and one scissor -- most of
+            // a screen -- sets neither again (as gl.rs); None while what is bound is not
+            // what the last ordinary command bound.
+            let mut bound_srv: Option<ShaderResourceView> = None;
+            let mut last_sc: Option<Rect> = None;
             // box pixels to target pixels: 1 unless the layer has a texture size of its own
             let kx = if on_screen(pi) { 1.0 } else { vw as f32 / (p.box_.x1 - p.box_.x0) };
             let ky = if on_screen(pi) { 1.0 } else { vh as f32 / (p.box_.y1 - p.box_.y0) };
@@ -1399,7 +1393,11 @@ fn render_into(b: &mut Backend, dl: &DrawList, screen: &RenderTargetView, fb_w: 
                 if fx1 <= fx0 || fy1 <= fy0 {
                     continue;
                 }
-                ctx.rs_set_scissor(Rect { left: f2i(fx0), top: f2i(fy0), right: f2i(fx1), bottom: f2i(fy1) });
+                let sc = Rect { left: f2i(fx0), top: f2i(fy0), right: f2i(fx1), bottom: f2i(fy1) };
+                if last_sc != Some(sc) {
+                    ctx.rs_set_scissor(sc);
+                    last_sc = Some(sc);
+                }
                 let srv: ShaderResourceView;
                 let (mut premul, mut r8) = (0.0f32, 0.0f32);
                 if from_layer(cmd) {
@@ -1429,6 +1427,9 @@ fn render_into(b: &mut Backend, dl: &DrawList, screen: &RenderTargetView, fb_w: 
                 // target under it copied, bound second, and the BlendShader drawing the
                 // finished pixels, blending off.
                 if from_layer(cmd) && blend_needs_shader(cmd.blend) {
+                    // (the copy and the two textures below bind their own)
+                    bound_srv = None;
+                    last_sc = None;
                     let bps = variant_ps(b, Variant::BlendShader);
                     let q = idx[cmd.idx_offset as usize] as usize;
                     let corner = |i: usize| {
@@ -1473,7 +1474,10 @@ fn render_into(b: &mut Backend, dl: &DrawList, screen: &RenderTargetView, fb_w: 
                     last_r8 = r8;
                     consts_set = true;
                 }
-                ctx.ps_set_shader_resources(0, &[Some(&srv)]);
+                if !bound_srv.as_ref().is_some_and(|s| s.same(&srv)) {
+                    ctx.ps_set_shader_resources(0, &[Some(&srv)]);
+                    bound_srv = Some(srv);
+                }
                 // a variant's second texture: the layer tagged tex1, at t1; white where
                 // there is none
                 let t1_bound = vps.is_some() && cmd.tex1.is_some();
@@ -1727,6 +1731,7 @@ fn render_into(b: &mut Backend, dl: &DrawList, screen: &RenderTargetView, fb_w: 
         b.cache[pi].target = made[pi];
         b.targets[made[pi] as usize].held = true;
     }
+    give_layer_plan(plan);
     trim_targets(b);
     // nothing left bound that a later draw might sample as its own target
     ctx.ps_set_shader_resources(0, &[None]);
@@ -1915,7 +1920,7 @@ fn keep_window(ws: &mut Windows, t: WindowTarget) -> WindowId {
 }
 
 fn new_target(hwnd: Hwnd, w: i32, h: i32, vsync: bool, transparent: bool) -> WindowTarget {
-    WindowTarget { hwnd, swap: None, rtv: None, w, h, vsync, transparent, comp: None, presented: 0, swap_flags: 0, frame_wait: None, frame_token: false, frame_latency: 1 }
+    WindowTarget { hwnd, swap: None, rtv: None, w, h, vsync, transparent, comp: None, presented: 0, swap_flags: 0, frame_wait: None, frame_token: false, occluded: false, frame_latency: 1 }
 }
 
 /// The device (hardware, or WARP if that fails or `force_warp`) and the main window's
@@ -2252,8 +2257,18 @@ pub fn present_sync(id: WindowId, dirty: Option<&ClipRect>, sync: Option<u32>) -
         if hr >= 0 && status != d3d::DXGI_STATUS_OCCLUDED {
             t.presented += 1;
         }
+        // Nothing takes this window's frames (the screen locked, the display off): the
+        // present came straight back, having waited for nothing and shown nothing. Which
+        // buffer holds what is no longer known, so the next frames are drawn whole; and
+        // the host is told (occluded()), to hold its frames itself -- with an animation
+        // running the loop otherwise built and presented without a pause, a core for as
+        // long as the screen was locked.
+        t.occluded = status == d3d::DXGI_STATUS_OCCLUDED;
+        if t.occluded {
+            t.presented = 0;
+        }
         // (a present that failed showed nothing: no frame of the next is spoken for)
-        if hr < 0 {
+        if hr < 0 || t.occluded {
             t.frame_token = false;
         }
         if status == d3d::DXGI_ERROR_DEVICE_REMOVED || status == d3d::DXGI_ERROR_DEVICE_RESET {
@@ -2321,6 +2336,14 @@ pub fn simulate_loss() {
 /// second wait before a present() would never end.
 pub fn frame_wait_handle(id: WindowId) -> Option<isize> {
     with_window(id, |_, t, _| if t.swap.is_some() && !t.frame_token { t.frame_wait.as_ref().map(|f| f.raw()) } else { None }).flatten()
+}
+
+/// Whether the last present showed nothing because nothing takes this window's frames --
+/// the screen is locked, the display is off. That present did not wait for the display
+/// either, so a host that goes on asking for frames holds them itself meanwhile; the
+/// frames after it are drawn whole.
+pub fn occluded(id: WindowId) -> bool {
+    with_window(id, |_, t, _| t.occluded).unwrap_or(false)
 }
 
 pub fn frame_waited(id: WindowId) {

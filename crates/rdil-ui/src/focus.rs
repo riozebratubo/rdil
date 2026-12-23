@@ -226,6 +226,8 @@ pub(crate) struct FocusState {
     arrival: i32,
     /// the screen's own last word on Back, by root
     screen_back: Vec<(ItemId, Fire)>,
+    /// the app window's onClosing, by its root: asked when the user closes the window
+    close_query: Option<(ItemId, Fire)>,
     /// Back or Escape was taken on its press: its release is taken with it
     took_back: bool,
     /// Alt went down on its own and nothing else has been pressed since: its release is a
@@ -326,6 +328,20 @@ impl Tree {
         self.focus.shortcuts.retain(|x| x.0 != it);
         self.focus.proxies.retain(|x| x.0 != it && x.1 != it);
         self.focus.screen_back.retain(|x| x.0 != it);
+        if self.focus.close_query.is_some_and(|x| x.0 == it) {
+            self.focus.close_query = None;
+        }
+    }
+
+    /// The app window's `onClosing`, which says whether it refuses the close (unsaved work
+    /// it wants to ask about first). The host asks it, through app_window, when the user
+    /// closes the window.
+    pub fn set_close_query(&mut self, root: ItemId, f: Fire) {
+        self.focus.close_query = Some((root, f));
+    }
+
+    pub(crate) fn close_query(&self) -> Option<Fire> {
+        self.focus.close_query.map(|x| x.1)
     }
 
     /// The screen's own last word on Back, after everything in the tree has declined it

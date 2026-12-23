@@ -866,6 +866,9 @@ impl AppLoop {
             return false;
         }
         let close = self.d(|d| d.window(WinId::MAIN).is_some_and(|w| std::mem::take(&mut w.close_requested)));
+        // the user's close: the window's onClosing is asked in the next frame, and may
+        // refuse it; the close goes on from there
+        let close = close && !rdil_ui::app_window::close_asked(&mut self.cx);
         if close {
             self.save_geometry();
             // a tray icon is up and asked for it: the user's close hides the window

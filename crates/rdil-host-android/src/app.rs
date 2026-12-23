@@ -13,14 +13,16 @@
 //! (`activity::is_current`).
 
 use crate::activity::{self, is_current};
-use crate::diag::{DebugProps, FrameLog, PerfHint, Why, log_startup};
-use crate::surface::{Egl, Opened};
+use crate::diag::{PerfHint, Props, log_startup};
+use crate::surface::{Egl, Opened, Swap};
 use crate::{config, fonts, ime, input, loge, logi, permissions};
 use rdil_core::trace;
+use rdil_core::pacing::{FrameDivisor, FramePacer, FrameSchedule};
 use rdil_core::{PostHost, TimerHost};
-use rdil_render::draw::{ClipRect, DamageTracker, DrawList, Vec2, set_draw_shared, solid_color_at};
+use rdil_render::draw::{ClipRect, DamageTracker, DrawList, FrameDamage, Vec2, set_draw_shared, solid_color_at};
 use rdil_sys::android::glue::{self, App, Cmd, Input, Source};
 use rdil_sys::android::ndk::{now_seconds, vsync};
+use rdil_ui::hostloop::{FrameLog, PaceTrace, Paced, Why};
 use rdil_ui::phase::{self, Phase};
 use rdil_ui::registry::AnyComponent;
 use rdil_ui::screen::{self, app::State};
@@ -28,8 +30,6 @@ use rdil_ui::{Component, Ctx, Cx, Rect};
 use std::cell::Cell;
 use std::process::ExitCode;
 use std::sync::Arc;
-
-const NEVER: f64 = f64::INFINITY;
 
 thread_local! {
     /// whether the app is in the foreground, for the platform host, which has no Cx in hand
@@ -58,26 +58,66 @@ struct AppLoop {
     dl: DrawList,
     egl: Egl,
 
-    dirty: bool,
-    next: bool,
-    /// monotonic seconds; NEVER for no time
-    at: f64,
-    /// A frame that changed nothing on screen is not swapped, and the swap is what held the
-    /// loop to the display: an animation nobody can see then rebuilt the screen back to
-    /// back, a whole core. So a skipped frame that wants the next holds it until the next
-    /// vsync is heard, or a period has passed.
-    hold_until: f64,
-    hold_vsync: u32,
-    /// only fast animations asked for the next frame, and the size the last full frame was
-    /// built for
-    fast_next: bool,
-    fast_fb: (i32, i32),
+    /// dirty / next / at / hold_until / fast_next, as every host's (rdil-core's
+    /// FrameSchedule), on the monotonic clock. A frame that changed nothing on screen is
+    /// not swapped, and the swap is what held the loop to the display: an animation nobody
+    /// can see then rebuilt the screen back to back, a whole core. So a skipped frame that
+    /// wants the next holds it until the next vsync is heard (the schedule's `beat` is the
+    /// count of them), or a period has passed.
+    sched: FrameSchedule,
+    /// the wake was a posted task's (the frame log's `post`)
+    posted: bool,
+    /// A frame is started when a vsync is heard, one frame a vsync, whatever asked for it.
+    /// Started the moment it was asked for instead, frames went to the display faster than
+    /// it took them whenever two fell in one period (a touch, then the animation it
+    /// started), and from then on every frame was built and then waited most of a period
+    /// for a buffer to draw into: on screen a period older than it need be, with the wait
+    /// counted as the frame's work (measured 2026-12-22: 15 ms of a 16.7 ms period, after a
+    /// 0.6 ms build). The wait is now before the build, in the loop's sleep, where input
+    /// still arrives.
+    ///
+    /// `used_vsync` is the vsync the last frame was started for and `wait_since` when a due
+    /// frame began waiting for the next: it is drawn anyway two periods on (a display that
+    /// is off sends none), and at once where there is no choreographer -- the swap paces
+    /// the loop then, as it did. `debug.dil.vsyncpace 0` turns it off, to compare.
+    used_vsync: u32,
+    wait_since: f64,
+    /// Frames that cannot keep up with the display (rdil-core's FrameDivisor). A frame
+    /// starts at the first vsync heard after the one before it was done, so frames of one
+    /// steady cost are shown evenly by themselves. Frames whose cost wanders about a period
+    /// are not: one makes its vsync and the next misses it, and they go up one period
+    /// apart, then two, then one, in no order, which looks rougher than the same animation
+    /// shown evenly at half the rate. So, as the Windows host does with its presents, a
+    /// frame is started `frame_every()` periods after the one before it while the frames
+    /// cost about that much -- by the vsyncs' own times, since one that passes while a
+    /// frame is built is not heard -- and since dt runs from vsync to vsync the animations
+    /// step by as many periods without being told. `debug.dil.divisor 0`: the first vsync
+    /// heard, as before.
+    divisor: FrameDivisor,
+    /// the time of the vsync the last frame was started for
+    used_vsync_time: f64,
+    /// the display's period as the pacer last had it
+    refresh: f64,
+    /// when the frame before this one began, and whether this one follows it closely: one
+    /// of a run (an animation, a drag)
+    last: f64,
+    in_run: bool,
+    /// debug.dil.pace 1: a line a frame, as the Windows host's DIL_PACE
+    pace_trace: PaceTrace,
+    /// swaps that failed in a row, for a reason other than a lost context
+    swap_fails: i32,
+    /// the window's size while the surface has not taken it yet, and the frames drawn to
+    /// make it (draw_frame(), after the swap)
+    chase: (i32, i32),
+    chase_tries: i32,
 
-    pacer: rdil_core::pacing::FramePacer,
+    pacer: FramePacer,
     hint: PerfHint,
     damage: DamageTracker,
+    /// the frame log and the debug switches, as every host's (rdil-ui's hostloop); the
+    /// switches are system properties here (diag.rs)
     log: FrameLog,
-    props: DebugProps,
+    props: Props,
 
     started_ms: f64,
     first_shown: bool,
@@ -119,7 +159,7 @@ impl AppLoop {
         let Some(w) = self.app.window() else { return };
         let Some(how) = self.egl.open(&w, current) else { return };
         self.damage.reset(); // a new surface: its buffers hold nothing yet
-        self.dirty = true;
+        self.sched.dirty = true;
         if how == Opened::New {
             set_draw_shared(|s| s.gl_keep_host_state = false); // this context is ours alone
             if !fonts::use_system_fonts(16.0 * config::scale()) {
@@ -135,14 +175,9 @@ impl AppLoop {
 
     /// What the frame asked of the next (DIL's take_frame_wants()).
     fn take_wants(&mut self, now: f64) {
-        self.fast_next = self.cx.fast_only();
-        (self.next, self.at) = match self.cx.frame_wanted_in() {
-            Some(ms) if ms <= 0.5 => (true, NEVER),
-            Some(ms) => (false, now + ms / 1000.0),
-            None => (false, NEVER),
-        };
+        self.sched.take(self.cx.frame_wanted_in(), self.cx.fast_only(), now);
         // another frame straight after this one: hear when its vsync is
-        if self.next {
+        if self.sched.next {
             vsync::ask();
         }
     }
@@ -153,11 +188,7 @@ impl AppLoop {
 
     /// A full frame's work up to what it drew.
     fn build_frame(&mut self, now: f64, dt: f32, display: Rect, why: Why) -> f64 {
-        if self.log.force >= 3 {
-            self.cx.tree.relayout_all();
-            self.cx.tree.repaint_all();
-        }
-        phase::begin();
+        self.log.before_build(&mut self.cx.tree);
         let cx = &mut self.cx;
         // what finished off this thread, before the app's own callback and before the
         // screen is built, so what arrived is in this frame rather than the one after it
@@ -200,7 +231,7 @@ impl AppLoop {
         self.finish_keys();
         self.take_wants(now);
         if pressed {
-            (self.next, self.fast_next) = (true, false);
+            (self.sched.next, self.sched.fast_next) = (true, false);
         }
         phase::mark(Phase::HostAfter);
         build_ms
@@ -213,15 +244,47 @@ impl AppLoop {
 
     fn draw_frame(&mut self) {
         let _t = trace::scope("dil frame"); // a system trace's view of the whole frame
-        let woken = std::mem::take(&mut self.dirty);
+        let woken = std::mem::take(&mut self.sched.dirty);
+        let was_posted = std::mem::take(&mut self.posted);
+        let waited = self.wait_since > 0.0;
+        self.used_vsync = vsync::heard(); // this frame is that vsync's (wait_vsync())
+        self.used_vsync_time = vsync::last();
+        self.wait_since = 0.0;
         let now = now_seconds();
+        // the display's own period, not one learned from the frames (vsync::period())
+        if vsync::period() > 0.0 {
+            self.pacer.set_period(vsync::period());
+        }
         // the vsync this frame follows, when the choreographer said; the wall clock
         // snapped to the period otherwise
         let dt = self.pacer.step(now, vsync::last());
+        self.in_run = self.last > 0.0 && now - self.last < 0.1;
+        self.last = now;
+        // (another rate -- 120 Hz to 60, a saver: what the frames cost is judged afresh)
+        let p = self.pacer.period();
+        if p > 0.0 {
+            if self.refresh > 0.0 && (p - self.refresh).abs() > 0.05 * self.refresh {
+                self.divisor.reset();
+            }
+            self.refresh = p;
+        }
+        self.log.paced(self.frame_every(), f64::from(dt) * 1000.0);
+        // debug.dil.cost: every frame takes this much longer, for tests
+        if self.props.cost_ms > 0.0 {
+            let until = now + self.props.cost_ms / 1000.0;
+            while now_seconds() < until {}
+        }
         self.cx.begin_frame_time();
         self.frames += 1;
         let (fb_w, fb_h) = self.egl.size();
         if fb_w <= 0 || fb_h <= 0 {
+            // Nothing to draw into yet, or any more. Nothing is asked of the next frame
+            // either, or the loop would come straight back here: the command that gives the
+            // surface a size earns the frame. That goes for a time asked for (a past `at`
+            // left standing woke the loop at every vsync) and for what was asked between
+            // frames, which nothing else takes while no frame is built.
+            self.cx.take_tree_wants(self.cx.now_ms() / 1000.0);
+            self.sched.drop_wants();
             return;
         }
         let display = Rect::new(0.0, 0.0, fb_w as f32, fb_h as f32);
@@ -229,32 +292,38 @@ impl AppLoop {
         // Only fast animations asked for this frame -- a spinner turning -- and nothing
         // woke the loop or came due: last frame's draw list, with what they move rewritten,
         // instead of building the screen. Refused, it is built as any other.
-        let due = self.at < NEVER && now >= self.at
+        let due = self.sched.timed(now)
             // a deadline asked at a time, which "the next frame" hid (R18)
             || self.cx.frame_due_in().is_some_and(|ms| ms <= 0.5);
         let mut fast = false;
-        if self.fast_next && !woken && !due && self.per_frame.is_none() && (fb_w, fb_h) == self.fast_fb {
+        if self.sched.may_fast(woken, due, (fb_w, fb_h), self.per_frame.is_some()) {
             let c = self.ctx(dt, display);
             let mut dl = std::mem::take(&mut self.dl);
+            let f0 = now_seconds();
             fast = self.screen.as_deref_mut().is_some_and(|s| s.fast_frame(&mut self.cx, &c, &mut dl));
             self.dl = dl;
+            self.log.fast_frame((now_seconds() - f0) * 1000.0, fast);
             if fast {
-                self.log.fast += 1;
                 // `at` stays the last full frame's, unless something sooner was asked
-                let at = self.at;
                 self.cx.take_tree_wants(c.time);
-                self.take_wants(now);
-                self.at = self.at.min(at);
-            } else {
-                self.log.refused += 1;
+                self.sched.take_fast(self.cx.frame_wanted_in(), self.cx.fast_only(), now);
+                if self.sched.next {
+                    vsync::ask();
+                }
             }
         }
         let mut build_ms = 0.0;
         if !fast {
-            build_ms = self.build_frame(now, dt, display, if woken { Why::Woke } else if due { Why::Due } else { Why::Asked });
-            self.fast_fb = (fb_w, fb_h);
+            let why = match (woken, was_posted, due) {
+                (true, true, _) => Why::Post,
+                (true, false, _) => Why::Msg,
+                (false, _, true) => Why::Due,
+                _ => Why::Asked,
+            };
+            build_ms = self.build_frame(now, dt, display, why);
+            self.sched.fast_fb = (fb_w, fb_h);
             if self.log.force > 0 {
-                (self.next, self.fast_next) = (true, false);
+                (self.sched.next, self.sched.fast_next) = (true, false);
                 vsync::ask();
                 if self.log.force >= 2 {
                     self.damage.reset();
@@ -270,33 +339,44 @@ impl AppLoop {
 
         // P14: what changed since the frame shown last -- the band's colour is part of
         // what was drawn, so a new one makes the whole frame new.
+        // (the sequence is every host's: rdil-render's FrameDamage)
         let key = bg ^ gap_rgb.wrapping_mul(0x9E37_79B1) ^ ((gap_px as u32) << 20);
         let d0 = now_seconds();
-        let (changed, all) = if fast { self.damage.known(self.cx.tree.fast_frame_damage()) } else { self.damage.frame(&self.dl, fb_w, fb_h, key) };
-        if !fast {
-            self.log.damage_sum += (now_seconds() - d0) * 1000.0;
-        }
-        if !all && changed.empty() {
+        let fast_damage = fast.then(|| self.cx.tree.fast_frame_damage());
+        let mut dmg = FrameDamage::begin(&mut self.damage, fast_damage, &self.dl, fb_w, fb_h, key);
+        self.log.damage((now_seconds() - d0) * 1000.0);
+        if dmg.unchanged() {
             // the screen already shows this frame: nothing to draw, nothing to swap, and
-            // nothing swapped to wait on
-            self.damage.not_shown();
-            self.log.skipped += 1;
-            self.log.tick(now_seconds() * 1000.0);
-            if self.next {
-                let p = if self.pacer.period() > 0.0 { self.pacer.period() } else { 1.0 / 60.0 };
-                self.hold_until = now + p;
-                self.hold_vsync = vsync::heard();
+            // nothing swapped to wait on -- and it is on screen, for whoever waits to hear so
+            dmg.skipped(&mut self.damage);
+            self.cx.note_frame_shown();
+            let now_ms = now_seconds() * 1000.0;
+            self.log.skipped();
+            self.log.tick(now_ms);
+            self.tick_props(now_ms);
+            self.hint.rest(now_ms);
+            // the next frame waits for the vsync asked for above (or as long as a shown
+            // one would have stayed up, when none comes)
+            self.sched.beat = vsync::heard();
+            self.sched.release();
+            if self.sched.next {
+                self.sched.hold(now + self.period() * f64::from(self.frame_every()));
             }
+            self.trace(now, dt, waited, "skipped", 0.0);
             return;
         }
-        self.hold_until = 0.0;
-        let age = if self.props.partial { self.egl.buffer_age() } else { 0 };
-        let (need, all) = if all { (ClipRect::default(), true) } else { self.damage.for_age(age) };
+        self.sched.release();
+        // Asking a buffer's age takes the buffer, and waits for one when the display has not
+        // given one back yet: time that is not the frame's work (PerfHint), taken out of it
+        // below.
+        let age0 = now_seconds();
+        let age = if self.props.s.partial { self.egl.buffer_age() } else { 0 };
+        let waited_ms = (now_seconds() - age0) * 1000.0;
+        dmg.age(&self.damage, age);
+        let (need, all) = (dmg.need, dmg.all);
         if !all {
-            self.log.partial += 1;
             self.egl.set_damage(gl_rect(&need, fb_h));
         }
-        self.log.area += if all { 1.0 } else { ((need.x1 - need.x0) * (need.y1 - need.y0)) as f64 / (fb_w as f64 * fb_h as f64) };
 
         use rdil_render::gpu::gl::{gl_begin, gl_begin_partial};
         let (r, g, b) = rgb(bg);
@@ -316,46 +396,147 @@ impl AppLoop {
             }
         }
 
-        // only the damage is drawn when the buffer kept the rest; cleared above
-        set_draw_shared(|s| {
-            s.partial = !all;
-            s.damage = need;
-            s.partial_clear = false;
-        });
+        // only the damage is drawn when the buffer kept the rest; cleared above, by this
+        // host (the band is another colour), so the backend clears nothing
+        dmg.draw_begin(None);
         let gpu0 = now_seconds() * 1000.0;
         {
             let _t = trace::scope("gpu submit");
             rdil_render::gpu::render(&self.dl, fb_w, fb_h);
         }
-        set_draw_shared(|s| {
-            s.partial = false;
-            s.partial_clear = true;
-        });
+        dmg.draw_end();
         let swap0 = now_seconds() * 1000.0;
         let shown = {
             let _t = trace::scope("swap");
-            self.egl.swap(if all { None } else { Some(gl_rect(&changed, fb_h)) })
+            self.egl.swap(dmg.dirty().map(|r| gl_rect(r, fb_h)))
         };
         let swapped = now_seconds() * 1000.0;
-        if !shown {
-            // the context was lost after all: a new one, and everything uploads again
-            logi("the GL context was lost; starting a new one");
-            let current = self.current();
-            self.egl.term(current);
-            self.init_display();
-            return;
+        match shown {
+            Swap::Shown => {
+                self.swap_fails = 0;
+                // On screen, for whoever waits to hear so: said by the host as it swaps,
+                // where it used to be taken as shown by the start of the next frame --
+                // which a swap that failed was too, and which left last_frame_ms() at
+                // nothing on a phone.
+                self.cx.note_frame_shown();
+            }
+            Swap::Lost => {
+                // the context was lost after all: a new one, and everything uploads again
+                logi("the GL context was lost; starting a new one");
+                let current = self.current();
+                self.egl.term(current);
+                self.init_display();
+                return;
+            }
+            Swap::Failed(why) => {
+                // No buffer holds this frame, so nothing is known of any of them, and the
+                // next frame is a whole one. Tried again at once a few times, then left to
+                // whatever wakes the loop next -- a surface that never takes a frame is not
+                // drawn for ever.
+                self.damage.reset();
+                self.swap_fails += 1;
+                if self.swap_fails <= 3 {
+                    loge(&format!("the frame was not shown (EGL error 0x{why:x})"));
+                    self.sched.dirty = true;
+                }
+                self.hint.rest(swapped);
+                self.trace(now, dt, waited, "failed", swapped - swap0);
+                return;
+            }
+        }
+
+        // The surface takes a window's new size -- a rotation, a split screen -- only as a
+        // frame is handed over, and says so only after: this frame was drawn at the old
+        // one, and the display stretches it into the new window until the next.
+        // NativeActivity reads the same size to decide whether to say the window was
+        // resized, so that may never come; and a frame nothing changed in is not drawn. So
+        // the next frame is asked for here, a whole one.
+        if let Some(win) = self.app.window().map(|w| w.size()) {
+            if win.0 <= 0 || win.1 <= 0 || win == (fb_w, fb_h) {
+                self.chase_tries = 0;
+            } else {
+                // a few frames for each size the window takes, not for ever: a surface that
+                // keeps a size of its own is left to
+                if win != self.chase {
+                    (self.chase, self.chase_tries) = (win, 0);
+                }
+                if self.chase_tries < 3 {
+                    self.chase_tries += 1;
+                    self.damage.reset();
+                    self.sched.dirty = true;
+                }
+            }
         }
         if !std::mem::replace(&mut self.first_shown, true) {
             log_startup(swapped, self.started_ms);
         }
-        self.log.add(build_ms, swap0 - gpu0, swapped - swap0);
-        self.hint.frame(swapped - now * 1000.0, self.pacer.period(), swapped);
+        // what the frame cost this thread: all of it but the wait for a buffer
+        let work_ms = swapped - now * 1000.0 - waited_ms;
+        self.log.shown(build_ms, swap0 - gpu0, swapped - swap0, !all, dmg.share(fb_w, fb_h));
+        self.hint.frame(work_ms, self.pacer.period(), swapped);
+        self.note_cost(work_ms / 1000.0);
+        self.trace(now, dt, waited, if fast { "fast" } else { "shown" }, swapped - swap0);
         // While this stands still, components at rest and hidden ones skip their polls.
         if trace::enabled() {
             trace::counter("dil globals epoch", self.cx.globals_epoch() as i64);
         }
         self.log.tick(swapped);
-        self.props.tick(&mut self.cx, &self.dl);
+        self.tick_props(swapped);
+    }
+
+    /// The debug switches, a few times a second in which frames are made (diag.rs).
+    fn tick_props(&mut self, now_ms: f64) {
+        self.props.tick(&mut self.cx, &self.dl, &mut self.log, now_ms);
+        self.pace_trace.on = self.props.s.pace;
+    }
+
+    fn trace(&mut self, start: f64, dt: f32, waited: bool, what: &str, present_ms: f64) {
+        let f = Paced { start, dt, waited, what, present_ms, next: self.sched.next, held: self.held() };
+        self.pace_trace.frame("rdilapp", f);
+    }
+
+    /// Every how many periods a frame is started (the divisor, unless switched off).
+    fn frame_every(&self) -> u32 {
+        if self.props.s.divisor { self.divisor.divisor() } else { 1 }
+    }
+
+    /// A frame took `seconds` of this thread to make. Of a run of frames (an animation, a
+    /// drag): the divisor is judged again -- a frame on its own, after a quiet spell, says
+    /// nothing about whether frames can keep up.
+    fn note_cost(&mut self, seconds: f64) {
+        if !self.props.s.divisor || !self.props.pace_vsync || !self.in_run || self.refresh <= 0.0 {
+            return;
+        }
+        let was = self.divisor.divisor();
+        // (A frame started at its vsync that took all but the whole period is still shown at
+        // the next one -- measured: 15 ms of cost on a 16.7 ms display, every vsync made --
+        // so only frames past a period take the next divisor.)
+        let k = self.divisor.frame_with(seconds, self.refresh, 1.0);
+        if k != was {
+            use rdil_core::text::fixed;
+            logi(&format!("frames are shown every {k} refresh(es) now: they take {} ms, a refresh is {} ms", fixed(self.divisor.average() * 1000.0, 1), fixed(self.refresh * 1000.0, 1)));
+        }
+    }
+
+    /// What arrived off the frame thread, with no window to draw a frame into -- the app
+    /// is off screen, behind the home screen or another app, and may well go on working
+    /// there (a player, a download, a link kept open by a foreground service). The loop
+    /// draws nothing then, and used to run nothing either: posted work and due timers
+    /// waited for the app to come back to the front. As the Windows host does for a
+    /// minimised window, they run when something wakes the loop or a time they asked for
+    /// comes, and the loop sleeps until the next of those. No screen is built: what it
+    /// shows is worked out when there is a window again.
+    fn idle_frame(&mut self) {
+        let now = now_seconds();
+        self.posted = false;
+        let cx = &mut self.cx;
+        rdil_core::post::run_posted(cx);
+        rdil_core::frame::run_frame_tasks(cx);
+        rdil_core::timer::run_due_timers(cx);
+        rdil_core::post::run_posted(cx);
+        // a task asking for the next frame is looked at again a period later, not at once
+        let p = self.period();
+        self.sched.take_idle(self.cx.frame_wanted_in(), now, p);
     }
 
     /// Full screen, or with only the navigation bar hidden, the band above the safe area (a
@@ -397,7 +578,7 @@ impl AppLoop {
     /// -- would only run once the app came back, if it ever did.
     fn frame_without_surface(&mut self) {
         let Some(screen) = self.screen.as_deref_mut() else { return };
-        let (w, h) = self.fast_fb;
+        let (w, h) = self.sched.fast_fb;
         if w <= 0 || h <= 0 {
             return; // stopped before its first frame
         }
@@ -415,30 +596,49 @@ impl AppLoop {
     // ---- the loop's sleep ----
 
     fn held(&self) -> bool {
-        self.hold_until > 0.0 && vsync::heard() == self.hold_vsync && now_seconds() < self.hold_until
+        self.sched.held(now_seconds())
     }
 
     fn frame_due(&self) -> bool {
-        self.egl.ready() && (self.dirty || (self.next && !self.held()) || (self.at < NEVER && now_seconds() >= self.at))
+        self.egl.ready() && self.sched.due(now_seconds())
+    }
+
+    /// Whether the frame that is due waits for a vsync still: see `used_vsync`. With a
+    /// divisor, for one that many periods after the last frame's (half a period short of
+    /// it, for the clock's jitter).
+    fn wait_vsync(&mut self) -> bool {
+        if !self.props.pace_vsync {
+            return false;
+        }
+        let k = self.frame_every();
+        if vsync::heard() != self.used_vsync && (k <= 1 || vsync::last() - self.used_vsync_time >= (f64::from(k) - 0.5) * self.period()) {
+            return false;
+        }
+        let now = now_seconds();
+        if self.wait_since <= 0.0 {
+            self.wait_since = now;
+        }
+        now < self.wait_limit() && vsync::ask()
+    }
+
+    /// When a frame waiting for its vsync is drawn anyway.
+    fn wait_limit(&self) -> f64 {
+        self.wait_since + 2.0 * self.period() * f64::from(self.frame_every())
+    }
+
+    fn period(&self) -> f64 {
+        if self.pacer.period() > 0.0 { self.pacer.period() } else { 1.0 / 60.0 }
     }
 
     /// How long the loop may sleep: not at all when a frame is due, until the time the last
     /// frame asked to be woken at, or (-1) until something happens.
+    /// (The schedule's, by this host's clock. Before the first frame there is nothing to
+    /// do without a window; after it, the posted work and the timers: idle_frame().)
     fn sleep_ms(&self) -> i32 {
-        if !self.egl.ready() {
+        if !self.egl.ready() && !self.first_shown {
             return -1;
         }
-        if self.dirty {
-            return 0;
-        }
-        // held after a skipped frame: until the vsync callback wakes the loop or the period
-        // runs out, and never past `at`
-        let until = if !self.next { self.at } else if self.held() { self.hold_until } else { return 0 };
-        let soonest = until.min(self.at);
-        if soonest >= NEVER {
-            return -1;
-        }
-        ((soonest - now_seconds()) * 1000.0).ceil().clamp(0.0, 3_600_000.0) as i32
+        self.sched.sleep_ms(now_seconds()).map_or(-1, |ms| ms as i32)
     }
 
     // ---- the activity's commands ----
@@ -478,7 +678,7 @@ impl AppLoop {
     fn on_cmd(&mut self, cmd: Cmd) {
         // Every command can change what is on screen -- a window, a size, a lifecycle state
         // a screen shows -- so each earns a frame.
-        self.dirty = true;
+        self.sched.dirty = true;
         match cmd {
             Cmd::InitWindow => self.init_display(),
             Cmd::TermWindow => {
@@ -487,12 +687,19 @@ impl AppLoop {
             }
             // the window or the part of it the activity may use moved: the insets now
             // rather than a few frames from now, since there may not be a few frames
-            Cmd::WindowResized | Cmd::ContentRectChanged => activity::refresh_insets(),
+            Cmd::WindowResized | Cmd::ContentRectChanged => {
+                activity::refresh_insets();
+                self.damage.reset(); // drawn whole, and so shown: see draw_frame(), after the swap
+            }
+            // The system wants the window drawn again -- it was resized, or what it held is
+            // gone. A frame nothing changed in would not be drawn, so the next is a whole one.
+            Cmd::WindowRedrawNeeded => self.damage.reset(),
             // rotation, dark mode, the font-size and display-size settings: the manifest's
             // configChanges keeps the activity alive through them
             Cmd::ConfigChanged => {
                 config::refresh(&mut self.cx, true);
                 activity::refresh_insets();
+                self.damage.reset(); // a rotation: as for a resize
             }
             Cmd::Start => {
                 self.started = true;
@@ -531,7 +738,7 @@ impl AppLoop {
             }
             // the system wants memory back: the caches rdil can rebuild go
             Cmd::LowMemory => screen::app::low_memory(&mut self.cx),
-            Cmd::WindowRedrawNeeded | Cmd::InputChanged | Cmd::Destroy => {}
+            Cmd::InputChanged | Cmd::Destroy => {}
         }
     }
 
@@ -541,7 +748,7 @@ impl AppLoop {
         // an instance a newer activity has replaced hears nothing
         let hears = self.egl.ready() && self.current();
         while let Some(i) = self.app.next_input() {
-            self.dirty = true;
+            self.sched.dirty = true;
             let Input::Event(e) = i else { continue }; // the input method has it: Back closes the keyboard
             if !hears {
                 continue;
@@ -563,7 +770,25 @@ impl AppLoop {
             // Sleep until something happens or the screen's next change is due; then take
             // everything that is waiting before drawing. A replaced instance only waits
             // for its destroy.
-            let mut timeout = if self.current() { self.sleep_ms() } else { -1 };
+            self.sched.beat = vsync::heard();
+            let mut timeout = self.sleep_ms();
+            // a frame is due: it starts at the next vsync, whose callback ends the sleep
+            if timeout == 0 && self.egl.ready() && self.wait_vsync() {
+                let ms = (self.wait_limit() - now_seconds()) * 1000.0;
+                timeout = if ms > 1.0 { ms.ceil() as i32 } else { 1 };
+            }
+            // Kept on the bigger cores for a while after a heavy frame: the sleep ends when
+            // that does, so a thread gone idle is let go (PerfHint).
+            if let Some(kept) = self.hint.kept_until() {
+                let ms = kept - now_seconds() * 1000.0;
+                let k = if ms > 1.0 { ms.ceil() as i32 + 1 } else { 1 };
+                if timeout < 0 || timeout > k {
+                    timeout = k;
+                }
+            }
+            if !self.current() {
+                timeout = -1;
+            }
             while let Some(s) = self.app.poll(timeout) {
                 match s {
                     Source::Cmd => {
@@ -581,16 +806,25 @@ impl AppLoop {
                 timeout = 0;
             }
             if activity::take_wake() {
-                self.dirty = true;
+                self.sched.dirty = true;
+                self.posted = true;
             }
             if !self.current() {
                 continue;
             }
-            // something those ran wants a frame (asked for outside one)
-            if let Some(ms) = self.cx.frame_wanted_in() {
-                if ms <= 0.5 { self.next = true } else { self.at = self.at.min(now_seconds() + ms / 1000.0) }
+            self.sched.beat = vsync::heard();
+            self.hint.rest(now_seconds() * 1000.0);
+            if !self.egl.ready() {
+                // no window: the posted work and the timers alone (idle_frame()), once the
+                // app has shown a frame
+                if self.first_shown && self.sched.due(now_seconds()) {
+                    self.idle_frame();
+                }
+                continue;
             }
-            if self.frame_due() {
+            // something those ran wants a frame (asked for outside one)
+            self.sched.asked_between_frames(self.cx.frame_wanted_in(), now_seconds());
+            if self.frame_due() && !self.wait_vsync() {
                 self.draw_frame();
             }
         }
@@ -712,6 +946,8 @@ pub fn start(init: fn(&mut Cx), main: impl FnOnce(&mut Application) -> i32) -> E
     crate::a11y_switch::init();
 
     let mut cx = Cx::new();
+    // this host says when a frame is on screen (draw_frame(), as it swaps)
+    cx.host_notes_frames_shown();
     // posted work from another thread, and a picture decoded on a worker, wake the loop
     PostHost::posted(&mut cx).set_wake(activity::wake);
     rdil_ui::pictures::set_host_wake(Some(Arc::new(activity::wake)));
@@ -740,18 +976,24 @@ pub fn start(init: fn(&mut Cx), main: impl FnOnce(&mut Application) -> i32) -> E
         per_frame: None,
         dl: DrawList::new(),
         egl: Egl::default(),
-        dirty: true,
-        next: false,
-        at: NEVER,
-        hold_until: 0.0,
-        hold_vsync: 0,
-        fast_next: false,
-        fast_fb: (0, 0),
-        pacer: rdil_core::pacing::FramePacer::new(),
+        sched: FrameSchedule::new(),
+        posted: false,
+        used_vsync: 0,
+        wait_since: 0.0,
+        divisor: FrameDivisor::new(),
+        used_vsync_time: 0.0,
+        refresh: 0.0,
+        last: 0.0,
+        in_run: false,
+        pace_trace: PaceTrace::default(),
+        swap_fails: 0,
+        chase: (0, 0),
+        chase_tries: 0,
+        pacer: FramePacer::new(),
         hint: PerfHint::default(),
         damage: DamageTracker::default(),
         log: FrameLog::default(),
-        props: DebugProps::default(),
+        props: Props::default(),
         started_ms,
         first_shown: false,
         frames: 0,

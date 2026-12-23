@@ -164,6 +164,15 @@ impl FrameDivisor {
     /// any wait for the display), on a display of `period`. Answers the divisor for the
     /// frames from here on.
     pub fn frame(&mut self, cost: f64, period: f64) -> u32 {
+        self.frame_with(cost, period, Self::FITS)
+    }
+
+    /// [`FrameDivisor::frame`] with `fits`: the most a frame may cost, as a part of the k
+    /// periods it is shown for, before the next divisor is taken. A host whose frames go
+    /// through a compositor that wants them early (Windows: DWM) keeps the default; one
+    /// that starts each frame at a vsync and hands it straight to the display (Android)
+    /// still shows a frame that took all but the whole period at the next vsync, and says 1.
+    pub fn frame_with(&mut self, cost: f64, period: f64, fits_part: f64) -> u32 {
         if period.is_nan() || period <= 0.0 || cost.is_nan() || cost < 0.0 {
             return self.k;
         }
@@ -172,8 +181,9 @@ impl FrameDivisor {
         // page) are not what its frames cost.
         let c = cost.min(f64::from(self.k + 2) * period);
         self.avg += Self::BLEND * (c - self.avg);
-        let fits = Self::FITS * f64::from(self.k) * period;
-        let room = Self::ROOM * f64::from(self.k - 1) * period;
+        let fits = fits_part * f64::from(self.k) * period;
+        // (the same margin under `fits` whatever that is)
+        let room = (Self::ROOM + fits_part - Self::FITS) * f64::from(self.k - 1) * period;
         if self.k < Self::MAX && self.avg > fits {
             self.under = 0;
             self.over += 1;
@@ -198,6 +208,187 @@ impl FrameDivisor {
     /// The display changed (another monitor, another rate): from the start.
     pub fn reset(&mut self) {
         *self = FrameDivisor::default();
+    }
+}
+
+// ---- when a frame is due ---------------------------------------------------------------------------------
+
+/// No time at all: what `at` is while nothing asked to be woken.
+pub const NEVER: f64 = f64::INFINITY;
+
+/// Render on demand, as every host does it (DIL's dil_host_loop.h, FrameSchedule). A frame
+/// is drawn when something marked the screen dirty -- input, a lifecycle or configuration
+/// change, a new window, work finished on another thread -- or when the last frame asked
+/// for one: `next` as soon as the display can show it, or by the time `at` (seconds on the
+/// host's clock, [`NEVER`] for none). Otherwise the loop sleeps and nothing runs.
+///
+/// How a host sleeps and what it draws into are the platform's; when a frame is due, how
+/// long the loop may sleep and what a frame's wants become were the same code written once
+/// per host, and are here once.
+#[derive(Clone, Debug)]
+pub struct FrameSchedule {
+    pub dirty: bool,
+    pub next: bool,
+    pub at: f64,
+    /// A frame that changed nothing on screen is not shown, and showing it is what held
+    /// the loop to the display: an animation nobody can see then rebuilt the screen back
+    /// to back, a whole core. So a skipped frame that wants the next holds it -- until this
+    /// time, or until the display's next beat where the host hears them.
+    pub hold_until: f64,
+    /// a count the host moves on at each vsync it is told of; left alone, only the time
+    /// counts
+    pub beat: u32,
+    hold_beat: u32,
+    /// only fast animations asked for the next frame, and the size the last full frame was
+    /// built for
+    pub fast_next: bool,
+    pub fast_fb: (i32, i32),
+}
+
+impl Default for FrameSchedule {
+    fn default() -> FrameSchedule {
+        FrameSchedule { dirty: true, next: false, at: NEVER, hold_until: 0.0, beat: 0, hold_beat: 0, fast_next: false, fast_fb: (0, 0) }
+    }
+}
+
+impl FrameSchedule {
+    pub fn new() -> FrameSchedule {
+        FrameSchedule::default()
+    }
+
+    pub fn held(&self, now: f64) -> bool {
+        self.hold_until > 0.0 && self.beat == self.hold_beat && now < self.hold_until
+    }
+
+    /// The time a frame asked to be woken at has come.
+    pub fn timed(&self, now: f64) -> bool {
+        self.at < NEVER && now >= self.at
+    }
+
+    pub fn due(&self, now: f64) -> bool {
+        self.dirty || (self.next && !self.held(now)) || self.timed(now)
+    }
+
+    pub fn hold(&mut self, until: f64) {
+        self.hold_until = until;
+        self.hold_beat = self.beat;
+    }
+
+    pub fn release(&mut self) {
+        self.hold_until = 0.0;
+    }
+
+    /// How long the loop may sleep, exactly, in seconds: 0 for not at all, None for no
+    /// limit.
+    pub fn sleep_seconds(&self, now: f64) -> Option<f64> {
+        if self.dirty {
+            return Some(0.0);
+        }
+        // held after a skipped frame: until the hold runs out, never past `at`
+        let until = if !self.next {
+            self.at
+        } else if self.held(now) {
+            self.hold_until
+        } else {
+            return Some(0.0);
+        };
+        let soonest = until.min(self.at);
+        if soonest >= NEVER {
+            return None;
+        }
+        Some((soonest - now).max(0.0))
+    }
+
+    /// The same in whole milliseconds, rounded up; None for no limit.
+    pub fn sleep_ms(&self, now: f64) -> Option<u32> {
+        self.sleep_seconds(now).map(|s| (s * 1000.0).ceil().clamp(0.0, 3_600_000.0) as u32)
+    }
+
+    /// Whether this frame may be a fast one: only fast animations asked for it, nothing
+    /// woke the loop or came due, and the target is the size the list was built for.
+    /// (`blocked`: whatever else of the host's rules it out -- a per-frame callback, a
+    /// scripted check.)
+    pub fn may_fast(&self, woken: bool, due_now: bool, fb: (i32, i32), blocked: bool) -> bool {
+        self.fast_next && !woken && !due_now && !blocked && fb == self.fast_fb
+    }
+
+    /// What a frame asked of the next: `wanted` is in how many ms the runtime wants one
+    /// (the Cx's frame_wanted_in(): half a ms or less is "the next frame"), `fast_only`
+    /// whether only fast animations asked.
+    pub fn take(&mut self, wanted: Option<f64>, fast_only: bool, now: f64) {
+        self.fast_next = fast_only;
+        (self.next, self.at) = match wanted {
+            Some(ms) if ms <= 0.5 => (true, NEVER),
+            Some(ms) => (false, now + ms / 1000.0),
+            None => (false, NEVER),
+        };
+    }
+
+    /// The same after a fast frame: `at` stays the last full frame's, unless something
+    /// sooner was asked.
+    pub fn take_fast(&mut self, wanted: Option<f64>, fast_only: bool, now: f64) {
+        let at = self.at;
+        self.take(wanted, fast_only, now);
+        self.at = self.at.min(at);
+    }
+
+    /// What the frame tasks asked for with nothing to draw into (a window minimised, an
+    /// activity off screen): "the next frame" is looked at again `period` later, not at
+    /// once -- returning with `next` set had the loop spin a core for as long as the window
+    /// was down.
+    pub fn take_idle(&mut self, wanted: Option<f64>, now: f64, period: f64) {
+        self.dirty = false;
+        self.next = false;
+        self.fast_next = false;
+        self.hold_until = 0.0;
+        self.at = wanted.map_or(NEVER, |ms| now + (ms / 1000.0).max(period));
+    }
+
+    /// Nothing to draw into and nothing run either: asked again by whatever gives the
+    /// target a size. (A past `at` left standing had the loop come straight back, a wake a
+    /// vsync for as long as it lasted.)
+    pub fn drop_wants(&mut self) {
+        self.dirty = false;
+        self.next = false;
+        self.fast_next = false;
+        self.hold_until = 0.0;
+        self.at = NEVER;
+    }
+
+    /// What was asked for between frames -- by code run from a message, a command or a
+    /// callback rather than from a frame (`wanted` as for [`FrameSchedule::take`]). Without
+    /// it nothing drew what such code changed until something else woke the loop.
+    pub fn asked_between_frames(&mut self, wanted: Option<f64>, now: f64) {
+        match wanted {
+            Some(ms) if ms <= 0.5 => self.next = true,
+            Some(ms) => self.at = self.at.min(now + ms / 1000.0),
+            None => {}
+        }
+    }
+}
+
+/// A present that failed, or showed nothing, for a reason the next frame may not mend: how
+/// long the next try waits, in seconds. The first is at once (a device made again is drawn
+/// with straight away), the next few a tenth of a second apart, and from then on a second
+/// -- never back to back, which spent a core for as long as it went on, and never given up
+/// on, since the window is still there to be drawn.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct PresentRetry {
+    fails: u32,
+}
+
+impl PresentRetry {
+    pub fn shown(&mut self) {
+        self.fails = 0;
+    }
+
+    pub fn failed(&mut self) -> f64 {
+        self.fails += 1;
+        match self.fails {
+            1 => 0.0,
+            2..=4 => 0.1,
+            _ => 1.0,
+        }
     }
 }
 
@@ -285,6 +476,52 @@ mod tests {
         assert!((dt as f64 - 1.0 / 60.0).abs() < 1e-6);
         let dt = p.step(1.0 + 0.0185 + 0.031, 0.0);
         assert!((dt as f64 - 2.0 / 60.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn a_host_that_starts_at_a_vsync_keeps_every_refresh_up_to_a_whole_period() {
+        let mut d = FrameDivisor::new();
+        for _ in 0..600 {
+            assert_eq!(d.frame_with(0.97 * R, R, 1.0), 1);
+        }
+        for _ in 0..600 {
+            d.frame_with(1.1 * R, R, 1.0);
+        }
+        assert_eq!(d.divisor(), 2);
+    }
+
+    #[test]
+    fn a_schedule_sleeps_until_what_is_due() {
+        let mut s = FrameSchedule::new();
+        assert!(s.due(1.0) && s.sleep_ms(1.0) == Some(0)); // dirty from the start
+        s.take(None, false, 1.0);
+        s.dirty = false;
+        assert!(!s.due(1.0) && s.sleep_ms(1.0).is_none());
+        s.take(Some(250.0), false, 1.0);
+        assert_eq!(s.sleep_ms(1.0), Some(250));
+        assert!(s.due(1.25));
+        // "the next frame", held after a frame that changed nothing: a period, or a beat
+        s.take(Some(0.0), true, 2.0);
+        assert!(s.next && s.fast_next && s.due(2.0));
+        s.hold(2.5);
+        assert!(!s.due(2.0) && s.sleep_ms(2.0) == Some(500));
+        s.beat += 1;
+        assert!(s.due(2.0));
+        // nothing to draw into: looked at again a period later, not at once
+        s.take_idle(Some(0.0), 3.0, 0.016);
+        assert!(!s.next && !s.due(3.0) && s.due(3.016));
+        s.drop_wants();
+        assert!(s.sleep_ms(9.0).is_none());
+        s.asked_between_frames(Some(0.0), 9.0);
+        assert!(s.due(9.0));
+    }
+
+    #[test]
+    fn failed_presents_are_tried_again_ever_slower() {
+        let mut r = PresentRetry::default();
+        assert_eq!([r.failed(), r.failed(), r.failed(), r.failed(), r.failed()], [0.0, 0.1, 0.1, 0.1, 1.0]);
+        r.shown();
+        assert_eq!(r.failed(), 0.0);
     }
 
     #[test]

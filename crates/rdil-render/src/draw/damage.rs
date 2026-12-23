@@ -44,9 +44,17 @@ impl KeyHash {
         w[..s.len()].copy_from_slice(s);
         self.u(u64::from_le_bytes(w) ^ ((s.len() as u64) << 56));
     }
+    /// As bytes() of the floats' bits, eight bytes a word, with nothing allocated: this
+    /// runs for every command drawn through a variant, every frame.
     fn params(&mut self, vp: &VariantParams) {
-        let b: Vec<u8> = vp.p.iter().flat_map(|f| f.to_bits().to_le_bytes()).collect();
-        self.bytes(&b);
+        let mut pairs = vp.p.chunks_exact(2);
+        for c in &mut pairs {
+            self.u(c[0].to_bits() as u64 | ((c[1].to_bits() as u64) << 32));
+        }
+        match pairs.remainder() {
+            [last] => self.u(last.to_bits() as u64 ^ (4u64 << 56)),
+            _ => self.u(0),
+        }
     }
     fn vert(&mut self, v: &DrawVert) {
         let p = v.pos.x.to_bits() as u64 | ((v.pos.y.to_bits() as u64) << 32);
@@ -82,9 +90,98 @@ pub struct DamageTracker {
     hist_n: usize,
     skip_left: i32,
     stale: bool,
-    keys: Vec<u64>,
-    of_pass: Vec<Vec<i32>>,
-    back_by: Vec<i32>,
+}
+
+/// One frame's layers, worked out once for whoever asks: which commands each pass holds
+/// (`of_pass`), which command draws each pass back (`back_by`, -1: none) and every layer's
+/// key. The damage tracker needs them to say what changed and a backend to say which
+/// layers it can keep, and each used to work them out for itself -- every vertex of every
+/// layer hashed twice a frame, into vectors made anew each time.
+///
+/// `made`, `hit` and `levels` are a backend's own for the frame it draws (which target each
+/// pass ended up in, which layers are last frame's, the depths there are): here so a frame
+/// allocates nothing.
+#[derive(Debug, Default)]
+pub struct LayerPlan {
+    pub of_pass: Vec<Vec<i32>>,
+    pub back_by: Vec<i32>,
+    pub key: Vec<u64>,
+    pub made: Vec<i32>,
+    pub hit: Vec<bool>,
+    pub levels: Vec<i32>,
+    /// match_layers_in()'s own
+    next: Vec<CachedLayerSlot>,
+    taken: Vec<bool>,
+    /// left by DamageTracker::frame() for the backend that draws the list next
+    fresh: bool,
+    /// what it was worked out from: the list, how many lists had begun, the textures'
+    /// clock, and the list's sizes
+    stamp: (usize, u64, u32, [usize; 4]),
+}
+
+thread_local! {
+    /// the frame thread's plan, kept between frames (taken while it is used)
+    static PLAN: std::cell::RefCell<LayerPlan> = std::cell::RefCell::new(LayerPlan::default());
+}
+
+impl LayerPlan {
+    fn stamp_of(dl: &DrawList) -> (usize, u64, u32, [usize; 4]) {
+        (std::ptr::from_ref(dl) as usize, draw_list_begins(), texture_clock(), [dl.vertices().len(), dl.indices().len(), dl.commands().len(), dl.passes().len()])
+    }
+
+    fn build(&mut self, dl: &DrawList) {
+        let n = dl.passes().len();
+        if self.of_pass.len() < n {
+            self.of_pass.resize(n, Vec::new());
+        }
+        for v in self.of_pass.iter_mut().take(n) {
+            v.clear();
+        }
+        self.back_by.clear();
+        self.back_by.resize(n, -1);
+        for (ci, c) in dl.commands().iter().enumerate() {
+            if c.pass >= 0 && (c.pass as usize) < n {
+                self.of_pass[c.pass as usize].push(ci as i32);
+            }
+            if c.tex_pass > 0 && (c.tex_pass as usize) < n {
+                self.back_by[c.tex_pass as usize] = ci as i32;
+            }
+        }
+        // (one pass is the screen alone: no layer, no key but its 0)
+        if n > 1 {
+            layer_keys_with(dl, &self.of_pass, &self.back_by, &mut self.key, &mut self.levels);
+        } else {
+            self.key.clear();
+            self.key.resize(n, 0);
+        }
+        self.stamp = Self::stamp_of(dl);
+    }
+}
+
+/// The plan of `dl`, for a backend about to draw it: what [`DamageTracker::frame`] worked
+/// out a moment ago when that was this list, begun no more since, with the textures as they
+/// were (another window's list lives at the same address, and an atlas page written between
+/// the two has another version) -- worked out now otherwise. `made` is -1 and `hit` false
+/// for every pass, `levels` filled. Handed back with [`give_layer_plan`] when the frame is
+/// drawn, so the next one finds its vectors.
+pub fn take_layer_plan(dl: &DrawList) -> LayerPlan {
+    let mut p = PLAN.take();
+    if !(p.fresh && p.stamp == LayerPlan::stamp_of(dl)) {
+        p.build(dl);
+    }
+    p.fresh = false; // for one drawing: the list may be written again after it
+    let n = dl.passes().len();
+    p.made.clear();
+    p.made.resize(n, -1);
+    p.hit.clear();
+    p.hit.resize(n, false);
+    pass_levels(dl.passes(), &mut p.levels);
+    p
+}
+
+pub fn give_layer_plan(mut plan: LayerPlan) {
+    plan.fresh = false;
+    PLAN.set(plan);
 }
 
 impl DamageTracker {
@@ -121,30 +218,15 @@ impl DamageTracker {
         }
         self.cur.clear();
         self.cur.resize(tw.max(0) as usize * th.max(0) as usize, MIX);
-        let passes = dl.passes();
         let cmds = dl.commands();
         let vtx = dl.vertices();
         let idx = dl.indices();
-        self.keys.clear();
-        if passes.len() > 1 {
-            if self.of_pass.len() < passes.len() {
-                self.of_pass.resize(passes.len(), Vec::new());
-            }
-            for v in self.of_pass.iter_mut().take(passes.len()) {
-                v.clear();
-            }
-            self.back_by.clear();
-            self.back_by.resize(passes.len(), -1);
-            for (ci, c) in cmds.iter().enumerate() {
-                if c.pass >= 0 && (c.pass as usize) < passes.len() {
-                    self.of_pass[c.pass as usize].push(ci as i32);
-                }
-                if c.tex_pass > 0 && (c.tex_pass as usize) < passes.len() {
-                    self.back_by[c.tex_pass as usize] = ci as i32;
-                }
-            }
-            layer_keys(dl, &self.of_pass, &self.back_by, &mut self.keys);
-        }
+        // the layers drawn back are part of what is drawn: their keys say what they hold.
+        // Worked out once, and left for the backend that draws this list next (LayerPlan).
+        let mut plan = PLAN.take();
+        plan.build(dl);
+        plan.fresh = true;
+        let keys = &plan.key;
         let lo = |p: f32, q: f32| if p < q { p } else { q };
         let hi = |p: f32, q: f32| if p > q { p } else { q };
         for c in cmds {
@@ -162,13 +244,13 @@ impl DamageTracker {
             if c.variant != Variant::None && c.vparams >= 0 && (c.vparams as usize) < dl.variant_params().len() {
                 s.params(&dl.variant_params()[c.vparams as usize]);
             }
-            if c.tex_pass > 0 && (c.tex_pass as usize) < self.keys.len() {
-                s.u(self.keys[c.tex_pass as usize]);
+            if c.tex_pass > 0 && (c.tex_pass as usize) < keys.len() {
+                s.u(keys[c.tex_pass as usize]);
             }
             if c.tex1.is_some() {
                 let sp = dl.pass_of(c.tex1);
-                if sp > 0 && (sp as usize) < self.keys.len() {
-                    s.u(self.keys[sp as usize]);
+                if sp > 0 && (sp as usize) < keys.len() {
+                    s.u(keys[sp as usize]);
                 }
             }
             let (cx0, cy0) = (c.clip.x0.max(0.0), c.clip.y0.max(0.0));
@@ -208,6 +290,7 @@ impl DamageTracker {
                 }
             }
         }
+        PLAN.set(plan);
         let mut out = ClipRect::default();
         if full {
             out = ClipRect::new(0.0, 0.0, fb_w as f32, fb_h as f32);
@@ -244,6 +327,8 @@ impl DamageTracker {
 
     /// A frame whose damage is already known (a fast frame's).
     pub fn known(&mut self, changed: ClipRect) -> (ClipRect, bool) {
+        // the list was written in place since the last frame(): its plan is no longer its own
+        PLAN.with_borrow_mut(|p| p.fresh = false);
         let full = !self.have || self.tw <= 0 || self.th <= 0;
         let mut out = ClipRect::default();
         if full {
@@ -314,17 +399,99 @@ impl DamageTracker {
     }
 }
 
+/// One frame's damage, in the order every host asks for it (DIL's dil_host_loop.h,
+/// FrameDamage):
+///
+/// - [`FrameDamage::begin`]: what changed since the frame shown last. `unchanged()`: the
+///   screen already shows this frame -- `skipped()`, and the host neither draws nor shows it;
+/// - [`FrameDamage::age`]: what the target about to be drawn into is missing, from how many
+///   frames ago it was last drawn (EGL's buffer age, a swap chain's rotation; 0 for
+///   unknown): `need`, or `all`;
+/// - [`FrameDamage::draw_begin`] / [`FrameDamage::draw_end`] around the backend's render():
+///   only `need` is drawn when the target kept the rest;
+/// - [`FrameDamage::dirty`]: what to tell the compositor changed, None for all of it.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct FrameDamage {
+    pub changed: ClipRect,
+    pub need: ClipRect,
+    pub all: bool,
+}
+
+impl FrameDamage {
+    /// `fast`: the frame is a fast one, whose damage is known (`fast_damage`) -- a full one
+    /// hashes the list to find it.
+    pub fn begin(tracker: &mut DamageTracker, fast: Option<ClipRect>, dl: &DrawList, w: i32, h: i32, key: u32) -> FrameDamage {
+        let (changed, all) = match fast {
+            Some(known) => tracker.known(known),
+            None => tracker.frame(dl, w, h, key),
+        };
+        FrameDamage { changed, need: changed, all }
+    }
+
+    pub fn unchanged(&self) -> bool {
+        !self.all && self.changed.empty()
+    }
+
+    /// The frame worked out is not drawn or shown: it leaves the history.
+    pub fn skipped(&self, tracker: &mut DamageTracker) {
+        tracker.not_shown();
+    }
+
+    pub fn age(&mut self, tracker: &DamageTracker, buffer_age: i32) {
+        if !self.all {
+            (self.need, self.all) = tracker.for_age(buffer_age);
+        }
+    }
+
+    /// The share of a w x h target that is drawn, 0..1.
+    pub fn share(&self, w: i32, h: i32) -> f64 {
+        if self.all || w <= 0 || h <= 0 {
+            return 1.0;
+        }
+        f64::from((self.need.x1 - self.need.x0) * (self.need.y1 - self.need.y0)) / (f64::from(w) * f64::from(h))
+    }
+
+    /// `clear`: the colour the backend clears the damage to first (straight RGBA, 0..1), or
+    /// None when the host has cleared it itself.
+    pub fn draw_begin(&self, clear: Option<[f32; 4]>) {
+        let (partial, damage) = (!self.all, self.need);
+        set_draw_shared(|s| {
+            s.partial = partial;
+            s.damage = damage;
+            s.partial_clear = clear.is_some();
+            if let Some(c) = clear {
+                s.clear = c;
+            }
+        });
+    }
+
+    pub fn draw_end(&self) {
+        set_draw_shared(|s| {
+            s.partial = false;
+            s.partial_clear = true;
+        });
+    }
+
+    pub fn dirty(&self) -> Option<&ClipRect> {
+        (!self.all).then_some(&self.changed)
+    }
+}
+
 /// Every layer's key, deepest first.
 pub fn layer_keys(dl: &DrawList, of_pass: &[Vec<i32>], back_by: &[i32], key: &mut Vec<u64>) {
+    layer_keys_with(dl, of_pass, back_by, key, &mut Vec::new());
+}
+
+/// The same, with the depths' vector handed in (kept by the caller: nothing allocated).
+fn layer_keys_with(dl: &DrawList, of_pass: &[Vec<i32>], back_by: &[i32], key: &mut Vec<u64>, levels: &mut Vec<i32>) {
     let passes = dl.passes();
     let cmds = dl.commands();
     let vtx = dl.vertices();
     let idx = dl.indices();
     key.clear();
     key.resize(passes.len(), 0);
-    let mut levels = Vec::new();
-    pass_levels(passes, &mut levels);
-    for &level in &levels {
+    pass_levels(passes, levels);
+    for &level in levels.iter() {
         for pi in 1..passes.len() {
             if passes[pi].depth != level {
                 continue;
@@ -490,6 +657,39 @@ pub fn match_layers<T: HeldTarget>(dl: &DrawList, key: &[u64], cache: &mut Vec<C
         }
     }
     *cache = next;
+}
+
+/// [`match_layers`] over a frame's plan -- its keys in, `hit` and `made` out -- with the
+/// plan's own scratch: nothing allocated.
+pub fn match_layers_in<T: HeldTarget>(dl: &DrawList, plan: &mut LayerPlan, cache: &mut Vec<CachedLayerSlot>, targets: &mut [T]) {
+    let n = dl.passes().len();
+    let LayerPlan { key, hit, made, next, taken, .. } = plan;
+    next.clear();
+    next.resize(n, CachedLayerSlot::default());
+    taken.clear();
+    taken.resize(cache.len(), false);
+    for pi in 1..n {
+        let id = layer_identity(dl, pi);
+        next[pi].id = id;
+        let at = if pi < cache.len() && cache[pi].id == id && !taken[pi] { Some(pi) } else { (0..cache.len()).find(|&j| cache[j].id == id && !taken[j]) };
+        let Some(at) = at else { continue };
+        taken[at] = true;
+        let o = cache[at];
+        if o.target >= 0 && o.key == key[pi] {
+            hit[pi] = true;
+            made[pi] = o.target;
+            next[pi].key = o.key;
+            next[pi].target = o.target;
+        } else if o.target >= 0 {
+            targets[o.target as usize].set_held(false);
+        }
+    }
+    for j in 0..cache.len() {
+        if !taken[j] && cache[j].target >= 0 {
+            targets[cache[j].target as usize].set_held(false);
+        }
+    }
+    std::mem::swap(cache, next);
 }
 
 // ---- the colour under a point ----

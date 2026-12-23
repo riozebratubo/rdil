@@ -13,7 +13,6 @@
 #![cfg(windows)]
 
 mod app;
-mod frames;
 pub mod appbar;
 pub mod clipboard;
 pub mod desktop;

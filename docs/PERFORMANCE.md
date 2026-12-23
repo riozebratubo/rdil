@@ -178,15 +178,25 @@ it. That is normal for an animation and suspicious anywhere else.
 | `--no-paint-cache` | `debug.dil.cache 0` | paints every subtree every frame |
 | `--no-dynamic-paint-cache` | `debug.dil.dyncache 0` | keeps only the subtrees rdilc proved static |
 | `--check-paint` | | paints replayed subtrees again and reports every difference |
-| `DIL_NO_PARTIAL=1` | `debug.dil.partial 0` | draws whole frames instead of only the damage |
+| `DIL_PARTIAL=0` | `debug.dil.partial 0` | draws whole frames instead of only the damage |
 | `DIL_NO_WAITABLE=1` | -- | Windows: a plain swap chain for the main window, paced inside its present (a frame shows about four refreshes after it began), instead of one the loop waits on before it builds a frame (about two) |
 | `DIL_FRAME_LATENCY=1` | -- | Windows: one frame in flight instead of two -- a frame shows one refresh after it began, but only smoothly while frames take well under a refresh period |
-| `DIL_NO_DIVISOR=1` | -- | Windows: a frame for every refresh whatever the frames cost. By default frames that cannot keep up are shown for two refreshes each (or three, or four), evenly, and the animations stepped to match; the log says when that changes |
-| `DIL_FRAME_COST_MS=<ms>` | -- | Windows, for tests: every frame takes this much longer, to see how a slow app is paced (DIL's `tools\dil-pacing\host-pacing-test.ps1`) |
-| `DIL_NO_FAST=1` | `debug.dil.fast 0` | builds every frame, even a spinner's (fast frames, §10) |
+| `DIL_DIVISOR=0` | `debug.dil.divisor 0` | a frame for every refresh whatever the frames cost. By default frames that cannot keep up are shown for two refreshes each (or three, or four), evenly, and the animations stepped to match; the log says when that changes. Windows takes the next divisor when a frame costs about 0.9 of a period (the compositor wants it early); Android, where a frame starts at its vsync and steady frames are even by themselves, only past a whole period -- there it is what stops frames whose cost wanders about a period going up one period apart, then two |
+| `DIL_FRAME_COST_MS=<ms>` | `debug.dil.cost <ms>` | for tests: every frame takes this much longer, to see how a slow app is paced (DIL's `tools\dil-pacing\host-pacing-test.ps1` on Windows, its `tools/android-pacing-test.sh` on a phone) |
+| `DIL_FAST=0` | `debug.dil.fast 0` | builds every frame, even a spinner's (fast frames, §10) |
+| `DIL_PACE=1` | `debug.dil.pace 1` | not a switch-off: logs a line a frame -- how long after the one before it began, its dt, whether it waited for the display, what became of it (shown, fast, skipped) and how long its swap or present took |
+| `DIL_CACHE=0`, `DIL_DYNCACHE=0`, `DIL_LAYOUT=0` | `debug.dil.cache 0`, `.dyncache 0`, `.layout 0` | the same three as the preview's first rows, from the environment or a property |
+| -- | `debug.dil.vsyncpace 0` | Android: starts a frame the moment it is asked for, paced by the display's buffers, instead of at the next vsync (a frame then shows about two refreshes later than it need) |
 | -- | `debug.dil.bigcores 0` / `1` | Android: never / always keep a heavy frame's thread off the small cores (by default only where there is no ADPF hint) |
 | -- | (trace) `dil globals epoch`, `dil big cores` | Android: Perfetto counters -- what moves the globals' epoch (components at rest and hidden ones skip their polls while it stands still), and when the frame thread is kept off the small cores |
 | -- | `debug.dil.bigcores.div N` / `.hold MS` | Android: a frame is heavy at `period / N` of work (default 3); kept off the small cores `MS` after one (default 1000) |
+
+The Android and Windows hosts share these: one name per switch, `debug.dil.<name>` as a
+system property on a phone and `DIL_<NAME>` as an environment variable on Windows
+(`frames`, `force`, `pace`, `partial`, `fast`, `divisor`, `cache`, `dyncache`, `layout`,
+`flick`, `theme`, `mem`). The names Windows had before still work there (`DIL_NO_PARTIAL=1`,
+`DIL_NO_FAST=1`, `DIL_NO_DIVISOR=1`, `DIL_FORCE_BUILD`, `DIL_TRACE_PACE=1`), and are the ones
+the Linux and macOS hosts read.
 
 On the phone, a property is read on the next frame drawn, so send any input
 afterwards to wake the app (the tools use a Shift key press).
@@ -202,7 +212,10 @@ adb logcat -s dilframe
 frames 60 slow 2 build avg 4.10 max 13.20 gpu max 3.00 swap max 8.10 cpu max 15.40 | partial 41 skipped 3 drawn 37% of the screen | fast 0 | built 63 (258.3 ms) woke 2 due 0 asked 61 refused 0
 ```
 
-`slow` counts frames over 12 ms before the swap. `build` is the CPU time to
+The same lines come from the Windows host with `DIL_FRAMES=1` (and `--log`): beside this
+one there is a `built N (... post msg due asked) | fast | shown | skipped` line, a `pace:`
+line (the divisor, and how far the animations moved in how long) and the steps and phases
+per build. `slow` counts frames over 12 ms before the swap. `build` is the CPU time to
 flush, lay out and record the frame. `partial`/`skipped`/`drawn` come from partial
 redraw (§9). `fast` counts fast frames (§10). `built` counts every screen built,
 drawn or not, with their total build time: that is where the CPU goes. `woke`,
