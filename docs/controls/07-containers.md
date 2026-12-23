@@ -309,7 +309,7 @@ BrandBar : ToolBar {
 | `padding`, `spacing` | `Theme.toolBarPadding`, `spacing` | |
 | `position` | `ToolBar.Header` | `ToolBar.Footer` pads for the navigation bar in an edge-to-edge window; set by itself when given to a `footer:` |
 | `safeTop`, `safeBottom`, `safeLeft`, `safeRight` | the safe area, edge to edge only | what it pads by |
-| `Material.elevation` | `Theme.toolBarElevation` | a shadow in material2 |
+| `Material.elevation` | `Theme.toolBarElevation` | flat by default; raised, a shadow in the styles that draw one (material2, materialp) |
 
 Slot `background`.
 

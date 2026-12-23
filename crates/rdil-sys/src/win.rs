@@ -335,6 +335,8 @@ pub const WM_MOUSEWHEEL: u32 = 0x020A;
 pub const WM_XBUTTONDOWN: u32 = 0x020B;
 pub const WM_XBUTTONUP: u32 = 0x020C;
 pub const WM_MOUSEHWHEEL: u32 = 0x020E;
+pub const WM_ENTERMENULOOP: u32 = 0x0211;
+pub const WM_EXITMENULOOP: u32 = 0x0212;
 pub const WM_CAPTURECHANGED: u32 = 0x0215;
 pub const WM_ENTERSIZEMOVE: u32 = 0x0231;
 pub const WM_EXITSIZEMOVE: u32 = 0x0232;
@@ -625,7 +627,25 @@ unsafe extern "system" {
     fn GetWindowTextW(h: RawHwnd, buf: *mut u16, n: i32) -> i32;
     fn GetClassNameW(h: RawHwnd, buf: *mut u16, n: i32) -> i32;
     fn EnumDisplayDevicesW(device: *const u16, i: u32, dd: *mut DisplayDevice, flags: u32) -> BOOL;
+    fn EnumDisplaySettingsW(device: *const u16, mode: u32, dm: *mut DevModeW) -> BOOL;
+    fn GetAsyncKeyState(vk: i32) -> i16;
+    fn GetQueueStatus(flags: u32) -> u32;
 }
+
+/// DEVMODEW, of which only the size is written and the display frequency read: 220
+/// bytes, held as words so that its alignment is a DWORD's.
+#[repr(C)]
+struct DevModeW([u32; 55]);
+
+/// dmSize: a WORD at byte 68, the low half of word 17 (dmDriverExtra, the high half, 0).
+const DEVMODE_SIZE_WORD: usize = 17;
+/// dmDisplayFrequency: a DWORD at byte 184.
+const DEVMODE_FREQUENCY_WORD: usize = 46;
+const ENUM_CURRENT_SETTINGS: u32 = 0xFFFF_FFFF;
+const WAIT_OBJECT_0: u32 = 0;
+const VK_LBUTTON: i32 = 1;
+const VK_RBUTTON: i32 = 2;
+const VK_MBUTTON: i32 = 4;
 
 #[repr(C)]
 struct DisplayDevice {
@@ -650,6 +670,9 @@ unsafe extern "system" {
     fn CreateEventW(attrs: *mut c_void, manual: BOOL, initial: BOOL, name: *const u16) -> Handle;
     fn SetEvent(h: Handle) -> BOOL;
     fn CloseHandle(h: Handle) -> BOOL;
+    fn CreateWaitableTimerExW(attrs: *mut c_void, name: *const u16, flags: u32, access: u32) -> Handle;
+    fn SetWaitableTimer(h: Handle, due: *const i64, period: i32, f: *mut c_void, arg: *mut c_void, resume: BOOL) -> BOOL;
+    fn CancelWaitableTimer(h: Handle) -> BOOL;
     fn QueryPerformanceCounter(c: *mut i64) -> BOOL;
     fn QueryPerformanceFrequency(f: *mut i64) -> BOOL;
     fn GetTickCount() -> u32;
@@ -1227,6 +1250,28 @@ pub fn monitors() -> Vec<Monitor> {
     out
 }
 
+/// The handle of the monitor the window is on (the nearest), 0 for none: cheap, to tell
+/// when a window has changed monitor.
+pub fn monitor_handle_of_window(h: Hwnd) -> isize {
+    // SAFETY: a plain query.
+    (unsafe { MonitorFromWindow(h.raw(), MONITOR_DEFAULTTONEAREST) }) as isize
+}
+
+/// A monitor's refresh rate in Hz, as its current mode says (a whole number: 59 for
+/// 59.94). `device` is [`Monitor::device`]. None when the mode cannot be read or says
+/// "the hardware's default" (0 or 1).
+pub fn monitor_refresh_hz(device: &str) -> Option<u32> {
+    let name = wide(device);
+    let mut dm = DevModeW([0; 55]);
+    dm.0[DEVMODE_SIZE_WORD] = core::mem::size_of::<DevModeW>() as u32;
+    // SAFETY: a NUL-terminated device name and a DEVMODEW whose size is set.
+    if unsafe { EnumDisplaySettingsW(name.as_ptr(), ENUM_CURRENT_SETTINGS, &mut dm) } == 0 {
+        return None;
+    }
+    let hz = dm.0[DEVMODE_FREQUENCY_WORD];
+    (hz > 1).then_some(hz)
+}
+
 /// A monitor's DPI (GetDpiForMonitor, from shcore, loaded here when first asked).
 pub fn monitor_dpi(handle: isize) -> i32 {
     type GetDpi = unsafe extern "system" fn(Handle, u32, *mut u32, *mut u32) -> i32;
@@ -1278,6 +1323,80 @@ pub fn wait_messages(event: Option<&Event>, ms: Option<u32>) {
     let n = if event.is_some() { 1 } else { 0 };
     // SAFETY: zero or one live handle.
     unsafe { MsgWaitForMultipleObjectsEx(n, handles.as_ptr(), ms.unwrap_or(INFINITE), QS_ALLINPUT, MWMO_INPUTAVAILABLE) };
+}
+
+/// As [`wait_messages`], with one more handle to wait on, which goes first: true when it
+/// is what ended the wait (of several things ready at once the wait answers the first,
+/// so an event set over and over cannot hide it). `first` is a live handle's value -- a
+/// swap chain's frame wait (`d3d11::FrameWait::raw`).
+pub fn wait_messages_first(first: isize, event: Option<&Event>, ms: Option<u32>) -> bool {
+    let handles = [first as Handle, event.map_or(null_mut(), |e| e.0)];
+    let n = if event.is_some() { 2 } else { 1 };
+    // SAFETY: one or two live handles (the caller's word for the first).
+    unsafe { MsgWaitForMultipleObjectsEx(n, handles.as_ptr(), ms.unwrap_or(INFINITE), QS_ALLINPUT, MWMO_INPUTAVAILABLE) == WAIT_OBJECT_0 }
+}
+
+/// As [`wait_messages`] for a short sleep of `seconds`, kept by a timer finer than the
+/// system's tick (a high-resolution waitable timer, Windows 10 1803; without one, the
+/// plain wait). The wait's own timeout is in whole ticks of 15.6 ms, so "a refresh" (5.6 ms
+/// at 180 Hz, 16.7 at 60) came out as one to three of them.
+pub fn wait_messages_precise(event: Option<&Event>, seconds: f64) {
+    const CREATE_WAITABLE_TIMER_HIGH_RESOLUTION: u32 = 2;
+    const TIMER_ALL_ACCESS: u32 = 0x001F_0003;
+    thread_local! {
+        // SAFETY: an unnamed auto-reset timer of this thread's, kept for its life.
+        static TIMER: isize = unsafe { CreateWaitableTimerExW(null_mut(), null(), CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS) } as isize;
+    }
+    let timer = TIMER.with(|t| *t) as Handle;
+    let ms = (seconds * 1000.0).ceil().max(1.0) as u32;
+    // (relative, in 100 ns)
+    let due = -((seconds * 1e7) as i64).max(1);
+    // SAFETY: the timer made above (when there is one), a due time that outlives the call.
+    if timer.is_null() || unsafe { SetWaitableTimer(timer, &due, 0, null_mut(), null_mut(), 0) } == 0 {
+        wait_messages(event, Some(ms));
+        return;
+    }
+    let handles = [timer, event.map_or(null_mut(), |e| e.0)];
+    let n = if event.is_some() { 2 } else { 1 };
+    // SAFETY: one or two live handles; the timeout is the fallback should the timer not come.
+    unsafe {
+        MsgWaitForMultipleObjectsEx(n, handles.as_ptr(), ms + 16, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+        CancelWaitableTimer(timer);
+    }
+}
+
+/// Whether anything waits in the thread's message queue (input, a posted or sent message,
+/// a timer due, a paint).
+pub fn queue_has_messages() -> bool {
+    // SAFETY: a plain query; the high word is what is in the queue now.
+    (unsafe { GetQueueStatus(QS_ALLINPUT) }) >> 16 != 0
+}
+
+/// Whether no mouse button is held down, whatever window has the pointer.
+pub fn mouse_buttons_up() -> bool {
+    // SAFETY: plain queries.
+    let (l, r, m) = unsafe { (GetAsyncKeyState(VK_LBUTTON), GetAsyncKeyState(VK_RBUTTON), GetAsyncKeyState(VK_MBUTTON)) };
+    l >= 0 && r >= 0 && m >= 0
+}
+
+/// The system's timer tick made the fine one (1 ms) for this process, or given back
+/// (timeBeginPeriod / timeEndPeriod, from winmm, loaded here when first asked). Each `true`
+/// is to be matched by a `false`.
+pub fn fine_timer_tick(on: bool) {
+    type Period = unsafe extern "system" fn(u32) -> u32;
+    thread_local! {
+        static F: (Option<Period>, Option<Period>) = {
+            let get = |name: &core::ffi::CStr| {
+                // SAFETY: timeBeginPeriod's and timeEndPeriod's signature.
+                crate::win32_proc("winmm.dll", name).map(|p| unsafe { core::mem::transmute::<*mut c_void, Period>(p) })
+            };
+            (get(c"timeBeginPeriod"), get(c"timeEndPeriod"))
+        };
+    }
+    if let Some(f) = F.with(|f| if on { f.0 } else { f.1 }) {
+        // SAFETY: a period of 1 ms, begun and ended in pairs by the caller.
+        unsafe { f(1) };
+    }
 }
 
 /// Takes the next waiting message of the thread and dispatches it (TranslateMessage too).

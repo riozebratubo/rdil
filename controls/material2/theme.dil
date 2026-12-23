@@ -585,7 +585,7 @@ global Theme {
     property real buttonElevation:     2
     property real buttonDownElevation: 8
     property real paneElevation:       0
-    property real toolBarElevation:    4
+    property real toolBarElevation:    0     // the spec says 4; flat by default, a screen raises it with Material.elevation
     property real popupElevation:      8
     property real dialogElevation:     24
     property real menuElevation:       8

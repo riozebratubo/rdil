@@ -179,6 +179,10 @@ it. That is normal for an animation and suspicious anywhere else.
 | `--no-dynamic-paint-cache` | `debug.dil.dyncache 0` | keeps only the subtrees rdilc proved static |
 | `--check-paint` | | paints replayed subtrees again and reports every difference |
 | `DIL_NO_PARTIAL=1` | `debug.dil.partial 0` | draws whole frames instead of only the damage |
+| `DIL_NO_WAITABLE=1` | -- | Windows: a plain swap chain for the main window, paced inside its present (a frame shows about four refreshes after it began), instead of one the loop waits on before it builds a frame (about two) |
+| `DIL_FRAME_LATENCY=1` | -- | Windows: one frame in flight instead of two -- a frame shows one refresh after it began, but only smoothly while frames take well under a refresh period |
+| `DIL_NO_DIVISOR=1` | -- | Windows: a frame for every refresh whatever the frames cost. By default frames that cannot keep up are shown for two refreshes each (or three, or four), evenly, and the animations stepped to match; the log says when that changes |
+| `DIL_FRAME_COST_MS=<ms>` | -- | Windows, for tests: every frame takes this much longer, to see how a slow app is paced (DIL's `tools\dil-pacing\host-pacing-test.ps1`) |
 | `DIL_NO_FAST=1` | `debug.dil.fast 0` | builds every frame, even a spinner's (fast frames, §10) |
 | -- | `debug.dil.bigcores 0` / `1` | Android: never / always keep a heavy frame's thread off the small cores (by default only where there is no ADPF hint) |
 | -- | (trace) `dil globals epoch`, `dil big cores` | Android: Perfetto counters -- what moves the globals' epoch (components at rest and hidden ones skip their polls while it stands still), and when the frame thread is kept off the small cores |

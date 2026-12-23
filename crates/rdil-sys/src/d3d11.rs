@@ -40,6 +40,7 @@ const IID_IDXGIFactory2: Guid = Guid(0x50C8_3A1C, 0xE072, 0x4C48, [0x87, 0xB0, 0
 const IID_ID3D11Texture2D: Guid = Guid(0x6F15_AAF2, 0xD208, 0x4E89, [0x9A, 0xB4, 0x48, 0x95, 0x35, 0xD3, 0x4F, 0x9C]);
 const IID_ID3D11DeviceContext1: Guid = Guid(0xBB2C_6FAA, 0xB5FB, 0x4082, [0x8E, 0x6B, 0x38, 0x8B, 0x8C, 0xFA, 0x90, 0xE1]);
 const IID_IDCompositionDevice: Guid = Guid(0xC37E_A93A, 0xE7AA, 0x450D, [0xB1, 0x6F, 0x97, 0x46, 0xCB, 0x04, 0x07, 0xF3]);
+const IID_IDXGISwapChain2: Guid = Guid(0xA8BE_2AC4, 0x199F, 0x4946, [0xB3, 0x31, 0x79, 0x59, 0x9F, 0xB9, 0x8D, 0xE7]);
 
 // ---- constants, named as the headers name them ----
 pub const D3D_DRIVER_TYPE_HARDWARE: u32 = 1;
@@ -107,6 +108,7 @@ pub const DXGI_SCALING_NONE: u32 = 1;
 pub const DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL: u32 = 3;
 pub const DXGI_ALPHA_MODE_PREMULTIPLIED: u32 = 1;
 pub const DXGI_ALPHA_MODE_IGNORE: u32 = 3;
+pub const DXGI_SWAP_CHAIN_FLAG_FRAME_LATENCY_WAITABLE_OBJECT: u32 = 64;
 pub const DXGI_MWA_NO_WINDOW_CHANGES: u32 = 1;
 pub const DXGI_MWA_NO_ALT_ENTER: u32 = 2;
 pub const DXGI_STATUS_OCCLUDED: u32 = 0x087A_0001;
@@ -175,6 +177,8 @@ const SLOT_IDXGISwapChain1_Present: usize = 8;
 const SLOT_IDXGISwapChain1_GetBuffer: usize = 9;
 const SLOT_IDXGISwapChain1_ResizeBuffers: usize = 13;
 const SLOT_IDXGISwapChain1_Present1: usize = 22;
+const SLOT_IDXGISwapChain2_SetMaximumFrameLatency: usize = 31;
+const SLOT_IDXGISwapChain2_GetFrameLatencyWaitableObject: usize = 33;
 const SLOT_IDCompositionDevice_Commit: usize = 3;
 const SLOT_IDCompositionDevice_CreateTargetForHwnd: usize = 6;
 const SLOT_IDCompositionDevice_CreateVisual: usize = 7;
@@ -432,6 +436,12 @@ unsafe extern "system" {
     fn DCompositionCreateDevice(dxgi_device: Obj, iid: *const Guid, out: *mut Obj) -> Hresult;
 }
 
+#[link(name = "kernel32")]
+unsafe extern "system" {
+    fn CloseHandle(h: *mut c_void) -> i32;
+    fn WaitForSingleObject(h: *mut c_void, ms: u32) -> u32;
+}
+
 /// The method in slot `i` of a COM object's vtable, as the function type `F`.
 ///
 /// # Safety
@@ -593,6 +603,15 @@ impl Device {
         let dev = Com::made(hr, dev);
         let ctx = Com::made(hr, ctx);
         Ok(MadeDevice { device: Device(dev?), context: Context(ctx?), feature_level: got })
+    }
+
+    /// Whether a hardware device could be made on the default adapter now, asked without
+    /// making one: with no device asked back, D3D11CreateDevice only answers (S_FALSE
+    /// when it could).
+    pub fn hardware_available(flags: u32, levels: &[u32]) -> bool {
+        // SAFETY: no out pointer is given, so nothing is written; `levels` is as long as said.
+        let hr = unsafe { D3D11CreateDevice(null_mut(), D3D_DRIVER_TYPE_HARDWARE, null_mut(), flags, levels.as_ptr(), levels.len() as u32, D3D11_SDK_VERSION, null_mut(), null_mut(), null_mut()) };
+        hr >= 0
     }
 
     fn adapter(&self) -> Result<Com, Hresult> {
@@ -1041,7 +1060,7 @@ impl Context {
 }
 
 impl Factory {
-    fn desc(w: u32, h: u32, transparent: bool) -> SwapChainDesc1 {
+    fn desc(w: u32, h: u32, transparent: bool, flags: u32) -> SwapChainDesc1 {
         SwapChainDesc1 {
             width: w.max(1),
             height: h.max(1),
@@ -1057,13 +1076,16 @@ impl Factory {
             // sequential, not discard: a back buffer keeps what it was last drawn with
             swap_effect: DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL,
             alpha_mode: if transparent { DXGI_ALPHA_MODE_PREMULTIPLIED } else { DXGI_ALPHA_MODE_IGNORE },
-            flags: 0,
+            flags,
         }
     }
 
     /// A window's swap chain: two BGRA buffers flipping in turn, each keeping its pixels.
-    pub fn create_swap_chain_for_hwnd(&self, dev: &Device, hwnd: Hwnd, w: u32, h: u32) -> Result<SwapChain, Hresult> {
-        let d = Factory::desc(w, h, false);
+    /// `flags`: 0, or DXGI_SWAP_CHAIN_FLAG_FRAME_LATENCY_WAITABLE_OBJECT for one that
+    /// says when the display can take a frame ([`SwapChain::frame_wait`]); the same flags
+    /// go to every [`SwapChain::resize_buffers`] of it.
+    pub fn create_swap_chain_for_hwnd(&self, dev: &Device, hwnd: Hwnd, w: u32, h: u32, flags: u32) -> Result<SwapChain, Hresult> {
+        let d = Factory::desc(w, h, false, flags);
         let mut out = null_mut();
         // SAFETY: IDXGIFactory2::CreateSwapChainForHwnd: the device, a window handle (a
         // bad one is refused), the description, no fullscreen description, no output.
@@ -1083,7 +1105,7 @@ impl Factory {
 
     /// A swap chain DirectComposition shows with the alpha it has (see [`Composition`]).
     pub fn create_swap_chain_for_composition(&self, dev: &Device, w: u32, h: u32) -> Result<SwapChain, Hresult> {
-        let d = Factory::desc(w, h, true);
+        let d = Factory::desc(w, h, true, 0);
         let mut out = null_mut();
         // SAFETY: IDXGIFactory2::CreateSwapChainForComposition: the device, the
         // description, no output.
@@ -1121,28 +1143,78 @@ impl SwapChain {
     }
 
     /// The same buffers at a new size. Every view of the old ones must be gone first.
-    pub fn resize_buffers(&self, w: u32, h: u32) -> Hresult {
+    /// `flags`: the ones the swap chain was made with.
+    pub fn resize_buffers(&self, w: u32, h: u32, flags: u32) -> Hresult {
         // SAFETY: IDXGISwapChain::ResizeBuffers: the count and format kept (0, UNKNOWN).
-        unsafe { slot::<unsafe extern "system" fn(Obj, u32, u32, u32, u32, u32) -> Hresult>(self.0.0, SLOT_IDXGISwapChain1_ResizeBuffers)(self.0.0, 0, w, h, DXGI_FORMAT_UNKNOWN, 0) }
+        unsafe { slot::<unsafe extern "system" fn(Obj, u32, u32, u32, u32, u32) -> Hresult>(self.0.0, SLOT_IDXGISwapChain1_ResizeBuffers)(self.0.0, 0, w, h, DXGI_FORMAT_UNKNOWN, flags) }
+    }
+
+    /// For a swap chain made with DXGI_SWAP_CHAIN_FLAG_FRAME_LATENCY_WAITABLE_OBJECT:
+    /// `latency` frames in flight at most, and the handle that is signalled when the
+    /// display can take another (IDXGISwapChain2, Windows 8.1). None where there is no such
+    /// interface.
+    pub fn frame_wait(&self, latency: u32) -> Option<FrameWait> {
+        let s2 = self.0.query(&IID_IDXGISwapChain2).ok()?;
+        // SAFETY: IDXGISwapChain2::SetMaximumFrameLatency takes a count.
+        let hr = unsafe { slot::<unsafe extern "system" fn(Obj, u32) -> Hresult>(s2.0, SLOT_IDXGISwapChain2_SetMaximumFrameLatency)(s2.0, latency.max(1)) };
+        if hr < 0 {
+            return None;
+        }
+        // SAFETY: IDXGISwapChain2::GetFrameLatencyWaitableObject answers a handle (null when
+        // it has none) that is the caller's to close.
+        let h = unsafe { slot::<unsafe extern "system" fn(Obj) -> *mut c_void>(s2.0, SLOT_IDXGISwapChain2_GetFrameLatencyWaitableObject)(s2.0) };
+        (!h.is_null()).then(|| FrameWait(h))
     }
 }
 
-/// A see-through window's DirectComposition tree: a device, the window's target and one
-/// visual showing a swap chain. Kept for as long as the window shows it.
+/// What says when the display can take a frame of a swap chain ([`SwapChain::frame_wait`]):
+/// a handle to wait on, closed when this goes.
+pub struct FrameWait(*mut c_void);
+
+impl FrameWait {
+    /// The handle's value, for a wait that takes one (`win::wait_messages_first`).
+    pub fn raw(&self) -> isize {
+        self.0 as isize
+    }
+
+    /// Takes one "the display can take a frame" off the handle if there is one now,
+    /// without waiting. True when one was taken.
+    pub fn take_now(&self) -> bool {
+        // SAFETY: the live handle, a wait of no time.
+        unsafe { WaitForSingleObject(self.0, 0) == 0 }
+    }
+}
+
+impl Drop for FrameWait {
+    fn drop(&mut self) {
+        // SAFETY: the handle GetFrameLatencyWaitableObject gave, closed once.
+        unsafe { CloseHandle(self.0) };
+    }
+}
+
+/// The DirectComposition device the see-through windows' trees are made on: one for all
+/// of them (one each made every popup pay for a device as it opened).
+pub struct CompositionDevice(Com);
+
+/// A see-through window's DirectComposition tree: the window's target and one visual
+/// showing a swap chain. Kept for as long as the window shows it.
 pub struct Composition {
     _visual: Com,
     _target: Com,
-    _device: Com,
 }
 
-impl Composition {
-    /// Puts `swap` (made by `create_swap_chain_for_composition`) on `hwnd`.
-    pub fn new(dev: &Device, hwnd: Hwnd, swap: &SwapChain) -> Result<Composition, Hresult> {
+impl CompositionDevice {
+    pub fn new(dev: &Device) -> Result<CompositionDevice, Hresult> {
         let dxgi = dev.0.query(&IID_IDXGIDevice)?;
         let mut out = null_mut();
         // SAFETY: DCompositionCreateDevice over the device's IDXGIDevice.
         let hr = unsafe { DCompositionCreateDevice(dxgi.0, &IID_IDCompositionDevice, &mut out) };
-        let comp = Com::made(hr, out)?;
+        Com::made(hr, out).map(CompositionDevice)
+    }
+
+    /// Puts `swap` (made by `create_swap_chain_for_composition`) on `hwnd`.
+    pub fn show(&self, hwnd: Hwnd, swap: &SwapChain) -> Result<Composition, Hresult> {
+        let comp = &self.0;
         let mut out = null_mut();
         // SAFETY: IDCompositionDevice::CreateTargetForHwnd: a window handle (a bad one is
         // refused), topmost.
@@ -1167,6 +1239,6 @@ impl Composition {
         if hr < 0 {
             return Err(hr);
         }
-        Ok(Composition { _visual: visual, _target: target, _device: comp })
+        Ok(Composition { _visual: visual, _target: target })
     }
 }

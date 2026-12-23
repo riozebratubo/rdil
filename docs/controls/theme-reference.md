@@ -412,7 +412,7 @@ them. See [Styles and the Theme](01-styles-and-theme.md) for how to use them.
 | `buttonElevation` | real | `0` | `0` | `2` | `0` | `0` | `0` |
 | `buttonDownElevation` | real | `0` | `0` | `8` | `0` | `0` | `0` |
 | `paneElevation` | real | `0` | `0` | `0` | `0` | `0` | `0` |
-| `toolBarElevation` | real | `0` | `0` | `4` | `0` | `0` | `0` |
+| `toolBarElevation` | real | `0` | `0` | `0` | `0` | `0` | `0` |
 | `popupElevation` | real | `0` | `0` | `8` | `16` | `24` | `2` |
 | `dialogElevation` | real | `0` | `0` | `24` | `64` | `40` | `3` |
 | `menuElevation` | real | `0` | `0` | `8` | `16` | `24` | `2` |

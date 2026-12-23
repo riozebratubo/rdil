@@ -20,7 +20,7 @@ use rdil_ui::window::{WindowId, WindowState};
 use std::cell::{Cell, RefCell};
 
 const AUTOHIDE_WAIT_TIMER: usize = 0xD121;
-const AUTOHIDE_SLIDE_TIMER: usize = 0xD122;
+// (its slide is stepped by its frames: autohide_step)
 /// Our own wParam on the callback message: dock again, after the message at hand.
 const REDOCK: usize = 0x7FFF;
 /// ...: the window in front moved or changed, look at it again (the full-screen watch).
@@ -271,7 +271,6 @@ fn show_part(n: &mut Natives, cx: &mut Cx, k: usize) {
 
 fn slide_to(n: &mut Natives, cx: &mut Cx, k: usize, to: f32) {
     let slide_ms = state(cx, n, k).map_or(0, |(_, s)| s.appbar.slide_ms);
-    let h = n.wins[k].hwnd;
     let b = &mut n.wins[k].appbar;
     if b.to == to && (b.sliding || b.part == to) {
         return;
@@ -280,18 +279,40 @@ fn slide_to(n: &mut Natives, cx: &mut Cx, k: usize, to: f32) {
     b.from = b.part;
     b.t0 = w::now_seconds();
     if slide_ms <= 0 || b.part == to {
-        if b.sliding {
-            w::kill_timer(h, AUTOHIDE_SLIDE_TIMER);
-            b.sliding = false;
-        }
+        b.sliding = false;
         b.part = to;
         show_part(n, cx, k);
         return;
     }
-    if !b.sliding {
-        w::set_timer(h, AUTOHIDE_SLIDE_TIMER, 10);
-        b.sliding = true;
+    // Stepped by its frames from here (autohide_step), one asked for now. It was a 10 ms
+    // timer's: steps at the system's tick, each one's region set a frame before the picture
+    // that goes with it was shown.
+    b.sliding = true;
+    cx.tree.want_next_frame();
+}
+
+/// A step of its slide, at its frame's top: how far it is by the clock, and the region for
+/// that.
+pub fn autohide_step(n: &mut Natives, cx: &mut Cx, k: usize) {
+    if !n.wins[k].appbar.sliding {
+        return;
     }
+    let ms = state(cx, n, k).map_or(1, |(_, s)| s.appbar.slide_ms).max(1) as f32;
+    let b = &mut n.wins[k].appbar;
+    let t = ((w::now_seconds() - b.t0) * 1000.0) as f32 / ms;
+    if !b.on || t >= 1.0 {
+        b.sliding = false;
+        b.part = if b.on { b.to } else { 1.0 };
+    } else {
+        let left = 1.0 - t.max(0.0);
+        b.part = b.from + (b.to - b.from) * (1.0 - left * left * left); // eased out
+    }
+    show_part(n, cx, k);
+}
+
+/// Whether it is on its way in or out: its next frame steps it on, so one is wanted.
+pub fn sliding(n: &Natives, k: usize) -> bool {
+    n.wins[k].appbar.sliding
 }
 
 /// Whether it stays, looked at now: into sight at once, or -- nothing keeping it -- out of
@@ -314,7 +335,7 @@ pub fn autohide_look(n: &mut Natives, cx: &mut Cx, k: usize) {
     }
 }
 
-/// A bar's own timers: the wait before it goes, and its slide. True when `id` was one.
+/// A bar's own timer: the wait before it goes. True when `id` was it.
 pub fn timer(n: &mut Natives, cx: &mut Cx, k: usize, id: usize) -> bool {
     let h = n.wins[k].hwnd;
     if id == AUTOHIDE_WAIT_TIMER {
@@ -325,22 +346,7 @@ pub fn timer(n: &mut Natives, cx: &mut Cx, k: usize, id: usize) -> bool {
         }
         return true;
     }
-    if id != AUTOHIDE_SLIDE_TIMER {
-        return false;
-    }
-    let ms = state(cx, n, k).map_or(1, |(_, s)| s.appbar.slide_ms).max(1) as f32;
-    let b = &mut n.wins[k].appbar;
-    let t = ((w::now_seconds() - b.t0) * 1000.0) as f32 / ms;
-    if !b.on || t >= 1.0 {
-        w::kill_timer(h, AUTOHIDE_SLIDE_TIMER);
-        b.sliding = false;
-        b.part = if b.on { b.to } else { 1.0 };
-    } else {
-        let left = 1.0 - t.max(0.0);
-        b.part = b.from + (b.to - b.from) * (1.0 - left * left * left); // eased out
-    }
-    show_part(n, cx, k);
-    true
+    false
 }
 
 /// Auto-hide on or off. On: in sight until its first look finds nothing keeping it. Off:
@@ -354,9 +360,6 @@ pub fn autohide_set(n: &mut Natives, cx: &mut Cx, k: usize, on: bool) {
     b.on = on;
     if b.waiting {
         w::kill_timer(h, AUTOHIDE_WAIT_TIMER);
-    }
-    if b.sliding {
-        w::kill_timer(h, AUTOHIDE_SLIDE_TIMER);
     }
     b.waiting = false;
     b.sliding = false;

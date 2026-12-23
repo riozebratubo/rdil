@@ -44,6 +44,12 @@ pub struct Surface {
     /// the main window's: the context every GL surface draws with
     #[cfg(feature = "gl")]
     gl_rc: Option<std::rc::Rc<rdil_sys::wglwin::WindowContext>>,
+    /// whether the main window's swaps wait for the display (SurfaceOptions::vsync)
+    #[cfg(feature = "gl")]
+    gl_vsync: bool,
+    /// the swap interval last set for this window, None for never
+    #[cfg(feature = "gl")]
+    gl_interval: Option<u32>,
 }
 
 #[cfg(feature = "gl")]
@@ -65,7 +71,7 @@ fn create_gl_main(hwnd: Hwnd, o: &SurfaceOptions) -> Option<Surface> {
         rdil_core::log::error("rdil", "rdil's renderer could not start; the window will be blank");
     }
     rc.set_vsync(o.vsync);
-    Some(Surface { api: Api::OpenGl, hwnd, main: true, transparent: false, text: "OpenGL".into(), d3d: None, gl_dc: Some(dc), gl_rc: Some(std::rc::Rc::new(rc)) })
+    Some(Surface { api: Api::OpenGl, hwnd, main: true, transparent: false, text: "OpenGL".into(), d3d: None, gl_dc: Some(dc), gl_rc: Some(std::rc::Rc::new(rc)), gl_vsync: o.vsync, gl_interval: Some(u32::from(o.vsync)) })
 }
 
 impl Surface {
@@ -88,6 +94,10 @@ impl Surface {
                     gl_dc: None,
                     #[cfg(feature = "gl")]
                     gl_rc: None,
+                    #[cfg(feature = "gl")]
+                    gl_vsync: o.vsync,
+                    #[cfg(feature = "gl")]
+                    gl_interval: None,
                 });
             }
             rdil_core::log::warning("rdil", if HAS_GL { "Direct3D 11 could not start; falling back to OpenGL" } else { "Direct3D 11 could not start, and this app has no OpenGL fallback" });
@@ -120,6 +130,10 @@ impl Surface {
                     gl_dc: None,
                     #[cfg(feature = "gl")]
                     gl_rc: None,
+                    #[cfg(feature = "gl")]
+                    gl_vsync: false,
+                    #[cfg(feature = "gl")]
+                    gl_interval: None,
                 })
             }
             Api::OpenGl => {
@@ -131,7 +145,7 @@ impl Surface {
                     }
                     // without it the corners show black; still usable
                     let transparent = transparent && rdil_sys::wglwin::see_through(hwnd);
-                    Some(Surface { api: Api::OpenGl, hwnd, main: false, transparent, text: main.text.clone(), d3d: None, gl_dc: dc, gl_rc: main.gl_rc.clone() })
+                    Some(Surface { api: Api::OpenGl, hwnd, main: false, transparent, text: main.text.clone(), d3d: None, gl_dc: dc, gl_rc: main.gl_rc.clone(), gl_vsync: false, gl_interval: None })
                 }
                 #[cfg(not(feature = "gl"))]
                 {
@@ -208,19 +222,67 @@ impl Surface {
     }
 
     pub fn present(&mut self, dirty: Option<&ClipRect>) -> bool {
+        self.present_sync(dirty, None)
+    }
+
+    /// As [`Surface::present`], saying how many refreshes the frame is shown for at least:
+    /// 1 waits for the display, 2 to 4 keep it up that many (frames that cannot keep up,
+    /// shown evenly at a part of the rate: rdil_core::pacing::FrameDivisor), 0 does not
+    /// wait. None is the surface's own way -- the main window's waits, another window's
+    /// does not (the main one's frame paces the loop). In a frame the main window did not
+    /// present, the host asks it of the first other window it presents: what moves only in
+    /// a window of its own (a menu opening, a bar's clock) is then stepped by the display,
+    /// not by a timer of the system's coarse tick.
+    pub fn present_sync(&mut self, dirty: Option<&ClipRect>, sync: Option<u32>) -> bool {
         match self.api {
-            Api::D3d11 => self.d3d.is_some_and(|id| gpu::d3d11::present(id, dirty)),
+            Api::D3d11 => self.d3d.is_some_and(|id| gpu::d3d11::present_sync(id, dirty, sync)),
             Api::OpenGl => {
                 #[cfg(feature = "gl")]
                 {
                     let _ = dirty; // WGL has no partial present
+                    // This window's swap interval (begin() left its context current). It
+                    // is the window's, not the context's: another window's was left at the
+                    // driver's default -- 1, mostly -- so each one open added a wait for
+                    // the display to every frame.
+                    let want = sync.map_or(u32::from(self.main && self.gl_vsync), |n| n.min(4));
+                    if self.gl_interval != Some(want) {
+                        if let Some(rc) = self.gl_rc.as_ref() {
+                            rc.set_swap_interval(want);
+                        }
+                        self.gl_interval = Some(want);
+                    }
                     self.gl_dc.as_ref().is_some_and(|dc| dc.swap())
                 }
                 #[cfg(not(feature = "gl"))]
                 {
+                    let _ = sync;
                     false
                 }
             }
+        }
+    }
+
+    /// The main surface's "the display can take a frame" handle (Direct3D 11, a swap chain
+    /// made with a frame-latency waitable object), for the host to wait on with its
+    /// messages before it builds a frame -- instead of the frame waiting inside present().
+    /// None when there is none to wait on: no such swap chain, or a wait already came
+    /// through and nothing was presented since. A wait that came through is told with
+    /// [`Surface::frame_waited`].
+    pub fn frame_handle(&self) -> Option<isize> {
+        self.d3d.and_then(gpu::d3d11::frame_wait_handle)
+    }
+
+    pub fn frame_waited(&self) {
+        if let Some(id) = self.d3d {
+            gpu::d3d11::frame_waited(id);
+        }
+    }
+
+    /// The displays changed (WM_DISPLAYCHANGE): a device drawing in software only because
+    /// no hardware one could be made looks for the hardware again.
+    pub fn displays_changed(&self) {
+        if self.api == Api::D3d11 {
+            gpu::d3d11::display_changed();
         }
     }
 
@@ -276,4 +338,41 @@ impl Drop for Surface {
 /// DWM is not composing).
 pub fn composition_period() -> Option<f64> {
     w::composition_timing().map(|(_, p)| p)
+}
+
+/// The refresh period, in seconds, of the monitor the window is on: what a frame's dt is
+/// snapped to. DWM's own figure is the primary display's, so with two monitors of
+/// different rates a window on the other one was snapped to the wrong period -- which is to
+/// say not at all. None when neither the monitor nor DWM can say.
+pub fn window_refresh_period(h: Hwnd) -> Option<f64> {
+    thread_local! {
+        /// (the monitor asked last, when, its Hz): asked again when the window is on
+        /// another one and once a second (a mode set while it stays), not at every frame
+        static SEEN: std::cell::Cell<(isize, f64, u32)> = const { std::cell::Cell::new((0, 0.0, 0)) };
+    }
+    let dwm = composition_period().filter(|p| *p > 0.0);
+    let mon = w::monitor_handle_of_window(h);
+    if mon == 0 {
+        return dwm;
+    }
+    let now = w::now_seconds();
+    let hz = SEEN.with(|s| {
+        let (seen, at, hz) = s.get();
+        if seen == mon && now - at <= 1.0 {
+            return hz;
+        }
+        let hz = w::monitor_by_handle(mon).and_then(|m| w::monitor_refresh_hz(&m.device)).unwrap_or(0);
+        s.set((mon, now, hz));
+        hz
+    });
+    if hz <= 1 {
+        return dwm;
+    }
+    // a whole number of Hz, where DWM has the exact figure (59.94): DWM's when it is this
+    // monitor's rate, the monitor's when it is another's
+    let hz = f64::from(hz);
+    Some(match dwm {
+        Some(p) if (1.0 / p - hz).abs() <= 1.0 => p,
+        _ => 1.0 / hz,
+    })
 }

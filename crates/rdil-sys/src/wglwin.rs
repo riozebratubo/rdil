@@ -180,13 +180,18 @@ impl WindowContext {
 
     /// wglSwapIntervalEXT, where the driver has it.
     pub fn set_vsync(&self, on: bool) {
+        self.set_swap_interval(u32::from(on));
+    }
+
+    /// How many refreshes a swap of the current window waits for (0: none).
+    pub fn set_swap_interval(&self, refreshes: u32) {
         type F = unsafe extern "system" fn(i32) -> i32;
         let p = self.get_proc(c"wglSwapIntervalEXT");
         if p.is_null() {
             return;
         }
         // SAFETY: wglSwapIntervalEXT's signature.
-        unsafe { core::mem::transmute::<*const c_void, F>(p)(on as i32) };
+        unsafe { core::mem::transmute::<*const c_void, F>(p)(refreshes as i32) };
     }
 }
 

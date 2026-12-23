@@ -22,6 +22,48 @@ use std::rc::Rc;
 pub const CLASS: &str = "DilAppSecondaryWindow";
 const SIZING_FRAME_TIMER: usize = 0xD120;
 
+thread_local! {
+    /// The windows whose modal-frame timer is on.
+    static MODAL_TIMERS: RefCell<Vec<Hwnd>> = const { RefCell::new(Vec::new()) };
+}
+
+/// Frames inside Windows' own loops. A border or a title bar dragged, a press held on a
+/// title bar's button, the system menu: Windows runs a loop of its own then and the host's
+/// stops. A timer that loop dispatches keeps the frames coming; while one is on, the
+/// system's timer tick is the fine one (1 ms), or "every 10 ms" came every 15.6 and a drag
+/// was drawn at 64 frames a second. Safe to repeat.
+pub(crate) fn modal_frames_start(h: Hwnd, timer: usize) {
+    if h.is_null() {
+        return;
+    }
+    MODAL_TIMERS.with(|m| {
+        let mut m = m.borrow_mut();
+        if !m.contains(&h) {
+            if m.is_empty() {
+                w::fine_timer_tick(true);
+            }
+            m.push(h);
+        }
+    });
+    w::set_timer(h, timer, 10);
+}
+
+/// The end of [`modal_frames_start`]; without one, nothing.
+pub(crate) fn modal_frames_stop(h: Hwnd, timer: usize) {
+    let was = MODAL_TIMERS.with(|m| {
+        let mut m = m.borrow_mut();
+        let Some(i) = m.iter().position(|x| *x == h) else { return false };
+        m.remove(i);
+        if m.is_empty() {
+            w::fine_timer_tick(false);
+        }
+        true
+    });
+    if was {
+        w::kill_timer(h, timer);
+    }
+}
+
 // The window flags (the window type and the hints DIL knows).
 const TYPE_MASK: i32 = 0xFF;
 const TYPE_DIALOG: i32 = 0x03;
@@ -230,6 +272,8 @@ pub struct NativeWin {
     declared_h: f32,
     pub full: bool,
     pub sizing: bool,
+    /// its system menu is up (another loop of Windows')
+    menu_loop: bool,
     placement: w::Placement,
     /// what its modality disabled, to enable again
     disabled: Vec<Hwnd>,
@@ -265,6 +309,7 @@ impl NativeWin {
             declared_h: 0.0,
             full: false,
             sizing: false,
+            menu_loop: false,
             placement: w::Placement::default(),
             disabled: Vec::new(),
             pending: 0,
@@ -317,6 +362,9 @@ pub struct Natives {
     /// when a held new window is to be looked at again, or the soonest time a window's
     /// frame asked one at (seconds, the loop's clock)
     pub held_at: Option<f64>,
+    /// draw()'s last run presented a window that waited for the display in the main
+    /// window's place (its `pace`): the loop was held by that, and needs no hold of its own
+    pub paced: bool,
 }
 
 /// The style a Window's flags ask for.
@@ -383,7 +431,7 @@ fn written(cx: &Cx, root: Option<ItemId>) -> (Option<f32>, Option<f32>) {
 impl Natives {
     pub fn new(main: Hwnd) -> Natives {
         let shared = Rc::new(RefCell::new(Shared { main, main_scale: 1.0, ..Shared::default() }));
-        Natives { wins: Vec::new(), main_scale: 1.0, main_dpi: 96, shared, held: Vec::new(), titles_dark: false, held_at: None }
+        Natives { wins: Vec::new(), main_scale: 1.0, main_dpi: 96, shared, held: Vec::new(), titles_dark: false, held_at: None, paced: false }
     }
 
     /// The hosts the runtime asks, installed on the context.
@@ -673,6 +721,9 @@ impl Natives {
             return;
         }
         cursors.forget(h);
+        modal_frames_stop(h, SIZING_FRAME_TIMER);
+        self.wins[k].sizing = false;
+        self.wins[k].menu_loop = false;
         if !self.wins[k].is_popup() {
             #[cfg(feature = "accessibility")]
             crate::uia::detach(h);
@@ -1026,9 +1077,17 @@ impl Natives {
 
     /// Each window's frame, after the main one's: built, compared with what it shows,
     /// presented when it changed. Answers whether one asked for another frame.
+    ///
+    /// `pace`, when not 0: the main window presented nothing this frame (nothing changed in
+    /// it, or it is minimised), so the first of these that presents waits for the display
+    /// in its place -- shown for `pace` refreshes, the host's frame divisor -- and
+    /// `self.paced` says one did. Without it, what moved only in a window of
+    /// its own was stepped by the loop's hold -- a wait of a refresh period that the
+    /// system's 15.6 ms tick rounded up to two, about 32 frames a second on a 60 Hz display.
     #[allow(clippy::too_many_arguments)]
-    pub fn draw(&mut self, cx: &mut Cx, screen: &mut dyn rdil_ui::registry::AnyComponent, main_hwnd: Hwnd, main: &Surface, main_scale: f32, main_dpi: i32, now: f64, dt: f32, bg: u32, cursors: &mut win32::Cursors) -> bool {
+    pub fn draw(&mut self, cx: &mut Cx, screen: &mut dyn rdil_ui::registry::AnyComponent, main_hwnd: Hwnd, main: &Surface, main_scale: f32, main_dpi: i32, now: f64, dt: f32, bg: u32, cursors: &mut win32::Cursors, pace: u32) -> bool {
         let mut next = false;
+        self.paced = false;
         // not while the device is still being made: its thread wakes the loop
         if rdil_render::gpu::d3d11::device_pending() {
             return false;
@@ -1064,10 +1123,14 @@ impl Natives {
             if std::mem::replace(&mut self.wins[i].left_fed, false) {
                 next = true;
             }
-            if !self.wins[i].appbar.on {
-                // (an auto-hide bar looks again whether it stays in sight)
-            } else {
+            if self.wins[i].appbar.on {
+                // an auto-hide bar: this frame's step of its slide, and whether it stays in
+                // sight; on its way, the next frame steps it on
+                crate::appbar::autohide_step(self, cx, i);
                 crate::appbar::autohide_look(self, cx, i);
+                if crate::appbar::sliding(self, i) {
+                    next = true;
+                }
             }
             let r = Rect::new(0.0, 0.0, fbw as f32, fbh as f32);
             let c = Ctx { scale, dt, bounds: r, px: 1.0, time: now, session };
@@ -1122,8 +1185,11 @@ impl Natives {
             // not presented again when it came out as it was
             let stale = std::mem::replace(&mut self.wins[i].stale, false);
             let (changed, all) = self.wins[i].damage.frame(&dl, fbw, fbh, bg);
-            // a layer or an effect may change with nothing else doing so: always drawn
-            let effects = !dl.passes().is_empty();
+            // a layer or an effect may change with nothing else doing so: always drawn.
+            // (Pass 0 is the screen, which every list has: asking whether there were any
+            // passes at all was always true, and every window was drawn and presented
+            // again at every frame.)
+            let effects = dl.passes().len() > 1 || !dl.customs().is_empty();
             if !stale && !all && changed.empty() && !effects {
                 self.wins[i].damage.not_shown();
                 self.wins[i].dl = dl;
@@ -1139,13 +1205,42 @@ impl Natives {
                 continue;
             }
             sf.render(&dl, fbw, fbh);
-            sf.present(None);
+            // the main window presented nothing this frame: this one waits for the display
+            // in its place, the rest do not
+            let sync = pace > 0 && !self.paced;
+            let shown = sf.present_sync(None, sync.then_some(pace));
             self.wins[i].dl = dl;
+            if !shown {
+                // The device was lost here (the main window's own present finds it first,
+                // when it presents): drawn again once it is made again. Before, nothing
+                // asked for that frame.
+                self.wins[i].stale = true;
+                self.wins[i].damage.reset();
+                next = true;
+                continue;
+            }
+            if sync {
+                self.paced = true;
+            }
             self.presented(cx, i, main_scale, main_dpi);
         }
         rdil_render::font::set_frame_scale(main_scale);
         self.reap(cx, cursors);
         next
+    }
+
+    /// Whether one of these windows needs frames although the host's own window is
+    /// minimised: an independent Window (owned by nothing, so it stays up), or one asked
+    /// for and not shown yet. The host goes on building its frames then -- what a Window
+    /// shows is worked out in the screen's build -- and draws only the windows; before,
+    /// such a window stood still until the app's was back.
+    pub fn need_frames(&self, cx: &Cx) -> bool {
+        self.wins.iter().any(|nw| {
+            let independent = nw.window().and_then(|id| rdil_ui::window::state(cx, id)).is_some_and(|s| s.independent);
+            // not made or not shown yet (its first frame shows it), or up and not
+            // minimised itself
+            !nw.dead && independent && (nw.hwnd.is_null() || !nw.shown || (w::is_visible(nw.hwnd) && !w::is_iconic(nw.hwnd)))
+        })
     }
 
     /// Shown for the first time after its first frame.
@@ -1401,18 +1496,36 @@ impl Natives {
             }
             w::WM_ENTERSIZEMOVE => {
                 self.wins[k].sizing = true;
-                w::set_timer(h, SIZING_FRAME_TIMER, 10);
+                modal_frames_start(h, SIZING_FRAME_TIMER);
                 return Reply::Value(0);
             }
             w::WM_EXITSIZEMOVE => {
-                w::kill_timer(h, SIZING_FRAME_TIMER);
+                modal_frames_stop(h, SIZING_FRAME_TIMER);
                 self.wins[k].sizing = false;
                 *dirty = true;
                 return Reply::Value(0);
             }
+            // its system menu: another loop of Windows', with the same timer
+            w::WM_ENTERMENULOOP => {
+                self.wins[k].menu_loop = true;
+                modal_frames_start(h, SIZING_FRAME_TIMER);
+            }
+            w::WM_EXITMENULOOP => {
+                self.wins[k].menu_loop = false;
+                if !self.wins[k].sizing {
+                    modal_frames_stop(h, SIZING_FRAME_TIMER);
+                }
+                *dirty = true;
+            }
             w::WM_TIMER => {
                 if wp == SIZING_FRAME_TIMER {
-                    *sizing_frame = Some(false);
+                    // started by a press on its frame that no loop followed (or whose
+                    // loop is over): done once nothing is held any more
+                    if !self.wins[k].sizing && !self.wins[k].menu_loop && w::mouse_buttons_up() {
+                        modal_frames_stop(h, SIZING_FRAME_TIMER);
+                    } else {
+                        *sizing_frame = Some(false);
+                    }
                     return Reply::Value(0);
                 }
                 if !popup && crate::appbar::timer(self, cx, k, wp) {
@@ -1450,6 +1563,12 @@ impl Natives {
             }
             w::WM_NCLBUTTONDOWN | w::WM_NCRBUTTONDOWN => {
                 *dirty = true;
+                // Windows holds the thread from here until it knows what the press is (a
+                // drag, a click on a title bar's button): frames by the timer meanwhile,
+                // where that loop dispatches it. Its handler stops it.
+                if !popup {
+                    modal_frames_start(h, SIZING_FRAME_TIMER);
+                }
             }
             w::WM_ERASEBKGND => return Reply::Value(1),
             w::WM_PAINT => {
@@ -1470,6 +1589,9 @@ impl Natives {
             }
             // taken down by its owner going -- the app closing: nothing left to draw into
             w::WM_DESTROY => {
+                modal_frames_stop(h, SIZING_FRAME_TIMER);
+                self.wins[k].sizing = false;
+                self.wins[k].menu_loop = false;
                 self.unblock_for(k);
                 self.forget_held(h);
                 if !popup {

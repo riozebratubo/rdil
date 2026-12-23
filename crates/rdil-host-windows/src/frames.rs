@@ -43,6 +43,10 @@ pub(crate) struct FrameLog {
     fast_ms: f64,
     verts: usize,
     cmds: usize,
+    /// how the frames were paced: the divisor (FrameDivisor) at the last one, and how far
+    /// their dts moved the animations
+    pub divisor: u32,
+    pub dt_ms: f64,
 }
 
 fn env_int(name: &str) -> i32 {
@@ -118,6 +122,10 @@ impl FrameLog {
                     fixed(self.draw_ms, 1)
                 ),
             );
+        }
+        // (a line of its own: what reads the one above goes on reading it)
+        if self.built > 0 || self.fast > 0 || self.shown > 0 || self.skipped > 0 {
+            rdil_core::log::info("dilframe", &format!("pace: every {} refresh(es), animations moved {} ms in {} ms", self.divisor.max(1), fixed(self.dt_ms, 0), fixed(now_ms - self.window, 0)));
         }
         if self.built > 0 && st.builds > 0 {
             let b = f64::from(st.builds);

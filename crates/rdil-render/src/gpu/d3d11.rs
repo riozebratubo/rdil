@@ -110,6 +110,9 @@ struct Backend {
     ctx: Option<Context>,
     factory: Option<Factory>,
     warp: bool,
+    /// the see-through windows' composition device: one for all of them, made with the
+    /// first (one each made every popup pay for a device as it opened)
+    comp: Option<d3d::CompositionDevice>,
     state: Option<State>,
     /// blur, shadow: made when first asked
     ps_blur: Option<PixelShader>,
@@ -181,6 +184,25 @@ struct WindowTarget {
     /// frames presented since the buffers were made: with two buffers flipping in turn,
     /// the one drawn next was presented two frames ago once both have been
     presented: i32,
+    /// what the swap chain was made with, which every ResizeBuffers repeats
+    swap_flags: u32,
+    /// The main window's: a swap chain that says when the display can take a frame. The
+    /// host waits on it with its messages instead of inside Present, so a frame is built
+    /// as late as it can be and the pump stays awake.
+    frame_wait: Option<d3d::FrameWait>,
+    /// A wait came through and took the one frame the chain allows; a Present gives it
+    /// back. Nobody waits again before (the wait would never end).
+    frame_token: bool,
+    /// how many frames the chain was told it may have in flight (make_swap)
+    frame_latency: u32,
+}
+
+impl WindowTarget {
+    fn release_swap(&mut self) {
+        self.frame_wait = None;
+        self.frame_token = false;
+        self.swap = None;
+    }
 }
 
 /// A window the backend draws into: what create_main() and create_secondary() give.
@@ -196,7 +218,16 @@ struct Windows {
     /// between begin() and present(): the frame holds the swap chain's target view, and
     /// a resize arrives synchronously in the middle of it
     in_frame: bool,
+    /// In software since a recovery found no hardware device (a driver being updated has
+    /// no adapter for a few seconds): how many more times begin() looks for the hardware
+    /// again, and when next. Nothing looked before, and the app drew in software until it
+    /// was closed.
+    hw_probes_left: i32,
+    hw_probe_at: Option<std::time::Instant>,
 }
+
+const HW_PROBES: i32 = 12;
+const HW_PROBE_EVERY: std::time::Duration = std::time::Duration::from_secs(5);
 
 thread_local! {
     static BE: RefCell<Backend> = RefCell::new(Backend::new(1));
@@ -1768,12 +1799,28 @@ pub fn render_to_rgba(dl: &DrawList, w: i32, h: i32, rgba: &mut Vec<u8>) -> bool
 }
 
 // ---- windows ----
-fn make_swap(b: &Backend, t: &mut WindowTarget) -> bool {
+fn make_swap(b: &mut Backend, t: &mut WindowTarget) -> bool {
+    t.presented = 0; // new buffers: their pixels are unknown
+    t.release_swap();
+    // the composition device: the backend's, shared, made with the first window that needs
+    // one (and again with the device, which takes the backend with it)
+    if t.transparent
+        && b.comp.is_none()
+        && let Some(dev) = b.dev.as_ref()
+    {
+        match d3d::CompositionDevice::new(dev) {
+            Ok(c) => b.comp = Some(c),
+            Err(hr) => {
+                complain("DirectComposition", hr);
+                return false;
+            }
+        }
+    }
     let (Some(dev), Some(factory)) = (b.dev.as_ref(), b.factory.as_ref()) else {
         return false;
     };
-    t.presented = 0; // new buffers: their pixels are unknown
     if t.transparent {
+        let Some(comp) = b.comp.as_ref() else { return false };
         let swap = match factory.create_swap_chain_for_composition(dev, t.w as u32, t.h as u32) {
             Ok(s) => s,
             Err(hr) => {
@@ -1784,7 +1831,7 @@ fn make_swap(b: &Backend, t: &mut WindowTarget) -> bool {
         // made again with the device: the old one's target still holds the window, which
         // takes only one
         t.comp = None;
-        match Composition::new(dev, t.hwnd, &swap) {
+        match comp.show(t.hwnd, &swap) {
             Ok(c) => {
                 t.comp = Some(c);
                 t.swap = Some(swap);
@@ -1792,13 +1839,42 @@ fn make_swap(b: &Backend, t: &mut WindowTarget) -> bool {
             }
             Err(hr) => {
                 complain("DirectComposition", hr);
-                t.swap = None;
                 false
             }
         }
     } else {
-        match factory.create_swap_chain_for_hwnd(dev, t.hwnd, t.w as u32, t.h as u32) {
+        // The main window's (the one that paces the loop) says when the display can take a
+        // frame, where the system takes the flag (DIL_NO_WAITABLE=1: not asked). Two frames
+        // in flight at most, not one, as DIL measured on a 180 Hz display
+        // (tools/dil-pacing/win_vsync_probe.cpp, 2026-12-22):
+        //   paced inside Present (no flag): shown 4 periods after it began, even;
+        //   latency 2: shown 2 periods after, even up to a frame that takes the whole period;
+        //   latency 1: 1 period after, but only while a frame takes under ~60% of the
+        //     period -- past that every other frame misses its refresh (14-39% of frames a
+        //     period off), which is what made an app's elastic scroll bumpy when this was
+        //     first tried with 1.
+        // DIL_FRAME_LATENCY=1 asks for 1 all the same (a display slow enough for the app's
+        // frames).
+        let waitable = t.vsync && std::env::var_os("DIL_NO_WAITABLE").is_none();
+        let latency = if std::env::var("DIL_FRAME_LATENCY").is_ok_and(|v| v.trim() == "1") { 1 } else { 2 };
+        let flag = d3d::DXGI_SWAP_CHAIN_FLAG_FRAME_LATENCY_WAITABLE_OBJECT;
+        let mut made = Err(d3d::E_FAIL);
+        t.swap_flags = 0;
+        if waitable {
+            made = factory.create_swap_chain_for_hwnd(dev, t.hwnd, t.w as u32, t.h as u32, flag);
+            if made.is_ok() {
+                t.swap_flags = flag;
+            }
+        }
+        if made.is_err() {
+            made = factory.create_swap_chain_for_hwnd(dev, t.hwnd, t.w as u32, t.h as u32, 0);
+        }
+        match made {
             Ok(s) => {
+                if t.swap_flags != 0 {
+                    t.frame_wait = s.frame_wait(latency);
+                    t.frame_latency = latency;
+                }
                 t.swap = Some(s);
                 factory.make_window_association(t.hwnd, d3d::DXGI_MWA_NO_ALT_ENTER | d3d::DXGI_MWA_NO_WINDOW_CHANGES);
                 true
@@ -1839,7 +1915,7 @@ fn keep_window(ws: &mut Windows, t: WindowTarget) -> WindowId {
 }
 
 fn new_target(hwnd: Hwnd, w: i32, h: i32, vsync: bool, transparent: bool) -> WindowTarget {
-    WindowTarget { hwnd, swap: None, rtv: None, w, h, vsync, transparent, comp: None, presented: 0 }
+    WindowTarget { hwnd, swap: None, rtv: None, w, h, vsync, transparent, comp: None, presented: 0, swap_flags: 0, frame_wait: None, frame_token: false, frame_latency: 1 }
 }
 
 /// The device (hardware, or WARP if that fails or `force_warp`) and the main window's
@@ -1894,7 +1970,7 @@ pub fn create_secondary(hwnd: Hwnd, w: i32, h: i32, transparent: bool) -> Option
         return Some(WINDOWS.with(|ws| keep_window(&mut ws.borrow_mut(), t)));
     }
     let ok = BE.with(|b| {
-        let b = &*b.borrow();
+        let b = &mut *b.borrow_mut();
         b.dev.is_some() && make_swap(b, &mut t) && make_rtv(b, &mut t)
     });
     ok.then(|| WINDOWS.with(|ws| keep_window(&mut ws.borrow_mut(), t)))
@@ -1950,7 +2026,7 @@ fn resize_target(b: &Backend, t: &mut WindowTarget, in_frame: bool, w: i32, h: i
         return;
     };
     ctx.om_set_render_target(None, None);
-    let hr = swap.resize_buffers(w as u32, h as u32);
+    let hr = swap.resize_buffers(w as u32, h as u32, t.swap_flags);
     if hr < 0 {
         // The old size stays recorded, so the next begin() sees a mismatch and tries
         // again; committing the new one here left the window with no view and no path
@@ -2000,7 +2076,7 @@ fn recover() -> bool {
         for t in ws.slots.iter_mut().flatten() {
             t.rtv = None;
             t.comp = None;
-            t.swap = None;
+            t.release_swap();
         }
         ws.force_warp
     });
@@ -2009,12 +2085,48 @@ fn recover() -> bool {
     BE.with(|b| {
         let b = &mut *b.borrow_mut();
         *b = Backend::new(b.generation + 1);
-        if make_device(b, force_warp).is_none() {
+        let Some(info) = make_device(b, force_warp) else {
             return false;
-        }
-        let swaps = WINDOWS.with(|ws| ws.borrow_mut().slots.iter_mut().flatten().all(|t| make_swap(b, t) && make_rtv(b, t)));
+        };
+        let fallback = b.warp && !force_warp;
+        let swaps = WINDOWS.with(|ws| {
+            let ws = &mut *ws.borrow_mut();
+            ws.info = info; // (the adapter may be another one now)
+            // made again in software though hardware was wanted: looked for again for a
+            // while (begin), since what took it away is most likely passing
+            ws.hw_probes_left = if fallback { HW_PROBES } else { 0 };
+            ws.hw_probe_at = Some(std::time::Instant::now() + HW_PROBE_EVERY);
+            ws.slots.iter_mut().flatten().all(|t| make_swap(b, t) && make_rtv(b, t))
+        });
         swaps && init_be(b)
     })
+}
+
+/// On the software rasteriser by fallback, and a hardware device could be made again: the
+/// device is taken for lost, so the next begin() makes everything again on it.
+fn leave_warp_if_possible() {
+    const LEVELS: [u32; 3] = [d3d::D3D_FEATURE_LEVEL_11_0, d3d::D3D_FEATURE_LEVEL_10_1, d3d::D3D_FEATURE_LEVEL_10_0];
+    let forced = WINDOWS.with(|ws| ws.borrow().force_warp);
+    BE.with(|b| {
+        let b = &mut *b.borrow_mut();
+        if forced || !b.warp || b.dev.is_none() || b.lost {
+            return;
+        }
+        if Device::hardware_available(d3d::D3D11_CREATE_DEVICE_BGRA_SUPPORT, &LEVELS) {
+            rdil_core::log::info("rdil", "Direct3D 11: a hardware adapter is back; leaving the software rasteriser");
+            b.lost = true;
+        }
+    });
+}
+
+/// The displays changed (WM_DISPLAYCHANGE). A device that fell back to the software
+/// rasteriser because no hardware one could be made looks for the hardware again; found,
+/// the next begin() makes everything again on it.
+pub fn display_changed() {
+    if device_pending() || early_untaken() {
+        return;
+    }
+    leave_warp_if_possible();
 }
 
 /// Makes the window the target of render() and clears it. False when there is nothing to
@@ -2028,6 +2140,21 @@ pub fn begin(id: WindowId, w: i32, h: i32, r: f32, g: f32, bl: f32, keep: bool) 
     // the main window's first frame, its device made on the thread (start_device)
     if device_pending() {
         return false;
+    }
+    // in software since a recovery found no hardware: is it back?
+    let probe = WINDOWS.with(|ws| {
+        let ws = &mut *ws.borrow_mut();
+        let now = std::time::Instant::now();
+        if ws.hw_probes_left > 0 && ws.hw_probe_at.is_some_and(|t| now >= t) {
+            ws.hw_probes_left -= 1;
+            ws.hw_probe_at = Some(now + HW_PROBE_EVERY);
+            true
+        } else {
+            false
+        }
+    });
+    if probe {
+        leave_warp_if_possible();
     }
     if !BE.with(|b| ready_early(&mut b.borrow_mut())) && early().started && EARLY_DONE.load(std::sync::atomic::Ordering::Acquire) && BE.with(|b| b.borrow().dev.is_none()) {
         return false;
@@ -2080,22 +2207,54 @@ pub fn begin(id: WindowId, w: i32, h: i32, r: f32, g: f32, bl: f32, keep: bool) 
 /// Shows the frame. False when the device was lost (begin() makes it again). `dirty`,
 /// when given, is the part of the frame that changed: DWM composes no more than that.
 pub fn present(id: WindowId, dirty: Option<&ClipRect>) -> bool {
+    present_sync(id, dirty, None)
+}
+
+/// As [`present`], saying how many refreshes the frame is shown for at least: 1 waits for
+/// the display, 2 to 4 keep the frame up that many refreshes (a host whose frames cannot
+/// keep up shows each for two, evenly: rdil_core::pacing::FrameDivisor), 0 does not wait.
+/// None is the window's own way (the main window waits, the others do not -- the main
+/// one's frame paces the loop). The host asks it of another window in a frame the main one
+/// did not present.
+pub fn present_sync(id: WindowId, dirty: Option<&ClipRect>, sync: Option<u32>) -> bool {
     with_window(id, |b, t, in_frame| {
         *in_frame = false;
         let Some(swap) = t.swap.as_ref() else {
             return false;
         };
-        let sync = t.vsync as u32;
-        let hr = match dirty {
-            Some(d) if !d.empty() && t.presented >= 2 => {
-                let r = Rect { left: f2i(d.x0.floor()).max(0), top: f2i(d.y0.floor()).max(0), right: f2i(d.x1.ceil()).min(t.w), bottom: f2i(d.y1.ceil()).min(t.h) };
-                swap.present_dirty(sync, r)
+        // (DXGI holds a frame for four refreshes at most)
+        let sync = sync.map_or(u32::from(t.vsync), |n| n.min(4));
+        // The frames this window may still put in flight, counted before the present.
+        // Every present takes one "the display can take a frame" off the handle -- the one
+        // a wait took (frame_token) or, for a frame nobody waited for (the token was an
+        // earlier frame's, or the host did not wait), one taken here if there is one. What
+        // is left on the handle past what the chain allows is taken off too: after a pause
+        // the handle holds as many as the chain allows *and* a token may be held over, and
+        // with nothing counting them a pause in an animation was followed by four or five
+        // frames inside two milliseconds, each a refresh's worth of nothing (DIL: an app's
+        // elastic scroll, 2026-12-22). One frame more than was waited for is the most that
+        // follows now: the one that puts the loop a frame ahead again.
+        if let Some(fw) = t.frame_wait.as_ref() {
+            let mut have = u32::from(t.frame_token);
+            while have < t.frame_latency + 1 && fw.take_now() {
+                have += 1;
             }
+            // (one is this present's; of the rest, one may stand for the next frame)
+            t.frame_token = have >= 2 && t.frame_latency >= 2;
+        }
+        // (nothing left of the part inside the target: the whole frame, then)
+        let part = dirty.filter(|d| !d.empty() && t.presented >= 2).map(|d| Rect { left: f2i(d.x0.floor()).max(0), top: f2i(d.y0.floor()).max(0), right: f2i(d.x1.ceil()).min(t.w), bottom: f2i(d.y1.ceil()).min(t.h) });
+        let hr = match part {
+            Some(r) if r.right > r.left && r.bottom > r.top => swap.present_dirty(sync, r),
             _ => swap.present(sync),
         };
         let status = hr as u32;
         if hr >= 0 && status != d3d::DXGI_STATUS_OCCLUDED {
             t.presented += 1;
+        }
+        // (a present that failed showed nothing: no frame of the next is spoken for)
+        if hr < 0 {
+            t.frame_token = false;
         }
         if status == d3d::DXGI_ERROR_DEVICE_REMOVED || status == d3d::DXGI_ERROR_DEVICE_RESET {
             b.lost = true;
@@ -2152,6 +2311,24 @@ pub fn read(id: WindowId, x: i32, y: i32, w: i32, h: i32) -> Option<Vec<u8>> {
 /// What a driver reset does to the app: the next begin() makes everything again.
 pub fn simulate_loss() {
     BE.with(|b| b.borrow_mut().lost = true);
+}
+
+/// The main window's "the display can take a frame" handle, to wait on before a frame is
+/// built instead of waiting inside present() (`rdil_sys::win::wait_messages_first`). None
+/// when the swap chain has none (an old system, DIL_NO_WAITABLE=1, another window's) or
+/// when a wait already came through and no frame was presented since. A wait that comes
+/// through is told with [`frame_waited`]: it took the one frame the chain allows, and a
+/// second wait before a present() would never end.
+pub fn frame_wait_handle(id: WindowId) -> Option<isize> {
+    with_window(id, |_, t, _| if t.swap.is_some() && !t.frame_token { t.frame_wait.as_ref().map(|f| f.raw()) } else { None }).flatten()
+}
+
+pub fn frame_waited(id: WindowId) {
+    with_window(id, |_, t, _| {
+        if t.frame_wait.is_some() {
+            t.frame_token = true;
+        }
+    });
 }
 
 /// A ShaderEffect's Direct3D 11 bytecode, under the GLSL text it stands for: generated

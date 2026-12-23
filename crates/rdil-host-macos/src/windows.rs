@@ -656,7 +656,8 @@ impl Natives {
             let stale = std::mem::replace(&mut self.wins[k].stale, false);
             let key = if popup { 0 } else { bg };
             let (changed, all) = self.wins[k].damage.frame(&dl, fw, fh, key);
-            let effects = !dl.passes().is_empty();
+            // (pass 0 is the screen, which every list has: a layer is a pass past it)
+            let effects = dl.passes().len() > 1 || !dl.customs().is_empty();
             if !stale && !all && changed.empty() && !effects {
                 self.wins[k].damage.not_shown();
                 self.wins[k].dl = dl;
