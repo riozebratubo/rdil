@@ -314,6 +314,29 @@ impl Context {
         Ok(me)
     }
 
+    /// A new context in place of one that was lost (EGL_CONTEXT_LOST), on the same display
+    /// and config: the window surfaces made on them stay good. Nothing is current
+    /// afterwards. False when none could be made.
+    pub fn renew(&mut self) -> bool {
+        let e = self.e;
+        let desktop = [CONTEXT_MAJOR_VERSION, 3, CONTEXT_MINOR_VERSION, 3, CONTEXT_PROFILE_MASK, CORE_PROFILE_BIT, NONE];
+        let es3 = [CONTEXT_MAJOR_VERSION, 3, NONE];
+        // SAFETY: handles of this display's; the old context is not used again, and the
+        // list ends in EGL_NONE.
+        unsafe {
+            (e.eglMakeCurrent)(self.display, null_mut(), null_mut(), null_mut());
+            if !self.context.is_null() {
+                (e.eglDestroyContext)(self.display, self.context);
+            }
+            self.context = null_mut();
+            if (e.eglBindAPI)(if self.gles { OPENGL_ES_API } else { OPENGL_API }) == 0 {
+                return false;
+            }
+            self.context = (e.eglCreateContext)(self.display, self.config, null_mut(), if self.gles { es3.as_ptr() } else { desktop.as_ptr() });
+        }
+        !self.context.is_null()
+    }
+
     /// "EGL 1.5 (Mesa Project), OpenGL 3.3 core": for the log.
     pub fn describe(&self) -> String {
         // SAFETY: the display's own string, or null.

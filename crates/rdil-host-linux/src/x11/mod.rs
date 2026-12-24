@@ -972,6 +972,20 @@ impl Display for X11 {
         self.ctx.as_ref().is_some_and(|c| c.make_current(Some(s)))
     }
 
+    fn renew_context(&mut self) -> bool {
+        if !self.ctx.as_mut().is_some_and(egl::Context::renew) || !self.make_current(WinId::MAIN) {
+            return false;
+        }
+        if let Some(c) = &self.ctx {
+            c.swap_interval(1);
+        }
+        true
+    }
+
+    fn shows(&self) -> bool {
+        self.win_ref(WinId::MAIN).is_some_and(|w| w.mapped)
+    }
+
     fn can_draw(&mut self, id: WinId) -> bool {
         let own = self.presenter == Presenter::Own;
         self.win_ref(id).is_some_and(|w| w.win.configured && (w.surface.is_some() || own))

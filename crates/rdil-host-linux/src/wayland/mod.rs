@@ -79,6 +79,13 @@ struct Surf {
     early: bool,
     /// the scale in 120ths
     scale120: u32,
+    /// The integer buffer scale (no fractional-scale): what the window is drawn at, and
+    /// what the surface was last told (0: never, which is 1). Told with the buffer drawn at
+    /// it (begin_present), never before: a commit in between -- libdecor's, after a
+    /// configure -- would pair the new scale with the old buffer, and a buffer whose size
+    /// is no multiple of its scale is a protocol error (invalid_size) that ends the
+    /// connection.
+    buffer_scale: (i32, i32),
     entered: Vec<Id>,
     egl: Option<EglWindow>,
     /// what the last configure asked for, logical
@@ -454,9 +461,8 @@ impl Wayland {
             scale = k as f32;
             fw = lw * k;
             fh = lh * k;
-            if conn.version(s.surface) >= 3 {
-                conn.request(s.surface, wl_surface::req::SET_BUFFER_SCALE, &[Arg::Int(k)]);
-            }
+            // told with the first buffer of this size (begin_present)
+            s.buffer_scale.0 = k;
         }
         if fw != s.win.fb_w || fh != s.win.fb_h || scale != s.win.scale {
             s.win.fb_w = fw;
@@ -1048,13 +1054,23 @@ impl Display for Wayland {
         })
     }
 
+    fn renew_context(&mut self) -> bool {
+        // (the swap interval is each surface's own: make_current says it again)
+        self.ctx.as_mut().is_some_and(egl::Context::renew) && self.make_current(WinId::MAIN)
+    }
+
+    fn shows(&self) -> bool {
+        !self.hidden
+    }
+
     fn can_draw(&mut self, id: WinId) -> bool {
         let hidden = self.hidden;
         let Some(s) = self.surf(id) else { return false };
         if !s.configured {
             return false;
         }
-        if s.frame_pending && !hidden {
+        // (a hidden main window is given no buffer and so no callback: nothing to wait for)
+        if s.frame_pending && !(hidden && id == WinId::MAIN) {
             s.deferred = true;
             return false;
         }
@@ -1067,12 +1083,17 @@ impl Display for Wayland {
     fn can_draw_for_input(&mut self, id: WinId) -> bool {
         let hidden = self.hidden;
         let Some(s) = self.surf(id) else { return false };
-        s.configured && (!s.frame_pending || !s.early || hidden)
+        s.configured && (!s.frame_pending || !s.early || (hidden && id == WinId::MAIN))
     }
 
     fn begin_present(&mut self, id: WinId) {
         let conn = &self.conn;
         let Some(s) = self.surfs.get_mut(id.0 as usize).and_then(Option::as_mut) else { return };
+        // the buffer about to be committed was drawn at this scale (Surf::buffer_scale)
+        if s.buffer_scale.0 != s.buffer_scale.1.max(1) && s.buffer_scale.0 > 0 && conn.version(s.surface) >= 3 {
+            s.buffer_scale.1 = s.buffer_scale.0;
+            conn.request(s.surface, wl_surface::req::SET_BUFFER_SCALE, &[Arg::Int(s.buffer_scale.0)]);
+        }
         // drawn early, past a pending callback: that callback, still to come, paces the next
         // frame; a second one would let the one after it go early too
         if s.frame_pending && s.frame_cb != Id::NONE {

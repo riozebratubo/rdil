@@ -279,6 +279,11 @@ pub struct Natives {
     see_through: bool,
     /// when a held new window is to be looked at again (the loop's clock)
     pub held_at: Option<f64>,
+    /// A window's surface was drawn or destroyed by the last draw(): what the main
+    /// surface's buffer holds is no longer what its age says, and its next frame is whole.
+    pub drew: bool,
+    /// A swap said the context is lost: the host makes a new one.
+    pub lost: bool,
 }
 
 /// Whether the window `win` shows is blocked by a modal Window: a Window's that a modal
@@ -306,6 +311,13 @@ impl Natives {
             w.dead = true;
         }
         self.reap(cx, d);
+    }
+
+    /// Every window drawn again, changed or not (a new graphics context).
+    pub fn all_stale(&mut self) {
+        for w in &mut self.wins {
+            w.stale = true;
+        }
     }
 
     pub fn any(&self) -> bool {
@@ -739,6 +751,13 @@ impl Natives {
             let Some(x) = d.window(win) else { continue };
             let (fw, fh, backing) = (x.fb_w, x.fb_h, x.scale);
             if fw <= 0 || fh <= 0 || x.suspended {
+                // Owed, and drawn when it is back (its configure, or its state, asks again).
+                // Left set, a minimised Window had every frame of the main window's built in
+                // full -- none fast -- for as long as it was down.
+                if x.suspended {
+                    x.wants_frame = false;
+                    self.wins[k].stale = true;
+                }
                 continue;
             }
             // a modal Window blocks it: its presses are not heard until that one is gone
@@ -800,6 +819,13 @@ impl Natives {
             }
             let clear = popup && self.see_through;
             let key = if clear { 0 } else { bg };
+            // What the screen shows of it is not the frame drawn last (X11: exposed, or
+            // mapped again): drawn again though nothing in it changed. Only the main
+            // window's was read before, and where the server keeps no contents an unchanged
+            // Window stayed as the server left it.
+            if d.window(win).is_some_and(|x| std::mem::take(&mut x.uncovered)) {
+                self.wins[k].stale = true;
+            }
             let stale = std::mem::replace(&mut self.wins[k].stale, false);
             let (changed, all) = self.wins[k].damage.frame(&dl, fw, fh, key);
             // (pass 0 is the screen, which every list has: a layer is a pass past it)
@@ -819,16 +845,22 @@ impl Natives {
             let (cr, cg, cb, ca) = if clear { (0.0, 0.0, 0.0, 0.0) } else { ((bg & 0xFF) as f32 / 255.0, ((bg >> 8) & 0xFF) as f32 / 255.0, ((bg >> 16) & 0xFF) as f32 / 255.0, 1.0) };
             rdil_render::gpu::gl::gl_begin(fw, fh, cr, cg, cb, ca);
             rdil_render::gpu::render(&dl, fw, fh);
-            if !d.swap(win) {
-                self.wins[k].stale = true;
-                next = true;
-            }
+            self.drew = true;
             self.wins[k].dl = dl;
+            if !d.swap(win) {
+                // the context is lost: the host makes a new one, and every window is owed
+                // its frame (asking for the next one here drew into the lost one for good)
+                self.lost = true;
+                break;
+            }
             self.presented(cx, k, &mut *d);
         }
         rdil_render::font::set_frame_scale(desktop_scale);
         d.release_current();
+        let before = self.wins.len();
         self.reap(cx, &mut *d);
+        // (a surface that went unbinds the context)
+        self.drew |= self.wins.len() != before;
         next
     }
 

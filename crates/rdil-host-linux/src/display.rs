@@ -287,6 +287,18 @@ pub trait Display {
             self.make_current(WinId::MAIN);
         }
     }
+    /// The context was lost (swap() said so): a new one, current on the main window. False:
+    /// none could be made.
+    fn renew_context(&mut self) -> bool {
+        false
+    }
+    /// Whether the main window is on the screen as far as the app has asked: false before
+    /// show() and after a hide() that really takes it off (X11 unmaps; a Wayland toplevel
+    /// is only minimised, which its user can undo, so there this stays true after the
+    /// first show()).
+    fn shows(&self) -> bool {
+        true
+    }
     /// Whether a frame may be drawn now (false while the compositor has not asked for the
     /// next).
     fn can_draw(&mut self, id: WinId) -> bool;

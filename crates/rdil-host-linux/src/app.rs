@@ -113,6 +113,8 @@ struct AppLoop {
     /// A frame that changed nothing is not presented, and presenting is what held the loop
     /// to the display: a skipped frame that wants the next holds it a refresh period.
     hold_until: f64,
+    /// presents or binds that failed in a row (retry)
+    fails: u32,
     posted: bool,
     fast_next: bool,
     fast_fb: (i32, i32),
@@ -573,7 +575,26 @@ impl AppLoop {
         self.d(|d| {
             let input = d.window(WinId::MAIN).is_some_and(|w| w.wants_frame);
             (if input { d.can_draw_for_input(WinId::MAIN) } else { d.can_draw(WinId::MAIN) }) && d.window(WinId::MAIN).is_some_and(|w| w.fb_w > 0 && w.fb_h > 0 && !w.suspended)
-        })
+        }) && !self.off_screen()
+    }
+
+    /// The app has its window off the screen (a tray app that starts hidden, X11's hide()):
+    /// nobody sees a frame, and nothing there holds one back -- a hidden Wayland window is
+    /// given no buffer and so no frame callback, and an animation in it was built and drawn
+    /// thousands of times a second. --hidden and --shot are tests that draw without a window
+    /// on purpose.
+    fn off_screen(&self) -> bool {
+        self.first_frame && !self.opt.hidden && self.opt.shot.is_empty() && !self.d(|d| d.shows())
+    }
+
+    /// A present or a bind failed: tried again by a whole frame, at once the first time and
+    /// then after a wait -- never back to back, which spent a core for as long as it went on
+    /// (DIL's PresentRetry).
+    fn retry(&mut self) {
+        self.fails += 1;
+        let wait = if self.fails <= 1 { 0.0 } else if self.fails <= 4 { 0.1 } else { 1.0 };
+        self.damage.reset();
+        self.at = self.at.min(now() + wait);
     }
 
     /// Nothing to draw into (hidden, or the compositor has not asked for a frame): what
@@ -595,7 +616,17 @@ impl AppLoop {
     }
 
     fn draw_frame(&mut self) {
-        if !self.drawable() {
+        // The main window cannot take a frame (hidden, minimised, on another workspace,
+        // behind another window: no frame callback comes) -- but a Window's window or a
+        // popup may well be in plain view, and they are drawn after the main one's frame, by
+        // the same build of the screen (their bindings are the screen's). So with one up the
+        // screen is still built, the main window's frame is neither drawn nor shown and
+        // stays owed, and theirs are. Before, nothing was done at all here: a Window
+        // maximised over the main one stopped drawing and took no input (GNOME stops a
+        // covered window's frame callbacks, then suspends it).
+        let unseen = !self.drawable();
+        let sized = self.d(|d| d.window(WinId::MAIN).is_some_and(|w| w.fb_w > 0 && w.fb_h > 0));
+        if unseen && (self.vulkan || !self.first_frame || !sized || !self.natives.any()) {
             self.tasks_only();
             self.run_requests();
             return;
@@ -615,7 +646,7 @@ impl AppLoop {
         let due = self.at < NEVER && now_s >= self.at
             // a deadline asked at a time, which "the next frame" hid (R18)
             || self.cx.frame_due_in().is_some_and(|ms| ms <= 0.5);
-        let try_fast = self.fast_next && !woken && !due && self.per_frame.is_none() && (fw, fh) == self.fast_fb && self.opt.clicks.is_empty() && self.opt.hovers.is_empty() && self.opt.shot.is_empty();
+        let try_fast = self.fast_next && !woken && !due && !unseen && self.per_frame.is_none() && (fw, fh) == self.fast_fb && self.opt.clicks.is_empty() && self.opt.hovers.is_empty() && self.opt.shot.is_empty();
         let mut fast = false;
         if try_fast && let Some(s) = self.screen.as_mut() {
             let display = Rect::new(0.0, 0.0, fw as f32, fh as f32);
@@ -632,6 +663,21 @@ impl AppLoop {
         }
         let bg = if fast { rdil_ui::screen::window_look(&self.cx).window } else { self.build_frame(now_s, dt) };
         self.posted = false;
+        if unseen {
+            // The other windows' frames, from this build. The main window's is still owed:
+            // `dirty` keeps it, and it is drawn when the window can be again. Nothing here
+            // waits on the display, so what asked for the next frame gets it a period later,
+            // and a time asked for at that time.
+            self.other_windows(dt, bg, false);
+            self.task_at = self.at;
+            if self.next {
+                self.task_at = self.task_at.min(now_s + self.period());
+            }
+            self.task_at = self.task_at.max(now_s + 0.004);
+            self.dirty = true;
+            self.run_requests();
+            return;
+        }
         // the size may have changed under this frame (the root's written size)
         let (nw, nh) = self.d(|d| d.window(WinId::MAIN).map_or((1, 1), |w| (w.fb_w, w.fb_h)));
         if (nw, nh) != (fw, fh) {
@@ -666,6 +712,12 @@ impl AppLoop {
         } else {
             self.draw_gl(fw, fh, bg, changed, all, shooting, losing);
         }
+        // Nothing went to the screen to wait on (a window not shown takes no buffer, and so
+        // no frame callback): the next frame is held a refresh period, as after a frame
+        // that changed nothing. Unheld, --hidden with a spinner on the page spent a core.
+        if self.next && !self.d(|d| d.shows()) {
+            self.hold_until = now_s + self.period();
+        }
         if !self.first_frame {
             self.first_frame = true;
             let what = self.d(|d| d.context().map(rdil_sys::linux::egl::Context::describe)).unwrap_or_else(|| "Vulkan".into());
@@ -694,9 +746,17 @@ impl AppLoop {
             // window, so a menu's show/hide went out in uneven steps (2026-12-13)
             self.fast_next = false;
         }
-        self.others_drew = true;
+        // Only when one was drawn or went: said for every one visited, a Window on screen
+        // had the main window drawn whole each frame, changed or not.
+        if std::mem::take(&mut self.natives.drew) {
+            self.others_drew = true;
+        }
         if let Some(t) = self.natives.held_at.take() {
             self.at = self.at.min(t);
+        }
+        if std::mem::take(&mut self.natives.lost) {
+            self.lost_context();
+            self.dirty = true;
         }
     }
 
@@ -722,8 +782,7 @@ impl AppLoop {
     fn draw_gl(&mut self, fw: i32, fh: i32, bg: u32, changed: ClipRect, all: bool, shooting: bool, losing: bool) {
         use rdil_render::gpu::gl;
         if !self.d(|d| d.make_current(WinId::MAIN)) {
-            self.damage.reset();
-            self.next = true;
+            self.retry();
             return;
         }
         let age = if self.partial_ok && !std::mem::take(&mut self.others_drew) { self.d(|d| d.buffer_age(WinId::MAIN)) } else { 0 };
@@ -752,6 +811,8 @@ impl AppLoop {
         }
         if losing || !self.d(|d| d.swap(WinId::MAIN, (!all).then_some(changed))) {
             self.lost_context();
+        } else {
+            self.fails = 0;
         }
     }
 
@@ -774,12 +835,20 @@ impl AppLoop {
             use rdil_render::gpu::vulkan as vk;
             let (r, g, b) = ((bg & 0xFF) as f32 / 255.0, ((bg >> 8) & 0xFF) as f32 / 255.0, ((bg >> 16) & 0xFF) as f32 / 255.0);
             rdil_render::gpu::select(rdil_render::gpu::Api::Vulkan);
+            // Vulkan presents to the window itself, whatever Display::swap() would have
+            // held back: a window that is to stay off the screen (--hidden, a tray app that
+            // starts hidden) is given no frame at all, or its first present put it up. (A
+            // --shot reads the frame back, so it is drawn.) No buffer holds this frame: the
+            // first one shown is whole.
+            if !shooting && !self.d(|d| d.shows()) {
+                self.damage.reset();
+                return;
+            }
             if losing {
                 vk::simulate_loss();
             }
             if !vk::frame_begin(fw, fh, r, g, b, 1.0) {
-                self.damage.reset();
-                self.next = true;
+                self.retry();
                 return;
             }
             vk::render(&self.dl, fw, fh);
@@ -787,24 +856,33 @@ impl AppLoop {
                 self.shoot(|| vk::frame_read_rgb(fh, 0, 0, fw, fh), fw, fh);
             }
             self.d(|d| d.begin_present(WinId::MAIN));
-            if !vk::frame_end() {
-                self.damage.reset();
-                self.next = true;
+            if vk::frame_end() {
+                self.fails = 0;
+            } else {
+                self.retry();
             }
         }
         #[cfg(not(feature = "vulkan"))]
         let _ = (fw, fh, bg, shooting, losing);
     }
 
-    /// The GL context is gone: every texture with it.
+    /// The GL context is gone (EGL_CONTEXT_LOST), and every texture with it: a new one, the
+    /// renderer started again in it, and every window drawn whole. (Before, the renderer was
+    /// started again in the lost context, and the next frame asked for at once: back to
+    /// back for as long as it failed.)
     fn lost_context(&mut self) {
+        rdil_core::log::error("rdil", "the graphics context was lost; starting a new one");
         rdil_render::font::graphics_lost();
         rdil_render::gpu::lost();
+        if !self.d(|d| d.renew_context()) {
+            rdil_core::log::error("rdil", "no new graphics context could be made");
+            self.d(|d| d.make_current(WinId::MAIN));
+        }
         if !rdil_render::gpu::init() {
             rdil_core::log::error("rdil", "the renderer could not start again");
         }
-        self.damage.reset();
-        self.next = true;
+        self.natives.all_stale();
+        self.retry();
     }
 
     // ---- the loop ----
@@ -892,6 +970,12 @@ impl AppLoop {
         }
         !self.quit
     }
+}
+
+/// A debug switch set to 0 in the environment: DIL_PARTIAL=0, DIL_FAST=0 -- the names every
+/// DIL host reads (dil_host_loop.h's Switches); DIL_NO_PARTIAL and DIL_NO_FAST still work.
+fn off(name: &str) -> bool {
+    std::env::var_os(name).is_some_and(|v| v.to_string_lossy().starts_with('0'))
 }
 
 /// A 24-bit BMP of top-down RGB rows.
@@ -1177,7 +1261,7 @@ pub fn start(info: &'static AppInfo, init: fn(&mut Cx), main: impl FnOnce(&mut A
     rdil_ui::app_window::install(&mut cx, rdil_ui::app_window::Hooks { show: Some(app_window_show), hide: Some(app_window_hide), shown: Some(app_window_shown), quit: Some(quit) });
 
     // DIL_NO_FAST=1: every frame built in full
-    if std::env::var_os("DIL_NO_FAST").is_some() {
+    if std::env::var_os("DIL_NO_FAST").is_some() || off("DIL_FAST") {
         cx.tree.set_fast_frames(false);
     }
     desktop::set_lifecycle(&mut cx, State::Active);
@@ -1218,12 +1302,13 @@ pub fn start(info: &'static AppInfo, init: fn(&mut Cx), main: impl FnOnce(&mut A
         at: NEVER,
         task_at: NEVER,
         hold_until: 0.0,
+        fails: 0,
         posted: false,
         fast_next: false,
         fast_fb: (0, 0),
         pacer: rdil_core::pacing::FramePacer::new(),
         damage: DamageTracker::default(),
-        partial_ok: std::env::var_os("DIL_NO_PARTIAL").is_none(),
+        partial_ok: std::env::var_os("DIL_NO_PARTIAL").is_none() && !off("DIL_PARTIAL"),
         others_drew: false,
         started,
         first_frame: false,
