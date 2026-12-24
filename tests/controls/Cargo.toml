@@ -68,6 +68,11 @@ path = "flow_test.rs"
 harness = false
 
 [[test]]
+name = "stack_resize_test"
+path = "stack_resize_test.rs"
+harness = false
+
+[[test]]
 name = "stack_test"
 path = "stack_test.rs"
 harness = false

@@ -584,18 +584,31 @@ impl<'a> Emitter<'a> {
         self.infos.iter().filter(|i| i.comp == Some(c)).any(|i| !self.copy_watches(i).is_empty() || !self.copy_global_watches(i).is_empty() || i.elements.iter().filter_map(|&e| f.elem(e).instance_of).any(|h| h != c && self.watches_in_copies(h)))
     }
 
+    /// Whether an on<Property>Changed can be waiting in component `c` or below it (dilc's
+    /// has_watch, and the copies' own watches).
+    fn watch_can_wait(&self, c: CompId) -> bool {
+        self.f.components[c.idx()].has_watch || self.watches_in_copies(c)
+    }
+
     /// In build, beside what is pending: a watched value that moved after run_changed
     /// asks for the next frame (dilc's dil_watch_due_).
     pub(super) fn watch_due_test(&self, info: &Info) -> &'static str {
-        if info.comp.is_some_and(|c| self.watches_in_copies(c)) { " || self.dil_watch_due(cx)" } else { "" }
+        if info.comp.is_some_and(|c| self.watch_can_wait(c)) { " || self.dil_watch_due(cx)" } else { "" }
     }
 
     pub(super) fn watch_due_method(&self, o: &mut String, info: &Info) {
-        if !info.comp.is_some_and(|c| self.watches_in_copies(c)) {
-            return;
-        }
+        let Some(c_id) = info.comp.filter(|&c| self.watch_can_wait(c)) else { return };
         let f = self.f;
-        o.push_str("\n    pub fn dil_watch_due(&self, cx: &Cx) -> bool {\n");
+        o.push_str("\n    /// An on<Property>Changed waits for the next frame, here or below.\n    pub fn dil_watch_due(&self, cx: &Cx) -> bool {\n");
+        // Its own: a property that changed after this frame's run_changed -- a size read
+        // from where the layout put things, worked out in the passes that follow it. With
+        // no frame asked for, its handler waited for the next touch: a SplitView's panes
+        // and a StackView's page kept the width of before a window's resize (DIL's review
+        // 2026-11-15; here 2026-12-23).
+        let c = &f.components[c_id.idx()];
+        if c.props.iter().enumerate().any(|(i, _)| self.changed_handler(info, Some(crate::sema::members::comp_prop(c_id, i)))) {
+            o.push_str("        if self.changed.any() {\n            return true;\n        }\n");
+        }
         for (on, p, _, _) in self.copy_watches(info) {
             let name = self.prop_field(&on.block_props[p].name);
             let plain = name.trim_start_matches("r#");
@@ -605,7 +618,7 @@ impl<'a> Emitter<'a> {
             let (read, seen) = self.copy_global_read(h);
             o.push_str(&self.each_copy(e, "self.", &|row| format!("        if {row}{seen}.is_some_and(|s| s != {read}) {{\n            return true;\n        }}\n")));
         }
-        for e in info.elements.iter().map(|&e| f.elem(e)).filter(|e| !e.pseudo && e.instance_of.is_some_and(|h| self.watches_in_copies(h))) {
+        for e in info.elements.iter().map(|&e| f.elem(e)).filter(|e| !e.pseudo && e.instance_of.is_some_and(|h| self.watch_can_wait(h))) {
             let v = self.var(e);
             let test = |p: &str| format!("        if {p}{v}.read(cx).is_some_and(|k| k.dil_watch_due(cx)) {{\n            return true;\n        }}\n");
             if e.owning_repeat.is_some() {

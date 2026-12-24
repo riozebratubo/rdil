@@ -1,0 +1,83 @@
+// A StackView of pages beside a rail in a SplitView, with transitions of its own, as an
+// app's shell has them: the page on top fills the stack, and goes on filling it when the
+// window is resized. The page is a component of its own (an app's destinations, side by
+// side in a StackLayout), and so is each destination, with what it holds placed from its
+// size: filling it, centred in it, and by a binding that reads its width.
+
+ResizeProbeEmpty : Item {
+    id: root
+    property string title: ""
+
+    VerticalLayout {
+        id: column
+        anchors.centerIn: parent
+        width: Math.min(root.width - 48, 420)
+        spacing: 8
+
+        Label {
+            id: headline
+            Layout.fillWidth: true
+            text: root.title
+            horizontalAlignment: "center"
+        }
+    }
+}
+
+ResizeProbePage : Item {
+    id: root
+
+    Rectangle {
+        id: inner
+        anchors.fill: parent
+        color: "#444444"
+    }
+
+    ResizeProbeEmpty {
+        id: empty
+        anchors.fill: parent
+        title: "No libraries yet"
+    }
+}
+
+ResizeProbeDest : StackLayout {
+    id: root
+    currentIndex: 0
+
+    ResizeProbePage { id: dest }
+    Item { id: other }
+}
+
+StackResizeProbe : Item {
+    id: root
+    anchors.fill: parent
+
+    SplitView {
+        id: split
+        width: fill
+        height: fill
+        orientation: Dil.Horizontal
+
+        Rectangle {
+            id: rail
+            color: "#222222"
+            SplitView.preferredWidth: 100
+            SplitView.minimumWidth: 100
+            SplitView.maximumWidth: 100
+        }
+
+        StackView {
+            id: stack
+            SplitView.fillWidth: true
+            SplitView.minimumWidth: 50
+
+            initialItem: first
+
+            pushEnter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 200 } }
+            pushExit:  Transition { NumberAnimation { property: "opacity"; from: 1; to: 0; duration: 120 } }
+            popEnter:  Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 200 } }
+            popExit:   Transition { NumberAnimation { property: "opacity"; from: 1; to: 0; duration: 120 } }
+
+            ResizeProbeDest { id: first }
+        }
+    }
+}
