@@ -1984,6 +1984,16 @@ pub fn split_drag(cx: &mut Cx, owner: ItemId, pane_box: ItemId, i: i32, d: f32, 
         if k != fill
             && let Some(l) = t.n(panes[k as usize]).layout.as_mut()
         {
+            let pref = if horizontal { l.pref_w } else { l.pref_h };
+            // what it said before the first move, for its binding to be told from a new
+            // wish (LayoutAttached::bound_preferred)
+            if s.scale > 0.0 {
+                if l.drag_scale != s.scale || pref != l.drag_to {
+                    l.drag_from = pref;
+                }
+                l.drag_to = s.size[k as usize];
+                l.drag_scale = s.scale;
+            }
             *(if horizontal { &mut l.pref_w } else { &mut l.pref_h }) = s.size[k as usize];
         }
     }

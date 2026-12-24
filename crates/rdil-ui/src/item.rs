@@ -233,6 +233,12 @@ pub struct LayoutAttached {
     pub along: Align,
     /// Layout.centerIn
     pub center: bool,
+    /// A SplitView's drag writes the pane's size into pref_w (pref_h), over what its
+    /// binding gave: `drag_from` is what the binding had said and `drag_to` what the drag
+    /// left, both px at `drag_scale` (0: not dragged).
+    pub drag_from: f32,
+    pub drag_to: f32,
+    pub drag_scale: f32,
 }
 
 impl Default for LayoutAttached {
@@ -254,11 +260,34 @@ impl Default for LayoutAttached {
             v_align: Align::Stretch,
             along: Align::Stretch,
             center: false,
+            drag_from: 0.0,
+            drag_to: 0.0,
+            drag_scale: 0.0,
         }
     }
 }
 
 impl LayoutAttached {
+    /// What a binding of Layout.preferredWidth (or Height; SplitView.* is the same) leaves
+    /// in the field, given that it works out to `v`. A binding that reads geometry runs
+    /// again whenever content changes anywhere -- a menu opening is enough -- and one that
+    /// says what it said before a SplitView's drag has nothing new to ask: the dragged
+    /// size stays.
+    pub fn bound_preferred(&mut self, horizontal: bool, v: f32, scale: f32) -> f32 {
+        let pref = if horizontal { self.pref_w } else { self.pref_h };
+        if self.drag_scale > 0.0 && scale > 0.0 && pref == self.drag_to {
+            let k = scale / self.drag_scale;
+            if (v - self.drag_from * k).abs() < 0.01 + 1.0e-4 * v {
+                self.drag_from = v;
+                self.drag_to = pref * k;
+                self.drag_scale = scale;
+                return self.drag_to;
+            }
+        }
+        self.drag_scale = 0.0;
+        v
+    }
+
     pub fn margin(&self, m: f32) -> f32 {
         if m > UNSET_MARGIN { m } else { self.margins }
     }

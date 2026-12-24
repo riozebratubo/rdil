@@ -5635,6 +5635,12 @@ rdil_test::rdil_test_rows!({name}, {}, {row}, [{}], |dil_row| {{
             Sink::Field => {
                 let place = self.place(e, spec.field);
                 let v = if spec.length { self.length_ex(value, k) } else { self.for_field(spec, value, self.ex(value, k)) };
+                // kept where a SplitView's drag put it while the binding says what it said
+                // before the drag (LayoutAttached::bound_preferred)
+                let v = match place.strip_suffix(".pref_w").map(|l| (l, true)).or_else(|| place.strip_suffix(".pref_h").map(|l| (l, false))) {
+                    Some((l, horizontal)) if spec.field.starts_with("layout->") => format!("{{ let dil_b = {v}; {l}.bound_preferred({horizontal}, dil_b, c.scale) }}"),
+                    _ => v,
+                };
                 // What a component says it measures to is read by whoever holds it, and
                 // that read is a content read, which only looks again when something says
                 // the content changed. Saying so here is what makes a label that measured

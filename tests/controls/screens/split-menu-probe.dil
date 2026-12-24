@@ -1,0 +1,60 @@
+// A divider dragged, then a menu opened from a button in the pane it sized:
+// the panes stay where the drag left them (split_menu_test.rs).
+
+SplitMenuProbe : Item {
+    id: root
+    width: fill
+    height: fill
+    property bool wide: true
+
+    Page {
+        anchors.fill: parent
+        SplitView {
+            id: split
+            anchors.fill: parent
+            orientation: Dil.Horizontal
+
+            StackView {
+                id: left
+                SplitView.minimumWidth: 50
+                SplitView.preferredWidth: parent.width / 4
+                SplitView.fillWidth: !wide
+                initialItem: leftPage
+                Page {
+                    id: leftPage
+                    Menu {
+                        id: menu
+                        modal: true
+                        dim: false
+                        MenuItem { text: "Curve profile" }
+                        MenuItem { text: "Line profile" }
+                    }
+                    Button {
+                        id: plus
+                        width: 48
+                        height: 48
+                        anchors.right: parent.right
+                        anchors.rightMargin: 10
+                        anchors.bottom: parent.bottom
+                        anchors.bottomMargin: 10
+                        text: "+"
+                        onClicked: { menu.popup(this, Dil.point(width - menu.width, -menu.height)) }
+                    }
+                }
+            }
+            StackView {
+                id: right
+                SplitView.minimumWidth: 200
+                SplitView.fillWidth: wide
+                visible: wide
+                initialItem: rightPage
+                Rectangle { id: rightPage; color: "white" }
+            }
+        }
+    }
+
+    function restore() { left.SplitView.preferredWidth = 300 }
+    readonly property real leftW: left.width
+    readonly property bool menuUp: menu.opened
+    readonly property real menuW: menu.width
+}
