@@ -453,6 +453,8 @@ pub struct Gpu {
     swap: u64,
     swap_w: i32,
     swap_h: i32,
+    /// the size the host asked for when it was made, which the surface may not have given
+    swap_asked: (i32, i32),
     swap_imgs: Vec<ImageId>,
     swap_fbs: Vec<FbId>,
     swap_done: Vec<u64>,
@@ -801,6 +803,7 @@ impl Gpu {
             swap: 0,
             swap_w: 0,
             swap_h: 0,
+            swap_asked: (0, 0),
             swap_imgs: Vec::new(),
             swap_fbs: Vec::new(),
             swap_done: Vec::new(),
@@ -1066,6 +1069,15 @@ impl Gpu {
     pub fn free_buffer(&mut self, id: BufId) {
         if let Some(b) = self.bufs.take(id) {
             self.retire(Retired::Buf(b));
+        }
+    }
+
+    /// The same at once, not when the frame slot comes round again: only for a buffer
+    /// nothing submitted still reads (one run_uploads_now() staged from, once it has
+    /// answered true: it waits for the queue).
+    pub fn free_buffer_now(&mut self, id: BufId) {
+        if let Some(b) = self.bufs.take(id) {
+            self.destroy(Retired::Buf(b));
         }
     }
 
@@ -1913,9 +1925,12 @@ impl Gpu {
         (self.swap_w, self.swap_h)
     }
 
-    /// Whether there is a swapchain fit to draw into at w x h.
+    /// Whether there is a swapchain fit to draw into at w x h: one made when the host asked
+    /// for that size. Not one *of* that size -- the surface decides its extent, and where it
+    /// gives another (a window mid-resize, a compositor that scales) comparing the two made
+    /// a swapchain again at every frame.
     pub fn swap_fits(&self, w: i32, h: i32) -> bool {
-        self.swap != 0 && !self.swap_dirty && self.swap_w == w && self.swap_h == h
+        self.swap != 0 && !self.swap_dirty && self.swap_asked == (w, h)
     }
 
     /// Whether the swapchain's images take a copy (the retained frame's way to the screen).
@@ -2004,6 +2019,7 @@ impl Gpu {
         self.swap = fresh;
         self.swap_w = ext.width as i32;
         self.swap_h = ext.height as i32;
+        self.swap_asked = (w, h);
         // dirty until every view, framebuffer and semaphore exists: a failure below must
         // make the next frame start over rather than draw with lists that are short
         self.swap_dirty = true;

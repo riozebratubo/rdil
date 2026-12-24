@@ -111,7 +111,7 @@ impl Display {
         // SAFETY: the display's own NUL-terminated list, EGL's for its life; or null.
         let ext = unsafe { eglQueryString(self.d, 0x3055) };
         // SAFETY: as above.
-        !ext.is_null() && unsafe { CStr::from_ptr(ext) }.to_bytes().split(|b| *b == b' ').any(|e| e == name.as_bytes())
+        !ext.is_null() && crate::egl_damage::has_extension(unsafe { CStr::from_ptr(ext) }.to_bytes(), name)
     }
 
     /// P14's extensions.
@@ -122,19 +122,12 @@ impl Display {
             let p = eglGetProcAddress(name.as_ptr());
             (!p.is_null()).then(|| core::mem::transmute::<*const c_void, Rects>(p))
         };
-        let partial = self.has("EGL_KHR_partial_update");
-        Damage {
-            // KHR_partial_update brings the same query
-            age: self.has("EGL_EXT_buffer_age") || partial,
-            set: if partial { f(c"eglSetDamageRegionKHR") } else { None },
-            swap: if self.has("EGL_KHR_swap_buffers_with_damage") {
-                f(c"eglSwapBuffersWithDamageKHR")
-            } else if self.has("EGL_EXT_swap_buffers_with_damage") {
-                f(c"eglSwapBuffersWithDamageEXT")
-            } else {
-                None
-            },
-        }
+        // which of them the display has, read as every EGL host reads them (egl_damage)
+        // SAFETY: the display's own NUL-terminated list, EGL's for its life; or null.
+        let ext = unsafe { eglQueryString(self.d, 0x3055) };
+        // SAFETY: as above.
+        let caps = if ext.is_null() { Default::default() } else { crate::egl_damage::caps(unsafe { CStr::from_ptr(ext) }.to_bytes()) };
+        Damage { age: caps.age, set: caps.set_proc.and_then(f), swap: caps.swap_proc.and_then(f) }
     }
 
     /// A surface for the window, whose buffers take the config's format.

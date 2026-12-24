@@ -286,6 +286,14 @@ impl Cx {
         }
     }
 
+    /// What was asked of the next frame, dropped: for a host whose frame was built and not
+    /// shown, and is tried again later by a whole build, which asks again. (Left standing,
+    /// the request was read again at every turn of the loop -- frame_wanted_in() takes
+    /// nothing -- and brought the retry straight back.) The timers are not touched.
+    pub fn drop_frame_wants(&mut self) {
+        self.wanted_at = None;
+    }
+
     /// Milliseconds until the soonest frame anything asked for -- an explicit request or a
     /// pending timer -- or None when the loop may sleep for good ("idle is free").
     pub fn frame_wanted_in(&self) -> Option<f64> {

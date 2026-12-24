@@ -1042,6 +1042,17 @@ wall clock snapped to the display's period otherwise (`rdil_core::pacing`):
   preview take only the *period* from DWM and step the pacer with the wall clock.
   The probe is DIL's `tools/dil-pacing/win_vsync_probe.cpp`.
 
+- **Linux**: the period is the output's own where the window system says it
+  (Wayland's `wl_output` mode, XRandR's mode on X11), learned from the frames
+  otherwise. Only with a period that was said does the Linux host divide frames
+  that cannot keep up (`DIL_DIVISOR`, §3): a period learned from the frames would
+  follow the divisor it was to judge. A frame's cost leaves out the time it waited
+  for the display (a buffer's age, a swapchain image).
+
+A present that fails is tried again at once, then a tenth of a second apart, then
+a second apart, on every host (`rdil_core::pacing::PresentRetry`) -- never back to
+back, and never given up on.
+
 If an animation looks uneven, check the pacing before the animation.
 `--frame-time 16ms` in the preview makes every frame claim exactly 16 ms, so
 `--frames N --shot` catches an animation at the same moment every time. That is

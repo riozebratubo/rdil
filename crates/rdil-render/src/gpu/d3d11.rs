@@ -10,10 +10,11 @@
 //!
 //! Video is decoded on a device beside this one (rdil-video), which hands its pictures over
 //! through draw_into().
+use super::shared::{self, BlurPass, Pass, Scissor};
 use super::{Format, FrameStats};
 use crate::draw::{
-    BLUR_REACH, BackdropRegion, BlendFactor, BlendMode, CachedLayerSlot, ClipRect, CustomEffect, DrawCmd, DrawList, DrawVert, EffectKind, EffectParams, HeldTarget, LayerPlan, Sampler, StencilMode, TextureId, VARIANT_COUNT, Variant, VariantParams, Vec2,
-    backdrop_params, backdrop_region, blend_needs_shader, draw_shared, effect_mesh, f2i, give_layer_plan, match_layers_in, note_texture, porter_duff, run_before_render, scale_columns_dp, set_draw_shared, take_layer_plan, variant_shader,
+    BackdropRegion, BlendFactor, BlendMode, CachedLayerSlot, ClipRect, CustomEffect, DrawCmd, DrawList, DrawShared, DrawVert, EffectKind, EffectParams, HeldTarget, LayerPlan, Sampler, StencilMode, TextureId, VARIANT_COUNT, Variant, VariantParams, Vec2,
+    backdrop_params, backdrop_region, blend_needs_shader, draw_shared, effect_mesh, f2i, match_layers_in, note_texture, porter_duff, run_before_render, scale_columns_dp, set_draw_shared, variant_shader,
 };
 
 use rdil_core::pod::bytes_of;
@@ -67,14 +68,16 @@ impl HeldTarget for Target {
         self.held = held;
     }
 }
+shared::pooled!(Target);
 
 #[derive(Clone)]
 struct CustomShader {
     glsl: String,
     code: &'static [u8],
     ps: Option<PixelShader>,
-    /// the same text as a vertex stage
+    /// custom_vs()'s entry: the text as a vertex stage, None for one that failed
     vs: Option<VertexShader>,
+    vs_stage: bool,
 }
 
 /// The backdrop copy a blend mode reads: one per format a target has -- the swap chain's,
@@ -94,6 +97,9 @@ struct State {
     layout: d3d::InputLayout,
     ps_main: PixelShader,
     cb: Buffer,
+    /// An ordinary command's constants: the pass's projection and how its texture is read,
+    /// one buffer per pair of flags (D3dFrame::plain_consts).
+    cb_plain: [Buffer; 4],
     blend_on: d3d::BlendState,
     blend_off: d3d::BlendState,
     raster: d3d::RasterizerState,
@@ -140,6 +146,8 @@ struct Backend {
     free_ids: Vec<u32>,
     targets: Vec<Target>,
     cache: Vec<CachedLayerSlot>,
+    /// the screen's, while render_to_rgba() draws another list (shared::cache_set_aside)
+    cache_aside: Vec<CachedLayerSlot>,
     custom: Vec<CustomShader>,
     backdrop: [Backdrop; 3],
     /// the shader variants, made the first time a command asks
@@ -498,10 +506,10 @@ fn registered(glsl: &str) -> Option<&'static [u8]> {
 
 fn custom_ps(b: &mut Backend, glsl: Option<&str>) -> Option<PixelShader> {
     let glsl = glsl.filter(|s| !s.is_empty())?;
-    if let Some(c) = b.custom.iter().find(|c| c.glsl == glsl) {
+    if let Some(c) = b.custom.iter().find(|c| !c.vs_stage && c.glsl == glsl) {
         return c.ps.clone();
     }
-    let mut c = CustomShader { glsl: glsl.to_string(), code: registered(glsl).unwrap_or(&[]), ps: None, vs: None };
+    let mut c = CustomShader { glsl: glsl.to_string(), code: registered(glsl).unwrap_or(&[]), ps: None, vs: None, vs_stage: false };
     if c.code.is_empty() {
         rdil_core::log::error("rdil", "a ShaderEffect has no Direct3D 11 shader: it was not translated (register_shader)");
     } else {
@@ -534,38 +542,31 @@ fn variant_ps(b: &mut Backend, v: Variant) -> Option<PixelShader> {
 /// shader's.
 fn custom_vs(b: &mut Backend, glsl: Option<&str>) -> Option<VertexShader> {
     let glsl = glsl.filter(|s| !s.is_empty())?;
-    if let Some(c) = b.custom.iter().find(|c| c.glsl == glsl && c.vs.is_some()) {
+    // Tried once, whatever came of it (`vs_stage`): a stage with no bytecode, or one the
+    // device would not take, was looked up, made and complained of again at every frame it
+    // was drawn.
+    if let Some(c) = b.custom.iter().find(|c| c.vs_stage && c.glsl == glsl) {
         return c.vs.clone();
     }
-    if let Some(bytes) = registered(glsl) {
-        return match b.dev.as_ref()?.create_vertex_shader(bytes) {
-            Ok(vs) => {
-                b.custom.push(CustomShader { glsl: glsl.to_string(), code: bytes, ps: None, vs: Some(vs.clone()) });
-                Some(vs)
-            }
-            Err(hr) => {
-                complain("CreateVertexShader", hr);
-                None
-            }
-        };
+    let mut c = CustomShader { glsl: glsl.to_string(), code: registered(glsl).unwrap_or(&[]), ps: None, vs: None, vs_stage: true };
+    if c.code.is_empty() {
+        rdil_core::log::error("rdil", "a ShaderEffect's vertex stage has no Direct3D 11 shader: it was not translated (register_shader)");
+    } else {
+        match b.dev.as_ref()?.create_vertex_shader(c.code) {
+            Ok(vs) => c.vs = Some(vs),
+            Err(hr) => complain("CreateVertexShader", hr),
+        }
     }
-    rdil_core::log::error("rdil", "a ShaderEffect's vertex stage has no Direct3D 11 shader: it was not translated (register_shader)");
-    None
+    b.custom.push(c);
+    b.custom.last().and_then(|c| c.vs.clone())
 }
 
 // ---- layer targets ----
-fn take_target(b: &mut Backend, mut w: i32, mut h: i32, mips: bool) -> i32 {
-    if w <= 0 || h <= 0 {
-        return -1;
-    }
-    w = w.min(4096);
-    h = h.min(4096);
-    for (i, t) in b.targets.iter_mut().enumerate() {
-        if !t.busy && !t.held && t.w == w && t.h == h && t.mips == mips {
-            t.busy = true;
-            t.idle = 0;
-            return i as i32;
-        }
+fn take_target(b: &mut Backend, w: i32, h: i32, mips: bool) -> i32 {
+    let Some((w, h)) = shared::target_size(w, h) else { return -1 };
+    let i = shared::pool_take(&mut b.targets, |t| t.w == w && t.h == h && t.mips == mips);
+    if i >= 0 {
+        return i;
     }
     let Some(dev) = b.dev.as_ref() else { return -1 };
     let mut d = Texture2dDesc::new(w as u32, h as u32, d3d::DXGI_FORMAT_R8G8B8A8_UNORM, d3d::D3D11_BIND_RENDER_TARGET | d3d::D3D11_BIND_SHADER_RESOURCE);
@@ -687,23 +688,8 @@ fn blend_lcd(b: &mut Backend) -> Option<d3d::BlendState> {
 }
 
 fn trim_targets(b: &mut Backend) {
-    let mut remap = vec![-1i32; b.targets.len()];
-    let mut kept = Vec::with_capacity(b.targets.len());
-    for (i, mut t) in std::mem::take(&mut b.targets).into_iter().enumerate() {
-        if t.held || t.busy {
-            t.idle = 0;
-        } else {
-            t.idle += 1;
-        }
-        if t.idle <= 60 {
-            remap[i] = kept.len() as i32;
-            kept.push(t);
-        }
-    }
-    b.targets = kept;
-    for c in &mut b.cache {
-        c.target = if c.target >= 0 { remap[c.target as usize] } else { -1 };
-    }
+    // (a target's texture and views go as it is dropped)
+    shared::pool_trim(&mut b.targets, &mut b.cache, &mut b.cache_aside, |_| {});
 }
 
 // ---- buffers and state ----
@@ -745,7 +731,9 @@ fn make_state(b: &mut Backend) -> bool {
             InputElement { semantic: c"COLOR", format: d3d::DXGI_FORMAT_R8G8B8A8_UNORM, offset: 16 },
         ];
         let layout = dev.create_input_layout(&el, code::VS_MAIN).map_err(step("CreateInputLayout"))?;
-        let cb = dev.create_dynamic_buffer((CONSTS_FLOATS * 4) as u32, d3d::D3D11_BIND_CONSTANT_BUFFER).map_err(step("constant buffer"))?;
+        let consts = || dev.create_dynamic_buffer((CONSTS_FLOATS * 4) as u32, d3d::D3D11_BIND_CONSTANT_BUFFER).map_err(step("constant buffer"));
+        let cb = consts()?;
+        let cb_plain = [consts()?, consts()?, consts()?, consts()?];
         let blend_on = dev.create_blend_state(&blend_desc(true)).map_err(step("blend state"))?;
         let blend_off = dev.create_blend_state(&blend_desc(false)).map_err(step("blend state"))?;
         let raster = dev.create_rasterizer_state(true).map_err(step("rasterizer state"))?;
@@ -757,7 +745,7 @@ fn make_state(b: &mut Backend) -> bool {
         let mut td = Texture2dDesc::new(1, 1, d3d::DXGI_FORMAT_R8G8B8A8_UNORM, d3d::D3D11_BIND_SHADER_RESOURCE);
         td.usage = d3d::D3D11_USAGE_IMMUTABLE;
         let white = dev.create_texture2d(&td, Some((&[0xFF; 4], 4))).and_then(|t| dev.create_shader_resource_view(&t)).map_err(step("white texture"))?;
-        Ok(State { vs, layout, ps_main, cb, blend_on, blend_off, raster, depth_off, sampler, white })
+        Ok(State { vs, layout, ps_main, cb, cb_plain, blend_on, blend_off, raster, depth_off, sampler, white })
     })();
     b.state = made.ok();
     b.state.is_some()
@@ -1242,19 +1230,419 @@ fn clear_damage(ctx: &Context, screen: &RenderTargetView) {
     ctx.clear_view(screen, sh.clear, r);
 }
 
-/// The pass that is the screen's: the only one, with no layer in the app.
-#[inline(always)]
-fn on_screen(pass: usize) -> bool {
-    !DrawList::layered() || pass == 0
+/// What a target, a pass, a draw call and an effect's pass are in Direct3D 11: the backend
+/// of one draw list for `shared::draw_passes`.
+struct D3dFrame<'a> {
+    b: &'a mut Backend,
+    dl: &'a DrawList,
+    dev: Device,
+    ctx: Context,
+    /// the target of pass 0
+    screen: &'a RenderTargetView,
+    sh: DrawShared,
+    // (the states, each a counted reference of its own: nothing borrows `b` for them)
+    vs: VertexShader,
+    ps_main: PixelShader,
+    cb: Buffer,
+    cb_plain: [Buffer; 4],
+    blend_on: d3d::BlendState,
+    blend_off: d3d::BlendState,
+    depth_off: DepthStencilState,
+    sampler: d3d::SamplerState,
+    white: ShaderResourceView,
+    vbo: Buffer,
+    ibo: Buffer,
+    // -- the pass being drawn --
+    proj: [f32; 4],
+    /// its target; -1 for the screen
+    cur_ti: i32,
+    /// plain_consts(): which of the four buffers hold this pass's projection, and which is
+    /// bound (-1: another buffer is)
+    plain_have: [bool; 4],
+    plain_bound: i32,
+    bound_sampler: Sampler,
+    /// Bound already, so a run of commands on one texture and one scissor -- most of a
+    /// screen -- sets neither again; None while what is bound is not what the last
+    /// ordinary command bound.
+    bound_srv: Option<ShaderResourceView>,
+    last_sc: Option<Scissor>,
+    // -- the effect being run --
+    pr: Option<PixelShader>,
+    blur: Option<PixelShader>,
 }
 
-/// A layer drawn back.
-#[inline(always)]
-fn from_layer(c: &DrawCmd) -> bool {
-    DrawList::layered() && c.tex_pass >= 0
+impl D3dFrame<'_> {
+    /// What every pass starts from, its target bound and cleared.
+    fn pass_state(&mut self, vw: i32, vh: i32) {
+        let ctx = &self.ctx;
+        ctx.rs_set_viewport(vw as f32, vh as f32);
+        ctx.ia_set_vertex_buffer(&self.vbo, 20);
+        ctx.ia_set_index_buffer(&self.ibo);
+        ctx.ps_set_shader(&self.ps_main);
+        ctx.om_set_blend_state(&self.blend_on);
+        self.plain_have = [false; 4];
+        self.plain_bound = -1;
+        self.bound_sampler = Sampler::Linear;
+        self.bound_srv = None;
+        self.last_sc = None;
+    }
+
+    /// An ordinary command's constants: the pass's projection and how its texture is read,
+    /// in the buffer kept for that pair of flags -- written the first time the pass asks
+    /// for the pair and only bound after that. A list that goes from text (the one-channel
+    /// atlas) to a picture and back binds another buffer where it used to write the whole
+    /// block again each time.
+    fn plain_consts(&mut self, premul: bool, r8: bool) {
+        let k = usize::from(premul) | usize::from(r8) << 1;
+        if self.plain_bound == k as i32 {
+            return;
+        }
+        let cb = &self.cb_plain[k];
+        if !std::mem::replace(&mut self.plain_have[k], true) {
+            let mut c = [0.0f32; CONSTS_FLOATS];
+            c[0..4].copy_from_slice(&self.proj);
+            c[4] = f32::from(u8::from(premul));
+            c[5] = f32::from(u8::from(r8));
+            self.ctx.write_buffer(cb, bytes_of(&c[..]));
+        }
+        self.ctx.vs_set_constant_buffer(0, cb);
+        self.ctx.ps_set_constant_buffer(0, cb);
+        self.plain_bound = k as i32;
+    }
+
+    /// Any other draw's constants, in the buffer every one of them writes.
+    fn consts(&mut self, proj: &[f32; 4], a: ConstArgs) {
+        set_consts(&self.ctx, &self.cb, proj, a);
+        self.plain_bound = -1;
+    }
+
+    /// Target `ti` bound, cleared and sized, a shader and an effect's constants set (w x h
+    /// is what the pass was asked for; the target itself is no more than 4096).
+    fn fx_into(&mut self, ti: i32, w: i32, h: i32, ps: &PixelShader, a: ConstArgs) {
+        let t = &self.b.targets[ti as usize];
+        let ctx = &self.ctx;
+        ctx.om_set_render_target(Some(&t.rtv), None);
+        ctx.clear_render_target_view(&t.rtv, [0.0; 4]);
+        ctx.rs_set_viewport(w as f32, h as f32);
+        full_scissor(ctx, w, h);
+        ctx.ps_set_shader(ps);
+        self.consts(&proj_of(0.0, 0.0, w as f32, h as f32), ConstArgs { w, h, ..a });
+    }
+
+    fn fx_bind(&self, ti: i32) {
+        self.ctx.ps_set_shader_resources(0, &[Some(&self.b.targets[ti as usize].srv)]);
+    }
 }
 
-/// Draws the frame into `screen`, the target of pass 0.
+impl shared::Frame for D3dFrame<'_> {
+    fn stats(&mut self) -> &mut FrameStats {
+        &mut self.b.stats
+    }
+
+    fn match_layers(&mut self, dl: &DrawList, plan: &mut LayerPlan) {
+        match_layers_in(dl, plan, &mut self.b.cache, &mut self.b.targets);
+    }
+
+    fn take_target(&mut self, w: i32, h: i32) -> i32 {
+        take_target(self.b, w, h, false)
+    }
+
+    fn begin_screen(&mut self, ps: &mut Pass) -> bool {
+        self.cur_ti = -1;
+        self.ctx.om_set_render_target(Some(self.screen), None);
+        self.proj = proj_of(0.0, 0.0, ps.vw as f32, ps.vh as f32);
+        clear_damage(&self.ctx, self.screen);
+        self.pass_state(ps.vw, ps.vh);
+        true
+    }
+
+    fn begin_layer(&mut self, ps: &mut Pass, ti: i32) -> bool {
+        self.cur_ti = ti;
+        let bx = ps.pass.box_;
+        self.proj = proj_of(bx.x0, bx.y0, bx.x1, bx.y1);
+        let t = &mut self.b.targets[ti as usize];
+        // stencil-then-cover fills count in a stencil of the layer's own, from 0
+        ps.stencil_ok = ps.pass.stencil && attach_stencil(&self.dev, t);
+        if let (true, Some(dsv)) = (ps.stencil_ok, t.dsv.as_ref()) {
+            self.ctx.om_set_render_target(Some(&t.rtv), Some(dsv));
+            self.ctx.clear_stencil(dsv);
+        } else {
+            self.ctx.om_set_render_target(Some(&t.rtv), None);
+        }
+        self.ctx.clear_render_target_view(&t.rtv, [0.0; 4]);
+        // the size it was made at, which the pool may have capped
+        (ps.vw, ps.vh) = (t.w, t.h);
+        self.pass_state(ps.vw, ps.vh);
+        true
+    }
+
+    fn screen_damage(&self) -> Option<ClipRect> {
+        self.sh.partial.then_some(self.sh.damage)
+    }
+
+    fn draw(&mut self, ps: &Pass, cmd: &DrawCmd, sc: Scissor, src: i32, made: &[i32]) {
+        let dl = self.dl;
+        // Stencil-then-cover: its state before anything of the command is set. Found
+        // missing only after the command's shader, blend state and second texture were
+        // bound, the command was left out with all three still set for the next one.
+        let ss = stencil_state(self.b, cmd.stencil);
+        if cmd.stencil != StencilMode::None && ss.is_none() {
+            return;
+        }
+        if self.last_sc != Some(sc) {
+            self.ctx.rs_set_scissor(Rect { left: sc.x0, top: sc.y0, right: sc.x1, bottom: sc.y1 });
+            self.last_sc = Some(sc);
+        }
+        let srv: ShaderResourceView;
+        let (mut premul, mut r8) = (0.0f32, 0.0f32);
+        if src >= 0 {
+            // a layer being drawn back: an ordinary textured quad of its target
+            srv = self.b.targets[src as usize].srv.clone();
+            premul = 1.0;
+        } else {
+            let t = if cmd.tex != 0 { self.b.textures.get(cmd.tex as usize - 1) } else { None };
+            match t.and_then(|t| t.srv.as_ref().map(|s| (s, t.fmt))) {
+                Some((s, fmt)) => {
+                    srv = s.clone();
+                    r8 = if fmt == Some(Format::R8) { 1.0 } else { 0.0 };
+                }
+                None => srv = self.white.clone(),
+            }
+        }
+        if cmd.sampler != self.bound_sampler {
+            if let Some(smp) = sampler_for(self.b, cmd.sampler) {
+                self.ctx.ps_set_sampler(0, &smp);
+            }
+            self.bound_sampler = cmd.sampler;
+        }
+        let plain = ConstArgs::default();
+        let proj = self.proj;
+        // A layer drawn back with a blend mode that reads the backdrop: the target under
+        // it copied, bound second, and the BlendShader drawing the finished pixels,
+        // blending off.
+        if src >= 0 && blend_needs_shader(cmd.blend) {
+            // (the copy and the two textures below bind their own)
+            self.bound_srv = None;
+            self.last_sc = None;
+            let bps = variant_ps(self.b, Variant::BlendShader);
+            let q = dl.indices()[cmd.idx_offset as usize] as usize;
+            let vtx = dl.vertices();
+            let corner = |i: usize| ps.space.to_target(vtx[i].pos);
+            let under = if ps.screen() { self.screen.texture() } else { Some(self.b.targets[self.cur_ti as usize].tex.clone()) };
+            if let (Some(bps), Some(under)) = (bps, under)
+                && let Some(br) = backdrop_region(corner(q), corner(q + 1), corner(q + 3), sc.x0, sc.y0, sc.x1, sc.y1, ps.vw, ps.vh)
+            {
+                let f = if ps.screen() { under.desc().format } else { d3d::DXGI_FORMAT_R8G8B8A8_UNORM };
+                if let Some((bsrv, cw, ch)) = copy_backdrop(self.b, &under, f, &br) {
+                    let bvp = backdrop_params(cmd.blend, corner(q), corner(q + 1), corner(q + 3), &br, cw, ch, false);
+                    self.ctx.ps_set_shader(&bps);
+                    self.consts(&proj, ConstArgs { premul, r8, vp: Some(&bvp), ..plain });
+                    let ctx = &self.ctx;
+                    ctx.ps_set_shader_resources(0, &[Some(&srv), Some(&bsrv)]);
+                    ctx.om_set_blend_state(&self.blend_off);
+                    ctx.draw_indexed(cmd.elem_count, cmd.idx_offset, 0);
+                    ctx.om_set_blend_state(&self.blend_on);
+                    ctx.ps_set_shader_resources(0, &[None, None]);
+                    ctx.ps_set_shader(&self.ps_main);
+                    return;
+                }
+            }
+        }
+        // a shader variant: its own pixel shader and parameters for this one command, then
+        // the main shader and constants again
+        let vps = if cmd.variant != Variant::None { variant_ps(self.b, cmd.variant) } else { None };
+        let vparams = if vps.is_some() && cmd.vparams >= 0 { dl.variant_params().get(cmd.vparams as usize) } else { None };
+        if let Some(vps) = vps.as_ref() {
+            self.ctx.ps_set_shader(vps);
+            self.consts(&proj, ConstArgs { premul, r8, vp: vparams, ..plain });
+        } else {
+            self.plain_consts(premul != 0.0, r8 != 0.0);
+        }
+        if !self.bound_srv.as_ref().is_some_and(|s| s.same(&srv)) {
+            self.ctx.ps_set_shader_resources(0, &[Some(&srv)]);
+            self.bound_srv = Some(srv);
+        }
+        // a variant's second texture: the layer tagged tex1, at t1; white where there is none
+        let t1_bound = vps.is_some() && cmd.tex1.is_some();
+        if t1_bound {
+            let sp = dl.pass_of(cmd.tex1);
+            let ti = if sp > 0 { made.get(sp as usize).copied().unwrap_or(-1) } else { -1 };
+            let t1 = if ti >= 0 { &self.b.targets[ti as usize].srv } else { &self.white };
+            self.ctx.ps_set_shader_resources(1, &[Some(t1)]);
+        }
+        // layer.blendMode: a blend state for this one command
+        let mut blended = cmd.blend != BlendMode::Normal && !blend_needs_shader(cmd.blend);
+        if blended {
+            if let Some(s) = blend_for(self.b, cmd.blend) {
+                self.ctx.om_set_blend_state(&s);
+            }
+        } else if vps.is_some()
+            && cmd.variant == Variant::LcdText
+            && let Some(lcd) = blend_lcd(self.b)
+        {
+            self.ctx.om_set_blend_state(&lcd);
+            blended = true; // blend_on again after it
+        }
+        // stencil-then-cover: the counting writes no colour
+        let counting = cmd.stencil == StencilMode::FillNonZero || cmd.stencil == StencilMode::FillEvenOdd;
+        if let Some(ss) = ss.as_ref() {
+            self.ctx.om_set_depth_stencil_state(ss, 0);
+            if counting && let Some(nc) = blend_no_colour(self.b) {
+                self.ctx.om_set_blend_state(&nc);
+            }
+        }
+        let ctx = &self.ctx;
+        ctx.draw_indexed(cmd.elem_count, cmd.idx_offset, 0);
+        if ss.is_some() {
+            ctx.om_set_depth_stencil_state(&self.depth_off, 0);
+            if counting {
+                ctx.om_set_blend_state(&self.blend_on);
+            }
+        }
+        if blended {
+            ctx.om_set_blend_state(&self.blend_on);
+        }
+        if t1_bound {
+            ctx.ps_set_shader_resources(1, &[None]);
+        }
+        if vps.is_some() {
+            ctx.ps_set_shader(&self.ps_main);
+        }
+    }
+
+    fn end_pass(&mut self, _ps: &Pass) {
+        if self.bound_sampler != Sampler::Linear {
+            self.ctx.ps_set_sampler(0, &self.sampler);
+            self.bound_sampler = Sampler::Linear;
+        }
+    }
+
+    fn fx_begin(&mut self, fx: &EffectParams, si: i32) -> Option<(i32, i32)> {
+        let pr = if fx.kind == EffectKind::Custom { custom_ps(self.b, self.dl.shader(fx.program)) } else { effect_ps(self.b, fx.kind) };
+        self.pr = Some(pr?);
+        self.ctx.om_set_blend_state(&self.blend_off);
+        let t = &self.b.targets[si as usize];
+        Some((t.w, t.h))
+    }
+
+    fn fx_blur_ready(&mut self) -> bool {
+        self.blur = effect_ps(self.b, EffectKind::Blur);
+        self.blur.is_some()
+    }
+
+    fn fx_blur_pass(&mut self, bp: &BlurPass) {
+        let Some(blur) = self.blur.clone() else { return };
+        self.fx_into(bp.to, bp.w, bp.h, &blur, ConstArgs { fx: Some(&bp.fx), step_x: bp.step_x, step_y: bp.step_y, ..ConstArgs::default() });
+        self.fx_bind(bp.from);
+        draw_fx_quad(self.b, bp.w, bp.h);
+    }
+
+    fn fx_shadow(&mut self, fx: &EffectParams, out: i32, down: i32, si: i32, tw: i32, th: i32) {
+        let Some(pr) = self.pr.clone() else { return };
+        let (ow, oh) = (self.b.targets[out as usize].w, self.b.targets[out as usize].h);
+        self.fx_into(out, ow, oh, &pr, ConstArgs { fx: Some(fx), ..ConstArgs::default() });
+        self.fx_bind(down);
+        draw_fx_quad(self.b, tw, th);
+        // the layer itself over it, premultiplied onto premultiplied
+        self.ctx.om_set_blend_state(&self.blend_on);
+        self.ctx.ps_set_shader(&self.ps_main);
+        self.consts(&proj_of(0.0, 0.0, tw as f32, th as f32), ConstArgs { premul: 1.0, ..ConstArgs::default() });
+        self.fx_bind(si);
+        draw_fx_quad(self.b, tw, th);
+    }
+
+    fn fx_filter(&mut self, fx: &EffectParams, out: i32, si: i32, tw: i32, th: i32, made: &[i32]) {
+        let dl = self.dl;
+        let Some(pr) = self.pr.clone() else { return };
+        // a ShaderEffect's numbers and own textures
+        let ce = if fx.kind == EffectKind::Custom && fx.custom >= 0 { dl.customs().get(fx.custom as usize) } else { None };
+        let (ow, oh) = (self.b.targets[out as usize].w, self.b.targets[out as usize].h);
+        self.fx_into(out, ow, oh, &pr, ConstArgs { fx: Some(fx), ce, ..ConstArgs::default() });
+        self.fx_bind(si);
+        // Its own textures at t1..t3: an Image's picture, or the layer its item was drawn
+        // into; white where there is none. Its vertex stage over its mesh, when it has one.
+        let cvs = ce.filter(|ce| ce.vertex >= 0).and_then(|ce| custom_vs(self.b, dl.shader(ce.vertex)));
+        let (b, ctx) = (&mut *self.b, &self.ctx);
+        if let Some(ce) = ce {
+            let mut ex = [&self.white, &self.white, &self.white];
+            for k in 0..3 {
+                let own = if ce.tex[k] != 0 { b.textures.get(ce.tex[k] as usize - 1).and_then(|t| t.srv.as_ref()) } else { None };
+                if let Some(own) = own {
+                    ex[k] = own;
+                } else if ce.key[k].is_some() {
+                    let sp = dl.pass_of(ce.key[k]);
+                    let ti = if sp > 0 { made.get(sp as usize).copied().unwrap_or(-1) } else { -1 };
+                    if ti >= 0 {
+                        ex[k] = &b.targets[ti as usize].srv;
+                    }
+                }
+            }
+            ctx.ps_set_shader_resources(1, &[Some(ex[0]), Some(ex[1]), Some(ex[2])]);
+        }
+        if let (Some(cvs), Some(ce)) = (cvs, ce) {
+            // dil_Matrix: dp to clip space over the target, y down, column-major as GL's
+            let mut m = [2.0 / tw as f32, 0.0, 0.0, 0.0, 0.0, -2.0 / th as f32, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0, 1.0, 0.0, 1.0];
+            scale_columns_dp(&mut m, ce.dp);
+            if ensure_buffer(&self.dev, &mut b.cb_vs, size_of_val(&m), d3d::D3D11_BIND_CONSTANT_BUFFER)
+                && let Some(cb_vs) = b.cb_vs.as_ref()
+            {
+                ctx.write_buffer(cb_vs, bytes_of(&m[..]));
+                ctx.vs_set_constant_buffer(1, cb_vs);
+            }
+            let mut mesh = Vec::new();
+            effect_mesh(ce, tw, th, &mut mesh);
+            let vtx_mesh: Vec<DrawVert> = mesh.as_chunks::<4>().0.iter().map(|q| fx_vert(q[0], q[1], q[2], q[3])).collect();
+            if ensure_buffer(&self.dev, &mut b.mesh_vbo, size_of_val(&vtx_mesh[..]), d3d::D3D11_BIND_VERTEX_BUFFER)
+                && let Some(mesh_vbo) = b.mesh_vbo.as_ref()
+            {
+                ctx.write_buffer(mesh_vbo, bytes_of(&vtx_mesh[..]));
+                ctx.ia_set_vertex_buffer(mesh_vbo, 20);
+                ctx.ia_set_triangle_list();
+                ctx.vs_set_shader(&cvs);
+                ctx.draw(vtx_mesh.len() as u32, 0);
+                ctx.vs_set_shader(&self.vs);
+            }
+        } else {
+            draw_fx_quad(b, tw, th);
+        }
+        if ce.is_some() {
+            ctx.ps_set_shader_resources(1, &[None, None, None]);
+        }
+    }
+
+    fn fx_end(&mut self) {
+        self.ctx.om_set_blend_state(&self.blend_on);
+        // the next pass draws from the frame's own buffers again
+        self.ctx.ia_set_vertex_buffer(&self.vbo, 20);
+        self.ctx.ia_set_index_buffer(&self.ibo);
+    }
+
+    /// layer.mipmap: the finished texture copied into one with a mip chain, which is then made.
+    fn mipmap(&mut self, ti: i32) -> i32 {
+        let src = ti as usize;
+        let dst = take_target(self.b, self.b.targets[src].w, self.b.targets[src].h, true);
+        if dst < 0 {
+            return -1;
+        }
+        self.ctx.om_set_render_target(None, None);
+        self.ctx.copy_region(&self.b.targets[dst as usize].tex, &self.b.targets[src].tex, None);
+        self.ctx.generate_mips(&self.b.targets[dst as usize].srv);
+        dst
+    }
+
+    fn keep(&mut self, pi: usize, key: u64, target: i32) {
+        self.b.cache[pi].key = key;
+        self.b.cache[pi].target = target;
+        self.b.targets[target as usize].held = true;
+    }
+
+    fn trim(&mut self) {
+        trim_targets(self.b);
+    }
+}
+
+/// Draws the frame into `screen`, the target of pass 0. The order of a frame is
+/// shared::draw_passes(); what a target, a pass and a draw call are here is D3dFrame.
 fn render_into(b: &mut Backend, dl: &DrawList, screen: &RenderTargetView, fb_w: i32, fb_h: i32) {
     if !b.ready || b.lost || fb_w <= 0 || fb_h <= 0 {
         return;
@@ -1276,463 +1664,45 @@ fn render_into(b: &mut Backend, dl: &DrawList, screen: &RenderTargetView, fb_w: 
     };
     ctx.write_buffer(&vbo, bytes_of(vtx));
     ctx.write_buffer(&ibo, bytes_of(idx));
-    // (the states, each a counted reference of its own: nothing below borrows `b` for them)
     let Some(st) = b.state.as_ref() else { return };
-    let (vs, ps_main, cb, blend_on, blend_off, depth_off, sampler, white) = (st.vs.clone(), st.ps_main.clone(), st.cb.clone(), st.blend_on.clone(), st.blend_off.clone(), st.depth_off.clone(), st.sampler.clone(), st.white.clone());
     ctx.ia_set_input_layout(&st.layout);
     ctx.ia_set_triangle_list();
-    ctx.vs_set_shader(&vs);
+    ctx.vs_set_shader(&st.vs);
     ctx.rs_set_state(&st.raster);
-    ctx.om_set_depth_stencil_state(&depth_off, 0);
-    ctx.ps_set_sampler(0, &sampler);
-    ctx.om_set_blend_state(&blend_on);
-    let passes = dl.passes();
-    let cmds = dl.commands();
-    // (without a layer in the app the rest of this is not in it: DrawList::layered)
-    let n = if DrawList::layered() { passes.len() } else { passes.len().min(1) };
-    for t in &mut b.targets {
-        t.busy = false;
-    }
-    b.stats = FrameStats::default();
-    // The frame's plan (draw::LayerPlan): which commands each pass holds, what draws each
-    // back, every layer's key (the same as gl.rs's) and the depths there are, deepest
-    // first -- worked out once, by the damage tracker when it ran, and kept between frames
-    // so a frame allocates nothing.
-    let mut plan = take_layer_plan(dl);
-    // last frame's texture for every layer whose key holds, found by what drew it rather
-    // than by its number this frame
-    if DrawList::layered() {
-        match_layers_in(dl, &mut plan, &mut b.cache, &mut b.targets);
-    }
-    let LayerPlan { of_pass, back_by, key, made, hit, levels, .. } = &mut plan;
-    let sh = draw_shared();
-    let plain = ConstArgs::default();
-    for &level in levels.iter() {
-        for pi in 0..n {
-            let p = passes[pi];
-            if p.depth != level {
-                continue;
-            }
-            if hit[pi] {
-                b.stats.layers_cached += 1;
-                continue;
-            }
-            if !on_screen(pi) {
-                b.stats.layers_drawn += 1;
-            }
-            let (mut vw, mut vh) = (fb_w, fb_h);
-            let proj;
-            let mut stencil_ok = false; // this pass's target has a stencil
-            if on_screen(pi) {
-                ctx.om_set_render_target(Some(screen), None);
-                proj = proj_of(0.0, 0.0, fb_w as f32, fb_h as f32);
-                clear_damage(&ctx, screen);
-            } else {
-                // layer.textureSize: a texture of its own size, the box drawn scaled to
-                // fill it
-                vw = if p.tex_w > 0 { p.tex_w } else { f2i(p.box_.x1 - p.box_.x0 + 0.5) };
-                vh = if p.tex_h > 0 { p.tex_h } else { f2i(p.box_.y1 - p.box_.y0 + 0.5) };
-                let ti = take_target(b, vw, vh, false);
-                made[pi] = ti;
-                if ti < 0 {
-                    continue;
-                }
-                proj = proj_of(p.box_.x0, p.box_.y0, p.box_.x1, p.box_.y1);
-                let t = &mut b.targets[ti as usize];
-                // stencil-then-cover fills count in a stencil of the layer's own, from 0
-                stencil_ok = p.stencil && attach_stencil(&dev, t);
-                if let (true, Some(dsv)) = (stencil_ok, t.dsv.as_ref()) {
-                    ctx.om_set_render_target(Some(&t.rtv), Some(dsv));
-                    ctx.clear_stencil(dsv);
-                } else {
-                    ctx.om_set_render_target(Some(&t.rtv), None);
-                }
-                ctx.clear_render_target_view(&t.rtv, [0.0; 4]);
-            }
-            ctx.rs_set_viewport(vw as f32, vh as f32);
-            ctx.ia_set_vertex_buffer(&vbo, 20);
-            ctx.ia_set_index_buffer(&ibo);
-            ctx.ps_set_shader(&ps_main);
-            ctx.om_set_blend_state(&blend_on);
-            let (mut last_premul, mut last_r8) = (-1.0f32, -1.0f32);
-            let mut consts_set = false; // the pass's projection is in the buffer
-            let mut bound_sampler = Sampler::Linear;
-            // Bound already, so a run of commands on one texture and one scissor -- most of
-            // a screen -- sets neither again (as gl.rs); None while what is bound is not
-            // what the last ordinary command bound.
-            let mut bound_srv: Option<ShaderResourceView> = None;
-            let mut last_sc: Option<Rect> = None;
-            // box pixels to target pixels: 1 unless the layer has a texture size of its own
-            let kx = if on_screen(pi) { 1.0 } else { vw as f32 / (p.box_.x1 - p.box_.x0) };
-            let ky = if on_screen(pi) { 1.0 } else { vh as f32 / (p.box_.y1 - p.box_.y0) };
-            let (ox, oy) = if on_screen(pi) { (0.0, 0.0) } else { (p.box_.x0, p.box_.y0) };
-            // this pass's commands only
-            for &ci in &of_pass[pi] {
-                let cmd: &DrawCmd = &cmds[ci as usize];
-                if cmd.elem_count == 0 || cmd.clip.empty() {
-                    continue;
-                }
-                // a fill by stencil and cover where there is no stencil would cover its
-                // whole box: not drawn at all instead
-                if cmd.stencil != StencilMode::None && !stencil_ok {
-                    continue;
-                }
-                // whole pixels, rounded outward (see gl.rs)
-                let mut fx0 = ((cmd.clip.x0 - ox) * kx).floor();
-                let mut fx1 = ((cmd.clip.x1 - ox) * kx).ceil();
-                let mut fy0 = ((cmd.clip.y0 - oy) * ky).floor();
-                let mut fy1 = ((cmd.clip.y1 - oy) * ky).ceil();
-                // the screen's commands only inside the damage
-                if on_screen(pi) && sh.partial {
-                    fx0 = fx0.max(sh.damage.x0.floor());
-                    fx1 = fx1.min(sh.damage.x1.ceil());
-                    fy0 = fy0.max(sh.damage.y0.floor());
-                    fy1 = fy1.min(sh.damage.y1.ceil());
-                }
-                // (written as DIL's test is, so a NaN edge draws as it does there)
-                if fx1 <= fx0 || fy1 <= fy0 {
-                    continue;
-                }
-                let sc = Rect { left: f2i(fx0), top: f2i(fy0), right: f2i(fx1), bottom: f2i(fy1) };
-                if last_sc != Some(sc) {
-                    ctx.rs_set_scissor(sc);
-                    last_sc = Some(sc);
-                }
-                let srv: ShaderResourceView;
-                let (mut premul, mut r8) = (0.0f32, 0.0f32);
-                if from_layer(cmd) {
-                    let ti = made.get(cmd.tex_pass as usize).copied().unwrap_or(-1);
-                    if ti < 0 {
-                        continue;
-                    }
-                    srv = b.targets[ti as usize].srv.clone();
-                    premul = 1.0;
-                } else {
-                    let t = if cmd.tex != 0 { b.textures.get(cmd.tex as usize - 1) } else { None };
-                    match t.and_then(|t| t.srv.as_ref().map(|s| (s, t.fmt))) {
-                        Some((s, fmt)) => {
-                            srv = s.clone();
-                            r8 = if fmt == Some(Format::R8) { 1.0 } else { 0.0 };
-                        }
-                        None => srv = white.clone(),
-                    }
-                }
-                if cmd.sampler != bound_sampler {
-                    if let Some(smp) = sampler_for(b, cmd.sampler) {
-                        ctx.ps_set_sampler(0, &smp);
-                    }
-                    bound_sampler = cmd.sampler;
-                }
-                // A layer drawn back with a blend mode that reads the backdrop: the
-                // target under it copied, bound second, and the BlendShader drawing the
-                // finished pixels, blending off.
-                if from_layer(cmd) && blend_needs_shader(cmd.blend) {
-                    // (the copy and the two textures below bind their own)
-                    bound_srv = None;
-                    last_sc = None;
-                    let bps = variant_ps(b, Variant::BlendShader);
-                    let q = idx[cmd.idx_offset as usize] as usize;
-                    let corner = |i: usize| {
-                        let v = vtx[i].pos;
-                        Vec2 { x: (v.x - ox) * kx, y: (v.y - oy) * ky }
-                    };
-                    let src = if on_screen(pi) { screen.texture() } else { Some(b.targets[made[pi] as usize].tex.clone()) };
-                    let mut drawn = false;
-                    if let (Some(bps), Some(src)) = (bps, src)
-                        && let Some(br) = backdrop_region(corner(q), corner(q + 1), corner(q + 3), f2i(fx0), f2i(fy0), f2i(fx1), f2i(fy1), vw, vh)
-                    {
-                        let f = if on_screen(pi) { src.desc().format } else { d3d::DXGI_FORMAT_R8G8B8A8_UNORM };
-                        if let Some((bsrv, cw, ch)) = copy_backdrop(b, &src, f, &br) {
-                            let bvp = backdrop_params(cmd.blend, corner(q), corner(q + 1), corner(q + 3), &br, cw, ch, false);
-                            ctx.ps_set_shader(&bps);
-                            set_consts(&ctx, &cb, &proj, ConstArgs { premul, r8, vp: Some(&bvp), ..plain });
-                            consts_set = false;
-                            ctx.ps_set_shader_resources(0, &[Some(&srv), Some(&bsrv)]);
-                            ctx.om_set_blend_state(&blend_off);
-                            ctx.draw_indexed(cmd.elem_count, cmd.idx_offset, 0);
-                            ctx.om_set_blend_state(&blend_on);
-                            ctx.ps_set_shader_resources(0, &[None, None]);
-                            ctx.ps_set_shader(&ps_main);
-                            drawn = true;
-                        }
-                    }
-                    if drawn {
-                        continue;
-                    }
-                }
-                // a shader variant: its own pixel shader and parameters for this one
-                // command, then the main shader and constants again
-                let vps = if cmd.variant != Variant::None { variant_ps(b, cmd.variant) } else { None };
-                let vparams = if vps.is_some() && cmd.vparams >= 0 { dl.variant_params().get(cmd.vparams as usize) } else { None };
-                if let Some(vps) = vps.as_ref() {
-                    ctx.ps_set_shader(vps);
-                    set_consts(&ctx, &cb, &proj, ConstArgs { premul, r8, vp: vparams, ..plain });
-                    consts_set = false; // the next ordinary command writes them again
-                } else if !consts_set || premul != last_premul || r8 != last_r8 {
-                    set_consts(&ctx, &cb, &proj, ConstArgs { premul, r8, ..plain });
-                    last_premul = premul;
-                    last_r8 = r8;
-                    consts_set = true;
-                }
-                if !bound_srv.as_ref().is_some_and(|s| s.same(&srv)) {
-                    ctx.ps_set_shader_resources(0, &[Some(&srv)]);
-                    bound_srv = Some(srv);
-                }
-                // a variant's second texture: the layer tagged tex1, at t1; white where
-                // there is none
-                let t1_bound = vps.is_some() && cmd.tex1.is_some();
-                if t1_bound {
-                    let sp = dl.pass_of(cmd.tex1);
-                    let ti = if sp > 0 { made.get(sp as usize).copied().unwrap_or(-1) } else { -1 };
-                    let t1 = if ti >= 0 { &b.targets[ti as usize].srv } else { &white };
-                    ctx.ps_set_shader_resources(1, &[Some(t1)]);
-                }
-                // layer.blendMode: a blend state for this one command
-                let mut blended = cmd.blend != BlendMode::Normal && !blend_needs_shader(cmd.blend);
-                if blended {
-                    if let Some(s) = blend_for(b, cmd.blend) {
-                        ctx.om_set_blend_state(&s);
-                    }
-                } else if vps.is_some()
-                    && cmd.variant == Variant::LcdText
-                    && let Some(lcd) = blend_lcd(b)
-                {
-                    ctx.om_set_blend_state(&lcd);
-                    blended = true; // blend_on again after it
-                }
-                // stencil-then-cover: the counting writes no colour
-                let ss = stencil_state(b, cmd.stencil);
-                let counting = cmd.stencil == StencilMode::FillNonZero || cmd.stencil == StencilMode::FillEvenOdd;
-                if cmd.stencil != StencilMode::None && ss.is_none() {
-                    continue;
-                }
-                if let Some(ss) = ss.as_ref() {
-                    ctx.om_set_depth_stencil_state(ss, 0);
-                    if counting && let Some(nc) = blend_no_colour(b) {
-                        ctx.om_set_blend_state(&nc);
-                    }
-                }
-                ctx.draw_indexed(cmd.elem_count, cmd.idx_offset, 0);
-                if ss.is_some() {
-                    ctx.om_set_depth_stencil_state(&depth_off, 0);
-                    if counting {
-                        ctx.om_set_blend_state(&blend_on);
-                    }
-                }
-                if blended {
-                    ctx.om_set_blend_state(&blend_on);
-                }
-                if t1_bound {
-                    ctx.ps_set_shader_resources(1, &[None]);
-                }
-                if vps.is_some() {
-                    ctx.ps_set_shader(&ps_main);
-                }
-            }
-            if bound_sampler != Sampler::Linear {
-                ctx.ps_set_sampler(0, &sampler);
-            }
-        }
-        if level == 0 {
-            continue;
-        }
-        // The effects on the layers just finished: each layer's own command drawing it
-        // back (back_by), not every command at every level.
-        for lp in 1..n {
-            if passes[lp].depth != level || back_by[lp] < 0 {
-                continue;
-            }
-            let cmd = &cmds[back_by[lp] as usize];
-            if cmd.tex_pass < 0 || !cmd.effect.any() {
-                continue;
-            }
-            let tp = cmd.tex_pass as usize;
-            if tp >= n || passes[tp].depth != level || hit[tp] {
-                continue;
-            }
-            let si = made[tp];
-            if si < 0 {
-                continue;
-            }
-            let fx = cmd.effect;
-            let pr = if fx.kind == EffectKind::Custom { custom_ps(b, dl.shader(fx.program)) } else { effect_ps(b, fx.kind) };
-            let Some(pr) = pr else { continue };
-            let (tw, th) = (b.targets[si as usize].w, b.targets[si as usize].h);
-            ctx.om_set_blend_state(&blend_off);
-            // a ShaderEffect's numbers and own textures
-            let ce = if fx.kind == EffectKind::Custom && fx.custom >= 0 { dl.customs().get(fx.custom as usize) } else { None };
-            // a target bound, cleared and sized, a shader and an effect's constants set
-            // (w x h is what the pass was asked for; the target itself is no more than 4096)
-            let into = |b: &Backend, ti: i32, w: i32, h: i32, ps: &PixelShader, a: ConstArgs| {
-                let t = &b.targets[ti as usize];
-                ctx.om_set_render_target(Some(&t.rtv), None);
-                ctx.clear_render_target_view(&t.rtv, [0.0; 4]);
-                ctx.rs_set_viewport(w as f32, h as f32);
-                full_scissor(&ctx, w, h);
-                ctx.ps_set_shader(ps);
-                set_consts(&ctx, &cb, &proj_of(0.0, 0.0, w as f32, h as f32), ConstArgs { w, h, ..a });
-            };
-            let size_of_target = |b: &Backend, ti: i32| (b.targets[ti as usize].w, b.targets[ti as usize].h);
-            let bind = |b: &Backend, ti: i32| ctx.ps_set_shader_resources(0, &[Some(&b.targets[ti as usize].srv)]);
-            let result;
-            if fx.kind == EffectKind::Blur || fx.kind == EffectKind::Shadow {
-                let Some(blur) = effect_ps(b, EffectKind::Blur) else {
-                    ctx.om_set_blend_state(&blend_on);
-                    continue;
-                };
-                // wider still: on a copy halved and halved again until the blur fits its
-                // taps; see gl.rs
-                let mut want = if fx.radius >= 8.0 { 2 } else { 1 }; // under it, a half-size copy is levels off
-                while want < 16 && fx.radius * BLUR_REACH / want as f32 > 24.0 {
-                    want *= 2;
-                }
-                let (mut src, mut sw, mut sh_, mut got) = (si, tw, th, 1);
-                while got * 2 < want {
-                    let (dw, dh) = ((sw + 1) / 2, (sh_ + 1) / 2);
-                    let d = take_target(b, dw, dh, false);
-                    if d < 0 {
-                        break;
-                    }
-                    let copy = EffectParams { kind: EffectKind::Blur, ..EffectParams::default() };
-                    into(b, d, dw, dh, &blur, ConstArgs { fx: Some(&copy), ..plain });
-                    bind(b, src);
-                    draw_fx_quad(b, dw, dh);
-                    src = d;
-                    sw = dw;
-                    sh_ = dh;
-                    got *= 2;
-                }
-                let half = want > 1;
-                let bw = if half { (sw + 1) / 2 } else { sw };
-                let bh = if half { (sh_ + 1) / 2 } else { sh_ };
-                let k = (if half { got * 2 } else { 1 }) as f32;
-                let across = take_target(b, bw, bh, false);
-                let down = if across >= 0 { take_target(b, bw, bh, false) } else { -1 };
-                if down < 0 {
-                    ctx.om_set_blend_state(&blend_on);
-                    continue;
-                }
-                let b1 = EffectParams { kind: EffectKind::Blur, radius: fx.radius / k, ..fx };
-                into(b, across, bw, bh, &blur, ConstArgs { fx: Some(&b1), step_x: (if half { 2.0 } else { 1.0 }) / sw as f32, ..plain });
-                bind(b, src);
-                draw_fx_quad(b, bw, bh);
-                into(b, down, bw, bh, &blur, ConstArgs { fx: Some(&b1), step_y: 1.0 / bh as f32, ..plain });
-                bind(b, across);
-                draw_fx_quad(b, bw, bh);
-                if fx.kind == EffectKind::Blur {
-                    result = down;
-                } else {
-                    let out = take_target(b, tw, th, false);
-                    if out < 0 {
-                        ctx.om_set_blend_state(&blend_on);
-                        continue;
-                    }
-                    let (ow, oh) = size_of_target(b, out);
-                    into(b, out, ow, oh, &pr, ConstArgs { fx: Some(&fx), ce, ..plain });
-                    bind(b, down);
-                    draw_fx_quad(b, tw, th);
-                    // the layer itself over it, premultiplied onto premultiplied
-                    ctx.om_set_blend_state(&blend_on);
-                    ctx.ps_set_shader(&ps_main);
-                    set_consts(&ctx, &cb, &proj_of(0.0, 0.0, tw as f32, th as f32), ConstArgs { premul: 1.0, ..plain });
-                    bind(b, si);
-                    draw_fx_quad(b, tw, th);
-                    result = out;
-                }
-            } else {
-                let out = take_target(b, tw, th, false);
-                if out < 0 {
-                    ctx.om_set_blend_state(&blend_on);
-                    continue;
-                }
-                let (ow, oh) = size_of_target(b, out);
-                into(b, out, ow, oh, &pr, ConstArgs { fx: Some(&fx), ce, ..plain });
-                bind(b, si);
-                // Its own textures at t1..t3: an Image's picture, or the layer its item
-                // was drawn into; white where there is none. Its vertex stage over its
-                // mesh, when it has one.
-                let cvs = ce.filter(|ce| ce.vertex >= 0).and_then(|ce| custom_vs(b, dl.shader(ce.vertex)));
-                if let Some(ce) = ce {
-                    let mut ex = [&white, &white, &white];
-                    for k in 0..3 {
-                        let own = if ce.tex[k] != 0 { b.textures.get(ce.tex[k] as usize - 1).and_then(|t| t.srv.as_ref()) } else { None };
-                        if let Some(own) = own {
-                            ex[k] = own;
-                        } else if ce.key[k].is_some() {
-                            let sp = dl.pass_of(ce.key[k]);
-                            let ti = if sp > 0 { made.get(sp as usize).copied().unwrap_or(-1) } else { -1 };
-                            if ti >= 0 {
-                                ex[k] = &b.targets[ti as usize].srv;
-                            }
-                        }
-                    }
-                    ctx.ps_set_shader_resources(1, &[Some(ex[0]), Some(ex[1]), Some(ex[2])]);
-                }
-                if let (Some(cvs), Some(ce)) = (cvs, ce) {
-                    // dil_Matrix: dp to clip space over the target, y down, column-major as GL's
-                    let mut m = [2.0 / tw as f32, 0.0, 0.0, 0.0, 0.0, -2.0 / th as f32, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0, 1.0, 0.0, 1.0];
-                    scale_columns_dp(&mut m, ce.dp);
-                    if ensure_buffer(&dev, &mut b.cb_vs, size_of_val(&m), d3d::D3D11_BIND_CONSTANT_BUFFER)
-                        && let Some(cb_vs) = b.cb_vs.as_ref()
-                    {
-                        ctx.write_buffer(cb_vs, bytes_of(&m[..]));
-                        ctx.vs_set_constant_buffer(1, cb_vs);
-                    }
-                    let mut mesh = Vec::new();
-                    effect_mesh(ce, tw, th, &mut mesh);
-                    let vtx_mesh: Vec<DrawVert> = mesh.as_chunks::<4>().0.iter().map(|q| fx_vert(q[0], q[1], q[2], q[3])).collect();
-                    if ensure_buffer(&dev, &mut b.mesh_vbo, size_of_val(&vtx_mesh[..]), d3d::D3D11_BIND_VERTEX_BUFFER)
-                        && let Some(mesh_vbo) = b.mesh_vbo.as_ref()
-                    {
-                        ctx.write_buffer(mesh_vbo, bytes_of(&vtx_mesh[..]));
-                        ctx.ia_set_vertex_buffer(mesh_vbo, 20);
-                        ctx.ia_set_triangle_list();
-                        ctx.vs_set_shader(&cvs);
-                        ctx.draw(vtx_mesh.len() as u32, 0);
-                        ctx.vs_set_shader(&vs);
-                    }
-                } else {
-                    draw_fx_quad(b, tw, th);
-                }
-                if ce.is_some() {
-                    ctx.ps_set_shader_resources(1, &[None, None, None]);
-                }
-                result = out;
-            }
-            made[tp] = result;
-            b.stats.effect_passes += 1;
-            ctx.om_set_blend_state(&blend_on);
-            // the next pass draws from the frame's own buffers again
-            ctx.ia_set_vertex_buffer(&vbo, 20);
-            ctx.ia_set_index_buffer(&ibo);
-        }
-        // layer.mipmap: the finished texture copied into one with a mip chain, which is
-        // then made, before the level above draws it back. A cached one has them already.
-        for pi in 1..n {
-            if passes[pi].depth != level || !passes[pi].mipmap || hit[pi] || made[pi] < 0 {
-                continue;
-            }
-            let src = made[pi] as usize;
-            let dst = take_target(b, b.targets[src].w, b.targets[src].h, true);
-            if dst < 0 {
-                continue;
-            }
-            ctx.om_set_render_target(None, None);
-            ctx.copy_region(&b.targets[dst as usize].tex, &b.targets[src].tex, None);
-            ctx.generate_mips(&b.targets[dst as usize].srv);
-            made[pi] = dst;
-        }
-    }
-    for pi in 1..n {
-        if hit[pi] || made[pi] < 0 {
-            continue;
-        }
-        b.cache[pi].key = key[pi];
-        b.cache[pi].target = made[pi];
-        b.targets[made[pi] as usize].held = true;
-    }
-    give_layer_plan(plan);
-    trim_targets(b);
+    ctx.om_set_depth_stencil_state(&st.depth_off, 0);
+    ctx.ps_set_sampler(0, &st.sampler);
+    ctx.om_set_blend_state(&st.blend_on);
+    let mut frame = D3dFrame {
+        dl,
+        dev,
+        ctx: ctx.clone(),
+        screen,
+        sh: draw_shared(),
+        vs: st.vs.clone(),
+        ps_main: st.ps_main.clone(),
+        cb: st.cb.clone(),
+        cb_plain: st.cb_plain.clone(),
+        blend_on: st.blend_on.clone(),
+        blend_off: st.blend_off.clone(),
+        depth_off: st.depth_off.clone(),
+        sampler: st.sampler.clone(),
+        white: st.white.clone(),
+        vbo,
+        ibo,
+        proj: [0.0; 4],
+        cur_ti: -1,
+        plain_have: [false; 4],
+        plain_bound: -1,
+        bound_sampler: Sampler::Linear,
+        bound_srv: None,
+        last_sc: None,
+        pr: None,
+        blur: None,
+        b,
+    };
+    shared::pool_release(&mut frame.b.targets);
+    frame.b.stats = FrameStats::default();
+    shared::draw_passes(dl, fb_w, fb_h, &mut frame);
     // nothing left bound that a later draw might sample as its own target
     ctx.ps_set_shader_resources(0, &[None]);
     ctx.om_set_render_target(Some(screen), None);
@@ -1771,7 +1741,11 @@ pub fn render_to_rgba(dl: &DrawList, w: i32, h: i32, rgba: &mut Vec<u8>) -> bool
         };
         ctx.clear_render_target_view(&rtv, [0.0; 4]);
         ctx.rs_set_viewport(w as f32, h as f32);
+        // the real screen's cached layers are set aside meanwhile, so its next frame finds
+        // them again rather than this list's
+        shared::cache_set_aside(&mut b.cache, &mut b.cache_aside);
         render_into(b, dl, &rtv, w, h);
+        shared::cache_restore(&mut b.targets, &mut b.cache, &mut b.cache_aside);
         d.usage = d3d::D3D11_USAGE_STAGING;
         d.bind_flags = 0;
         d.cpu_access_flags = d3d::D3D11_CPU_ACCESS_READ;
@@ -2066,6 +2040,13 @@ pub fn buffer_age(id: WindowId) -> i32 {
         // a device removed since the last Present: the next begin() makes everything
         // again and clears, so nothing of the old frame is kept
         if b.dev.as_ref().is_none_or(|d| d.removed_reason() < 0) {
+            return 0;
+        }
+        // No ClearView, so the damage cannot be cleared before it is drawn again
+        // (clear_damage()): every frame whole. A partial frame there drew over what the
+        // buffer held -- anything translucent darker at each frame, and what had gone from
+        // the list never gone from the screen.
+        if !b.ctx.as_ref().is_some_and(Context::can_clear_view) {
             return 0;
         }
         if t.presented >= 2 { 2 } else { 0 }

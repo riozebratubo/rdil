@@ -13,6 +13,8 @@ pub mod gl;
 pub mod metal;
 #[cfg(not(any(feature = "gl", all(windows, feature = "d3d11"), feature = "vulkan", all(any(target_os = "macos", target_os = "ios"), feature = "metal"))))]
 mod null;
+#[cfg(any(feature = "gl", all(windows, feature = "d3d11"), feature = "vulkan"))]
+mod shared;
 #[cfg(feature = "vulkan")]
 pub mod vulkan;
 

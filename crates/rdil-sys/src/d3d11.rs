@@ -1047,6 +1047,12 @@ impl Context {
         unsafe { slot::<unsafe extern "system" fn(Obj, Obj)>(self.0.0, SLOT_ID3D11DeviceContext1_GenerateMips)(self.0.0, srv.0.0) };
     }
 
+    /// Whether [`Context::clear_view`] can clear: the context is an ID3D11DeviceContext1
+    /// (Windows 8, and Windows 7 with its platform update).
+    pub fn can_clear_view(&self) -> bool {
+        self.0.query(&IID_ID3D11DeviceContext1).is_ok()
+    }
+
     /// Clears one rectangle of a view (ID3D11DeviceContext1, Windows 8). False where
     /// there is no such interface.
     pub fn clear_view(&self, rtv: &RenderTargetView, colour: [f32; 4], r: Rect) -> bool {

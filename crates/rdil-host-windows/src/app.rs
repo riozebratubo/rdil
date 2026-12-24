@@ -1272,14 +1272,8 @@ impl AppLoop {
     /// drag): the divisor is judged again -- a frame on its own, after a quiet spell, says
     /// nothing about whether frames can keep up.
     fn note_cost(&mut self, seconds: f64) {
-        if !self.switches.divisor || !self.in_run || self.refresh <= 0.0 {
-            return;
-        }
-        let was = self.divisor.divisor();
-        let now = self.divisor.frame(seconds, self.refresh);
-        if now != was {
-            use rdil_core::text::fixed;
-            rdil_core::log::info("rdilapp", &format!("frames are shown every {now} refresh(es) now: they take {} ms, a refresh is {} ms", fixed(self.divisor.average() * 1000.0, 1), fixed(self.refresh * 1000.0, 1)));
+        if self.switches.divisor {
+            rdil_core::pacing::note_frame_cost(&mut self.divisor, self.in_run, self.refresh, seconds, None, "rdilapp");
         }
     }
 
@@ -1366,15 +1360,10 @@ impl AppLoop {
             self.posted = false;
             self.in_frame = true;
             let now = self.cx_now();
-            rdil_core::post::run_posted(&mut self.cx);
-            rdil_core::frame::run_frame_tasks(&mut self.cx);
-            // the live inspector's requests, in a debug build (rdil_ui::inspect)
-            rdil_ui::inspect::frame(&mut self.cx, self.screen.as_deref_mut());
-            rdil_core::timer::run_due_timers(&mut self.cx);
             // a task asking for the next frame is looked at again a refresh period later,
             // not at once
             let p = if self.pacer.period() > 0.0 { self.pacer.period() } else { 1.0 / 60.0 };
-            self.sched.take_idle(self.cx.frame_wanted_in(), now, p);
+            rdil_ui::hostloop::idle_frame(&mut self.cx, self.screen.as_deref_mut(), &mut self.sched, now, p);
             self.in_frame = false;
             return;
         }
@@ -1388,14 +1377,13 @@ impl AppLoop {
         // another rate was snapped to the wrong one -- not at all, that is.
         if let Some(p) = crate::surface::window_refresh_period(h) {
             // (another display, another rate: what the frames cost is judged afresh)
-            if self.refresh > 0.0 && (p - self.refresh).abs() > 0.05 * self.refresh {
-                self.divisor.reset();
-            }
-            self.refresh = p;
+            rdil_core::pacing::divisor_period(&mut self.divisor, &mut self.refresh, p);
             self.pacer.set_period(p);
         }
         let mut dt = self.pacer.step(now, 0.0);
-        self.in_run = self.prev_start > 0.0 && now - self.prev_start < 0.1;
+        // one of a run: a tenth of a second after the last, or the divisor's own spacing
+        // where that is longer (rdil_core::pacing::frame_in_run)
+        self.in_run = self.prev_start > 0.0 && rdil_core::pacing::frame_in_run(now - self.prev_start, self.refresh, self.divisor.divisor());
         // A frame of a run begun sooner than a refresh after the one before it is still
         // shown a refresh after that one, whenever it was built -- so that is how far its
         // animations move. (The frame that puts the loop a frame ahead of the display
@@ -1651,34 +1639,8 @@ impl AppLoop {
     }
 }
 
-/// A 24-bit BMP, bottom row first as the format wants.
-/// A 24-bit BMP of top-down RGB rows (what Surface::read answers).
-pub fn write_bmp(path: &str, rgb: &[u8], w: i32, h: i32) -> bool {
-    let stride = ((w * 3 + 3) & !3) as usize;
-    let size = stride * h as usize;
-    let mut out = Vec::with_capacity(54 + size);
-    let off = 54u32;
-    out.extend_from_slice(b"BM");
-    out.extend_from_slice(&(off + size as u32).to_le_bytes());
-    out.extend_from_slice(&[0; 4]);
-    out.extend_from_slice(&off.to_le_bytes());
-    out.extend_from_slice(&40u32.to_le_bytes());
-    out.extend_from_slice(&w.to_le_bytes());
-    out.extend_from_slice(&h.to_le_bytes());
-    out.extend_from_slice(&1u16.to_le_bytes());
-    out.extend_from_slice(&24u16.to_le_bytes());
-    out.extend_from_slice(&0u32.to_le_bytes());
-    out.extend_from_slice(&(size as u32).to_le_bytes());
-    out.extend_from_slice(&[0; 16]);
-    for y in (0..h as usize).rev() {
-        let row = &rgb[y * w as usize * 3..(y + 1) * w as usize * 3];
-        for px in row.chunks_exact(3) {
-            out.extend_from_slice(&[px[2], px[1], px[0]]);
-        }
-        out.resize(out.len() + stride - w as usize * 3, 0);
-    }
-    std::fs::write(path, out).is_ok()
-}
+/// A 24-bit BMP of top-down RGB rows (what Surface::read answers): every host's is one.
+pub use rdil_ui::hostloop::write_bmp;
 
 // ---- Application -------------------------------------------------------------------------
 

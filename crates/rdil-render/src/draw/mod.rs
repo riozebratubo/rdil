@@ -271,6 +271,13 @@ impl ClipRect {
     pub fn empty(&self) -> bool {
         self.x1 <= self.x0 || self.y1 <= self.y0
     }
+    /// The rectangle in a frame `fb_h` rows high as EGL's damage calls and glScissor take
+    /// it: x, y (rows counted from the bottom), width, height -- whole pixels, rounded
+    /// outward. One conversion for every host that draws through GL.
+    pub fn gl_rect(&self, fb_h: i32) -> [i32; 4] {
+        let (x, y1) = (self.x0.floor() as i32, self.y1.ceil() as i32);
+        [x, fb_h - y1, self.x1.ceil() as i32 - x, y1 - self.y0.floor() as i32]
+    }
 }
 
 /// A texture as the backend knows it; 0 is none.

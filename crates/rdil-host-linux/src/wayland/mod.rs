@@ -1115,7 +1115,7 @@ impl Display for Wayland {
         let fh = s.win.fb_h;
         let (Some(es), Some(c)) = (s.egl.as_ref().map(EglWindow::surface), self.ctx.as_ref()) else { return true };
         match changed {
-            Some(r) => c.swap_with_damage(es, gl_rect(&r, fh)),
+            Some(r) => c.swap_with_damage(es, r.gl_rect(fh)),
             None => c.swap(es),
         }
     }
@@ -1129,7 +1129,7 @@ impl Display for Wayland {
         let Some(s) = self.surf_ref(id) else { return };
         let fh = s.win.fb_h;
         if let (Some(es), Some(c)) = (s.egl.as_ref().map(EglWindow::surface), self.ctx.as_ref()) {
-            c.set_damage(es, gl_rect(&r, fh));
+            c.set_damage(es, r.gl_rect(fh));
         }
     }
 
@@ -1232,12 +1232,6 @@ impl Display for Wayland {
     fn drag_out(&mut self, data: Vec<(String, Vec<u8>)>, allow_move: bool) -> bool {
         self.start_drag(data, allow_move)
     }
-}
-
-/// A rectangle in GL's rows, which count from the bottom.
-pub(crate) fn gl_rect(r: &ClipRect, fb_h: i32) -> [i32; 4] {
-    let x = r.x0.floor() as i32;
-    [x, fb_h - r.y1.ceil() as i32, r.x1.ceil() as i32 - x, r.y1.ceil() as i32 - r.y0.floor() as i32]
 }
 
 /// Waits for `fd` while reading what another client writes (the clipboard, a drop).

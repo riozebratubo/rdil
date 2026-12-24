@@ -11,7 +11,71 @@
 use crate::Cx;
 use crate::phase::{self, Phase};
 use rdil_core::text::fixed;
+use rdil_core::pacing::FrameSchedule;
 use rdil_render::draw::{DrawCmd, DrawIdx, DrawList, DrawVert};
+
+// ---- a turn of the loop with nothing to draw into ----
+
+/// What arrived off the frame thread, run with no frame to follow it -- a window
+/// minimised, hidden or covered, an activity off screen: posted work, the frame tasks, the
+/// inspector's requests (a debug build) and the timers that are due. No screen is built.
+/// Answers what they asked for next (`Cx::frame_wanted_in`). Every host had this written
+/// out, and each a little differently (DIL's run_tasks_only).
+pub fn run_tasks_only(cx: &mut Cx, screen: Option<&mut (dyn crate::registry::AnyComponent + '_)>) -> Option<f64> {
+    rdil_core::post::run_posted(cx);
+    rdil_core::frame::run_frame_tasks(cx);
+    crate::inspect::frame(cx, screen);
+    rdil_core::timer::run_due_timers(cx);
+    rdil_core::post::run_posted(cx); // what a timer posted
+    cx.frame_wanted_in()
+}
+
+/// When tasks that asked for `wanted` are looked at again, on the clock `now` is of: "the
+/// next frame" a refresh `period` later, not at once -- at once had the loop spin a core
+/// for as long as there was nothing to draw into; a time, at that time.
+pub fn tasks_due_at(wanted: Option<f64>, now: f64, period: f64) -> f64 {
+    wanted.map_or(rdil_core::pacing::NEVER, |ms| now + (ms / 1000.0).max(period))
+}
+
+/// [`run_tasks_only`], and the schedule left as that leaves it: nothing owed but what the
+/// tasks asked for.
+pub fn idle_frame(cx: &mut Cx, screen: Option<&mut (dyn crate::registry::AnyComponent + '_)>, sched: &mut FrameSchedule, now: f64, period: f64) {
+    let wanted = run_tasks_only(cx, screen);
+    sched.take_idle(wanted, now, period);
+}
+
+/// A 24-bit BMP of top-down RGB rows -- what every host's read-back answers, and what
+/// --shot writes: the same bytes on every host, so a picture from one compares with
+/// another's. False when `rgb` is short or the file cannot be written.
+pub fn write_bmp(path: &str, rgb: &[u8], w: i32, h: i32) -> bool {
+    if w <= 0 || h <= 0 || rgb.len() < w as usize * h as usize * 3 {
+        return false;
+    }
+    let (wu, hu) = (w as usize, h as usize);
+    let stride = (wu * 3 + 3) & !3;
+    let size = stride * hu;
+    let mut out = Vec::with_capacity(54 + size);
+    out.extend_from_slice(b"BM");
+    out.extend_from_slice(&(54 + size as u32).to_le_bytes());
+    out.extend_from_slice(&[0; 4]);
+    out.extend_from_slice(&54u32.to_le_bytes());
+    out.extend_from_slice(&40u32.to_le_bytes());
+    out.extend_from_slice(&w.to_le_bytes());
+    out.extend_from_slice(&h.to_le_bytes());
+    out.extend_from_slice(&1u16.to_le_bytes());
+    out.extend_from_slice(&24u16.to_le_bytes());
+    out.extend_from_slice(&0u32.to_le_bytes());
+    out.extend_from_slice(&(size as u32).to_le_bytes());
+    out.extend_from_slice(&[0; 16]);
+    // bottom row first, as the format wants; blue first
+    for y in (0..hu).rev() {
+        for px in rgb[y * wu * 3..(y + 1) * wu * 3].as_chunks::<3>().0 {
+            out.extend_from_slice(&[px[2], px[1], px[0]]);
+        }
+        out.resize(out.len() + stride - wu * 3, 0);
+    }
+    std::fs::write(path, out).is_ok()
+}
 
 // ---- the frame log ----------------------------------------------------------------------------------------
 

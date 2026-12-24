@@ -211,6 +211,59 @@ impl FrameDivisor {
     }
 }
 
+// ---- what every host does with a divisor ----
+//
+// (DIL's dil_host_loop.h: divisor_period, frame_in_run, note_frame_cost.) The Android and
+// the Windows host each had these written out, a little differently; the Linux host has
+// them from here.
+
+/// The display's refresh period as the window system says it, noted in `refresh`: another
+/// display or another rate (more than a twentieth off), and what the frames cost is judged
+/// afresh.
+pub fn divisor_period(divisor: &mut FrameDivisor, refresh: &mut f64, period: f64) {
+    if period.is_nan() || period <= 0.0 {
+        return;
+    }
+    if *refresh > 0.0 && (period - *refresh).abs() > 0.05 * *refresh {
+        divisor.reset();
+    }
+    *refresh = period;
+}
+
+/// Whether a frame begun `since_last` seconds after the one before it is one of a run (an
+/// animation, a drag) -- what the divisor is judged by: a frame on its own, after a quiet
+/// spell, says nothing about whether frames can keep up. Frames a tenth of a second apart
+/// are a run; so are frames `divisor` refreshes apart, however long that is -- at 30 Hz
+/// shown every third refresh they are 100 ms apart, and with only the tenth of a second
+/// none of them counted: a divisor once taken was never judged again, and stayed.
+pub fn frame_in_run(since_last: f64, refresh: f64, divisor: u32) -> bool {
+    let apart = (f64::from(divisor.max(1)) + 1.5) * refresh.max(0.0);
+    since_last < apart.max(0.1)
+}
+
+/// A frame of a run took `seconds` of its thread to make (without the present, and without
+/// any wait for the display): the divisor judged again, and a change of it said in the log
+/// under `tag`. `fits_part`: [`FrameDivisor::frame_with`]'s, None for the default.
+pub fn note_frame_cost(divisor: &mut FrameDivisor, in_run: bool, refresh: f64, seconds: f64, fits_part: Option<f64>, tag: &str) {
+    if !in_run || refresh <= 0.0 {
+        return;
+    }
+    let was = divisor.divisor();
+    let now = match fits_part {
+        Some(part) => divisor.frame_with(seconds, refresh, part),
+        None => divisor.frame(seconds, refresh),
+    };
+    if now != was {
+        use crate::text::fixed;
+        crate::log::info(tag, &format!("frames are shown every {now} refresh(es) now: they take {} ms, a refresh is {} ms", fixed(divisor.average() * 1000.0, 1), fixed(refresh * 1000.0, 1)));
+    }
+}
+
+/// From `now` until `until`, in whole milliseconds rounded up: what a loop's wait takes.
+pub fn ms_until(until: f64, now: f64) -> u32 {
+    ((until - now) * 1000.0).clamp(0.0, 3_600_000.0).ceil() as u32
+}
+
 // ---- when a frame is due ---------------------------------------------------------------------------------
 
 /// No time at all: what `at` is while nothing asked to be woken.
@@ -301,7 +354,7 @@ impl FrameSchedule {
 
     /// The same in whole milliseconds, rounded up; None for no limit.
     pub fn sleep_ms(&self, now: f64) -> Option<u32> {
-        self.sleep_seconds(now).map(|s| (s * 1000.0).ceil().clamp(0.0, 3_600_000.0) as u32)
+        self.sleep_seconds(now).map(|s| ms_until(now + s, now))
     }
 
     /// Whether this frame may be a fast one: only fast animations asked for it, nothing
@@ -382,6 +435,11 @@ impl PresentRetry {
         self.fails = 0;
     }
 
+    /// How many have failed in a row.
+    pub fn fails(&self) -> u32 {
+        self.fails
+    }
+
     pub fn failed(&mut self) -> f64 {
         self.fails += 1;
         match self.fails {
@@ -398,6 +456,39 @@ mod tests {
 
     /// a 180 Hz display: the hard case
     const R: f64 = 1.0 / 180.0;
+
+    #[test]
+    fn frames_a_divisor_apart_are_a_run_at_any_rate() {
+        // 60 Hz, every refresh: a tenth of a second is the measure
+        assert!(frame_in_run(0.017, 1.0 / 60.0, 1));
+        assert!(!frame_in_run(0.25, 1.0 / 60.0, 1));
+        // 30 Hz, every third refresh: 100 ms apart, and still a run
+        assert!(frame_in_run(0.1, 1.0 / 30.0, 3));
+        assert!(!frame_in_run(0.2, 1.0 / 30.0, 3));
+        // no period known: the tenth of a second alone
+        assert!(frame_in_run(0.05, 0.0, 1));
+    }
+
+    #[test]
+    fn another_rate_starts_the_divisor_again() {
+        let (mut d, mut refresh) = (FrameDivisor::new(), 0.0);
+        divisor_period(&mut d, &mut refresh, R);
+        settle(&mut d, 1.5 * R, 600);
+        assert!(d.divisor() > 1);
+        divisor_period(&mut d, &mut refresh, R * 1.01); // the same display, measured again
+        assert!(d.divisor() > 1);
+        divisor_period(&mut d, &mut refresh, 1.0 / 60.0);
+        assert_eq!((d.divisor(), refresh), (1, 1.0 / 60.0));
+        divisor_period(&mut d, &mut refresh, 0.0); // not known: left as it was
+        assert_eq!(refresh, 1.0 / 60.0);
+    }
+
+    #[test]
+    fn a_wait_is_whole_milliseconds_rounded_up() {
+        assert_eq!(ms_until(1.0101, 1.0), 11);
+        assert_eq!(ms_until(0.5, 1.0), 0);
+        assert_eq!(ms_until(f64::INFINITY, 1.0), 3_600_000);
+    }
 
     /// `frames` frames of `cost`; how many times the divisor changed.
     fn settle(d: &mut FrameDivisor, cost: f64, frames: usize) -> u32 {

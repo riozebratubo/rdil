@@ -47,12 +47,38 @@ impl Egl {
         self.surface.is_some()
     }
 
-    /// For a window that has come: the kept context, else a new one. None when there is
-    /// none to be had, with everything torn down.
+    /// For a window that has come: the context kept while there was none (park()) or made
+    /// before the first (prepare()), else a new one. None when there is none to be had,
+    /// with everything torn down.
     pub(crate) fn open(&mut self, w: &Window<'_>, current: bool) -> Option<Opened> {
         if self.context.is_some() && self.resume(w, current) {
             return Some(Opened::Kept);
         }
+        self.start(Some(w), current).then_some(Opened::New)
+    }
+
+    /// Before the first window comes. Android makes the activity's window on its own
+    /// thread while this one waits in the loop, and everything here but the surface needs
+    /// no window: done now, the first frame waits for a surface and nothing else, where it
+    /// used to start with the display, the context and the renderer's shaders (as the
+    /// Windows host makes its device while its window is made). True when a context was
+    /// made, which holds nothing yet. Where one cannot be current without a window (no
+    /// surfaceless context and no pbuffer for the config) nothing is kept, and the
+    /// window's arrival does it all, as before.
+    pub(crate) fn prepare(&mut self, current: bool) -> bool {
+        self.context.is_none() && current && self.start(None, current)
+    }
+
+    /// The display, the context and rdil's renderer in it. With a window: current on a
+    /// surface for it, ready to draw. Without one: current on nothing
+    /// (EGL_KHR_surfaceless_context) or on a 1 x 1 pbuffer, exactly as park() leaves a
+    /// context whose window went -- resume() then only has to make the surface. False,
+    /// with everything torn down, when it cannot be had.
+    fn start(&mut self, w: Option<&Window<'_>>, current: bool) -> bool {
+        self.start_(w, current).is_some()
+    }
+
+    fn start_(&mut self, w: Option<&Window<'_>>, current: bool) -> Option<()> {
         let fail = |why: &str, me: &mut Egl| {
             loge(why);
             me.term(current);
@@ -64,13 +90,27 @@ impl Egl {
         };
         self.display = Some(d);
         self.surfaceless = d.has("EGL_KHR_surfaceless_context");
-        self.surface = d.window_surface(w);
         self.context = d.context();
-        let (Some(s), Some(c)) = (self.surface, self.context) else { return fail("EGL surface/context creation failed", self) };
-        if !d.make_current(Some(s), c) {
-            return fail("the EGL context could not be made current", self);
+        if let Some(w) = w {
+            self.surface = d.window_surface(w);
+            let (Some(s), Some(c)) = (self.surface, self.context) else { return fail("EGL surface/context creation failed", self) };
+            if !d.make_current(Some(s), c) {
+                return fail("the EGL context could not be made current", self);
+            }
+            d.swap_interval(1);
+        } else {
+            let Some(c) = self.context else { return fail("EGL context creation failed", self) };
+            let mut kept = self.surfaceless && d.make_current(None, c);
+            if !kept {
+                self.parked = d.pbuffer();
+                kept = self.parked.is_some() && d.make_current(self.parked, c);
+            }
+            if !kept {
+                // (not an error: the window's arrival starts it all)
+                self.term(current);
+                return None;
+            }
         }
-        d.swap_interval(1);
         self.damage = d.damage();
         let yes = |b| if b { "yes" } else { "no" };
         logi(&format!("partial redraw (P14): buffer age {}, partial update {}, swap with damage {}", yes(self.damage.age), yes(self.damage.can_set()), yes(self.damage.can_swap())));
@@ -85,7 +125,7 @@ impl Egl {
         if !gpu::init() {
             loge("rdil's renderer could not start; the screen will be blank");
         }
-        Some(Opened::New)
+        Some(())
     }
 
     /// A window again, for the context park() kept. False, with everything torn down, when
@@ -114,7 +154,12 @@ impl Egl {
         }
         let mut kept = self.surfaceless && d.make_current(None, c);
         if !kept {
-            self.parked = d.pbuffer();
+            // (The one it is parked on already, when there is one: parked twice running --
+            // or prepared before a window that never came -- made a second and lost the
+            // first.)
+            if self.parked.is_none() {
+                self.parked = d.pbuffer();
+            }
             kept = self.parked.is_some() && d.make_current(self.parked, c);
         }
         if !kept {

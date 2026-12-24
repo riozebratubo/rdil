@@ -19,7 +19,7 @@ use crate::{config, fonts, ime, input, loge, logi, permissions};
 use rdil_core::trace;
 use rdil_core::pacing::{FrameDivisor, FramePacer, FrameSchedule};
 use rdil_core::{PostHost, TimerHost};
-use rdil_render::draw::{ClipRect, DamageTracker, DrawList, FrameDamage, Vec2, set_draw_shared, solid_color_at};
+use rdil_render::draw::{DamageTracker, DrawList, FrameDamage, Vec2, set_draw_shared, solid_color_at};
 use rdil_sys::android::glue::{self, App, Cmd, Input, Source};
 use rdil_sys::android::ndk::{now_seconds, vsync};
 use rdil_ui::hostloop::{FrameLog, PaceTrace, Paced, Why};
@@ -104,8 +104,9 @@ struct AppLoop {
     in_run: bool,
     /// debug.dil.pace 1: a line a frame, as the Windows host's DIL_PACE
     pace_trace: PaceTrace,
-    /// swaps that failed in a row, for a reason other than a lost context
-    swap_fails: i32,
+    /// swaps that failed in a row, for a reason other than a lost context, and how long
+    /// the next try waits
+    swap_retry: rdil_core::pacing::PresentRetry,
     /// the window's size while the surface has not taken it yet, and the frames drawn to
     /// make it (draw_frame(), after the swap)
     chase: (i32, i32),
@@ -137,12 +138,6 @@ fn lum(c: u32) -> f32 {
     0.2126 * (c & 0xFF) as f32 + 0.7152 * ((c >> 8) & 0xFF) as f32 + 0.0722 * ((c >> 16) & 0xFF) as f32
 }
 
-/// A rectangle in GL's rows, which count from the bottom.
-fn gl_rect(r: &ClipRect, fb_h: i32) -> [i32; 4] {
-    let x = r.x0.floor() as i32;
-    [x, fb_h - r.y1.ceil() as i32, r.x1.ceil() as i32 - x, r.y1.ceil() as i32 - r.y0.floor() as i32]
-}
-
 fn rgb(c: u32) -> (f32, f32, f32) {
     ((c & 0xFF) as f32 / 255.0, ((c >> 8) & 0xFF) as f32 / 255.0, ((c >> 16) & 0xFF) as f32 / 255.0)
 }
@@ -159,16 +154,36 @@ impl AppLoop {
         let Some(w) = self.app.window() else { return };
         let Some(how) = self.egl.open(&w, current) else { return };
         self.damage.reset(); // a new surface: its buffers hold nothing yet
+        self.swap_retry.shown(); // ...and has failed no swap: the last window's failures are not its own
         self.sched.dirty = true;
         if how == Opened::New {
-            set_draw_shared(|s| s.gl_keep_host_state = false); // this context is ours alone
-            if !fonts::use_system_fonts(16.0 * config::scale()) {
-                loge("no usable font in /system/fonts; rdil will not render text");
-            }
-            // the fonts the app bundled, before the first frame so every screen has them
-            // at once; once
-            rdil_ui::fontelems::load_bundled_fonts(Some(map_asset));
+            self.new_context();
         }
+    }
+
+    /// The renderer and the fonts, while Android is still making the window
+    /// (Egl::prepare()).
+    fn prepare_display(&mut self) {
+        if self.app.window().is_some() {
+            return;
+        }
+        let t0 = now_seconds();
+        let current = self.current();
+        if self.egl.prepare(current) {
+            self.new_context();
+            logi(&format!("the renderer was started before the window came ({:.1} ms)", (now_seconds() - t0) * 1000.0));
+        }
+    }
+
+    /// What a new context is given once, with or without a window: the fonts.
+    fn new_context(&mut self) {
+        set_draw_shared(|s| s.gl_keep_host_state = false); // this context is ours alone
+        if !fonts::use_system_fonts(16.0 * config::scale()) {
+            loge("no usable font in /system/fonts; rdil will not render text");
+        }
+        // the fonts the app bundled, before the first frame so every screen has them
+        // at once; once
+        rdil_ui::fontelems::load_bundled_fonts(Some(map_asset));
     }
 
     // ---- the frame ----
@@ -258,16 +273,12 @@ impl AppLoop {
         // the vsync this frame follows, when the choreographer said; the wall clock
         // snapped to the period otherwise
         let dt = self.pacer.step(now, vsync::last());
-        self.in_run = self.last > 0.0 && now - self.last < 0.1;
-        self.last = now;
         // (another rate -- 120 Hz to 60, a saver: what the frames cost is judged afresh)
-        let p = self.pacer.period();
-        if p > 0.0 {
-            if self.refresh > 0.0 && (p - self.refresh).abs() > 0.05 * self.refresh {
-                self.divisor.reset();
-            }
-            self.refresh = p;
-        }
+        rdil_core::pacing::divisor_period(&mut self.divisor, &mut self.refresh, self.pacer.period());
+        // one of a run: a tenth of a second after the last, or the divisor's own spacing
+        // where that is longer (rdil_core::pacing::frame_in_run)
+        self.in_run = self.last > 0.0 && rdil_core::pacing::frame_in_run(now - self.last, self.refresh, self.frame_every());
+        self.last = now;
         self.log.paced(self.frame_every(), f64::from(dt) * 1000.0);
         // debug.dil.cost: every frame takes this much longer, for tests
         if self.props.cost_ms > 0.0 {
@@ -375,12 +386,12 @@ impl AppLoop {
         dmg.age(&self.damage, age);
         let (need, all) = (dmg.need, dmg.all);
         if !all {
-            self.egl.set_damage(gl_rect(&need, fb_h));
+            self.egl.set_damage(need.gl_rect(fb_h));
         }
 
         use rdil_render::gpu::gl::{gl_begin, gl_begin_partial};
         let (r, g, b) = rgb(bg);
-        let n = if all { [0, 0, fb_w, fb_h] } else { gl_rect(&need, fb_h) };
+        let n = if all { [0, 0, fb_w, fb_h] } else { need.gl_rect(fb_h) };
         if all {
             gl_begin(fb_w, fb_h, r, g, b, 1.0);
         } else {
@@ -408,12 +419,12 @@ impl AppLoop {
         let swap0 = now_seconds() * 1000.0;
         let shown = {
             let _t = trace::scope("swap");
-            self.egl.swap(dmg.dirty().map(|r| gl_rect(r, fb_h)))
+            self.egl.swap(dmg.dirty().map(|r| r.gl_rect(fb_h)))
         };
         let swapped = now_seconds() * 1000.0;
         match shown {
             Swap::Shown => {
-                self.swap_fails = 0;
+                self.swap_retry.shown();
                 // On screen, for whoever waits to hear so: said by the host as it swaps,
                 // where it used to be taken as shown by the start of the next frame --
                 // which a swap that failed was too, and which left last_frame_ms() at
@@ -430,15 +441,24 @@ impl AppLoop {
             }
             Swap::Failed(why) => {
                 // No buffer holds this frame, so nothing is known of any of them, and the
-                // next frame is a whole one. Tried again at once a few times, then left to
-                // whatever wakes the loop next -- a surface that never takes a frame is not
-                // drawn for ever.
+                // next frame is a whole one. Tried again at once the first time, then a
+                // tenth of a second apart and from then on a second (PresentRetry) -- never
+                // back to back, and never given up on: three tries at once and then nothing
+                // left a window that took its first frame a moment late blank until
+                // something else woke the loop.
                 self.damage.reset();
-                self.swap_fails += 1;
-                if self.swap_fails <= 3 {
+                let wait = self.swap_retry.failed();
+                // (said the first time, and once more when the tries go a second apart)
+                if matches!(self.swap_retry.fails(), 1 | 5) {
                     loge(&format!("the frame was not shown (EGL error 0x{why:x})"));
-                    self.sched.dirty = true;
                 }
+                // a whole build at that time (a time that has come is a frame due)
+                // (What the frame asked of the next is dropped with it: read again at the
+                // next turn of the loop, it brought the retry straight back.)
+                self.cx.drop_frame_wants();
+                self.sched.next = false;
+                self.sched.fast_next = false;
+                self.sched.at = self.sched.at.min(swapped / 1000.0 + wait);
                 self.hint.rest(swapped);
                 self.trace(now, dt, waited, "failed", swapped - swap0);
                 return;
@@ -504,18 +524,13 @@ impl AppLoop {
     /// drag): the divisor is judged again -- a frame on its own, after a quiet spell, says
     /// nothing about whether frames can keep up.
     fn note_cost(&mut self, seconds: f64) {
-        if !self.props.s.divisor || !self.props.pace_vsync || !self.in_run || self.refresh <= 0.0 {
+        if !self.props.s.divisor || !self.props.pace_vsync {
             return;
         }
-        let was = self.divisor.divisor();
         // (A frame started at its vsync that took all but the whole period is still shown at
         // the next one -- measured: 15 ms of cost on a 16.7 ms display, every vsync made --
         // so only frames past a period take the next divisor.)
-        let k = self.divisor.frame_with(seconds, self.refresh, 1.0);
-        if k != was {
-            use rdil_core::text::fixed;
-            logi(&format!("frames are shown every {k} refresh(es) now: they take {} ms, a refresh is {} ms", fixed(self.divisor.average() * 1000.0, 1), fixed(self.refresh * 1000.0, 1)));
-        }
+        rdil_core::pacing::note_frame_cost(&mut self.divisor, self.in_run, self.refresh, seconds, Some(1.0), "rdil");
     }
 
     /// What arrived off the frame thread, with no window to draw a frame into -- the app
@@ -529,14 +544,9 @@ impl AppLoop {
     fn idle_frame(&mut self) {
         let now = now_seconds();
         self.posted = false;
-        let cx = &mut self.cx;
-        rdil_core::post::run_posted(cx);
-        rdil_core::frame::run_frame_tasks(cx);
-        rdil_core::timer::run_due_timers(cx);
-        rdil_core::post::run_posted(cx);
         // a task asking for the next frame is looked at again a period later, not at once
         let p = self.period();
-        self.sched.take_idle(self.cx.frame_wanted_in(), now, p);
+        rdil_ui::hostloop::idle_frame(&mut self.cx, self.screen.as_deref_mut(), &mut self.sched, now, p);
     }
 
     /// Full screen, or with only the navigation bar hidden, the band above the safe area (a
@@ -766,6 +776,7 @@ impl AppLoop {
 
     /// Runs until the activity is destroyed.
     fn run(&mut self) {
+        self.prepare_display();
         loop {
             // Sleep until something happens or the screen's next change is due; then take
             // everything that is waiting before drawing. A replaced instance only waits
@@ -986,7 +997,7 @@ pub fn start(init: fn(&mut Cx), main: impl FnOnce(&mut Application) -> i32) -> E
         last: 0.0,
         in_run: false,
         pace_trace: PaceTrace::default(),
-        swap_fails: 0,
+        swap_retry: Default::default(),
         chase: (0, 0),
         chase_tries: 0,
         pacer: FramePacer::new(),

@@ -127,6 +127,7 @@ entries! {
     BlendEquationSeparate: fn(GLenum, GLenum);
     BlendFuncSeparate: fn(GLenum, GLenum, GLenum, GLenum);
     BufferData: fn(GLenum, isize, *const c_void, GLenum);
+    BufferSubData: fn(GLenum, isize, isize, *const c_void);
     CheckFramebufferStatus: fn(GLenum) -> GLenum;
     CompileShader: fn(GLuint);
     CreateProgram: fn() -> GLuint;
@@ -250,6 +251,15 @@ impl Gl {
     /// The whole of `data` as the bound buffer's contents.
     pub fn buffer_data(&self, target: GLenum, data: &[u8], usage: GLenum) {
         unsafe { (self.e.BufferData)(target, data.len() as isize, data.as_ptr() as *const c_void, usage) }
+    }
+    /// The bound buffer given a store of `bytes`, its contents undefined: a new store each
+    /// time, so a buffer the GPU is still reading is not waited for.
+    pub fn buffer_orphan(&self, target: GLenum, bytes: usize, usage: GLenum) {
+        unsafe { (self.e.BufferData)(target, bytes as isize, std::ptr::null(), usage) }
+    }
+    /// `data` written at the start of the bound buffer's store, which holds at least that much.
+    pub fn buffer_sub_data(&self, target: GLenum, data: &[u8]) {
+        unsafe { (self.e.BufferSubData)(target, 0, data.len() as isize, data.as_ptr() as *const c_void) }
     }
     pub fn check_framebuffer_status(&self, target: GLenum) -> GLenum {
         unsafe { (self.e.CheckFramebufferStatus)(target) }

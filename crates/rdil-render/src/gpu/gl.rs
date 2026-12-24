@@ -11,10 +11,11 @@
 //! first use; the host's GL state asked for and put back only when it says it draws into
 //! the context too (`DrawShared::gl_keep_host_state`).
 
+use super::shared::{self, BlurPass, Pass, Scissor};
 use super::{Format, FrameStats};
 use crate::draw::{
-    BLUR_REACH, BackdropRegion, BlendFactor, BlendMode, CachedLayerSlot, CustomEffect, DrawCmd, DrawList, EffectKind, EffectParams, HeldTarget, LayerPlan, Sampler, StencilMode, TextureId, VARIANT_COUNT, Variant, VariantParams, Vec2, backdrop_params,
-    backdrop_region, blend_needs_shader, draw_shared, effect_mesh, f2i, give_layer_plan, match_layers_in, note_texture, porter_duff, run_before_render, scale_columns_dp, set_draw_shared, take_layer_plan, variant_shader,
+    BackdropRegion, BlendFactor, BlendMode, CachedLayerSlot, CustomEffect, ClipRect, DrawCmd, DrawList, DrawShared, EffectKind, EffectParams, HeldTarget, LayerPlan, Sampler, StencilMode, TextureId, VARIANT_COUNT, Variant, VariantParams, backdrop_params,
+    backdrop_region, blend_needs_shader, draw_shared, effect_mesh, f2i, match_layers_in, note_texture, porter_duff, run_before_render, scale_columns_dp, set_draw_shared, variant_shader,
 };
 use rdil_core::pod::bytes_of;
 use rdil_sys::gl::{self as gl, Gl};
@@ -79,6 +80,7 @@ impl HeldTarget for Target {
         self.held = held;
     }
 }
+shared::pooled!(Target);
 
 struct Backend {
     gl: Option<Rc<Gl>>,
@@ -87,6 +89,9 @@ struct Backend {
     u_tex: i32,
     vbo: u32,
     ibo: u32,
+    /// how much each holds (stream_buffer()): they grow and are kept, as Direct3D's are
+    vbo_cap: usize,
+    ibo_cap: usize,
     vao: u32,
     /// what a command with no texture samples
     white: u32,
@@ -110,6 +115,8 @@ struct Backend {
     targets: Vec<Target>,
     /// indexed by pass number
     cache: Vec<CachedLayerSlot>,
+    /// the screen's, while an off-screen render has its own in `cache` (render_to_rgba)
+    cache_aside: Vec<CachedLayerSlot>,
     /// the quad an effect pass is drawn with
     fx_vbo: u32,
     fx_vao: u32,
@@ -127,6 +134,8 @@ impl Backend {
             u_tex: -1,
             vbo: 0,
             ibo: 0,
+            vbo_cap: 0,
+            ibo_cap: 0,
             vao: 0,
             white: 0,
             effects: [Program::default(); 7],
@@ -141,6 +150,7 @@ impl Backend {
             variant_tried: [false; VARIANT_COUNT],
             targets: Vec::new(),
             cache: Vec::new(),
+            cache_aside: Vec::new(),
             fx_vbo: 0,
             fx_vao: 0,
             generation,
@@ -532,17 +542,11 @@ fn sampler_object(g: &Gl, b: &mut Backend, s: Sampler) -> u32 {
 
 /// A texture to draw a pass into, as an index into the targets (taking another can move
 /// them). -1 when there is none to be had.
-fn take_target(g: &Gl, b: &mut Backend, mut w: i32, mut h: i32) -> i32 {
-    if w <= 0 || h <= 0 {
-        return -1;
-    }
-    // a layer larger than this is a mistake somewhere; the memory is real
-    w = w.min(4096);
-    h = h.min(4096);
-    if let Some(i) = b.targets.iter().position(|t| !t.busy && !t.held && t.w == w && t.h == h) {
-        b.targets[i].busy = true;
-        b.targets[i].idle = 0;
-        return i as i32;
+fn take_target(g: &Gl, b: &mut Backend, w: i32, h: i32) -> i32 {
+    let Some((w, h)) = shared::target_size(w, h) else { return -1 };
+    let i = shared::pool_take(&mut b.targets, |t| t.w == w && t.h == h);
+    if i >= 0 {
+        return i;
     }
     let mut t = Target { w, h, ..Target::default() };
     t.tex = g.gen_texture();
@@ -672,19 +676,7 @@ impl HostStencil {
 /// Drops the textures nothing has held or used for a second (sixty frames), at the end
 /// of a frame: a pool that grew for an animation shrinks back once it stops.
 fn trim_targets(g: &Gl, b: &mut Backend) {
-    let mut remap = vec![-1i32; b.targets.len()];
-    let mut kept = Vec::with_capacity(b.targets.len());
-    for (i, t) in b.targets.iter_mut().enumerate() {
-        if t.held || t.busy {
-            t.idle = 0;
-        } else {
-            t.idle += 1;
-        }
-        if t.idle <= 60 {
-            remap[i] = kept.len() as i32;
-            kept.push(*t);
-            continue;
-        }
+    shared::pool_trim(&mut b.targets, &mut b.cache, &mut b.cache_aside, |t| {
         if t.tex != 0 {
             g.delete_texture(t.tex);
         }
@@ -694,11 +686,7 @@ fn trim_targets(g: &Gl, b: &mut Backend) {
         if t.stencil != 0 {
             g.delete_renderbuffer(t.stencil);
         }
-    }
-    b.targets = kept;
-    for c in &mut b.cache {
-        c.target = if c.target >= 0 { remap[c.target as usize] } else { -1 };
-    }
+    });
 }
 
 /// The entry points of the context the host made current: handed over before init(), and
@@ -997,10 +985,22 @@ pub fn gl_read_rgb(fb_h: i32, x: i32, y: i32, w: i32, h: i32) -> Option<Vec<u8>>
 /// An orthographic projection over a rectangle of framebuffer pixels, with the origin at
 /// its top-left corner.
 fn ortho(x0: f32, y0: f32, x1: f32, y1: f32, flip_y: bool) -> [f32; 16] {
-    let (l, r) = (x0, x1);
-    let t = if flip_y { y1 } else { y0 };
-    let b = if flip_y { y0 } else { y1 };
-    [2.0 / (r - l), 0.0, 0.0, 0.0, 0.0, 2.0 / (t - b), 0.0, 0.0, 0.0, 0.0, -1.0, 0.0, (r + l) / (l - r), (t + b) / (b - t), 0.0, 1.0]
+    shared::ortho(x0, y0, x1, y1, flip_y, -1.0)
+}
+
+/// The frame's vertices or indices into the bound buffer: a store of the size the buffer
+/// has grown to, new each frame (the one the GPU may still be reading is let go of, so
+/// there is nothing to wait for), and the frame's bytes written into it. A store of the
+/// frame's own size was one of another size at every frame whose list was another length
+/// -- every frame of a scroll or an animation.
+fn stream_buffer(g: &Gl, target: u32, cap: &mut usize, data: &[u8]) {
+    if data.len() > *cap {
+        *cap = (data.len() + data.len() / 2 + 0xFFFF) & !0xFFFF;
+    }
+    g.buffer_orphan(target, *cap, gl::STREAM_DRAW);
+    if !data.is_empty() {
+        g.buffer_sub_data(target, data);
+    }
 }
 
 /// The quad an effect pass is drawn with: the whole of a target, in its own coordinates,
@@ -1096,8 +1096,17 @@ pub fn render_to_rgba(dl: &DrawList, w: i32, h: i32, rgba: &mut Vec<u8>) -> bool
         g.disable(gl::SCISSOR_TEST);
         g.clear_color(0.0, 0.0, 0.0, 0.0);
         g.clear(gl::COLOR_BUFFER_BIT);
-        // this target is the "screen" render() draws to and restores
+        // this target is the "screen" render() draws to and restores; the real screen's
+        // cached layers are set aside meanwhile, so its next frame finds them again
+        BE.with(|b| {
+            let b = &mut *b.borrow_mut();
+            shared::cache_set_aside(&mut b.cache, &mut b.cache_aside);
+        });
         render(dl, w, h);
+        BE.with(|b| {
+            let b = &mut *b.borrow_mut();
+            shared::cache_restore(&mut b.targets, &mut b.cache, &mut b.cache_aside);
+        });
         g.bind_framebuffer(gl::FRAMEBUFFER, fbo);
         let (wu, hu) = (w as usize, h as usize);
         let mut px = vec![0u8; wu * hu * 4];
@@ -1146,16 +1155,364 @@ pub fn render(dl: &DrawList, fb_w: i32, fb_h: i32) {
     });
 }
 
-/// The pass that is the screen's: the only one, with no layer in the app.
-#[inline(always)]
-fn screen(pass: usize) -> bool {
-    !DrawList::layered() || pass == 0
+/// What a target, a pass, a draw call and an effect's pass are in OpenGL: the backend of
+/// one frame for `shared::draw_passes`.
+struct GlFrame<'a> {
+    g: &'a Gl,
+    b: &'a mut Backend,
+    dl: &'a DrawList,
+    sh: DrawShared,
+    fb_h: i32,
+    /// the framebuffer that is the screen
+    last_fbo: u32,
+    /// whether it keeps alpha (copy_backdrop())
+    screen_alpha: bool,
+    // -- the pass being drawn --
+    proj: [f32; 16],
+    /// bound already, so a run of commands on one texture and one scissor sets neither again
+    bound_tex: u32,
+    bound_sampler: Sampler,
+    last_sc: Option<Scissor>,
+    // -- the effect being run --
+    fx_prog: Program,
+    blur: Program,
 }
 
-/// A layer drawn back.
-#[inline(always)]
-fn from_layer(c: &DrawCmd) -> bool {
-    DrawList::layered() && c.tex_pass >= 0
+impl GlFrame<'_> {
+    /// What every pass starts from, its target bound and cleared.
+    fn pass_state(&mut self, vw: i32, vh: i32) {
+        let (g, b) = (self.g, &*self.b);
+        g.viewport(0, 0, vw, vh);
+        g.use_program(b.program);
+        g.uniform_1i(b.u_tex, 0);
+        g.uniform_matrix_4fv(b.u_proj, &self.proj);
+        g.bind_vertex_array(b.vao);
+        g.bind_buffer(gl::ARRAY_BUFFER, b.vbo);
+        g.bind_buffer(gl::ELEMENT_ARRAY_BUFFER, b.ibo);
+        g.enable_vertex_attrib_array(2);
+        self.bound_sampler = Sampler::Linear;
+        self.bound_tex = 0;
+        self.last_sc = None;
+    }
+
+    /// Target `ti` bound and cleared, `prog` in use over the whole of it. Flipped, like the
+    /// layer pass: the quad's top, where v = 0 is sampled, is written into row 0.
+    fn fx_into(&self, ti: i32, prog: &Program) {
+        let (g, t) = (self.g, &self.b.targets[ti as usize]);
+        g.bind_framebuffer(gl::FRAMEBUFFER, t.fbo);
+        g.viewport(0, 0, t.w, t.h);
+        g.clear(gl::COLOR_BUFFER_BIT);
+        g.use_program(prog.prog);
+        if prog.u_proj >= 0 {
+            g.uniform_matrix_4fv(prog.u_proj, &ortho(0.0, 0.0, t.w as f32, t.h as f32, true));
+        }
+    }
+}
+
+impl shared::Frame for GlFrame<'_> {
+    fn stats(&mut self) -> &mut FrameStats {
+        &mut self.b.stats
+    }
+
+    fn match_layers(&mut self, dl: &DrawList, plan: &mut LayerPlan) {
+        match_layers_in(dl, plan, &mut self.b.cache, &mut self.b.targets);
+    }
+
+    fn take_target(&mut self, w: i32, h: i32) -> i32 {
+        take_target(self.g, self.b, w, h)
+    }
+
+    fn begin_screen(&mut self, ps: &mut Pass) -> bool {
+        let (g, sh) = (self.g, &self.sh);
+        g.bind_framebuffer(gl::FRAMEBUFFER, self.last_fbo);
+        self.proj = ortho(0.0, 0.0, ps.vw as f32, ps.vh as f32, false);
+        // only the damage is drawn; the rest of the target is last frame's. Cleared first,
+        // as the host would have cleared the whole of it.
+        if sh.partial && sh.partial_clear {
+            let (dx0, dx1) = (f2i(sh.damage.x0.floor()), f2i(sh.damage.x1.ceil()));
+            let (dy0, dy1) = (f2i(sh.damage.y0.floor()), f2i(sh.damage.y1.ceil()));
+            g.viewport(0, 0, ps.vw, ps.vh);
+            g.enable(gl::SCISSOR_TEST);
+            g.scissor(dx0, self.fb_h - dy1, dx1 - dx0, dy1 - dy0);
+            g.clear_color(sh.clear[0], sh.clear[1], sh.clear[2], sh.clear[3]);
+            g.clear(gl::COLOR_BUFFER_BIT);
+        }
+        self.pass_state(ps.vw, ps.vh);
+        true
+    }
+
+    fn begin_layer(&mut self, ps: &mut Pass, ti: i32) -> bool {
+        let g = self.g;
+        let t = &mut self.b.targets[ti as usize];
+        g.bind_framebuffer(gl::FRAMEBUFFER, t.fbo);
+        // stencil-then-cover fills count in a stencil of the layer's own, from 0
+        ps.stencil_ok = ps.pass.stencil && attach_stencil(g, t);
+        // the size it was made at, which the pool may have capped
+        (ps.vw, ps.vh) = (t.w, t.h);
+        // into the texture with y the other way up: the item's top lands in row 0, which
+        // is where v = 0 samples
+        let bx = ps.pass.box_;
+        self.proj = ortho(bx.x0, bx.y0, bx.x1, bx.y1, true);
+        g.viewport(0, 0, t.w, t.h);
+        g.disable(gl::SCISSOR_TEST);
+        g.clear_color(0.0, 0.0, 0.0, 0.0);
+        if ps.stencil_ok {
+            g.stencil_mask(0xFF);
+            g.clear_stencil(0);
+            g.clear(gl::COLOR_BUFFER_BIT | gl::STENCIL_BUFFER_BIT);
+        } else {
+            g.clear(gl::COLOR_BUFFER_BIT);
+        }
+        g.enable(gl::SCISSOR_TEST);
+        self.pass_state(ps.vw, ps.vh);
+        true
+    }
+
+    fn screen_damage(&self) -> Option<ClipRect> {
+        self.sh.partial.then_some(self.sh.damage)
+    }
+
+    fn draw(&mut self, ps: &Pass, cmd: &DrawCmd, sc: Scissor, src: i32, made: &[i32]) {
+        let g = self.g;
+        let dl = self.dl;
+        // the screen counts its rows from the bottom; a layer's from the top
+        if self.last_sc != Some(sc) {
+            g.scissor(sc.x0, if ps.screen() { ps.vh - sc.y1 } else { sc.y0 }, sc.w(), sc.h());
+            self.last_sc = Some(sc);
+        }
+        // a layer being drawn back is a textured quad like any other
+        let tex = if src >= 0 {
+            self.b.targets[src as usize].tex
+        } else if cmd.tex != 0 {
+            cmd.tex
+        } else {
+            self.b.white
+        };
+        if self.bound_tex != tex {
+            self.bound_tex = tex;
+            g.bind_texture(gl::TEXTURE_2D, tex);
+        }
+        // how the texture is sampled: a sampler object only while a command asks
+        if cmd.sampler != self.bound_sampler {
+            let so = sampler_object(g, self.b, cmd.sampler);
+            g.bind_sampler(0, so);
+            self.bound_sampler = cmd.sampler;
+        }
+        let offset = cmd.idx_offset as usize * 4;
+
+        // A layer drawn back with a blend mode that reads the backdrop: the target under
+        // it copied, bound second, and the BlendShader drawing the finished pixels,
+        // blending off.
+        if src >= 0 && blend_needs_shader(cmd.blend) {
+            let bp = variant_program(g, self.b, Variant::BlendShader);
+            let q = dl.indices()[cmd.idx_offset as usize] as usize;
+            // corners in the target's pixels, rows from the top
+            let vtx = dl.vertices();
+            let corner = |i: usize| ps.space.to_target(vtx[i].pos);
+            let region = bp.and_then(|_| backdrop_region(corner(q), corner(q + 1), corner(q + 3), sc.x0, sc.y0, sc.x1, sc.y1, ps.vw, ps.vh));
+            if let (Some(bp), Some(br)) = (bp, region) {
+                let (cw, ch, bt) = copy_backdrop(g, self.b, &br, ps.screen(), self.screen_alpha, ps.vh);
+                let bvp: VariantParams = backdrop_params(cmd.blend, corner(q), corner(q + 1), corner(q + 3), &br, cw, ch, ps.screen());
+                g.active_texture(gl::TEXTURE0 + 1);
+                g.bind_texture(gl::TEXTURE_2D, bt);
+                g.active_texture(gl::TEXTURE0);
+                g.use_program(bp.prog);
+                if bp.u_proj >= 0 {
+                    g.uniform_matrix_4fv(bp.u_proj, &self.proj);
+                }
+                if bp.u_tex >= 0 {
+                    g.uniform_1i(bp.u_tex, 0);
+                }
+                if bp.u_tex1 >= 0 {
+                    g.uniform_1i(bp.u_tex1, 1);
+                }
+                if bp.u_p >= 0 {
+                    g.uniform_4fv(bp.u_p, &bvp.p);
+                }
+                g.bind_texture(gl::TEXTURE_2D, tex);
+                g.disable(gl::BLEND);
+                g.draw_elements_u32(gl::TRIANGLES, cmd.elem_count as i32, offset);
+                g.enable(gl::BLEND);
+                g.use_program(self.b.program);
+                self.bound_tex = tex;
+                return;
+            }
+            // no copy after all: whatever was bound on the way out, the layer is what
+            // this command samples
+            g.bind_texture(gl::TEXTURE_2D, tex);
+        }
+
+        // a shader variant: its own program for this one command, with its parameters,
+        // then back to the main one
+        let vp = if cmd.variant != Variant::None { variant_program(g, self.b, cmd.variant) } else { None };
+        if let Some(vp) = vp {
+            g.use_program(vp.prog);
+            if vp.u_proj >= 0 {
+                g.uniform_matrix_4fv(vp.u_proj, &self.proj);
+            }
+            if vp.u_tex >= 0 {
+                g.uniform_1i(vp.u_tex, 0);
+            }
+            if vp.u_p >= 0
+                && cmd.vparams >= 0
+                && let Some(params) = dl.variant_params().get(cmd.vparams as usize)
+            {
+                g.uniform_4fv(vp.u_p, &params.p);
+            }
+            // its second texture: the layer tagged tex1, on unit 1; white where there is none
+            if vp.u_tex1 >= 0 {
+                let mut t1 = self.b.white;
+                let sp = if cmd.tex1.is_some() { dl.pass_of(cmd.tex1) } else { -1 };
+                if sp > 0 && (sp as usize) < made.len() && made[sp as usize] >= 0 {
+                    t1 = self.b.targets[made[sp as usize] as usize].tex;
+                }
+                g.uniform_1i(vp.u_tex1, 1);
+                g.active_texture(gl::TEXTURE0 + 1);
+                g.bind_texture(gl::TEXTURE_2D, t1);
+                g.active_texture(gl::TEXTURE0);
+            }
+        }
+
+        // layer.blendMode: a blend state for this one command
+        let blended = cmd.blend != BlendMode::Normal && !blend_needs_shader(cmd.blend);
+        if blended {
+            set_blend(g, cmd.blend);
+        }
+        if cmd.stencil != StencilMode::None {
+            set_stencil(g, cmd.stencil);
+        }
+        g.draw_elements_u32(gl::TRIANGLES, cmd.elem_count as i32, offset);
+        if cmd.stencil != StencilMode::None {
+            set_stencil(g, StencilMode::None);
+        }
+        if blended {
+            set_blend(g, BlendMode::Normal);
+        }
+        if vp.is_some() {
+            g.use_program(self.b.program);
+        }
+    }
+
+    fn end_pass(&mut self, _ps: &Pass) {
+        if self.bound_sampler != Sampler::Linear {
+            self.g.bind_sampler(0, 0);
+            self.bound_sampler = Sampler::Linear;
+        }
+    }
+
+    fn fx_begin(&mut self, fx: &EffectParams, si: i32) -> Option<(i32, i32)> {
+        let g = self.g;
+        let pr = if fx.kind == EffectKind::Custom { custom_program(g, self.b, self.dl.shader(fx.program)) } else { effect_program(g, self.b, fx.kind) };
+        self.fx_prog = pr.filter(|p| p.prog != 0)?;
+        // each pass replaces its target, so nothing blends and nothing is scissored until
+        // the effect is done
+        g.disable(gl::SCISSOR_TEST);
+        g.disable(gl::BLEND);
+        g.clear_color(0.0, 0.0, 0.0, 0.0);
+        let t = &self.b.targets[si as usize];
+        Some((t.w, t.h))
+    }
+
+    fn fx_blur_ready(&mut self) -> bool {
+        match effect_program(self.g, self.b, EffectKind::Blur).filter(|p| p.prog != 0) {
+            Some(p) => {
+                self.blur = p;
+                true
+            }
+            None => false,
+        }
+    }
+
+    fn fx_blur_pass(&mut self, bp: &BlurPass) {
+        let g = self.g;
+        self.fx_into(bp.to, &self.blur);
+        g.bind_texture(gl::TEXTURE_2D, self.b.targets[bp.from as usize].tex);
+        set_effect_uniforms(g, &self.blur, &bp.fx, bp.w, bp.h, bp.step_x, bp.step_y, None);
+        draw_fx_quad(g, self.b, bp.w, bp.h);
+    }
+
+    fn fx_shadow(&mut self, fx: &EffectParams, out: i32, down: i32, si: i32, tw: i32, th: i32) {
+        let (g, pr) = (self.g, self.fx_prog);
+        self.fx_into(out, &pr);
+        g.bind_texture(gl::TEXTURE_2D, self.b.targets[down as usize].tex);
+        set_effect_uniforms(g, &pr, fx, tw, th, 0.0, 0.0, None);
+        draw_fx_quad(g, self.b, tw, th);
+
+        g.enable(gl::BLEND);
+        g.use_program(self.b.program);
+        g.uniform_1i(self.b.u_tex, 0);
+        g.uniform_matrix_4fv(self.b.u_proj, &ortho(0.0, 0.0, tw as f32, th as f32, true));
+        g.bind_texture(gl::TEXTURE_2D, self.b.targets[si as usize].tex);
+        draw_fx_quad(g, self.b, tw, th);
+        g.disable(gl::BLEND);
+    }
+
+    fn fx_filter(&mut self, fx: &EffectParams, out: i32, si: i32, tw: i32, th: i32, made: &[i32]) {
+        let (g, dl, pr) = (self.g, self.dl, self.fx_prog);
+        // a ShaderEffect's numbers and its own textures: an Image's picture, or the layer
+        // its item was drawn into, on units 1..3; white where none
+        let ce = if fx.kind == EffectKind::Custom && fx.custom >= 0 { dl.customs().get(fx.custom as usize) } else { None };
+        // ...and its vertex stage over its mesh, when it has one that compiles: drawn
+        // instead of the one quad
+        let vpr = match ce {
+            Some(c) if c.vertex >= 0 => custom_vs_program(g, self.b, dl.shader(c.vertex), dl.shader(fx.program)),
+            _ => None,
+        };
+        let prog = vpr.unwrap_or(pr);
+        self.fx_into(out, &prog);
+        if let Some(ce) = ce {
+            for k in 0..3 {
+                let mut t = self.b.white;
+                if ce.tex[k] != 0 {
+                    t = ce.tex[k];
+                } else if ce.key[k].is_some() {
+                    let sp = dl.pass_of(ce.key[k]);
+                    if sp > 0 && (sp as usize) < made.len() && made[sp as usize] >= 0 {
+                        t = self.b.targets[made[sp as usize] as usize].tex;
+                    }
+                }
+                g.active_texture(gl::TEXTURE0 + 1 + k as u32);
+                g.bind_texture(gl::TEXTURE_2D, t);
+            }
+        }
+        g.active_texture(gl::TEXTURE0);
+        g.bind_texture(gl::TEXTURE_2D, self.b.targets[si as usize].tex);
+        set_effect_uniforms(g, &prog, fx, tw, th, 0.0, 0.0, ce);
+        match (vpr, ce) {
+            (Some(vpr), Some(ce)) => {
+                let mut m = ortho(0.0, 0.0, tw as f32, th as f32, true);
+                scale_columns_dp(&mut m, ce.dp);
+                if vpr.u_mat >= 0 {
+                    g.uniform_matrix_4fv(vpr.u_mat, &m);
+                }
+                let mut mesh = Vec::new();
+                effect_mesh(ce, tw, th, &mut mesh);
+                draw_fx_mesh(g, self.b, &mesh);
+            }
+            _ => draw_fx_quad(g, self.b, tw, th),
+        }
+    }
+
+    fn fx_end(&mut self) {
+        self.g.enable(gl::BLEND);
+        self.g.enable(gl::SCISSOR_TEST);
+    }
+
+    fn mipmap(&mut self, ti: i32) -> i32 {
+        self.g.bind_texture(gl::TEXTURE_2D, self.b.targets[ti as usize].tex);
+        self.g.generate_mipmap(gl::TEXTURE_2D);
+        ti
+    }
+
+    fn keep(&mut self, pi: usize, key: u64, target: i32) {
+        self.b.cache[pi].key = key;
+        self.b.cache[pi].target = target;
+        self.b.targets[target as usize].held = true;
+    }
+
+    fn trim(&mut self) {
+        trim_targets(self.g, self.b);
+    }
 }
 
 fn render_frame(g: &Gl, b: &mut Backend, dl: &DrawList, fb_w: i32, fb_h: i32) {
@@ -1255,482 +1612,30 @@ fn render_frame(g: &Gl, b: &mut Backend, dl: &DrawList, fb_w: i32, fb_h: i32) {
     g.vertex_attrib_pointer(0, 2, gl::FLOAT, false, 20, 0);
     g.vertex_attrib_pointer(1, 2, gl::FLOAT, false, 20, 8);
     g.vertex_attrib_pointer(2, 4, gl::UNSIGNED_BYTE, true, 20, 16);
-    g.buffer_data(gl::ARRAY_BUFFER, bytes_of(dl.vertices()), gl::STREAM_DRAW);
-    g.buffer_data(gl::ELEMENT_ARRAY_BUFFER, bytes_of(dl.indices()), gl::STREAM_DRAW);
+    stream_buffer(g, gl::ARRAY_BUFFER, &mut b.vbo_cap, bytes_of(dl.vertices()));
+    stream_buffer(g, gl::ELEMENT_ARRAY_BUFFER, &mut b.ibo_cap, bytes_of(dl.indices()));
 
     // -- the passes --
-    // A layer has to be drawn before the command that draws it back, and that command is
-    // in the pass above it: deepest first does it.
-    for t in &mut b.targets {
-        t.busy = false;
-    }
+    // The order of a frame is shared::draw_passes(); what a target, a pass and a draw call
+    // are in OpenGL is GlFrame.
+    shared::pool_release(&mut b.targets);
     b.stats = FrameStats::default();
-    // (without a layer in the app the rest of this is not in it: DrawList::layered)
-    let n = if DrawList::layered() { passes.len() } else { passes.len().min(1) };
-    // which target each pass ended up in, as an index into the targets; -1 is "the
-    // screen", or "there was no room"
-    // (`made`: -1 is "the screen", or "there was no room")
-
-    // -- which layers are the same as last frame --
-    // The frame's plan (draw::LayerPlan): which commands each pass holds, what draws each
-    // back and every layer's key -- worked out once, by the damage tracker when it ran,
-    // and kept between frames so a frame allocates nothing.
-    let (vtx, idx) = (dl.vertices(), dl.indices());
-    let mut plan = take_layer_plan(dl);
-    // last frame's texture for every layer whose key holds, found by what drew it
-    if DrawList::layered() {
-        match_layers_in(dl, &mut plan, &mut b.cache, &mut b.targets);
-    }
-    let LayerPlan { of_pass, back_by, key, made, hit, levels, .. } = &mut plan;
-
-    for &level in levels.iter() {
-        for pi in 0..n {
-            let p = passes[pi];
-            if p.depth != level {
-                continue;
-            }
-            if hit[pi] {
-                b.stats.layers_cached += 1;
-                continue; // last frame's texture is this frame's
-            }
-            if !screen(pi) {
-                b.stats.layers_drawn += 1;
-            }
-            let (mut vw, mut vh) = (fb_w, fb_h);
-            let proj;
-            let mut stencil_ok = false; // this pass's target has a stencil
-
-            if screen(pi) {
-                g.bind_framebuffer(gl::FRAMEBUFFER, last_fbo as u32);
-                proj = ortho(0.0, 0.0, fb_w as f32, fb_h as f32, false);
-                // only the damage is drawn; the rest of the target is last frame's.
-                // Cleared first, as the host would have cleared the whole of it.
-                if sh.partial && sh.partial_clear {
-                    let (x, y, w, h) = damage();
-                    g.viewport(0, 0, fb_w, fb_h);
-                    g.enable(gl::SCISSOR_TEST);
-                    g.scissor(x, y, w, h);
-                    g.clear_color(sh.clear[0], sh.clear[1], sh.clear[2], sh.clear[3]);
-                    g.clear(gl::COLOR_BUFFER_BIT);
-                }
-            } else {
-                // layer.textureSize: a texture of its own size, the box drawn scaled to
-                // fill it
-                vw = if p.tex_w > 0 { p.tex_w } else { f2i(p.box_.x1 - p.box_.x0 + 0.5) };
-                vh = if p.tex_h > 0 { p.tex_h } else { f2i(p.box_.y1 - p.box_.y0 + 0.5) };
-                let ti = take_target(g, b, vw, vh);
-                made[pi] = ti;
-                if ti < 0 {
-                    continue; // out of memory; the layer simply is not drawn
-                }
-                let t = &mut b.targets[ti as usize];
-                g.bind_framebuffer(gl::FRAMEBUFFER, t.fbo);
-                // stencil-then-cover fills count in a stencil of the layer's own, from 0
-                stencil_ok = p.stencil && attach_stencil(g, t);
-                // into the texture with y the other way up: the item's top lands in row
-                // 0, which is where v = 0 samples
-                proj = ortho(p.box_.x0, p.box_.y0, p.box_.x1, p.box_.y1, true);
-                g.viewport(0, 0, t.w, t.h);
-                g.disable(gl::SCISSOR_TEST);
-                g.clear_color(0.0, 0.0, 0.0, 0.0);
-                if stencil_ok {
-                    g.stencil_mask(0xFF);
-                    g.clear_stencil(0);
-                    g.clear(gl::COLOR_BUFFER_BIT | gl::STENCIL_BUFFER_BIT);
-                } else {
-                    g.clear(gl::COLOR_BUFFER_BIT);
-                }
-                g.enable(gl::SCISSOR_TEST);
-            }
-
-            g.viewport(0, 0, vw, vh);
-            g.use_program(b.program);
-            g.uniform_1i(b.u_tex, 0);
-            g.uniform_matrix_4fv(b.u_proj, &proj);
-            let mut bound_sampler = Sampler::Linear;
-            // box pixels to target pixels: 1 unless the layer has a texture size of its own
-            let kx = if screen(pi) { 1.0 } else { vw as f32 / (p.box_.x1 - p.box_.x0) };
-            let ky = if screen(pi) { 1.0 } else { vh as f32 / (p.box_.y1 - p.box_.y0) };
-            g.bind_vertex_array(b.vao);
-            g.bind_buffer(gl::ARRAY_BUFFER, b.vbo);
-            g.bind_buffer(gl::ELEMENT_ARRAY_BUFFER, b.ibo);
-            g.enable_vertex_attrib_array(2);
-
-            // bound already, so a run of commands on one texture and one scissor sets
-            // neither again
-            let mut bound_tex = 0u32;
-            let mut last_sc = [-1i32; 4];
-            let (ox, oy) = if screen(pi) { (0.0, 0.0) } else { (p.box_.x0, p.box_.y0) };
-
-            for &ci in &of_pass[pi] {
-                let cmd: &DrawCmd = &cmds[ci as usize];
-                if cmd.elem_count == 0 || cmd.clip.empty() {
-                    continue;
-                }
-                // a fill by stencil and cover where there is no stencil would cover its
-                // whole box: not drawn at all instead
-                if cmd.stencil != StencilMode::None && !stencil_ok {
-                    continue;
-                }
-                // The scissor is in the target's pixels: whole pixels, rounded outward.
-                // The screen counts its rows from the bottom; a layer's from the top.
-                let mut fx0 = ((cmd.clip.x0 - ox) * kx).floor();
-                let mut fx1 = ((cmd.clip.x1 - ox) * kx).ceil();
-                let mut fy0 = if screen(pi) { (vh as f32 - (cmd.clip.y1 - oy)).floor() } else { ((cmd.clip.y0 - oy) * ky).floor() };
-                let mut fy1 = if screen(pi) { (vh as f32 - (cmd.clip.y0 - oy)).ceil() } else { ((cmd.clip.y1 - oy) * ky).ceil() };
-                // the screen's commands only inside the damage
-                if screen(pi) && sh.partial {
-                    fx0 = fx0.max(sh.damage.x0.floor());
-                    fx1 = fx1.min(sh.damage.x1.ceil());
-                    fy0 = fy0.max(vh as f32 - sh.damage.y1.ceil());
-                    fy1 = fy1.min(vh as f32 - sh.damage.y0.floor());
-                }
-                let (x, y, w, h) = (f2i(fx0), f2i(fy0), f2i(fx1 - fx0), f2i(fy1 - fy0));
-                if w <= 0 || h <= 0 {
-                    continue;
-                }
-                if [x, y, w, h] != last_sc {
-                    g.scissor(x, y, w, h);
-                    last_sc = [x, y, w, h];
-                }
-
-                if from_layer(cmd) {
-                    // a layer being drawn back: whatever effect it carries has already
-                    // turned its texture into what is wanted; here it is a textured quad
-                    let ti = made.get(cmd.tex_pass as usize).copied().unwrap_or(-1);
-                    if ti < 0 {
-                        continue;
-                    }
-                    if bound_tex != b.targets[ti as usize].tex {
-                        bound_tex = b.targets[ti as usize].tex;
-                        g.bind_texture(gl::TEXTURE_2D, bound_tex);
-                    }
-                } else {
-                    let t = if cmd.tex != 0 { cmd.tex } else { b.white };
-                    if bound_tex != t {
-                        bound_tex = t;
-                        g.bind_texture(gl::TEXTURE_2D, t);
-                    }
-                }
-
-                // how the texture is sampled: a sampler object only while a command asks
-                if cmd.sampler != bound_sampler {
-                    let so = sampler_object(g, b, cmd.sampler);
-                    g.bind_sampler(0, so);
-                    bound_sampler = cmd.sampler;
-                }
-                let offset = cmd.idx_offset as usize * 4;
-
-                // A layer drawn back with a blend mode that reads the backdrop: the
-                // target under it copied, bound second, and the BlendShader drawing the
-                // finished pixels, blending off.
-                if from_layer(cmd) && blend_needs_shader(cmd.blend) {
-                    let bp = variant_program(g, b, Variant::BlendShader);
-                    let q = idx[cmd.idx_offset as usize] as usize;
-                    // corners in the target's pixels, rows from the top
-                    let corner = |i: usize| {
-                        let v = vtx[i].pos;
-                        Vec2 { x: (v.x - ox) * kx, y: (v.y - oy) * ky }
-                    };
-                    let sy_top = if screen(pi) { vh - (y + h) } else { y }; // the scissor, rows from the top
-                    let region = bp.and_then(|_| backdrop_region(corner(q), corner(q + 1), corner(q + 3), x, sy_top, x + w, sy_top + h, vw, vh));
-                    if let (Some(bp), Some(br)) = (bp, region) {
-                        let (cw, ch, bt) = copy_backdrop(g, b, &br, screen(pi), screen_alpha, vh);
-                        let bvp: VariantParams = backdrop_params(cmd.blend, corner(q), corner(q + 1), corner(q + 3), &br, cw, ch, screen(pi));
-                        g.active_texture(gl::TEXTURE0 + 1);
-                        g.bind_texture(gl::TEXTURE_2D, bt);
-                        g.active_texture(gl::TEXTURE0);
-                        g.use_program(bp.prog);
-                        if bp.u_proj >= 0 {
-                            g.uniform_matrix_4fv(bp.u_proj, &proj);
-                        }
-                        if bp.u_tex >= 0 {
-                            g.uniform_1i(bp.u_tex, 0);
-                        }
-                        if bp.u_tex1 >= 0 {
-                            g.uniform_1i(bp.u_tex1, 1);
-                        }
-                        if bp.u_p >= 0 {
-                            g.uniform_4fv(bp.u_p, &bvp.p);
-                        }
-                        let layer = b.targets[made[cmd.tex_pass as usize] as usize].tex;
-                        g.bind_texture(gl::TEXTURE_2D, layer);
-                        g.disable(gl::BLEND);
-                        g.draw_elements_u32(gl::TRIANGLES, cmd.elem_count as i32, offset);
-                        g.enable(gl::BLEND);
-                        g.use_program(b.program);
-                        bound_tex = layer;
-                        continue;
-                    }
-                    // no copy after all: whatever was bound on the way out, the layer is
-                    // what this command samples
-                    g.bind_texture(gl::TEXTURE_2D, bound_tex);
-                }
-
-                // a shader variant: its own program for this one command, with its
-                // parameters, then back to the main one
-                let vp = if cmd.variant != Variant::None { variant_program(g, b, cmd.variant) } else { None };
-                if let Some(vp) = vp {
-                    g.use_program(vp.prog);
-                    if vp.u_proj >= 0 {
-                        g.uniform_matrix_4fv(vp.u_proj, &proj);
-                    }
-                    if vp.u_tex >= 0 {
-                        g.uniform_1i(vp.u_tex, 0);
-                    }
-                    if vp.u_p >= 0
-                        && cmd.vparams >= 0
-                        && let Some(params) = dl.variant_params().get(cmd.vparams as usize)
-                    {
-                        g.uniform_4fv(vp.u_p, &params.p);
-                    }
-                    // its second texture: the layer tagged tex1, on unit 1; white where
-                    // there is none
-                    if vp.u_tex1 >= 0 {
-                        let mut t1 = b.white;
-                        let sp = if cmd.tex1.is_some() { dl.pass_of(cmd.tex1) } else { -1 };
-                        if sp > 0 && (sp as usize) < made.len() && made[sp as usize] >= 0 {
-                            t1 = b.targets[made[sp as usize] as usize].tex;
-                        }
-                        g.uniform_1i(vp.u_tex1, 1);
-                        g.active_texture(gl::TEXTURE0 + 1);
-                        g.bind_texture(gl::TEXTURE_2D, t1);
-                        g.active_texture(gl::TEXTURE0);
-                    }
-                }
-
-                // layer.blendMode: a blend state for this one command
-                let blended = cmd.blend != BlendMode::Normal && !blend_needs_shader(cmd.blend);
-                if blended {
-                    set_blend(g, cmd.blend);
-                }
-                if cmd.stencil != StencilMode::None {
-                    set_stencil(g, cmd.stencil);
-                }
-                g.draw_elements_u32(gl::TRIANGLES, cmd.elem_count as i32, offset);
-                if cmd.stencil != StencilMode::None {
-                    set_stencil(g, StencilMode::None);
-                }
-                if blended {
-                    set_blend(g, BlendMode::Normal);
-                }
-                if vp.is_some() {
-                    g.use_program(b.program);
-                }
-            }
-            if bound_sampler != Sampler::Linear {
-                g.bind_sampler(0, 0);
-            }
-        }
-
-        // The effects on the layers just finished, applied before the level above draws
-        // them back.
-        if level == 0 {
-            continue;
-        }
-        for lp in 1..n {
-            if passes[lp].depth != level || back_by[lp] < 0 {
-                continue;
-            }
-            let cmd = &cmds[back_by[lp] as usize];
-            if cmd.tex_pass < 0 || !cmd.effect.any() {
-                continue;
-            }
-            let tp = cmd.tex_pass as usize;
-            if tp >= n || passes[tp].depth != level {
-                continue;
-            }
-            if hit[tp] {
-                continue; // the cached texture already has its effect
-            }
-            let si = made[tp];
-            if si < 0 {
-                continue;
-            }
-            let fx = cmd.effect;
-            let pr = if fx.kind == EffectKind::Custom { custom_program(g, b, dl.shader(fx.program)) } else { effect_program(g, b, fx.kind) };
-            let Some(pr) = pr.filter(|p| p.prog != 0) else {
-                continue;
-            };
-            let (tw, th) = (b.targets[si as usize].w, b.targets[si as usize].h);
-
-            // each pass replaces its target, so nothing blends and nothing is scissored
-            // until the effect is done
-            g.disable(gl::SCISSOR_TEST);
-            g.disable(gl::BLEND);
-            g.clear_color(0.0, 0.0, 0.0, 0.0);
-            let done = |g: &Gl| {
-                g.enable(gl::BLEND);
-                g.enable(gl::SCISSOR_TEST);
-            };
-            // flipped, like the layer pass: the quad's top, where v = 0 is sampled, is
-            // written into row 0
-            let into = |g: &Gl, t: &Target, prog: &Program| {
-                g.bind_framebuffer(gl::FRAMEBUFFER, t.fbo);
-                g.viewport(0, 0, t.w, t.h);
-                g.clear(gl::COLOR_BUFFER_BIT);
-                g.use_program(prog.prog);
-                if prog.u_proj >= 0 {
-                    g.uniform_matrix_4fv(prog.u_proj, &ortho(0.0, 0.0, t.w as f32, t.h as f32, true));
-                }
-            };
-
-            let result;
-            if fx.kind == EffectKind::Blur || fx.kind == EffectKind::Shadow {
-                let Some(blur) = effect_program(g, b, EffectKind::Blur).filter(|p| p.prog != 0) else {
-                    done(g);
-                    continue;
-                };
-                // Wider than a few pixels, a blur is run at half resolution; wider still,
-                // on a smaller copy: the layer halved, and halved again, each step a 2 x 2
-                // average through the linear filter, until the blur fits its 24 taps --
-                // down to a sixteenth. The first blur pass halves once more itself.
-                let mut want = if fx.radius >= 8.0 { 2 } else { 1 };
-                while want < 16 && fx.radius * BLUR_REACH / want as f32 > 24.0 {
-                    want *= 2;
-                }
-                let (mut src, mut sw, mut shh, mut got) = (si, tw, th, 1);
-                while got * 2 < want {
-                    let (dw, dh) = ((sw + 1) / 2, (shh + 1) / 2);
-                    let d = take_target(g, b, dw, dh);
-                    if d < 0 {
-                        break;
-                    }
-                    let copy = EffectParams { kind: EffectKind::Blur, ..EffectParams::default() };
-                    into(g, &b.targets[d as usize], &blur);
-                    g.bind_texture(gl::TEXTURE_2D, b.targets[src as usize].tex);
-                    set_effect_uniforms(g, &blur, &copy, dw, dh, 0.0, 0.0, None);
-                    draw_fx_quad(g, b, dw, dh);
-                    src = d;
-                    sw = dw;
-                    shh = dh;
-                    got *= 2;
-                }
-                let half = want > 1;
-                let (bw, bh) = if half { ((sw + 1) / 2, (shh + 1) / 2) } else { (sw, shh) };
-                let k = if half { got * 2 } else { 1 } as f32;
-
-                let across = take_target(g, b, bw, bh);
-                let down = if across >= 0 { take_target(g, b, bw, bh) } else { -1 };
-                if down < 0 {
-                    done(g);
-                    continue;
-                }
-                let b1 = EffectParams { kind: EffectKind::Blur, radius: fx.radius / k, ..fx };
-
-                into(g, &b.targets[across as usize], &blur);
-                g.bind_texture(gl::TEXTURE_2D, b.targets[src as usize].tex);
-                set_effect_uniforms(g, &blur, &b1, bw, bh, (if half { 2.0 } else { 1.0 }) / sw as f32, 0.0, None);
-                draw_fx_quad(g, b, bw, bh);
-
-                into(g, &b.targets[down as usize], &blur);
-                g.bind_texture(gl::TEXTURE_2D, b.targets[across as usize].tex);
-                set_effect_uniforms(g, &blur, &b1, bw, bh, 0.0, 1.0 / bh as f32, None);
-                draw_fx_quad(g, b, bw, bh);
-
-                if fx.kind == EffectKind::Blur {
-                    // drawn back as it is: the linear filter scales a half-size blur up
-                    result = down;
-                } else {
-                    // the shadow, full size, from the blurred alpha; then the layer
-                    // itself over it, premultiplied onto premultiplied
-                    let out = take_target(g, b, tw, th);
-                    if out < 0 {
-                        done(g);
-                        continue;
-                    }
-                    into(g, &b.targets[out as usize], &pr);
-                    g.bind_texture(gl::TEXTURE_2D, b.targets[down as usize].tex);
-                    set_effect_uniforms(g, &pr, &fx, tw, th, 0.0, 0.0, None);
-                    draw_fx_quad(g, b, tw, th);
-
-                    g.enable(gl::BLEND);
-                    g.use_program(b.program);
-                    g.uniform_1i(b.u_tex, 0);
-                    g.uniform_matrix_4fv(b.u_proj, &ortho(0.0, 0.0, tw as f32, th as f32, true));
-                    g.bind_texture(gl::TEXTURE_2D, b.targets[si as usize].tex);
-                    draw_fx_quad(g, b, tw, th);
-                    g.disable(gl::BLEND);
-                    result = out;
-                }
-            } else {
-                let out = take_target(g, b, tw, th);
-                if out < 0 {
-                    done(g);
-                    continue;
-                }
-                // a ShaderEffect's numbers and its own textures: an Image's picture, or
-                // the layer its item was drawn into, on units 1..3; white where none
-                let ce = if fx.kind == EffectKind::Custom && fx.custom >= 0 { dl.customs().get(fx.custom as usize) } else { None };
-                // ...and its vertex stage over its mesh, when it has one that compiles:
-                // drawn instead of the one quad
-                let vpr = match ce {
-                    Some(c) if c.vertex >= 0 => custom_vs_program(g, b, dl.shader(c.vertex), dl.shader(fx.program)),
-                    _ => None,
-                };
-                let prog = vpr.unwrap_or(pr);
-                into(g, &b.targets[out as usize], &prog);
-                if let Some(ce) = ce {
-                    for k in 0..3 {
-                        let mut t = b.white;
-                        if ce.tex[k] != 0 {
-                            t = ce.tex[k];
-                        } else if ce.key[k].is_some() {
-                            let sp = dl.pass_of(ce.key[k]);
-                            if sp > 0 && (sp as usize) < made.len() && made[sp as usize] >= 0 {
-                                t = b.targets[made[sp as usize] as usize].tex;
-                            }
-                        }
-                        g.active_texture(gl::TEXTURE0 + 1 + k as u32);
-                        g.bind_texture(gl::TEXTURE_2D, t);
-                    }
-                }
-                g.active_texture(gl::TEXTURE0);
-                g.bind_texture(gl::TEXTURE_2D, b.targets[si as usize].tex);
-                set_effect_uniforms(g, &prog, &fx, tw, th, 0.0, 0.0, ce);
-                match (vpr, ce) {
-                    (Some(vpr), Some(ce)) => {
-                        let mut m = ortho(0.0, 0.0, tw as f32, th as f32, true);
-                        scale_columns_dp(&mut m, ce.dp);
-                        if vpr.u_mat >= 0 {
-                            g.uniform_matrix_4fv(vpr.u_mat, &m);
-                        }
-                        let mut mesh = Vec::new();
-                        effect_mesh(ce, tw, th, &mut mesh);
-                        draw_fx_mesh(g, b, &mesh);
-                    }
-                    _ => draw_fx_quad(g, b, tw, th),
-                }
-                result = out;
-            }
-
-            made[tp] = result;
-            b.stats.effect_passes += 1;
-            done(g);
-        }
-
-        // layer.mipmap: the finished texture's mipmaps, before the level above draws it
-        // back. A cached one has them already.
-        for pi in 1..n {
-            if passes[pi].depth != level || !passes[pi].mipmap || hit[pi] || made[pi] < 0 {
-                continue;
-            }
-            g.bind_texture(gl::TEXTURE_2D, b.targets[made[pi] as usize].tex);
-            g.generate_mipmap(gl::TEXTURE_2D);
-        }
-    }
-
-    // -- keep what was drawn for next frame --
-    for pi in 1..n {
-        if hit[pi] || made[pi] < 0 {
-            continue;
-        }
-        b.cache[pi].key = key[pi];
-        b.cache[pi].target = made[pi];
-        b.targets[made[pi] as usize].held = true;
-    }
-    give_layer_plan(plan);
-    trim_targets(g, b);
+    let mut frame = GlFrame {
+        g,
+        b,
+        dl,
+        sh,
+        fb_h,
+        last_fbo: last_fbo as u32,
+        screen_alpha,
+        proj: [0.0; 16],
+        bound_tex: 0,
+        bound_sampler: Sampler::Linear,
+        last_sc: None,
+        fx_prog: Program::default(),
+        blur: Program::default(),
+    };
+    shared::draw_passes(dl, fb_w, fb_h, &mut frame);
 
     // -- put it back --
     g.bind_framebuffer(gl::FRAMEBUFFER, last_fbo as u32);

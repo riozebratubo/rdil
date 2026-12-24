@@ -997,7 +997,7 @@ impl Display for X11 {
         let Some(w) = self.win_ref(id) else { return true };
         let (Some(s), Some(c)) = (w.surface, self.ctx.as_ref()) else { return true };
         match changed {
-            Some(r) => c.swap_with_damage(s, crate::wayland::gl_rect(&r, w.win.fb_h)),
+            Some(r) => c.swap_with_damage(s, r.gl_rect(w.win.fb_h)),
             None => c.swap(s),
         }
     }
@@ -1010,7 +1010,7 @@ impl Display for X11 {
     fn set_damage(&mut self, id: WinId, r: ClipRect) {
         let Some(w) = self.win_ref(id) else { return };
         if let (Some(s), Some(c)) = (w.surface, self.ctx.as_ref()) {
-            c.set_damage(s, crate::wayland::gl_rect(&r, w.win.fb_h));
+            c.set_damage(s, r.gl_rect(w.win.fb_h));
         }
     }
 

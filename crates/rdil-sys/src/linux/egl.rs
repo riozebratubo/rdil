@@ -271,7 +271,7 @@ impl Context {
             return Err(format!("EGL: eglInitialize failed (error 0x{:x})", error()));
         }
         let ext = extensions(e, display);
-        let has = |n: &str| ext.split(|b| *b == b' ').any(|x| x == n.as_bytes());
+        let has = |n: &str| crate::egl_damage::has_extension(&ext, n);
         let need_window = platform != Platform::Surfaceless;
         let mut me = Context { e, display, config: null_mut(), context: null_mut(), gles: false, platform, surfaceless_ctx: has("EGL_KHR_surfaceless_context"), visual: 0, buffer_age: false, set_damage_region: None, swap_with_damage: None };
         // Desktop OpenGL 3.3 core first.
@@ -299,18 +299,11 @@ impl Context {
             // SAFETY: the three damage entry points share this signature.
             (!p.is_null()).then(|| unsafe { core::mem::transmute::<*const c_void, Rects>(p) })
         };
-        let partial = has("EGL_KHR_partial_update");
-        me.buffer_age = partial || has("EGL_EXT_buffer_age");
-        if partial {
-            me.set_damage_region = rects(c"eglSetDamageRegionKHR");
-        }
-        me.swap_with_damage = if has("EGL_KHR_swap_buffers_with_damage") {
-            rects(c"eglSwapBuffersWithDamageKHR")
-        } else if has("EGL_EXT_swap_buffers_with_damage") {
-            rects(c"eglSwapBuffersWithDamageEXT")
-        } else {
-            None
-        };
+        // partial redraw's extensions, read as every EGL host reads them (egl_damage)
+        let caps = crate::egl_damage::caps(&ext);
+        me.buffer_age = caps.age;
+        me.set_damage_region = caps.set_proc.and_then(rects);
+        me.swap_with_damage = caps.swap_proc.and_then(rects);
         Ok(me)
     }
 

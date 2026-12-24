@@ -23,27 +23,34 @@
 //! render() draws into it, frame_end() presents. Headless: render_to_rgba() draws into an
 //! image of its own and reads it back.
 
+use super::shared::{self, BlurPass, Pass, Scissor};
 use super::{Format, FrameStats};
 use crate::draw::{
-    BLUR_REACH, BlendFactor, BlendMode, CachedLayerSlot, CustomEffect, DrawCmd, DrawList, DrawVert, EffectKind, EffectParams, HeldTarget, Sampler, StencilMode, TextureId, VARIANT_COUNT, Variant, VariantParams, Vec2, backdrop_params, backdrop_region,
-    blend_needs_shader, draw_shared, effect_mesh, f2i, layer_keys, match_layers, note_texture, pass_levels, porter_duff, run_before_render, scale_columns_dp, variant_shader,
+    BlendFactor, BlendMode, CachedLayerSlot, ClipRect, CustomEffect, DrawCmd, DrawList, DrawVert, EffectKind, EffectParams, HeldTarget, LayerPlan, Sampler, StencilMode, TextureId, VARIANT_COUNT, Variant, VariantParams, Vec2, backdrop_params, backdrop_region,
+    blend_needs_shader, draw_shared, effect_mesh, f2i, match_layers_in, note_texture, porter_duff, run_before_render, scale_columns_dp, variant_shader,
 };
 use rdil_core::pod::bytes_of;
 use rdil_shaders::spirv as sp;
-use rdil_sys::vulkan::{BufId, BufUse, Compare, DeviceKind, Factor, FbId, Gpu, ImageId, ImageUse, ModuleId, Outcome, Pass, PipeDesc, PipeId, SetId, Smp, StencilFace, StencilOp, StencilState, Upload};
+use rdil_sys::vulkan::{BufId, BufUse, Compare, DeviceKind, Factor, FbId, Gpu, ImageId, ImageUse, ModuleId, Outcome, Pass as VkPass, PipeDesc, PipeId, SetId, Smp, StencilFace, StencilOp, StencilState, Upload};
 use std::cell::RefCell;
 
 pub use rdil_sys::vulkan::NativeWindow;
 
 /// dynamic offsets are multiples of this (>= the device's limit)
 const UBO_ALIGN: u32 = 256;
-/// per frame
-const UBO_BLOCKS: u32 = 4096;
+/// per frame (equal blocks are written once: ubo_block())
+const UBO_BLOCKS: u32 = 8192;
+/// the blocks a frame remembers having written, by their hash
+const UBO_SEEN: usize = 128;
+/// queued texture pixels past either of these are run without waiting for a frame: a burst
+/// of pictures with no frame between them (a hidden window, a loader) held all its staging
+/// memory until the next one
+const UPLOAD_FLUSH_BYTES: u64 = 64 << 20;
+const UPLOAD_FLUSH_COUNT: usize = 256;
 /// effect passes' quads per frame
 const FX_QUADS: u32 = 1024;
 /// in flight at once
 const FRAMES: u32 = 2;
-const MAX_TARGET: i32 = 4096;
 const VERT: u64 = 20;
 
 fn complain(what: &str, detail: &str) {
@@ -85,6 +92,17 @@ impl HeldTarget for Target {
         self.held = held;
     }
 }
+shared::pooled!(Target);
+
+/// A uniform block this frame wrote already, and where.
+#[derive(Clone, Copy)]
+struct UboSeen {
+    hash: u64,
+    off: u32,
+    bytes: u32,
+    frame: u32,
+    data: [u8; UBO_ALIGN as usize],
+}
 
 #[derive(Clone, Default)]
 struct Pipe {
@@ -115,11 +133,11 @@ struct Screen {
     fb: FbId,
     /// what the pass leaves the image as (`Present` or `Xfer`), cleared or -- `XferLoad`,
     /// a partial retained frame -- loaded
-    pass: Pass,
+    pass: VkPass,
     /// the image, for a blend mode that reads the backdrop, and the pass that goes on
     /// with what is there after the copy
     img: ImageId,
-    pass_load: Pass,
+    pass_load: VkPass,
     w: i32,
     h: i32,
     clear: [f32; 4],
@@ -142,8 +160,9 @@ struct Ctx {
     /// the copy a blend mode reads, grown
     backdrop: Option<(ImageId, i32, i32)>,
     backdrop_fresh: bool,
-    /// the main program's pipelines for a layer with a stencil, by StencilMode
-    stencil_pipes: [Option<PipeId>; 6],
+    /// the pipelines for a layer with a stencil, by fragment program (the main one's and
+    /// each variant's drawn in one) and StencilMode: made when first asked
+    stencil_pipes: Vec<(ModuleId, [Option<PipeId>; 6])>,
     vert: Option<ModuleId>,
 
     frame_open: bool,
@@ -167,6 +186,10 @@ struct Ctx {
     idx_used: u64,
     ubo_end: u32,
     fx_end: u32,
+    /// ubo_block()'s memory of the frame's blocks, and the frame it is of
+    ubo_seen: Vec<UboSeen>,
+    ubo_frame: u32,
+    ubo_full_said: bool,
 
     /// id - 1
     texs: Vec<Tex>,
@@ -174,6 +197,8 @@ struct Ctx {
     /// pixels on their way to textures: queued by upload(), recorded at the head of the
     /// next frame's command buffer
     uploads: Vec<Upload>,
+    /// how much staging memory they hold
+    upload_bytes: u64,
     white: Tex,
 
     /// by EffectKind (1..6) and the main program at 0
@@ -186,6 +211,8 @@ struct Ctx {
 
     targets: Vec<Target>,
     cache: Vec<CachedLayerSlot>,
+    /// the screen's, while an off-screen render has its own in `cache` (render_to_rgba)
+    cache_aside: Vec<CachedLayerSlot>,
 
     generation: i32,
     ready: bool,
@@ -205,7 +232,7 @@ impl Ctx {
             present_partial: None,
             backdrop: None,
             backdrop_fresh: true,
-            stencil_pipes: [None; 6],
+            stencil_pipes: Vec::new(),
             vert: None,
             frame_open: false,
             drawn: false,
@@ -221,9 +248,13 @@ impl Ctx {
             idx_used: 0,
             ubo_end: UBO_BLOCKS,
             fx_end: FX_QUADS,
+            ubo_seen: Vec::new(),
+            ubo_frame: 0,
+            ubo_full_said: false,
             texs: Vec::new(),
             free_ids: Vec::new(),
             uploads: Vec::new(),
+            upload_bytes: 0,
             white: Tex::default(),
             pipes: Default::default(),
             variants: Vec::new(),
@@ -232,6 +263,7 @@ impl Ctx {
             customs: Vec::new(),
             targets: Vec::new(),
             cache: Vec::new(),
+            cache_aside: Vec::new(),
             generation,
             ready: false,
             loss_requested: false,
@@ -474,6 +506,13 @@ fn custom_pipe(c: &mut Ctx, glsl: Option<&str>) -> Option<Which> {
         }
         return c.customs[i].pipe.blend_off.map(|_| Which::Custom(i));
     }
+    // Registered, and not in this device's list: register_shader() could not reach the
+    // context as it was called (it was in use). Taken from the registry now, so no order
+    // of registering and drawing leaves a shader missing until the device is made again.
+    if let Some(words) = REGISTRY.with(|r| r.borrow().iter().find(|e| e.0 == key).map(|e| e.1)) {
+        c.customs.push(CustomShader { glsl: key.to_string(), words, pipe: Pipe::default() });
+        return custom_pipe(c, glsl);
+    }
     if !c.passthrough.tried {
         c.passthrough = build_pipe(c, sp::EFFECT_PASSTHROUGH_FRAG, false);
         complain("ShaderEffect", "no SPIR-V for this shader (register_shader): drawing the layer unchanged");
@@ -508,13 +547,17 @@ fn flush_uploads_now(c: &mut Ctx) -> bool {
     if c.uploads.is_empty() {
         return true;
     }
+    c.upload_bytes = 0;
     let Some(g) = c.gpu.as_mut() else { return false };
     let good = g.run_uploads_now(&c.uploads);
     if !good {
         report(g);
     }
+    // Run and waited for: nothing reads the staged pixels any more, so they go now. Left
+    // to the frame slot's list they went only as a frame began -- and a burst of pictures
+    // with no frame between them (a hidden window, a loader) is what the thresholds are for.
     for u in c.uploads.drain(..) {
-        g.free_buffer(u.stage);
+        if good { g.free_buffer_now(u.stage) } else { g.free_buffer(u.stage) }
     }
     good
 }
@@ -540,7 +583,8 @@ fn upload(c: &mut Ctx, image: ImageId, x: i32, y: i32, w: i32, h: i32, r8: bool,
         return false;
     }
     c.uploads.push(Upload { stage, image, x, y, w, h, fresh });
-    if c.frame_open {
+    c.upload_bytes += bytes;
+    if c.frame_open || c.upload_bytes > UPLOAD_FLUSH_BYTES || c.uploads.len() > UPLOAD_FLUSH_COUNT {
         return flush_uploads_now(c);
     }
     true
@@ -550,6 +594,7 @@ fn upload(c: &mut Ctx, image: ImageId, x: i32, y: i32, w: i32, h: i32, r8: bool,
 /// final (the acquire retry in frame_begin() resets it, and commands recorded before that
 /// would be lost).
 fn record_pending_uploads(c: &mut Ctx) {
+    c.upload_bytes = 0;
     let Some(g) = c.gpu.as_mut() else { return };
     for u in c.uploads.drain(..) {
         g.record_upload(&u);
@@ -559,18 +604,11 @@ fn record_pending_uploads(c: &mut Ctx) {
 
 // ---- targets (the layers' textures) ----
 
-fn take_target(c: &mut Ctx, mut w: i32, mut h: i32, mips: bool) -> i32 {
-    if w <= 0 || h <= 0 {
-        return -1;
-    }
-    w = w.min(MAX_TARGET);
-    h = h.min(MAX_TARGET);
-    for (i, t) in c.targets.iter_mut().enumerate() {
-        if !t.busy && !t.held && t.t.w == w && t.t.h == h && t.mips == mips {
-            t.busy = true;
-            t.idle = 0;
-            return i as i32;
-        }
+fn take_target(c: &mut Ctx, w: i32, h: i32, mips: bool) -> i32 {
+    let Some((w, h)) = shared::target_size(w, h) else { return -1 };
+    let i = shared::pool_take(&mut c.targets, |t| t.t.w == w && t.t.h == h && t.mips == mips);
+    if i >= 0 {
+        return i;
     }
     let (Some(g), Some(ubo)) = (c.gpu.as_mut(), c.ubo) else { return -1 };
     let mut t = Target { mips, ..Target::default() };
@@ -578,7 +616,7 @@ fn take_target(c: &mut Ctx, mut w: i32, mut h: i32, mips: bool) -> i32 {
     t.t.img = g.create_image(w, h, if mips { ImageUse::TargetMips } else { ImageUse::Target });
     let mut good = t.t.img.is_some() && write_set(g, ubo, &mut t.t);
     if good && !mips {
-        t.fb = t.t.img.and_then(|img| g.create_framebuffer(Pass::Layer, img, None));
+        t.fb = t.t.img.and_then(|img| g.create_framebuffer(VkPass::Layer, img, None));
         good = t.fb.is_some();
     }
     if !good {
@@ -610,7 +648,7 @@ fn attach_stencil(c: &mut Ctx, ti: usize) -> bool {
         report(g);
         return false;
     };
-    let Some(fb) = g.create_framebuffer(Pass::Stencil, img, Some(stencil)) else {
+    let Some(fb) = g.create_framebuffer(VkPass::Stencil, img, Some(stencil)) else {
         report(g);
         g.free_image(stencil);
         return false;
@@ -620,31 +658,27 @@ fn attach_stencil(c: &mut Ctx, ti: usize) -> bool {
     true
 }
 
-/// The main program's pipeline for StencilMode `m` in the stencil pass.
+/// Program `frag`'s pipeline for StencilMode `m` in the stencil pass: the main program's,
+/// and a variant's when a command with one is drawn in a layer with a stencil.
 fn stencil_pipe(c: &mut Ctx, m: StencilMode, frag: Option<ModuleId>) -> Option<PipeId> {
     let i = m as usize;
     let frag = frag.filter(|_| i < 6)?;
-    if c.stencil_pipes[i].is_none() {
-        c.stencil_pipes[i] = make_pipeline(c, frag, true, BlendMode::Normal, None, Some(m));
+    let at = match c.stencil_pipes.iter().position(|e| e.0 == frag) {
+        Some(at) => at,
+        None => {
+            c.stencil_pipes.push((frag, [None; 6]));
+            c.stencil_pipes.len() - 1
+        }
+    };
+    if c.stencil_pipes[at].1[i].is_none() {
+        c.stencil_pipes[at].1[i] = make_pipeline(c, frag, true, BlendMode::Normal, None, Some(m));
     }
-    c.stencil_pipes[i]
+    c.stencil_pipes[at].1[i]
 }
 
 fn trim_targets(c: &mut Ctx) {
     let Some(g) = c.gpu.as_mut() else { return };
-    let mut remap = vec![-1i32; c.targets.len()];
-    let mut kept = Vec::with_capacity(c.targets.len());
-    for (i, t) in c.targets.iter_mut().enumerate() {
-        if t.held || t.busy {
-            t.idle = 0;
-        } else {
-            t.idle += 1;
-        }
-        if t.idle <= 60 {
-            remap[i] = kept.len() as i32;
-            kept.push(*t);
-            continue;
-        }
+    shared::pool_trim(&mut c.targets, &mut c.cache, &mut c.cache_aside, |t| {
         // still maybe in the frame in flight: the layer lets go once it is done
         destroy_tex(g, &t.t, t.fb);
         if let Some(fb) = t.fb_stencil {
@@ -653,11 +687,7 @@ fn trim_targets(c: &mut Ctx) {
         if let Some(s) = t.stencil {
             g.free_image(s);
         }
-    }
-    c.targets = kept;
-    for cl in &mut c.cache {
-        cl.target = if cl.target >= 0 { remap[cl.target as usize] } else { -1 };
-    }
+    });
 }
 
 // ---- setup and teardown ----
@@ -681,7 +711,7 @@ fn ensure_retained(c: &mut Ctx, w: i32, h: i32) -> bool {
         report(g);
         return false;
     };
-    let Some(fb) = g.create_framebuffer(Pass::Xfer, img, None) else {
+    let Some(fb) = g.create_framebuffer(VkPass::Xfer, img, None) else {
         report(g);
         g.free_image(img);
         return false;
@@ -741,6 +771,17 @@ pub fn register_shader(glsl: &str, words: &'static [u32]) {
         let r = &mut *r.borrow_mut();
         if !r.iter().any(|e| e.0 == glsl) {
             r.push((glsl.to_string(), words));
+        }
+    });
+    // ...and into a device that is up already: a screen's generated code registers its
+    // shaders when the screen is built, which is after the host made the renderer, and a
+    // shader known only to the next device was drawn as the layer unchanged
+    V.with(|c| {
+        if let Ok(mut c) = c.try_borrow_mut()
+            && c.ready
+            && !c.customs.iter().any(|s| s.glsl == glsl)
+        {
+            c.customs.push(CustomShader { glsl: glsl.to_string(), words, pipe: Pipe::default() });
         }
     });
 }
@@ -927,22 +968,47 @@ pub fn destroy_texture(tex: TextureId) {
 
 /// y0 -> -1 (row 0, the top), y1 -> +1: GL's flipped projection, which is Vulkan's natural one.
 fn ortho(x0: f32, y0: f32, x1: f32, y1: f32) -> [f32; 16] {
-    let (l, r, t, b) = (x0, x1, y1, y0);
-    [2.0 / (r - l), 0.0, 0.0, 0.0, 0.0, 2.0 / (t - b), 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, (r + l) / (l - r), (t + b) / (b - t), 0.0, 1.0]
+    shared::ortho(x0, y0, x1, y1, true, 1.0)
 }
 
-/// Writes a block into the frame's uniform buffer and returns its dynamic offset.
+/// A block in the frame's uniform buffer, and its dynamic offset. A block equal to one the
+/// frame wrote already is that one: nearly every pass's fragment block is one of two, and
+/// every effect pass over targets of one size has the same projection, so a frame of many
+/// layers used a block a pass and more, and ran out.
 fn ubo_block(c: &mut Ctx, data: &[u8]) -> u32 {
-    let slot = c.gpu.as_ref().map_or(0, |g| g.slot() as u32);
+    let data = &data[..data.len().min(UBO_ALIGN as usize)];
+    let mut h = 0xcbf2_9ce4_8422_2325u64 ^ data.len() as u64;
+    let (words, rest) = data.as_chunks::<8>();
+    for w in words {
+        h = (h ^ u64::from_ne_bytes(*w)).wrapping_mul(0x9E37_79B9_7F4A_7C15);
+        h ^= h >> 29;
+    }
+    for &b in rest {
+        h = (h ^ b as u64).wrapping_mul(0x0000_0100_0000_01b3);
+    }
+    if c.ubo_seen.is_empty() {
+        c.ubo_seen = vec![UboSeen { hash: 0, off: 0, bytes: 0, frame: 0, data: [0; UBO_ALIGN as usize] }; UBO_SEEN];
+    }
+    let at = (h % UBO_SEEN as u64) as usize;
+    let e = &c.ubo_seen[at];
+    if e.frame == c.ubo_frame && e.hash == h && e.bytes as usize == data.len() && e.data[..data.len()] == *data {
+        return e.off;
+    }
     if c.ubo_cursor >= c.ubo_end {
-        // a frame this complex is not drawn right; its first block is as good as any
-        return slot * UBO_BLOCKS * UBO_ALIGN;
+        // past even that: not drawn right; the frame's first block is as good as any
+        if !std::mem::replace(&mut c.ubo_full_said, true) {
+            complain("uniform blocks", "a frame needs more than the backend keeps; some of it is drawn wrong");
+        }
+        return (c.ubo_end - UBO_BLOCKS) * UBO_ALIGN;
     }
     let off = c.ubo_cursor * UBO_ALIGN;
     c.ubo_cursor += 1;
     if let (Some(g), Some(ubo)) = (c.gpu.as_mut(), c.ubo) {
-        g.write_buffer(ubo, off as u64, &data[..data.len().min(UBO_ALIGN as usize)]);
+        g.write_buffer(ubo, off as u64, data);
     }
+    let e = &mut c.ubo_seen[at];
+    (e.hash, e.off, e.bytes, e.frame) = (h, off, data.len() as u32, c.ubo_frame);
+    e.data[..data.len()].copy_from_slice(data);
     off
 }
 
@@ -983,17 +1049,21 @@ fn custom_block(ce: Option<&CustomEffect>) -> FragBlock {
     b
 }
 
-/// What is bound, so a run of commands on one pipeline binds it once.
+/// What is bound and set, so a run of commands on one pipeline, one texture and one
+/// scissor sets each once. A pass begins with none of it known.
 #[derive(Default)]
 struct Recorder {
     cur_pipe: Option<PipeId>,
+    cur_sc: Option<Scissor>,
+    /// the set and its two dynamic offsets
+    cur_set: Option<(SetId, u32, u32)>,
 }
 
-fn begin_pass(c: &mut Ctx, r: &mut Recorder, fb: FbId, pass: Pass, clear: [f32; 4]) {
+fn begin_pass(c: &mut Ctx, r: &mut Recorder, fb: FbId, pass: VkPass, clear: [f32; 4]) {
     if let Some(g) = c.gpu.as_mut() {
         g.begin_pass(fb, pass, clear);
     }
-    r.cur_pipe = None;
+    *r = Recorder::default();
 }
 
 fn end_pass(c: &mut Ctx) {
@@ -1009,6 +1079,17 @@ fn use_pipe(c: &mut Ctx, r: &mut Recorder, p: Option<PipeId>) {
         g.bind_pipeline(p);
         r.cur_pipe = Some(p);
     }
+}
+
+/// The scissor, set when it is not the one already set.
+fn set_scissor(c: &mut Ctx, r: &mut Recorder, sc: Scissor) {
+    if r.cur_sc == Some(sc) {
+        return;
+    }
+    if let Some(g) = c.gpu.as_mut() {
+        g.set_scissor(sc.x0, sc.y0, sc.w(), sc.h());
+    }
+    r.cur_sc = Some(sc);
 }
 
 /// Where a draw's texture is: so its other samplers' sets, made when first asked, are kept.
@@ -1027,13 +1108,27 @@ fn tex_at(c: &Ctx, at: TexAt) -> Tex {
     }
 }
 
-fn bind_set(c: &mut Ctx, set: Option<SetId>, frag_off: u32, vert_off: u32) {
-    if let (Some(g), Some(ubo), Some(set)) = (c.gpu.as_mut(), c.ubo, set) {
-        g.bind_set(set, ubo, UBO_ALIGN as u64, [frag_off, vert_off]);
+/// A texture's set with its two dynamic offsets (the fragment block's, the vertex block's),
+/// bound when it is not what is bound already.
+fn bind_set(c: &mut Ctx, r: &mut Recorder, set: Option<SetId>, frag_off: u32, vert_off: u32) {
+    let (Some(g), Some(ubo), Some(set)) = (c.gpu.as_mut(), c.ubo, set) else { return };
+    if r.cur_set == Some((set, frag_off, vert_off)) {
+        return;
     }
+    g.bind_set(set, ubo, UBO_ALIGN as u64, [frag_off, vert_off]);
+    r.cur_set = Some((set, frag_off, vert_off));
 }
 
-fn bind_tex(c: &mut Ctx, at: TexAt, frag_off: u32, vert_off: u32, s: Sampler) {
+/// A set made for this one draw, bound: never taken for what is bound afterwards, since
+/// it is let go of right after and its id may name another set by the next draw.
+fn bind_frame_set(c: &mut Ctx, r: &mut Recorder, set: SetId, frag_off: u32, vert_off: u32) {
+    if let (Some(g), Some(ubo)) = (c.gpu.as_mut(), c.ubo) {
+        g.bind_set(set, ubo, UBO_ALIGN as u64, [frag_off, vert_off]);
+    }
+    r.cur_set = None;
+}
+
+fn bind_tex(c: &mut Ctx, r: &mut Recorder, at: TexAt, frag_off: u32, vert_off: u32, s: Sampler) {
     let mut t = tex_at(c, at);
     let (Some(g), Some(ubo)) = (c.gpu.as_mut(), c.ubo) else { return };
     let set = set_for(g, ubo, &mut t, s);
@@ -1042,7 +1137,7 @@ fn bind_tex(c: &mut Ctx, at: TexAt, frag_off: u32, vert_off: u32, s: Sampler) {
         TexAt::Texture(i) => c.texs[i] = t,
         TexAt::White => c.white = t,
     }
-    bind_set(c, set, frag_off, vert_off);
+    bind_set(c, r, set, frag_off, vert_off);
 }
 
 fn fx_vert(x: f32, y: f32, u: f32, v: f32) -> DrawVert {
@@ -1078,11 +1173,444 @@ fn clear_damage(c: &mut Ctx, screen: &Screen) {
     }
 }
 
+/// What a target, a pass, a draw call and an effect's pass are in Vulkan: the backend of
+/// one draw list for `shared::draw_passes`.
+struct VkFrame<'a> {
+    c: &'a mut Ctx,
+    dl: &'a DrawList,
+    /// what the depth-0 pass goes into
+    screen: &'a Screen,
+    rec: Recorder,
+    ubo: BufId,
+    /// the list's vertices and indices in the frame's buffers
+    vbuf: BufId,
+    ibuf: BufId,
+    vtx_at: u64,
+    first_index: u32,
+    // -- the pass being drawn --
+    proj: [f32; 16],
+    main: Which,
+    main_on: Option<PipeId>,
+    main_frag: Option<ModuleId>,
+    /// its target; -1 for the screen
+    cur_ti: i32,
+    /// the main program's blocks: not premultiplied, premultiplied, the projection
+    off_f0: u32,
+    off_f1: u32,
+    off_v: u32,
+    // -- the effect being run: its pipelines --
+    pr_off: Option<PipeId>,
+    pr_frag: Option<ModuleId>,
+    blur_off: Option<PipeId>,
+}
+
+const TRANSPARENT: [f32; 4] = [0.0; 4];
+
+impl VkFrame<'_> {
+    /// What every pass starts from: the main program over the list's own buffers.
+    fn open(&mut self, ps: &Pass) -> bool {
+        let c = &mut *self.c;
+        let Some(main) = effect_pipe(c, EffectKind::None) else {
+            end_pass(c);
+            return false;
+        };
+        self.main = main;
+        (self.main_on, self.main_frag) = (pipe_of(c, main).blend_on, pipe_of(c, main).frag);
+        let first = if ps.stencil_ok { stencil_pipe(c, StencilMode::None, self.main_frag) } else { self.main_on };
+        use_pipe(c, &mut self.rec, first);
+        if let Some(g) = c.gpu.as_mut() {
+            g.bind_vertex_buffer(self.vbuf, self.vtx_at);
+            g.bind_index_buffer(self.ibuf);
+        }
+        self.off_f0 = ubo_block(c, &frag_block(None, 0, 0, 0.0, 0.0, false, None));
+        self.off_f1 = ubo_block(c, &frag_block(None, 0, 0, 0.0, 0.0, true, None));
+        self.off_v = ubo_block(c, bytes_of(&self.proj[..]));
+        true
+    }
+
+    /// One pass of an effect into `ti`, left open: cleared, then the quad drawn with
+    /// `pipe` reading `src`.
+    fn fx_into(&mut self, ti: i32, pipe: Option<PipeId>, src: i32, fb: &FragBlock) {
+        let c = &mut *self.c;
+        let t = c.targets[ti as usize];
+        let Some(tfb) = t.fb else { return };
+        begin_pass(c, &mut self.rec, tfb, VkPass::Layer, TRANSPARENT);
+        use_pipe(c, &mut self.rec, pipe);
+        let (of, ov) = (ubo_block(c, fb), ubo_block(c, bytes_of(&ortho(0.0, 0.0, t.t.w as f32, t.t.h as f32)[..])));
+        bind_tex(c, &mut self.rec, TexAt::Target(src as usize), of, ov, Sampler::Linear);
+        draw_fx_quad(c, t.t.w, t.t.h);
+    }
+}
+
+impl shared::Frame for VkFrame<'_> {
+    fn stats(&mut self) -> &mut FrameStats {
+        &mut self.c.stats
+    }
+
+    fn match_layers(&mut self, dl: &DrawList, plan: &mut LayerPlan) {
+        match_layers_in(dl, plan, &mut self.c.cache, &mut self.c.targets);
+    }
+
+    fn take_target(&mut self, w: i32, h: i32) -> i32 {
+        take_target(self.c, w, h, false)
+    }
+
+    fn begin_screen(&mut self, ps: &mut Pass) -> bool {
+        let (c, screen) = (&mut *self.c, self.screen);
+        self.cur_ti = -1;
+        begin_pass(c, &mut self.rec, screen.fb, screen.pass, screen.clear);
+        self.proj = ortho(0.0, 0.0, screen.w as f32, screen.h as f32);
+        clear_damage(c, screen);
+        self.open(ps)
+    }
+
+    fn begin_layer(&mut self, ps: &mut Pass, ti: i32) -> bool {
+        let c = &mut *self.c;
+        self.cur_ti = ti;
+        // stencil-then-cover fills count in a stencil of the layer's own, from 0, through
+        // the stencil pass and its pipelines
+        ps.stencil_ok = ps.pass.stencil && effect_pipe(c, EffectKind::None).is_some() && attach_stencil(c, ti as usize);
+        let t = c.targets[ti as usize];
+        match (ps.stencil_ok, t.fb_stencil, t.fb) {
+            (true, Some(fb), _) => begin_pass(c, &mut self.rec, fb, VkPass::Stencil, TRANSPARENT),
+            (_, _, Some(fb)) => begin_pass(c, &mut self.rec, fb, VkPass::Layer, TRANSPARENT),
+            _ => return false,
+        }
+        let bx = ps.pass.box_;
+        self.proj = ortho(bx.x0, bx.y0, bx.x1, bx.y1);
+        // the target's own size (a layer's is no more than 4096): what the pass's
+        // coordinates are scaled to
+        (ps.vw, ps.vh) = (t.t.w, t.t.h);
+        self.open(ps)
+    }
+
+    fn screen_damage(&self) -> Option<ClipRect> {
+        let (x, y, w, h) = self.screen.damage;
+        self.screen.partial.then(|| ClipRect::new(x as f32, y as f32, (x + w) as f32, (y + h) as f32))
+    }
+
+    fn draw(&mut self, ps: &Pass, cmd: &DrawCmd, sc: Scissor, src: i32, made: &[i32]) {
+        let (c, dl, screen, ubo) = (&mut *self.c, self.dl, self.screen, self.ubo);
+        let rec = &mut self.rec;
+        let (main_on, off_v) = (self.main_on, self.off_v);
+        let first = self.first_index + cmd.idx_offset;
+        let stencil_ok = ps.stencil_ok;
+        let (tw, th) = (ps.space.tw, ps.space.th);
+        set_scissor(c, rec, sc);
+
+        // a layer being drawn back is an ordinary textured quad of its target, premultiplied
+        let premul = src >= 0;
+        let tx = if src >= 0 {
+            TexAt::Target(src as usize)
+        } else if tex_of(c, cmd.tex).is_some() {
+            TexAt::Texture(cmd.tex as usize - 1)
+        } else {
+            TexAt::White
+        };
+        // A layer drawn back with a blend mode that reads the backdrop: the pass is ended,
+        // the target under the quad copied, the pass re-opened loading what is there, and
+        // the BlendShader writes the finished pixels, blending off.
+        // (Not in a layer with a stencil: its pass cannot be ended and opened again with
+        // the stencil kept, so there the layer is drawn back blended as any other.)
+        let bpipe = if !stencil_ok && src >= 0 && blend_needs_shader(cmd.blend) { variant_pipe(c, Variant::BlendShader) } else { None };
+        if let Some(bp) = bpipe.and_then(|b| pipe_of(c, b).blend_off) {
+            let q = dl.indices()[cmd.idx_offset as usize] as usize;
+            let vtx = dl.vertices();
+            let corner = |i: usize| ps.space.to_target(vtx[i].pos);
+            if let Some(br) = backdrop_region(corner(q), corner(q + 1), corner(q + 3), sc.x0, sc.y0, sc.x1, sc.y1, tw, th) {
+                // what the pass draws into, for the copy to read and go on with
+                let (pass_img, pass_fb, pass_kind, pass_load) = if self.cur_ti < 0 {
+                    (Some(screen.img), Some(screen.fb), screen.pass, screen.pass_load)
+                } else {
+                    let t = c.targets[self.cur_ti as usize];
+                    (t.t.img, t.fb, VkPass::Layer, VkPass::LayerLoad)
+                };
+                // the copy, grown to hold the region
+                if c.backdrop.is_none_or(|b| b.1 < br.w || b.2 < br.h)
+                    && let Some(g) = c.gpu.as_mut()
+                {
+                    if let Some((old, _, _)) = c.backdrop.take() {
+                        g.free_image(old);
+                    }
+                    let (bw, bh) = ((br.w.max(1) + 63) & !63, (br.h.max(1) + 63) & !63);
+                    c.backdrop = g.create_image(bw, bh, ImageUse::Backdrop).map(|img| (img, bw, bh));
+                    c.backdrop_fresh = true;
+                }
+                let set = c.gpu.as_mut().and_then(|g| g.alloc_set());
+                if let (Some((bimg, bw, bh)), Some(from), Some(fb), Some(set)) = (c.backdrop, pass_img, pass_fb, set) {
+                    end_pass(c);
+                    let fresh = c.backdrop_fresh;
+                    if let Some(g) = c.gpu.as_mut() {
+                        g.record_backdrop_copy(from, pass_kind, bimg, fresh, br.x, br.y, br.w, br.h);
+                    }
+                    c.backdrop_fresh = false;
+                    begin_pass(c, rec, fb, pass_load, TRANSPARENT);
+                    set_scissor(c, rec, sc);
+                    let timg = tex_at(c, tx).img;
+                    if let (Some(g), Some(timg)) = (c.gpu.as_mut(), timg) {
+                        g.fill_set(set, timg, Smp::Linear, ubo, UBO_ALIGN as u64);
+                        g.write_set_image(set, 3, bimg);
+                    }
+                    let bvp = backdrop_params(cmd.blend, corner(q), corner(q + 1), corner(q + 3), &br, bw, bh, false);
+                    let off = ubo_block(c, &frag_block(None, 0, 0, 0.0, 0.0, true, Some(&bvp)));
+                    use_pipe(c, rec, Some(bp));
+                    bind_frame_set(c, rec, set, off, off_v);
+                    if let Some(g) = c.gpu.as_mut() {
+                        g.draw_indexed(cmd.elem_count, first);
+                        g.free_set(set); // this frame's: rewritten once it is done
+                    }
+                    use_pipe(c, rec, main_on);
+                    return;
+                }
+                if let (Some(g), Some(set)) = (c.gpu.as_mut(), set) {
+                    g.free_set(set);
+                }
+            }
+        }
+
+        // a shader variant: its own pipeline and block for this one command
+        let vpipe = if cmd.variant != Variant::None { variant_pipe(c, cmd.variant) } else { None };
+        if let Some(vpipe) = vpipe {
+            let vparams = if cmd.vparams >= 0 { dl.variant_params().get(cmd.vparams as usize) } else { None };
+            let fv = frag_block(None, 0, 0, 0.0, 0.0, premul, vparams);
+            // In a layer with a stencil the pass is the stencil pass: the variant's
+            // program through a pipeline made for that pass and the command's stencil
+            // mode. (Its own pipelines are the layer pass's, and binding one here was not
+            // valid.)
+            if stencil_ok {
+                let vfrag = pipe_of(c, vpipe).frag;
+                let Some(spipe) = stencil_pipe(c, cmd.stencil, vfrag) else { return };
+                use_pipe(c, rec, Some(spipe));
+            } else {
+                let pid = pipe_for(c, vpipe, cmd.blend);
+                use_pipe(c, rec, pid);
+            }
+            // its second texture: the layer tagged tex1 at binding 3 of a set of this
+            // frame's; white where there is none
+            let set1 = if cmd.tex1.is_some() { c.gpu.as_mut().and_then(|g| g.alloc_set()) } else { None };
+            if let Some(set1) = set1 {
+                let sp1 = dl.pass_of(cmd.tex1);
+                let ti = if sp1 > 0 { made.get(sp1 as usize).copied().unwrap_or(-1) } else { -1 };
+                let v1 = if ti >= 0 { c.targets[ti as usize].t.img } else { c.white.img };
+                let timg = tex_at(c, tx).img;
+                let smp = match cmd.sampler {
+                    Sampler::Linear => Smp::Linear,
+                    Sampler::Nearest => Smp::Nearest,
+                    _ => Smp::Mipmap,
+                };
+                if let (Some(g), Some(timg), Some(v1)) = (c.gpu.as_mut(), timg, v1) {
+                    g.fill_set(set1, timg, smp, ubo, UBO_ALIGN as u64);
+                    g.write_set_image(set1, 3, v1);
+                }
+                let off = ubo_block(c, &fv);
+                bind_frame_set(c, rec, set1, off, off_v);
+            } else {
+                let off = ubo_block(c, &fv);
+                bind_tex(c, rec, tx, off, off_v, cmd.sampler);
+            }
+            if let Some(g) = c.gpu.as_mut() {
+                g.draw_indexed(cmd.elem_count, first);
+                if let Some(set1) = set1 {
+                    g.free_set(set1);
+                }
+            }
+            if !stencil_ok {
+                use_pipe(c, rec, main_on);
+            }
+            return;
+        }
+        bind_tex(c, rec, tx, if premul { self.off_f1 } else { self.off_f0 }, off_v, cmd.sampler);
+        // in a layer with a stencil, everything is the main program through the stencil
+        // pass's pipelines: what the fill's three steps are drawn with
+        if stencil_ok {
+            let Some(spipe) = stencil_pipe(c, cmd.stencil, self.main_frag) else { return };
+            use_pipe(c, rec, Some(spipe));
+            if let Some(g) = c.gpu.as_mut() {
+                g.draw_indexed(cmd.elem_count, first);
+            }
+            return;
+        }
+        // layer.blendMode: a pipeline with that blend state for this one command
+        let blended = cmd.blend != BlendMode::Normal && !blend_needs_shader(cmd.blend);
+        if blended {
+            let pid = pipe_for(c, self.main, cmd.blend);
+            use_pipe(c, rec, pid);
+        }
+        if let Some(g) = c.gpu.as_mut() {
+            g.draw_indexed(cmd.elem_count, first);
+        }
+        if blended {
+            use_pipe(c, rec, main_on);
+        }
+    }
+
+    fn end_pass(&mut self, _ps: &Pass) {
+        end_pass(self.c);
+    }
+
+    fn fx_begin(&mut self, fx: &EffectParams, si: i32) -> Option<(i32, i32)> {
+        let c = &mut *self.c;
+        let pr = if fx.kind == EffectKind::Custom { custom_pipe(c, self.dl.shader(fx.program)) } else { effect_pipe(c, fx.kind) }?;
+        (self.pr_off, self.pr_frag) = (pipe_of(c, pr).blend_off, pipe_of(c, pr).frag);
+        let t = &c.targets[si as usize].t;
+        Some((t.w, t.h))
+    }
+
+    fn fx_blur_ready(&mut self) -> bool {
+        let c = &mut *self.c;
+        match effect_pipe(c, EffectKind::Blur) {
+            Some(blur) => {
+                self.blur_off = pipe_of(c, blur).blend_off;
+                true
+            }
+            None => false,
+        }
+    }
+
+    fn fx_blur_pass(&mut self, bp: &BlurPass) {
+        self.fx_into(bp.to, self.blur_off, bp.from, &frag_block(Some(&bp.fx), bp.w, bp.h, bp.step_x, bp.step_y, false, None));
+        end_pass(self.c);
+    }
+
+    fn fx_shadow(&mut self, fx: &EffectParams, out: i32, down: i32, si: i32, tw: i32, th: i32) {
+        // the shadow from the blurred alpha, then the layer itself over it (premultiplied
+        // onto premultiplied)
+        self.fx_into(out, self.pr_off, down, &frag_block(Some(fx), tw, th, 0.0, 0.0, false, None));
+        let c = &mut *self.c;
+        if let Some(main) = effect_pipe(c, EffectKind::None) {
+            let on = pipe_of(c, main).blend_on;
+            use_pipe(c, &mut self.rec, on);
+            let of = ubo_block(c, &frag_block(None, 0, 0, 0.0, 0.0, true, None));
+            let ov = ubo_block(c, bytes_of(&ortho(0.0, 0.0, tw as f32, th as f32)[..]));
+            bind_tex(c, &mut self.rec, TexAt::Target(si as usize), of, ov, Sampler::Linear);
+            draw_fx_quad(c, tw, th);
+        }
+        end_pass(c);
+    }
+
+    fn fx_filter(&mut self, fx: &EffectParams, out: i32, si: i32, tw: i32, th: i32, made: &[i32]) {
+        let (dl, ubo, pr_off, pr_frag) = (self.dl, self.ubo, self.pr_off, self.pr_frag);
+        let ce = if fx.kind == EffectKind::Custom && fx.custom >= 0 { dl.customs().get(fx.custom as usize) } else { None };
+        let fb = if fx.kind == EffectKind::Custom { custom_block(ce) } else { frag_block(Some(fx), tw, th, 0.0, 0.0, false, None) };
+        let c = &mut *self.c;
+        // a vertex stage over a mesh: its pipeline, made from its SPIR-V with the fragment's
+        let mut vs_pipe = None;
+        if let (Some(ce), Some(frag)) = (ce, pr_frag)
+            && ce.vertex >= 0
+            && let (Some(vtext), Some(ftext)) = (dl.shader(ce.vertex), dl.shader(fx.program))
+        {
+            let vkey = format!("{vtext}\u{1}{ftext}");
+            match c.vs_pipes.iter().find(|p| p.key == vkey) {
+                Some(p) => vs_pipe = p.pipe,
+                None => {
+                    let words = c.customs.iter().find(|s| s.glsl == vtext && !s.words.is_empty()).map(|s| s.words);
+                    let vs = words.and_then(|w| c.gpu.as_mut().and_then(|g| g.create_module(w)));
+                    vs_pipe = vs.and_then(|vs| make_pipeline(c, frag, false, BlendMode::Normal, Some(vs), None));
+                    c.vs_pipes.push(VsPipe { key: vkey, pipe: vs_pipe });
+                }
+            }
+        }
+        let extras = vs_pipe.is_some() || ce.is_some_and(|ce| ce.tex.iter().any(|&t| t != 0) || ce.key.iter().any(|k| k.is_some()));
+        let set = if extras { c.gpu.as_mut().and_then(|g| g.alloc_set()) } else { None };
+        if let (Some(set), Some(ce)) = (set, ce) {
+            // A ShaderEffect's own textures at bindings 3..5 of a set of this frame's: an
+            // Image's picture, or the layer its item was drawn into; white where none.
+            let mut views = [c.white.img; 3];
+            for k in 0..3 {
+                if let Some(t) = tex_of(c, ce.tex[k]) {
+                    views[k] = t.img;
+                } else if ce.key[k].is_some() {
+                    let sp1 = dl.pass_of(ce.key[k]);
+                    let ti = if sp1 > 0 { made.get(sp1 as usize).copied().unwrap_or(-1) } else { -1 };
+                    if ti >= 0 {
+                        views[k] = c.targets[ti as usize].t.img;
+                    }
+                }
+            }
+            let (src_img, t) = (c.targets[si as usize].t.img, c.targets[out as usize]);
+            if let (Some(g), Some(src_img)) = (c.gpu.as_mut(), src_img) {
+                g.fill_set(set, src_img, Smp::Linear, ubo, UBO_ALIGN as u64);
+                for (k, v) in views.into_iter().enumerate() {
+                    if let Some(v) = v {
+                        g.write_set_image(set, 3 + k as u32, v);
+                    }
+                }
+            }
+            let (w, h) = (t.t.w, t.t.h);
+            let mut m = ortho(0.0, 0.0, w as f32, h as f32);
+            if let Some(tfb) = t.fb {
+                begin_pass(c, &mut self.rec, tfb, VkPass::Layer, TRANSPARENT);
+            }
+            use_pipe(c, &mut self.rec, vs_pipe.or(pr_off));
+            if vs_pipe.is_some() {
+                // the vertex block: { mat4 dil_Matrix; vec4 dil_u0..3; float dil_Opacity; }
+                // (144 bytes), and the mesh, in a buffer let go after the frame's fence
+                let mut vb = [0u8; 144];
+                scale_columns_dp(&mut m, ce.dp);
+                vb[..64].copy_from_slice(bytes_of(&m[..]));
+                vb[64..128].copy_from_slice(bytes_of(&ce.u[..]));
+                vb[128..132].copy_from_slice(&1.0f32.to_ne_bytes());
+                let (of, ov) = (ubo_block(c, &fb), ubo_block(c, &vb));
+                bind_frame_set(c, &mut self.rec, set, of, ov);
+                let mut mesh = Vec::new();
+                effect_mesh(ce, w, h, &mut mesh);
+                let dv: Vec<DrawVert> = mesh.as_chunks::<4>().0.iter().map(|q| fx_vert(q[0], q[1], q[2], q[3])).collect();
+                if let Some(g) = c.gpu.as_mut()
+                    && let Some(mb) = g.create_buffer(size_of_val(&dv[..]) as u64, BufUse::Vertex)
+                {
+                    g.write_buffer(mb, 0, bytes_of(&dv[..]));
+                    g.bind_vertex_buffer(mb, 0);
+                    g.draw(dv.len() as u32);
+                    g.free_buffer(mb);
+                }
+            } else {
+                let (of, ov) = (ubo_block(c, &fb), ubo_block(c, bytes_of(&m[..])));
+                bind_frame_set(c, &mut self.rec, set, of, ov);
+                draw_fx_quad(c, w, h);
+            }
+            if let Some(g) = c.gpu.as_mut() {
+                g.free_set(set);
+            }
+        } else {
+            self.fx_into(out, pr_off, si, &fb);
+        }
+        end_pass(self.c);
+    }
+
+    /// Every pass of an effect is a render pass of its own, ended as it is drawn.
+    fn fx_end(&mut self) {}
+
+    /// layer.mipmap: the finished texture copied into one with a mip chain, made by blits.
+    /// Outside any render pass.
+    fn mipmap(&mut self, ti: i32) -> i32 {
+        let c = &mut *self.c;
+        end_pass(c);
+        let src = c.targets[ti as usize].t;
+        let dst = take_target(c, src.w, src.h, true);
+        if dst < 0 {
+            return -1;
+        }
+        if let (Some(g), Some(from), Some(to)) = (c.gpu.as_mut(), src.img, c.targets[dst as usize].t.img) {
+            g.record_mip_copy(from, to);
+        }
+        dst
+    }
+
+    fn keep(&mut self, pi: usize, key: u64, target: i32) {
+        self.c.cache[pi].key = key;
+        self.c.cache[pi].target = target;
+        self.c.targets[target as usize].held = true;
+    }
+
+    fn trim(&mut self) {
+        trim_targets(self.c);
+    }
+}
+
 /// Everything render() and render_to_rgba() share: records the draw list into the current
-/// command buffer, the depth-0 pass going into `screen`.
+/// command buffer, the depth-0 pass going into `screen`. The order of a frame is
+/// shared::draw_passes(); what a target, a pass and a draw call are in Vulkan is VkFrame.
 fn draw_list(c: &mut Ctx, dl: &DrawList, screen: &Screen) {
-    let mut rec = Recorder::default();
-    let (fb_w, fb_h) = (screen.w, screen.h);
     c.stats = FrameStats::default();
     let Some(slot) = c.gpu.as_ref().map(|g| g.slot()) else { return };
     let Some(ubo) = c.ubo else { return };
@@ -1111,513 +1639,32 @@ fn draw_list(c: &mut Ctx, dl: &DrawList, screen: &Screen) {
     }
     c.vtx_used += vb;
     c.idx_used += ib;
-    // (indices are 32-bit: where this list's begin, counted in them)
-    let first_index = (idx_at / 4) as u32;
 
-    let passes = dl.passes();
-    let cmds = dl.commands();
-    let n = passes.len();
-    for t in &mut c.targets {
-        t.busy = false;
-    }
-    let mut made = vec![-1i32; n];
-    // the depths there are, deepest first: not every number down from the deepest, which
-    // is past 1000 with a detached layer
-    let mut levels = Vec::new();
-    pass_levels(passes, &mut levels);
-
-    // -- which layers are the same as last frame (see gl.rs) --
-    let mut of_pass: Vec<Vec<i32>> = vec![Vec::new(); n];
-    let mut back_by = vec![-1i32; n];
-    for (ci, cm) in cmds.iter().enumerate() {
-        if cm.pass >= 0 && (cm.pass as usize) < n {
-            of_pass[cm.pass as usize].push(ci as i32);
-        }
-        if cm.tex_pass > 0 && (cm.tex_pass as usize) < n {
-            back_by[cm.tex_pass as usize] = ci as i32;
-        }
-    }
-    let mut key = vec![0u64; n];
-    let mut hit = vec![false; n];
-    layer_keys(dl, &of_pass, &back_by, &mut key);
-    // last frame's texture for every layer whose key holds, found by what drew it rather
-    // than by its number this frame
-    match_layers(dl, &key, &mut c.cache, &mut c.targets, &mut hit, &mut made);
-
-    let transparent = [0.0f32; 4];
-
-    for &level in &levels {
-        for pi in 0..n {
-            let p = passes[pi];
-            if p.depth != level {
-                continue;
-            }
-            if hit[pi] {
-                c.stats.layers_cached += 1;
-                continue;
-            }
-            if pi > 0 {
-                c.stats.layers_drawn += 1;
-            }
-
-            let (mut vw, mut vh) = (fb_w, fb_h);
-            let proj;
-            let mut stencil_ok = false; // this pass's target has a stencil, and draws through the stencil pass
-            // (what the pass draws into, for a backdrop copy to read and go on with)
-            let (pass_img, pass_fb, pass_kind, pass_load);
-            if pi == 0 {
-                begin_pass(c, &mut rec, screen.fb, screen.pass, screen.clear);
-                proj = ortho(0.0, 0.0, fb_w as f32, fb_h as f32);
-                clear_damage(c, screen);
-                (pass_img, pass_fb, pass_kind, pass_load) = (Some(screen.img), Some(screen.fb), screen.pass, screen.pass_load);
-            } else {
-                // layer.textureSize: a texture of its own size, the box drawn scaled to fill it
-                vw = if p.tex_w > 0 { p.tex_w } else { f2i(p.box_.x1 - p.box_.x0 + 0.5) };
-                vh = if p.tex_h > 0 { p.tex_h } else { f2i(p.box_.y1 - p.box_.y0 + 0.5) };
-                let ti = take_target(c, vw, vh, false);
-                made[pi] = ti;
-                if ti < 0 {
-                    continue;
-                }
-                // stencil-then-cover fills count in a stencil of the layer's own, from 0,
-                // through the stencil pass and its pipelines
-                stencil_ok = p.stencil && effect_pipe(c, EffectKind::None).is_some() && attach_stencil(c, ti as usize);
-                let t = c.targets[ti as usize];
-                match (stencil_ok, t.fb_stencil, t.fb) {
-                    (true, Some(fb), _) => begin_pass(c, &mut rec, fb, Pass::Stencil, transparent),
-                    (_, _, Some(fb)) => begin_pass(c, &mut rec, fb, Pass::Layer, transparent),
-                    _ => {}
-                }
-                proj = ortho(p.box_.x0, p.box_.y0, p.box_.x1, p.box_.y1);
-                (pass_img, pass_fb, pass_kind, pass_load) = (t.t.img, t.fb, Pass::Layer, Pass::LayerLoad);
-            }
-
-            let Some(main) = effect_pipe(c, EffectKind::None) else {
-                end_pass(c);
-                continue;
-            };
-            let (main_on, main_frag) = (pipe_of(c, main).blend_on, pipe_of(c, main).frag);
-            let first = if stencil_ok { stencil_pipe(c, StencilMode::None, main_frag) } else { main_on };
-            use_pipe(c, &mut rec, first);
-            if let Some(g) = c.gpu.as_mut() {
-                g.bind_vertex_buffer(vbuf, vtx_at);
-                g.bind_index_buffer(ibuf);
-            }
-            let off_f0 = ubo_block(c, &frag_block(None, 0, 0, 0.0, 0.0, false, None));
-            let off_f1 = ubo_block(c, &frag_block(None, 0, 0, 0.0, 0.0, true, None));
-            let off_v = ubo_block(c, bytes_of(&proj[..]));
-            let mut premul;
-
-            // the target's own size (a layer's is no more than 4096)
-            let (tw, th) = if pi == 0 { (fb_w, fb_h) } else { (c.targets[made[pi] as usize].t.w, c.targets[made[pi] as usize].t.h) };
-            let (ox, oy) = if pi == 0 { (0.0, 0.0) } else { (p.box_.x0, p.box_.y0) };
-            // box pixels to target pixels: 1 unless the layer has a texture size of its own
-            let kx = if pi == 0 { 1.0 } else { vw as f32 / (p.box_.x1 - p.box_.x0) };
-            let ky = if pi == 0 { 1.0 } else { vh as f32 / (p.box_.y1 - p.box_.y0) };
-
-            // this pass's commands only
-            for &ci in &of_pass[pi] {
-                let cmd: &DrawCmd = &cmds[ci as usize];
-                if cmd.elem_count == 0 || cmd.clip.empty() {
-                    continue;
-                }
-                // a fill by stencil and cover where there is no stencil would cover its
-                // whole box: not drawn at all instead
-                if cmd.stencil != StencilMode::None && !stencil_ok {
-                    continue;
-                }
-                // whole pixels, rounded outward; Vulkan's rows count from the top for both
-                let (fx0, fx1) = (((cmd.clip.x0 - ox) * kx).floor(), ((cmd.clip.x1 - ox) * kx).ceil());
-                let (fy0, fy1) = (((cmd.clip.y0 - oy) * ky).floor(), ((cmd.clip.y1 - oy) * ky).ceil());
-                let (mut x, mut y, mut w, mut h) = (f2i(fx0), f2i(fy0), f2i(fx1 - fx0), f2i(fy1 - fy0));
-                if w <= 0 || h <= 0 {
-                    continue;
-                }
-                // the scissor may not leave the target
-                if x < 0 {
-                    w = w.wrapping_add(x);
-                    x = 0;
-                }
-                if y < 0 {
-                    h = h.wrapping_add(y);
-                    y = 0;
-                }
-                if x.wrapping_add(w) > tw {
-                    w = tw.wrapping_sub(x);
-                }
-                if y.wrapping_add(h) > th {
-                    h = th.wrapping_sub(y);
-                }
-                // the screen's commands only inside the damage
-                if pi == 0 && screen.partial {
-                    let (dx0, dy0) = (screen.damage.0, screen.damage.1);
-                    let (dx1, dy1) = (dx0 + screen.damage.2, dy0 + screen.damage.3);
-                    let (nx0, ny0) = (x.max(dx0), y.max(dy0));
-                    let (nx1, ny1) = ((x + w).min(dx1), (y + h).min(dy1));
-                    (x, y, w, h) = (nx0, ny0, nx1 - nx0, ny1 - ny0);
-                }
-                if w <= 0 || h <= 0 {
-                    continue;
-                }
-                if let Some(g) = c.gpu.as_mut() {
-                    g.set_scissor(x, y, w, h);
-                }
-
-                let tx;
-                if cmd.tex_pass >= 0 {
-                    let ti = made.get(cmd.tex_pass as usize).copied().unwrap_or(-1);
-                    if ti < 0 {
-                        continue;
-                    }
-                    tx = TexAt::Target(ti as usize);
-                    premul = true;
-                } else {
-                    tx = if tex_of(c, cmd.tex).is_some() { TexAt::Texture(cmd.tex as usize - 1) } else { TexAt::White };
-                    premul = false;
-                }
-                // A layer drawn back with a blend mode that reads the backdrop: the pass
-                // is ended, the target under the quad copied, the pass re-opened loading
-                // what is there, and the BlendShader writes the finished pixels, blending off.
-                let bpipe = if cmd.tex_pass >= 0 && blend_needs_shader(cmd.blend) { variant_pipe(c, Variant::BlendShader) } else { None };
-                if let Some(bp) = bpipe.and_then(|b| pipe_of(c, b).blend_off) {
-                    let q = idx[cmd.idx_offset as usize] as usize;
-                    let corner = |i: usize| {
-                        let v = vtx[i].pos;
-                        Vec2 { x: (v.x - ox) * kx, y: (v.y - oy) * ky }
-                    };
-                    if let Some(br) = backdrop_region(corner(q), corner(q + 1), corner(q + 3), x, y, x + w, y + h, tw, th) {
-                        // the copy, grown to hold the region
-                        if c.backdrop.is_none_or(|b| b.1 < br.w || b.2 < br.h)
-                            && let Some(g) = c.gpu.as_mut()
-                        {
-                            if let Some((old, _, _)) = c.backdrop.take() {
-                                g.free_image(old);
-                            }
-                            let (bw, bh) = ((br.w.max(1) + 63) & !63, (br.h.max(1) + 63) & !63);
-                            c.backdrop = g.create_image(bw, bh, ImageUse::Backdrop).map(|img| (img, bw, bh));
-                            c.backdrop_fresh = true;
-                        }
-                        let set = c.gpu.as_mut().and_then(|g| g.alloc_set());
-                        if let (Some((bimg, bw, bh)), Some(src), Some(fb), Some(set)) = (c.backdrop, pass_img, pass_fb, set) {
-                            end_pass(c);
-                            let fresh = c.backdrop_fresh;
-                            if let Some(g) = c.gpu.as_mut() {
-                                g.record_backdrop_copy(src, pass_kind, bimg, fresh, br.x, br.y, br.w, br.h);
-                            }
-                            c.backdrop_fresh = false;
-                            begin_pass(c, &mut rec, fb, pass_load, transparent);
-                            let timg = tex_at(c, tx).img;
-                            if let (Some(g), Some(timg)) = (c.gpu.as_mut(), timg) {
-                                g.set_scissor(x, y, w, h);
-                                g.fill_set(set, timg, Smp::Linear, ubo, UBO_ALIGN as u64);
-                                g.write_set_image(set, 3, bimg);
-                            }
-                            let bvp = backdrop_params(cmd.blend, corner(q), corner(q + 1), corner(q + 3), &br, bw, bh, false);
-                            let off = ubo_block(c, &frag_block(None, 0, 0, 0.0, 0.0, true, Some(&bvp)));
-                            use_pipe(c, &mut rec, Some(bp));
-                            bind_set(c, Some(set), off, off_v);
-                            if let Some(g) = c.gpu.as_mut() {
-                                g.draw_indexed(cmd.elem_count, first_index + cmd.idx_offset);
-                                g.free_set(set); // this frame's: rewritten once it is done
-                            }
-                            use_pipe(c, &mut rec, main_on);
-                            continue;
-                        }
-                        if let (Some(g), Some(set)) = (c.gpu.as_mut(), set) {
-                            g.free_set(set);
-                        }
-                    }
-                }
-
-                // a shader variant: its own pipeline and block for this one command
-                let vpipe = if cmd.variant != Variant::None { variant_pipe(c, cmd.variant) } else { None };
-                if let Some(vpipe) = vpipe {
-                    let vparams = if cmd.vparams >= 0 { dl.variant_params().get(cmd.vparams as usize) } else { None };
-                    let fv = frag_block(None, 0, 0, 0.0, 0.0, premul, vparams);
-                    let pid = pipe_for(c, vpipe, cmd.blend);
-                    use_pipe(c, &mut rec, pid);
-                    // its second texture: the layer tagged tex1 at binding 3 of a set of
-                    // this frame's; white where there is none
-                    let set1 = if cmd.tex1.is_some() { c.gpu.as_mut().and_then(|g| g.alloc_set()) } else { None };
-                    if let Some(set1) = set1 {
-                        let sp1 = dl.pass_of(cmd.tex1);
-                        let ti = if sp1 > 0 { made.get(sp1 as usize).copied().unwrap_or(-1) } else { -1 };
-                        let v1 = if ti >= 0 { c.targets[ti as usize].t.img } else { c.white.img };
-                        let timg = tex_at(c, tx).img;
-                        let smp = match cmd.sampler {
-                            Sampler::Linear => Smp::Linear,
-                            Sampler::Nearest => Smp::Nearest,
-                            _ => Smp::Mipmap,
-                        };
-                        if let (Some(g), Some(timg), Some(v1)) = (c.gpu.as_mut(), timg, v1) {
-                            g.fill_set(set1, timg, smp, ubo, UBO_ALIGN as u64);
-                            g.write_set_image(set1, 3, v1);
-                        }
-                        let off = ubo_block(c, &fv);
-                        bind_set(c, Some(set1), off, off_v);
-                    } else {
-                        let off = ubo_block(c, &fv);
-                        bind_tex(c, tx, off, off_v, cmd.sampler);
-                    }
-                    if let Some(g) = c.gpu.as_mut() {
-                        g.draw_indexed(cmd.elem_count, first_index + cmd.idx_offset);
-                        if let Some(set1) = set1 {
-                            g.free_set(set1);
-                        }
-                    }
-                    use_pipe(c, &mut rec, main_on);
-                    continue;
-                }
-                bind_tex(c, tx, if premul { off_f1 } else { off_f0 }, off_v, cmd.sampler);
-                // in a layer with a stencil, everything is the main program through the
-                // stencil pass's pipelines: what the fill's three steps are drawn with
-                if stencil_ok {
-                    let Some(spipe) = stencil_pipe(c, cmd.stencil, main_frag) else { continue };
-                    use_pipe(c, &mut rec, Some(spipe));
-                    if let Some(g) = c.gpu.as_mut() {
-                        g.draw_indexed(cmd.elem_count, first_index + cmd.idx_offset);
-                    }
-                    continue;
-                }
-                // layer.blendMode: a pipeline with that blend state for this one command
-                let blended = cmd.blend != BlendMode::Normal && !blend_needs_shader(cmd.blend);
-                if blended {
-                    let pid = pipe_for(c, main, cmd.blend);
-                    use_pipe(c, &mut rec, pid);
-                }
-                if let Some(g) = c.gpu.as_mut() {
-                    g.draw_indexed(cmd.elem_count, first_index + cmd.idx_offset);
-                }
-                if blended {
-                    use_pipe(c, &mut rec, main_on);
-                }
-            }
-            end_pass(c);
-        }
-
-        // the effects on the layers just finished, before the level above draws them back
-        if level == 0 {
-            continue;
-        }
-        // each layer's own command drawing it back (back_by), not every command at every level
-        for lp in 1..n {
-            if passes[lp].depth != level || back_by[lp] < 0 {
-                continue;
-            }
-            let cmd = &cmds[back_by[lp] as usize];
-            if cmd.tex_pass < 0 || !cmd.effect.any() {
-                continue;
-            }
-            let tp = cmd.tex_pass as usize;
-            if tp >= n || passes[tp].depth != level || hit[tp] {
-                continue;
-            }
-            let si = made[tp];
-            if si < 0 {
-                continue;
-            }
-
-            let fx = cmd.effect;
-            let pr = if fx.kind == EffectKind::Custom { custom_pipe(c, dl.shader(fx.program)) } else { effect_pipe(c, fx.kind) };
-            let Some(pr) = pr else { continue };
-            let (pr_off, pr_frag) = (pipe_of(c, pr).blend_off, pipe_of(c, pr).frag);
-            let (tw, th) = (c.targets[si as usize].t.w, c.targets[si as usize].t.h);
-
-            // one pass of an effect into `ti`: clear, then draw the quad with `pipe` reading `src`
-            let into = |c: &mut Ctx, rec: &mut Recorder, ti: i32, pipe: Option<PipeId>, src: i32, fb: &FragBlock| {
-                let t = c.targets[ti as usize];
-                let Some(tfb) = t.fb else { return };
-                begin_pass(c, rec, tfb, Pass::Layer, transparent);
-                use_pipe(c, rec, pipe);
-                let (of, ov) = (ubo_block(c, fb), ubo_block(c, bytes_of(&ortho(0.0, 0.0, t.t.w as f32, t.t.h as f32)[..])));
-                bind_tex(c, TexAt::Target(src as usize), of, ov, Sampler::Linear);
-                draw_fx_quad(c, t.t.w, t.t.h);
-            };
-
-            let result;
-            if fx.kind == EffectKind::Blur || fx.kind == EffectKind::Shadow {
-                let Some(blur) = effect_pipe(c, EffectKind::Blur) else { continue };
-                let blur_off = pipe_of(c, blur).blend_off;
-                // wider still: on a copy halved and halved again until the blur fits its
-                // taps; see gl.rs
-                let mut want = if fx.radius >= 8.0 { 2 } else { 1 }; // under it, a half-size copy is levels off
-                while want < 16 && fx.radius * BLUR_REACH / want as f32 > 24.0 {
-                    want *= 2;
-                }
-                let (mut src, mut sw, mut sh, mut got) = (si, tw, th, 1);
-                while got * 2 < want {
-                    let (dw, dh) = ((sw + 1) / 2, (sh + 1) / 2);
-                    let d = take_target(c, dw, dh, false);
-                    if d < 0 {
-                        break;
-                    }
-                    let copy = EffectParams { kind: EffectKind::Blur, ..EffectParams::default() };
-                    into(c, &mut rec, d, blur_off, src, &frag_block(Some(&copy), dw, dh, 0.0, 0.0, false, None));
-                    end_pass(c);
-                    (src, sw, sh) = (d, dw, dh);
-                    got *= 2;
-                }
-                let half = want > 1;
-                let bw = if half { (sw + 1) / 2 } else { sw };
-                let bh = if half { (sh + 1) / 2 } else { sh };
-                let k = (if half { got * 2 } else { 1 }) as f32;
-                let across = take_target(c, bw, bh, false);
-                let down = if across >= 0 { take_target(c, bw, bh, false) } else { -1 };
-                if down < 0 {
-                    continue;
-                }
-                let b1 = EffectParams { kind: EffectKind::Blur, radius: fx.radius / k, ..fx };
-
-                into(c, &mut rec, across, blur_off, src, &frag_block(Some(&b1), bw, bh, (if half { 2.0 } else { 1.0 }) / sw as f32, 0.0, false, None));
-                end_pass(c);
-                into(c, &mut rec, down, blur_off, across, &frag_block(Some(&b1), bw, bh, 0.0, 1.0 / bh as f32, false, None));
-                end_pass(c);
-
-                if fx.kind == EffectKind::Blur {
-                    result = down;
-                } else {
-                    let out = take_target(c, tw, th, false);
-                    if out < 0 {
-                        continue;
-                    }
-                    // the shadow from the blurred alpha, then the layer itself over it
-                    // (premultiplied onto premultiplied)
-                    into(c, &mut rec, out, pr_off, down, &frag_block(Some(&fx), tw, th, 0.0, 0.0, false, None));
-                    if let Some(main) = effect_pipe(c, EffectKind::None) {
-                        let on = pipe_of(c, main).blend_on;
-                        use_pipe(c, &mut rec, on);
-                        let of = ubo_block(c, &frag_block(None, 0, 0, 0.0, 0.0, true, None));
-                        let ov = ubo_block(c, bytes_of(&ortho(0.0, 0.0, tw as f32, th as f32)[..]));
-                        bind_tex(c, TexAt::Target(si as usize), of, ov, Sampler::Linear);
-                        draw_fx_quad(c, tw, th);
-                    }
-                    end_pass(c);
-                    result = out;
-                }
-            } else {
-                let out = take_target(c, tw, th, false);
-                if out < 0 {
-                    continue;
-                }
-                let ce = if fx.kind == EffectKind::Custom && fx.custom >= 0 { dl.customs().get(fx.custom as usize) } else { None };
-                let fb = if fx.kind == EffectKind::Custom { custom_block(ce) } else { frag_block(Some(&fx), tw, th, 0.0, 0.0, false, None) };
-                // a vertex stage over a mesh: its pipeline, made from its SPIR-V with the fragment's
-                let mut vs_pipe = None;
-                if let (Some(ce), Some(frag)) = (ce, pr_frag)
-                    && ce.vertex >= 0
-                    && let (Some(vtext), Some(ftext)) = (dl.shader(ce.vertex), dl.shader(fx.program))
-                {
-                    let vkey = format!("{vtext}\u{1}{ftext}");
-                    match c.vs_pipes.iter().find(|p| p.key == vkey) {
-                        Some(p) => vs_pipe = p.pipe,
-                        None => {
-                            let words = c.customs.iter().find(|s| s.glsl == vtext && !s.words.is_empty()).map(|s| s.words);
-                            let vs = words.and_then(|w| c.gpu.as_mut().and_then(|g| g.create_module(w)));
-                            vs_pipe = vs.and_then(|vs| make_pipeline(c, frag, false, BlendMode::Normal, Some(vs), None));
-                            c.vs_pipes.push(VsPipe { key: vkey, pipe: vs_pipe });
-                        }
-                    }
-                }
-                let extras = vs_pipe.is_some() || ce.is_some_and(|ce| ce.tex.iter().any(|&t| t != 0) || ce.key.iter().any(|k| k.is_some()));
-                let set = if extras { c.gpu.as_mut().and_then(|g| g.alloc_set()) } else { None };
-                if let (Some(set), Some(ce)) = (set, ce) {
-                    // A ShaderEffect's own textures at bindings 3..5 of a set of this
-                    // frame's: an Image's picture, or the layer its item was drawn into;
-                    // white where none.
-                    let mut views = [c.white.img; 3];
-                    for k in 0..3 {
-                        if let Some(t) = tex_of(c, ce.tex[k]) {
-                            views[k] = t.img;
-                        } else if ce.key[k].is_some() {
-                            let sp1 = dl.pass_of(ce.key[k]);
-                            let ti = if sp1 > 0 { made.get(sp1 as usize).copied().unwrap_or(-1) } else { -1 };
-                            if ti >= 0 {
-                                views[k] = c.targets[ti as usize].t.img;
-                            }
-                        }
-                    }
-                    let (src_img, t) = (c.targets[si as usize].t.img, c.targets[out as usize]);
-                    if let (Some(g), Some(src_img)) = (c.gpu.as_mut(), src_img) {
-                        g.fill_set(set, src_img, Smp::Linear, ubo, UBO_ALIGN as u64);
-                        for (k, v) in views.into_iter().enumerate() {
-                            if let Some(v) = v {
-                                g.write_set_image(set, 3 + k as u32, v);
-                            }
-                        }
-                    }
-                    let (w, h) = (t.t.w, t.t.h);
-                    let mut m = ortho(0.0, 0.0, w as f32, h as f32);
-                    if let Some(tfb) = t.fb {
-                        begin_pass(c, &mut rec, tfb, Pass::Layer, transparent);
-                    }
-                    use_pipe(c, &mut rec, vs_pipe.or(pr_off));
-                    if vs_pipe.is_some() {
-                        // the vertex block: { mat4 dil_Matrix; vec4 dil_u0..3; float dil_Opacity; }
-                        // (144 bytes), and the mesh, in a buffer let go after the frame's fence
-                        let mut vb = [0u8; 144];
-                        scale_columns_dp(&mut m, ce.dp);
-                        vb[..64].copy_from_slice(bytes_of(&m[..]));
-                        vb[64..128].copy_from_slice(bytes_of(&ce.u[..]));
-                        vb[128..132].copy_from_slice(&1.0f32.to_ne_bytes());
-                        let (of, ov) = (ubo_block(c, &fb), ubo_block(c, &vb));
-                        bind_set(c, Some(set), of, ov);
-                        let mut mesh = Vec::new();
-                        effect_mesh(ce, w, h, &mut mesh);
-                        let dv: Vec<DrawVert> = mesh.as_chunks::<4>().0.iter().map(|q| fx_vert(q[0], q[1], q[2], q[3])).collect();
-                        if let Some(g) = c.gpu.as_mut()
-                            && let Some(mb) = g.create_buffer(size_of_val(&dv[..]) as u64, BufUse::Vertex)
-                        {
-                            g.write_buffer(mb, 0, bytes_of(&dv[..]));
-                            g.bind_vertex_buffer(mb, 0);
-                            g.draw(dv.len() as u32);
-                            g.free_buffer(mb);
-                        }
-                    } else {
-                        let (of, ov) = (ubo_block(c, &fb), ubo_block(c, bytes_of(&m[..])));
-                        bind_set(c, Some(set), of, ov);
-                        draw_fx_quad(c, w, h);
-                    }
-                    if let Some(g) = c.gpu.as_mut() {
-                        g.free_set(set);
-                    }
-                } else {
-                    into(c, &mut rec, out, pr_off, si, &fb);
-                }
-                end_pass(c);
-                result = out;
-            }
-            made[tp] = result;
-            c.stats.effect_passes += 1;
-        }
-
-        // layer.mipmap: the finished texture copied into one with a mip chain, made by
-        // blits, before the level above draws it back. Outside any render pass.
-        for pi in 1..n {
-            if passes[pi].depth != level || !passes[pi].mipmap || hit[pi] || made[pi] < 0 {
-                continue;
-            }
-            end_pass(c);
-            let src = c.targets[made[pi] as usize].t;
-            let dst = take_target(c, src.w, src.h, true);
-            if dst < 0 {
-                continue;
-            }
-            if let (Some(g), Some(from), Some(to)) = (c.gpu.as_mut(), src.img, c.targets[dst as usize].t.img) {
-                g.record_mip_copy(from, to);
-            }
-            made[pi] = dst;
-        }
-    }
-
-    for pi in 1..n {
-        if hit[pi] || made[pi] < 0 {
-            continue;
-        }
-        c.cache[pi].key = key[pi];
-        c.cache[pi].target = made[pi];
-        c.targets[made[pi] as usize].held = true;
-    }
-    trim_targets(c);
+    shared::pool_release(&mut c.targets);
+    let mut frame = VkFrame {
+        c,
+        dl,
+        screen,
+        rec: Recorder::default(),
+        ubo,
+        vbuf,
+        ibuf,
+        vtx_at,
+        // (indices are 32-bit: where this list's begin, counted in them)
+        first_index: (idx_at / 4) as u32,
+        proj: [0.0; 16],
+        main: Which::Effect(0),
+        main_on: None,
+        main_frag: None,
+        cur_ti: -1,
+        off_f0: 0,
+        off_f1: 0,
+        off_v: 0,
+        pr_off: None,
+        pr_frag: None,
+        blur_off: None,
+    };
+    shared::draw_passes(dl, screen.w, screen.h, &mut frame);
 }
 
 /// Starts a recording: waits for the frame before last, and opens the command buffer.
@@ -1630,6 +1677,7 @@ fn begin_recording(c: &mut Ctx) -> bool {
     let slot = g.slot() as u32;
     c.ubo_cursor = slot * UBO_BLOCKS;
     c.ubo_end = c.ubo_cursor + UBO_BLOCKS;
+    c.ubo_frame = c.ubo_frame.wrapping_add(1); // what the last frame wrote is not this one's
     c.fx_cursor = slot * FX_QUADS;
     c.vtx_used = 0;
     c.idx_used = 0;
@@ -1640,6 +1688,10 @@ fn begin_recording(c: &mut Ctx) -> bool {
 /// Begins a windowed frame: the swapchain made (again) when it does not fit, an image
 /// acquired, the queued uploads recorded. False when there is nothing to draw into this time.
 pub fn frame_begin(w: i32, h: i32, r: f32, g_: f32, b: f32, a: f32) -> bool {
+    // The atlas's pending rows first, while no frame is open: queued, they go into the head
+    // of this frame's command buffer with every other upload. Left to render(), they came
+    // with the frame already recording, and each was a submit and a wait of its own.
+    run_before_render();
     V.with(|c| {
         let c = &mut *c.borrow_mut();
         if !c.ready && !init_ctx(c) {
@@ -1709,13 +1761,13 @@ fn render_retained(c: &mut Ctx, dl: &DrawList) -> bool {
     let Some((img, fb, _, _)) = c.retain else { return false };
     let sh = draw_shared();
     let partial = sh.partial && c.retain_valid;
-    let mut s = Screen { fb, pass: Pass::Xfer, img, pass_load: Pass::XferLoad, w, h, clear: c.clear, partial: false, damage: (0, 0, 0, 0) };
+    let mut s = Screen { fb, pass: VkPass::Xfer, img, pass_load: VkPass::XferLoad, w, h, clear: c.clear, partial: false, damage: (0, 0, 0, 0) };
     if partial {
         // loaded, not cleared: what the last frame left it as, back to an attachment
         if let Some(g) = c.gpu.as_mut() {
             g.record_reopen_xfer(img);
         }
-        s.pass = Pass::XferLoad;
+        s.pass = VkPass::XferLoad;
         s.partial = true;
         let (x0, y0) = (f2i(sh.damage.x0.floor()).max(0), f2i(sh.damage.y0.floor()).max(0));
         let (x1, y1) = (f2i(sh.damage.x1.ceil()).min(w), f2i(sh.damage.y1.ceil()).min(h));
@@ -1775,21 +1827,23 @@ pub fn render(dl: &DrawList, fb_w: i32, fb_h: i32) {
             // nothing to draw: still clear the image, which is what the frame is
             let mut rec = Recorder::default();
             if !std::mem::replace(&mut c.drawn, true) {
-                begin_pass(c, &mut rec, fb, Pass::Present, c.clear);
+                begin_pass(c, &mut rec, fb, VkPass::Present, c.clear);
                 end_pass(c);
             }
             return;
         }
-        let mut s = Screen { fb, pass: Pass::Present, img, pass_load: Pass::PresentLoad, w, h, clear: c.clear, partial: false, damage: (0, 0, 0, 0) };
+        let mut s = Screen { fb, pass: VkPass::Present, img, pass_load: VkPass::PresentLoad, w, h, clear: c.clear, partial: false, damage: (0, 0, 0, 0) };
         if std::mem::replace(&mut c.drawn, true) && c.gpu.as_mut().is_some_and(|g| g.record_reopen_swap()) {
-            s.pass = Pass::PresentLoad;
+            s.pass = VkPass::PresentLoad;
         }
         draw_list(c, dl, &s);
     });
 }
 
-/// Shows the frame. False when it could not be (the device lost: everything is rebuilt by
-/// the next frame_begin()).
+/// Shows the frame. False when it was not shown: the device lost (everything is rebuilt by
+/// the next frame_begin()), or the swapchain no longer the surface's (the next
+/// frame_begin() makes another, and the host draws the frame again rather than count this
+/// one as on the screen).
 pub fn frame_end() -> bool {
     V.with(|c| {
         let c = &mut *c.borrow_mut();
@@ -1822,34 +1876,13 @@ pub fn frame_end() -> bool {
                 lost_ctx(c);
                 false
             }
-            Outcome::Done | Outcome::Suboptimal | Outcome::OutOfDate => true,
-            Outcome::Failed => false,
+            Outcome::Done | Outcome::Suboptimal => true,
+            Outcome::OutOfDate | Outcome::Failed => false,
         }
     })
 }
 
-/// The converted pixels of a read-back: BGRA or RGBA bytes into RGB rows (top first) or
-/// straight RGBA.
-fn unpack_px(src: &[u8], bgra: bool, out: &mut [u8], rgb: bool, unpremultiply: bool) {
-    let step = if rgb { 3 } else { 4 };
-    for (s, o) in src.as_chunks::<4>().0.iter().zip(out.chunks_exact_mut(step)) {
-        let (mut r, mut g, mut b, a) = (s[if bgra { 2 } else { 0 }], s[1], s[if bgra { 0 } else { 2 }], s[3]);
-        if unpremultiply {
-            if a == 0 {
-                (r, g, b) = (0, 0, 0);
-            } else {
-                let un = |v: u8| ((v as i32 * 255 + a as i32 / 2) / a as i32).min(255) as u8;
-                (r, g, b) = (un(r), un(g), un(b));
-            }
-        }
-        o[0] = r;
-        o[1] = g;
-        o[2] = b;
-        if !rgb {
-            o[3] = a;
-        }
-    }
-}
+use shared::unpack_px;
 
 /// The finished frame, read back before it is presented: the copy is recorded after the
 /// draw, the frame is submitted and waited for, and frame_end() then only presents.
@@ -1904,20 +1937,24 @@ pub fn render_to_rgba(dl: &DrawList, w: i32, h: i32, rgba: &mut Vec<u8>) -> bool
         // an image of its own, drawn as the "screen" and copied to a buffer
         let bytes = w as usize * h as usize * 4;
         let img = g.create_image(w, h, ImageUse::Screen);
-        let fb = img.and_then(|img| g.create_framebuffer(Pass::Xfer, img, None));
+        let fb = img.and_then(|img| g.create_framebuffer(VkPass::Xfer, img, None));
         let out = fb.and_then(|_| g.create_buffer(bytes as u64, BufUse::ReadBack));
         let mut good = false;
         if let (Some(img), Some(fb), Some(out)) = (img, fb, out)
             && begin_recording(c)
         {
             record_pending_uploads(c);
-            let s = Screen { fb, pass: Pass::Xfer, img, pass_load: Pass::XferLoad, w, h, clear: [0.0; 4], partial: false, damage: (0, 0, 0, 0) };
+            let s = Screen { fb, pass: VkPass::Xfer, img, pass_load: VkPass::XferLoad, w, h, clear: [0.0; 4], partial: false, damage: (0, 0, 0, 0) };
             if dl.indices().is_empty() {
                 let mut rec = Recorder::default();
-                begin_pass(c, &mut rec, fb, Pass::Xfer, s.clear);
+                begin_pass(c, &mut rec, fb, VkPass::Xfer, s.clear);
                 end_pass(c);
             } else {
+                // the real screen's cached layers are set aside meanwhile, so its next
+                // frame finds them again rather than this list's
+                shared::cache_set_aside(&mut c.cache, &mut c.cache_aside);
                 draw_list(c, dl, &s);
+                shared::cache_restore(&mut c.targets, &mut c.cache, &mut c.cache_aside);
             }
             if let Some(g) = c.gpu.as_mut() {
                 g.end_pass();

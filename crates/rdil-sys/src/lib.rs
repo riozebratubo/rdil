@@ -34,6 +34,7 @@ pub mod d3d11;
 #[cfg(windows)]
 pub mod dwrite;
 
+pub mod egl_damage;
 pub mod gl;
 
 #[cfg(any(target_os = "macos", target_os = "ios"))]

@@ -86,6 +86,7 @@ const OP_VECTOR_EXTRACT_DYNAMIC: u16 = 77;
 const OP_VECTOR_SHUFFLE: u16 = 79;
 const OP_COMPOSITE_CONSTRUCT: u16 = 80;
 const OP_COMPOSITE_EXTRACT: u16 = 81;
+const OP_IMAGE_SAMPLE_IMPLICIT_LOD: u16 = 87;
 const OP_IMAGE_SAMPLE_EXPLICIT_LOD: u16 = 88;
 const OP_CONVERT_F_TO_U: u16 = 109;
 const OP_CONVERT_F_TO_S: u16 = 110;
@@ -407,6 +408,8 @@ struct Gen<'s> {
     m: Module,
     sh: &'s Shader,
     stage: SpirvStage,
+    /// texture() by the implicit lookup (a built-in fragment shader)
+    implicit_lod: bool,
     // The current function.
     vars: Words,
     body: Words,
@@ -997,6 +1000,15 @@ impl Gen<'_> {
                 let simg = self.m.sampled_image_type();
                 let id = self.var_id[e.var.expect("a sampler")];
                 let img = self.emit(OP_LOAD, simg, &[id]);
+                // A built-in fragment shader draws the pictures, and a picture may have
+                // a mip chain (Sampler::Mipmap): the level is the implicit lookup's, as
+                // GL's texture() is. With Lod 0 for these too, Vulkan never read a level
+                // past the first -- a mipmapped picture drawn small was as aliased as one
+                // without (samples/gfx, "mipmap off / on": the same tile twice).
+                if self.implicit_lod {
+                    let t = self.ty(&e.ty);
+                    return Ok(self.emit(OP_IMAGE_SAMPLE_IMPLICIT_LOD, t, &[img, uv]));
+                }
                 // Explicit Lod 0 on purpose: an effect's source has no mip chain. In
                 // MSVC's order: the constant, then the type.
                 let z = self.m.const_f32(0.0);
@@ -1407,6 +1419,7 @@ fn translate(glsl: &str, builtin: bool, stage: SpirvStage, iface: Option<&Effect
         m: Module { bound: 1, ..Module::default() },
         sh,
         stage,
+        implicit_lod: builtin && stage == SpirvStage::Fragment, // (a vertex stage has no implicit lookup)
         vars: Words::new(),
         body: Words::new(),
         cur: 0,

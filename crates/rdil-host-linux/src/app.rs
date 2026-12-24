@@ -113,8 +113,31 @@ struct AppLoop {
     /// A frame that changed nothing is not presented, and presenting is what held the loop
     /// to the display: a skipped frame that wants the next holds it a refresh period.
     hold_until: f64,
-    /// presents or binds that failed in a row (retry)
-    fails: u32,
+    /// presents or binds that failed in a row, and how long the next try waits
+    retry: rdil_core::pacing::PresentRetry,
+    /// Frames that cannot keep up with every refresh are shown every second one, or third,
+    /// evenly, rather than whenever each happens to be ready (rdil-core's FrameDivisor) --
+    /// where the window system says what a refresh is (Display::refresh_hz): a period
+    /// learned from the frames would follow the divisor it was to judge. `refresh` is that
+    /// period, 0 where it is not said; `in_run`: this frame is one of a run, which is what
+    /// the divisor is judged by.
+    divisor: rdil_core::pacing::FrameDivisor,
+    refresh: f64,
+    /// the display's rate as it last said it, and when it was asked
+    hz: f64,
+    hz_asked: f64,
+    prev_start: f64,
+    in_run: bool,
+    /// When the frame after a divided one was to start: frames `divisor` refreshes apart
+    /// from one another, not from whenever each happened to begin -- held from its own
+    /// start, each frame's lateness was added to every one after it.
+    pace_next: f64,
+    /// How long this frame waited for the display before it was presented (a swapchain
+    /// image, the frame in flight, the buffer's age): the display's pace, not the frame's
+    /// work, so not what it cost.
+    waited: f64,
+    /// the `divisor` switch (DIL_DIVISOR=0 turns it off)
+    divisor_on: bool,
     posted: bool,
     fast_next: bool,
     fast_fb: (i32, i32),
@@ -538,6 +561,11 @@ impl AppLoop {
         if self.pacer.period() > 0.0 { self.pacer.period() } else { 1.0 / 60.0 }
     }
 
+    /// Every how many refreshes a frame is shown.
+    fn frame_every(&self) -> u32 {
+        if self.divisor_on && self.refresh > 0.0 { self.divisor.divisor() } else { 1 }
+    }
+
     fn held(&self) -> bool {
         self.hold_until > 0.0 && now() < self.hold_until
     }
@@ -550,7 +578,7 @@ impl AppLoop {
     /// the compositor's frame callback sleeps until that arrives (an event on the display's
     /// fd); otherwise until the frame's time, or the frame tasks' (DIL's sleep_ms).
     fn sleep_ms(&self) -> Option<u32> {
-        let ms_until = |until: f64| ((until - now()) * 1000.0).clamp(0.0, 3_600_000.0).ceil() as u32;
+        let ms_until = |until: f64| rdil_core::pacing::ms_until(until, now());
         let mut ms = None;
         if self.frame_due() {
             if self.drawable() {
@@ -589,12 +617,30 @@ impl AppLoop {
 
     /// A present or a bind failed: tried again by a whole frame, at once the first time and
     /// then after a wait -- never back to back, which spent a core for as long as it went on
-    /// (DIL's PresentRetry).
+    /// (rdil-core's PresentRetry).
     fn retry(&mut self) {
-        self.fails += 1;
-        let wait = if self.fails <= 1 { 0.0 } else if self.fails <= 4 { 0.1 } else { 1.0 };
+        let wait = self.retry.failed();
+        self.retry_whole(wait);
+    }
+
+    /// The main window's frame failed -- no context, no device, no present: tried again
+    /// `wait` from now, by a whole build, and by nothing sooner. What the last frame asked
+    /// of the next is dropped: left set, `next` had the loop come straight back for as long
+    /// as the failure lasted (an animation running as the device went), and a fast frame
+    /// would draw the old list's textures, which a device made again no longer has. The
+    /// frame built then asks again. No buffer holds this frame either: the next is whole.
+    /// The time is set, not the sooner of it and what stood: a time already past (the
+    /// first try's, which is at once) left standing when the failure came before the build
+    /// -- which is what takes a new one -- had the loop come back at once for as long as
+    /// the device could not be made (review 2026-12-24). And `next` is held until then, for
+    /// whatever asks in between (another window's frame, a timer that came due).
+    fn retry_whole(&mut self, wait: f64) {
+        self.next = false;
+        self.fast_next = false;
         self.damage.reset();
-        self.at = self.at.min(now() + wait);
+        self.cx.drop_frame_wants();
+        self.at = now() + wait;
+        self.hold_until = self.at;
     }
 
     /// Nothing to draw into (hidden, or the compositor has not asked for a frame): what
@@ -605,14 +651,10 @@ impl AppLoop {
     fn tasks_only(&mut self) {
         let t = now();
         self.posted = false;
-        rdil_core::post::run_posted(&mut self.cx);
-        rdil_core::frame::run_frame_tasks(&mut self.cx);
-        // the live inspector's requests, in a debug build (rdil_ui::inspect)
-        rdil_ui::inspect::frame(&mut self.cx, self.screen.as_deref_mut());
-        rdil_core::timer::run_due_timers(&mut self.cx);
+        // (what every host runs then: rdil_ui::hostloop)
+        let wanted = rdil_ui::hostloop::run_tasks_only(&mut self.cx, self.screen.as_deref_mut());
         // a task asking for the next frame is looked at again a refresh period later
-        let wanted = self.cx.frame_wanted_in();
-        self.task_at = wanted.map_or(NEVER, |ms| t + (ms / 1000.0).max(self.period()));
+        self.task_at = rdil_ui::hostloop::tasks_due_at(wanted, t, self.period());
     }
 
     fn draw_frame(&mut self) {
@@ -634,9 +676,44 @@ impl AppLoop {
         // a full frame runs the tasks itself
         self.task_at = NEVER;
         let woken = std::mem::take(&mut self.dirty);
+        // Vulkan's device, lost with the frame before (frame_end(), or frame_begin()): made
+        // again here, before the screen is built. frame_begin() makes it again too -- but by
+        // then the list is built, against a device that was not there: no glyph page and no
+        // picture could be uploaded for it (create_texture() answers 0), and the frame went
+        // up with its text and pictures missing, to stay until something else changed.
+        #[cfg(feature = "vulkan")]
+        if self.vulkan && !rdil_render::gpu::vulkan::ready() && !rdil_render::gpu::vulkan::init() {
+            // (the posted work and the timers still run: no frame does it meanwhile)
+            self.tasks_only();
+            self.retry();
+            self.run_requests();
+            return;
+        }
         let now_s = now();
         let cx_now = self.cx_now();
+        // The output's own period where the window system says it, and with it the divisor;
+        // the wall clock snapped to it (rdil_core::pacing), learned from the frames elsewhere.
+        // (Asked once a second, not at every frame: X11 answers by asking the server where
+        // the window is, twice over.)
+        if now_s - self.hz_asked >= 1.0 || now_s < self.hz_asked {
+            self.hz = f64::from(self.d(|d| d.refresh_hz(WinId::MAIN)));
+            self.hz_asked = now_s;
+        }
+        let hz = self.hz;
+        if (10.0..=1000.0).contains(&hz) {
+            self.pacer.set_period(1.0 / hz);
+            rdil_core::pacing::divisor_period(&mut self.divisor, &mut self.refresh, 1.0 / hz);
+        } else {
+            // not said (any more): whatever is said next is judged afresh
+            if self.refresh > 0.0 {
+                self.divisor.reset();
+            }
+            self.refresh = 0.0;
+        }
         let dt = self.pacer.step(cx_now, 0.0);
+        self.in_run = self.prev_start > 0.0 && rdil_core::pacing::frame_in_run(now_s - self.prev_start, self.refresh, self.frame_every());
+        self.waited = 0.0;
+        self.prev_start = now_s;
         self.cx.begin_frame_time();
         self.frames += 1;
         let (fw, fh) = self.d(|d| d.window(WinId::MAIN).map_or((1, 1), |w| (w.fb_w, w.fb_h)));
@@ -696,9 +773,12 @@ impl AppLoop {
         let losing = self.opt.lose_at > 0 && self.frames == self.opt.lose_at;
         if !all && changed.empty() && !shooting && !losing && self.first_frame {
             self.damage.not_shown();
+            // the window shows this frame already (rdil_ui::frame_shown)
+            self.cx.note_frame_shown();
             self.other_windows(dt, bg, fast);
+            // (as long as a shown frame would have stayed up)
             if self.next {
-                self.hold_until = now_s + self.period();
+                self.hold_until = now_s + self.period() * f64::from(self.frame_every());
             }
             self.run_requests();
             return;
@@ -707,11 +787,36 @@ impl AppLoop {
         if !self.first_frame {
             self.first_show();
         }
-        if self.vulkan {
-            self.draw_vulkan(fw, fh, bg, shooting, losing);
-        } else {
-            self.draw_gl(fw, fh, bg, changed, all, shooting, losing);
-        }
+        // What the frame cost this thread when it was shown; None when it was not (a
+        // failure, tried again as draw_*() arranged, or a window kept off the screen).
+        let cost = if self.vulkan { self.draw_vulkan(fw, fh, bg, shooting, losing, now_s) } else { self.draw_gl(fw, fh, bg, changed, all, shooting, losing, now_s) };
+        self.pace_next = match cost {
+            Some(cost) => {
+                self.retry.shown();
+                // On screen, for whoever waits to hear so: said as it is presented, as the
+                // Android and Windows hosts say it -- not taken as shown by the start of the
+                // next frame, which a present that failed was too. (Not a window kept off
+                // the screen: its swap put nothing up.)
+                if shooting || self.d(|d| d.shows()) {
+                    self.cx.note_frame_shown();
+                }
+                let mut pace_next = 0.0;
+                if self.divisor_on && self.refresh > 0.0 {
+                    rdil_core::pacing::note_frame_cost(&mut self.divisor, self.in_run, self.refresh, cost, None, "rdil");
+                    let k = self.frame_every();
+                    if self.next && k > 1 {
+                        // the next frame `k` refreshes after this one was to start
+                        // (pace_next, when this is the frame it named; this frame's own
+                        // start otherwise)
+                        let base = if self.in_run && self.pace_next > 0.0 && (now_s - self.pace_next).abs() < 0.5 * self.refresh { self.pace_next } else { now_s };
+                        pace_next = base + f64::from(k) * self.refresh;
+                        self.hold_until = pace_next;
+                    }
+                }
+                pace_next
+            }
+            None => 0.0,
+        };
         // Nothing went to the screen to wait on (a window not shown takes no buffer, and so
         // no frame callback): the next frame is held a refresh period, as after a frame
         // that changed nothing. Unheld, --hidden with a spinner on the page spent a core.
@@ -778,22 +883,30 @@ impl AppLoop {
         self.quit = true;
     }
 
+    /// The frame through OpenGL, and shown. What it cost this thread, in seconds from
+    /// `start` to the present without the waits for the display; None when it was not shown.
     #[allow(clippy::too_many_arguments)]
-    fn draw_gl(&mut self, fw: i32, fh: i32, bg: u32, changed: ClipRect, all: bool, shooting: bool, losing: bool) {
+    fn draw_gl(&mut self, fw: i32, fh: i32, bg: u32, changed: ClipRect, all: bool, shooting: bool, losing: bool, start: f64) -> Option<f64> {
         use rdil_render::gpu::gl;
         if !self.d(|d| d.make_current(WinId::MAIN)) {
             self.retry();
-            return;
+            return None;
         }
-        let age = if self.partial_ok && !std::mem::take(&mut self.others_drew) { self.d(|d| d.buffer_age(WinId::MAIN)) } else { 0 };
+        // (asking for the buffer's age is where a frame ahead of the display waits for it)
+        let wait0 = now();
+        // Asked even when the answer is not used (partial redraw off, another window drawn
+        // since): the wait then fell in the first draw call instead, and was counted as the
+        // frame's work by the divisor.
+        let asked = self.d(|d| d.buffer_age(WinId::MAIN));
+        let age = if self.partial_ok && !std::mem::take(&mut self.others_drew) { asked } else { 0 };
+        self.waited = now() - wait0;
         let (need, all) = if all { (ClipRect::default(), true) } else { self.damage.for_age(age) };
         let (r, g, b) = ((bg & 0xFF) as f32 / 255.0, ((bg >> 8) & 0xFF) as f32 / 255.0, ((bg >> 16) & 0xFF) as f32 / 255.0);
         if all {
             gl::gl_begin(fw, fh, r, g, b, 1.0);
         } else {
             self.d(|d| d.set_damage(WinId::MAIN, need));
-            let x = need.x0.floor() as i32;
-            let (y, w, h) = (fh - need.y1.ceil() as i32, need.x1.ceil() as i32 - x, need.y1.ceil() as i32 - need.y0.floor() as i32);
+            let [x, y, w, h] = need.gl_rect(fh);
             gl::gl_begin_partial(fw, fh, r, g, b, 1.0, x, y, w, h);
         }
         set_draw_shared(|s| {
@@ -809,11 +922,12 @@ impl AppLoop {
         if losing {
             rdil_core::log::info("rdil", &format!("simulating a lost context on frame {}", self.frames));
         }
+        let swap0 = now();
         if losing || !self.d(|d| d.swap(WinId::MAIN, (!all).then_some(changed))) {
             self.lost_context();
-        } else {
-            self.fails = 0;
+            return None;
         }
+        Some(swap0 - start - self.waited)
     }
 
     /// The window is shown by the first frame it draws: the app's main function has run by
@@ -829,7 +943,8 @@ impl AppLoop {
         }
     }
 
-    fn draw_vulkan(&mut self, fw: i32, fh: i32, bg: u32, shooting: bool, losing: bool) {
+    /// The frame through Vulkan, and shown: as [`AppLoop::draw_gl`].
+    fn draw_vulkan(&mut self, fw: i32, fh: i32, bg: u32, shooting: bool, losing: bool, start: f64) -> Option<f64> {
         #[cfg(feature = "vulkan")]
         {
             use rdil_render::gpu::vulkan as vk;
@@ -842,28 +957,44 @@ impl AppLoop {
             // first one shown is whole.
             if !shooting && !self.d(|d| d.shows()) {
                 self.damage.reset();
-                return;
+                return None;
             }
             if losing {
                 vk::simulate_loss();
             }
+            // The swapchain image, acquired; what the build uploaded is recorded at the head
+            // of the frame. False skips the frame (a swapchain being made again, a lost
+            // device) and asks again shortly: the list was built for nothing, so no buffer
+            // holds it -- the next frame is a whole one, and built again (a fast frame would
+            // draw this list's textures, which a device made again no longer has). Not back
+            // to back, and not counted as a failed present.
+            // (Where a frame ahead of the display waits for it -- an image to acquire, the
+            // frame in flight: `waited`, not work.)
+            let wait0 = now();
             if !vk::frame_begin(fw, fh, r, g, b, 1.0) {
-                self.retry();
-                return;
+                self.retry_whole(0.03);
+                return None;
             }
+            self.waited = now() - wait0;
             vk::render(&self.dl, fw, fh);
             if shooting {
                 self.shoot(|| vk::frame_read_rgb(fh, 0, 0, fw, fh), fw, fh);
             }
+            let swap0 = now();
             self.d(|d| d.begin_present(WinId::MAIN));
-            if vk::frame_end() {
-                self.fails = 0;
-            } else {
+            if !vk::frame_end() {
+                // the device lost (made again before the next build) or the swapchain no
+                // longer the surface's: this frame is on no screen
                 self.retry();
+                return None;
             }
+            Some(swap0 - start - self.waited)
         }
         #[cfg(not(feature = "vulkan"))]
-        let _ = (fw, fh, bg, shooting, losing);
+        {
+            let _ = (fw, fh, bg, shooting, losing, start);
+            None
+        }
     }
 
     /// The GL context is gone (EGL_CONTEXT_LOST), and every texture with it: a new one, the
@@ -978,32 +1109,8 @@ fn off(name: &str) -> bool {
     std::env::var_os(name).is_some_and(|v| v.to_string_lossy().starts_with('0'))
 }
 
-/// A 24-bit BMP of top-down RGB rows.
-pub fn write_bmp(path: &str, rgb: &[u8], w: i32, h: i32) -> bool {
-    let stride = ((w * 3 + 3) & !3) as usize;
-    let size = stride * h as usize;
-    let mut out = Vec::with_capacity(54 + size);
-    out.extend_from_slice(b"BM");
-    out.extend_from_slice(&(54 + size as u32).to_le_bytes());
-    out.extend_from_slice(&[0; 4]);
-    out.extend_from_slice(&54u32.to_le_bytes());
-    out.extend_from_slice(&40u32.to_le_bytes());
-    out.extend_from_slice(&w.to_le_bytes());
-    out.extend_from_slice(&h.to_le_bytes());
-    out.extend_from_slice(&1u16.to_le_bytes());
-    out.extend_from_slice(&24u16.to_le_bytes());
-    out.extend_from_slice(&0u32.to_le_bytes());
-    out.extend_from_slice(&(size as u32).to_le_bytes());
-    out.extend_from_slice(&[0; 16]);
-    for y in (0..h as usize).rev() {
-        let row = &rgb[y * w as usize * 3..(y + 1) * w as usize * 3];
-        for px in row.as_chunks::<3>().0 {
-            out.extend_from_slice(&[px[2], px[1], px[0]]);
-        }
-        out.resize(out.len() + stride - w as usize * 3, 0);
-    }
-    std::fs::write(path, out).is_ok()
-}
+/// A 24-bit BMP of top-down RGB rows: every host's is one (rdil_ui::hostloop).
+pub use rdil_ui::hostloop::write_bmp;
 
 fn with_host<R>(f: impl FnOnce(&mut AppLoop) -> R) -> Option<R> {
     HOST.with(|h| h.try_borrow_mut().ok()?.as_mut().map(|l| f(l)))
@@ -1051,6 +1158,9 @@ impl Application {
     fn run_(&mut self, make: impl FnOnce(&mut Cx) -> Box<dyn AnyScreen>, per_frame: Option<Box<dyn FnMut(&mut Cx)>>) -> i32 {
         // the screen, built now: building it reads its `persist property`s back
         with_host(|l| {
+            // draw_frame() says when a frame is on screen (rdil_ui::frame_shown): said before
+            // the first, or a build not drawn yet would count as shown by the next
+            l.cx.host_notes_frames_shown();
             let screen = make(&mut l.cx);
             l.screen = Some(screen);
             l.per_frame = per_frame;
@@ -1302,7 +1412,16 @@ pub fn start(info: &'static AppInfo, init: fn(&mut Cx), main: impl FnOnce(&mut A
         at: NEVER,
         task_at: NEVER,
         hold_until: 0.0,
-        fails: 0,
+        retry: Default::default(),
+        divisor: rdil_core::pacing::FrameDivisor::new(),
+        refresh: 0.0,
+        hz: 0.0,
+        hz_asked: -1.0e9,
+        prev_start: 0.0,
+        in_run: false,
+        pace_next: 0.0,
+        waited: 0.0,
+        divisor_on: !off("DIL_DIVISOR"),
         posted: false,
         fast_next: false,
         fast_fb: (0, 0),

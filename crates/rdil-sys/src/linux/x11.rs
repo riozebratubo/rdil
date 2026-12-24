@@ -1277,7 +1277,9 @@ impl Connection {
                     }
                     // SAFETY: the resources' nmode modes.
                     let modes = unsafe { core::slice::from_raw_parts((*res).modes, (*res).nmode.max(0) as usize) };
-                    let refresh_hz = modes.iter().find(|m| m.id == c.mode).filter(|m| m.h_total > 0 && m.v_total > 0).map_or(0.0, |m| (m.dot_clock as f64 / (f64::from(m.h_total) * f64::from(m.v_total))) as f32);
+                    // (not an interlaced or a double-scanned mode's: its frames are not dot clock over
+                    // the totals apart -- RR_Interlace 0x10, RR_DoubleScan 0x20)
+                    let refresh_hz = modes.iter().find(|m| m.id == c.mode).filter(|m| m.h_total > 0 && m.v_total > 0 && m.mode_flags & 0x30 == 0).map_or(0.0, |m| (m.dot_clock as f64 / (f64::from(m.h_total) * f64::from(m.v_total))) as f32);
                     list.push(Output { name: String::from_utf8_lossy(name).into_owned(), x: c.x, y: c.y, w: c.width as i32, h: c.height as i32, mm_width: i.mm_width, edid: bytes, primary: o == primary, refresh_hz });
                 }
                 // SAFETY: XRandR's allocation.
