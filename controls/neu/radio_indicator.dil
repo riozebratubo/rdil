@@ -1,0 +1,57 @@
+// RadioIndicator -- the ring a RadioButton shows, in the neu style: a round
+// hole that never moves, and a cap in the accent that rises out of it when
+// it is on.
+
+import "neu_well.dil"
+import "neu_cap.dil"
+import "state_layer.dil"
+
+RadioIndicator : Item {
+    id: art
+
+    property bool checked: false
+    property bool pressed: false
+    property bool hovered: false
+    property bool focused: false
+    property bool active: true
+    property real pressX: 0
+    property real pressY: 0
+
+    readonly property real box: Theme.radioIndicatorSize
+    readonly property real dot: Math.round(art.box * 0.6)
+
+    // The old cap sinks faster than the new one rises, so two radio buttons
+    // never read as both on.
+    property real rise: art.checked ? 1 : 0
+    Behavior on rise { NumberAnimation { duration: art.checked ? 280 : 140; easing.type: Easing.OutQuint } }
+
+    width: art.box
+    height: art.box
+    opacity: art.active ? 1 : 0.5
+
+    NeuWell {
+        anchors.fill: parent
+        cornerRadius: art.box * 0.5
+        depth: 0.25
+    }
+
+    NeuCap {
+        visible: art.rise > 0
+        anchors.centerIn: parent
+        width: art.dot
+        height: art.dot
+        rise: art.rise
+        top: Theme.checkedIndicatorColor
+        bottom: Dil.darker(Theme.checkedIndicatorColor, 1.08)
+        rimLight: Dil.lighter(Theme.checkedIndicatorColor, 1.15)
+        rimDark: Dil.darker(Theme.checkedIndicatorColor, 1.15)
+    }
+
+    StateLayer {
+        anchors.fill: parent
+        cornerRadius: art.box * 0.5
+        hovered: art.hovered
+        focused: art.focused
+        active: art.active
+    }
+}

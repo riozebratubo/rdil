@@ -46,6 +46,23 @@ StateLayer : Item {
         duration: Theme.motionFastEffects; easing.type: Easing.OutCubic
     }
 
+    // The keyboard's ring, for what shows its focus through this layer alone
+    // (a tab, a navigation item, a time picker's box): the style's focus
+    // stroke just inside the shape, as a list row draws it -- the layer
+    // clips, so a FocusRing's ring outside it would be cut. The focus veil
+    // by itself is a tenth of the content colour, which is next to nothing
+    // (controls review 2026-12-25). The style's own art rings itself and
+    // hands no `focused` in.
+    property bool focusRing: true
+    Rectangle {
+        visible: layer.focused && layer.active && layer.focusRing
+        anchors.fill: parent
+        radius: layer.cornerRadius
+        color: "#00000000"
+        border.width: Theme.focusRingWidth
+        border.color: Theme.focusStroke
+    }
+
     // ---- the ripple --------------------------------------------------------
     //
     // `grow` runs from 0 to 1 from the press, on past the lift;
@@ -99,7 +116,7 @@ StateLayer : Item {
         id: waveFade
         target: wave; property: "opacity"
         to: layer.waveOn ? Theme.pressedOpacity : 0
-        duration: layer.waveOn ? Theme.motionDefaultEffects : Theme.motionDefaultEffects; easing.type: Easing.OutQuad
+        duration: Theme.motionDefaultEffects; easing.type: Easing.OutQuad
     }
 
     // A rounded control: the rounded box below, moved by these.
@@ -123,7 +140,7 @@ StateLayer : Item {
         id: fadeAnim
         target: layer; property: "fade"
         to: layer.shapeOn ? Theme.pressedOpacity : 0
-        duration: layer.shapeOn ? Theme.motionDefaultEffects : Theme.motionDefaultEffects; easing.type: Easing.OutQuad
+        duration: Theme.motionDefaultEffects; easing.type: Easing.OutQuad
     }
 
     // Far enough to cover the control from wherever it was touched: to its

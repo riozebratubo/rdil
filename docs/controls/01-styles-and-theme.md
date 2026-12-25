@@ -14,7 +14,7 @@ The style is a word in the app's `build.rs`:
 // build.rs
 rdilc::build::app(&["ui/main.dil"], &rdilc::build::Options {
     style: "fluent".to_string(),   // material (the default), simple, material2,
-                                   // materialp, fluent, cupertino or materialyou
+                                   // materialp, fluent, cupertino, materialyou or neu
     ..Default::default()
 });
 ```
@@ -28,6 +28,7 @@ the same word from the same call, so what it shows is what the phone shows.
 | `material` | Material 3's baseline scheme, light by default. A Button is tonal, filled with the accent when `highlighted`, text only when `flat` | a new app with no design of its own: the default |
 | `materialyou` | Material 3 Expressive with **dynamic colour**: the phone's wallpaper colours on Android 12+, a scheme made from a seed elsewhere; pill buttons whose corners morph under the finger, wavy progress, springy motion | an Android-first app that should feel like the phone it is on |
 | `material2` | Material 2, from its specification: its baseline colours, type scale and component sizes, the press ripple, elevation shadows and the dark theme's elevation overlays | **porting a desktop-toolkit app**, so it looks as it did |
+| `neu` | a neumorphic material: every control is the page's own surface, raised out of it or carved into it and lit by one lamp, with every colour worked out from one surface colour; follows the system's dark mode | an app that wants a soft, physical look of its own, and can give its controls room |
 | `materialp` | Material 2's colours on later Material's shapes: an indigo primary and a pink accent, grey pill buttons, the 52 x 32 switch, dialogs rounded 28 dp, a flat tool bar in the primary colour. It reads the same `Material.*` names as `material2` | Material's familiar pink and indigo with rounder, roomier controls |
 | `fluent` | Windows 11 (WinUI 3): 4 dp corners, a rim and a darker bottom edge on buttons, the accent the user chose in Settings, compact mouse-sized metrics in a Windows build | a desktop-first app, or one that should feel native on Windows |
 | `cupertino` | iOS (Apple's Human Interface Guidelines): tinted buttons, UISwitch, grouped-table rows, `systemBlue` | an app for iPhone and iPad, or a look that reads as Apple's |
@@ -52,7 +53,7 @@ itself -- `samples/calculatortheme` and `samples/controlsgallery` do it:
 ```toml
 # Cargo.toml
 [package.metadata.rdil]
-variants = ["${DIL_STYLES}"]   # material simple material2 materialp fluent cupertino materialyou
+variants = ["${DIL_STYLES}"]   # material simple material2 materialp fluent cupertino materialyou neu
 ```
 
 ```rust
@@ -217,7 +218,7 @@ which is rarely what you want. Write the inputs, and let the roles follow.
 There are four ways an app can decide light or dark, from least to most
 control.
 
-**1. Leave it to the style.** `fluent`, `cupertino` and `materialyou` have
+**1. Leave it to the style.** `fluent`, `cupertino`, `materialyou` and `neu` have
 `Theme.followSystemDark: true`: the root `ApplicationWindow` writes the
 system's dark mode (`Screen.darkMode`) into `Theme.dark` at start and again
 whenever the user changes it. `material` and `material2` start light and

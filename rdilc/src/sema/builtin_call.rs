@@ -97,9 +97,20 @@ impl Sema<'_> {
                 set(e, ty(K::Real))
             }
             // Dil.rgba(r, g, b) is opaque.
-            B::Rgba | B::Hsla | B::Hsva => {
+            B::Rgba | B::Hsla | B::Hsva | B::Oklch => {
                 self.builtin_args(f, e, env, what, 3, 4, &ty(K::Real));
                 set(e, ty(K::Color))
+            }
+            // One colour's OKLCH lightness, chroma or hue, or its luminance.
+            B::OklchL | B::OklchC | B::OklchH | B::Luminance => {
+                if e.a.len() != 1 {
+                    self.d.error(e.loc, format!("'{what}' takes 1 argument, a colour"));
+                }
+                if !e.a.is_empty() {
+                    let got = self.arg_assign(f, e, env, 0, &ty(K::Color));
+                    self.require_arg(f, e, 0, &got, &ty(K::Color), &format!("the argument of '{what}'"));
+                }
+                set(e, ty(K::Real))
             }
             // Two colours, or strings naming them, the same colour.
             B::ColorEqual => {
@@ -189,7 +200,7 @@ impl Sema<'_> {
                 }
                 set(e, ty(K::Color))
             }
-            B::Darker | B::Lighter | B::Alpha | B::Tint => {
+            B::Darker | B::Lighter | B::Alpha | B::Tint | B::Contrasting => {
                 // The first argument is a colour and the second is a colour for tint and a
                 // number for the rest.
                 let least = if id == B::Darker || id == B::Lighter { 1 } else { 2 };

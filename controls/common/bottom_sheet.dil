@@ -163,9 +163,31 @@ BottomSheet : ControlBase {
                 radius: Theme.sheetHandleHeight * 0.5
                 x: (handleArea.width - width) * 0.5
                 y: (handleArea.height - height) * 0.5
-                color: Theme.sheetHandleColor
-                opacity: 0.6
+                color: handleArea.activeFocus ? Theme.accent : Theme.sheetHandleColor
+                opacity: handleArea.activeFocus ? 1.0 : 0.6
             }
+            // From the keyboard (controls review 2026-12-25: only a finger
+            // could move a sheet): the handle is a Tab stop, Up and Down go
+            // to the next detent and back -- Down from the lowest shuts a
+            // sheet that may be dismissed -- and Space or Return goes round
+            // them as a tap does.
+            activeFocusOnTab: control.dragHandle && control.opened
+            Accessible.role: Accessible.Button
+            Accessible.name: dTr("Sheet handle")
+            Keys.onUpPressed: {
+                accepted = false
+                if control.dil_at < control.detents.length - 1 { control.snapTo(control.dil_at + 1); accepted = true }
+            }
+            Keys.onDownPressed: {
+                accepted = false
+                if control.dil_at > 0 || (control.dil_at == 0 && control.dismissible) {
+                    control.snapTo(control.dil_at - 1)
+                    accepted = true
+                }
+            }
+            Keys.onSpacePressed:  { control.dil_cycle(); accepted = true }
+            Keys.onReturnPressed: { control.dil_cycle(); accepted = true }
+            Keys.onEnterPressed:  { control.dil_cycle(); accepted = true }
             DragHandler {
                 id: handleDrag
                 target: null
@@ -455,6 +477,29 @@ BottomSheet : ControlBase {
         });
     }
 
+    // The keyboard is a modal sheet's while it is up, as a Popup's, a
+    // Dialog's and a Drawer's is: its layer takes the keys only once
+    // something in it has the focus (Popup::key_root), so with nothing
+    // focused Tab, Space and typing went on working the page under it
+    // (controls review 2026-12-25). Not from something in it that asked for
+    // the focus itself. Shut, nothing in it keeps the focus (a Drawer's
+    // dil_keys).
+    function dil_keys(on: bool) native {
+        let me = self.dil_root_item();
+        let active = self.cx().tree.active_focus_item(me);
+        if on && active.is_none() {
+            self.cx().tree.force_active_focus(me);
+        } else if !on {
+            if let Some(a) = active.filter(|&a| a != me) {
+                self.cx().tree.set_focus(a, false);
+                self.with_dispatch(|cx, d| rdil_ui::textinput::blur(cx, d, a));
+            }
+            if self.cx().tree.active_focus_item(me) == Some(me) {
+                self.cx().tree.set_focus(me, false);
+            }
+        }
+    }
+
     property bool dil_dismissAsked: false
     onDil_dismissAskedChanged: {
         if control.dil_dismissAsked {
@@ -469,6 +514,7 @@ BottomSheet : ControlBase {
             control.dil_hold()
             if !control.dil_wasOpen {
                 control.dil_wasOpen = true
+                if control.modal { control.dil_keys(true) }
                 control.opened()
             }
         } else {
@@ -479,6 +525,7 @@ BottomSheet : ControlBase {
         if control.sheetHeight > 0.5 || slide.running || control.dil_dragging { return }
         if control.dil_wasOpen {
             control.dil_wasOpen = false
+            control.dil_keys(false)
             control.dil_at = -1
             if control.currentDetent != -1 { control.currentDetent = -1 }
             control.closed()

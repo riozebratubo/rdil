@@ -218,7 +218,10 @@ Tabs : VerticalLayout {
 
 Tapping a tab moves `currentIndex`; writing `currentIndex` checks the tab it
 names. Every tab is the same width, sharing the bar, unless it is given a width
-of its own. A TabButton finds its bar by being a child of the bar's row --
+of its own. With more tabs than the bar has room for at `minimumTabWidth` (56 dp)
+each, the tabs keep that width and the row scrolls sideways, the current tab
+brought into view (`minimumTabWidth: 0`: they only shrink). With the keyboard
+on a tab, Left and Right go to the tab beside it. A TabButton finds its bar by being a child of the bar's row --
 written outside a TabBar it is a checkable button that, 
 (`autoExclusive: true`), unchecks the checkable buttons beside it, or the
 other members of the `group` (a ButtonGroup) it is given.

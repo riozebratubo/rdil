@@ -50,6 +50,14 @@ SegmentedButton : Item {
     // Right to left the first segment is the right-hand one.
     readonly property bool mirrored: control.LayoutMirroring.enabled
 
+    // Fewer options than before: a choice past the end comes back to the
+    // last one (it named no segment, and none looked chosen).
+    onOptionsChanged: {
+        if control.options.length > 0 && control.currentIndex > control.options.length - 1 {
+            control.currentIndex = control.options.length - 1
+        }
+    }
+
     // A choice made here: set, and said when it is another one.
     function dil_choose(i: int) {
         if i < 0 || i >= control.options.length || i == control.currentIndex { return }
@@ -72,10 +80,10 @@ SegmentedButton : Item {
     }
 
     // The whole row, as a button.
-    Rectangle {
+    SegmentBackground {
         anchors.fill: parent
-        radius: Theme.buttonRadius
-        color: Theme.buttonColor
+        fill: Theme.buttonColor
+        active: control.enabled
     }
 
     // The keyboard's focus, round the outside: a chosen segment is often the
@@ -119,7 +127,11 @@ SegmentedButton : Item {
                     anchors.fill: parent
                     anchors.margins: 2
                     radius: Theme.buttonRadius
-                    color: Theme.flatCheckedButtonColor
+                    // The label's ink at the style's hover strength: the
+                    // flat checked fill it used to borrow is clear in some
+                    // styles (materialp), and nothing showed (controls
+                    // review 2026-12-25).
+                    color: Dil.alpha(Theme.buttonTextColor, Theme.hoveredOpacity)
                 }
 
                 // Held down (not the chosen one: a press there does nothing).
@@ -134,14 +146,14 @@ SegmentedButton : Item {
                 // The chosen one: rounded on the row's outer corners only, one
                 // shape. (A rounded rectangle with a square patch over its
                 // inner side came apart by a pixel on a row at a fractional y.)
-                Rectangle {
+                SegmentBackground {
                     visible: seg.chosen
                     anchors.fill: parent
-                    topLeftRadius: seg.leftEnd ? Theme.buttonRadius : 0
-                    bottomLeftRadius: seg.leftEnd ? Theme.buttonRadius : 0
-                    topRightRadius: seg.rightEnd ? Theme.buttonRadius : 0
-                    bottomRightRadius: seg.rightEnd ? Theme.buttonRadius : 0
-                    color: Theme.checkedButtonColor
+                    chosen: true
+                    leftEnd: seg.leftEnd
+                    rightEnd: seg.rightEnd
+                    fill: Theme.checkedButtonColor
+                    active: control.enabled
                 }
 
                 // Between two segments neither of which is chosen: a hairline.

@@ -1,0 +1,9 @@
+{
+  "name": "Neu",
+  "id": "org.dil.neu",
+  "bundle_id": "org.dil.neu",
+  "description": "Neu",
+  "category": "public.app-category.utilities",
+  "copyright": "© Neu",
+  "devices": "both"
+}

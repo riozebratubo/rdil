@@ -1,0 +1,15 @@
+// neu: the app's entry.
+//
+// dil_start() brings the platform up and calls the closure, as DIL's host calls
+// dil_main(); run() builds the screen and does not return until the app is closed.
+
+include!(concat!(env!("OUT_DIR"), "/dil_app.rs"));
+include!(concat!(env!("OUT_DIR"), "/dil_host_app.rs"));
+
+
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+fn main() -> std::process::ExitCode {
+    dil_start(|app| {
+        app.run::<neu::NeuGallery>()
+    })
+}

@@ -6,449 +6,450 @@
 > the theme files hold the full ones.
 
 Every style declares one `global Theme`. The properties in the first table
-are declared by **all six**, so a screen that reads them compiles under any
+are declared by **all seven**, so a screen that reads them compiles under any
 style. Each cell is the expression that style gives the property: a literal
 is a plain value an app may set (`Theme.dark = true`, `Theme.accentLight =
 "#00897b"`), and an expression is worked out from the others, so it follows
 them. See [Styles and the Theme](01-styles-and-theme.md) for how to use them.
 
-## Shared by every style (433 properties)
+## Shared by every style (434 properties)
 
-| property | type | material | simple | material2 | fluent | cupertino | materialyou |
-|---|---|---|---|---|---|---|---|
-| `dark` | bool | `false` | `true` | `false` | `false` | `false` | `false` |
-| `followSystemDark` | bool | `false` | `false` | `false` | `true` | `true` | `true` |
-| `desktopScale` | real | `0.8` | `0.8` | `0.8` | `0.95` | `0.8` | `0.8` |
-| `accentLight` | color | `"#6750a4"` | `"#6e4fe8"` | `"#6200ee"` | `accentShade(accentBase, -1)` | `"#007aff"` | `primary` |
-| `accentDark` | color | `"#d0bcff"` | `"#a48bff"` | `"#bb86fc"` | `accentShade(accentBase, 2)` | `"#0a84ff"` | `primary` |
-| `onAccentLight` | color | `"#ffffff"` | `"#ffffff"` | `"#ffffff"` | `"#ffffff"` | `"#ffffff"` | `onPrimary` |
-| `onAccentDark` | color | `"#381e72"` | `"#1d1d26"` | `"#000000"` | `"#000000"` | `"#ffffff"` | `onPrimary` |
-| `primaryColor` | color | `"#00000000"` | `"#00000000"` | `"#00000000"` | `"#00000000"` | `"#00000000"` | `"#00000000"` |
-| `accentColor` | color | `"#00000000"` | `"#00000000"` | `"#00000000"` | `"#00000000"` | `"#00000000"` | `"#00000000"` |
-| `customPrimary` | bool | `false` | `false` | `false` | `false` | `false` | `false` |
-| `customAccent` | bool | `false` | `false` | `false` | `false` | `false` | `false` |
-| `primary` | color | `customPrimary ? primaryColor : (dark ? acce...` | `customPrimary ? primaryColor : (dark ? acce...` | `customPrimary ? primaryColor : (dark ? acce...` | `accentFill` | `tint` | `m3("primary")` |
-| `onPrimary` | color | `dark ? onAccentDark : onAccentLight` | `dark ? onAccentDark : onAccentLight` | `!customPrimary ? (dark ? onAccentDark : onA...` | `textOnAccent` | `"#ffffff"` | `m3("on_primary")` |
-| `primaryContainer` | color | `dark ? "#4f378b" : "#eaddff"` | `dark ? "#3a2f6b" : "#e4ddfc"` | `Dil.tint(surface, Dil.alpha(primary, dark ?...` | `Dil.alpha(accentFill, 0.16)` | `tintedFill` | `m3("primary_container")` |
-| `onPrimaryContainer` | color | `dark ? "#eaddff" : "#21005d"` | `dark ? "#e4ddfc" : "#2a1f5c"` | `primary` | `accentText` | `tint` | `m3("on_primary_container")` |
-| `secondary` | color | `dark ? "#ccc2dc" : "#625b71"` | `dark ? "#8e8e99" : "#5a5a66"` | `"#03dac6"` | `textSecondary` | `labelSecondaryOpaque` | `m3("secondary")` |
-| `onSecondary` | color | `dark ? "#332d41" : "#ffffff"` | `dark ? "#15151c" : "#ffffff"` | `"#000000"` | `windowFill` | `background` | `m3("on_secondary")` |
-| `secondaryContainer` | color | `dark ? "#4a4458" : "#e8def8"` | `dark ? "#39394a" : "#e2e2ea"` | `Dil.tint(surface, Dil.alpha(accent, dark ? ...` | `subtleFillSecondary` | `fillTertiary` | `m3("secondary_container")` |
-| `onSecondaryContainer` | color | `dark ? "#e8def8" : "#1d192b"` | `dark ? "#f2f2f7" : "#1d1d26"` | `onSurface` | `textPrimary` | `label` | `m3("on_secondary_container")` |
-| `tertiary` | color | `dark ? "#efb8c8" : "#7d5260"` | `dark ? "#f0a35a" : "#b86a1c"` | `"#018786"` | `accentText` | `tint` | `m3("tertiary")` |
-| `error` | color | `dark ? "#f2b8b5" : "#b3261e"` | `dark ? "#ff6b6b" : "#c62828"` | `dark ? "#cf6679" : "#b00020"` | `systemCritical` | `systemRed` | `m3("error")` |
-| `onError` | color | `dark ? "#601410" : "#ffffff"` | `"#ffffff"` | `dark ? "#000000" : "#ffffff"` | `dark ? "#000000" : "#ffffff"` | `"#ffffff"` | `m3("on_error")` |
-| `surface` | color | `dark ? "#141218" : "#fef7ff"` | `dark ? "#15151c" : "#f4f4f8"` | `dark ? "#121212" : "#ffffff"` | `windowFill` | `groupedBackground` | `m3("surface")` |
-| `onSurface` | color | `dark ? "#e6e0e9" : "#1d1b20"` | `dark ? "#f2f2f7" : "#1d1d26"` | `dark ? "#e0e0e0" : "#212121"` | `textPrimary` | `label` | `m3("on_surface")` |
-| `surfaceVariant` | color | `dark ? "#49454f" : "#e7e0ec"` | `dark ? "#2a2a34" : "#e2e2ea"` | `dark ? "#333333" : "#e0e0e0"` | `dark ? "#3a3a3a" : "#e6e6e6"` | `gray5` | `m3("surface_variant")` |
-| `onSurfaceVariant` | color | `dark ? "#cac4d0" : "#49454f"` | `dark ? "#8e8e99" : "#5a5a66"` | `dark ? "#a0a0a0" : "#666666"` | `textSecondary` | `labelSecondaryOpaque` | `m3("on_surface_variant")` |
-| `surfaceContainerLow` | color | `dark ? "#1d1b20" : "#f7f2fa"` | `dark ? "#1b1b23" : "#fafafc"` | `dark ? "#1e1e1e" : "#ffffff"` | `layerFill` | `cellFill` | `m3("surface_container_low")` |
-| `surfaceContainer` | color | `dark ? "#211f26" : "#f3edf7"` | `dark ? "#1d1d26" : "#ffffff"` | `dark ? "#272727" : "#ffffff"` | `cardFill` | `cellFill` | `m3("surface_container")` |
-| `surfaceContainerHigh` | color | `dark ? "#2b2930" : "#ece6f0"` | `dark ? "#24242e" : "#ededf3"` | `dark ? "#2e2e2e" : "#ffffff"` | `flyoutFill` | `sheetFill` | `m3("surface_container_high")` |
-| `surfaceContainerHighest` | color | `dark ? "#36343b" : "#e6e0e9"` | `dark ? "#2a2a34" : "#e2e2ea"` | `dark ? "#383838" : "#f5f5f5"` | `dark ? "#2d2d2d" : "#ffffff"` | `sheetFill` | `m3("surface_container_highest")` |
-| `inverseSurface` | color | `dark ? "#e6e0e9" : "#322f35"` | `dark ? "#f2f2f7" : "#24242e"` | `dark ? "#e0e0e0" : "#323232"` | `dark ? "#f3f3f3" : "#202020"` | `dark ? "#f2f2f7" : "#1c1c1e"` | `m3("inverse_surface")` |
-| `inverseOnSurface` | color | `dark ? "#322f35" : "#f5eff7"` | `dark ? "#1d1d26" : "#f2f2f7"` | `dark ? "#121212" : "#ffffff"` | `dark ? "#1b1b1b" : "#ffffff"` | `dark ? "#000000" : "#ffffff"` | `m3("inverse_on_surface")` |
-| `outline` | color | `dark ? "#938f99" : "#79747e"` | `dark ? "#4a4a58" : "#b4b4c0"` | `dark ? "#6c6c6c" : "#9e9e9e"` | `dark ? "#9a9a9a" : "#868686"` | `gray2` | `m3("outline")` |
-| `outlineVariant` | color | `dark ? "#49454f" : "#cac4d0"` | `dark ? "#2e2e3a" : "#d6d6de"` | `dark ? "#2e2e2e" : "#e0e0e0"` | `dark ? "#323232" : "#e4e4e4"` | `opaqueSeparator` | `m3("outline_variant")` |
-| `scrim` | color | `"#000000"` | `"#000000"` | `"#000000"` | `"#000000"` | `"#000000"` | `"#000000"` |
-| `shadow` | color | `"#000000"` | `"#000000"` | `"#000000"` | `"#000000"` | `"#000000"` | `"#000000"` |
-| `accent` | color | `customAccent ? accentColor : primary` | `customAccent ? accentColor : primary` | `customAccent ? accentColor : secondary` | `accentFill` | `tint` | `primary` |
-| `onAccent` | color | `!customAccent ? onPrimary : (0.299 * accent...` | `!customAccent ? onPrimary : (0.299 * accent...` | `!customAccent ? onSecondary : (0.299 * acce...` | `textOnAccent` | `onPrimary` | `onPrimary` |
-| `window` | color | `surface` | `surface` | `surface` | `windowFill` | `groupedBackground` | `surface` |
-| `windowText` | color | `onSurface` | `onSurface` | `onSurface` | `textPrimary` | `label` | `onSurface` |
-| `base` | color | `surfaceContainerLow` | `surfaceContainer` | `surface` | `controlFillInputActive` | `cellFill` | `surfaceContainerLow` |
-| `alternateBase` | color | `surfaceContainer` | `surfaceContainerHigh` | `surfaceContainerHighest` | `layerFill` | `gray6` | `surfaceContainer` |
-| `text` | color | `onSurface` | `onSurface` | `onSurface` | `textPrimary` | `label` | `onSurface` |
-| `button` | color | `surfaceContainerLow` | `primary` | `surfaceContainerLow` | `controlFill` | `tintedFill` | `secondaryContainer` |
-| `buttonText` | color | `primary` | `onPrimary` | `onSurface` | `textPrimary` | `tint` | `onSecondaryContainer` |
-| `brightText` | color | `inverseOnSurface` | `"#ffffff"` | `inverseOnSurface` | `"#ffffff"` | `"#ffffff"` | `inverseOnSurface` |
-| `highlight` | color | `accent` | `accent` | `accent` | `accentFill` | `tint` | `primary` |
-| `highlightedText` | color | `onAccent` | `onAccent` | `onAccent` | `textOnAccent` | `"#ffffff"` | `onPrimary` |
-| `placeholderText` | color | `onSurfaceVariant` | `onSurfaceVariant` | `onSurfaceVariant` | `textSecondary` | `labelTertiary` | `onSurfaceVariant` |
-| `toolTipBase` | color | `inverseSurface` | `inverseSurface` | `"#616161e6"` | `flyoutFill` | `sheetFill` | `inverseSurface` |
-| `toolTipText` | color | `inverseOnSurface` | `inverseOnSurface` | `"#ffffff"` | `textPrimary` | `label` | `inverseOnSurface` |
-| `link` | color | `accent` | `accent` | `primary` | `accentText` | `tint` | `primary` |
-| `mid` | color | `outline` | `outline` | `outline` | `outline` | `gray2` | `outline` |
-| `midlight` | color | `outlineVariant` | `outlineVariant` | `outlineVariant` | `outlineVariant` | `opaqueSeparator` | `outlineVariant` |
-| `disabledText` | color | `Dil.alpha(onSurface, 0.38)` | `dark ? "#6a6a76" : "#9a9aa6"` | `Dil.alpha(onSurface, 0.38)` | `textDisabled` | `labelTertiary` | `Dil.alpha(onSurface, 0.38)` |
-| `disabledContainer` | color | `Dil.alpha(onSurface, 0.12)` | `dark ? "#2a2a34" : "#dcdce4"` | `Dil.alpha(onSurface, 0.12)` | `controlFillDisabled` | `fillQuaternary` | `Dil.alpha(onSurface, 0.12)` |
-| `hoveredOpacity` | real | `0.08` | `0.08` | `0.04` | `dark ? 0.06 : 0.037` | `0.06` | `0.08` |
-| `focusedOpacity` | real | `0.1` | `0.12` | `0.12` | `0` | `0` | `0.1` |
-| `pressedOpacity` | real | `0.1` | `0.16` | `0.12` | `dark ? 0.04 : 0.024` | `0.14` | `0.1` |
-| `background` | color | `surface` | `surface` | `surface` | `surface` | `dark ? "#000000" : "#ffffff"` | `m3("background")` |
-| `foreground` | color | `onSurface` | `onSurface` | `onSurface` | `onSurface` | `onSurface` | `onSurface` |
-| `primaryTextColor` | color | `onSurface` | `onSurface` | `onSurface` | `onSurface` | `onSurface` | `onSurface` |
-| `primaryHighlightedTextColor` | color | `onPrimary` | `onPrimary` | `onPrimary` | `onPrimary` | `onPrimary` | `onPrimary` |
-| `secondaryTextColor` | color | `onSurfaceVariant` | `onSurfaceVariant` | `onSurfaceVariant` | `onSurfaceVariant` | `onSurfaceVariant` | `onSurfaceVariant` |
-| `hintTextColor` | color | `placeholderText` | `placeholderText` | `placeholderText` | `placeholderText` | `placeholderText` | `placeholderText` |
-| `textSelectionColor` | color | `Dil.alpha(accent, 0.4)` | `Dil.alpha(accent, 0.4)` | `Dil.alpha(accent, 0.4)` | `Dil.alpha(accent, 0.4)` | `Dil.alpha(accent, 0.4)` | `Dil.alpha(accent, 0.4)` |
-| `dividerColor` | color | `outlineVariant` | `outlineVariant` | `outlineVariant` | `outlineVariant` | `outlineVariant` | `outlineVariant` |
-| `frameColor` | color | `outline` | `outline` | `outline` | `outline` | `outline` | `outline` |
-| `iconColor` | color | `onSurfaceVariant` | `onSurfaceVariant` | `onSurfaceVariant` | `onSurfaceVariant` | `onSurfaceVariant` | `onSurfaceVariant` |
-| `iconDisabledColor` | color | `disabledText` | `disabledText` | `disabledText` | `disabledText` | `disabledText` | `disabledText` |
-| `dialogColor` | color | `surfaceContainerHigh` | `surfaceContainerHigh` | `surfaceContainerHighest` | `surfaceContainerHigh` | `surfaceContainerHigh` | `surfaceContainerHigh` |
-| `tooltipColor` | color | `toolTipBase` | `toolTipBase` | `toolTipBase` | `toolTipBase` | `toolTipBase` | `toolTipBase` |
-| `toolTextColor` | color | `toolBarTextColor` | `toolBarTextColor` | `toolBarTextColor` | `toolBarTextColor` | `toolBarTextColor` | `toolBarTextColor` |
-| `rippleColor` | color | `Dil.alpha(onSurface, pressedOpacity)` | `Dil.alpha(onSurface, pressedOpacity)` | `Dil.alpha(onSurface, pressedOpacity)` | `Dil.alpha(onSurface, pressedOpacity)` | `Dil.alpha(onSurface, pressedOpacity)` | `Dil.alpha(onSurface, pressedOpacity)` |
-| `highlightedRippleColor` | color | `Dil.alpha(accent, pressedOpacity)` | `Dil.alpha(accent, pressedOpacity)` | `Dil.alpha(accent, 0.24)` | `Dil.alpha(accent, pressedOpacity)` | `Dil.alpha(accent, pressedOpacity)` | `Dil.alpha(accent, pressedOpacity)` |
-| `listHighlightColor` | color | `Dil.alpha(onSurface, 0.12)` | `Dil.alpha(onSurface, 0.12)` | `Dil.alpha(onSurface, 0.12)` | `Dil.alpha(onSurface, 0.12)` | `Dil.alpha(onSurface, 0.12)` | `Dil.alpha(onSurface, 0.12)` |
-| `backgroundDimColor` | color | `Dil.alpha(scrim, 0.32)` | `Dil.alpha(scrim, 0.32)` | `Dil.alpha(scrim, 0.32)` | `Dil.alpha(scrim, 0.32)` | `Dil.alpha(scrim, 0.32)` | `Dil.alpha(scrim, 0.32)` |
-| `dropShadowColor` | color | `Dil.alpha(shadow, 0.25)` | `Dil.alpha(shadow, 0.25)` | `Dil.alpha(shadow, 0.2)` | `Dil.alpha(shadow, 0.25)` | `Dil.alpha(shadow, 0.25)` | `Dil.alpha(shadow, 0.25)` |
-| `raisedButtonColor` | color | `buttonColor` | `buttonColor` | `buttonColor` | `buttonColor` | `buttonColor` | `buttonColor` |
-| `raisedButtonDisabledColor` | color | `disabledContainer` | `disabledContainer` | `disabledContainer` | `disabledContainer` | `disabledContainer` | `disabledContainer` |
-| `spacing` | real | `8` | `8` | `8` | `8` | `8` | `8` |
-| `padding` | real | `12` | `10` | `12` | `compact ? 12 : 14` | `16` | `16` |
-| `radius` | real | `12` | `10` | `4` | `overlayRadius` | `cardRadius` | `shapeLarge` |
-| `smallRadius` | real | `4` | `6` | `4` | `controlRadius` | `controlRadius` | `shapeExtraSmall` |
-| `controlHeight` | real | `40` | `36` | `36` | `compact ? 32 : 40` | `44` | `40` |
-| `touchTarget` | real | `48` | `40` | `48` | `compact ? 32 : 44` | `44` | `48` |
-| `fontSize` | real | `textSize(16sp)` | `textSize(16sp)` | `textSize(14sp * 8 / 7)` | `textSize(16sp)` | `textSize(17sp * 8 / 7)` | `textSize(16sp)` |
-| `smallFontSize` | real | `textSize(12sp * 8 / 7)` | `textSize(12sp * 8 / 7)` | `textSize(12sp * 8 / 7)` | `textSize(12sp * 8 / 7)` | `textSize(13sp * 8 / 7)` | `textSize(12sp * 8 / 7)` |
-| `largeFontSize` | real | `textSize(16sp * 8 / 7)` | `textSize(16sp * 8 / 7)` | `textSize(16sp * 8 / 7)` | `textSize(18sp * 8 / 7)` | `textSize(20sp * 8 / 7)` | `textSize(16sp * 8 / 7)` |
-| `inputFontSize` | real | `largeFontSize` | `largeFontSize` | `largeFontSize` | `fontSize` | `platformDesktopInputs() ? fontSize : largeF...` | `largeFontSize` |
-| `labelFontSize` | real | `textSize(16sp)` | `textSize(16sp)` | `textSize(14sp * 8 / 7)` | `textSize(16sp)` | `textSize(17sp * 8 / 7)` | `textSize(16sp)` |
-| `titleFontSize` | real | `textSize(22sp * 8 / 7)` | `textSize(20sp * 8 / 7)` | `textSize(20sp * 8 / 7)` | `textSize(20sp * 8 / 7)` | `textSize(20sp * 8 / 7)` | `textSize(22sp * 8 / 7)` |
-| `headlineFontSize` | real | `textSize(24sp * 8 / 7)` | `textSize(24sp * 8 / 7)` | `textSize(24sp * 8 / 7)` | `textSize(32sp)` | `textSize(34sp * 8 / 7)` | `textSize(24sp * 8 / 7)` |
-| `buttonColor` | color | `surfaceContainerLow` | `primary` | `surfaceContainerLow` | `controlFill` | `tintedFill` | `secondaryContainer` |
-| `buttonTextColor` | color | `primary` | `onPrimary` | `onSurface` | `textPrimary` | `tint` | `onSecondaryContainer` |
-| `highlightedButtonColor` | color | `accent` | `onAccent.r + onAccent.g + onAccent.b < 1.5 ...` | `accent` | `accentFill` | `tint` | `primary` |
-| `highlightedButtonTextColor` | color | `onAccent` | `onAccent` | `onAccent` | `textOnAccent` | `"#ffffff"` | `onPrimary` |
-| `flatButtonColor` | color | `"#00000000"` | `"#00000000"` | `"#00000000"` | `"#00000000"` | `"#00000000"` | `"#00000000"` |
-| `flatHighlightedButtonColor` | color | `flatButtonColor` | `flatButtonColor` | `flatButtonColor` | `flatButtonColor` | `flatButtonColor` | `flatButtonColor` |
-| `toolButtonHighlightedColor` | color | `flatHighlightedButtonColor` | `flatHighlightedButtonColor` | `flatHighlightedButtonColor` | `subtleFillSecondary` | `fillTertiary` | `flatHighlightedButtonColor` |
-| `flatHighlightedButtonTextColor` | color | `accent` | `accent` | `customAccent ? accent : primary` | `accentText` | `tint` | `flatButtonTextColor` |
-| `flatCheckedButtonColor` | color | `secondaryContainer` | `Dil.alpha(accent, 0.16)` | `Dil.alpha(accent, 0.24)` | `subtleFillSecondary` | `tintedFill` | `secondaryContainer` |
-| `flatCheckedButtonTextColor` | color | `onSecondaryContainer` | `accent` | `flatButtonTextColor` | `accentText` | `tint` | `onSecondaryContainer` |
-| `flatButtonTextColor` | color | `primary` | `primary` | `onSurface` | `textPrimary` | `tint` | `primary` |
-| `checkedButtonColor` | color | `secondaryContainer` | `onAccent.r + onAccent.g + onAccent.b < 1.5 ...` | `secondaryContainer` | `accentFill` | `tint` | `primary` |
-| `checkedButtonTextColor` | color | `onSecondaryContainer` | `onAccent` | `onSurface` | `textOnAccent` | `"#ffffff"` | `onPrimary` |
-| `disabledButtonColor` | color | `disabledContainer` | `disabledContainer` | `disabledContainer` | `controlFillDisabled` | `fillQuaternary` | `disabledContainer` |
-| `disabledButtonTextColor` | color | `disabledText` | `disabledText` | `disabledText` | `textDisabled` | `labelTertiary` | `disabledText` |
-| `highlightedCheckedButtonColor` | color | `checkedButtonColor` | `onAccent.r + onAccent.g + onAccent.b < 1.5 ...` | `Dil.tint(accent, "#00000033")` | `Dil.darker(highlightedButtonColor, 1.25)` | `Dil.darker(highlightedButtonColor, 1.25)` | `Dil.darker(highlightedButtonColor, 1.25)` |
-| `checkedDisabledButtonColor` | color | `Dil.alpha(accent, 0.3)` | `Dil.alpha(checkedButtonColor, checkedButton...` | `Dil.alpha(accent, 0.3)` | `Dil.alpha(checkedButtonColor, checkedButton...` | `Dil.alpha(checkedButtonColor, checkedButton...` | `Dil.alpha(checkedButtonColor, checkedButton...` |
-| `checkedDisabledButtonTextColor` | color | `disabledButtonTextColor` | `disabledButtonTextColor` | `disabledButtonTextColor` | `disabledButtonTextColor` | `disabledButtonTextColor` | `disabledButtonTextColor` |
-| `buttonOutline` | color | `"#00000000"` | `"#00000000"` | `"#00000000"` | `"#00000000"` | `"#00000000"` | `"#00000000"` |
-| `buttonOutlineWidth` | real | `0` | `0` | `0` | `0` | `0` | `0` |
-| `buttonRadius` | real | `20` | `8` | `4` | `controlRadius` | `12` | `20` |
-| `buttonFullRound` | bool | `true` | `false` | `false` | `false` | `false` | `true` |
-| `toolButtonRadius` | real | `smallRadius` | `smallRadius` | `4` | `smallRadius` | `smallRadius` | `20` |
-| `toolButtonMinHeight` | real | `0` | `0` | `touchTarget` | `0` | `0` | `touchTarget` |
-| `toolButtonMinWidth` | real | `0` | `0` | `touchTarget` | `0` | `0` | `0` |
-| `toolButtonPadding` | real | `padding` | `padding` | `12` | `padding` | `padding` | `14` |
-| `toolButtonVerticalPadding` | real | `buttonPadding` | `buttonPadding` | `12` | `buttonPadding` | `buttonPadding` | `buttonPadding` |
-| `toolButtonRoundInset` | real | `0` | `0` | `4 / 48` | `0` | `0` | `0.0833` |
-| `toolButtonSpacing` | real | `spacing` | `spacing` | `8` | `spacing` | `spacing` | `spacing` |
-| `delayButtonRadius` | real | `buttonRadius` | `buttonRadius` | `buttonRadius` | `buttonRadius` | `buttonRadius` | `buttonRadius` |
-| `delayBarHeight` | real | `0` | `0` | `4` | `0` | `0` | `0` |
-| `delayButtonHPadding` | real | `-1` | `-1` | `-1` | `-1` | `-1` | `-1` |
-| `delayTrackColor` | color | `trackColor` | `trackColor` | `trackColor` | `trackColor` | `fillTertiary` | `trackColor` |
-| `delayBarColor` | color | `trackActiveColor` | `trackActiveColor` | `trackActiveColor` | `trackActiveColor` | `tint` | `trackActiveColor` |
-| `buttonPadding` | real | `10` | `10` | `8` | `5` | `8` | `10` |
-| `buttonHorizontalPadding` | real | `24` | `10` | `16` | `compact ? 12 : 16` | `20` | `16` |
-| `buttonFlatPadding` | real | `buttonHorizontalPadding` | `buttonHorizontalPadding` | `8` | `buttonHorizontalPadding` | `12` | `12` |
-| `buttonIconPadding` | real | `buttonHorizontalPadding` | `buttonHorizontalPadding` | `12` | `compact ? 8 : 12` | `12` | `16` |
-| `buttonHeight` | real | `40` | `36` | `36` | `compact ? 32 : 40` | `44` | `40` |
-| `buttonInset` | real | `0` | `0` | `6` | `0` | `0` | `0` |
-| `roundButtonSize` | real | `touchTarget + spacing` | `touchTarget + spacing` | `40 + buttonInset * 2` | `compact ? 32 : 48` | `44` | `56` |
-| `roundButtonPadding` | real | `12` | `8` | `8` | `8` | `10` | `12` |
-| `buttonMinWidth` | real | `48` | `0` | `64` | `compact ? 32 : 48` | `44` | `48` |
-| `buttonFontSize` | real | `labelFontSize` | `textSize(16sp)` | `labelFontSize` | `labelFontSize` | `labelFontSize` | `labelFontSize` |
-| `buttonFontWeight` | int | `0` | `0` | `500` | `0` | `0` | `500` |
-| `delegateFontSize` | real | `largeFontSize` | `largeFontSize` | `largeFontSize` | `fontSize` | `fontSize` | `largeFontSize` |
-| `delegateFontWeight` | int | `0` | `0` | `400` | `0` | `0` | `0` |
-| `listFontSize` | real | `delegateFontSize` | `delegateFontSize` | `delegateFontSize` | `delegateFontSize` | `delegateFontSize` | `delegateFontSize` |
-| `listFontWeight` | int | `delegateFontWeight` | `delegateFontWeight` | `delegateFontWeight` | `delegateFontWeight` | `delegateFontWeight` | `delegateFontWeight` |
-| `delegateSpacing` | real | `spacing` | `spacing` | `16` | `compact ? 12 : 16` | `16` | `16` |
-| `delegatePadding` | real | `padding` | `padding` | `16` | `padding` | `padding` | `padding` |
-| `indicatorSize` | real | `18` | `18` | `18` | `20` | `22` | `18` |
-| `radioIndicatorSize` | real | `indicatorSize` | `indicatorSize` | `20` | `indicatorSize` | `indicatorSize` | `20` |
-| `indicatorStroke` | real | `2` | `2` | `2` | `1` | `1.5` | `2` |
-| `indicatorRadius` | real | `2` | `4` | `2` | `controlRadius` | `11` | `2` |
-| `indicatorSpacing` | real | `12` | `12` | `12` | `8` | `12` | `12` |
-| `indicatorPadding` | real | `(touchTarget - indicatorSize) * 0.5` | `(touchTarget - indicatorSize) * 0.5` | `(touchTarget - indicatorSize) * 0.5` | `(touchTarget - indicatorSize) * 0.5` | `(touchTarget - indicatorSize) * 0.5` | `(touchTarget - indicatorSize) * 0.5` |
-| `indicatorEndPadding` | real | `0` | `0` | `0` | `0` | `0` | `0` |
-| `indicatorColor` | color | `onSurfaceVariant` | `onSurfaceVariant` | `onSurfaceVariant` | `controlStrongStroke` | `gray3` | `onSurfaceVariant` |
-| `checkedIndicatorColor` | color | `accent` | `accent` | `accent` | `accentFill` | `tint` | `primary` |
-| `indicatorTickColor` | color | `onAccent` | `onAccent` | `onAccent` | `textOnAccent` | `"#ffffff"` | `onPrimary` |
-| `disabledIndicatorColor` | color | `disabledText` | `disabledText` | `disabledText` | `controlStrongStrokeDisabled` | `fillPrimary` | `disabledText` |
-| `switchWidth` | real | `52` | `44` | `36` | `40` | `51` | `52` |
-| `switchHeight` | real | `32` | `26` | `20` | `20` | `31` | `32` |
-| `switchPad` | real | `0` | `0` | `8` | `0` | `0` | `0` |
-| `switchBareGap` | real | `0` | `0` | `0` | `0` | `0` | `0` |
-| `switchMinHeight` | real | `touchTarget` | `touchTarget` | `touchTarget` | `touchTarget` | `touchTarget` | `touchTarget` |
-| `switchThumbSize` | real | `24` | `20` | `20` | `12` | `27` | `24` |
-| `switchThumbOffSize` | real | `16` | `switchThumbSize` | `20` | `switchThumbSize` | `switchThumbSize` | `16` |
-| `switchTrackColor` | color | `surfaceVariant` | `surfaceVariant` | `Dil.alpha(onSurface, 0.38)` | `controlAltFill` | `dark ? "#39393d" : "#e9e9ea"` | `surfaceContainerHighest` |
-| `switchTrackOnColor` | color | `accent` | `accent` | `Dil.alpha(accent, 0.54)` | `accentFill` | `systemGreen` | `primary` |
-| `switchThumbColor` | color | `outline` | `outline` | `dark ? "#bdbdbd" : "#fafafa"` | `textSecondary` | `"#ffffff"` | `outline` |
-| `switchThumbOnColor` | color | `onAccent` | `onAccent` | `accent` | `textOnAccent` | `"#ffffff"` | `onPrimary` |
-| `switchTrackOutline` | color | `outline` | `outline` | `"#00000000"` | `controlStrongStroke` | `"#00000000"` | `outline` |
-| `trackThickness` | real | `4` | `4` | `4` | `4` | `4` | `16` |
-| `handleSize` | real | `20` | `20` | `20` | `20` | `28` | `16` |
-| `sliderLength` | real | `touchTarget * 4` | `touchTarget * 4` | `touchTarget * 4` | `touchTarget * 4` | `touchTarget * 4` | `touchTarget * 4` |
-| `sliderPadding` | real | `0` | `0` | `6` | `0` | `0` | `0` |
-| `trackColor` | color | `surfaceVariant` | `surfaceVariant` | `Dil.alpha(accent, 0.24)` | `controlStrongFill` | `dark ? "#39393d" : "#e9e9ea"` | `secondaryContainer` |
-| `trackActiveColor` | color | `accent` | `accent` | `accent` | `accentFill` | `tint` | `primary` |
-| `handleColor` | color | `accent` | `accent` | `accent` | `accentFill` | `"#ffffff"` | `primary` |
-| `dialSize` | real | `80` | `72` | `96` | `compact ? 64 : 72` | `72` | `80` |
-| `dialStroke` | real | `6` | `6` | `4` | `4` | `4` | `6` |
-| `progressHeight` | real | `4` | `4` | `4` | `3` | `4` | `4` |
-| `progressTrackColor` | color | `trackColor` | `trackColor` | `trackColor` | `trackColor` | `trackColor` | `trackColor` |
-| `busySize` | real | `36` | `32` | `40` | `32` | `28` | `40` |
-| `busyPad` | real | `0` | `0` | `4` | `0` | `0` | `0` |
-| `busyStroke` | real | `4` | `4` | `4` | `4` | `3` | `4` |
-| `progressWavy` | bool | `false` | `false` | `false` | `false` | `false` | `false` |
-| `progressAmplitude` | real | `3` | `3` | `3` | `3` | `3` | `3` |
-| `progressWavelength` | real | `40` | `40` | `40` | `40` | `40` | `40` |
-| `busyWavy` | bool | `false` | `false` | `false` | `false` | `false` | `false` |
-| `loadingColor` | color | `trackActiveColor` | `trackActiveColor` | `trackActiveColor` | `trackActiveColor` | `trackActiveColor` | `primary` |
-| `loadingContainedColor` | color | `trackActiveColor` | `trackActiveColor` | `trackActiveColor` | `trackActiveColor` | `trackActiveColor` | `onPrimaryContainer` |
-| `loadingContainerColor` | color | `progressTrackColor` | `progressTrackColor` | `progressTrackColor` | `progressTrackColor` | `progressTrackColor` | `primaryContainer` |
-| `skeletonColor` | color | `surfaceContainerHighest` | `surfaceContainerHighest` | `Dil.alpha(onSurface, 0.12)` | `dark ? "#ffffff12" : "#0000000f"` | `dark ? "#2c2c2e" : "#e5e5ea"` | `surfaceContainerHighest` |
-| `skeletonHighlightColor` | color | `Dil.alpha(surface, 0.6)` | `Dil.alpha(surface, 0.6)` | `Dil.alpha(surface, 0.6)` | `dark ? "#ffffff14" : "#ffffffb3"` | `dark ? "#3a3a3c" : "#f2f2f7"` | `Dil.alpha(surface, 0.6)` |
-| `skeletonAnimation` | string | `"pulse"` | `"pulse"` | `"pulse"` | `"shimmer"` | `"pulse"` | `"pulse"` |
-| `skeletonRadius` | real | `4` | `4` | `4` | `4` | `6` | `8` |
-| `skeletonLineHeight` | real | `12` | `12` | `12` | `12` | `12` | `12` |
-| `skeletonLineSpacing` | real | `8` | `8` | `8` | `8` | `8` | `8` |
-| `skeletonPulsePeriod` | real | `1600` | `1600` | `1600` | `1600` | `1800` | `1600` |
-| `skeletonShimmerPeriod` | real | `1500` | `1500` | `1500` | `1600` | `1500` | `1500` |
-| `navBarHeight` | real | `80` | `80` | `56` | `56` | `49` | `80` |
-| `navBarColor` | color | `surfaceContainer` | `surfaceContainer` | `surfaceContainer` | `surfaceContainer` | `dark ? "#1c1c1ef0" : "#f9f9f9f0"` | `surfaceContainer` |
-| `navBarDivider` | color | `"#00000000"` | `"#00000000"` | `outlineVariant` | `outlineVariant` | `dark ? "#ffffff26" : "#0000004d"` | `"#00000000"` |
-| `navRailWidth` | real | `80` | `80` | `72` | `48` | `80` | `96` |
-| `navRailColor` | color | `surface` | `surface` | `surface` | `surfaceContainer` | `dark ? "#1c1c1e" : "#f2f2f7"` | `surfaceContainer` |
-| `navRailDivider` | color | `"#00000000"` | `"#00000000"` | `outlineVariant` | `outlineVariant` | `dark ? "#ffffff26" : "#0000004d"` | `"#00000000"` |
-| `navItemIconSize` | real | `24` | `24` | `24` | `20` | `24` | `24` |
-| `navIndicatorStyle` | string | `"pill"` | `"pill"` | `"none"` | `"line"` | `"none"` | `"pill"` |
-| `navIndicatorWidth` | real | `64` | `64` | `56` | `16` | `64` | `64` |
-| `navRailIndicatorWidth` | real | `56` | `56` | `56` | `16` | `56` | `56` |
-| `navIndicatorHeight` | real | `32` | `32` | `32` | `3` | `32` | `32` |
-| `navIndicatorRadius` | real | `16` | `16` | `16` | `1.5` | `16` | `16` |
-| `navIndicatorColor` | color | `secondaryContainer` | `secondaryContainer` | `secondaryContainer` | `accent` | `"#00000000"` | `secondaryContainer` |
-| `navIconColor` | color | `onSurfaceVariant` | `onSurfaceVariant` | `onSurfaceVariant` | `onSurface` | `"#8e8e93"` | `onSurfaceVariant` |
-| `navIconSelectedColor` | color | `onSecondaryContainer` | `onSecondaryContainer` | `primary` | `onSurface` | `accent` | `onSecondaryContainer` |
-| `navLabelColor` | color | `onSurfaceVariant` | `onSurfaceVariant` | `onSurfaceVariant` | `onSurfaceVariant` | `"#8e8e93"` | `onSurfaceVariant` |
-| `navLabelSelectedColor` | color | `onSurface` | `onSurface` | `primary` | `onSurface` | `accent` | `secondary` |
-| `navLabelFontSize` | real | `12` | `12` | `12` | `12` | `10` | `12` |
-| `navLabelSelectedFontSize` | real | `12` | `12` | `14` | `12` | `10` | `12` |
-| `navLabelWeight` | int | `500` | `500` | `400` | `400` | `500` | `500` |
-| `navLabelSelectedWeight` | int | `700` | `700` | `400` | `600` | `500` | `700` |
-| `navLabelGap` | real | `4` | `4` | `4` | `2` | `2` | `4` |
-| `navBarLabelVisibility` | string | `"always"` | `"always"` | `"always"` | `"always"` | `"always"` | `"always"` |
-| `navRailLabelVisibility` | string | `"always"` | `"always"` | `"always"` | `"never"` | `"always"` | `"always"` |
-| `navRailItemHeight` | real | `56` | `56` | `72` | `40` | `56` | `56` |
-| `navRailSpacing` | real | `12` | `12` | `0` | `4` | `8` | `12` |
-| `navRailTopPadding` | real | `44` | `44` | `8` | `8` | `16` | `44` |
-| `navBadgeColor` | color | `error` | `error` | `error` | `"#c42b1c"` | `dark ? "#ff453a" : "#ff3b30"` | `error` |
-| `navBadgeTextColor` | color | `onError` | `onError` | `onError` | `"#ffffff"` | `"#ffffff"` | `onError` |
-| `navBadgeSize` | real | `16` | `16` | `16` | `16` | `18` | `16` |
-| `navBadgeDotSize` | real | `6` | `6` | `8` | `6` | `8` | `6` |
-| `navBadgeFontSize` | real | `11` | `11` | `11` | `11` | `12` | `11` |
-| `navSuiteBreakpoint` | real | `600` | `600` | `600` | `600` | `600` | `600` |
-| `appBarCollapsedHeight` | real | `64` | `64` | `56` | `48` | `44` | `64` |
-| `appBarMediumHeight` | real | `112` | `112` | `112` | `96` | `96` | `112` |
-| `appBarLargeHeight` | real | `152` | `152` | `128` | `120` | `96` | `152` |
-| `appBarColor` | color | `surface` | `surface` | `toolBarColor` | `window` | `window` | `surface` |
-| `appBarScrolledColor` | color | `surfaceContainer` | `surfaceContainer` | `toolBarColor` | `surfaceContainer` | `dark ? "#1c1c1ef0" : "#f9f9f9f0"` | `surfaceContainer` |
-| `appBarDivider` | color | `"#00000000"` | `"#00000000"` | `"#00000000"` | `"#00000000"` | `"#00000000"` | `"#00000000"` |
-| `appBarScrolledDivider` | color | `"#00000000"` | `"#00000000"` | `"#00000000"` | `outlineVariant` | `dark ? "#ffffff26" : "#0000004d"` | `"#00000000"` |
-| `appBarTitleColor` | color | `onSurface` | `onSurface` | `toolBarTextColor` | `onSurface` | `onSurface` | `onSurface` |
-| `appBarSmallTitleSize` | real | `22` | `22` | `titleFontSize` | `20` | `17` | `22` |
-| `appBarSmallTitleWeight` | int | `400` | `400` | `500` | `600` | `600` | `400` |
-| `appBarMediumTitleSize` | real | `24` | `24` | `headlineFontSize` | `24` | `34` | `26` |
-| `appBarLargeTitleSize` | real | `28` | `28` | `headlineFontSize` | `28` | `34` | `32` |
-| `appBarLargeTitleWeight` | int | `400` | `400` | `400` | `600` | `700` | `400` |
-| `appBarTitleCentered` | bool | `false` | `false` | `false` | `false` | `true` | `false` |
-| `appBarLargeTitleFades` | bool | `true` | `true` | `true` | `true` | `false` | `true` |
-| `appBarSideMargin` | real | `16` | `16` | `16` | `16` | `16` | `16` |
-| `appBarLargeTitleBottom` | real | `24` | `24` | `16` | `16` | `8` | `24` |
-| `pullMode` | int | `0` | `0` | `0` | `1` | `1` | `0` |
-| `pullThreshold` | real | `80` | `80` | `64` | `72` | `64` | `80` |
-| `pullMax` | real | `120` | `120` | `128` | `140` | `160` | `120` |
-| `pullSize` | real | `40` | `40` | `40` | `40` | `40` | `40` |
-| `pullStroke` | real | `3` | `3` | `3` | `2.5` | `2.5` | `3` |
-| `pullSpinner` | real | `24` | `24` | `24` | `24` | `22` | `24` |
-| `pullDiscColor` | color | `surfaceContainerHigh` | `surfaceContainerHigh` | `surfaceContainerHigh` | `"#00000000"` | `"#00000000"` | `surfaceContainerHigh` |
-| `pullArcColor` | color | `primary` | `primary` | `accent` | `accent` | `"#8e8e93"` | `primary` |
-| `sheetColor` | color | `surfaceContainerLow` | `surfaceContainerLow` | `surfaceContainerHighest` | `popupColor` | `dark ? "#1c1c1e" : "#ffffff"` | `surfaceContainerLow` |
-| `sheetRadius` | real | `28` | `16` | `4` | `8` | `14` | `28` |
-| `sheetElevation` | real | `1` | `1` | `16` | `8` | `0` | `1` |
-| `sheetMaxWidth` | real | `640` | `640` | `640` | `640` | `640` | `640` |
-| `sheetTopInset` | real | `72` | `72` | `56` | `48` | `10` | `72` |
-| `sheetHandleWidth` | real | `32` | `32` | `32` | `40` | `36` | `32` |
-| `sheetHandleHeight` | real | `4` | `4` | `4` | `4` | `5` | `4` |
-| `sheetHandleColor` | color | `onSurfaceVariant` | `onSurfaceVariant` | `outline` | `outlineVariant` | `dark ? "#5a5a5f" : "#c7c7cc"` | `onSurfaceVariant` |
-| `sheetHandleArea` | real | `36` | `36` | `24` | `24` | `20` | `36` |
-| `sheetPadding` | real | `16` | `16` | `16` | `16` | `16` | `16` |
-| `paneColor` | color | `surfaceContainerLow` | `surfaceContainerLow` | `surface` | `cardFill` | `cellFill` | `surfaceContainerLow` |
-| `frameOutline` | color | `outlineVariant` | `outlineVariant` | `outlineVariant` | `dark ? "#ffffff12" : "#00000014"` | `"#00000000"` | `outlineVariant` |
-| `frameOutlineWidth` | real | `1` | `1` | `1` | `1` | `0` | `1` |
-| `framePadding` | real | `12` | `10` | `16` | `16` | `16` | `16` |
-| `groupBoxSpacing` | real | `spacing * 0.5` | `spacing * 0.5` | `8` | `spacing * 0.5` | `spacing * 0.5` | `spacing * 0.5` |
-| `labelColor` | color | `onSurface` | `onSurface` | `onSurface` | `textPrimary` | `label` | `onSurface` |
-| `titleColor` | color | `onSurfaceVariant` | `onSurfaceVariant` | `onSurfaceVariant` | `textSecondary` | `labelSecondaryOpaque` | `onSurfaceVariant` |
-| `iconSize` | real | `18` | `18` | `18` | `16` | `22` | `20` |
-| `popupColor` | color | `surfaceContainerHigh` | `surfaceContainerHigh` | `surfaceContainerHigh` | `flyoutFill` | `sheetFill` | `surfaceContainerHigh` |
-| `popupRadius` | real | `4` | `8` | `4` | `overlayRadius` | `sheetRadius` | `shapeLarge` |
-| `popupPadding` | real | `12` | `12` | `16` | `16` | `16` | `12` |
-| `popupMargin` | real | `12` | `12` | `12` | `12` | `16` | `12` |
-| `scrimOpacity` | real | `0.32` | `0.32` | `0.32` | `0.3` | `0.4` | `0.32` |
-| `dialogPadding` | real | `24` | `16` | `24` | `24` | `20` | `24` |
-| `dialogTopPadding` | real | `dialogPadding` | `dialogPadding` | `20` | `24` | `20` | `dialogPadding` |
-| `dialogHeaderPadding` | real | `dialogPadding` | `dialogPadding` | `dialogPadding` | `24` | `20` | `dialogPadding` |
-| `dialogHeaderGap` | real | `0` | `0` | `0` | `12` | `4` | `0` |
-| `dialogFooterPadding` | real | `dialogPadding` | `dialogPadding` | `8` | `24` | `8` | `dialogPadding` |
-| `dialogFooterHeight` | real | `0` | `0` | `52` | `compact ? 80 : 88` | `56` | `0` |
-| `dialogRadius` | real | `28` | `12` | `4` | `overlayRadius` | `sheetRadius` | `shapeExtraLarge` |
-| `dialogTitleFontSize` | real | `titleFontSize` | `titleFontSize` | `titleFontSize` | `titleFontSize` | `textSize(17sp * 8 / 7)` | `headlineFontSize` |
-| `dialogModal` | bool | `false` | `false` | `true` | `true` | `true` | `false` |
-| `dialogButtonColor` | color | `flatButtonTextColor` | `flatButtonTextColor` | `flatHighlightedButtonTextColor` | `accentText` | `tint` | `flatButtonTextColor` |
-| `menuWidth` | real | `220` | `200` | `200` | `compact ? 180 : 220` | `250` | `200` |
-| `menuFixedWidth` | bool | `false` | `false` | `false` | `false` | `false` | `false` |
-| `menuCascade` | bool | `platformMenuCascade()` | `platformMenuCascade()` | `platformMenuCascade()` | `platformMenuCascade()` | `platformMenuCascade()` | `platformMenuCascade()` |
-| `menuOverlap` | real | `0` | `0` | `0` | `4` | `0` | `0` |
-| `menuShowDelay` | int | `platformMenuShowDelay()` | `platformMenuShowDelay()` | `platformMenuShowDelay()` | `platformMenuShowDelay()` | `platformMenuShowDelay()` | `platformMenuShowDelay()` |
-| `menuColor` | color | `surfaceContainer` | `surfaceContainer` | `surfaceContainerHigh` | `flyoutFill` | `sheetFill` | `surfaceContainerLow` |
-| `menuRadius` | real | `4` | `8` | `4` | `overlayRadius` | `sheetRadius` | `shapeLarge` |
-| `menuPadding` | real | `8` | `8` | `8` | `4` | `6` | `4` |
-| `menuMargin` | real | `popupMargin` | `popupMargin` | `0` | `popupMargin` | `popupMargin` | `popupMargin` |
-| `menuItemRadius` | real | `0` | `0` | `0` | `0` | `8` | `shapeMedium` |
-| `menuSidePadding` | real | `menuPadding` | `menuPadding` | `0` | `menuPadding` | `6` | `4` |
-| `menuFontSize` | real | `fontSize` | `fontSize` | `largeFontSize` | `fontSize` | `fontSize` | `fontSize` |
-| `menuItemPadding` | real | `padding` | `padding` | `16` | `compact ? 11 : 14` | `16` | `12` |
-| `menuItemHeight` | real | `48` | `44` | `48` | `compact ? 34 : 44` | `44` | `48` |
-| `menuItemVerticalPadding` | real | `delegateVerticalPadding` | `delegateVerticalPadding` | `12` | `delegateVerticalPadding` | `delegateVerticalPadding` | `delegateVerticalPadding` |
-| `menuCheckLeading` | bool | `false` | `false` | `false` | `true` | `false` | `false` |
-| `drawerColor` | color | `surfaceContainerLow` | `surfaceContainerLow` | `surfaceContainerHighest` | `flyoutFill` | `gray6` | `surfaceContainerLow` |
-| `drawerWidth` | real | `304` | `304` | `256` | `320` | `320` | `304` |
-| `drawerPadding` | real | `framePadding` | `framePadding` | `8` | `8` | `8` | `12` |
-| `drawerSpacing` | real | `spacing` | `spacing` | `0` | `4` | `4` | `spacing` |
-| `drawerRadius` | real | `0` | `0` | `0` | `0` | `0` | `shapeLarge` |
-| `drawerDragMargin` | real | `20` | `20` | `20` | `20` | `20` | `20` |
-| `toolTipColor` | color | `inverseSurface` | `inverseSurface` | `toolTipBase` | `flyoutFill` | `dark ? "#48484a" : "#2c2c2e"` | `inverseSurface` |
-| `toolTipTextColor` | color | `inverseOnSurface` | `inverseOnSurface` | `toolTipText` | `textPrimary` | `"#ffffff"` | `inverseOnSurface` |
-| `toolTipOutline` | color | `"#00000000"` | `"#00000000"` | `"#00000000"` | `dark ? "#ffffff24" : "#00000024"` | `"#00000000"` | `"#00000000"` |
-| `toolTipOutlineWidth` | real | `0` | `0` | `0` | `1` | `0` | `0` |
-| `toolTipRadius` | real | `4` | `6` | `4` | `controlRadius` | `8` | `shapeExtraSmall` |
-| `toolTipPadding` | real | `8` | `8` | `8` | `8` | `8` | `8` |
-| `popupEnterDuration` | real | `220` | `0` | `150` | `83` | `200` | `220` |
-| `popupExitDuration` | real | `150` | `0` | `75` | `83` | `150` | `150` |
-| `popupEnterScale` | real | `0.9` | `1` | `0.8` | `1` | `1` | `0.9` |
-| `toolTipFadeDuration` | real | `150` | `0` | `150` | `83` | `150` | `150` |
-| `toolTipDelay` | real | `500` | `500` | `500` | `500` | `500` | `500` |
-| `toolTipTimeout` | real | `3000` | `3000` | `1500` | `5000` | `5000` | `3000` |
-| `toolTipGap` | real | `4` | `4` | `16` | `4` | `4` | `4` |
-| `toolTipHorizontalPadding` | real | `toolTipPadding` | `toolTipPadding` | `16` | `toolTipPadding` | `toolTipPadding` | `toolTipPadding` |
-| `toolTipMinHeight` | real | `0` | `0` | `32` | `0` | `0` | `0` |
-| `toolTipFontSize` | real | `smallFontSize` | `smallFontSize` | `smallFontSize` | `smallFontSize` | `smallFontSize` | `smallFontSize` |
-| `toolTipFontWeight` | int | `0` | `0` | `500` | `0` | `0` | `0` |
-| `toastColor` | color | `inverseSurface` | `inverseSurface` | `inverseSurface` | `inverseSurface` | `dark ? "#48484a" : "#2c2c2e"` | `inverseSurface` |
-| `toastTextColor` | color | `inverseOnSurface` | `inverseOnSurface` | `inverseOnSurface` | `inverseOnSurface` | `"#ffffff"` | `inverseOnSurface` |
-| `toastFontSize` | real | `fontSize` | `fontSize` | `fontSize` | `fontSize` | `15` | `fontSize` |
-| `toastRadius` | real | `4` | `radius` | `4` | `overlayRadius` | `14` | `shapeExtraSmall` |
-| `toastMinHeight` | real | `48` | `48` | `48` | `48` | `44` | `48` |
-| `toastPaddingX` | real | `16` | `16` | `16` | `16` | `16` | `16` |
-| `toastPaddingY` | real | `12` | `12` | `14` | `12` | `12` | `12` |
-| `toastMargin` | real | `24` | `24` | `8` | `24` | `24` | `24` |
-| `pageColor` | color | `surface` | `surface` | `surface` | `windowFill` | `groupedBackground` | `surface` |
-| `toolBarColor` | color | `surfaceContainer` | `surfaceContainer` | `customPrimary ? primary : surfaceContainer` | `windowFill` | `barFill` | `surface` |
-| `toolBarTextColor` | color | `onSurface` | `onSurface` | `customPrimary ? onPrimary : onSurface` | `textPrimary` | `tint` | `onSurface` |
-| `toolBarHeight` | real | `56` | `52` | `56` | `compact ? 48 : 56` | `44` | `64` |
-| `toolBarPadding` | real | `4` | `4` | `4` | `4` | `8` | `4` |
-| `tabBarColor` | color | `surfaceContainer` | `surfaceContainer` | `surfaceContainer` | `windowFill` | `barFill` | `surface` |
-| `tabHeight` | real | `48` | `44` | `48` | `compact ? 40 : 48` | `49` | `48` |
-| `tabTextColor` | color | `onSurfaceVariant` | `onSurfaceVariant` | `onSurfaceVariant` | `textSecondary` | `gray` | `onSurfaceVariant` |
-| `tabSelectedTextColor` | color | `accent` | `accent` | `accent` | `textPrimary` | `tint` | `primary` |
-| `tabIndicatorColor` | color | `accent` | `accent` | `accent` | `accentFill` | `"#00000000"` | `primary` |
-| `tabIndicatorHeight` | real | `3` | `2` | `2` | `3` | `0` | `3` |
-| `tabSpacing` | real | `0` | `0` | `0` | `0` | `0` | `0` |
-| `tabButtonPadding` | real | `12` | `12` | `16` | `12` | `12` | `12` |
-| `pageIndicatorSize` | real | `8` | `7` | `8` | `6` | `7` | `8` |
-| `pageIndicatorSpacing` | real | `8` | `8` | `8` | `8` | `9` | `8` |
-| `pageIndicatorColor` | color | `Dil.alpha(onSurfaceVariant, 0.4)` | `Dil.alpha(onSurfaceVariant, 0.4)` | `Dil.alpha(onSurface, 0.38)` | `controlStrongStrokeDisabled` | `gray3` | `Dil.alpha(onSurfaceVariant, 0.4)` |
-| `pageIndicatorCurrentColor` | color | `primary` | `primary` | `accent` | `controlStrongFill` | `labelSecondaryOpaque` | `primary` |
-| `pageIndicatorPressedColor` | color | `Dil.alpha(pageIndicatorCurrentColor, 0.5)` | `Dil.alpha(pageIndicatorCurrentColor, 0.5)` | `Dil.alpha(onSurface, 0.6)` | `Dil.alpha(pageIndicatorCurrentColor, 0.5)` | `Dil.alpha(pageIndicatorCurrentColor, 0.5)` | `Dil.alpha(pageIndicatorCurrentColor, 0.5)` |
-| `pageIndicatorPadding` | real | `pageIndicatorSpacing * 0.5` | `pageIndicatorSpacing * 0.5` | `8` | `pageIndicatorSpacing * 0.5` | `pageIndicatorSpacing * 0.5` | `pageIndicatorSpacing * 0.5` |
-| `splitHandleWidth` | real | `8` | `6` | `8` | `compact ? 4 : 8` | `8` | `8` |
-| `splitHandleColor` | color | `outlineVariant` | `outlineVariant` | `outlineVariant` | `dividerStroke` | `separator` | `outlineVariant` |
-| `splitHandleHoverColor` | color | `outline` | `outline` | `outline` | `controlStrongStroke` | `gray2` | `outline` |
-| `splitHandlePressedColor` | color | `primary` | `primary` | `accent` | `accentFill` | `tint` | `primary` |
-| `splitGripColor` | color | `"#00000000"` | `"#00000000"` | `"#00000000"` | `"#00000000"` | `"#00000000"` | `"#00000000"` |
-| `splitGripLength` | real | `0` | `0` | `0` | `0` | `0` | `0` |
-| `splitGripThickness` | real | `0` | `0` | `0` | `0` | `0` | `0` |
-| `splitGripPressedLength` | real | `0` | `0` | `0` | `0` | `0` | `0` |
-| `splitGripPressedThickness` | real | `0` | `0` | `0` | `0` | `0` | `0` |
-| `transitionDuration` | real | `220` | `180` | `300` | `250` | `350` | `motionDefaultSpatial` |
-| `scrollBarColor` | color | `Dil.alpha(onSurfaceVariant, 0.6)` | `Dil.alpha(onSurfaceVariant, 0.6)` | `Dil.alpha(onSurface, 0.38)` | `controlStrongFill` | `"#00000080"` | `Dil.alpha(onSurfaceVariant, 0.6)` |
-| `scrollBarPressedColor` | color | `onSurfaceVariant` | `onSurfaceVariant` | `Dil.alpha(onSurface, 0.6)` | `textSecondary` | `"#000000b3"` | `onSurfaceVariant` |
-| `scrollBarTrackColor` | color | `"#00000000"` | `"#00000000"` | `"#00000000"` | `"#00000000"` | `"#00000000"` | `"#00000000"` |
-| `textFieldFloatingLabel` | bool | `false` | `false` | `true` | `false` | `false` | `false` |
-| `textFieldPaddingX` | real | `padding` | `padding` | `16` | `compact ? 10 : 12` | `12` | `16` |
-| `textFieldPaddingY` | real | `padding * 0.5` | `padding * 0.5` | `16` | `compact ? 5 : 8` | `10` | `padding * 0.5` |
-| `textFieldMinHeight` | real | `touchTarget + spacing` | `touchTarget + spacing` | `56` | `compact ? 32 : 44` | `44` | `56` |
-| `spinBoxOutlined` | bool | `false` | `false` | `true` | `true` | `true` | `false` |
-| `spinBoxColor` | color | `buttonColor` | `surfaceVariant` | `surface` | `buttonColor` | `buttonColor` | `buttonColor` |
-| `spinBoxIndicatorRadius` | real | `smallRadius` | `smallRadius` | `4` | `controlRadius` | `controlRadius` | `shapeExtraSmall` |
-| `tumblerRowHeight` | real | `touchTarget` | `touchTarget` | `40` | `touchTarget` | `touchTarget` | `touchTarget` |
-| `tumblerFontSize` | real | `largeFontSize` | `largeFontSize` | `largeFontSize` | `largeFontSize` | `largeFontSize` | `largeFontSize` |
-| `comboBoxFillsWidth` | bool | `true` | `true` | `false` | `true` | `true` | `true` |
-| `comboTriangle` | bool | `false` | `false` | `true` | `false` | `false` | `false` |
-| `delegateHighlight` | color | `secondaryContainer` | `secondaryContainer` | `listHighlightColor` | `subtleFillSecondary` | `fillTertiary` | `secondaryContainer` |
-| `delegateHighlightText` | color | `onSecondaryContainer` | `onSecondaryContainer` | `onSurface` | `textPrimary` | `label` | `onSecondaryContainer` |
-| `comboPopupOverBox` | bool | `false` | `false` | `false` | `true` | `false` | `false` |
-| `comboPopupElevation` | real | `0` | `0` | `8` | `16` | `24` | `0` |
-| `comboPopupColor` | color | `surfaceContainerHigh` | `surfaceContainerHigh` | `surfaceContainerHigh` | `flyoutFill` | `sheetFill` | `surfaceContainerLow` |
-| `comboPopupRadius` | real | `smallRadius` | `smallRadius` | `4` | `overlayRadius` | `sheetRadius` | `shapeLarge` |
-| `comboPopupPadding` | real | `4` | `4` | `8` | `4` | `6` | `4` |
-| `comboRowInset` | real | `4` | `4` | `0` | `4` | `6` | `4` |
-| `comboRowRadius` | real | `smallRadius` | `smallRadius` | `0` | `controlRadius` | `8` | `shapeMedium` |
-| `comboRowHighlight` | color | `delegateHighlight` | `delegateHighlight` | `delegateHighlight` | `subtleFillSecondary` | `rowPressed` | `tertiaryContainer` |
-| `comboRowHighlightText` | color | `onSecondaryContainer` | `onSecondaryContainer` | `accent` | `onSecondaryContainer` | `onSecondaryContainer` | `onTertiaryContainer` |
-| `comboRowsAccent` | bool | `false` | `false` | `true` | `false` | `false` | `false` |
-| `comboCurrentFill` | bool | `true` | `true` | `true` | `false` | `false` | `true` |
-| `comboCurrentCheck` | bool | `false` | `false` | `false` | `false` | `true` | `false` |
-| `comboBoxMinWidth` | real | `0` | `0` | `112` | `0` | `0` | `0` |
-| `comboPopupMaxRows` | real | `5` | `5` | `0` | `5` | `5` | `5` |
-| `buttonElevation` | real | `0` | `0` | `2` | `0` | `0` | `0` |
-| `buttonDownElevation` | real | `0` | `0` | `8` | `0` | `0` | `0` |
-| `paneElevation` | real | `0` | `0` | `0` | `0` | `0` | `0` |
-| `toolBarElevation` | real | `0` | `0` | `0` | `0` | `0` | `0` |
-| `popupElevation` | real | `0` | `0` | `8` | `16` | `24` | `2` |
-| `dialogElevation` | real | `0` | `0` | `24` | `64` | `40` | `3` |
-| `menuElevation` | real | `0` | `0` | `8` | `16` | `24` | `2` |
-| `drawerElevation` | real | `0` | `0` | `16` | `0` | `0` | `0` |
-| `delegateVerticalPadding` | real | `0` | `0` | `8` | `compact ? 10 : 0` | `0` | `0` |
-| `timePickerDialSize` | real | `256` | `256` | `256` | `256` | `256` | `256` |
-| `timePickerDialColor` | color | `surfaceContainerHighest` | `surfaceContainerHighest` | `dark ? "#383838" : "#eeeeee"` | `surfaceContainerHighest` | `surfaceContainerHighest` | `surfaceContainerHighest` |
-| `timePickerHandColor` | color | `accent` | `accent` | `primary` | `primary` | `primary` | `primary` |
-| `timePickerOnHandColor` | color | `onAccent` | `onAccent` | `onPrimary` | `onPrimary` | `onPrimary` | `onPrimary` |
-| `timePickerNumberColor` | color | `onSurface` | `onSurface` | `onSurface` | `onSurface` | `onSurface` | `onSurface` |
-| `timePickerInnerNumberColor` | color | `onSurfaceVariant` | `onSurfaceVariant` | `onSurfaceVariant` | `onSurfaceVariant` | `onSurfaceVariant` | `onSurfaceVariant` |
-| `timePickerBoxColor` | color | `surfaceContainerHighest` | `surfaceContainerHighest` | `dark ? "#383838" : "#eeeeee"` | `surfaceContainerHighest` | `surfaceContainerHighest` | `surfaceContainerHighest` |
-| `timePickerOnBoxColor` | color | `onSurface` | `onSurface` | `onSurface` | `onSurface` | `onSurface` | `onSurface` |
-| `timePickerSelectedBoxColor` | color | `primaryContainer` | `primaryContainer` | `primaryContainer` | `primaryContainer` | `primaryContainer` | `primaryContainer` |
-| `timePickerOnSelectedBoxColor` | color | `onPrimaryContainer` | `onPrimaryContainer` | `onPrimaryContainer` | `onPrimaryContainer` | `onPrimaryContainer` | `onPrimaryContainer` |
-| `timePickerPeriodColor` | color | `secondaryContainer` | `secondaryContainer` | `primaryContainer` | `secondaryContainer` | `secondaryContainer` | `tertiaryContainer` |
-| `timePickerOnPeriodColor` | color | `onSecondaryContainer` | `onSecondaryContainer` | `onPrimaryContainer` | `onSecondaryContainer` | `onSecondaryContainer` | `onTertiaryContainer` |
-| `timePickerBoxRadius` | real | `12` | `12` | `4` | `12` | `12` | `12` |
-| `timePickerDisplayFontSize` | real | `52` | `52` | `56` | `52` | `52` | `52` |
-| `timePickerNumberFontSize` | real | `18` | `18` | `16` | `18` | `18` | `18` |
-| `datePickerCellSize` | real | `40` | `40` | `40` | `40` | `44` | `40` |
-| `datePickerFontSize` | real | `14` | `14` | `14` | `14` | `17` | `14` |
-| `datePickerHeadlineFontSize` | real | `28` | `26` | `32` | `24` | `28` | `32` |
-| `datePickerCircle` | bool | `true` | `true` | `true` | `false` | `true` | `true` |
-| `datePickerCellRadius` | real | `20` | `20` | `20` | `4` | `22` | `20` |
-| `datePickerSelectedColor` | color | `accent` | `accent` | `primary` | `accent` | `accent` | `accent` |
-| `datePickerOnSelectedColor` | color | `onAccent` | `onAccent` | `onPrimary` | `onAccent` | `onAccent` | `onAccent` |
-| `datePickerTodayColor` | color | `accent` | `accent` | `primary` | `accent` | `accent` | `accent` |
-| `datePickerDayColor` | color | `onSurface` | `onSurface` | `onSurface` | `onSurface` | `onSurface` | `onSurface` |
-| `datePickerOtherMonthColor` | color | `Dil.alpha(onSurfaceVariant, 0.7)` | `Dil.alpha(onSurfaceVariant, 0.7)` | `Dil.alpha(onSurfaceVariant, 0.7)` | `Dil.alpha(onSurfaceVariant, 0.7)` | `Dil.alpha(onSurfaceVariant, 0.7)` | `Dil.alpha(onSurfaceVariant, 0.7)` |
-| `datePickerDisabledColor` | color | `Dil.alpha(onSurface, 0.38)` | `Dil.alpha(onSurface, 0.38)` | `Dil.alpha(onSurface, 0.38)` | `Dil.alpha(onSurface, 0.38)` | `Dil.alpha(onSurface, 0.38)` | `Dil.alpha(onSurface, 0.38)` |
-| `datePickerWeekdayColor` | color | `onSurfaceVariant` | `onSurfaceVariant` | `onSurfaceVariant` | `onSurfaceVariant` | `onSurfaceVariant` | `onSurfaceVariant` |
-| `datePickerHeaderColor` | color | `onSurface` | `onSurface` | `onSurface` | `onSurface` | `onSurface` | `onSurface` |
-| `datePickerRangeColor` | color | `Dil.alpha(accent, 0.18)` | `Dil.alpha(accent, 0.18)` | `Dil.alpha(primary, 0.12)` | `Dil.alpha(accent, 0.16)` | `Dil.alpha(accent, 0.16)` | `secondaryContainer` |
-| `datePickerOnRangeColor` | color | `onSurface` | `onSurface` | `onSurface` | `onSurface` | `onSurface` | `onSurface` |
-| `datePickerErrorColor` | color | `error` | `error` | `error` | `error` | `error` | `error` |
+| property | type | material | simple | material2 | fluent | cupertino | materialyou | neu |
+|---|---|---|---|---|---|---|---|---|
+| `dark` | bool | `false` | `true` | `false` | `false` | `false` | `false` | `false` |
+| `followSystemDark` | bool | `false` | `false` | `false` | `true` | `true` | `true` | `true` |
+| `desktopScale` | real | `0.8` | `0.8` | `0.8` | `0.95` | `0.8` | `0.8` | `0.8` |
+| `accentLight` | color | `"#6750a4"` | `"#6e4fe8"` | `"#6200ee"` | `accentShade(accentBase, -1)` | `"#007aff"` | `primary` | `"#0074c8"` |
+| `accentDark` | color | `"#d0bcff"` | `"#a48bff"` | `"#bb86fc"` | `accentShade(accentBase, 2)` | `"#0a84ff"` | `primary` | `"#007ad2"` |
+| `onAccentLight` | color | `"#ffffff"` | `"#ffffff"` | `"#ffffff"` | `"#ffffff"` | `"#ffffff"` | `onPrimary` | `"#ffffff"` |
+| `onAccentDark` | color | `"#381e72"` | `"#1d1d26"` | `"#000000"` | `"#000000"` | `"#ffffff"` | `onPrimary` | `"#ffffff"` |
+| `primaryColor` | color | `"#00000000"` | `"#00000000"` | `"#00000000"` | `"#00000000"` | `"#00000000"` | `"#00000000"` | `"#00000000"` |
+| `accentColor` | color | `"#00000000"` | `"#00000000"` | `"#00000000"` | `"#00000000"` | `"#00000000"` | `"#00000000"` | `"#00000000"` |
+| `customPrimary` | bool | `false` | `false` | `false` | `false` | `false` | `false` | `false` |
+| `customAccent` | bool | `false` | `false` | `false` | `false` | `false` | `false` | `false` |
+| `primary` | color | `customPrimary ? primaryColor : (dark ? acce...` | `customPrimary ? primaryColor : (dark ? acce...` | `customPrimary ? primaryColor : (dark ? acce...` | `accentFill` | `tint` | `m3("primary")` | `customPrimary ? primaryColor : (dark ? acce...` |
+| `onPrimary` | color | `dark ? onAccentDark : onAccentLight` | `dark ? onAccentDark : onAccentLight` | `!customPrimary ? (dark ? onAccentDark : onA...` | `textOnAccent` | `"#ffffff"` | `m3("on_primary")` | `dark ? onAccentDark : onAccentLight` |
+| `primaryContainer` | color | `dark ? "#4f378b" : "#eaddff"` | `dark ? "#3a2f6b" : "#e4ddfc"` | `Dil.tint(surface, Dil.alpha(primary, dark ?...` | `Dil.alpha(accentFill, 0.16)` | `tintedFill` | `m3("primary_container")` | `Dil.tint(surface, Dil.alpha(primary, 0.2))` |
+| `onPrimaryContainer` | color | `dark ? "#eaddff" : "#21005d"` | `dark ? "#e4ddfc" : "#2a1f5c"` | `primary` | `accentText` | `tint` | `m3("on_primary_container")` | `Dil.contrasting(primaryContainer, 7.2)` |
+| `secondary` | color | `dark ? "#ccc2dc" : "#625b71"` | `dark ? "#8e8e99" : "#5a5a66"` | `"#03dac6"` | `textSecondary` | `labelSecondaryOpaque` | `m3("secondary")` | `onSurfaceVariant` |
+| `onSecondary` | color | `dark ? "#332d41" : "#ffffff"` | `dark ? "#15151c" : "#ffffff"` | `"#000000"` | `windowFill` | `background` | `m3("on_secondary")` | `surface` |
+| `secondaryContainer` | color | `dark ? "#4a4458" : "#e8def8"` | `dark ? "#39394a" : "#e2e2ea"` | `Dil.tint(surface, Dil.alpha(accent, dark ? ...` | `subtleFillSecondary` | `fillTertiary` | `m3("secondary_container")` | `Dil.tint(surface, Dil.alpha(onSurface, 0.08))` |
+| `onSecondaryContainer` | color | `dark ? "#e8def8" : "#1d192b"` | `dark ? "#f2f2f7" : "#1d1d26"` | `onSurface` | `textPrimary` | `label` | `m3("on_secondary_container")` | `onSurface` |
+| `tertiary` | color | `dark ? "#efb8c8" : "#7d5260"` | `dark ? "#f0a35a" : "#b86a1c"` | `"#018786"` | `accentText` | `tint` | `m3("tertiary")` | `Dil.oklch(dark ? 0.78 : 0.5, 0.12, 60)` |
+| `error` | color | `dark ? "#f2b8b5" : "#b3261e"` | `dark ? "#ff6b6b" : "#c62828"` | `dark ? "#cf6679" : "#b00020"` | `systemCritical` | `systemRed` | `m3("error")` | `Dil.oklch(errorL, 0.2 * Math.min(1, (1 - er...` |
+| `onError` | color | `dark ? "#601410" : "#ffffff"` | `"#ffffff"` | `dark ? "#000000" : "#ffffff"` | `dark ? "#000000" : "#ffffff"` | `"#ffffff"` | `m3("on_error")` | `Dil.luminance(error) > 0.1791 ? "#000000" :...` |
+| `surface` | color | `dark ? "#141218" : "#fef7ff"` | `dark ? "#15151c" : "#f4f4f8"` | `dark ? "#121212" : "#ffffff"` | `windowFill` | `groupedBackground` | `m3("surface")` | `dark ? surfaceDark : surfaceLight` |
+| `onSurface` | color | `dark ? "#e6e0e9" : "#1d1b20"` | `dark ? "#f2f2f7" : "#1d1d26"` | `dark ? "#e0e0e0" : "#212121"` | `textPrimary` | `label` | `m3("on_surface")` | `Dil.contrasting(surface, 7.2)` |
+| `surfaceVariant` | color | `dark ? "#49454f" : "#e7e0ec"` | `dark ? "#2a2a34" : "#e2e2ea"` | `dark ? "#333333" : "#e0e0e0"` | `dark ? "#3a3a3a" : "#e6e6e6"` | `gray5` | `m3("surface_variant")` | `grooveColor` |
+| `onSurfaceVariant` | color | `dark ? "#cac4d0" : "#49454f"` | `dark ? "#8e8e99" : "#5a5a66"` | `dark ? "#a0a0a0" : "#666666"` | `textSecondary` | `labelSecondaryOpaque` | `m3("on_surface_variant")` | `Dil.contrasting(surface, 4.6)` |
+| `surfaceContainerLow` | color | `dark ? "#1d1b20" : "#f7f2fa"` | `dark ? "#1b1b23" : "#fafafc"` | `dark ? "#1e1e1e" : "#ffffff"` | `layerFill` | `cellFill` | `m3("surface_container_low")` | `surface` |
+| `surfaceContainer` | color | `dark ? "#211f26" : "#f3edf7"` | `dark ? "#1d1d26" : "#ffffff"` | `dark ? "#272727" : "#ffffff"` | `cardFill` | `cellFill` | `m3("surface_container")` | `surface` |
+| `surfaceContainerHigh` | color | `dark ? "#2b2930" : "#ece6f0"` | `dark ? "#24242e" : "#ededf3"` | `dark ? "#2e2e2e" : "#ffffff"` | `flyoutFill` | `sheetFill` | `m3("surface_container_high")` | `faceLightColor` |
+| `surfaceContainerHighest` | color | `dark ? "#36343b" : "#e6e0e9"` | `dark ? "#2a2a34" : "#e2e2ea"` | `dark ? "#383838" : "#f5f5f5"` | `dark ? "#2d2d2d" : "#ffffff"` | `sheetFill` | `m3("surface_container_highest")` | `grooveColor` |
+| `inverseSurface` | color | `dark ? "#e6e0e9" : "#322f35"` | `dark ? "#f2f2f7" : "#24242e"` | `dark ? "#e0e0e0" : "#323232"` | `dark ? "#f3f3f3" : "#202020"` | `dark ? "#f2f2f7" : "#1c1c1e"` | `m3("inverse_surface")` | `Dil.oklch(dark ? 0.9 : 0.27, surfaceC, surf...` |
+| `inverseOnSurface` | color | `dark ? "#322f35" : "#f5eff7"` | `dark ? "#1d1d26" : "#f2f2f7"` | `dark ? "#121212" : "#ffffff"` | `dark ? "#1b1b1b" : "#ffffff"` | `dark ? "#000000" : "#ffffff"` | `m3("inverse_on_surface")` | `Dil.contrasting(inverseSurface, 7.2)` |
+| `outline` | color | `dark ? "#938f99" : "#79747e"` | `dark ? "#4a4a58" : "#b4b4c0"` | `dark ? "#6c6c6c" : "#9e9e9e"` | `dark ? "#9a9a9a" : "#868686"` | `gray2` | `m3("outline")` | `edgeColor` |
+| `outlineVariant` | color | `dark ? "#49454f" : "#cac4d0"` | `dark ? "#2e2e3a" : "#d6d6de"` | `dark ? "#2e2e2e" : "#e0e0e0"` | `dark ? "#323232" : "#e4e4e4"` | `opaqueSeparator` | `m3("outline_variant")` | `fieldEdgeColor` |
+| `scrim` | color | `"#000000"` | `"#000000"` | `"#000000"` | `"#000000"` | `"#000000"` | `"#000000"` | `"#000000"` |
+| `shadow` | color | `"#000000"` | `"#000000"` | `"#000000"` | `"#000000"` | `"#000000"` | `"#000000"` | `"#000000"` |
+| `accent` | color | `customAccent ? accentColor : primary` | `customAccent ? accentColor : primary` | `customAccent ? accentColor : secondary` | `accentFill` | `tint` | `primary` | `customAccent ? accentColor : primary` |
+| `onAccent` | color | `!customAccent ? onPrimary : (0.299 * accent...` | `!customAccent ? onPrimary : (0.299 * accent...` | `!customAccent ? onSecondary : (0.299 * acce...` | `textOnAccent` | `onPrimary` | `onPrimary` | `!customAccent ? onPrimary : (0.299 * accent...` |
+| `window` | color | `surface` | `surface` | `surface` | `windowFill` | `groupedBackground` | `surface` | `surface` |
+| `windowText` | color | `onSurface` | `onSurface` | `onSurface` | `textPrimary` | `label` | `onSurface` | `onSurface` |
+| `base` | color | `surfaceContainerLow` | `surfaceContainer` | `surface` | `controlFillInputActive` | `cellFill` | `surfaceContainerLow` | `surfaceContainer` |
+| `alternateBase` | color | `surfaceContainer` | `surfaceContainerHigh` | `surfaceContainerHighest` | `layerFill` | `gray6` | `surfaceContainer` | `surfaceContainerHigh` |
+| `text` | color | `onSurface` | `onSurface` | `onSurface` | `textPrimary` | `label` | `onSurface` | `onSurface` |
+| `button` | color | `surfaceContainerLow` | `primary` | `surfaceContainerLow` | `controlFill` | `tintedFill` | `secondaryContainer` | `primary` |
+| `buttonText` | color | `primary` | `onPrimary` | `onSurface` | `textPrimary` | `tint` | `onSecondaryContainer` | `onPrimary` |
+| `brightText` | color | `inverseOnSurface` | `"#ffffff"` | `inverseOnSurface` | `"#ffffff"` | `"#ffffff"` | `inverseOnSurface` | `"#ffffff"` |
+| `highlight` | color | `accent` | `accent` | `accent` | `accentFill` | `tint` | `primary` | `accent` |
+| `highlightedText` | color | `onAccent` | `onAccent` | `onAccent` | `textOnAccent` | `"#ffffff"` | `onPrimary` | `onAccent` |
+| `placeholderText` | color | `onSurfaceVariant` | `onSurfaceVariant` | `onSurfaceVariant` | `textSecondary` | `labelTertiary` | `onSurfaceVariant` | `onSurfaceVariant` |
+| `toolTipBase` | color | `inverseSurface` | `inverseSurface` | `"#616161e6"` | `flyoutFill` | `sheetFill` | `inverseSurface` | `surface` |
+| `toolTipText` | color | `inverseOnSurface` | `inverseOnSurface` | `"#ffffff"` | `textPrimary` | `label` | `inverseOnSurface` | `onSurface` |
+| `link` | color | `accent` | `accent` | `primary` | `accentText` | `tint` | `primary` | `accentInk` |
+| `mid` | color | `outline` | `outline` | `outline` | `outline` | `gray2` | `outline` | `outline` |
+| `midlight` | color | `outlineVariant` | `outlineVariant` | `outlineVariant` | `outlineVariant` | `opaqueSeparator` | `outlineVariant` | `outlineVariant` |
+| `disabledText` | color | `Dil.alpha(onSurface, 0.38)` | `dark ? "#6a6a76" : "#9a9aa6"` | `Dil.alpha(onSurface, 0.38)` | `textDisabled` | `labelTertiary` | `Dil.alpha(onSurface, 0.38)` | `Dil.oklch(surfaceL + (edgeL - surfaceL) * 0...` |
+| `disabledContainer` | color | `Dil.alpha(onSurface, 0.12)` | `dark ? "#2a2a34" : "#dcdce4"` | `Dil.alpha(onSurface, 0.12)` | `controlFillDisabled` | `fillQuaternary` | `Dil.alpha(onSurface, 0.12)` | `faceDarkColor` |
+| `hoveredOpacity` | real | `0.08` | `0.08` | `0.04` | `dark ? 0.06 : 0.037` | `0.06` | `0.08` | `0.06` |
+| `focusedOpacity` | real | `0.1` | `0.12` | `0.12` | `0` | `0` | `0.1` | `0.1` |
+| `pressedOpacity` | real | `0.1` | `0.16` | `0.12` | `dark ? 0.04 : 0.024` | `0.14` | `0.1` | `0.12` |
+| `background` | color | `surface` | `surface` | `surface` | `surface` | `dark ? "#000000" : "#ffffff"` | `m3("background")` | `surface` |
+| `foreground` | color | `onSurface` | `onSurface` | `onSurface` | `onSurface` | `onSurface` | `onSurface` | `onSurface` |
+| `primaryTextColor` | color | `onSurface` | `onSurface` | `onSurface` | `onSurface` | `onSurface` | `onSurface` | `onSurface` |
+| `primaryHighlightedTextColor` | color | `onPrimary` | `onPrimary` | `onPrimary` | `onPrimary` | `onPrimary` | `onPrimary` | `onPrimary` |
+| `secondaryTextColor` | color | `onSurfaceVariant` | `onSurfaceVariant` | `onSurfaceVariant` | `onSurfaceVariant` | `onSurfaceVariant` | `onSurfaceVariant` | `onSurfaceVariant` |
+| `hintTextColor` | color | `placeholderText` | `placeholderText` | `placeholderText` | `placeholderText` | `placeholderText` | `placeholderText` | `placeholderText` |
+| `textSelectionColor` | color | `Dil.alpha(accent, 0.4)` | `Dil.alpha(accent, 0.4)` | `Dil.alpha(accent, 0.4)` | `Dil.alpha(accent, 0.4)` | `Dil.alpha(accent, 0.4)` | `Dil.alpha(accent, 0.4)` | `Dil.alpha(accent, 0.4)` |
+| `dividerColor` | color | `outlineVariant` | `outlineVariant` | `outlineVariant` | `outlineVariant` | `outlineVariant` | `outlineVariant` | `outlineVariant` |
+| `frameColor` | color | `outline` | `outline` | `outline` | `outline` | `outline` | `outline` | `outline` |
+| `iconColor` | color | `onSurfaceVariant` | `onSurfaceVariant` | `onSurfaceVariant` | `onSurfaceVariant` | `onSurfaceVariant` | `onSurfaceVariant` | `onSurfaceVariant` |
+| `iconDisabledColor` | color | `disabledText` | `disabledText` | `disabledText` | `disabledText` | `disabledText` | `disabledText` | `disabledText` |
+| `dialogColor` | color | `surfaceContainerHigh` | `surfaceContainerHigh` | `surfaceContainerHighest` | `surfaceContainerHigh` | `surfaceContainerHigh` | `surfaceContainerHigh` | `surface` |
+| `tooltipColor` | color | `toolTipBase` | `toolTipBase` | `toolTipBase` | `toolTipBase` | `toolTipBase` | `toolTipBase` | `toolTipBase` |
+| `toolTextColor` | color | `toolBarTextColor` | `toolBarTextColor` | `toolBarTextColor` | `toolBarTextColor` | `toolBarTextColor` | `toolBarTextColor` | `toolBarTextColor` |
+| `rippleColor` | color | `Dil.alpha(onSurface, pressedOpacity)` | `Dil.alpha(onSurface, pressedOpacity)` | `Dil.alpha(onSurface, pressedOpacity)` | `Dil.alpha(onSurface, pressedOpacity)` | `Dil.alpha(onSurface, pressedOpacity)` | `Dil.alpha(onSurface, pressedOpacity)` | `Dil.alpha(onSurface, pressedOpacity)` |
+| `highlightedRippleColor` | color | `Dil.alpha(accent, pressedOpacity)` | `Dil.alpha(accent, pressedOpacity)` | `Dil.alpha(accent, 0.24)` | `Dil.alpha(accent, pressedOpacity)` | `Dil.alpha(accent, pressedOpacity)` | `Dil.alpha(accent, pressedOpacity)` | `Dil.alpha(accent, pressedOpacity)` |
+| `listHighlightColor` | color | `Dil.alpha(onSurface, 0.12)` | `Dil.alpha(onSurface, 0.12)` | `Dil.alpha(onSurface, 0.12)` | `Dil.alpha(onSurface, 0.12)` | `Dil.alpha(onSurface, 0.12)` | `Dil.alpha(onSurface, 0.12)` | `Dil.alpha(onSurface, 0.12)` |
+| `backgroundDimColor` | color | `Dil.alpha(scrim, 0.32)` | `Dil.alpha(scrim, 0.32)` | `Dil.alpha(scrim, 0.32)` | `Dil.alpha(scrim, 0.32)` | `Dil.alpha(scrim, 0.32)` | `Dil.alpha(scrim, 0.32)` | `Dil.alpha(scrim, 0.32)` |
+| `dropShadowColor` | color | `Dil.alpha(shadow, 0.25)` | `Dil.alpha(shadow, 0.25)` | `Dil.alpha(shadow, 0.2)` | `Dil.alpha(shadow, 0.25)` | `Dil.alpha(shadow, 0.25)` | `Dil.alpha(shadow, 0.25)` | `Dil.alpha(shadow, 0.25)` |
+| `raisedButtonColor` | color | `buttonColor` | `buttonColor` | `buttonColor` | `buttonColor` | `buttonColor` | `buttonColor` | `buttonColor` |
+| `raisedButtonDisabledColor` | color | `disabledContainer` | `disabledContainer` | `disabledContainer` | `disabledContainer` | `disabledContainer` | `disabledContainer` | `disabledContainer` |
+| `spacing` | real | `8` | `8` | `8` | `8` | `8` | `8` | `8` |
+| `padding` | real | `12` | `10` | `12` | `compact ? 12 : 14` | `16` | `16` | `10` |
+| `radius` | real | `12` | `10` | `4` | `overlayRadius` | `cardRadius` | `shapeLarge` | `16` |
+| `smallRadius` | real | `4` | `6` | `4` | `controlRadius` | `controlRadius` | `shapeExtraSmall` | `10` |
+| `controlHeight` | real | `40` | `36` | `36` | `compact ? 32 : 40` | `44` | `40` | `36` |
+| `touchTarget` | real | `48` | `44` | `48` | `compact ? 32 : 44` | `44` | `48` | `44` |
+| `fontSize` | real | `textSize(16sp)` | `textSize(16sp)` | `textSize(14sp * 8 / 7)` | `textSize(16sp)` | `textSize(17sp * 8 / 7)` | `textSize(16sp)` | `textSize(16sp)` |
+| `smallFontSize` | real | `textSize(12sp * 8 / 7)` | `textSize(12sp * 8 / 7)` | `textSize(12sp * 8 / 7)` | `textSize(12sp * 8 / 7)` | `textSize(13sp * 8 / 7)` | `textSize(12sp * 8 / 7)` | `textSize(12sp * 8 / 7)` |
+| `largeFontSize` | real | `textSize(16sp * 8 / 7)` | `textSize(16sp * 8 / 7)` | `textSize(16sp * 8 / 7)` | `textSize(18sp * 8 / 7)` | `textSize(20sp * 8 / 7)` | `textSize(16sp * 8 / 7)` | `textSize(16sp * 8 / 7)` |
+| `inputFontSize` | real | `largeFontSize` | `largeFontSize` | `largeFontSize` | `fontSize` | `platformDesktopInputs() ? fontSize : largeF...` | `largeFontSize` | `largeFontSize` |
+| `labelFontSize` | real | `textSize(16sp)` | `textSize(16sp)` | `textSize(14sp * 8 / 7)` | `textSize(16sp)` | `textSize(17sp * 8 / 7)` | `textSize(16sp)` | `textSize(16sp)` |
+| `titleFontSize` | real | `textSize(22sp * 8 / 7)` | `textSize(20sp * 8 / 7)` | `textSize(20sp * 8 / 7)` | `textSize(20sp * 8 / 7)` | `textSize(20sp * 8 / 7)` | `textSize(22sp * 8 / 7)` | `textSize(20sp * 8 / 7)` |
+| `headlineFontSize` | real | `textSize(24sp * 8 / 7)` | `textSize(24sp * 8 / 7)` | `textSize(24sp * 8 / 7)` | `textSize(32sp)` | `textSize(34sp * 8 / 7)` | `textSize(24sp * 8 / 7)` | `textSize(24sp * 8 / 7)` |
+| `buttonColor` | color | `surfaceContainerLow` | `primary` | `surfaceContainerLow` | `controlFill` | `tintedFill` | `secondaryContainer` | `surface` |
+| `buttonTextColor` | color | `primary` | `onPrimary` | `onSurface` | `textPrimary` | `tint` | `onSecondaryContainer` | `onSurface` |
+| `highlightedButtonColor` | color | `accent` | `onAccent.r + onAccent.g + onAccent.b < 1.5 ...` | `accent` | `accentFill` | `tint` | `primary` | `accent` |
+| `highlightedButtonTextColor` | color | `onAccent` | `onAccent` | `onAccent` | `textOnAccent` | `"#ffffff"` | `onPrimary` | `onAccent` |
+| `flatButtonColor` | color | `"#00000000"` | `"#00000000"` | `"#00000000"` | `"#00000000"` | `"#00000000"` | `"#00000000"` | `"#00000000"` |
+| `flatHighlightedButtonColor` | color | `flatButtonColor` | `flatButtonColor` | `flatButtonColor` | `flatButtonColor` | `flatButtonColor` | `flatButtonColor` | `flatButtonColor` |
+| `toolButtonHighlightedColor` | color | `flatHighlightedButtonColor` | `flatHighlightedButtonColor` | `flatHighlightedButtonColor` | `subtleFillSecondary` | `fillTertiary` | `flatHighlightedButtonColor` | `flatHighlightedButtonColor` |
+| `flatHighlightedButtonTextColor` | color | `accent` | `accent` | `customAccent ? accent : primary` | `accentText` | `tint` | `flatButtonTextColor` | `accentInk` |
+| `flatCheckedButtonColor` | color | `secondaryContainer` | `Dil.alpha(accent, 0.16)` | `Dil.alpha(accent, 0.24)` | `subtleFillSecondary` | `tintedFill` | `secondaryContainer` | `"#00000000"` |
+| `flatCheckedButtonTextColor` | color | `onSecondaryContainer` | `accent` | `flatButtonTextColor` | `accentText` | `tint` | `onSecondaryContainer` | `accentInk` |
+| `flatButtonTextColor` | color | `primary` | `primary` | `onSurface` | `textPrimary` | `tint` | `primary` | `onSurface` |
+| `checkedButtonColor` | color | `secondaryContainer` | `onAccent.r + onAccent.g + onAccent.b < 1.5 ...` | `secondaryContainer` | `accentFill` | `tint` | `primary` | `surface` |
+| `checkedButtonTextColor` | color | `onSecondaryContainer` | `onAccent` | `onSurface` | `textOnAccent` | `"#ffffff"` | `onPrimary` | `onSurface` |
+| `disabledButtonColor` | color | `disabledContainer` | `disabledContainer` | `disabledContainer` | `controlFillDisabled` | `fillQuaternary` | `disabledContainer` | `surface` |
+| `disabledButtonTextColor` | color | `disabledText` | `disabledText` | `disabledText` | `textDisabled` | `labelTertiary` | `disabledText` | `disabledText` |
+| `highlightedCheckedButtonColor` | color | `checkedButtonColor` | `onAccent.r + onAccent.g + onAccent.b < 1.5 ...` | `Dil.tint(accent, "#00000033")` | `Dil.darker(highlightedButtonColor, 1.25)` | `Dil.darker(highlightedButtonColor, 1.25)` | `Dil.darker(highlightedButtonColor, 1.25)` | `Dil.darker(accent, 1.12)` |
+| `checkedDisabledButtonColor` | color | `Dil.alpha(accent, 0.3)` | `Dil.alpha(checkedButtonColor, checkedButton...` | `Dil.alpha(accent, 0.3)` | `Dil.alpha(checkedButtonColor, checkedButton...` | `Dil.alpha(checkedButtonColor, checkedButton...` | `Dil.alpha(checkedButtonColor, checkedButton...` | `surface` |
+| `checkedDisabledButtonTextColor` | color | `disabledButtonTextColor` | `disabledButtonTextColor` | `disabledButtonTextColor` | `disabledButtonTextColor` | `disabledButtonTextColor` | `disabledButtonTextColor` | `disabledButtonTextColor` |
+| `buttonOutline` | color | `"#00000000"` | `"#00000000"` | `"#00000000"` | `"#00000000"` | `"#00000000"` | `"#00000000"` | `"#00000000"` |
+| `buttonOutlineWidth` | real | `0` | `0` | `0` | `0` | `0` | `0` | `0` |
+| `buttonRadius` | real | `20` | `8` | `4` | `controlRadius` | `12` | `20` | `12` |
+| `buttonFullRound` | bool | `true` | `false` | `false` | `false` | `false` | `true` | `false` |
+| `toolButtonRadius` | real | `smallRadius` | `smallRadius` | `4` | `smallRadius` | `smallRadius` | `20` | `smallRadius` |
+| `toolButtonMinHeight` | real | `0` | `0` | `touchTarget` | `0` | `0` | `touchTarget` | `0` |
+| `toolButtonMinWidth` | real | `0` | `0` | `touchTarget` | `0` | `0` | `0` | `0` |
+| `toolButtonPadding` | real | `padding` | `padding` | `12` | `padding` | `padding` | `14` | `padding` |
+| `toolButtonVerticalPadding` | real | `buttonPadding` | `buttonPadding` | `12` | `buttonPadding` | `buttonPadding` | `buttonPadding` | `buttonPadding` |
+| `toolButtonRoundInset` | real | `0` | `0` | `4 / 48` | `0` | `0` | `0.0833` | `0` |
+| `toolButtonSpacing` | real | `spacing` | `spacing` | `8` | `spacing` | `spacing` | `spacing` | `spacing` |
+| `delayButtonRadius` | real | `buttonRadius` | `buttonRadius` | `buttonRadius` | `buttonRadius` | `buttonRadius` | `buttonRadius` | `buttonRadius` |
+| `delayBarHeight` | real | `0` | `0` | `4` | `0` | `0` | `0` | `0` |
+| `delayButtonHPadding` | real | `-1` | `-1` | `-1` | `-1` | `-1` | `-1` | `-1` |
+| `delayTrackColor` | color | `trackColor` | `trackColor` | `trackColor` | `trackColor` | `fillTertiary` | `trackColor` | `trackColor` |
+| `delayBarColor` | color | `trackActiveColor` | `trackActiveColor` | `trackActiveColor` | `trackActiveColor` | `tint` | `trackActiveColor` | `trackActiveColor` |
+| `buttonPadding` | real | `10` | `10` | `8` | `5` | `8` | `10` | `10` |
+| `buttonHorizontalPadding` | real | `24` | `10` | `16` | `compact ? 12 : 16` | `20` | `16` | `16` |
+| `buttonFlatPadding` | real | `buttonHorizontalPadding` | `buttonHorizontalPadding` | `8` | `buttonHorizontalPadding` | `12` | `12` | `buttonHorizontalPadding` |
+| `buttonIconPadding` | real | `buttonHorizontalPadding` | `buttonHorizontalPadding` | `12` | `compact ? 8 : 12` | `12` | `16` | `buttonHorizontalPadding` |
+| `buttonHeight` | real | `40` | `36` | `36` | `compact ? 32 : 40` | `44` | `40` | `36` |
+| `buttonInset` | real | `0` | `0` | `6` | `0` | `0` | `0` | `0` |
+| `roundButtonSize` | real | `touchTarget + spacing` | `touchTarget + spacing` | `40 + buttonInset * 2` | `compact ? 32 : 48` | `44` | `56` | `touchTarget + spacing` |
+| `roundButtonPadding` | real | `12` | `8` | `8` | `8` | `10` | `12` | `8` |
+| `buttonMinWidth` | real | `48` | `0` | `64` | `compact ? 32 : 48` | `44` | `48` | `0` |
+| `buttonFontSize` | real | `labelFontSize` | `textSize(16sp)` | `labelFontSize` | `labelFontSize` | `labelFontSize` | `labelFontSize` | `textSize(16sp)` |
+| `buttonFontWeight` | int | `0` | `0` | `500` | `0` | `0` | `500` | `0` |
+| `delegateFontSize` | real | `largeFontSize` | `largeFontSize` | `largeFontSize` | `fontSize` | `fontSize` | `largeFontSize` | `largeFontSize` |
+| `delegateFontWeight` | int | `0` | `0` | `400` | `0` | `0` | `0` | `0` |
+| `listFontSize` | real | `delegateFontSize` | `delegateFontSize` | `delegateFontSize` | `delegateFontSize` | `delegateFontSize` | `delegateFontSize` | `delegateFontSize` |
+| `listFontWeight` | int | `delegateFontWeight` | `delegateFontWeight` | `delegateFontWeight` | `delegateFontWeight` | `delegateFontWeight` | `delegateFontWeight` | `delegateFontWeight` |
+| `delegateSpacing` | real | `spacing` | `spacing` | `16` | `compact ? 12 : 16` | `16` | `16` | `spacing` |
+| `delegatePadding` | real | `padding` | `padding` | `16` | `padding` | `padding` | `padding` | `padding` |
+| `indicatorSize` | real | `18` | `18` | `18` | `20` | `22` | `18` | `26` |
+| `radioIndicatorSize` | real | `indicatorSize` | `indicatorSize` | `20` | `indicatorSize` | `indicatorSize` | `20` | `indicatorSize` |
+| `indicatorStroke` | real | `2` | `2` | `2` | `1` | `1.5` | `2` | `2` |
+| `indicatorRadius` | real | `2` | `4` | `2` | `controlRadius` | `6` | `2` | `8` |
+| `indicatorSpacing` | real | `12` | `12` | `12` | `8` | `12` | `12` | `10` |
+| `indicatorPadding` | real | `(touchTarget - indicatorSize) * 0.5` | `(touchTarget - indicatorSize) * 0.5` | `(touchTarget - indicatorSize) * 0.5` | `(touchTarget - indicatorSize) * 0.5` | `(touchTarget - indicatorSize) * 0.5` | `(touchTarget - indicatorSize) * 0.5` | `(touchTarget - indicatorSize) * 0.5` |
+| `indicatorEndPadding` | real | `0` | `0` | `0` | `0` | `0` | `0` | `0` |
+| `indicatorColor` | color | `onSurfaceVariant` | `onSurfaceVariant` | `onSurfaceVariant` | `controlStrongStroke` | `gray3` | `onSurfaceVariant` | `onSurfaceVariant` |
+| `checkedIndicatorColor` | color | `accent` | `accent` | `accent` | `accentFill` | `tint` | `primary` | `accent` |
+| `indicatorTickColor` | color | `onAccent` | `onAccent` | `onAccent` | `textOnAccent` | `"#ffffff"` | `onPrimary` | `accent` |
+| `disabledIndicatorColor` | color | `disabledText` | `disabledText` | `disabledText` | `controlStrongStrokeDisabled` | `fillPrimary` | `disabledText` | `disabledText` |
+| `switchWidth` | real | `52` | `44` | `36` | `40` | `51` | `52` | `56` |
+| `switchHeight` | real | `32` | `26` | `20` | `20` | `31` | `32` | `28` |
+| `switchPad` | real | `0` | `0` | `8` | `0` | `0` | `0` | `0` |
+| `switchBareGap` | real | `0` | `0` | `0` | `0` | `0` | `0` | `0` |
+| `switchMinHeight` | real | `touchTarget` | `touchTarget` | `touchTarget` | `touchTarget` | `touchTarget` | `touchTarget` | `touchTarget` |
+| `switchThumbSize` | real | `24` | `20` | `20` | `12` | `27` | `24` | `22` |
+| `switchThumbOffSize` | real | `16` | `switchThumbSize` | `20` | `switchThumbSize` | `switchThumbSize` | `16` | `switchThumbSize` |
+| `switchTrackColor` | color | `surfaceVariant` | `surfaceVariant` | `Dil.alpha(onSurface, 0.38)` | `controlAltFill` | `dark ? "#39393d" : "#e9e9ea"` | `surfaceContainerHighest` | `grooveColor` |
+| `switchTrackOnColor` | color | `accent` | `accent` | `Dil.alpha(accent, 0.54)` | `accentFill` | `systemGreen` | `primary` | `accent` |
+| `switchThumbColor` | color | `outline` | `outline` | `dark ? "#bdbdbd" : "#fafafa"` | `textSecondary` | `"#ffffff"` | `outline` | `capTopColor` |
+| `switchThumbOnColor` | color | `onAccent` | `onAccent` | `accent` | `textOnAccent` | `"#ffffff"` | `onPrimary` | `capTopColor` |
+| `switchTrackOutline` | color | `outline` | `outline` | `"#00000000"` | `controlStrongStroke` | `"#00000000"` | `outline` | `"#00000000"` |
+| `trackThickness` | real | `4` | `4` | `4` | `4` | `4` | `16` | `14` |
+| `handleSize` | real | `20` | `20` | `20` | `20` | `28` | `16` | `20` |
+| `sliderLength` | real | `touchTarget * 4` | `touchTarget * 4` | `touchTarget * 4` | `touchTarget * 4` | `touchTarget * 4` | `touchTarget * 4` | `touchTarget * 4` |
+| `sliderPadding` | real | `0` | `0` | `6` | `0` | `0` | `0` | `0` |
+| `trackColor` | color | `surfaceVariant` | `surfaceVariant` | `Dil.alpha(accent, 0.24)` | `controlStrongFill` | `dark ? "#39393d" : "#e9e9ea"` | `secondaryContainer` | `grooveColor` |
+| `trackActiveColor` | color | `accent` | `accent` | `accent` | `accentFill` | `tint` | `primary` | `accent` |
+| `handleColor` | color | `accent` | `accent` | `accent` | `accentFill` | `"#ffffff"` | `primary` | `surface` |
+| `dialSize` | real | `80` | `72` | `96` | `compact ? 64 : 72` | `72` | `80` | `72` |
+| `dialStroke` | real | `6` | `6` | `4` | `4` | `4` | `6` | `6` |
+| `progressHeight` | real | `4` | `4` | `4` | `3` | `4` | `4` | `14` |
+| `progressTrackColor` | color | `trackColor` | `trackColor` | `trackColor` | `trackColor` | `trackColor` | `trackColor` | `trackColor` |
+| `busySize` | real | `36` | `32` | `40` | `32` | `28` | `40` | `32` |
+| `busyPad` | real | `0` | `0` | `4` | `0` | `0` | `0` | `0` |
+| `busyStroke` | real | `4` | `4` | `4` | `4` | `3` | `4` | `4` |
+| `progressWavy` | bool | `false` | `false` | `false` | `false` | `false` | `false` | `false` |
+| `progressAmplitude` | real | `3` | `3` | `3` | `3` | `3` | `3` | `3` |
+| `progressWavelength` | real | `40` | `40` | `40` | `40` | `40` | `40` | `40` |
+| `busyWavy` | bool | `false` | `false` | `false` | `false` | `false` | `false` | `false` |
+| `loadingColor` | color | `trackActiveColor` | `trackActiveColor` | `trackActiveColor` | `trackActiveColor` | `trackActiveColor` | `primary` | `trackActiveColor` |
+| `loadingContainedColor` | color | `trackActiveColor` | `trackActiveColor` | `trackActiveColor` | `trackActiveColor` | `trackActiveColor` | `onPrimaryContainer` | `trackActiveColor` |
+| `loadingContainerColor` | color | `progressTrackColor` | `progressTrackColor` | `progressTrackColor` | `progressTrackColor` | `progressTrackColor` | `primaryContainer` | `progressTrackColor` |
+| `skeletonColor` | color | `surfaceContainerHighest` | `surfaceContainerHighest` | `Dil.alpha(onSurface, 0.12)` | `dark ? "#ffffff12" : "#0000000f"` | `dark ? "#2c2c2e" : "#e5e5ea"` | `surfaceContainerHighest` | `grooveColor` |
+| `skeletonHighlightColor` | color | `Dil.alpha(surface, 0.6)` | `Dil.alpha(surface, 0.6)` | `Dil.alpha(surface, 0.6)` | `dark ? "#ffffff14" : "#ffffffb3"` | `dark ? "#3a3a3c" : "#f2f2f7"` | `Dil.alpha(surface, 0.6)` | `Dil.alpha(surface, 0.6)` |
+| `skeletonAnimation` | string | `"pulse"` | `"pulse"` | `"pulse"` | `"shimmer"` | `"pulse"` | `"pulse"` | `"pulse"` |
+| `skeletonRadius` | real | `4` | `4` | `4` | `4` | `6` | `8` | `4` |
+| `skeletonLineHeight` | real | `12` | `12` | `12` | `12` | `12` | `12` | `12` |
+| `skeletonLineSpacing` | real | `8` | `8` | `8` | `8` | `8` | `8` | `8` |
+| `skeletonPulsePeriod` | real | `1600` | `1600` | `1600` | `1600` | `1800` | `1600` | `1600` |
+| `skeletonShimmerPeriod` | real | `1500` | `1500` | `1500` | `1600` | `1500` | `1500` | `1500` |
+| `navBarHeight` | real | `80` | `80` | `56` | `56` | `49` | `80` | `80` |
+| `navBarColor` | color | `surfaceContainer` | `surfaceContainer` | `surfaceContainer` | `surfaceContainer` | `dark ? "#1c1c1ef0" : "#f9f9f9f0"` | `surfaceContainer` | `surface` |
+| `navBarDivider` | color | `"#00000000"` | `"#00000000"` | `outlineVariant` | `outlineVariant` | `dark ? "#ffffff26" : "#0000004d"` | `"#00000000"` | `"#00000000"` |
+| `navRailWidth` | real | `80` | `80` | `72` | `48` | `80` | `96` | `80` |
+| `navRailColor` | color | `surface` | `surface` | `surface` | `surfaceContainer` | `dark ? "#1c1c1e" : "#f2f2f7"` | `surfaceContainer` | `surface` |
+| `navRailDivider` | color | `"#00000000"` | `"#00000000"` | `outlineVariant` | `outlineVariant` | `dark ? "#ffffff26" : "#0000004d"` | `"#00000000"` | `"#00000000"` |
+| `navItemIconSize` | real | `24` | `24` | `24` | `20` | `24` | `24` | `24` |
+| `navIndicatorStyle` | string | `"pill"` | `"pill"` | `"none"` | `"line"` | `"none"` | `"pill"` | `"pill"` |
+| `navIndicatorWidth` | real | `64` | `64` | `56` | `16` | `64` | `64` | `64` |
+| `navRailIndicatorWidth` | real | `56` | `56` | `56` | `16` | `56` | `56` | `56` |
+| `navIndicatorHeight` | real | `32` | `32` | `32` | `3` | `32` | `32` | `32` |
+| `navIndicatorRadius` | real | `16` | `16` | `16` | `1.5` | `16` | `16` | `16` |
+| `navIndicatorColor` | color | `secondaryContainer` | `secondaryContainer` | `secondaryContainer` | `accent` | `"#00000000"` | `secondaryContainer` | `secondaryContainer` |
+| `navIconColor` | color | `onSurfaceVariant` | `onSurfaceVariant` | `onSurfaceVariant` | `onSurface` | `"#8e8e93"` | `onSurfaceVariant` | `onSurfaceVariant` |
+| `navIconSelectedColor` | color | `onSecondaryContainer` | `onSecondaryContainer` | `primary` | `onSurface` | `accent` | `onSecondaryContainer` | `onSecondaryContainer` |
+| `navLabelColor` | color | `onSurfaceVariant` | `onSurfaceVariant` | `onSurfaceVariant` | `onSurfaceVariant` | `"#8e8e93"` | `onSurfaceVariant` | `onSurfaceVariant` |
+| `navLabelSelectedColor` | color | `onSurface` | `onSurface` | `primary` | `onSurface` | `accent` | `secondary` | `onSurface` |
+| `navLabelFontSize` | real | `12sp` | `12sp` | `12sp` | `12sp` | `10sp` | `12sp` | `12sp` |
+| `navLabelSelectedFontSize` | real | `12sp` | `12sp` | `14sp` | `12sp` | `10sp` | `12sp` | `12sp` |
+| `navLabelWeight` | int | `500` | `500` | `400` | `400` | `500` | `500` | `500` |
+| `navLabelSelectedWeight` | int | `700` | `700` | `400` | `600` | `500` | `700` | `700` |
+| `navLabelGap` | real | `4` | `4` | `4` | `2` | `2` | `4` | `4` |
+| `navBarLabelVisibility` | string | `"always"` | `"always"` | `"always"` | `"always"` | `"always"` | `"always"` | `"always"` |
+| `navRailLabelVisibility` | string | `"always"` | `"always"` | `"always"` | `"never"` | `"always"` | `"always"` | `"always"` |
+| `navRailItemHeight` | real | `56` | `56` | `72` | `40` | `56` | `56` | `56` |
+| `navRailSpacing` | real | `12` | `12` | `0` | `4` | `8` | `12` | `12` |
+| `navRailTopPadding` | real | `44` | `44` | `8` | `8` | `16` | `44` | `44` |
+| `navBadgeColor` | color | `error` | `error` | `error` | `"#c42b1c"` | `dark ? "#ff453a" : "#ff3b30"` | `error` | `error` |
+| `navBadgeTextColor` | color | `onError` | `onError` | `onError` | `"#ffffff"` | `"#ffffff"` | `onError` | `onError` |
+| `navBadgeSize` | real | `16` | `16` | `16` | `16` | `18` | `16` | `16` |
+| `navBadgeDotSize` | real | `6` | `6` | `8` | `6` | `8` | `6` | `6` |
+| `navBadgeFontSize` | real | `11sp` | `11sp` | `11sp` | `11sp` | `12sp` | `11sp` | `11sp` |
+| `navSuiteBreakpoint` | real | `600` | `600` | `600` | `600` | `600` | `600` | `600` |
+| `appBarCollapsedHeight` | real | `64` | `64` | `56` | `48` | `44` | `64` | `64` |
+| `appBarMediumHeight` | real | `112` | `112` | `112` | `96` | `96` | `112` | `112` |
+| `appBarLargeHeight` | real | `152` | `152` | `128` | `120` | `96` | `152` | `152` |
+| `appBarColor` | color | `surface` | `surface` | `toolBarColor` | `window` | `window` | `surface` | `surface` |
+| `appBarScrolledColor` | color | `surfaceContainer` | `surfaceContainer` | `toolBarColor` | `surfaceContainer` | `dark ? "#1c1c1ef0" : "#f9f9f9f0"` | `surfaceContainer` | `surface` |
+| `appBarDivider` | color | `"#00000000"` | `"#00000000"` | `"#00000000"` | `"#00000000"` | `"#00000000"` | `"#00000000"` | `"#00000000"` |
+| `appBarScrolledDivider` | color | `"#00000000"` | `"#00000000"` | `"#00000000"` | `outlineVariant` | `dark ? "#ffffff26" : "#0000004d"` | `"#00000000"` | `"#00000000"` |
+| `appBarTitleColor` | color | `onSurface` | `onSurface` | `toolBarTextColor` | `onSurface` | `onSurface` | `onSurface` | `onSurface` |
+| `appBarSmallTitleSize` | real | `22sp` | `22sp` | `titleFontSize` | `20sp` | `17sp` | `22sp` | `22sp` |
+| `appBarSmallTitleWeight` | int | `400` | `400` | `500` | `600` | `600` | `400` | `400` |
+| `appBarMediumTitleSize` | real | `24sp` | `24sp` | `headlineFontSize` | `24sp` | `34sp` | `26sp` | `24sp` |
+| `appBarLargeTitleSize` | real | `28sp` | `28sp` | `headlineFontSize` | `28sp` | `34sp` | `32sp` | `28sp` |
+| `appBarLargeTitleWeight` | int | `400` | `400` | `400` | `600` | `700` | `400` | `400` |
+| `appBarTitleCentered` | bool | `false` | `false` | `false` | `false` | `true` | `false` | `false` |
+| `appBarLargeTitleFades` | bool | `true` | `true` | `true` | `true` | `false` | `true` | `true` |
+| `appBarSideMargin` | real | `16` | `16` | `16` | `16` | `16` | `16` | `16` |
+| `appBarLargeTitleBottom` | real | `24` | `24` | `16` | `16` | `8` | `24` | `24` |
+| `pullMode` | int | `0` | `0` | `0` | `1` | `1` | `0` | `0` |
+| `pullThreshold` | real | `80` | `80` | `64` | `72` | `64` | `80` | `80` |
+| `pullMax` | real | `120` | `120` | `128` | `140` | `160` | `120` | `120` |
+| `pullSize` | real | `40` | `40` | `40` | `40` | `40` | `40` | `40` |
+| `pullStroke` | real | `3` | `3` | `3` | `2.5` | `2.5` | `3` | `3` |
+| `pullSpinner` | real | `24` | `24` | `24` | `24` | `22` | `24` | `24` |
+| `pullDiscColor` | color | `surfaceContainerHigh` | `surfaceContainerHigh` | `surfaceContainerHigh` | `"#00000000"` | `"#00000000"` | `surfaceContainerHigh` | `surface` |
+| `pullArcColor` | color | `primary` | `primary` | `accent` | `accent` | `"#8e8e93"` | `primary` | `primary` |
+| `sheetColor` | color | `surfaceContainerLow` | `surfaceContainerLow` | `surfaceContainerHighest` | `popupColor` | `dark ? "#1c1c1e" : "#ffffff"` | `surfaceContainerLow` | `surface` |
+| `sheetRadius` | real | `28` | `16` | `4` | `8` | `14` | `28` | `16` |
+| `sheetElevation` | real | `1` | `1` | `16` | `8` | `0` | `1` | `2` |
+| `sheetMaxWidth` | real | `640` | `640` | `640` | `640` | `640` | `640` | `640` |
+| `sheetTopInset` | real | `72` | `72` | `56` | `48` | `10` | `72` | `72` |
+| `sheetHandleWidth` | real | `32` | `32` | `32` | `40` | `36` | `32` | `32` |
+| `sheetHandleHeight` | real | `4` | `4` | `4` | `4` | `5` | `4` | `4` |
+| `sheetHandleColor` | color | `onSurfaceVariant` | `onSurfaceVariant` | `outline` | `outlineVariant` | `dark ? "#5a5a5f" : "#c7c7cc"` | `onSurfaceVariant` | `onSurfaceVariant` |
+| `sheetHandleArea` | real | `36` | `36` | `24` | `24` | `20` | `36` | `36` |
+| `sheetPadding` | real | `16` | `16` | `16` | `16` | `16` | `16` | `16` |
+| `paneColor` | color | `surfaceContainerLow` | `surfaceContainerLow` | `surface` | `cardFill` | `cellFill` | `surfaceContainerLow` | `surface` |
+| `frameOutline` | color | `outlineVariant` | `outlineVariant` | `outlineVariant` | `dark ? "#ffffff12" : "#00000014"` | `"#00000000"` | `outlineVariant` | `outlineVariant` |
+| `frameOutlineWidth` | real | `1` | `1` | `1` | `1` | `0` | `1` | `0` |
+| `framePadding` | real | `12` | `10` | `16` | `16` | `16` | `16` | `10` |
+| `groupBoxSpacing` | real | `spacing * 0.5` | `spacing * 0.5` | `8` | `spacing * 0.5` | `spacing * 0.5` | `spacing * 0.5` | `spacing * 0.5` |
+| `labelColor` | color | `onSurface` | `onSurface` | `onSurface` | `textPrimary` | `label` | `onSurface` | `onSurface` |
+| `titleColor` | color | `onSurfaceVariant` | `onSurfaceVariant` | `onSurfaceVariant` | `textSecondary` | `labelSecondaryOpaque` | `onSurfaceVariant` | `onSurfaceVariant` |
+| `iconSize` | real | `18` | `18` | `18` | `16` | `22` | `20` | `18` |
+| `popupColor` | color | `surfaceContainerHigh` | `surfaceContainerHigh` | `surfaceContainerHigh` | `flyoutFill` | `sheetFill` | `surfaceContainerHigh` | `surface` |
+| `popupRadius` | real | `4` | `8` | `4` | `overlayRadius` | `sheetRadius` | `shapeLarge` | `12` |
+| `popupPadding` | real | `12` | `12` | `16` | `16` | `16` | `12` | `12` |
+| `popupMargin` | real | `12` | `12` | `12` | `12` | `16` | `12` | `12` |
+| `scrimOpacity` | real | `0.32` | `0.32` | `0.32` | `0.3` | `0.4` | `0.32` | `0.32` |
+| `dialogPadding` | real | `24` | `16` | `24` | `24` | `20` | `24` | `16` |
+| `dialogTopPadding` | real | `dialogPadding` | `dialogPadding` | `20` | `24` | `20` | `dialogPadding` | `dialogPadding` |
+| `dialogHeaderPadding` | real | `dialogPadding` | `dialogPadding` | `dialogPadding` | `24` | `20` | `dialogPadding` | `dialogPadding` |
+| `dialogHeaderGap` | real | `0` | `0` | `0` | `12` | `4` | `0` | `0` |
+| `dialogFooterPadding` | real | `dialogPadding` | `dialogPadding` | `8` | `24` | `8` | `dialogPadding` | `dialogPadding` |
+| `dialogFooterHeight` | real | `0` | `0` | `52` | `compact ? 80 : 88` | `56` | `0` | `0` |
+| `dialogRadius` | real | `28` | `12` | `4` | `overlayRadius` | `sheetRadius` | `shapeExtraLarge` | `16` |
+| `dialogTitleFontSize` | real | `titleFontSize` | `titleFontSize` | `titleFontSize` | `titleFontSize` | `textSize(17sp * 8 / 7)` | `headlineFontSize` | `titleFontSize` |
+| `dialogModal` | bool | `true` | `true` | `true` | `true` | `true` | `true` | `true` |
+| `dialogButtonColor` | color | `flatButtonTextColor` | `flatButtonTextColor` | `flatHighlightedButtonTextColor` | `accentText` | `tint` | `flatButtonTextColor` | `flatButtonTextColor` |
+| `menuWidth` | real | `220` | `200` | `200` | `compact ? 180 : 220` | `250` | `200` | `200` |
+| `menuFixedWidth` | bool | `false` | `false` | `false` | `false` | `false` | `false` | `false` |
+| `menuCascade` | bool | `platformMenuCascade()` | `platformMenuCascade()` | `platformMenuCascade()` | `platformMenuCascade()` | `platformMenuCascade()` | `platformMenuCascade()` | `platformMenuCascade()` |
+| `menuOverlap` | real | `0` | `0` | `0` | `4` | `0` | `0` | `0` |
+| `menuShowDelay` | int | `platformMenuShowDelay()` | `platformMenuShowDelay()` | `platformMenuShowDelay()` | `platformMenuShowDelay()` | `platformMenuShowDelay()` | `platformMenuShowDelay()` | `platformMenuShowDelay()` |
+| `menuColor` | color | `surfaceContainer` | `surfaceContainer` | `surfaceContainerHigh` | `flyoutFill` | `sheetFill` | `surfaceContainerLow` | `surface` |
+| `menuRadius` | real | `4` | `8` | `4` | `overlayRadius` | `sheetRadius` | `shapeLarge` | `12` |
+| `menuPadding` | real | `8` | `8` | `8` | `4` | `6` | `4` | `8` |
+| `menuMargin` | real | `popupMargin` | `popupMargin` | `0` | `popupMargin` | `popupMargin` | `popupMargin` | `popupMargin` |
+| `menuItemRadius` | real | `0` | `0` | `0` | `0` | `8` | `shapeMedium` | `8` |
+| `menuSidePadding` | real | `menuPadding` | `menuPadding` | `0` | `menuPadding` | `6` | `4` | `menuPadding` |
+| `menuFontSize` | real | `fontSize` | `fontSize` | `largeFontSize - 2` | `fontSize` | `fontSize` | `fontSize` | `textSize(18sp)` |
+| `menuItemPadding` | real | `padding` | `padding` | `16` | `compact ? 11 : 14` | `16` | `12` | `padding` |
+| `menuItemHeight` | real | `48` | `44` | `48` | `compact ? 34 : 44` | `44` | `48` | `44` |
+| `menuItemVerticalPadding` | real | `delegateVerticalPadding` | `delegateVerticalPadding` | `12` | `delegateVerticalPadding` | `delegateVerticalPadding` | `delegateVerticalPadding` | `delegateVerticalPadding` |
+| `menuCheckLeading` | bool | `false` | `false` | `false` | `true` | `false` | `false` | `false` |
+| `drawerColor` | color | `surfaceContainerLow` | `surfaceContainerLow` | `surfaceContainerHighest` | `flyoutFill` | `gray6` | `surfaceContainerLow` | `surface` |
+| `drawerWidth` | real | `304` | `304` | `256` | `320` | `320` | `304` | `304` |
+| `drawerPadding` | real | `framePadding` | `framePadding` | `8` | `8` | `8` | `12` | `framePadding` |
+| `drawerSpacing` | real | `spacing` | `spacing` | `0` | `4` | `4` | `spacing` | `spacing` |
+| `drawerRadius` | real | `0` | `0` | `0` | `0` | `0` | `shapeLarge` | `0` |
+| `drawerDragMargin` | real | `20` | `20` | `20` | `20` | `20` | `20` | `20` |
+| `toolTipColor` | color | `inverseSurface` | `inverseSurface` | `toolTipBase` | `flyoutFill` | `dark ? "#48484a" : "#2c2c2e"` | `inverseSurface` | `surface` |
+| `toolTipTextColor` | color | `inverseOnSurface` | `inverseOnSurface` | `toolTipText` | `textPrimary` | `"#ffffff"` | `inverseOnSurface` | `onSurface` |
+| `toolTipOutline` | color | `"#00000000"` | `"#00000000"` | `"#00000000"` | `dark ? "#ffffff24" : "#00000024"` | `"#00000000"` | `"#00000000"` | `edgeColor` |
+| `toolTipOutlineWidth` | real | `0` | `0` | `0` | `1` | `0` | `0` | `1` |
+| `toolTipRadius` | real | `4` | `6` | `4` | `controlRadius` | `8` | `shapeExtraSmall` | `8` |
+| `toolTipPadding` | real | `8` | `8` | `8` | `8` | `8` | `8` | `8` |
+| `popupEnterDuration` | real | `220` | `0` | `150` | `83` | `200` | `220` | `0` |
+| `popupExitDuration` | real | `150` | `0` | `75` | `83` | `150` | `150` | `0` |
+| `popupEnterScale` | real | `0.9` | `1` | `0.8` | `1` | `1` | `0.9` | `1` |
+| `toolTipFadeDuration` | real | `150` | `0` | `150` | `83` | `150` | `150` | `0` |
+| `toolTipDelay` | real | `500` | `500` | `500` | `500` | `500` | `500` | `500` |
+| `toolTipTimeout` | real | `3000` | `3000` | `3000` | `5000` | `5000` | `3000` | `3000` |
+| `toolTipGap` | real | `4` | `4` | `16` | `4` | `4` | `4` | `4` |
+| `toolTipHorizontalPadding` | real | `toolTipPadding` | `toolTipPadding` | `16` | `toolTipPadding` | `toolTipPadding` | `toolTipPadding` | `toolTipPadding` |
+| `toolTipMinHeight` | real | `0` | `0` | `32` | `0` | `0` | `0` | `0` |
+| `toolTipFontSize` | real | `smallFontSize` | `smallFontSize` | `smallFontSize` | `smallFontSize` | `smallFontSize` | `smallFontSize` | `smallFontSize` |
+| `toolTipFontWeight` | int | `0` | `0` | `500` | `0` | `0` | `0` | `0` |
+| `toastColor` | color | `inverseSurface` | `inverseSurface` | `inverseSurface` | `inverseSurface` | `dark ? "#48484a" : "#2c2c2e"` | `inverseSurface` | `inverseSurface` |
+| `toastTextColor` | color | `inverseOnSurface` | `inverseOnSurface` | `inverseOnSurface` | `inverseOnSurface` | `"#ffffff"` | `inverseOnSurface` | `inverseOnSurface` |
+| `toastFontSize` | real | `fontSize` | `fontSize` | `fontSize` | `fontSize` | `15` | `fontSize` | `fontSize` |
+| `toastRadius` | real | `4` | `radius` | `4` | `overlayRadius` | `14` | `shapeExtraSmall` | `radius` |
+| `toastMinHeight` | real | `48` | `48` | `48` | `48` | `44` | `48` | `48` |
+| `toastPaddingX` | real | `16` | `16` | `16` | `16` | `16` | `16` | `16` |
+| `toastPaddingY` | real | `12` | `12` | `14` | `12` | `12` | `12` | `12` |
+| `toastMargin` | real | `24` | `24` | `8` | `24` | `24` | `24` | `24` |
+| `pageColor` | color | `surface` | `surface` | `surface` | `windowFill` | `groupedBackground` | `surface` | `surface` |
+| `toolBarColor` | color | `surfaceContainer` | `surfaceContainer` | `customPrimary ? primary : surfaceContainer` | `windowFill` | `barFill` | `surface` | `surface` |
+| `toolBarTextColor` | color | `onSurface` | `onSurface` | `customPrimary ? onPrimary : onSurface` | `textPrimary` | `tint` | `onSurface` | `onSurface` |
+| `toolBarHeight` | real | `56` | `52` | `56` | `compact ? 48 : 56` | `44` | `64` | `52` |
+| `toolBarPadding` | real | `4` | `4` | `4` | `4` | `8` | `4` | `4` |
+| `tabBarColor` | color | `surfaceContainer` | `surfaceContainer` | `surfaceContainer` | `windowFill` | `barFill` | `surface` | `surface` |
+| `tabHeight` | real | `48` | `44` | `48` | `compact ? 40 : 48` | `49` | `48` | `44` |
+| `tabTextColor` | color | `onSurfaceVariant` | `onSurfaceVariant` | `onSurfaceVariant` | `textSecondary` | `gray` | `onSurfaceVariant` | `onSurfaceVariant` |
+| `tabSelectedTextColor` | color | `accent` | `accent` | `accent` | `textPrimary` | `tint` | `primary` | `accentInk` |
+| `tabIndicatorColor` | color | `accent` | `accent` | `accent` | `accentFill` | `"#00000000"` | `primary` | `accent` |
+| `tabIndicatorHeight` | real | `3` | `2` | `2` | `3` | `0` | `3` | `2` |
+| `tabSpacing` | real | `0` | `0` | `0` | `0` | `0` | `0` | `0` |
+| `tabButtonPadding` | real | `12` | `12` | `16` | `12` | `12` | `12` | `12` |
+| `pageIndicatorSize` | real | `8` | `7` | `8` | `6` | `7` | `8` | `7` |
+| `pageIndicatorSpacing` | real | `8` | `8` | `8` | `8` | `9` | `8` | `8` |
+| `pageIndicatorColor` | color | `Dil.alpha(onSurfaceVariant, 0.4)` | `Dil.alpha(onSurfaceVariant, 0.4)` | `Dil.alpha(onSurface, 0.38)` | `controlStrongStrokeDisabled` | `gray3` | `Dil.alpha(onSurfaceVariant, 0.4)` | `Dil.alpha(onSurfaceVariant, 0.4)` |
+| `pageIndicatorCurrentColor` | color | `primary` | `primary` | `accent` | `controlStrongFill` | `labelSecondaryOpaque` | `primary` | `primary` |
+| `pageIndicatorPressedColor` | color | `Dil.alpha(pageIndicatorCurrentColor, 0.5)` | `Dil.alpha(pageIndicatorCurrentColor, 0.5)` | `Dil.alpha(onSurface, 0.6)` | `Dil.alpha(pageIndicatorCurrentColor, 0.5)` | `Dil.alpha(pageIndicatorCurrentColor, 0.5)` | `Dil.alpha(pageIndicatorCurrentColor, 0.5)` | `Dil.alpha(pageIndicatorCurrentColor, 0.5)` |
+| `pageIndicatorPadding` | real | `pageIndicatorSpacing * 0.5` | `pageIndicatorSpacing * 0.5` | `8` | `pageIndicatorSpacing * 0.5` | `pageIndicatorSpacing * 0.5` | `pageIndicatorSpacing * 0.5` | `pageIndicatorSpacing * 0.5` |
+| `splitHandleWidth` | real | `8` | `6` | `8` | `compact ? 4 : 8` | `8` | `8` | `6` |
+| `splitHandleColor` | color | `outlineVariant` | `outlineVariant` | `outlineVariant` | `dividerStroke` | `separator` | `outlineVariant` | `outlineVariant` |
+| `splitHandleHoverColor` | color | `outline` | `outline` | `outline` | `controlStrongStroke` | `gray2` | `outline` | `outline` |
+| `splitHandlePressedColor` | color | `primary` | `primary` | `accent` | `accentFill` | `tint` | `primary` | `primary` |
+| `splitGripColor` | color | `"#00000000"` | `"#00000000"` | `"#00000000"` | `"#00000000"` | `"#00000000"` | `"#00000000"` | `"#00000000"` |
+| `splitGripLength` | real | `0` | `0` | `0` | `0` | `0` | `0` | `0` |
+| `splitGripThickness` | real | `0` | `0` | `0` | `0` | `0` | `0` | `0` |
+| `splitGripPressedLength` | real | `0` | `0` | `0` | `0` | `0` | `0` | `0` |
+| `splitGripPressedThickness` | real | `0` | `0` | `0` | `0` | `0` | `0` | `0` |
+| `transitionDuration` | real | `220` | `180` | `300` | `250` | `350` | `motionDefaultSpatial` | `180` |
+| `scrollBarColor` | color | `Dil.alpha(onSurfaceVariant, 0.6)` | `Dil.alpha(onSurfaceVariant, 0.6)` | `Dil.alpha(onSurface, 0.38)` | `controlStrongFill` | `"#00000080"` | `Dil.alpha(onSurfaceVariant, 0.6)` | `Dil.alpha(onSurfaceVariant, 0.6)` |
+| `scrollBarPressedColor` | color | `onSurfaceVariant` | `onSurfaceVariant` | `Dil.alpha(onSurface, 0.6)` | `textSecondary` | `"#000000b3"` | `onSurfaceVariant` | `onSurfaceVariant` |
+| `scrollBarTrackColor` | color | `"#00000000"` | `"#00000000"` | `"#00000000"` | `"#00000000"` | `"#00000000"` | `"#00000000"` | `"#00000000"` |
+| `textFieldFloatingLabel` | bool | `false` | `false` | `true` | `false` | `false` | `false` | `false` |
+| `textFieldPaddingX` | real | `padding` | `padding` | `16` | `compact ? 10 : 12` | `12` | `16` | `14` |
+| `textFieldPaddingY` | real | `padding * 0.5` | `padding * 0.5` | `16` | `compact ? 5 : 8` | `10` | `padding * 0.5` | `padding * 0.5` |
+| `textFieldMinHeight` | real | `touchTarget + spacing` | `touchTarget + spacing` | `56` | `compact ? 32 : 44` | `44` | `56` | `touchTarget` |
+| `spinBoxOutlined` | bool | `false` | `false` | `true` | `true` | `true` | `false` | `true` |
+| `spinBoxColor` | color | `buttonColor` | `surfaceVariant` | `surface` | `buttonColor` | `buttonColor` | `buttonColor` | `surface` |
+| `spinBoxIndicatorRadius` | real | `smallRadius` | `smallRadius` | `4` | `controlRadius` | `controlRadius` | `shapeExtraSmall` | `Math.max(0, radius - spinBoxIndicatorInset)` |
+| `spinBoxIndicatorInset` | real | `buttonInset` | `buttonInset` | `buttonInset` | `buttonInset` | `buttonInset` | `buttonInset` | `4` |
+| `tumblerRowHeight` | real | `touchTarget` | `touchTarget` | `40` | `touchTarget` | `touchTarget` | `touchTarget` | `touchTarget` |
+| `tumblerFontSize` | real | `largeFontSize` | `largeFontSize` | `largeFontSize` | `largeFontSize` | `largeFontSize` | `largeFontSize` | `largeFontSize` |
+| `comboBoxFillsWidth` | bool | `true` | `true` | `false` | `true` | `true` | `true` | `true` |
+| `comboTriangle` | bool | `false` | `false` | `true` | `false` | `false` | `false` | `false` |
+| `delegateHighlight` | color | `secondaryContainer` | `secondaryContainer` | `listHighlightColor` | `subtleFillSecondary` | `fillTertiary` | `secondaryContainer` | `secondaryContainer` |
+| `delegateHighlightText` | color | `onSecondaryContainer` | `onSecondaryContainer` | `onSurface` | `textPrimary` | `label` | `onSecondaryContainer` | `onSecondaryContainer` |
+| `comboPopupOverBox` | bool | `false` | `false` | `false` | `true` | `false` | `false` | `false` |
+| `comboPopupElevation` | real | `2` | `0` | `8` | `16` | `24` | `2` | `1` |
+| `comboPopupColor` | color | `surfaceContainerHigh` | `surfaceContainerHigh` | `surfaceContainerHigh` | `flyoutFill` | `sheetFill` | `surfaceContainerLow` | `surface` |
+| `comboPopupRadius` | real | `smallRadius` | `smallRadius` | `4` | `overlayRadius` | `sheetRadius` | `shapeLarge` | `12` |
+| `comboPopupPadding` | real | `4` | `4` | `8` | `4` | `6` | `4` | `4` |
+| `comboRowInset` | real | `4` | `4` | `0` | `4` | `6` | `4` | `4` |
+| `comboRowRadius` | real | `smallRadius` | `smallRadius` | `0` | `controlRadius` | `8` | `shapeMedium` | `8` |
+| `comboRowHighlight` | color | `delegateHighlight` | `delegateHighlight` | `delegateHighlight` | `subtleFillSecondary` | `rowPressed` | `tertiaryContainer` | `delegateHighlight` |
+| `comboRowHighlightText` | color | `onSecondaryContainer` | `onSecondaryContainer` | `accent` | `onSecondaryContainer` | `onSecondaryContainer` | `onTertiaryContainer` | `onSecondaryContainer` |
+| `comboRowsAccent` | bool | `false` | `false` | `true` | `false` | `false` | `false` | `false` |
+| `comboCurrentFill` | bool | `true` | `true` | `false` | `false` | `false` | `true` | `true` |
+| `comboCurrentCheck` | bool | `false` | `false` | `false` | `false` | `true` | `false` | `false` |
+| `comboBoxMinWidth` | real | `0` | `0` | `112` | `0` | `0` | `0` | `0` |
+| `comboPopupMaxRows` | real | `5` | `5` | `0` | `5` | `5` | `5` | `5` |
+| `buttonElevation` | real | `0` | `0` | `2` | `0` | `0` | `0` | `0` |
+| `buttonDownElevation` | real | `0` | `0` | `8` | `0` | `0` | `0` | `0` |
+| `paneElevation` | real | `0` | `0` | `0` | `0` | `0` | `0` | `0` |
+| `toolBarElevation` | real | `0` | `0` | `0` | `0` | `0` | `0` | `0` |
+| `popupElevation` | real | `2` | `0` | `8` | `16` | `24` | `2` | `1` |
+| `dialogElevation` | real | `3` | `0` | `24` | `64` | `40` | `3` | `2` |
+| `menuElevation` | real | `2` | `0` | `8` | `16` | `24` | `2` | `1` |
+| `drawerElevation` | real | `0` | `0` | `16` | `0` | `0` | `0` | `2` |
+| `delegateVerticalPadding` | real | `0` | `0` | `8` | `compact ? 10 : 0` | `0` | `0` | `0` |
+| `timePickerDialSize` | real | `256` | `256` | `256` | `256` | `256` | `256` | `256` |
+| `timePickerDialColor` | color | `surfaceContainerHighest` | `surfaceContainerHighest` | `dark ? "#383838" : "#eeeeee"` | `surfaceContainerHighest` | `surfaceContainerHighest` | `surfaceContainerHighest` | `surfaceContainerHighest` |
+| `timePickerHandColor` | color | `accent` | `accent` | `primary` | `primary` | `primary` | `primary` | `accent` |
+| `timePickerOnHandColor` | color | `onAccent` | `onAccent` | `onPrimary` | `onPrimary` | `onPrimary` | `onPrimary` | `onAccent` |
+| `timePickerNumberColor` | color | `onSurface` | `onSurface` | `onSurface` | `onSurface` | `onSurface` | `onSurface` | `onSurface` |
+| `timePickerInnerNumberColor` | color | `onSurfaceVariant` | `onSurfaceVariant` | `onSurfaceVariant` | `onSurfaceVariant` | `onSurfaceVariant` | `onSurfaceVariant` | `onSurfaceVariant` |
+| `timePickerBoxColor` | color | `surfaceContainerHighest` | `surfaceContainerHighest` | `dark ? "#383838" : "#eeeeee"` | `surfaceContainerHighest` | `surfaceContainerHighest` | `surfaceContainerHighest` | `surfaceContainerHighest` |
+| `timePickerOnBoxColor` | color | `onSurface` | `onSurface` | `onSurface` | `onSurface` | `onSurface` | `onSurface` | `onSurface` |
+| `timePickerSelectedBoxColor` | color | `primaryContainer` | `primaryContainer` | `primaryContainer` | `primaryContainer` | `primaryContainer` | `primaryContainer` | `primaryContainer` |
+| `timePickerOnSelectedBoxColor` | color | `onPrimaryContainer` | `onPrimaryContainer` | `onPrimaryContainer` | `onPrimaryContainer` | `onPrimaryContainer` | `onPrimaryContainer` | `onPrimaryContainer` |
+| `timePickerPeriodColor` | color | `secondaryContainer` | `secondaryContainer` | `primaryContainer` | `secondaryContainer` | `secondaryContainer` | `tertiaryContainer` | `secondaryContainer` |
+| `timePickerOnPeriodColor` | color | `onSecondaryContainer` | `onSecondaryContainer` | `onPrimaryContainer` | `onSecondaryContainer` | `onSecondaryContainer` | `onTertiaryContainer` | `onSecondaryContainer` |
+| `timePickerBoxRadius` | real | `12` | `12` | `4` | `12` | `12` | `12` | `12` |
+| `timePickerDisplayFontSize` | real | `52sp` | `52sp` | `56sp` | `52sp` | `52sp` | `52sp` | `52sp` |
+| `timePickerNumberFontSize` | real | `18sp` | `18sp` | `16sp` | `18sp` | `18sp` | `18sp` | `18sp` |
+| `datePickerCellSize` | real | `40` | `40` | `40` | `40` | `44` | `40` | `40` |
+| `datePickerFontSize` | real | `14sp` | `14sp` | `14sp` | `14sp` | `17sp` | `14sp` | `14sp` |
+| `datePickerHeadlineFontSize` | real | `28sp` | `26sp` | `32sp` | `24sp` | `28sp` | `32sp` | `26sp` |
+| `datePickerCircle` | bool | `true` | `true` | `true` | `false` | `true` | `true` | `true` |
+| `datePickerCellRadius` | real | `20` | `20` | `20` | `4` | `22` | `20` | `20` |
+| `datePickerSelectedColor` | color | `accent` | `accent` | `primary` | `accent` | `accent` | `accent` | `accent` |
+| `datePickerOnSelectedColor` | color | `onAccent` | `onAccent` | `onPrimary` | `onAccent` | `onAccent` | `onAccent` | `onAccent` |
+| `datePickerTodayColor` | color | `accent` | `accent` | `primary` | `accent` | `accent` | `accent` | `accent` |
+| `datePickerDayColor` | color | `onSurface` | `onSurface` | `onSurface` | `onSurface` | `onSurface` | `onSurface` | `onSurface` |
+| `datePickerOtherMonthColor` | color | `Dil.alpha(onSurfaceVariant, 0.7)` | `Dil.alpha(onSurfaceVariant, 0.7)` | `Dil.alpha(onSurfaceVariant, 0.7)` | `Dil.alpha(onSurfaceVariant, 0.7)` | `Dil.alpha(onSurfaceVariant, 0.7)` | `Dil.alpha(onSurfaceVariant, 0.7)` | `Dil.alpha(onSurfaceVariant, 0.7)` |
+| `datePickerDisabledColor` | color | `Dil.alpha(onSurface, 0.38)` | `Dil.alpha(onSurface, 0.38)` | `Dil.alpha(onSurface, 0.38)` | `Dil.alpha(onSurface, 0.38)` | `Dil.alpha(onSurface, 0.38)` | `Dil.alpha(onSurface, 0.38)` | `Dil.alpha(onSurface, 0.38)` |
+| `datePickerWeekdayColor` | color | `onSurfaceVariant` | `onSurfaceVariant` | `onSurfaceVariant` | `onSurfaceVariant` | `onSurfaceVariant` | `onSurfaceVariant` | `onSurfaceVariant` |
+| `datePickerHeaderColor` | color | `onSurface` | `onSurface` | `onSurface` | `onSurface` | `onSurface` | `onSurface` | `onSurface` |
+| `datePickerRangeColor` | color | `Dil.alpha(accent, 0.18)` | `Dil.alpha(accent, 0.18)` | `Dil.alpha(primary, 0.12)` | `Dil.alpha(accent, 0.16)` | `Dil.alpha(accent, 0.16)` | `secondaryContainer` | `Dil.alpha(accent, 0.18)` |
+| `datePickerOnRangeColor` | color | `onSurface` | `onSurface` | `onSurface` | `onSurface` | `onSurface` | `onSurface` | `onSurface` |
+| `datePickerErrorColor` | color | `error` | `error` | `error` | `error` | `error` | `error` | `error` |
 
 ## Only in some styles
 
@@ -628,6 +629,50 @@ full role set and its shape and motion scales for materialyou.
 | `trackStopColor` | color | `primary` |
 | `progressGap` | real | `4` |
 
+### neu (39)
+
+| property | type | value |
+|---|---|---|
+| `surfaceLight` | color | `"#e2e5e8"` |
+| `surfaceDark` | color | `"#1a222b"` |
+| `lightAngle` | real | `315` |
+| `depthDistance` | real | `12` |
+| `depthBlur` | real | `24` |
+| `depthShade` | real | `0.1` |
+| `depthAlpha` | real | `0.55` |
+| `highlightAlpha` | real | `0.3` |
+| `faceShade` | real | `0.03` |
+| `glintAmount` | real | `0.25` |
+| `lampDx` | real | `-Math.sin(lightAngle * Math.PI / 180)` |
+| `lampDy` | real | `Math.cos(lightAngle * Math.PI / 180)` |
+| `towardsLamp` | real | `180 - lightAngle` |
+| `fromLamp` | real | `360 - lightAngle` |
+| `surfaceL` | real | `Dil.oklchL(surface)` |
+| `surfaceC` | real | `Dil.oklchC(surface)` |
+| `surfaceH` | real | `Dil.oklchH(surface)` |
+| `shadeGain` | real | `Math.min(1.6, Math.max(1, 1.9 - surfaceL * ...` |
+| `shadowDarkColor` | color | `Dil.oklch(surfaceL - depthShade * shadeGain...` |
+| `shadowLightColor` | color | `Dil.oklch(surfaceL + depthShade * shadeGain...` |
+| `faceDarkColor` | color | `Dil.oklch(surfaceL - faceShade, surfaceC, s...` |
+| `faceLightColor` | color | `Dil.oklch(surfaceL + faceShade, surfaceC, s...` |
+| `glintColor` | color | `Dil.oklch(0.97, surfaceC, surfaceH, Math.mi...` |
+| `castShadowColor` | color | `Dil.oklch(surfaceL * 0.15, surfaceC, surfac...` |
+| `surfaceL3` | real | `surfaceL * surfaceL * surfaceL` |
+| `edgeL` | real | `surfaceL < 0.5637 ? Math.cbrt(Math.min(3.4 ...` |
+| `errorL` | real | `surfaceL < 0.5637 ? Math.max(0.65, Math.cbr...` |
+| `edgeColor` | color | `Dil.oklch(edgeL, surfaceC, surfaceH)` |
+| `fieldEdgeColor` | color | `Dil.oklch(surfaceL + (edgeL - surfaceL) * 0...` |
+| `grooveColor` | color | `Dil.oklch(surfaceL - depthShade * 0.45 * sh...` |
+| `capL` | real | `Math.max(surfaceL + 0.08, 0.84)` |
+| `capTopColor` | color | `Dil.oklch(capL - 0.01, surfaceC * 0.5, surf...` |
+| `capBottomColor` | color | `Dil.oklch(capL - 0.035, surfaceC * 0.5, sur...` |
+| `capRimLightColor` | color | `Dil.oklch(capL + 0.04, surfaceC * 0.5, surf...` |
+| `capRimDarkColor` | color | `Dil.oklch(capL - 0.05, surfaceC * 0.5, surf...` |
+| `knobDarkColor` | color | `Dil.oklch(surfaceL - 0.03, surfaceC, surfaceH)` |
+| `knobRimDarkColor` | color | `Dil.oklch(surfaceL - 0.09, surfaceC, surfaceH)` |
+| `knobRimLightColor` | color | `Dil.oklch(surfaceL - 0.02, surfaceC, surfaceH)` |
+| `accentInk` | color | `customAccent ? accent : (dark ? "#3f97eb" :...` |
+
 ## Functions
 
 - **material**: `textSize()`, `platformMenuCascade()`, `platformMenuShowDelay()`
@@ -636,3 +681,4 @@ full role set and its shape and motion scales for materialyou.
 - **fluent**: `accentShade()`, `platformCompact()`, `textSize()`, `platformMenuCascade()`, `platformMenuShowDelay()`
 - **cupertino**: `textSize()`, `platformDesktopInputs()`, `platformMenuCascade()`, `platformMenuShowDelay()`, `platformRowSeparators()`
 - **materialyou**: `variantIndex()`, `m3()`, `textSize()`, `platformMenuCascade()`, `platformMenuShowDelay()`
+- **neu**: `textSize()`, `platformMenuCascade()`, `platformMenuShowDelay()`

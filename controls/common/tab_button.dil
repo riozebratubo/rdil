@@ -33,6 +33,10 @@ TabButton : ButtonBase {
     // screen can read it, and set it on a tab outside a bar.
     // One of a set (see the top): TabButton is autoExclusive.
     autoExclusive: true
+    // Checkable, as a tab is: the arrows go from tab to tab only among the
+    // checkable ones of a set (ButtonBase), and a tab never was (controls
+    // review 2026-12-25: Left and Right did nothing in a TabBar).
+    checkable: true
 
     textColor: !control.enabled ? Theme.disabledText
                             : control.checked  ? Theme.tabSelectedTextColor

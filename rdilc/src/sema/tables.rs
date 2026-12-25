@@ -790,6 +790,7 @@ pub static kGlow: &[PropSpec] = &[
 
 /// RectangularShadow: a CSS box-shadow of the item's own box, drawn per pixel.
 /// `offset` is written per axis; `antialiasing` and `cached` change nothing.
+/// `inset` is CSS's: the shadow inside the box.
 pub static kRectShadow: &[PropSpec] = &[
     PropSpec { name: "offset.x", ty: TypeKind::Real, length: true, geometry: false, sink: Sink::Field, field: "offset_x", elem: TypeKind::Unknown, enum_type: None, native: None },
     PropSpec { name: "offset.y", ty: TypeKind::Real, length: true, geometry: false, sink: Sink::Field, field: "offset_y", elem: TypeKind::Unknown, enum_type: None, native: None },
@@ -803,6 +804,7 @@ pub static kRectShadow: &[PropSpec] = &[
     PropSpec { name: "color", ty: TypeKind::Color, length: false, geometry: false, sink: Sink::Field, field: "color", elem: TypeKind::Unknown, enum_type: None, native: None },
     PropSpec { name: "antialiasing", ty: TypeKind::Bool, length: false, geometry: false, sink: Sink::Field, field: "antialiasing", elem: TypeKind::Unknown, enum_type: None, native: None },
     PropSpec { name: "cached", ty: TypeKind::Bool, length: false, geometry: false, sink: Sink::Accepted, field: "", elem: TypeKind::Unknown, enum_type: None, native: None },
+    PropSpec { name: "inset", ty: TypeKind::Bool, length: false, geometry: false, sink: Sink::Field, field: "inset", elem: TypeKind::Unknown, enum_type: None, native: None },
 ];
 
 /// A chapter's HTML, laid out and paginated as dil::doc does it -- an app's

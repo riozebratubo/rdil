@@ -73,8 +73,9 @@ Menu : ControlBase {
     // ends, skipping separators and rows that are disabled or hidden -- Return
     // and Enter pick it, and the pointer resting on a row takes it there, as
     // Menu has it. The menu takes the keyboard as it opens (Menu
-    // has focus: true); what had it before is not given it back when the menu
-    // closes.
+    // has focus: true), in its own layer: what had it on the page before
+    // still has it there, and gets the keys again once the menu closes
+    // (tests/regress/controls-1225).
     property int currentIndex: -1
     property color color: Theme.menuColor
     // How far it is raised, which is how big a shadow Material style gives it.

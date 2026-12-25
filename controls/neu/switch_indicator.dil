@@ -1,0 +1,63 @@
+// SwitchIndicator -- the track and thumb of a Switch, in the neu style: a
+// light cap riding in a groove cut into the surface. The groove fills with
+// the accent when it is on; the cap never changes, so on and off are told
+// apart by where it is and what is behind it.
+
+import "neu_cap.dil"
+import "state_layer.dil"
+
+SwitchIndicator : Item {
+    id: art
+
+    property real position: 0      // 0 off, 1 on
+    property bool checked: false
+    property bool pressed: false
+    property bool hovered: false
+    property bool focused: false
+    property bool active: true
+    // Laid out right to left (the Switch turns this art over): the lamp does
+    // not move with the reading direction, and nothing here needs it to.
+    property bool mirrored: false
+
+    readonly property real trackW: Theme.switchWidth
+    readonly property real trackH: Theme.switchHeight
+    readonly property real thumb: Theme.switchThumbSize
+    readonly property real pad: (art.trackH - art.thumb) * 0.5
+    readonly property real thumbX: art.pad + art.position * (art.trackW - art.thumb - art.pad * 2)
+
+    width: art.trackW
+    height: art.trackH
+    opacity: art.active ? 1 : 0.5
+
+    // The groove: darker than the paper, with a tight shadow under the edge
+    // nearest the lamp.
+    Rectangle {
+        anchors.fill: parent
+        radius: art.trackH * 0.5
+        color: art.position > 0.5 ? Theme.switchTrackOnColor : Theme.switchTrackColor
+        Behavior on color { ColorAnimation { duration: 400; easing.type: Easing.OutQuint } }
+    }
+    RectangularShadow {
+        inset: true
+        anchors.fill: parent
+        radius: art.trackH * 0.5
+        offset.x: Theme.lampDx * 1.41421356
+        offset.y: Theme.lampDy * 1.41421356
+        blur: 2
+        color: Dil.rgba(0, 0, 0, 0.25)
+    }
+
+    NeuCap {
+        x: art.thumbX
+        y: art.pad
+        width: art.thumb
+        height: art.thumb
+    }
+
+    StateLayer {
+        anchors.fill: parent
+        cornerRadius: art.trackH * 0.5
+        focused: art.focused
+        active: art.active
+    }
+}

@@ -1,0 +1,69 @@
+// NeuWell -- a hollow carved into the surface: what a text box, a check box,
+// a radio button and a slider's track sit in.
+//
+// The inset pair is always on: dark under the edge nearest the lamp, lit
+// under the far one, over a face that is darker towards the lamp. A well is
+// found by its edge as much as its shadow, so `edge` draws a tonal line
+// round it. Three quads: the face and two inset RectangularShadows.
+
+
+NeuWell : Item {
+    id: art
+
+    property real  cornerRadius: 12
+    property real  depth: 0.33
+    property bool  edge: true
+    property color edgeColor: Theme.fieldEdgeColor
+    property real  edgeWidth: 1
+    // A well filled with one colour instead of the shaded surface.
+    property bool  tinted: false
+    property color tint: Theme.grooveColor
+
+    readonly property real off: Theme.depthDistance * art.depth
+    readonly property real soft: Theme.depthBlur * art.depth
+    readonly property real rim: art.edge ? art.edgeWidth : 0
+
+    Rectangle {
+        anchors.fill: parent
+        radius: art.cornerRadius
+        border.width: art.rim
+        border.color: art.edgeColor
+        gradient: Gradient {
+            angle: Theme.towardsLamp
+            GradientStop { position: 0; color: art.tinted ? art.tint : Theme.faceLightColor }
+            GradientStop { position: 1; color: art.tinted ? art.tint : Theme.faceDarkColor }
+        }
+    }
+    // The pair, inside the line.
+    RectangularShadow {
+        inset: true
+        anchors.fill: parent
+        anchors.margins: art.rim
+        radius: Math.max(0, art.cornerRadius - art.rim)
+        offset.x: Theme.lampDx * art.off
+        offset.y: Theme.lampDy * art.off
+        blur: art.soft
+        color: Theme.shadowDarkColor
+    }
+    RectangularShadow {
+        inset: true
+        anchors.fill: parent
+        anchors.margins: art.rim
+        radius: Math.max(0, art.cornerRadius - art.rim)
+        offset.x: -Theme.lampDx * art.off
+        offset.y: -Theme.lampDy * art.off
+        blur: art.soft
+        color: Dil.alpha(Theme.shadowLightColor, Theme.shadowLightColor.a * Theme.wellHighlightAlpha)
+    }
+    RectangularShadow {
+        inset: true
+        visible: Theme.glintColor.a > 0
+        anchors.fill: parent
+        anchors.margins: art.rim
+        radius: Math.max(0, art.cornerRadius - art.rim)
+        offset.x: Theme.lampDx
+        offset.y: Theme.lampDy
+        blur: 0
+        color: Theme.glintColor
+    }
+}

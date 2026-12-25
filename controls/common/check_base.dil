@@ -1,0 +1,66 @@
+// CheckBase -- what a CheckBox and a CheckDelegate share: a box that is on,
+// off or (a tristate one) in between, and what a click does to it.
+//
+//     CheckBox : CheckBase { ... the box at the leading edge, its label ... }
+//     CheckDelegate : CheckBase { ... a list's row, the box at its end ... }
+//
+// It draws nothing and is not written on a screen. Until 2026-12-25 each of
+// the two carried its own copy of what is below.
+
+import "button_base.dil"
+
+CheckBase : ButtonBase {
+    id: control
+
+    checkable: true
+    // checkState: Dil.Unchecked, Dil.PartiallyChecked or Dil.Checked, kept
+    // in step with `checked` (true only for Checked), whichever is written.
+    // `tristate` lets a click pass through the middle state too (
+    // nextCheckState: Unchecked, PartiallyChecked, Checked, round again);
+    // without it a click toggles `checked`, so a partial box the app set --
+    // a "select all" over a mixed list -- goes to Checked.
+    property bool tristate: false
+    property int  checkState: Dil.Unchecked
+
+    // nextCheckState: the checked one of an exclusive set stays on -- but
+    // a tristate box goes round its three states whatever set it is in
+    // (nextCheckState asks `tristate` first).
+    override function dil_nextCheckState() {
+        if tristate || !dil_locked() {
+            dil_next()
+            toggled()
+        }
+    }
+    // nextCheckState: round the three states when `tristate`, else a toggle.
+    // Both written here, not left to the change handlers below, which run
+    // after `clicked`: an onClicked reads the new checkState.
+    function dil_next() {
+        if tristate {
+            checkState = (checkState + 1) % 3
+            checked = checkState == Dil.Checked
+        } else {
+            checked = !checked
+            checkState = checked ? Dil.Checked : Dil.Unchecked
+        }
+    }
+    // `checked` and `checkState` in step: checked is Checked; unchecked
+    // leaves a partial state alone and turns Checked to Unchecked.
+    function dil_syncState() {
+        if checked {
+            if checkState != Dil.Checked { checkState = Dil.Checked }
+        } else if checkState == Dil.Checked {
+            checkState = Dil.Unchecked
+        }
+    }
+    onCheckStateChanged: { control.checked = control.checkState == Dil.Checked }
+
+    // Declared `checkState: Dil.Checked` is a checked box; otherwise
+    // `checked` decides (a declared partial state stays). Run after
+    // ButtonBase's own, which join the set: it is told again once the two
+    // agree.
+    Component.onCompleted: {
+        if control.checkState == Dil.Checked && !control.checked { control.checked = true } else { control.dil_syncState() }
+        control.dil_joinGroup()
+    }
+    onCheckedChanged: { control.dil_syncState(); control.dil_joinGroup() }
+}

@@ -1,0 +1,36 @@
+// SegmentBackground -- the two fills of a SegmentedButton, in the neu style:
+// the row is a tray carved into the surface, and the chosen segment a key of
+// the surface raised inside it, 3 dp clear of the tray's wall. The key is
+// rounded on every corner: it stands in the tray, it is not part of its rim.
+
+import "neu_well.dil"
+import "neu_raised.dil"
+
+SegmentBackground : Item {
+    id: art
+
+    property color fill: "#00000000"
+    property real  cornerRadius: Theme.buttonRadius
+    property bool  chosen: false
+    property bool  leftEnd: true
+    property bool  rightEnd: true
+    property bool  active: true
+
+    opacity: art.active ? 1 : 0.5
+
+    NeuWell {
+        visible: !art.chosen
+        anchors.fill: parent
+        cornerRadius: art.cornerRadius
+        depth: 0.25
+        edge: false
+    }
+
+    NeuRaised {
+        visible: art.chosen
+        anchors.fill: parent
+        anchors.margins: 3
+        cornerRadius: Math.max(0, art.cornerRadius - 3)
+        depth: 0.25
+    }
+}

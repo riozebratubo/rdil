@@ -66,6 +66,7 @@ SliderGroove : Item {
             pressed: art.pressed
             hovered: art.hovered
             focused: art.focused
+            focusRing: false
             active: art.active
         }
 

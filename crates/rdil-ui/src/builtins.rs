@@ -1107,6 +1107,113 @@ pub fn tint(base: Color, over: Color) -> Color {
     Color::rgba(mix(0), mix(8), mix(16), byte_of(a + base_a * (1.0 - a)))
 }
 
+// ---- OKLCH and contrast: Dil.oklch(), Dil.oklchL/C/H(), Dil.luminance(), Dil.contrasting() ----
+//
+// In f64 throughout, as DIL's are in doubles, so the two agree to the byte. The matrices
+// are Bjorn Ottosson's OKLab (2021 revision).
+
+fn srgb_decode(v: f64) -> f64 {
+    if v <= 0.04045 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) }
+}
+
+fn srgb_encode(v: f64) -> f64 {
+    let v = v.clamp(0.0, 1.0);
+    if v <= 0.0031308 { 12.92 * v } else { 1.055 * v.powf(1.0 / 2.4) - 0.055 }
+}
+
+fn linear_of(c: Color) -> [f64; 3] {
+    [srgb_decode((c.v & 0xFF) as f64 / 255.0), srgb_decode(((c.v >> 8) & 0xFF) as f64 / 255.0), srgb_decode(((c.v >> 16) & 0xFF) as f64 / 255.0)]
+}
+
+fn color_of(v: [f64; 3], a: u8) -> Color {
+    let byte = |x: f64| (srgb_encode(x) * 255.0 + 0.5) as u8;
+    Color::rgba(byte(v[0]), byte(v[1]), byte(v[2]), a)
+}
+
+fn oklab_to_linear(lightness: f64, a: f64, b: f64) -> [f64; 3] {
+    let l_ = lightness + 0.3963377774 * a + 0.2158037573 * b;
+    let m_ = lightness - 0.1055613458 * a - 0.0638541728 * b;
+    let s_ = lightness - 0.0894841775 * a - 1.2914855480 * b;
+    let (l, m, s) = (l_ * l_ * l_, m_ * m_ * m_, s_ * s_ * s_);
+    [4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s, -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s]
+}
+
+fn oklab_of(c: Color) -> (f64, f64, f64) {
+    let v = linear_of(c);
+    let l_ = (0.4122214708 * v[0] + 0.5363325363 * v[1] + 0.0514459929 * v[2]).cbrt();
+    let m_ = (0.2119034982 * v[0] + 0.6806995451 * v[1] + 0.1073969566 * v[2]).cbrt();
+    let s_ = (0.0883024619 * v[0] + 0.2817188376 * v[1] + 0.6299787005 * v[2]).cbrt();
+    (0.2104542553 * l_ + 0.7936177850 * m_ - 0.0040720468 * s_, 1.9779984951 * l_ - 2.4285922050 * m_ + 0.4505937099 * s_, 0.0259040371 * l_ + 0.7827717662 * m_ - 0.8086757660 * s_)
+}
+
+fn in_gamut(v: [f64; 3]) -> bool {
+    v.iter().all(|x| (-0.0005..=1.0005).contains(x))
+}
+
+const DEGREES: f64 = 0.017453292519943295;
+
+/// A colour from its OKLCH lightness (0..1), chroma and hue in degrees. A lightness past
+/// 0..1 is held to it, and a chroma the screen cannot show at that lightness and hue is
+/// pulled in until it can: the hue is kept, as a browser keeps it.
+pub fn oklch(lightness: f32, chroma: f32, hue: f32, alpha: f32) -> Color {
+    let l = if lightness < 0.0 { 0.0 } else if lightness > 1.0 { 1.0 } else { lightness as f64 };
+    let c = if chroma > 0.0 { chroma as f64 } else { 0.0 };
+    let (ca, sa) = ((hue as f64 * DEGREES).cos(), (hue as f64 * DEGREES).sin());
+    let mut v = oklab_to_linear(l, c * ca, c * sa);
+    if !in_gamut(v) {
+        let (mut lo, mut hi) = (0.0, c);
+        for _ in 0..24 {
+            let mid = (lo + hi) * 0.5;
+            if in_gamut(oklab_to_linear(l, mid * ca, mid * sa)) {
+                lo = mid;
+            } else {
+                hi = mid;
+            }
+        }
+        v = oklab_to_linear(l, lo * ca, lo * sa);
+    }
+    color_of(v, byte_of(alpha))
+}
+
+pub fn oklch_l(c: Color) -> f64 {
+    oklab_of(c).0
+}
+
+pub fn oklch_c(c: Color) -> f64 {
+    let (_, a, b) = oklab_of(c);
+    (a * a + b * b).sqrt()
+}
+
+/// In degrees, 0 up to 360; a grey has no hue, and answers 0.
+pub fn oklch_h(c: Color) -> f64 {
+    let (_, a, b) = oklab_of(c);
+    if a * a + b * b < 1e-10 {
+        return 0.0;
+    }
+    let h = b.atan2(a) / DEGREES;
+    if h < 0.0 { h + 360.0 } else { h }
+}
+
+/// WCAG's relative luminance, 0 black to 1 white.
+pub fn luminance(c: Color) -> f64 {
+    let v = linear_of(c);
+    0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]
+}
+
+/// A colour to write on `c` with: white over a colour darker than where black and white
+/// tie (a luminance of 0.1791), black over a lighter one, and only as much of it as
+/// `ratio` asks -- `c` blended towards it in linear light. Where the ratio cannot be had,
+/// all of it: the most contrast that colour allows. Opaque.
+pub fn contrasting(c: Color, ratio: f32) -> Color {
+    let v = linear_of(c);
+    let y = 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
+    let k = if ratio > 1.0 { ratio as f64 } else { 1.0 };
+    let to = if y < 0.1791 { 1.0 } else { 0.0 };
+    let t = if to > 0.0 { (k * (y + 0.05) - 0.05 - y) / (1.0 - y).max(0.0001) } else { 1.0 - ((y + 0.05) / k - 0.05) / y.max(0.0001) };
+    let t = t.clamp(0.0, 1.0);
+    color_of([t * to + (1.0 - t) * v[0], t * to + (1.0 - t) * v[1], t * to + (1.0 - t) * v[2]], 255)
+}
+
 // ---- the material2 style's (dil_material.cpp) ----
 
 /// material2's palette: 19 colours (Red .. BlueGrey) of 14 shades (50 .. A700).
@@ -1238,6 +1345,34 @@ pub fn color_channel(c: Color, which: i32) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The values are tools/neu/neu_tokens.py's, which does the same sums on its own (the
+    /// text colours from the surface as eight bits hold it, as contrasting() is given it).
+    #[test]
+    fn oklch_and_contrast_as_a_browser_works_them_out() {
+        let hex = |c: Color| format!("#{:02x}{:02x}{:02x}", c.v & 0xFF, (c.v >> 8) & 0xFF, (c.v >> 16) & 0xFF);
+        let (light, dark) = (oklch(0.92, 0.005, 250.0, 1.0), oklch(0.25, 0.02, 250.0, 1.0));
+        assert_eq!(hex(light), "#e2e5e8");
+        assert_eq!(hex(dark), "#1a222b");
+        // a lightness past 1 is white, and a chroma sRGB cannot show is pulled in
+        assert_eq!(hex(oklch(1.02, 0.0, 250.0, 1.0)), "#ffffff");
+        assert_eq!(hex(oklch(0.55, 0.17, 250.0, 1.0)), "#0074c8");
+        assert_eq!((oklch(0.5, 0.1, 30.0, 0.5).v >> 24) & 0xFF, 128);
+        // read back, to what eight bits keep
+        assert!((oklch_l(light) - 0.92).abs() < 0.002);
+        assert!((oklch_c(dark) - 0.02).abs() < 0.002);
+        assert!((oklch_h(dark) - 250.0).abs() < 3.0);
+        assert_eq!(oklch_h(Color::rgba(128, 128, 128, 255)), 0.0);
+        assert!((luminance(Color::rgba(255, 255, 255, 255)) - 1.0).abs() < 1e-9);
+        assert_eq!(luminance(Color::rgba(0, 0, 0, 255)), 0.0);
+        // text at 7.2 to 1 and at 4.6 to 1, towards black on light and white on dark
+        assert_eq!(hex(contrasting(light, 7.2)), "#47484a");
+        assert_eq!(hex(contrasting(light, 4.6)), "#646567");
+        assert_eq!(hex(contrasting(dark, 7.2)), "#adaeae");
+        assert_eq!(hex(contrasting(dark, 4.6)), "#88898b");
+        // out of reach: all the way
+        assert_eq!(hex(contrasting(Color::rgba(128, 128, 128, 255), 21.0)), "#000000");
+    }
 
     #[test]
     fn slices_count_characters() {

@@ -104,8 +104,28 @@ RangeGroove : Item {
     }
 
     // The stop dots, while the track reaches them.
+    // Step marks: a 4 dp dot a step along a discrete slider's track, as this
+    // style's Slider draws them -- on the filled part between the handles
+    // and on the rest, each in the ink that reads there, none under a handle
+    // (they were not drawn at all; controls review 2026-12-25). With them
+    // the two stop dots at the ends are the first and the last mark.
+    Repeater {
+        model: art.ticks > 1 ? art.ticks : 0
+        Rectangle {
+            readonly property real at: art.handleSize * 0.5 + art.room * index / (art.ticks - 1)
+            visible: Math.abs(at - art.c1) > art.cut1 + 2 && Math.abs(at - art.c2) > art.cut2 + 2
+            x: art.vertical ? (art.thick - 4) * 0.5 : at - 2
+            y: art.vertical ? art.len - at - 2 : (art.thick - 4) * 0.5
+            width: 4
+            height: 4
+            radius: 2
+            color: !art.active ? Dil.alpha(Theme.onSurface, 0.38)
+                 : at > art.c1 && at < art.c2 ? Theme.onPrimary : Theme.onSecondaryContainer
+        }
+    }
+
     Rectangle {
-        visible: art.c1 - art.cut1 > art.outer + 2
+        visible: art.ticks <= 1 && art.c1 - art.cut1 > art.outer + 2
         x: art.vertical ? (art.thick - 4) * 0.5 : art.outer - 2
         y: art.vertical ? art.len - art.outer - 2 : (art.thick - 4) * 0.5
         width: 4
@@ -114,7 +134,7 @@ RangeGroove : Item {
         color: art.active ? Theme.trackStopColor : Dil.alpha(Theme.onSurface, 0.38)
     }
     Rectangle {
-        visible: art.c2 + art.cut2 < art.len - art.outer - 2
+        visible: art.ticks <= 1 && art.c2 + art.cut2 < art.len - art.outer - 2
         x: art.vertical ? (art.thick - 4) * 0.5 : art.len - art.outer - 2
         y: art.vertical ? art.outer - 2 : (art.thick - 4) * 0.5
         width: 4

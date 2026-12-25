@@ -57,12 +57,13 @@ ToastManager : Item {
     // goes.
     readonly property int dil_maxWaiting: 5
 
-    // Queues a toast; `duration` is Toast.Short (0) or Toast.Long (1). The
+    // Queues a toast; `duration` is Toast.Short (0, and what it is when left
+    // out) or Toast.Long (1). The
     // same words as the one showing keep it up for its time again (one that
     // is fading comes back); the same as the last waiting are not queued
     // twice; and no more than five wait (review 2026-11-21: a loop of
     // show() queued toasts for minutes).
-    function show(text: string, duration: int) {
+    function show(text: string, duration: int = 0) {
         if text == "" {
             return
         }

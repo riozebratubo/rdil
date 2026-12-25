@@ -21,7 +21,6 @@ CheckIndicator : Item {
     property real pressY: 0
 
     readonly property real box: Theme.indicatorSize
-    readonly property real halo: Theme.touchTarget
     readonly property color line: !art.active ? Theme.disabledIndicatorColor
                                 : art.checked ? Theme.checkedIndicatorColor
                                               : Theme.indicatorColor
@@ -48,6 +47,7 @@ CheckIndicator : Item {
         pressed: art.pressed
         hovered: art.hovered
         focused: art.focused
+        focusRing: false
         active: art.active
     }
 

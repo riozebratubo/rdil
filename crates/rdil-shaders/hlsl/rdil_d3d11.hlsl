@@ -291,6 +291,12 @@ float4 ps_boxshadow(VSOut i) : SV_Target
         y += st;
     }
     a = a * 0.40002228 / s;
+    float2 q  = p - uP2.xy;
+    float  r  = q.x < 0.0 ? (q.y < 0.0 ? uP3.x : uP3.w) : (q.y < 0.0 ? uP3.y : uP3.z);
+    float2 e  = abs(q) - uP2.zw + float2(r, r);
+    float  d  = length(max(e, float2(0.0, 0.0))) + min(max(e.x, e.y), 0.0) - r;
+    float  kk = clamp(0.5 - d / max(uP0.w, 0.0001), 0.0, 1.0);
+    a = uP0.w > 0.0 ? (1.0 - a) * kk : a;
     return i.col * a;
 }
 

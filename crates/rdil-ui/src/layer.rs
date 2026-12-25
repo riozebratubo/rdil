@@ -652,11 +652,13 @@ pub struct RectangularShadow {
     pub radius_bl: f32,
     pub color: Color,
     pub antialiasing: bool,
+    /// CSS's `inset`: the shadow inside the box, cast by its edges.
+    pub inset: bool,
 }
 
 impl Default for RectangularShadow {
     fn default() -> RectangularShadow {
-        RectangularShadow { offset_x: 0.0, offset_y: 0.0, blur: -1.0, radius: 0.0, spread: 0.0, radius_tl: -1.0, radius_tr: -1.0, radius_br: -1.0, radius_bl: -1.0, color: Color::rgba(0, 0, 0, 255), antialiasing: true }
+        RectangularShadow { offset_x: 0.0, offset_y: 0.0, blur: -1.0, radius: 0.0, spread: 0.0, radius_tl: -1.0, radius_tr: -1.0, radius_br: -1.0, radius_bl: -1.0, color: Color::rgba(0, 0, 0, 255), antialiasing: true, inset: false }
     }
 }
 
@@ -676,6 +678,7 @@ impl RectangularShadow {
                 spread: self.spread,
                 radii: Corners::new(corner(self.radius_tl), corner(self.radius_tr), corner(self.radius_br), corner(self.radius_bl)),
                 color: self.color.u32(),
+                inset: self.inset,
             },
         );
     }

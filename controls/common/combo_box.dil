@@ -201,13 +201,26 @@ ComboBox : ControlBase {
     // As wide as its widest row asks, not only the current one: the box
     // changed width with every pick, and what was beside it moved (controls
     // review 2026-12-24). The longest text stands for the widest.
+    // The rows that may be the widest, a line each, for the hidden Text
+    // below to measure: the longest by its characters and every row at least
+    // two thirds as long (two dozen at most). The longest alone stood for
+    // the widest, and a row of wide letters ("WWWW" beside "iiiii") was cut
+    // short in a box sized for a narrower one (controls review 2026-12-25).
     readonly property string dil_longest: Theme.comboBoxFillsWidth ? "" : control.dil_longestText()
     function dil_longestText() -> string {
-        var best: string = ""
+        var most: int = 0
         for i in 0..count {
-            if model[i].length > best.length { best = model[i] }
+            if model[i].length > most { most = model[i].length }
         }
-        return best
+        var lines: string = ""
+        var taken: int = 0
+        for i in 0..count {
+            if taken < 24 && model[i].length * 3 >= most * 2 {
+                lines = taken == 0 ? model[i] : lines + "\n" + model[i]
+                taken += 1
+            }
+        }
+        return lines
     }
     Text {
         id: widest
@@ -418,14 +431,46 @@ ComboBox : ControlBase {
         // text no row starts with (Tab, Backspace) finds nothing and is left
         // for whoever else wants it. An editable box's field takes the
         // typing instead.
-        if !control.editable && key != Dil.Key_Space && text != "" && control.dil_keysWalk {
+        //
+        // What is typed within a second is one word: "st" goes to the first
+        // row that starts with it, where each letter used to be a search of
+        // its own and "st" landed on a row under T. One letter typed again
+        // and again still walks the rows that start with it. A key held
+        // with Ctrl, Alt or the system's key is a shortcut, not a search
+        // (controls review 2026-12-25).
+        if !control.editable && key != Dil.Key_Space && text != "" && control.dil_keysWalk
+           && (modifiers & (Dil.ControlModifier | Dil.AltModifier | Dil.MetaModifier)) == 0 {
             let from: int = control.opened ? control.highlightedIndex : control.currentIndex
-            let idx: int = control.dil_match(from + 1, text)
+            var typed: string = searchRest.running ? control.dil_search + text : text
+            // The same letter over and over: the next row under it.
+            let again: bool = typed.length > 1 && typed.toLowerCase() == text.toLowerCase().repeat(typed.length)
+            var idx: int = again || typed.length == 1 ? control.dil_match(from + 1, text)
+                                                      : control.dil_match(Math.max(0, from), typed)
+            if idx < 0 && typed.length > 1 {
+                // No row starts with all of it: the key starts a new word.
+                typed = text
+                idx = control.dil_match(from + 1, text)
+            }
             if idx >= 0 {
+                control.dil_search = typed
+                searchRest.restart()
                 if control.opened { control.highlight(idx) } else { control.dil_moveTo(idx) }
                 accepted = true
+            } else {
+                // Nothing starts with it: the word ends here, and the key is
+                // left for whoever else wants it (Tab, Backspace).
+                control.dil_search = ""
+                searchRest.stop()
             }
         }
+    }
+    // What the key search has been given so far, and the second after which
+    // the next key starts a new word.
+    property string dil_search: ""
+    Timer {
+        id: searchRest
+        interval: 1000
+        onTriggered: { control.dil_search = "" }
     }
     onVisualFocusChanged: { if !control.visualFocus { control.dil_spaceHeld = false } }
     Keys.onReleased: {

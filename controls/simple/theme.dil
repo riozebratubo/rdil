@@ -628,6 +628,9 @@ global Theme {
     property color spinBoxColor:           surfaceVariant
     // The corners of an outlined SpinBox's -/+ squares' state layer (2).
     property real  spinBoxIndicatorRadius: smallRadius
+    // How far in from the box's edge those squares' state layer stops, on
+    // every side (a Button's own inset unless the style says).
+    property real  spinBoxIndicatorInset:  buttonInset
     // A Tumbler's row (material2: 40, five rows in 200) and its type.
     property real  tumblerRowHeight:       touchTarget
     property real  tumblerFontSize:        largeFontSize

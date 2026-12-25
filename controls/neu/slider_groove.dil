@@ -1,0 +1,70 @@
+// SliderGroove -- the groove and handle of a Slider, in the neu style: a
+// carved track filled with the accent up to the value, and a bead of the
+// surface itself for the handle (NeuKnob), with a pip of the accent in it.
+
+import "neu_well.dil"
+import "neu_knob.dil"
+import "state_layer.dil"
+
+SliderGroove : Item {
+    id: art
+
+    property real position: 0
+    property bool vertical: false
+    // Step marks, one per step when the Slider is discrete (Slider.ticks): this
+    // style draws none.
+    property int  ticks: 0
+    property bool pressed: false
+    property bool hovered: false
+    property bool focused: false
+    property bool active: true
+    property real handleSize: Theme.handleSize
+    property real groove: Theme.trackThickness
+    // A slider on a coloured bar gives its own ink: when `tinted`, the fill and
+    // the pip are `tint` instead of the accent.
+    property bool  tinted: false
+    property color tint: "#FFFFFFFF"
+
+    readonly property real room: (art.vertical ? art.height : art.width) - art.handleSize
+    readonly property real along: art.room * art.position
+    readonly property real half: art.handleSize * 0.5
+    readonly property color fill: art.tinted ? art.tint : Theme.trackActiveColor
+
+    opacity: art.active ? 1 : 0.5
+
+    NeuWell {
+        x: art.vertical ? (art.width - art.groove) * 0.5 : 0
+        y: art.vertical ? 0 : (art.height - art.groove) * 0.5
+        width: art.vertical ? art.groove : art.width
+        height: art.vertical ? art.height : art.groove
+        cornerRadius: art.groove * 0.5
+        depth: 0.25
+        edge: false
+    }
+
+    // The part behind the handle: from the track's end to the bead's middle.
+    Rectangle {
+        x: art.vertical ? (art.width - art.groove) * 0.5 : 0
+        y: art.vertical ? art.room - art.along + art.half : (art.height - art.groove) * 0.5
+        width: art.vertical ? art.groove : art.along + art.half
+        height: art.vertical ? art.along + art.half : art.groove
+        radius: art.groove * 0.5
+        color: art.fill
+    }
+
+    Item {
+        x: art.vertical ? (art.width - art.handleSize) * 0.5 : art.along
+        y: art.vertical ? (art.room - art.along) : (art.height - art.handleSize) * 0.5
+        width: art.handleSize
+        height: art.handleSize
+
+        NeuKnob { anchors.fill: parent; pip: art.fill }
+        StateLayer {
+            anchors.fill: parent
+            cornerRadius: art.half
+            hovered: art.hovered
+            focused: art.focused
+            active: art.active
+        }
+    }
+}

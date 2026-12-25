@@ -149,17 +149,9 @@ rdil_test!(ControlsPass4, rtl_slider_and_tab_underline, {
     settles(&mut s, "the tap settles");
     expect2!((s.sl_val() as f32) < 0.1, format!("a press at the right end of a mirrored slider is its start (got {})", s.sl_val()));
     let ta = s.rect("#tA");
-    let bar = s.find("#bar").item();
-    let cx = s.cx();
-    let mut under = Rect::default();
-    if let Some(bar) = bar {
-        for k in (0..).map_while(|i| cx.tree.child_at(bar, i)) {
-            let f = cx.tree.frame(k);
-            if f.h > 0.0 && f.h <= 4.0 && f.w > 0.0 {
-                under = f;
-            }
-        }
-    }
+    // By its name: it sits with the tabs in the bar's scrolling row.
+    let line = s.find("#bar/indicator").item();
+    let under = line.map_or(Rect::default(), |l| s.cx().tree.frame(l));
     expect2!(under.w > 0.0, "the underline was found");
     expect2!((cx_(under) - cx_(ta)).abs() < 2.0, format!("the underline is under the first tab (tab centre {}, underline centre {})", cx_(ta), cx_(under)));
 });

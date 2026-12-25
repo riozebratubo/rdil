@@ -18,7 +18,6 @@ RadioIndicator : Item {
     property real pressY: 0
 
     readonly property real box: Theme.radioIndicatorSize
-    readonly property real halo: Theme.touchTarget
     readonly property color line: !art.active ? Theme.disabledIndicatorColor
                                 : art.checked ? Theme.checkedIndicatorColor
                                               : Theme.indicatorColor
@@ -34,6 +33,7 @@ RadioIndicator : Item {
         pressed: art.pressed
         hovered: art.hovered
         focused: art.focused
+        focusRing: false
         active: art.active
     }
 

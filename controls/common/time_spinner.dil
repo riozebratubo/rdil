@@ -24,8 +24,11 @@ TimeSpinner : Row {
     property int  second: 0
     property bool showSeconds: true
     property bool is24Hour: !Dil.locale().timeFormat(Locale.ShortFormat).includes("AP")
-    // Each box's width; the separators and AM/PM take what they need.
-    property real boxWidth: 116
+    // Each box's width; the separators and AM/PM take what they need. What a
+    // full SpinBox takes round two digits in every style (a DatePicker's
+    // dil_fullBox), or a compact one's: at 116 an outlined box's two squares
+    // left the number 4 dp (controls review 2026-12-25).
+    property real boxWidth: control.stacked ? 64 : 144
     // The boxes' compact look: + above each number, - below it (SpinBox's
     // `stacked`), for a row that has to fit a phone (a DatePicker's time).
     property bool stacked: false

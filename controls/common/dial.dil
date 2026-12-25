@@ -79,7 +79,14 @@ Dial : Item {
 
     // A dial a screen reader can name and read, as a Slider is.
     Accessible.role: Accessible.Slider
-    Accessible.description: "{control.value}"
+    // Six significant digits at most: a step of 0.1 is said "0.3", not
+    // "0.30000000000000004".
+    Accessible.description: "{control.dil_said(control.value)}"
+    function dil_said(v: real) -> real {
+        if v == 0 { return 0 }
+        let scale: real = Math.pow(10, 5 - Math.floor(Math.log10(Math.abs(v))))
+        return Math.round(v * scale) / scale
+    }
 
     slot handle: faceHolder
 

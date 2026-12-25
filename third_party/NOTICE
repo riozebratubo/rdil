@@ -45,9 +45,18 @@ the licence below, which is kept here because it asks to be kept:
     OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
     SOFTWARE.
 
+The neu style
+-------------
+
+controls/neu is a port of neu (https://neu.beyondtheinnovation.com), a
+neumorphic theme for React and Tailwind: its tokens, the way every colour is
+worked out from one surface colour, and its shadow recipes, written again as
+.dil. None of neu's own source (CSS, TypeScript) is here. Copyright (c) 2026
+Beyond The Innovation, MIT licence (controls/neu/LICENSE-neu.txt): an app
+built in the neu style includes that notice.
+
 Material Color Utilities
 ------------------------
-
 dil/third_party/mcu is part of Google's Material Color Utilities
 (https://github.com/material-foundation/material-color-utilities, the commit in
 mcu/UPSTREAM_COMMIT): the C++ HCT colour space, contrast, dislike and

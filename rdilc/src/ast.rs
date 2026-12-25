@@ -359,6 +359,7 @@ pub enum Builtin {
     // Dil
     Rgba, Hsla, Darker, Lighter, Tint, Alpha, MakePoint, MakeSize, MakeRect, MakeVector2D, MakeVector3D, MakeVector4D, MakeMatrix4x4, CallLater,
     Hsva, ColorEqual, FormatDateTime,
+    Oklch, OklchL, OklchC, OklchH, Luminance, Contrasting,
     OpenUrlExternally,
     ClipboardSetText,
     ClipboardSetImage, ClipboardSaveImage, ClipboardSetFiles,

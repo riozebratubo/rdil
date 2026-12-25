@@ -40,7 +40,7 @@ use std::path::{Path, PathBuf};
 
 /// DIL's styles (dil/CMakeLists.txt's DIL_STYLES), what `${DIL_STYLES}` stands for in a
 /// variant list.
-pub const STYLES: &[&str] = &["material", "simple", "material2", "materialp", "fluent", "cupertino", "materialyou"];
+pub const STYLES: &[&str] = &["material", "simple", "material2", "materialp", "fluent", "cupertino", "materialyou", "neu"];
 
 /// The variants `[package.metadata.rdil] variants` lists (DIL's DIL_APP_VARIANTS), with
 /// `"${DIL_STYLES}"` (or `"${RDIL_STYLES}"`) standing for every style; None when the app

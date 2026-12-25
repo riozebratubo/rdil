@@ -89,11 +89,11 @@ GroupBox : ControlBase {
                 id: backgroundHolder
                 anchors.fill: parent
                 clip: false
-                Rectangle {
-                    color: control.background
-                    radius: control.cornerRadius
-                    border.width: control.outlineWidth
-                    border.color: control.outline
+                FrameBackground {
+                    fill: control.background
+                    cornerRadius: control.cornerRadius
+                    outline: control.outline
+                    outlineWidth: control.outlineWidth
                 }
             }
             VerticalLayout {

@@ -1,0 +1,62 @@
+// NeuKnob -- a bead of the surface itself: a slider's handle.
+//
+// Its face and its 1 dp rim are both shaded away from the lamp and never
+// lighter than the surface, and it rides over the track, so it casts shadow
+// only: a lit halo would glow on the accent under it. `pip` is the dot of
+// colour in its middle.
+
+NeuKnob : Item {
+    id: art
+
+    property color pip: Theme.accent
+
+    readonly property real half: art.height * 0.5
+    // The bead's lift: a fifth of the global distance.
+    readonly property real off: Theme.depthDistance * 0.22
+    readonly property real soft: Theme.depthBlur * 0.22
+
+    RectangularShadow {
+        anchors.fill: parent
+        radius: art.half
+        offset.x: Theme.lampDx * art.off * 0.3
+        offset.y: Theme.lampDy * art.off * 0.3
+        blur: art.soft * 0.25
+        color: Dil.alpha(Theme.castShadowColor, Math.min(1, Theme.castShadowColor.a * 0.9))
+    }
+    RectangularShadow {
+        anchors.fill: parent
+        radius: art.half
+        offset.x: Theme.lampDx * art.off
+        offset.y: Theme.lampDy * art.off
+        blur: art.soft
+        color: Theme.castShadowColor
+    }
+
+    // The rim, then the face: both darker away from the lamp.
+    Rectangle {
+        anchors.fill: parent
+        radius: art.half
+        gradient: Gradient {
+            angle: Theme.towardsLamp
+            GradientStop { position: 0; color: Theme.knobRimDarkColor }
+            GradientStop { position: 1; color: Theme.knobRimLightColor }
+        }
+    }
+    Rectangle {
+        anchors.fill: parent
+        anchors.margins: 1
+        radius: art.half - 1
+        gradient: Gradient {
+            angle: Theme.towardsLamp
+            GradientStop { position: 0; color: Theme.knobDarkColor }
+            GradientStop { position: 1; color: Theme.surface }
+        }
+    }
+    Rectangle {
+        anchors.centerIn: parent
+        width: 6
+        height: 6
+        radius: 3
+        color: art.pip
+    }
+}

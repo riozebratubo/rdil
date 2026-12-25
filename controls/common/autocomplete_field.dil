@@ -92,8 +92,9 @@ AutocompleteField : ControlBase {
     height: content
     implicitHeight: field.implicitHeight
 
-    Accessible.role: Accessible.EditableText
-    Accessible.name: control.placeholderText
+    // One node to a screen reader: the field inside, which is what is typed
+    // in and says the placeholder and the text. The control said the same
+    // again around it (controls review 2026-12-25).
 
     TextField {
         id: field

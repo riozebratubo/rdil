@@ -257,6 +257,33 @@ Drawer : ControlBase {
             anchors.fill: parent
         }
 
+        // The panel itself takes the drag that pushes it back, as the dimmed
+        // part beside it does: an open drawer could only be dragged shut by
+        // its inner 20 dp or from beside it (controls review 2026-12-25). It
+        // watches the press and takes the point only past the drag threshold
+        // along the way the panel slides, so a tap still reaches what is in
+        // the panel and a list in it still scrolls the other way.
+        DragHandler {
+            id: panelDrag
+            target: null
+            enabled: control.interactive && control.position > 0
+            xAxis.enabled: control.horizontal
+            yAxis.enabled: !control.horizontal
+            onActiveChanged: {
+                if panelDrag.active {
+                    control.dil_stopSlide()
+                    control.grabPosition = control.position
+                    control.dil_hold()
+                } else {
+                    control.settle(control.horizontal ? centroid.velocity.x : centroid.velocity.y)
+                }
+            }
+            onTranslationChanged: {
+                control.dragBy(control.horizontal ? panelDrag.activeTranslation.x
+                                                  : panelDrag.activeTranslation.y)
+            }
+        }
+
         StackLayout {
             id: backgroundHolder
             anchors.fill: parent
@@ -416,6 +443,24 @@ Drawer : ControlBase {
         rdil_ui::popup::open(self.cx(), id);
     }
 
+    // dil_hold() for a step of the slide: only when the layer is down, or
+    // what it was told of the drawer (modal, keys, Back) is no longer so --
+    // that is, as the panel leaves the edge or comes back to it. Every frame
+    // of a slide used to set the layer up again from scratch (controls
+    // review 2026-12-25).
+    function dil_holdAsNeeded() native {
+        let me = self.dil_root_item();
+        let out = self.position() > 0.0;
+        let (modal, interactive) = (self.modal(), self.interactive());
+        let p = rdil_ui::popup::popup_of(self.cx(), me);
+        if p.opened() && p.content == Some(me) && p.modal == (modal && out) && p.takes_keys == out
+            && p.close_on_escape == (out && interactive)
+        {
+            return;
+        }
+        self.dil_hold_();
+    }
+
     // Back took the layer down (the popup closes itself before on_dismiss):
     // the panel slides shut, and every step of the way holds the layer up
     // again, so the slide is seen.
@@ -454,7 +499,7 @@ Drawer : ControlBase {
         // Its own flag: slideTo() says the show before the position moves.
         if position > 0 && !dil_keysHeld { dil_keysHeld = true; dil_keys(true) }
         if position == 0 && dil_keysHeld { dil_keysHeld = false; dil_keys(false) }
-        if position == 0 && !interactive { dil_drop() } else { dil_hold() }
+        if position == 0 && !interactive { dil_drop() } else { dil_holdAsNeeded() }
         if position >= 1 && !dil_shown {
             dil_shown = true
             opened()

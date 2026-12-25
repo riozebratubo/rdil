@@ -1,0 +1,113 @@
+// The neu style's showcase: samples/demo's controls gallery, built with
+// STYLE neu, under a card that shows what the style is made of -- one surface
+// colour, and a lamp.
+//
+// The Dark switch stops the Theme following the system and sets the mode
+// itself; the slider walks the lamp round the screen, and every shadow and
+// face in the window follows it.
+
+import "../demo/controls_gallery.dil"
+
+NeuGallery : ApplicationWindow {
+    id: root
+    title: "Neu"
+
+    VerticalLayout {
+        width: fill
+        height: fill
+        padding: 24
+        spacing: 24
+
+        // A raised slab: the surface itself, with the style's pair of shadows.
+        Item {
+            width: fill
+            height: content
+
+            RectangularShadow {
+                anchors.fill: parent
+                radius: Theme.radius
+                offset.x: Theme.lampDx * Theme.depthDistance
+                offset.y: Theme.lampDy * Theme.depthDistance
+                blur: Theme.depthBlur
+                color: Theme.shadowDarkColor
+            }
+            RectangularShadow {
+                anchors.fill: parent
+                radius: Theme.radius
+                offset.x: -Theme.lampDx * Theme.depthDistance
+                offset.y: -Theme.lampDy * Theme.depthDistance
+                blur: Theme.depthBlur
+                color: Dil.alpha(Theme.shadowLightColor, Theme.shadowLightColor.a * Theme.highlightAlpha)
+            }
+            Rectangle {
+                anchors.fill: parent
+                radius: Theme.radius
+                color: Theme.surface
+            }
+
+            VerticalLayout {
+                width: fill
+                padding: 16
+                spacing: 12
+
+                Text {
+                    text: "Neu -- {Theme.dark ? \"dark\" : \"light\"}"
+                    color: Theme.onSurface
+                    font.pixelSize: Theme.titleFontSize
+                    font.weight: 600
+                }
+                Text {
+                    text: "The surface, its shadow pair, its faces, the edge, the accent"
+                    color: Theme.onSurfaceVariant
+                    font.pixelSize: Theme.smallFontSize
+                }
+                Flow {
+                    spacing: 8
+                    Rectangle { width: 44; height: 28; radius: 8; color: Theme.surface; border.width: 1; border.color: Theme.fieldEdgeColor }
+                    Rectangle { width: 44; height: 28; radius: 8; color: Dil.alpha(Theme.shadowDarkColor, 1) }
+                    Rectangle { width: 44; height: 28; radius: 8; color: Dil.alpha(Theme.shadowLightColor, 1) }
+                    Rectangle { width: 44; height: 28; radius: 8; color: Theme.faceDarkColor }
+                    Rectangle { width: 44; height: 28; radius: 8; color: Theme.faceLightColor }
+                    Rectangle { width: 44; height: 28; radius: 8; color: Theme.edgeColor }
+                    Rectangle { width: 44; height: 28; radius: 8; color: Theme.accent }
+                }
+                Switch {
+                    text: "Dark"
+                    checked: Theme.dark
+                    onToggled: {
+                        Theme.followSystemDark = false
+                        Theme.dark = checked
+                    }
+                }
+                Label { text: "The lamp: {Math.round(Theme.lightAngle)} degrees clockwise from the top" }
+                Slider {
+                    width: fill
+                    from: 0
+                    to: 360
+                    value: Theme.lightAngle
+                    onMoved: { Theme.lightAngle = value }
+                }
+                // How deep the material is cut: neu's own four presets, each
+                // a distance, a blur, a shade and a face.
+                Label { text: "The depth" }
+                SegmentedButton {
+                    id: depth
+                    options: ["Flat", "Soft", "Default", "Deep"]
+                    currentIndex: 2
+                    onActivated: {
+                        let i: int = depth.currentIndex
+                        Theme.depthDistance = i == 0 ? 5 : i == 1 ? 9 : i == 2 ? 12 : 16
+                        Theme.depthBlur     = i == 0 ? 10 : i == 1 ? 22 : i == 2 ? 24 : 30
+                        Theme.depthShade    = i == 0 ? 0.05 : i == 1 ? 0.08 : i == 2 ? 0.1 : 0.13
+                        Theme.faceShade     = i == 0 ? 0.015 : i == 1 ? 0.025 : i == 2 ? 0.03 : 0.045
+                    }
+                }
+            }
+        }
+
+        ControlsGallery {
+            width: fill
+            stretch: 1
+        }
+    }
+}

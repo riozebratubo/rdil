@@ -1,0 +1,28 @@
+// TumblerBackground -- what a Tumbler draws behind its rows.
+//
+// Style art: it only draws. Nothing, but for the keyboard's focus: a line
+// over and under the current row while the keyboard is the tumbler's (Tab
+// landed here and nothing on the screen said so; review 2026-11-13c). A style
+// that sets its tumblers in a recess redraws it (neu does).
+
+TumblerBackground : Item {
+    id: art
+
+    // How tall the current row is: it lies across the middle.
+    property real rowHeight: 0
+    property bool focused: false
+    property bool active: true
+
+    Rectangle {
+        visible: art.focused
+        width: art.width; height: 2
+        y: (art.height - art.rowHeight) * 0.5 - 1
+        color: Theme.accent
+    }
+    Rectangle {
+        visible: art.focused
+        width: art.width; height: 2
+        y: (art.height + art.rowHeight) * 0.5 - 1
+        color: Theme.accent
+    }
+}

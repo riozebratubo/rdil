@@ -793,7 +793,7 @@ impl Run {
             }
             "rect_shadow" => {
                 use rdil_render::box_shadow::*;
-                let s = RectShadowSpec { a: a.v2(), b: a.v2(), offset: a.v2(), blur: a.f(), spread: a.f(), radii: a.corners(), color: a.n() as u32 }; let _antialiasing = a.f(); // recorded, no longer read
+                let s = RectShadowSpec { a: a.v2(), b: a.v2(), offset: a.v2(), blur: a.f(), spread: a.f(), radii: a.corners(), color: a.n() as u32, inset: false }; let _antialiasing = a.f(); // recorded, no longer read
                 draw_rect_shadow(dl, &s);
             }
             "gauss_shadow" => {

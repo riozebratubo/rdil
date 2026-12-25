@@ -33,6 +33,9 @@ NavigationItem : ButtonBase {
     id: control
 
     autoExclusive: true
+    // Checkable, as a TabButton is: the arrows go from one destination to
+    // the next only among the checkable ones of a set (ButtonBase).
+    checkable: true
 
     property string selectedIcon.source: ""
     property string selectedIcon.glyph: ""

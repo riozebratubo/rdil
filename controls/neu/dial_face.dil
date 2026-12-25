@@ -1,0 +1,147 @@
+// DialFace -- what a Dial draws, in the neu style: a domed knob of the
+// surface, raised like a key, inside a ring that fills with the accent up to
+// the value. A pip of the accent near the knob's rim says where it points.
+//
+// The knob turns, it is not pressed, so it does not sink while it is held;
+// hover is a faint tint, and keyboard focus a ring of the accent outside.
+// The ring's track is the style's groove colour: a line too thin to carry an
+// inset pair, drawn flat. The same properties as the shared DialFace.
+
+import "neu_raised.dil"
+import "state_layer.dil"
+
+DialFace : Item {
+    id: art
+
+    property real position: 0
+    property bool pressed: false
+    property bool hovered: false
+    property bool focused: false
+    property bool active: true
+    // The dial's travel, in degrees clockwise from the top.
+    property real startAngle: -140
+    property real endAngle: 140
+
+    readonly property real edge: Math.min(art.width, art.height)
+    readonly property real ring: (art.edge - Theme.dialStroke) * 0.5
+    readonly property real cx: art.width * 0.5
+    readonly property real cy: art.height * 0.5
+    // The knob, clear of the ring by the ring's own width.
+    readonly property real knob: Math.max(0, art.edge - Theme.dialStroke * 4)
+    readonly property real pip: Math.max(4, Theme.dialStroke)
+    readonly property real pipAt: Math.max(0, art.knob * 0.5 - art.pip * 1.4)
+
+    // Where the value is, in degrees from the top.
+    readonly property real angle: art.startAngle + art.position * (art.endAngle - art.startAngle)
+    readonly property real rad: art.angle * Math.PI / 180
+
+    // Each arc is drawn as two halves, through the middle of its sweep: no half
+    // passes 180 degrees, so no large-arc flag has to be worked out, and a
+    // travel of a whole turn (whose two ends meet) still draws.
+    readonly property real s0: art.startAngle * Math.PI / 180
+    readonly property real e0: art.endAngle * Math.PI / 180
+    readonly property real m0: (art.s0 + art.e0) * 0.5
+    readonly property real vm: (art.s0 + art.rad) * 0.5
+
+    opacity: art.active ? 1 : 0.5
+
+    // The whole track.
+    Shape {
+        anchors.fill: parent
+        ShapePath {
+            strokeColor: Theme.trackColor
+            strokeWidth: Theme.dialStroke
+            fillColor: "#00000000"
+            capStyle: ShapePath.RoundCap
+            startX: art.cx + art.ring * Math.sin(art.s0)
+            startY: art.cy - art.ring * Math.cos(art.s0)
+            PathArc {
+                x: art.cx + art.ring * Math.sin(art.m0)
+                y: art.cy - art.ring * Math.cos(art.m0)
+                radiusX: art.ring
+                radiusY: art.ring
+                clockwise: art.endAngle >= art.startAngle
+            }
+            PathArc {
+                x: art.cx + art.ring * Math.sin(art.e0)
+                y: art.cy - art.ring * Math.cos(art.e0)
+                radiusX: art.ring
+                radiusY: art.ring
+                clockwise: art.endAngle >= art.startAngle
+            }
+        }
+    }
+
+    // ...and the part of it up to the value.
+    Shape {
+        anchors.fill: parent
+        visible: art.position > 0.01
+        ShapePath {
+            strokeColor: Theme.trackActiveColor
+            strokeWidth: Theme.dialStroke
+            fillColor: "#00000000"
+            capStyle: ShapePath.RoundCap
+            startX: art.cx + art.ring * Math.sin(art.s0)
+            startY: art.cy - art.ring * Math.cos(art.s0)
+            PathArc {
+                x: art.cx + art.ring * Math.sin(art.vm)
+                y: art.cy - art.ring * Math.cos(art.vm)
+                radiusX: art.ring
+                radiusY: art.ring
+                clockwise: art.endAngle >= art.startAngle
+            }
+            PathArc {
+                x: art.cx + art.ring * Math.sin(art.rad)
+                y: art.cy - art.ring * Math.cos(art.rad)
+                radiusX: art.ring
+                radiusY: art.ring
+                clockwise: art.endAngle >= art.startAngle
+            }
+        }
+    }
+
+    // The knob: a key's dome, a third as high.
+    Item {
+        x: art.cx - art.knob * 0.5
+        y: art.cy - art.knob * 0.5
+        width: art.knob
+        height: art.knob
+
+        NeuRaised {
+            anchors.fill: parent
+            cornerRadius: art.knob * 0.5
+            depth: 0.33
+        }
+        StateLayer {
+            anchors.fill: parent
+            cornerRadius: art.knob * 0.5
+            hovered: art.hovered || art.pressed
+            focusRing: false
+            active: art.active
+        }
+    }
+
+    // The pip, where the knob points.
+    Rectangle {
+        x: art.cx + art.pipAt * Math.sin(art.rad) - art.pip * 0.5
+        y: art.cy - art.pipAt * Math.cos(art.rad) - art.pip * 0.5
+        width: art.pip
+        height: art.pip
+        radius: art.pip * 0.5
+        color: Theme.trackActiveColor
+    }
+
+    // A ring while it has keyboard focus, round the dial's own circle (a box
+    // a layout stretched is wider than it).
+    Rectangle {
+        x: art.cx - art.edge * 0.5 - 4
+        y: art.cy - art.edge * 0.5 - 4
+        width: art.edge + 8
+        height: art.edge + 8
+        visible: art.focused && art.active
+        color: "#00000000"
+        radius: art.edge * 0.5 + 4
+        border.width: 2
+        border.color: Theme.accent
+    }
+}

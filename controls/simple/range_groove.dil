@@ -75,6 +75,7 @@ RangeGroove : Item {
             pressed: art.firstPressed
             hovered: art.firstHovered
             focused: art.firstFocused
+            focusRing: false
             active: art.active
         }
 
@@ -108,6 +109,7 @@ RangeGroove : Item {
             pressed: art.secondPressed
             hovered: art.secondHovered
             focused: art.secondFocused
+            focusRing: false
             active: art.active
         }
 

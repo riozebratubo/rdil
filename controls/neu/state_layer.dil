@@ -1,0 +1,40 @@
+// StateLayer -- how the neu style shows that a control is being used.
+//
+// Depth is the state in this material: a held key sinks, so a press draws
+// nothing here. Hover is a faint tint of the text colour and never a change
+// of shadow, which would read as the lamp moving. Keyboard focus is a ring
+// of the accent 2 dp clear of the shape -- an outline, never a shadow, so it
+// shows on any surface.
+
+
+StateLayer : Item {
+    id: layer
+
+    property color ink: Theme.onSurface
+    property real  cornerRadius: 0
+    property bool  pressed: false
+    property bool  hovered: false
+    property bool  focused: false
+    property bool  active: true
+    property real  pressX: 0
+    property real  pressY: 0
+    // Whether the keyboard's focus is ringed here. Off for art that draws a
+    // ring of its own.
+    property bool  focusRing: true
+
+    Rectangle {
+        anchors.fill: parent
+        radius: layer.cornerRadius
+        color: layer.active && layer.hovered && !layer.pressed ? Dil.alpha(Theme.onSurface, 0.06) : "#00000000"
+    }
+
+    Rectangle {
+        visible: layer.focused && layer.active && layer.focusRing
+        anchors.fill: parent
+        anchors.margins: -4
+        radius: layer.cornerRadius + 4
+        color: "#00000000"
+        border.width: 2
+        border.color: Theme.accent
+    }
+}

@@ -23,7 +23,8 @@
 //
 // It takes the keyboard (a click or Tab): Up and Down move `selectedLine`,
 // Page Up / Page Down a screenful, Home and End to the first and last line,
-// Left and Right scroll sideways. A click selects a line; Shift+click and
+// Left and Right scroll sideways (a bar along the foot shows while a line
+// runs past the view). A click selects a line; Shift+click and
 // Shift with those keys make it a range of lines (`selectionFirst` ..
 // `selectionLast`), Ctrl+A all of them, Escape back to one; Ctrl+C copies the
 // lines selected (`selectedText()`). A row is as wide as its text draws: a line
@@ -450,6 +451,10 @@ CodeView : Item {
         contentHeight: height
         flickableDirection: Flickable.HorizontalFlick
         boundsBehavior: Flickable.StopAtBounds
+        // Long lines say so, and a mouse has something to drag: there was
+        // no bar along the foot, only Left and Right or a sideways wheel
+        // (controls review 2026-12-25).
+        ScrollBar.horizontal: ScrollBar { policy: ScrollBar.AsNeeded }
 
         ListView {
             id: rows

@@ -626,6 +626,9 @@ global Theme {
     property color spinBoxColor:           buttonColor
     // The corners of an outlined SpinBox's -/+ squares' state layer (2).
     property real  spinBoxIndicatorRadius: smallRadius
+    // How far in from the box's edge those squares' state layer stops, on
+    // every side (a Button's own inset unless the style says).
+    property real  spinBoxIndicatorInset:  buttonInset
     // A Tumbler's row (material2: 40, five rows in 200) and its type.
     property real  tumblerRowHeight:       touchTarget
     property real  tumblerFontSize:        largeFontSize
@@ -643,7 +646,9 @@ global Theme {
     property color delegateHighlight:     secondaryContainer
     property color delegateHighlightText: onSecondaryContainer
     property bool  comboPopupOverBox:  false
-    property real  comboPopupElevation: 0
+    // Level 2, as a menu's: with no shadow and no rim a list was told from
+    // the page by a shade of tone alone (controls review 2026-12-25).
+    property real  comboPopupElevation: 2
     property color comboPopupColor:    surfaceContainerHigh
     property real  comboPopupRadius:   smallRadius
     property real  comboPopupPadding:  4
@@ -672,9 +677,12 @@ global Theme {
     property real buttonDownElevation: 0
     property real paneElevation:       0
     property real toolBarElevation:    0
-    property real popupElevation:      0
-    property real dialogElevation:     0
-    property real menuElevation:       0
+    // Material 3's levels (PopupBackground: about three dp of blur a level):
+    // menus and popups 2, dialogs 3. They were 0, and the style drew no
+    // shadow for any (controls review 2026-12-25).
+    property real popupElevation:      2
+    property real dialogElevation:     3
+    property real menuElevation:       2
     property real drawerElevation:     0
 
     // How much room a list row leaves above and below its label. Material

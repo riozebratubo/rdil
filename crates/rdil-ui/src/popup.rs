@@ -927,6 +927,8 @@ pub mod overlay {
         // what it paints past its frame itself (a glow, a shadow), or a layer does
         let own = match cx.tree.effect_item(it) {
             Some(crate::layer::EffectItem::Glow(g)) => g.paint_outset(n.frame, n.visible),
+            // (an inset shadow stays inside the box, but for its edge's soft pixel)
+            Some(crate::layer::EffectItem::Shadow(s)) if n.visible && s.color.opaque() && s.inset => 1.0,
             Some(crate::layer::EffectItem::Shadow(s)) if n.visible && s.color.opaque() => {
                 1.5 * (if s.blur < 0.0 { 30.0 } else { s.blur }) + s.spread.max(0.0) + s.offset_x.abs().max(s.offset_y.abs()) + 3.0
             }

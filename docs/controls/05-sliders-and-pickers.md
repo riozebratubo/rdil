@@ -349,9 +349,10 @@ AlarmEditor : VerticalLayout {
 
 - `hour` is 0 to 23 whatever the mode. `is24Hour` follows the system's setting
   unless written; in 24-hour mode the dial has an inner ring, 00 and 13 to 23.
-- A press on the dial picks at once and a drag follows the finger (the dial
-  keeps the drag from a page that scrolls); letting go in hour mode moves on to
-  the minute, as Material does. `mode` is `"hour"` or `"minute"`.
+- A tap on the dial picks where it lands and a drag follows the finger (a
+  press alone picks nothing; once it is a drag the dial keeps it from a page
+  that scrolls); letting go in hour mode moves on to the minute, as Material
+  does. `mode` is `"hour"` or `"minute"`.
 - `inputMode` is `"dial"` or `"keyboard"`. The control draws no toggle: the
   screen puts its own button, as above.
 - `edited` says **a person** changed the time, once per change -- a finger

@@ -37,9 +37,32 @@ TabBar : Item {
     property color indicatorColor: Theme.tabIndicatorColor
     property real  indicatorHeight: Theme.tabIndicatorHeight
 
+    // In an edge-to-edge window (ApplicationWindow { edgeToEdge: true }) a bar
+    // reaches under what the system draws at its edge and keeps its tabs
+    // clear of it, as a ToolBar does: a header by the top inset, a footer by
+    // the bottom one, both by the sides. Zero in any other window. (It had
+    // none: a TabBar given to `header:` sat under the status bar, one given
+    // to `footer:` under the navigation bar -- controls review 2026-12-25.)
+    property real safeTop:    Screen.edgeToEdge && control.position == TabBar.Header ? Screen.safeTop : 0
+    property real safeBottom: Screen.edgeToEdge && control.position == TabBar.Footer ? Screen.safeBottom : 0
+    property real safeLeft:   Screen.edgeToEdge ? Screen.safeLeft : 0
+    property real safeRight:  Screen.edgeToEdge ? Screen.safeRight : 0
+
+    // The least a tab that shares the bar is given. With more tabs than the
+    // bar has room for at that width, the tabs keep it and the row scrolls
+    // sideways (a drag, or the current tab brought into view), as Material's
+    // scrollable tabs do: shared out ever thinner, ten tabs on a phone were
+    // ten ellipses. 0: never scrolls, the tabs only shrink.
+    property real minimumTabWidth: 56
+    readonly property real dil_viewW: Math.max(0, control.width - control.safeLeft - control.safeRight)
+    readonly property real dil_needW: control.minimumTabWidth > 0 && control.dil_shown > 0
+        ? control.dil_shown * control.minimumTabWidth + (control.dil_shown - 1) * control.spacing : 0
+    readonly property bool dil_scrolls: control.dil_needW > control.dil_viewW + 0.5
+    readonly property real dil_contentW: control.dil_scrolls ? control.dil_needW : control.dil_viewW
+
     width: fill
     height: content
-    implicitHeight: Theme.tabHeight
+    implicitHeight: Theme.tabHeight + control.safeTop + control.safeBottom
 
     slot background: backgroundHolder
 
@@ -50,15 +73,69 @@ TabBar : Item {
         Rectangle { color: control.color }
     }
 
-    HorizontalLayout {
-        id: row
-        anchors.fill: parent
-        // The way the underline's arithmetic reads it, whatever an ancestor's
-        // LayoutMirroring says.
-        LayoutMirroring.enabled: control.mirrored
-        spacing: control.spacing
-        clip: false
+    // The tabs and the line under the current one, in a view that only moves
+    // when the tabs need more room than the bar has (dil_scrolls).
+    Flickable {
+        id: scroller
+        x: control.safeLeft
+        y: control.safeTop
+        width: control.dil_viewW
+        height: Math.max(0, control.height - control.safeTop - control.safeBottom)
+        // Cut at the bar's ends only while it scrolls: a tab's focus ring
+        // reaches past the row otherwise.
+        clip: control.dil_scrolls
+        interactive: control.dil_scrolls
+        flickableDirection: Flickable.HorizontalFlick
+        boundsBehavior: Flickable.StopAtBounds
+        contentWidth: control.dil_contentW
+        contentHeight: scroller.height
+
+        Item {
+            width: control.dil_contentW
+            height: scroller.height
+            clip: false
+
+            HorizontalLayout {
+                id: row
+                anchors.fill: parent
+                // The way the underline's arithmetic reads it, whatever an ancestor's
+                // LayoutMirroring says.
+                LayoutMirroring.enabled: control.mirrored
+                spacing: control.spacing
+                clip: false
+            }
+
+            Rectangle {
+                id: indicator
+                visible: control.dil_slot >= 0
+                x: control.mirrored ? control.dil_contentW - control.dil_lineW - control.dil_lineX : control.dil_lineX
+                y: control.position == TabBar.Footer ? 0 : scroller.height - control.indicatorHeight
+                width: control.dil_lineW
+                height: control.indicatorHeight
+                color: control.indicatorColor
+            }
+        }
     }
+
+    // The current tab brought into view when the row scrolls -- and the row
+    // put back at its start when it no longer does.
+    function dil_reveal() {
+        let room: real = Math.max(0, control.dil_contentW - control.dil_viewW)
+        if !control.dil_scrolls || room <= 0 {
+            if scroller.contentX != 0 { scroller.contentX = 0 }
+            return
+        }
+        var x: real = Math.min(room, Math.max(0, scroller.contentX))
+        if control.dil_slot >= 0 && control.dil_indW > 0 {
+            let left: real = control.mirrored ? control.dil_contentW - control.dil_indW - control.dil_indX : control.dil_indX
+            if left < x { x = left } else if left + control.dil_indW > x + control.dil_viewW { x = left + control.dil_indW - control.dil_viewW }
+            x = Math.min(room, Math.max(0, x))
+        }
+        if x != scroller.contentX { scroller.contentX = x }
+    }
+    onDil_scrollsChanged: { control.dil_reveal() }
+    onDil_indXChanged: { control.dil_reveal() }
+    onDil_indWChanged: { control.dil_reveal() }
 
     // The line under the tab that is on. The tabs with no width of their own
     // share the bar equally, with the row's spacing between them, and one
@@ -112,16 +189,6 @@ TabBar : Item {
     function dil_stopSlide() {
         slideAnim.stop()
         control.dil_slide = 1
-    }
-
-    Rectangle {
-        id: indicator
-        visible: control.dil_slot >= 0
-        x: control.mirrored ? control.width - control.dil_lineW - control.dil_lineX : control.dil_lineX
-        y: control.position == TabBar.Footer ? 0 : control.height - control.indicatorHeight
-        width: control.dil_lineW
-        height: control.indicatorHeight
-        color: control.indicatorColor
     }
 
     // The row's width, watched: the tabs are shared out from it, so they are

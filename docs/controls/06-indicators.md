@@ -307,7 +307,8 @@ Card : VerticalLayout {
 ```
 
 It fills what it is written in, so write it **last** among its siblings, and
-it takes no touches. `show(text, duration)` queues one, `clear()` drops all of
+it takes no touches. `show(text, duration)` queues one (`duration` left out is
+`Toast.Short`), `clear()` drops all of
 them; `busy` and `count` say what is showing and waiting. It draws the same
 style look as `Toast.show()`; `color`, `textColor`, `fontSize`, `cornerRadius`,
 `bottomMargin` and `maximumWidth` change one manager's. Its bubble is an

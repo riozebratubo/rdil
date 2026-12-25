@@ -33,8 +33,6 @@ SwitchIndicator : Item {
         color: !art.active ? Theme.disabledContainer
              : art.position > 0.5 ? Theme.switchTrackOnColor
                                   : Theme.switchTrackColor
-        border.width: 0
-        border.color: Theme.switchTrackOutline
     }
 
     StateLayer {
@@ -44,6 +42,7 @@ SwitchIndicator : Item {
         pressed: art.pressed
         hovered: art.hovered
         focused: art.focused
+        focusRing: false
         active: art.active
     }
 

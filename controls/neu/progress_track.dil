@@ -1,0 +1,70 @@
+// ProgressTrack -- what a ProgressBar draws, in the neu style: the slider
+// without its handle. The same carved groove, and a rod of the accent
+// raised a little out of it.
+
+import "neu_well.dil"
+
+ProgressTrack : Item {
+    id: art
+
+    property real position: 0
+    property bool indeterminate: false
+    property bool active: true
+    property bool wavy: false   // drawn wavy by the Material You style only
+
+    // Where the stripe is while it is indeterminate, and only while it shows:
+    // an idle app asks for no frames.
+    property real sweep: 0
+    NumberAnimation on sweep {
+        running: art.indeterminate && art.visible
+        loops: Animation.Infinite
+        from: 0
+        to: 1
+        duration: 1400
+        easing.type: Easing.InOutQuad
+    }
+
+    readonly property real bar: Theme.progressHeight
+    readonly property real rodW: art.indeterminate ? art.width * 0.4 : art.width * art.position
+    readonly property real rodX: art.indeterminate ? -art.rodW + (art.width + art.rodW) * art.sweep : 0
+    // The rod's lift: an eighth of the global distance.
+    readonly property real off: Theme.depthDistance * 0.125
+
+    opacity: art.active ? 1 : 0.5
+
+    NeuWell {
+        y: (art.height - art.bar) * 0.5
+        width: art.width
+        height: art.bar
+        cornerRadius: art.bar * 0.5
+        depth: 0.25
+        edge: false
+    }
+
+    Item {
+        y: (art.height - art.bar) * 0.5
+        width: art.width
+        height: art.bar
+        clip: art.indeterminate
+
+        RectangularShadow {
+            visible: art.rodW > art.bar
+            x: art.rodX
+            width: art.rodW
+            height: art.bar
+            radius: art.bar * 0.5
+            offset.x: Theme.lampDx * art.off
+            offset.y: Theme.lampDy * art.off
+            blur: Theme.depthBlur * 0.125
+            color: Theme.shadowDarkColor
+        }
+        Rectangle {
+            visible: art.rodW > 0
+            x: art.rodX
+            width: Math.max(art.rodW, art.bar)
+            height: art.bar
+            radius: art.bar * 0.5
+            color: Theme.trackActiveColor
+        }
+    }
+}

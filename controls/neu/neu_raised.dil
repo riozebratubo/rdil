@@ -1,0 +1,102 @@
+// NeuRaised -- a slab raised out of the surface, and the same slab sunk.
+//
+// Raised, it throws a pair of shadows: a dark one away from the lamp and a
+// lit one towards it. `sunk` (held down, or checked) turns the pair inside
+// the shape, three quarters as deep, and turns the face over, so a domed key
+// reads as a dish. The depth is the state: nothing here changes colour to
+// say "pressed". The outer pair fades out as the inner one fades in -- down
+// quickly, up slowly, like a sprung key.
+//
+// On a dark surface a 1 dp glint is added along one edge: depth there is
+// sold by a lit edge more than by a lighter shadow.
+
+
+NeuRaised : Item {
+    id: art
+
+    property real  cornerRadius: 16
+    // This slab's share of the global distance and blur: a ratio, not a length.
+    property real  depth: 1
+    property bool  sunk: false
+    // Flat until sunk: no face and no shadow at rest (a text button).
+    property bool  flat: false
+    // The two ends of the face. The same colour twice is a flat face.
+    property color faceDark: Theme.faceDarkColor
+    property color faceLight: Theme.faceLightColor
+    property color outline: "#00000000"
+    property real  outlineWidth: 0
+
+    readonly property real off: Theme.depthDistance * art.depth
+    readonly property real soft: Theme.depthBlur * art.depth
+
+    // 0 up, 1 down.
+    property real down: art.sunk ? 1 : 0
+    Behavior on down { NumberAnimation { duration: art.sunk ? 100 : 250; easing.type: Easing.OutCubic } }
+    readonly property real up: art.flat ? 0 : 1 - art.down
+
+    RectangularShadow {
+        visible: art.up > 0
+        anchors.fill: parent
+        radius: art.cornerRadius
+        offset.x: Theme.lampDx * art.off
+        offset.y: Theme.lampDy * art.off
+        blur: art.soft
+        color: Dil.alpha(Theme.shadowDarkColor, Theme.shadowDarkColor.a * art.up)
+    }
+    RectangularShadow {
+        visible: art.up > 0
+        anchors.fill: parent
+        radius: art.cornerRadius
+        offset.x: -Theme.lampDx * art.off
+        offset.y: -Theme.lampDy * art.off
+        blur: art.soft
+        color: Dil.alpha(Theme.shadowLightColor, Theme.shadowLightColor.a * Theme.highlightAlpha * art.up)
+    }
+
+    Rectangle {
+        visible: !art.flat || art.down > 0
+        opacity: art.flat ? art.down : 1
+        anchors.fill: parent
+        radius: art.cornerRadius
+        border.width: art.outlineWidth
+        border.color: art.outline
+        gradient: Gradient {
+            angle: Theme.towardsLamp
+            GradientStop { position: 0; color: art.sunk ? art.faceLight : art.faceDark }
+            GradientStop { position: 1; color: art.sunk ? art.faceDark : art.faceLight }
+        }
+    }
+
+    // The inset pair while it is down.
+    RectangularShadow {
+        inset: true
+        visible: art.down > 0
+        anchors.fill: parent
+        radius: art.cornerRadius
+        offset.x: Theme.lampDx * art.off * 0.75
+        offset.y: Theme.lampDy * art.off * 0.75
+        blur: art.soft * 0.75
+        color: Dil.alpha(Theme.shadowDarkColor, Theme.shadowDarkColor.a * art.down)
+    }
+    RectangularShadow {
+        inset: true
+        visible: art.down > 0
+        anchors.fill: parent
+        radius: art.cornerRadius
+        offset.x: -Theme.lampDx * art.off * 0.75
+        offset.y: -Theme.lampDy * art.off * 0.75
+        blur: art.soft * 0.75
+        color: Dil.alpha(Theme.shadowLightColor, Theme.shadowLightColor.a * Theme.wellHighlightAlpha * art.down)
+    }
+    // The glint: along one edge while up, along the other while down.
+    RectangularShadow {
+        inset: true
+        visible: Theme.glintColor.a > 0 && (!art.flat || art.down > 0)
+        anchors.fill: parent
+        radius: art.cornerRadius
+        offset.x: art.sunk ? Theme.lampDx : -Theme.lampDx
+        offset.y: art.sunk ? Theme.lampDy : -Theme.lampDy
+        blur: 0
+        color: Theme.glintColor
+    }
+}

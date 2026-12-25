@@ -1,0 +1,44 @@
+// PopupBackground -- what a Popup, a Dialog, a Menu or a Drawer draws behind
+// what is in it, in the neu style.
+//
+// What floats above the page carries no light at all: the surface colour, a
+// line round it that can be found by its edge, and one dark shadow cast away
+// from the lamp. `elevation` says how high: a menu or a popup (1) throws a
+// short shadow of the surface's own dark; a dialog or a drawer (2 and up)
+// sits over a dimmed page, where that dark would be lighter than what is
+// under it and read as a glow, so its shadow is a fixed deep one, half as
+// far again.
+
+PopupBackground : Item {
+    id: art
+
+    property color fill: Theme.popupColor
+    property real  cornerRadius: Theme.popupRadius
+    property color outline: Theme.edgeColor
+    property real  outlineWidth: 1
+    property real  elevation: 0
+
+    readonly property bool high: art.elevation >= 2
+    readonly property real off: Theme.depthDistance * (art.high ? 0.75 : 0.5)
+
+    clip: false
+
+    RectangularShadow {
+        visible: art.elevation > 0
+        anchors.fill: parent
+        radius: art.cornerRadius
+        offset.x: Theme.lampDx * art.off
+        offset.y: Theme.lampDy * art.off
+        blur: Theme.depthBlur * (art.high ? 1 : 0.6)
+        color: art.high ? Dil.oklch(0.12, Theme.surfaceC, Theme.surfaceH, Theme.depthAlpha * 0.7)
+                        : Dil.alpha(Theme.castShadowColor, Math.min(1, Theme.castShadowColor.a * 1.2))
+    }
+
+    Rectangle {
+        anchors.fill: parent
+        color: art.fill
+        radius: art.cornerRadius
+        border.width: art.outlineWidth
+        border.color: art.outline
+    }
+}

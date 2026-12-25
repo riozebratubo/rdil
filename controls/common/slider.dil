@@ -76,8 +76,8 @@ Slider : Item {
     readonly property int  ticks: control.stepSize > 0
                                   && (control.snapMode == Slider.SnapAlways || control.snapAlways)
                                   && Math.abs(Math.round(control.steps) - control.steps) < 0.000001
-                                  && Math.floor(control.steps) < (control.vertical ? control.height : control.width) / control.groove
-                                  ? Math.floor(control.steps) + 1 : 0
+                                  && Math.round(control.steps) < (control.vertical ? control.height : control.width) / control.groove
+                                  ? Math.round(control.steps) + 1 : 0
 
     // The size it asks for, not the least it takes: like one whose background
     // is implicitly 200 long with no minimum, so a slider set to fill a row
@@ -90,7 +90,14 @@ Slider : Item {
     activeFocusOnTab: true
 
     Accessible.role: Accessible.Slider
-    Accessible.description: "{control.value}"
+    // Six significant digits at most: a step of 0.1 is said "0.3", not
+    // "0.30000000000000004".
+    Accessible.description: "{control.dil_said(control.value)}"
+    function dil_said(v: real) -> real {
+        if v == 0 { return 0 }
+        let scale: real = Math.pow(10, 5 - Math.floor(Math.log10(Math.abs(v))))
+        return Math.round(v * scale) / scale
+    }
 
     slot handle: grooveHolder
 

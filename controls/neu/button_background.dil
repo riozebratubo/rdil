@@ -1,0 +1,84 @@
+// ButtonBackground -- how the neu style draws a Button behind its label: a
+// domed key raised out of the surface, which sinks into it while it is held
+// or checked.
+//
+// Style art: it only draws. Button (dil/controls/common/button.dil) decides
+// the colours and the state and hands them in. A plain button's fill is the
+// surface (Theme.buttonColor), and the pair of shadows is what makes it a
+// key. One handed another colour -- a highlighted button's accent, or a
+// screen's own `background:` -- keeps that colour, domed the same way and
+// raised a little less, since a coloured key already stands out. A flat one
+// has no face and no shadow until it is pressed.
+
+import "neu_raised.dil"
+import "state_layer.dil"
+
+ButtonBackground : Item {
+    id: art
+
+    property color fill: "#00000000"
+    property color ink: "#ffffff"
+    property real  cornerRadius: 8
+    property color outline: "#00000000"
+    property real  outlineWidth: 0
+    property bool  flat: false
+    property bool  highlighted: false
+    property bool  pressed: false
+    property bool  hovered: false
+    property bool  focused: false
+    property bool  active: true
+    property real  pressX: 0
+    property real  pressY: 0
+    property real  progress: 0
+    // A DelayButton's: whether the style draws its progress as a track along
+    // the foot (material2 does) rather than the sweep across, and whether
+    // the button is checked, which sinks it here.
+    property bool  delayBar: false
+    property bool  checked: false
+    // How far the button is raised: this style's depth is its own, so the
+    // number is not read.
+    property real  elevation: 0
+
+    readonly property bool tinted: !art.flat && art.fill.a > 0.5 && !Dil.colorEqual(art.fill, Theme.surface)
+    readonly property bool sunk: art.active && (art.pressed || art.checked)
+
+    NeuRaised {
+        anchors.fill: parent
+        opacity: art.active ? 1 : 0.5
+        cornerRadius: art.cornerRadius
+        depth: art.tinted ? 0.66 : 1
+        flat: art.flat
+        sunk: art.sunk
+        faceDark: art.tinted ? Dil.darker(art.fill, 1.07) : Theme.faceDarkColor
+        faceLight: art.tinted ? Dil.lighter(art.fill, 1.07) : Theme.faceLightColor
+        outline: art.outline
+        outlineWidth: art.outlineWidth
+    }
+
+    // A DelayButton's progress, drawn across the button under the state
+    // layer: the key's shape revealed as far as `progress`.
+    Item {
+        visible: art.progress > 0
+        width: art.width * art.progress
+        height: art.height
+        clip: true
+        Rectangle {
+            width: art.width
+            height: art.height
+            radius: art.cornerRadius
+            color: Dil.alpha(art.ink, 0.24)
+        }
+    }
+
+    StateLayer {
+        anchors.fill: parent
+        ink: art.ink
+        cornerRadius: art.cornerRadius
+        pressed: art.pressed
+        hovered: art.hovered
+        focused: art.focused
+        active: art.active
+        pressX: art.pressX
+        pressY: art.pressY
+    }
+}

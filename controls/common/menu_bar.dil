@@ -69,6 +69,16 @@ MenuBar : ControlBase {
     property color color: Theme.menuColor
     // `padding` and its family, and `spacing`, are ControlBase's: none.
 
+    // In an edge-to-edge window the bar, the first thing in the window,
+    // reaches under the status bar and keeps its items below it and clear of
+    // the sides, as a ToolBar does (it had no such room; controls review
+    // 2026-12-25). A ToolBar given as `header:` under a shown MenuBar writes
+    // `safeTop: 0`: the top inset is taken here already. Zero in any other
+    // window.
+    property real safeTop:   Screen.edgeToEdge ? Screen.safeTop : 0
+    property real safeLeft:  Screen.edgeToEdge ? Screen.safeLeft : 0
+    property real safeRight: Screen.edgeToEdge ? Screen.safeRight : 0
+
     width: fill
     height: content
 
@@ -84,9 +94,9 @@ MenuBar : ControlBase {
     HorizontalLayout {
         id: row
         width: fill
-        leftPadding: control.leftPadding
-        rightPadding: control.rightPadding
-        topPadding: control.topPadding
+        leftPadding: control.leftPadding + control.safeLeft
+        rightPadding: control.rightPadding + control.safeRight
+        topPadding: control.topPadding + control.safeTop
         bottomPadding: control.bottomPadding
         spacing: control.spacing
         clip: false

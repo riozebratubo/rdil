@@ -245,10 +245,13 @@ Dialog : ControlBase {
                 color: Theme.onSurface
                 visible: control.title != ""
                 width: fill
-                // Cut with an ellipsis at the card's edge, as Material
-                // Dialog header is (elide: Label.ElideRight): a Text with
-                // neither elide nor wrap is painted at its natural width,
-                // however long the title.
+                // Wrapped at the card's edge, up to three lines, and only
+                // then cut with an ellipsis: on one line a phone's dialog
+                // showed half a question (controls review 2026-12-25). A
+                // Text with neither elide nor wrap is painted at its natural
+                // width, however long the title.
+                wrapMode: "WordWrap"
+                maximumLineCount: 3
                 elide: "ElideRight"
                 leftPadding: control.headerPadding
                 rightPadding: control.headerPadding
@@ -297,6 +300,7 @@ Dialog : ControlBase {
 
             for i in 0..control.leftButtons {
                 Button {
+                    visible: !control.dil_stacked
                     text: control.standardText(control.standardAt(true, i))
                     flat: true
                     alignment: "center"
@@ -312,10 +316,11 @@ Dialog : ControlBase {
                 }
             }
 
-            Item { stretch: 1 }
+            Item { stretch: 1; visible: !control.dil_stacked }
 
             for i in 0..control.rightButtons {
                 Button {
+                    visible: !control.dil_stacked
                     text: control.standardText(control.standardAt(false, i))
                     flat: true
                     alignment: "center"
@@ -339,7 +344,7 @@ Dialog : ControlBase {
                 flat: true
                 alignment: "center"
                 Material.foreground: Theme.dialogButtonColor
-                visible: text != ""
+                visible: text != "" && !control.dil_stacked
                 onClicked: { if yes { control.accept() } else { control.reject() } }
                 dil_showMnemonic: control.dil_altHeld
                 readonly property bool dil_isDefault: yes && control.acceptText != ""
@@ -352,14 +357,100 @@ Dialog : ControlBase {
                 flat: true
                 alignment: "center"
                 Material.foreground: Theme.dialogButtonColor
-                visible: text != ""
+                visible: text != "" && !control.dil_stacked
                 onClicked: { if yes { control.accept() } else { control.reject() } }
                 dil_showMnemonic: control.dil_altHeld
                 readonly property bool dil_isDefault: yes && control.acceptText != ""
                 readonly property int dil_focusTick: control.dil_defaultTick
                 onDil_focusTickChanged: { if dil_isDefault { forceActiveFocus() } }
             }
+
+            // Stacked: the same buttons one under the other, each as wide
+            // as the dialog, the accepting ones on top -- what the row turns
+            // into when its buttons are wider together than the dialog (a
+            // phone, three long words): they ran past its edge (controls
+            // review 2026-12-25). See dil_fitButtons().
+            if control.dil_stacked && control.hasButtons {
+                VerticalLayout {
+                    stretch: 1
+                    spacing: 0
+                    clip: false
+                    Button {
+                        visible: control.acceptText != ""
+                        width: fill
+                        text: control.acceptText
+                        flat: true
+                        Material.foreground: Theme.dialogButtonColor
+                        onClicked: { control.accept() }
+                        dil_showMnemonic: control.dil_altHeld
+                        readonly property bool dil_isDefault: control.acceptText != ""
+                        readonly property int dil_focusTick: control.dil_defaultTick
+                        onDil_focusTickChanged: { if dil_isDefault { forceActiveFocus() } }
+                    }
+                    Button {
+                        visible: control.rejectText != ""
+                        width: fill
+                        text: control.rejectText
+                        flat: true
+                        Material.foreground: Theme.dialogButtonColor
+                        onClicked: { control.reject() }
+                        dil_showMnemonic: control.dil_altHeld
+                    }
+                    for i in 0..(control.rightButtons + control.leftButtons) {
+                        Button {
+                            readonly property int flag: control.dil_stackFlag(i)
+                            width: fill
+                            text: control.standardText(flag)
+                            flat: true
+                            Material.foreground: Theme.dialogButtonColor
+                            enabled: (control.disabledButtons & flag) == 0
+                            onClicked: { control.clickStandard(flag) }
+                            dil_showMnemonic: control.dil_altHeld
+                            readonly property bool dil_isDefault: control.acceptText == "" && flag == control.dil_defaultFlag()
+                            readonly property int dil_focusTick: control.dil_defaultTick
+                            onDil_focusTickChanged: { if dil_isDefault { forceActiveFocus() } }
+                        }
+                    }
+                }
+            }
         }
+    }
+
+    // Whether the buttons are stacked (see the footer). The row is asked what
+    // it wants while it is a row; once that is more than it has, the buttons
+    // stack and what the row wanted is kept, so they go back side by side
+    // only when there is that much room again (stacked, the row no longer
+    // says what its buttons would take).
+    property bool dil_stacked: false
+    property real dil_rowNeed: 0
+    readonly property real dil_rowHas: footerHolder.width
+    readonly property real dil_rowWants: footerHolder.implicitWidth
+    onDil_rowHasChanged: { control.dil_fitButtons() }
+    onDil_rowWantsChanged: { control.dil_fitButtons() }
+    onHasButtonsChanged: { control.dil_fitButtons() }
+    function dil_fitButtons() {
+        if !control.hasButtons || control.dil_rowHas <= 0 {
+            if control.dil_stacked { control.dil_stacked = false }
+            return
+        }
+        if !control.dil_stacked {
+            if control.dil_rowWants > control.dil_rowHas + 0.5 {
+                control.dil_rowNeed = control.dil_rowWants
+                control.dil_stacked = true
+            }
+        } else if control.dil_rowHas >= control.dil_rowNeed - 0.5 {
+            control.dil_stacked = false
+        }
+    }
+    // The i-th standard button of the stack, as its flag: the right-hand
+    // end's with the accepting ones first (the row's order turned over where
+    // the platform puts them last), then the left-hand end's.
+    function dil_stackFlag(i: int) -> int {
+        let r: int = control.rightButtons
+        if i < r {
+            return control.standardAt(false, control.dil_acceptFirst ? i : r - 1 - i)
+        }
+        return control.standardAt(true, i - r)
     }
 
     // ---- the keyboard (2026-11-16) ------------------------------------------

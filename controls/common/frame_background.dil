@@ -1,0 +1,19 @@
+// FrameBackground -- what a Frame and a GroupBox draw behind what is in them.
+//
+// Style art: it only draws. The frame hands in its fill (none, unless a
+// screen gives one), its corner and its rim. A filled, rounded box with that
+// rim here; a style whose frames are raised or lit redraws it (neu does).
+
+FrameBackground : Rectangle {
+    id: art
+
+    property color fill: "#00000000"
+    property real  cornerRadius: Theme.radius
+    property color outline: Theme.frameOutline
+    property real  outlineWidth: Theme.frameOutlineWidth
+
+    color: art.fill
+    radius: art.cornerRadius
+    border.width: art.outlineWidth
+    border.color: art.outline
+}

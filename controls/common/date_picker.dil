@@ -407,6 +407,29 @@ DatePicker : Item {
     // that ends on the day it began, where cells are wider than 48 dp) picks
     // nothing (review 2026-11-23c: it picked a day after turning the month).
     property bool dil_swipeTook: false
+    // How far across the finger has gone while it is down on a day: the days
+    // lean that way under it (half as far, 32 dp at most), so a swipe shows
+    // before it is let go (it gave no sign until the month had turned;
+    // controls review 2026-12-25).
+    property real dil_swipeBy: 0
+    readonly property real dil_lean: Math.max(-32, Math.min(32, control.dil_swipeBy * 0.5))
+
+    // A range with its start picked and its end still to pick: the day the
+    // pointer is over -- or, with the keyboard on the grid, the keys' ring --
+    // is where it would end, and the days up to it are banded faintly (the
+    // band only came once the end was picked).
+    property date dil_hover: Date.invalid()
+    readonly property date dil_previewEnd: !control.range || !control.startDate.isValid() || control.endDate.isValid()
+        ? Date.invalid()
+        : control.dil_hover.isValid() ? control.dil_hover
+        : pages.activeFocus ? control.dil_cursor : Date.invalid()
+    readonly property bool dil_previewOn: control.dil_previewEnd.isValid() &&
+        control.dil_previewEnd.startOfDay() > control.startDate.startOfDay() && control.dil_allowed(control.dil_previewEnd)
+    function dil_inPreview(d: date) -> bool {
+        if !control.dil_previewOn { return false }
+        let day = d.startOfDay()
+        return day > control.startDate.startOfDay() && day <= control.dil_previewEnd.startOfDay()
+    }
     function dil_swiped(dx: real) {
         control.dil_swipeTook = Math.abs(dx) >= 48
         if !control.dil_swipeTook { return }
@@ -969,7 +992,7 @@ DatePicker : Item {
                 width: 7 * control.dil_cellW
                 height: 6 * control.dil_cellH
                 opacity: 1 - control.dil_slide * 0.7
-                transform: Translate { x: control.dil_slide * control.dil_slideDir * 24 }
+                transform: Translate { x: control.dil_slide * control.dil_slideDir * 24 + control.dil_lean }
 
                 MonthGrid {
                     id: grid
@@ -990,7 +1013,19 @@ DatePicker : Item {
                         readonly property bool isStart: control.range && control.startDate.isValid() && model.date.sameDay(control.startDate)
                         readonly property bool isEnd: control.range && control.endDate.isValid() && model.date.sameDay(control.endDate)
                         readonly property bool ringed: pages.activeFocus && control.dil_cursor.isValid() && model.date.sameDay(control.dil_cursor)
+                        readonly property bool previewed: cell.thisMonth && control.dil_inPreview(model.date)
 
+                        // The range as it would be (dil_previewEnd): from
+                        // the start's middle to the day pointed at.
+                        Rectangle {
+                            visible: cell.previewed || (cell.isStart && cell.thisMonth && control.dil_previewOn)
+                            x: cell.isStart && !control.dil_mirrored ? control.dil_cellW / 2 : 0
+                            width: cell.isStart ? control.dil_cellW / 2 : control.dil_cellW
+                            anchors.verticalCenter: parent.verticalCenter
+                            height: control.dil_mark
+                            color: Theme.datePickerRangeColor
+                            opacity: 0.5
+                        }
                         // The range's band: from the start's middle to the end's.
                         Rectangle {
                             visible: cell.banded && !(cell.isStart && cell.isEnd)
@@ -1053,8 +1088,23 @@ DatePicker : Item {
                             // pager): the day's own area hears it, as the
                             // press is the day's. Let go off the day, it is
                             // no click.
-                            onPressed: { control.dil_swipeFrom = x }
-                            onReleased: { control.dil_swiped(x - control.dil_swipeFrom) }
+                            onPressed: { control.dil_swipeFrom = x; control.dil_swipeBy = 0 }
+                            // (`x` is the day's own, and the day leans with
+                            // the swipe: the lean is put back, or the finger
+                            // would seem to have gone a third less far.)
+                            onPositionChanged: { if area.pressed { control.dil_swipeBy = x + control.dil_lean - control.dil_swipeFrom } }
+                            onReleased: {
+                                let went: real = x + control.dil_lean - control.dil_swipeFrom
+                                control.dil_swipeBy = 0
+                                control.dil_swiped(went)
+                            }
+                            onCanceled: { control.dil_swipeBy = 0 }
+                            onEntered: { control.dil_hover = model.date }
+                            onExited: {
+                                if control.dil_hover.isValid() && control.dil_hover.sameDay(model.date) {
+                                    control.dil_hover = Date.invalid()
+                                }
+                            }
                             onClicked: {
                                 if control.dil_swipeTook { return }
                                 // The keys follow the click (they move from that day).

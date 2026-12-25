@@ -371,8 +371,10 @@ SpinBox : ControlBase {
             // The indicator ripple: inset `spacing` (6) on all four sides of the
             // square with 2 dp corners -- not a Button's pill. The style's inset
             // (6 above and below already) on the sides too, and the knob's corners.
-            leftInset: Theme.buttonInset
-            rightInset: Theme.buttonInset
+            leftInset: Theme.spinBoxIndicatorInset
+            rightInset: Theme.spinBoxIndicatorInset
+            topInset: Theme.spinBoxIndicatorInset
+            bottomInset: Theme.spinBoxIndicatorInset
             cornerRadius: Theme.spinBoxIndicatorRadius
             autoRepeat: true
             autoRepeatInterval: control.dil_repeatMs
@@ -410,8 +412,10 @@ SpinBox : ControlBase {
             // The indicator ripple: inset `spacing` (6) on all four sides of the
             // square with 2 dp corners -- not a Button's pill. The style's inset
             // (6 above and below already) on the sides too, and the knob's corners.
-            leftInset: Theme.buttonInset
-            rightInset: Theme.buttonInset
+            leftInset: Theme.spinBoxIndicatorInset
+            rightInset: Theme.spinBoxIndicatorInset
+            topInset: Theme.spinBoxIndicatorInset
+            bottomInset: Theme.spinBoxIndicatorInset
             cornerRadius: Theme.spinBoxIndicatorRadius
             autoRepeat: true
             autoRepeatInterval: control.dil_repeatMs

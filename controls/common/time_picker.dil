@@ -8,7 +8,8 @@
 //
 // `hour` is 0..23 whatever the mode; `is24Hour` follows the system's setting
 // unless written (Dil.locale().timeFormat(Locale.ShortFormat) has no AM/PM
-// marker). A press on the dial picks at once and a drag follows the finger;
+// marker). A tap on the dial picks where it lands and a drag follows the finger
+// (a press alone picks nothing, so a page can still be scrolled from the dial);
 // letting go in hour mode moves on to the minute, as Material does. In
 // 24-hour mode the dial has an inner ring, 00 and 13 to 23. `edited` says a
 // person changed the time -- once per change, not per pointer move; writing
@@ -36,8 +37,9 @@ TimePicker : Item {
 
     callback edited()
 
-    readonly property real cx: control.dialSize / 2
-    readonly property real cy: control.dialSize / 2
+    // (dil_cx, not cx: a control with a native function has a `cx` of its own in rdil)
+    readonly property real dil_cx: control.dialSize / 2
+    readonly property real dil_cy: control.dialSize / 2
     // Every size on the dial is a 256 dp dial's scaled to this one: fixed
     // insets took the inner ring's radius below 0 under a 152 dp dial, and it
     // was drawn turned through the centre (review 2026-11-22d #6).
@@ -57,14 +59,23 @@ TimePicker : Item {
     // Where the hand points.
     readonly property real selAngle: control.mode == "hour" ? (control.hour % 12) * 30 : control.minute * 6
     readonly property real selR: control.mode == "hour" && control.innerHour ? control.innerR : control.outerR
-    readonly property real selX: control.cx + control.selR * Math.sin(control.selAngle * Math.PI / 180)
-    readonly property real selY: control.cy - control.selR * Math.cos(control.selAngle * Math.PI / 180)
+    readonly property real selX: control.dil_cx + control.selR * Math.sin(control.selAngle * Math.PI / 180)
+    readonly property real selY: control.dil_cy - control.selR * Math.cos(control.selAngle * Math.PI / 180)
     readonly property bool onLabel: control.mode == "hour" || control.minute % 5 == 0
 
     readonly property list<int> twelve: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
 
     // A press that began on the dial's face (not in the square's corners).
     property bool dil_dialDown: false
+    // Whether that press has become a drag, and where it landed.
+    property bool dil_dialTaken: false
+    property real dil_dialX: 0
+    property real dil_dialY: 0
+    // The runtime's own touch slop, in dp.
+    function dil_slop() -> real native {
+        let c = self.c();
+        return f64::from(rdil_ui::input::drag_threshold(c) / (if c.scale > 0.0 { c.scale } else { 1.0 }));
+    }
 
     width: content
     height: content
@@ -96,8 +107,8 @@ TimePicker : Item {
 
     // A point on the dial, in its own coordinates, picked.
     function pick(x: real, y: real) {
-        let dx = x - control.cx
-        let dy = y - control.cy
+        let dx = x - control.dil_cx
+        let dy = y - control.dil_cy
         let ang = Math.atan2(dx, -dy) * 180 / Math.PI
         if ang < 0 {
             ang = ang + 360
@@ -387,14 +398,14 @@ TimePicker : Item {
                     strokeColor: Theme.timePickerHandColor
                     strokeWidth: 2
                     fillColor: "#00000000"
-                    startX: control.cx
-                    startY: control.cy
+                    startX: control.dil_cx
+                    startY: control.dil_cy
                     PathLine { x: control.selX; y: control.selY }
                 }
             }
             Rectangle {
-                x: control.cx - 4 * control.dil_k
-                y: control.cy - 4 * control.dil_k
+                x: control.dil_cx - 4 * control.dil_k
+                y: control.dil_cy - 4 * control.dil_k
                 width: 8 * control.dil_k
                 height: 8 * control.dil_k
                 radius: 4 * control.dil_k
@@ -428,8 +439,8 @@ TimePicker : Item {
                     readonly property bool picked: control.onLabel &&
                         (control.mode == "hour" ? (!control.innerHour && control.hour % 12 == modelData)
                                                 : control.minute == modelData * 5)
-                    x: control.cx + control.outerR * Math.sin(a) - control.dil_cell * 0.5
-                    y: control.cy - control.outerR * Math.cos(a) - control.dil_cell * 0.5
+                    x: control.dil_cx + control.outerR * Math.sin(a) - control.dil_cell * 0.5
+                    y: control.dil_cy - control.outerR * Math.cos(a) - control.dil_cell * 0.5
                     width: control.dil_cell
                     height: control.dil_cell
                     horizontalAlignment: Text.AlignHCenter
@@ -447,8 +458,8 @@ TimePicker : Item {
                     readonly property int  h: modelData == 0 ? 0 : modelData + 12
                     readonly property bool picked: control.innerHour && control.hour == h
                     visible: control.is24Hour && control.mode == "hour"
-                    x: control.cx + control.innerR * Math.sin(a) - control.dil_cell * 0.5
-                    y: control.cy - control.innerR * Math.cos(a) - control.dil_cell * 0.5
+                    x: control.dil_cx + control.innerR * Math.sin(a) - control.dil_cell * 0.5
+                    y: control.dil_cy - control.innerR * Math.cos(a) - control.dil_cell * 0.5
                     width: control.dil_cell
                     height: control.dil_cell
                     horizontalAlignment: Text.AlignHCenter
@@ -465,29 +476,50 @@ TimePicker : Item {
             // outside the circle did, and flipped hour mode to minutes on the
             // way up (review 2026-11-21). Once down, a drag past the edge
             // still turns the hand.
+            // The press itself picks nothing, as a Dial's does not: the hand
+            // follows once the finger has gone past the drag threshold (the
+            // dial keeps the gesture from then on), and letting go picks
+            // where the finger is, so a tap picks there. Picked on the
+            // press, a finger that rested on the dial on its way to scroll
+            // the page changed the time (controls review 2026-12-25).
             MouseArea {
+                id: dialArea
                 anchors.fill: parent
-                preventStealing: true
+                keepAxis: Drag.XAndYAxis
                 onPressed: {
-                    let dx: real = x - control.cx
-                    let dy: real = y - control.cy
-                    control.dil_dialDown = dx * dx + dy * dy <= control.cx * control.cx
-                    if control.dil_dialDown {
-                        control.pick(x, y)
-                    }
+                    let dx: real = x - control.dil_cx
+                    let dy: real = y - control.dil_cy
+                    control.dil_dialDown = dx * dx + dy * dy <= control.dil_cx * control.dil_cx
+                    control.dil_dialTaken = false
+                    control.dil_dialX = x
+                    control.dil_dialY = y
+                    dialArea.preventStealing = false
                 }
                 onPositionChanged: {
                     if pressed && control.dil_dialDown {
+                        if !control.dil_dialTaken {
+                            let slop: real = control.dil_slop()
+                            if Math.abs(x - control.dil_dialX) <= slop && Math.abs(y - control.dil_dialY) <= slop { return }
+                            control.dil_dialTaken = true
+                            dialArea.preventStealing = true
+                        }
                         control.pick(x, y)
                     }
                 }
                 onReleased: {
-                    if control.dil_dialDown && control.mode == "hour" {
-                        control.mode = "minute"
+                    dialArea.preventStealing = false
+                    if control.dil_dialDown {
+                        control.pick(x, y)
+                        if control.mode == "hour" {
+                            control.mode = "minute"
+                        }
                     }
                     control.dil_dialDown = false
                 }
-                onCanceled: { control.dil_dialDown = false }
+                onCanceled: {
+                    dialArea.preventStealing = false
+                    control.dil_dialDown = false
+                }
             }
         }
         }

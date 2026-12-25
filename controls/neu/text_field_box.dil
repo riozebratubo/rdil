@@ -1,0 +1,81 @@
+// TextFieldBox -- what a TextField or a TextArea sits in, in the neu style: a
+// well carved into the surface, found by a tonal line round it. Focus is
+// that line in the accent, 2 dp wide, never a change of depth. It is drawn
+// on the box's own edge rather than clear of it, as a button's ring is: a
+// text box is often the whole of something that clips (a TextArea filling a
+// ScrollView, a field in a list), and a ring outside it was cut down to its
+// four corners there.
+//
+// A ComboBox's box is the other thing: not somewhere to type but a key to
+// press, so it is raised like a Button and sinks while it is held. The
+// ComboBox is the one that asks for `hoverTint`, which is how it is told.
+
+import "neu_well.dil"
+import "neu_raised.dil"
+import "state_layer.dil"
+
+TextFieldBox : Item {
+    id: art
+
+    property bool focused: false
+    property bool hovered: false
+    // Held down (a ComboBox's box; a text box leaves it false), and where.
+    property bool pressed: false
+    property real pressX: 0
+    property real pressY: 0
+    // A ComboBox's box: tinted under the pointer; a text box leaves it false.
+    property bool hoverTint: false
+    property bool active: true
+    property bool filled: false
+    // `Material.containerStyle: Material.Filled`: only material2 draws that.
+    property bool filledContainer: false
+    // The colour of the edge while the field has focus.
+    property color accent: Theme.accent
+    // Where a floating label breaks the outline; this style has none.
+    property real gapStart: 0
+    property real gapWidth: 0
+
+    readonly property bool key: art.hoverTint
+    readonly property real corner: art.key ? Math.min(Theme.buttonRadius, art.height * 0.5)
+                                           : Math.min(Theme.radius, art.height * 0.5)
+
+    opacity: art.active ? 1 : 0.5
+
+    readonly property bool lit: art.focused && art.active
+
+    NeuWell {
+        visible: !art.key
+        anchors.fill: parent
+        cornerRadius: art.corner
+        depth: 0.33
+        edgeColor: art.lit ? art.accent : Theme.fieldEdgeColor
+        edgeWidth: art.lit ? 2 : 1
+    }
+
+    NeuRaised {
+        visible: art.key
+        anchors.fill: parent
+        cornerRadius: art.corner
+        depth: 0.66
+        sunk: art.pressed && art.active
+    }
+
+    // The key's focus: on its own edge too.
+    Rectangle {
+        visible: art.key && art.lit
+        anchors.fill: parent
+        radius: art.corner
+        color: "#00000000"
+        border.width: 2
+        border.color: art.accent
+    }
+
+    StateLayer {
+        anchors.fill: parent
+        cornerRadius: art.corner
+        hovered: art.hovered && art.hoverTint
+        pressed: art.pressed
+        focusRing: false
+        active: art.active
+    }
+}

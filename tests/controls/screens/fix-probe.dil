@@ -1,0 +1,102 @@
+// Controls review 2026-12-25: what its fixes changed in how controls answer
+// the keyboard and a finger (fix_probe_dtest.cpp).
+Fix1225 : Item {
+    id: root
+    width: 900
+    height: 700
+
+    property int  tabIndex: bar.currentIndex
+    property int  navIndex: nav.currentIndex
+    property int  ticks: sl.ticks
+    property int  rangeTicks: rs.ticks
+    property bool underClicked: false
+    property bool sheetOpen: sheet.opened
+    property int  comboIndex: combo.currentIndex
+    property int  tumblerIndex: tum.currentIndex
+    property real spinnerBox: ts.boxWidth
+    property bool dlgStacked: dlg.dil_stacked
+    property bool wideStacked: wide.dil_stacked
+    property int  menuClicks: 0
+    property bool menuOpen: menu.opened
+    property real hue: 0.2
+    property int  segment: seg.currentIndex
+    property real tabsWide: manyTabs.dil_contentW
+    property real tabsView: manyTabs.dil_viewW
+
+    function focusTab() { t0.forceActiveFocus() }
+    function focusNav() { n0.forceActiveFocus() }
+    function focusUnder() { under.forceActiveFocus() }
+    function focusCombo() { combo.forceActiveFocus() }
+    function focusTumbler() { tum.forceActiveFocus() }
+    function focusMenuButton() { mb.forceActiveFocus() }
+    function openSheet() { sheet.open() }
+    function openMenu() { menu.open() }
+    function openDialog() { dlg.open() }
+    function openWide() { wide.open() }
+    function fewerSegments() { seg.options = ["One", "Two"] }
+
+    Rectangle { anchors.fill: parent; color: Theme.window }
+
+    TabBar {
+        id: bar
+        x: 0; y: 0; width: 400
+        TabButton { id: t0; text: "One" }
+        TabButton { text: "Two" }
+        TabButton { text: "Three" }
+    }
+    NavigationBar {
+        id: nav
+        x: 0; y: 60; width: 400
+        NavigationItem { id: n0; text: "Home" }
+        NavigationItem { text: "Mail" }
+        NavigationItem { text: "Me" }
+    }
+    Slider { id: sl; x: 0; y: 150; width: 300; from: 0; to: 0.3; stepSize: 0.1; snapMode: Slider.SnapAlways }
+    RangeSlider { id: rs; x: 0; y: 200; width: 300; from: 0; to: 0.7; stepSize: 0.1; snapMode: RangeSlider.SnapAlways }
+    TimeSpinner { id: ts; x: 0; y: 260 }
+    SegmentedButton { id: seg; x: 0; y: 340; options: ["One", "Two", "Three"]; currentIndex: 2 }
+    TabBar {
+        id: manyTabs
+        x: 0; y: 400; width: 200
+        TabButton { text: "A" } TabButton { text: "B" } TabButton { text: "C" } TabButton { text: "D" }
+        TabButton { text: "E" } TabButton { text: "F" } TabButton { text: "G" } TabButton { text: "H" }
+    }
+
+    Button { id: under; x: 420; y: 0; text: "Under"; onClicked: { root.underClicked = true } }
+    ComboBox { id: combo; x: 420; y: 60; width: 200; model: ["Stone", "Sand", "Steel", "Tin"]; currentIndex: 3 }
+    PickerSlider { id: ps; x: 420; y: 130; width: 300; position: root.hue; onPicked: { root.hue = value } }
+    Button {
+        id: mb
+        x: 420; y: 180
+        text: "Menu"
+        onClicked: { root.menuClicks += 1 }
+        Menu {
+            id: menu
+            MenuItem { text: "Copy" }
+            MenuItem { text: "Paste" }
+        }
+    }
+    Tumbler { id: tum; x: 650; y: 0; model: ["a", "b", "c"] }
+
+    BottomSheet {
+        id: sheet
+        Label { text: "Sheet" }
+    }
+    Dialog {
+        id: dlg
+        width: 220
+        title: "A question that is long enough to need a second line here"
+        standardButtons: Dialog.Save | Dialog.Discard | Dialog.Cancel
+        saveText: "Save everything"
+        discardText: "Discard changes"
+        cancelText: "Keep editing"
+        Label { text: "Body" }
+    }
+    Dialog {
+        id: wide
+        width: 600
+        title: "Short"
+        standardButtons: Dialog.Ok | Dialog.Cancel
+        Label { text: "Body" }
+    }
+}

@@ -1,0 +1,46 @@
+// TumblerBackground -- what a Tumbler draws behind its rows, in the neu
+// style: a recess the drum turns in, with a lighter band across the middle
+// where the current row stops. Keyboard focus is a ring of the accent
+// outside the recess.
+
+import "neu_well.dil"
+
+TumblerBackground : Item {
+    id: art
+
+    property real rowHeight: 0
+    property bool focused: false
+    property bool active: true
+
+    readonly property real corner: Math.min(Theme.radius, art.width * 0.5)
+
+    opacity: art.active ? 1 : 0.5
+
+    NeuWell {
+        anchors.fill: parent
+        cornerRadius: art.corner
+        depth: 0.33
+    }
+
+    Rectangle {
+        visible: art.rowHeight > 0
+        x: 4
+        y: (art.height - art.rowHeight) * 0.5 + 2
+        width: art.width - 8
+        height: art.rowHeight - 4
+        radius: Theme.smallRadius
+        color: Theme.surface
+        border.width: 1
+        border.color: Theme.fieldEdgeColor
+    }
+
+    Rectangle {
+        visible: art.focused && art.active
+        anchors.fill: parent
+        anchors.margins: -4
+        radius: art.corner + 4
+        color: "#00000000"
+        border.width: 2
+        border.color: Theme.accent
+    }
+}

@@ -1,0 +1,28 @@
+// SegmentBackground -- the two fills of a SegmentedButton: the whole row, and
+// the chosen segment in it.
+//
+// Style art: it only draws. The row is a button's box; the chosen segment is
+// one shape rounded on the row's outer corners only (`leftEnd`, `rightEnd`:
+// a rounded rectangle with a square patch over its inner side came apart by
+// a pixel on a row at a fractional y). A style whose row is a carved tray
+// with a raised key in it redraws both (neu does).
+
+SegmentBackground : Rectangle {
+    id: art
+
+    property color fill: "#00000000"
+    property real  cornerRadius: Theme.buttonRadius
+    // The chosen segment's fill rather than the whole row's.
+    property bool  chosen: false
+    // Whether the shape reaches the row's left-hand and right-hand end, as
+    // it is seen: the whole row reaches both.
+    property bool  leftEnd: true
+    property bool  rightEnd: true
+    property bool  active: true
+
+    color: art.fill
+    topLeftRadius: art.leftEnd ? art.cornerRadius : 0
+    bottomLeftRadius: art.leftEnd ? art.cornerRadius : 0
+    topRightRadius: art.rightEnd ? art.cornerRadius : 0
+    bottomRightRadius: art.rightEnd ? art.cornerRadius : 0
+}

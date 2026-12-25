@@ -21,6 +21,11 @@ Tumbler : Item {
     // The default (visibleItemCount = 5); it must be
     // odd, as the current row is always in the middle.
     property int  visibleItemCount: 5
+    // The rows drawn: `visibleItemCount`, made odd when it is not (the current
+    // row is the middle one, and an even count has no middle: the row sat
+    // half a row off its marks; controls review 2026-12-25).
+    readonly property int dil_visible: Math.max(1, control.visibleItemCount % 2 == 0 ? control.visibleItemCount + 1
+                                                                                      : control.visibleItemCount)
     // What a row asks for: `rowHeight * visibleItemCount` is the height the
     // tumbler wants. Given a height of its own instead, a row is a
     // visibleItemCount-th of it, as its delegates are sized (availableHeight /
@@ -31,10 +36,10 @@ Tumbler : Item {
     // 200%) Fluent's 32 dp rows held 36 px lines that ran into each other
     // (review 2026-11-23f).
     property real rowHeight: Math.max(Theme.tumblerRowHeight, rowMeasure.implicitHeight + 8)
-    readonly property real dil_rowH: control.height > 0 && control.visibleItemCount > 0
-                                     ? control.height / control.visibleItemCount
+    readonly property real dil_rowH: control.height > 0 && control.dil_visible > 0
+                                     ? control.height / control.dil_visible
                                      : control.rowHeight
-    property bool wrap: control.count >= control.visibleItemCount
+    property bool wrap: control.count >= control.dil_visible
 
     readonly property int    count: control.model.length
     readonly property string currentText: control.currentIndex >= 0 &&
@@ -49,13 +54,26 @@ Tumbler : Item {
     // (controls review 2026-12-24).
     width: content
     implicitWidth: Math.max(60, widest.implicitWidth + 24)
+    // The values that may be the widest, a line each, for the hidden Text
+    // below to measure: the longest by its characters and every one at least
+    // two thirds as long (two dozen at most). The longest alone stood for
+    // the widest, which a value of wide letters is without being it
+    // (controls review 2026-12-25).
     readonly property string dil_longest: control.dil_longestText()
     function dil_longestText() -> string {
-        var best: string = ""
+        var most: int = 0
         for i in 0..count {
-            if model[i].length > best.length { best = model[i] }
+            if model[i].length > most { most = model[i].length }
         }
-        return best
+        var lines: string = ""
+        var taken: int = 0
+        for i in 0..count {
+            if taken < 24 && model[i].length * 3 >= most * 2 {
+                lines = taken == 0 ? model[i] : lines + "\n" + model[i]
+                taken += 1
+            }
+        }
+        return lines
     }
     Text {
         id: widest
@@ -64,7 +82,7 @@ Tumbler : Item {
         font.pixelSize: control.fontSize
     }
     height: content
-    implicitHeight: control.rowHeight * control.visibleItemCount
+    implicitHeight: control.rowHeight * control.dil_visible
     Text {
         id: rowMeasure
         visible: false
@@ -76,21 +94,17 @@ Tumbler : Item {
     Accessible.role: Accessible.Slider
     Accessible.description: control.currentText
 
-    // visualFocus -- and it shows: a line over and under the
-    // current row while the keyboard is the tumbler's. Tab landed here and
-    // nothing on the screen said so (review 2026-11-13c).
+    // visualFocus -- and it shows: the style's TumblerBackground marks the
+    // current row while the keyboard is the tumbler's (a line over and under
+    // it, unless the style draws its own). Tab landed here and nothing on
+    // the screen said so (review 2026-11-13c).
     readonly property bool visualFocus: control.activeFocus
-    Rectangle {
-        visible: control.visualFocus
-        width: control.width; height: 2
-        y: (control.height - control.dil_rowH) * 0.5 - 1
-        color: Theme.accent
-    }
-    Rectangle {
-        visible: control.visualFocus
-        width: control.width; height: 2
-        y: (control.height + control.dil_rowH) * 0.5 - 1
-        color: Theme.accent
+    TumblerBackground {
+        width: control.width
+        height: control.height
+        rowHeight: control.dil_rowH
+        focused: control.visualFocus
+        active: control.enabled
     }
 
     slot contentItem: listHolder
@@ -112,8 +126,8 @@ Tumbler : Item {
             // The middle row's start, in dp (a ListView's range is a place,
             // not a fraction): the current row is enforced there, and the view
             // pads its ends so the first and the last row can reach it.
-            preferredHighlightBegin: control.dil_rowH * (control.visibleItemCount - 1) * 0.5
-            preferredHighlightEnd: control.dil_rowH * (control.visibleItemCount - 1) * 0.5
+            preferredHighlightBegin: control.dil_rowH * (control.dil_visible - 1) * 0.5
+            preferredHighlightEnd: control.dil_rowH * (control.dil_visible - 1) * 0.5
 
             // The row the view is on -- settling after a flick, or told to by
             // follow() below -- is the one the control reports: without this a
@@ -144,16 +158,25 @@ Tumbler : Item {
             // Only while this is the view showing: the ring has its own
             // rows, and a wrapping tumbler built these as well, each with a
             // binding that follows the scroll (controls review 2026-12-24).
-            for i in 0..(control.wrap ? 0 : control.count) {
-                Item {
+            // A model and a delegate, as the ring's rows are: only the rows
+            // in sight are made. Written one by one, a long list that does
+            // not wrap built every row, and each one's fade was worked out
+            // again on every frame of a spin (controls review 2026-12-25).
+            model: control.wrap ? 0 : control.count
+            delegate: Item {
                     width: view.width
                     height: control.dil_rowH
+                    // A tap on a row brings it to the middle (it did nothing).
+                    MouseArea {
+                        anchors.fill: parent
+                        onClicked: { control.currentIndex = index }
+                    }
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
                         width: parent.width
                         horizontalAlignment: Text.AlignHCenter
                         elide: Text.ElideRight
-                        text: control.model[i]
+                        text: control.model[index]
                         color: control.textColor
                         font.pixelSize: control.fontSize
                         // Fading with the distance from the middle, as on
@@ -165,9 +188,8 @@ Tumbler : Item {
                         // (review 2026-11-24c). The view pads its start by
                         // the range's beginning, so contentY / row is the
                         // row in the middle, fractions included.
-                        opacity: control.dil_fade(Math.abs(i - view.contentY / control.dil_rowH))
+                        opacity: control.dil_fade(Math.abs(index - view.contentY / control.dil_rowH))
                     }
-                }
             }
         }
 
@@ -186,7 +208,7 @@ Tumbler : Item {
             // shown.
             model: control.count
             currentIndex: control.currentIndex
-            pathItemCount: control.visibleItemCount + 1
+            pathItemCount: control.dil_visible + 1
             preferredHighlightBegin: 0.5
             preferredHighlightEnd: 0.5
             highlightRangeMode: PathView.StrictlyEnforceRange
@@ -198,9 +220,9 @@ Tumbler : Item {
                 // either end ((visibleItemCount + 1) / 2 rows) and 0 at the
                 // middle, carried along the path as the rows glide.
                 PathAttribute { name: "dilAway"; value: 1 }
-                PathLine { x: ring.width / 2; y: (control.visibleItemCount + 1) * control.dil_rowH * 0.5 - control.dil_rowH / 2 }
+                PathLine { x: ring.width / 2; y: (control.dil_visible + 1) * control.dil_rowH * 0.5 - control.dil_rowH / 2 }
                 PathAttribute { name: "dilAway"; value: 0 }
-                PathLine { x: ring.width / 2; y: (control.visibleItemCount + 1) * control.dil_rowH - control.dil_rowH / 2 }
+                PathLine { x: ring.width / 2; y: (control.dil_visible + 1) * control.dil_rowH - control.dil_rowH / 2 }
                 PathAttribute { name: "dilAway"; value: 1 }
             }
             onCurrentIndexChanged: {
@@ -214,7 +236,12 @@ Tumbler : Item {
                 // displacement: by the ring distance to currentIndex, the
                 // rows near the middle vanished on the first frame of a
                 // spin and the rest stepped (review 2026-11-24c).
-                opacity: control.dil_fade(PathView.dilAway * (control.visibleItemCount + 1) * 0.5)
+                opacity: control.dil_fade(PathView.dilAway * (control.dil_visible + 1) * 0.5)
+                // A tap on a row brings it to the middle (it did nothing).
+                MouseArea {
+                    anchors.fill: parent
+                    onClicked: { control.currentIndex = index }
+                }
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
                     width: parent.width
@@ -271,24 +298,33 @@ Tumbler : Item {
     // fades by `1 - displacement / (visibleItemCount / 2)`, never below 0; `d`
     // is continuous here too, where the row is drawn.
     function dil_fade(d: real) -> real {
-        let half: real = control.visibleItemCount * 0.5
+        let half: real = control.dil_visible * 0.5
         if half <= 0 { return 1 }
         return Math.max(0, 1 - d / half)
     }
 
-    // Up and Down step it, round the ends when it wraps.
-    Keys.onUpPressed:   { control.dil_step(-1); accepted = true }
-    Keys.onDownPressed: { control.dil_step(1);  accepted = true }
+    // Up and Down step it, round the ends when it wraps. Taken only when
+    // they move it: at an end of one that does not wrap, the key goes on to
+    // what is around, as a Slider's does. Home and End go to the first and the
+    // last value, Page Up and Page Down a screenful (controls review
+    // 2026-12-25).
+    Keys.onUpPressed:   { accepted = control.dil_step(-1) }
+    Keys.onDownPressed: { accepted = control.dil_step(1) }
     // A screen reader's adjust (dil::a11y::adjust_item) offers Plus and Minus
     // before the arrows: "more" here is the next item, where Up is the one
     // before. A keyboard's own + and - step it the same way.
     Keys.onPressed: {
         if key == Dil.Key_Plus  { control.dil_step(1);  accepted = true }
         if key == Dil.Key_Minus { control.dil_step(-1); accepted = true }
+        if key == Dil.Key_Home && control.count > 0 { accepted = control.dil_step(-control.currentIndex) }
+        if key == Dil.Key_End && control.count > 0 { accepted = control.dil_step(control.count - 1 - control.currentIndex) }
+        if key == Dil.Key_PageUp { accepted = control.dil_step(-Math.max(1, control.dil_visible - 1)) }
+        if key == Dil.Key_PageDown { accepted = control.dil_step(Math.max(1, control.dil_visible - 1)) }
     }
 
-    function dil_step(by: int) {
-        if count <= 0 { return }
+    // Whether it moved.
+    function dil_step(by: int) -> bool {
+        if count <= 0 { return false }
         let n: int = currentIndex + by
         if wrap {
             n = (n % count + count) % count
@@ -296,7 +332,9 @@ Tumbler : Item {
             if n < 0 { n = 0 }
             if n > count - 1 { n = count - 1 }
         }
+        if n == currentIndex { return false }
         currentIndex = n
+        return true
     }
 
     // wheelEnabled: whether the mouse wheel over it turns it a row.

@@ -2831,6 +2831,7 @@ its own. rdilc takes `--controls <dir> --style <name>` and looks in
 | `fluent` | Windows 11 (WinUI 3's Fluent Design). See [The fluent style](#the-fluent-style) |
 | `cupertino` | iOS (Apple's Human Interface Guidelines). See [The cupertino style](#the-cupertino-style) |
 | `materialyou` | Material 3 Expressive with dynamic colour: the phone's wallpaper colours on Android 12+, a scheme made from a seed everywhere else. See [The materialyou style](#the-materialyou-style) |
+| `neu` | a neumorphic material: soft raised and carved surfaces lit by one lamp, every colour worked out from one surface colour. See [The neu style](#the-neu-style) |
 
 #### The materialyou style
 
@@ -2955,6 +2956,75 @@ the same in both appearances. `Theme.tint` reads it.
 
 The text is the platform's own face, since San Francisco cannot be bundled.
 `Theme.desktopScale` is 0.8 as in the other touch-sized styles.
+
+#### The neu style
+
+`STYLE neu` is a neumorphic material: every control is the page's own surface,
+raised out of it or carved into it, and lit by one lamp. It is a port of
+[neu](https://neu.beyondtheinnovation.com), a theme for React (MIT; its notice
+is `controls/neu/LICENSE-neu.txt`), and keeps that theme's rule: **one colour is
+the whole input.**
+
+- **The surface.** `Theme.surfaceLight` and `Theme.surfaceDark` are the surface
+  in each mode. The shadow pair, the faces, the edges and the text are all
+  worked out from the one in use, in OKLCH and by contrast (`Dil.oklch`,
+  `Dil.contrasting`): text is the surface blended towards black or white until
+  it stands 7 to 1 against it, quiet text 4.5 to 1. Set the two and the whole
+  app is reskinned, its hue kept. Dark mode is the other surface and nothing
+  else.
+- **The lamp.** `Theme.lightAngle` is where it stands, in degrees clockwise
+  from the top: 315, the top left, unless written. Every shadow and every
+  face's gradient follows it, and it may change while the app runs.
+- **The depth.** `Theme.depthDistance` (12 dp) and `Theme.depthBlur` (24 dp)
+  are how far a full-depth shadow is thrown and how soft it is; a control
+  takes a share of them (a key all of it, a text box a third, a check box a
+  quarter). `depthShade`, `depthAlpha`, `highlightAlpha`, `faceShade` and
+  `glintAmount` tune the pair, the faces and the lit hairline a dark surface
+  gets.
+
+What the controls are:
+
+- A Button is a domed key made of the surface, with a dark shadow away from
+  the lamp and a lit one towards it. Held or checked it sinks: the pair turns
+  inside the shape and the face turns over, quickly down and slowly up. Depth
+  is the state, so nothing changes colour to say "pressed". `highlighted`
+  fills the key with the accent; `flat` has no face until it is pressed.
+- A TextField, a CheckBox and a RadioButton are wells: an inset pair, with a
+  tonal line round it. The tick and the radio's dot rise out of the well when
+  it is on. The wells are 26 dp: smaller, and the carving stops reading.
+- The Switch is a light cap riding in a groove that fills with the accent.
+- A Slider and a ProgressBar are a carved track filled with the accent; the
+  slider's handle is a bead of the surface with a pip of the accent.
+- A Dial is a domed knob of the surface inside a ring that fills with the
+  accent, a pip near its rim saying where it points.
+- A ComboBox's box is a key, raised like a Button: it is pressed, not typed
+  in. A SpinBox is a well with its - and + at the ends, and a Tumbler turns
+  in a recess, with a band where the current row stops.
+- A Frame and a GroupBox are slabs raised half as high as a key, told from
+  the page by their shadows rather than a rim. A SegmentedButton is a carved
+  tray with the chosen segment a key raised inside it.
+- Popups, menus and dialogs float: the surface colour, a line round it, and
+  one dark shadow cast away from the lamp, with no light.
+- Keyboard focus is a ring of the accent 2 dp clear of the control: an
+  outline, never a shadow, so it shows on any surface. Hover is a faint tint.
+
+Laying out for it:
+
+- A raised key's shadows reach well past its box. Give keys 16 to 24 dp
+  between them rather than a flat style's 8, and keep them that far from the
+  edge of anything that clips (a Flickable, `clip: true`).
+- The page has to be the surface colour, which an ApplicationWindow's is. The
+  shadows are see-through, so a key on a card of another colour tints the card
+  instead of looking raised from it.
+- The shadows are `RectangularShadow`s, the carved ones `inset`: a few quads a
+  control and no layer, so an idle screen of them costs what any other does.
+
+**The accent** is `Theme.accentLight` / `accentDark`, a blue at the surface's
+own hue; `Material.accent` on the ApplicationWindow gives an app's own. What
+is written in the accent reads `Theme.accentInk`, a shade that stands 4.5 to 1
+as text. **Dark mode** follows the system like `fluent`. `Theme.desktopScale`
+is 0.8 as in the other touch-sized styles. `samples/neu` is its gallery, with
+a slider that walks the lamp round the window.
 
 #### The fluent style
 
@@ -3427,8 +3497,9 @@ between the two (`mode`, `"hour"` or `"minute"`), AM and PM beside them in
 or `"keyboard"`; the control draws no toggle, the screen puts its own button).
 `hour` is 0 to 23 whichever the mode; `is24Hour` follows the system's setting
 unless written, and in 24-hour mode the dial has an inner ring, 00 and 13 to
-23. A press picks at once, a drag follows the finger (the dial keeps it from a
-page that scrolls), and letting go in hour mode moves on to the minute, as
+23. A tap picks where it lands, a drag follows the finger (a press alone picks
+nothing; once it is a drag the dial keeps it from a page that scrolls), and
+letting go in hour mode moves on to the minute, as
 Material does. `edited` says a person changed the time; writing `hour` or
 `minute` does not. Its colours and sizes are the style's `Theme.timePicker*`
 (`timePickerDialSize`, 256 by default).
@@ -3448,7 +3519,7 @@ the hour goes 12, 1 ... 11, and an AM/PM button beside the boxes switches the
 half of the day (its words are `dTr("AM")` / `dTr("PM")`). Minutes and
 seconds are written with two digits, the hour with two in 24-hour mode.
 `hour` is 0 to 23 whatever is shown; `is24Hour` follows the system's setting
-unless written, as TimePicker's does; `boxWidth` is each box's width (116);
+unless written, as TimePicker's does; `boxWidth` is each box's width (144, or 64 when `stacked`);
 `stacked: true` gives the boxes SpinBox's compact look (+ above, - below).
 `edited` says a person changed the time; writing `hour`, `minute` or `second`
 does not (out of range, they are read clamped).
@@ -4402,10 +4473,23 @@ none of it.
 | regexp | `/.../flags`, `RegExp(pattern, flags)`, `re.test(s)`; see [Regular expressions](#regular-expressions) |
 | number | `toFixed`, `toLocaleString`, `toString`, an int's `toString(radix)` |
 | text | `encodeURIComponent`, `decodeURIComponent`, `Dil.btoa`, `Dil.atob`, `String.fromCodePoint` |
-| colour | `Dil.rgba`, `Dil.hsla`, `Dil.hsva` (the alpha may be left out, 1), `Dil.color("red")`, `Dil.colorEqual(a, b)`, `Dil.darker`, `Dil.lighter`, `Dil.tint`, `Dil.alpha` |
+| colour | `Dil.rgba`, `Dil.hsla`, `Dil.hsva` (the alpha may be left out, 1), `Dil.color("red")`, `Dil.colorEqual(a, b)`, `Dil.darker`, `Dil.lighter`, `Dil.tint`, `Dil.alpha`, `Dil.oklch`, `Dil.oklchL`, `Dil.oklchC`, `Dil.oklchH`, `Dil.luminance`, `Dil.contrasting` |
 | value | `Dil.point`, `Dil.size`, `Dil.rect` |
 | date | `Date.*`, `Calendar.*`, `Dil.formatDate`, `Dil.formatTime`, `Dil.formatDateTime`; see [Dates and calendars](#dates-and-calendars) |
 | other | `dTr`, `Dil.callLater` |
+
+`Dil.oklch(l, c, h)` makes a colour from its OKLCH lightness (0 to 1), chroma (0 is
+grey; about 0.4 is the most a screen shows) and hue in degrees, with an alpha as a
+fourth argument; a chroma sRGB cannot show at that lightness is pulled in, the hue
+kept. `Dil.oklchL(color)`, `Dil.oklchC(color)` and `Dil.oklchH(color)` read the three
+back, so one colour is made from another the way CSS's relative colours are --
+`Dil.oklch(Dil.oklchL(c) - 0.1, Dil.oklchC(c), Dil.oklchH(c))` is `c` a tenth
+darker, the same hue. OKLCH's lightness is even to the eye, where `Dil.darker` scales
+HSV's value. `Dil.luminance(color)` is WCAG's relative luminance, 0 black to 1 white
+(the contrast of two colours is the lighter's plus 0.05 over the darker's plus 0.05),
+and `Dil.contrasting(color, ratio)` is a colour to write on `color` with: it blended
+towards white or black, whichever is further, by just enough for that ratio -- 4.5 for
+body text, 7 for the best -- and all the way where the ratio cannot be had.
 
 ```dil
 Summary : Text {
@@ -6587,6 +6671,12 @@ RectangularShadow {
     color: "#40000000"
 }
 ```
+
+`inset: true` is CSS's `inset`: the shadow falls inside the box instead, cast by its
+edges, on the side the offset points away from, and `spread` then grows it inwards. It
+is the same shader and still one quad, so a carved field or a pressed key needs no
+layer; `layer.effect: Layer.InnerShadow` is for a shape that is not a rounded
+rectangle.
 
 The edge is soft by construction, so `antialiasing` changes nothing, nor does
 `cached`. Both shadows are one shader variant (`crates/rdil-render/src/box_shadow.rs`), kept in

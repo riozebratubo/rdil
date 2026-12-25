@@ -94,14 +94,46 @@ SaturationLightnessPicker : Item {
         handleColor: control.color
     }
 
+    // The finger, as a Dial takes one: a press picks nothing; past the drag
+    // threshold either way the gesture is the square's (and no page around
+    // may take it), and letting go picks where the finger is, so a tap picks
+    // there. It picked on the press itself: a finger resting on the square
+    // on its way to scroll the page changed the colour (controls review
+    // 2026-12-25).
+    property bool dil_taken: false
+    property real dil_pressX: 0
+    property real dil_pressY: 0
     MouseArea {
         id: area
         anchors.fill: parent
         hoverEnabled: control.hoverEnabled
-        preventStealing: true
-        onPressed:         { control.pick(x, y) }
-        onPositionChanged: { if area.pressed { control.pick(x, y) } }
-        onReleased:        { control.pick(x, y) }
+        keepAxis: Drag.XAndYAxis
+        onPressed: {
+            control.dil_taken = false
+            area.preventStealing = false
+            control.dil_pressX = x
+            control.dil_pressY = y
+        }
+        onPositionChanged: {
+            if !area.pressed { return }
+            if !control.dil_taken {
+                let slop: real = control.dil_slop()
+                if Math.abs(x - control.dil_pressX) <= slop && Math.abs(y - control.dil_pressY) <= slop { return }
+                control.dil_taken = true
+                area.preventStealing = true
+            }
+            control.pick(x, y)
+        }
+        onReleased: {
+            area.preventStealing = false
+            control.pick(x, y)
+        }
+        onCanceled: { area.preventStealing = false }
+    }
+    // The runtime's own touch slop, in dp.
+    function dil_slop() -> real native {
+        let c = self.c();
+        return f64::from(rdil_ui::input::drag_threshold(c) / (if c.scale > 0.0 { c.scale } else { 1.0 }));
     }
 
     // Taken only while the point can move that way: at an edge the key goes

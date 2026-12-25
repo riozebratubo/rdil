@@ -108,8 +108,8 @@ RangeSlider : Item {
     readonly property int  ticks: control.stepSize > 0
                                   && (control.snapMode == RangeSlider.SnapAlways || control.snapAlways)
                                   && Math.abs(Math.round(control.steps) - control.steps) < 0.000001
-                                  && Math.floor(control.steps) < (control.vertical ? control.height : control.width) / control.groove
-                                  ? Math.floor(control.steps) + 1 : 0
+                                  && Math.round(control.steps) < (control.vertical ? control.height : control.width) / control.groove
+                                  ? Math.round(control.steps) + 1 : 0
 
     // The size it asks for, not the least it takes, as the Slider's (it gives
     // both the same implicit 200): one dropped into a Row sits beside its
@@ -121,7 +121,14 @@ RangeSlider : Item {
     activeFocusOnTab: true
 
     // Not a slider itself: a node for each handle, below, is.
-    Accessible.description: "{control.first_value} {control.second_value}"
+    Accessible.description: "{control.dil_said(control.first_value)} {control.dil_said(control.second_value)}"
+    // Six significant digits at most: a step of 0.1 is said "0.3", not
+    // "0.30000000000000004".
+    function dil_said(v: real) -> real {
+        if v == 0 { return 0 }
+        let scale: real = Math.pow(10, 5 - Math.floor(Math.log10(Math.abs(v))))
+        return Math.round(v * scale) / scale
+    }
 
     slot handle: grooveHolder
 
@@ -196,7 +203,7 @@ RangeSlider : Item {
         y: control.vertical ? control.height - control.dil_nodeAlong(control.first_position) - control.handleSize * 0.5 : 0
         Accessible.role: Accessible.Slider
         Accessible.name: dTr("Range start")
-        Accessible.description: "{control.first_value}"
+        Accessible.description: "{control.dil_said(control.first_value)}"
         onActiveFocusChanged: { if firstNode.activeFocus { control.dil_keyHandle = 1 } }
         Keys.onPressed: {
             if key == Dil.Key_Plus || key == Dil.Key_Minus {
@@ -214,7 +221,7 @@ RangeSlider : Item {
         y: control.vertical ? control.height - control.dil_nodeAlong(control.second_position) - control.handleSize * 0.5 : 0
         Accessible.role: Accessible.Slider
         Accessible.name: dTr("Range end")
-        Accessible.description: "{control.second_value}"
+        Accessible.description: "{control.dil_said(control.second_value)}"
         onActiveFocusChanged: { if secondNode.activeFocus { control.dil_keyHandle = 2 } }
         Keys.onPressed: {
             if key == Dil.Key_Plus || key == Dil.Key_Minus {

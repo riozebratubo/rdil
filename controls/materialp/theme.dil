@@ -564,6 +564,9 @@ global Theme {
     property bool  spinBoxOutlined:        true
     property color spinBoxColor:           surface
     property real  spinBoxIndicatorRadius: 4
+    // How far in from the box's edge those squares' state layer stops, on
+    // every side (a Button's own inset unless the style says).
+    property real  spinBoxIndicatorInset:  buttonInset
     property real  tumblerRowHeight:       40
     property real  tumblerFontSize:        largeFontSize
 

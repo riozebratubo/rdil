@@ -1,0 +1,87 @@
+// DelegateBackground -- what a row of a list draws behind its label, in the
+// neu style.
+//
+// Style art: it only draws. The delegate decides the colours and the state
+// and hands them in. A row is part of the surface, not a key on it: flat,
+// with the fill it is given (none, or a highlighted row's tint), and pressed
+// into the surface while it is held -- a shallow inset pair, a third of a
+// key's. Keyboard focus is the state layer's ring, drawn just inside the row
+// so a list's clipping does not cut it.
+
+import "state_layer.dil"
+
+DelegateBackground : Item {
+    id: art
+
+    property color fill: "#00000000"
+    property color ink: "#ffffff"
+    property real  cornerRadius: 8
+    property color outline: "#00000000"
+    property real  outlineWidth: 0
+    property bool  flat: false
+    property bool  highlighted: false
+    // A combo box's current row (ItemDelegate.dil_current); only Fluent draws it.
+    property bool  current: false
+    property bool  pressed: false
+    property bool  hovered: false
+    property bool  focused: false
+    property bool  active: true
+    property real  pressX: 0
+    property real  pressY: 0
+
+    readonly property real off: Theme.depthDistance * 0.33
+    readonly property real soft: Theme.depthBlur * 0.33
+
+    property real down: art.pressed && art.active ? 1 : 0
+    Behavior on down { NumberAnimation { duration: art.pressed ? 100 : 250; easing.type: Easing.OutCubic } }
+
+    Rectangle {
+        anchors.fill: parent
+        radius: art.cornerRadius
+        color: art.fill
+        border.width: art.outlineWidth
+        border.color: art.outline
+    }
+
+    RectangularShadow {
+        inset: true
+        visible: art.down > 0
+        anchors.fill: parent
+        radius: art.cornerRadius
+        offset.x: Theme.lampDx * art.off
+        offset.y: Theme.lampDy * art.off
+        blur: art.soft
+        color: Dil.alpha(Theme.shadowDarkColor, Theme.shadowDarkColor.a * art.down)
+    }
+    RectangularShadow {
+        inset: true
+        visible: art.down > 0
+        anchors.fill: parent
+        radius: art.cornerRadius
+        offset.x: -Theme.lampDx * art.off
+        offset.y: -Theme.lampDy * art.off
+        blur: art.soft
+        color: Dil.alpha(Theme.shadowLightColor, Theme.shadowLightColor.a * Theme.wellHighlightAlpha * art.down)
+    }
+
+    StateLayer {
+        anchors.fill: parent
+        ink: art.ink
+        cornerRadius: art.cornerRadius
+        pressed: art.pressed
+        hovered: art.hovered
+        focusRing: false
+        active: art.active
+        pressX: art.pressX
+        pressY: art.pressY
+    }
+
+    Rectangle {
+        visible: art.focused && art.active
+        anchors.fill: parent
+        radius: art.cornerRadius
+        color: "#00000000"
+        border.width: 2
+        border.color: Theme.accent
+    }
+}

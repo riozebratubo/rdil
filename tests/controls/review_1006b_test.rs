@@ -33,20 +33,19 @@ fn settles(s: &mut S, what: &str) {
     expect2!(s.settle(2000), what);
 }
 
-/// The bar's underline: a thin, visible child of the bar.
-fn underline_of(cx: &Cx, bar: Option<ItemId>) -> Option<Rect> {
-    let bar = bar?;
-    (0..).map_while(|i| cx.tree.child_at(bar, i)).find_map(|k| {
-        let f = cx.tree.frame(k);
-        (cx.tree.get(k).is_some_and(|n| n.visible) && f.h > 0.0 && f.h <= 4.0 && f.w > 0.0).then_some(f)
-    })
+/// The bar's underline, by its name (it sits with the tabs in the bar's scrolling row): there
+/// when it is shown and has a size.
+fn underline_of(cx: &Cx, line: Option<ItemId>) -> Option<Rect> {
+    let k = line?;
+    let f = cx.tree.frame(k);
+    (cx.tree.get(k).is_some_and(|n| n.visible) && f.h > 0.0 && f.w > 0.0).then_some(f)
 }
 
 // TabBar lays out its visible tabs: a hidden tab does not shift or shrink the underline.
 rdil_test!(ControlsPass5, tab_bar_hidden_tab_underline, {
     let mut s = screen();
     let t2 = s.rect("#h2");
-    let bar = s.find("#hbar").item();
+    let bar = s.find("#hbar/indicator").item();
     let under = underline_of(s.cx(), bar);
     expect2!(under.is_some(), "the underline was found");
     let u = under.unwrap_or_default();
@@ -57,7 +56,7 @@ rdil_test!(ControlsPass5, tab_bar_hidden_tab_underline, {
 rdil_test!(ControlsPass5, tab_bar_no_current_no_stray_underline, {
     let mut s = screen();
     let bar = s.rect("#nbar");
-    let it = s.find("#nbar").item();
+    let it = s.find("#nbar/indicator").item();
     if let Some(u) = underline_of(s.cx(), it) {
         expect2!(u.x >= bar.x - 0.5 && u.x + u.w <= bar.x + bar.w + 0.5, format!("an underline, if any, is inside the bar {}, got {}", rs(bar), rs(u)));
     }

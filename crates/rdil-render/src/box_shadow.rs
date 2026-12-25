@@ -21,11 +21,14 @@ pub struct RectShadowSpec {
     pub spread: f32,
     pub radii: Corners,
     pub color: u32,
+    /// CSS's `inset`: the shadow falls inside the box, cast by its edges. The spread then
+    /// grows the shadow inwards.
+    pub inset: bool,
 }
 
 impl Default for RectShadowSpec {
     fn default() -> RectShadowSpec {
-        RectShadowSpec { a: Vec2::default(), b: Vec2::default(), offset: Vec2::default(), blur: 10.0, spread: 0.0, radii: Corners::default(), color: 0xFF00_0000 }
+        RectShadowSpec { a: Vec2::default(), b: Vec2::default(), offset: Vec2::default(), blur: 10.0, spread: 0.0, radii: Corners::default(), color: 0xFF00_0000, inset: false }
     }
 }
 
@@ -81,13 +84,43 @@ fn spread_radius(r: f32, spread: f32) -> f32 {
 }
 
 /// A CSS box-shadow of the box: it grown by the spread, its corners by CSS's
-/// rule, under the Gaussian of the blur.
+/// rule, under the Gaussian of the blur. With `inset`, the shadow inside the box instead.
 pub fn draw_rect_shadow(dl: &mut DrawList, s: &RectShadowSpec) {
     let (w, h) = (s.b.x - s.a.x, s.b.y - s.a.y);
     if w <= 0.0 || h <= 0.0 {
         return;
     }
     let r = fit_corners(w, h, s.radii);
+    if s.inset {
+        // The hole the light comes through: the box moved by the offset and shrunk by the
+        // spread. The shader draws what its Gaussian leaves, inside the box's own outline
+        // (uP2, uP3), over the box and one device pixel more for that outline's soft edge.
+        let px = dl.fringe_px().max(0.001);
+        let (hw, hh) = ((w * 0.5 - s.spread).max(0.0), (h * 0.5 - s.spread).max(0.0));
+        let hole = fit_corners(hw * 2.0, hh * 2.0, Corners::new(spread_radius(r.tl, -s.spread), spread_radius(r.tr, -s.spread), spread_radius(r.br, -s.spread), spread_radius(r.bl, -s.spread)));
+        let c = Vec2::new((s.a.x + s.b.x) * 0.5 + s.offset.x, (s.a.y + s.b.y) * 0.5 + s.offset.y);
+        let mut vp = VariantParams::default();
+        vp.p[0] = hw;
+        vp.p[1] = hh;
+        // (no blur is a hard edge here, as CSS draws it: a third of a pixel of sigma is its
+        // anti-aliasing, where the outer shadow's half pixel would ring the whole box)
+        vp.p[2] = (s.blur * 0.5).max(0.35 * px);
+        vp.p[3] = px;
+        vp.p[4] = hole.tl;
+        vp.p[5] = hole.tr;
+        vp.p[6] = hole.br;
+        vp.p[7] = hole.bl;
+        vp.p[8] = -s.offset.x;
+        vp.p[9] = -s.offset.y;
+        vp.p[10] = w * 0.5;
+        vp.p[11] = h * 0.5;
+        vp.p[12] = r.tl;
+        vp.p[13] = r.tr;
+        vp.p[14] = r.br;
+        vp.p[15] = r.bl;
+        quad(dl, Vec2::new(s.a.x - px, s.a.y - px), Vec2::new(s.b.x + px, s.b.y + px), c, &vp, s.color, None);
+        return;
+    }
     let grown = Corners::new(spread_radius(r.tl, s.spread), spread_radius(r.tr, s.spread), spread_radius(r.br, s.spread), spread_radius(r.bl, s.spread));
     draw_gaussian_shadow(dl, Vec2::new(s.a.x - s.spread, s.a.y - s.spread), Vec2::new(s.b.x + s.spread, s.b.y + s.spread), grown, s.blur, s.offset, s.color, false);
 }

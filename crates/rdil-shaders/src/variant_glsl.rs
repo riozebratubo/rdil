@@ -335,8 +335,15 @@ pub const PATTERN: &str = concat!(
 /// A rounded rectangle's shadow, worked out per pixel rather than blurred from
 /// a layer (dil_box_shadow.cpp). vUV is the point in the box's own space, from
 /// its centre; vCol the shadow's colour. Nothing is sampled.
-///   uP0 = (half the box's width, half its height, sigma, unused)
+///   uP0 = (half the box's width, half its height, sigma, 0 -- or, for an
+///          inset shadow, one device pixel in the box's space)
 ///   uP1 = the corner radii (top-left, top-right, bottom-right, bottom-left)
+///   uP2, uP3 = an inset shadow's frame: (its centre from the box's, half its
+///          width, half its height) and its corner radii
+/// An inset shadow (CSS's `inset`) is the other side of the same sum: the box
+/// is the hole the light comes through, so the shadow is what the Gaussian
+/// leaves, 1 - a, and it is drawn inside the frame only, whose edge is a
+/// signed distance faded over a pixel.
 /// A Gaussian (sigma = the blur, cut off at three sigma and made up to 1) of the
 /// rounded box: across, the integral of the kernel over the box's width at each
 /// height -- exact, by erf -- and down, that summed over twelve heights of the
@@ -381,6 +388,12 @@ pub const BOX_SHADOW: &str = concat!(
     "        y += st;\n",
     "    }\n",
     "    a = a * 0.40002228 / s;\n",
+    "    highp vec2  q  = p - uP2.xy;\n",
+    "    highp float r  = q.x < 0.0 ? (q.y < 0.0 ? uP3.x : uP3.w) : (q.y < 0.0 ? uP3.y : uP3.z);\n",
+    "    highp vec2  e  = abs(q) - uP2.zw + vec2(r, r);\n",
+    "    highp float d  = length(max(e, vec2(0.0, 0.0))) + min(max(e.x, e.y), 0.0) - r;\n",
+    "    highp float k  = clamp(0.5 - d / max(uP0.w, 0.0001), 0.0, 1.0);\n",
+    "    a = uP0.w > 0.0 ? (1.0 - a) * k : a;\n",
     "    fColor = vCol * a;\n",
     "}\n",
 );

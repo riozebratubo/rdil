@@ -1,0 +1,30 @@
+// FrameBackground -- what a Frame and a GroupBox draw behind what is in them,
+// in the neu style: a slab raised out of the page, half as high as a key.
+//
+// A frame with no fill of its own is the surface itself, flat-faced: it is
+// told from the page by its pair of shadows, not by a line. One given a fill
+// keeps it. The rim is drawn only if a screen asks for one
+// (Theme.frameOutlineWidth is 0 here).
+
+import "neu_raised.dil"
+
+FrameBackground : Item {
+    id: art
+
+    property color fill: "#00000000"
+    property real  cornerRadius: Theme.radius
+    property color outline: Theme.frameOutline
+    property real  outlineWidth: Theme.frameOutlineWidth
+
+    readonly property color face: art.fill.a > 0.5 ? art.fill : Theme.surface
+
+    NeuRaised {
+        anchors.fill: parent
+        cornerRadius: art.cornerRadius
+        depth: 0.5
+        faceDark: art.face
+        faceLight: art.face
+        outline: art.outline
+        outlineWidth: art.outlineWidth
+    }
+}

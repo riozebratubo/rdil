@@ -31,13 +31,15 @@ Frame : ControlBase {
     StackLayout {
         id: backgroundHolder
         anchors.fill: parent
+        // (a style's frame may throw a shadow past its box)
+        clip: false
         // Disabled, the frame keeps its look: what is inside shows
         // that it is off.
-        Rectangle {
-            color: control.background
-            radius: control.cornerRadius
-            border.width: control.outlineWidth
-            border.color: control.outline
+        FrameBackground {
+            fill: control.background
+            cornerRadius: control.cornerRadius
+            outline: control.outline
+            outlineWidth: control.outlineWidth
         }
     }
 

@@ -1,0 +1,58 @@
+// NeuCap -- a light key standing on the surface: a switch's thumb, a radio
+// button's dot.
+//
+// It floats above the paper, so it casts shadow only and no light: eight
+// shadows, each about twice as far and as soft as the one before and fainter,
+// which is what makes the lift read as height rather than as a smudge. The
+// face is a 1 dp rim, lit towards the lamp, round a face that darkens down.
+
+
+NeuCap : Item {
+    id: art
+
+    property real  cornerRadius: art.height * 0.5
+    property color top: Theme.capTopColor
+    property color bottom: Theme.capBottomColor
+    property color rimLight: Theme.capRimLightColor
+    property color rimDark: Theme.capRimDarkColor
+    // 0 lying in its well, 1 risen out of it: the shadows grow with it.
+    property real  rise: 1
+
+    // One unit is 1 dp at the default distance, along the shadow's diagonal.
+    readonly property real u: Theme.depthDistance / 12
+    readonly property real ux: Theme.lampDx * 1.41421356 * art.u
+    readonly property real uy: Theme.lampDy * 1.41421356 * art.u
+
+    opacity: art.rise
+
+    RectangularShadow { anchors.fill: parent; radius: art.cornerRadius; offset.x: art.ux * 0.35 * art.rise; offset.y: art.uy * 0.35 * art.rise; blur: art.u * 0.7; spread: art.u * -0.28; color: Dil.rgba(0, 0, 0, 0.26) }
+    RectangularShadow { anchors.fill: parent; radius: art.cornerRadius; offset.x: art.ux * 0.83 * art.rise; offset.y: art.uy * 0.83 * art.rise; blur: art.u * 1.66; spread: art.u * -0.56; color: Dil.rgba(0, 0, 0, 0.26) }
+    RectangularShadow { anchors.fill: parent; radius: art.cornerRadius; offset.x: art.ux * 1.52 * art.rise; offset.y: art.uy * 1.52 * art.rise; blur: art.u * 3.02; spread: art.u * -0.85; color: Dil.rgba(0, 0, 0, 0.25) }
+    RectangularShadow { anchors.fill: parent; radius: art.cornerRadius; offset.x: art.ux * 2.54 * art.rise; offset.y: art.uy * 2.54 * art.rise; blur: art.u * 5.02; spread: art.u * -1.13; color: Dil.rgba(0, 0, 0, 0.24) }
+    RectangularShadow { anchors.fill: parent; radius: art.cornerRadius; offset.x: art.ux * 4.09 * art.rise; offset.y: art.uy * 4.09 * art.rise; blur: art.u * 8.11; spread: art.u * -1.4; color: Dil.rgba(0, 0, 0, 0.23) }
+    RectangularShadow { anchors.fill: parent; radius: art.cornerRadius; offset.x: art.ux * 6.7 * art.rise; offset.y: art.uy * 6.7 * art.rise; blur: art.u * 13.27; spread: art.u * -1.69; color: Dil.rgba(0, 0, 0, 0.21) }
+    RectangularShadow { anchors.fill: parent; radius: art.cornerRadius; offset.x: art.ux * 11.54 * art.rise; offset.y: art.uy * 11.54 * art.rise; blur: art.u * 22.85; spread: art.u * -1.97; color: Dil.rgba(0, 0, 0, 0.17) }
+    RectangularShadow { anchors.fill: parent; radius: art.cornerRadius; offset.x: art.ux * 21 * art.rise; offset.y: art.uy * 21 * art.rise; blur: art.u * 41.58; spread: art.u * -2.25; color: Dil.rgba(0, 0, 0, 0.09) }
+
+    // The rim, lit from the lamp's side...
+    Rectangle {
+        anchors.fill: parent
+        radius: art.cornerRadius
+        gradient: Gradient {
+            angle: Theme.fromLamp
+            GradientStop { position: 0; color: art.rimLight }
+            GradientStop { position: 1; color: art.rimDark }
+        }
+    }
+    // ...and the face inside it.
+    Rectangle {
+        anchors.fill: parent
+        anchors.margins: 1
+        radius: Math.max(0, art.cornerRadius - 1)
+        gradient: Gradient {
+            angle: 0
+            GradientStop { position: 0; color: art.top }
+            GradientStop { position: 1; color: art.bottom }
+        }
+    }
+}

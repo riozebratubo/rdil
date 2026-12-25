@@ -1,23 +1,56 @@
 // PopupBackground -- what a Popup, a Dialog, a Menu or a Drawer draws behind
 // what is in it.
 //
-// Style art: it only draws. Material is a tonal container with a large radius
-// and no shadow -- the colour is what says it is above the page, as Material 3
-// has it for a surface at this elevation.
+// Style art: it only draws. Material 3 says height with tone first -- the
+// container colour the control hands in -- and with a soft key shadow second:
+// `elevation` is Material's level (0..5), about three dp of shadow a level, a
+// third of that down. The Theme gives menus and popups level 2 and dialogs
+// level 3; a drawer none, whose shadow would show at the screen's edge while
+// it is closed. (Until 2026-12-25 it drew no shadow at all, and a menu on a
+// page was told apart by a shade of tone.)
+//
+// The shadow is a few rings of the shadow colour, each a step further out
+// and fainter where only the outer ones reach: plain rectangles, so this style
+// -- the default one -- links nothing the others do not.
 
-PopupBackground : Rectangle {
+PopupBackground : Item {
     id: art
 
     property color fill: Theme.popupColor
     property real  cornerRadius: Theme.popupRadius
     property color outline: "#00000000"
     property real  outlineWidth: 0
-    // How far the surface is raised. This style throws no shadow for it
-    // (material2, fluent, cupertino and materialyou do).
     property real  elevation: 0
 
-    color: art.fill
-    radius: art.cornerRadius
-    border.width: art.outlineWidth
-    border.color: art.outline
+    // How far the shadow reaches, and how far down it sits.
+    readonly property real reach: art.elevation * 2.5
+    readonly property real drop: art.elevation
+    readonly property color ring: Dil.alpha(Theme.shadow, Theme.dark ? 0.07 : 0.035)
+
+    clip: false
+
+    // Placed by anchors rather than `width: art.width`: a binding reads the
+    // card's last frame, which for a popup's first showing is the whole
+    // window.
+    Repeater {
+        model: art.elevation > 0 ? 6 : 0
+        Rectangle {
+            readonly property real out: art.reach * (index + 1) / 6
+            anchors.fill: parent
+            anchors.leftMargin: -out
+            anchors.rightMargin: -out
+            anchors.topMargin: art.drop - out
+            anchors.bottomMargin: -art.drop - out
+            radius: art.cornerRadius + out
+            color: art.ring
+        }
+    }
+
+    Rectangle {
+        anchors.fill: parent
+        color: art.fill
+        radius: art.cornerRadius
+        border.width: art.outlineWidth
+        border.color: art.outline
+    }
 }

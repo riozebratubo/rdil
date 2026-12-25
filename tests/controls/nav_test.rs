@@ -106,11 +106,9 @@ rdil_test!(Nav, tabs, {
     expect2!(yes(&mut s, "#tabAll", "checked"), "the first tab is the one the bar starts on");
     expect2!(!yes(&mut s, "#tabUnread", "checked"), "and the others are not");
     // The line under the current tab: as wide as a tab, at its left edge.
-    let bar = s.find("#bar").item();
-    let cx = s.cx();
-    let n = bar.map_or(0, |b| (0..).take_while(|&i| cx.tree.child_at(b, i).is_some()).count());
-    let line: Option<ItemId> = if n > 0 { kid(cx, bar, n - 1) } else { None };
-    let lf = line.map_or(Rect::default(), |l| cx.tree.frame(l));
+    // (by its name: it sits with the tabs in the bar's scrolling row now, not last in the bar)
+    let line: Option<ItemId> = s.find("#bar/indicator").item();
+    let lf = line.map_or(Rect::default(), |l| s.cx().tree.frame(l));
     expect2!(near(lf.w, a.w, 1.0), format!("the line under the tabs is one tab wide ({})", lf.w));
     expect2!(near(lf.x, a.x, 1.0), "and starts where the current tab does");
     // Tapping the third tab moves the bar, checks that tab and unchecks the one that was on.
