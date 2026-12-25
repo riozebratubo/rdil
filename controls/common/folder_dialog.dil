@@ -60,7 +60,7 @@ FolderDialog : Item {
 
     function open() {
         if !control.dil_open() {
-            control.dil_error = "this platform has no folder picker"
+            control.dil_error = dTr("this platform has no folder picker")
             control.dil_ok = false
             control.dil_answers = control.dil_answers + 1
         }

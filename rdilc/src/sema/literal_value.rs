@@ -73,9 +73,9 @@ impl Sema<'_> {
                 same(
                     v,
                     &["Accessible"],
-                    &["None", "Button", "CheckBox", "RadioButton", "Switch", "StaticText", "EditableText", "Image", "Slider", "ProgressBar", "ComboBox", "Link", "Header", "ListItem", "AlertMessage"],
+                    &["None", "Button", "CheckBox", "RadioButton", "Switch", "StaticText", "EditableText", "Image", "Slider", "ProgressBar", "ComboBox", "Link", "Header", "ListItem", "AlertMessage", "PageTab", "MenuItem", "Dialog", "List"],
                 ),
-                "'Accessible.role' takes Accessible.Button, Accessible.CheckBox, Accessible.RadioButton, Accessible.Switch, Accessible.StaticText, Accessible.EditableText, Accessible.Image, Accessible.Slider, Accessible.ProgressBar, Accessible.ComboBox, Accessible.Link, Accessible.Header, Accessible.ListItem or Accessible.AlertMessage, written literally; the name as a string does as well"
+                "'Accessible.role' takes Accessible.Button, Accessible.CheckBox, Accessible.RadioButton, Accessible.Switch, Accessible.StaticText, Accessible.EditableText, Accessible.Image, Accessible.Slider, Accessible.ProgressBar, Accessible.ComboBox, Accessible.Link, Accessible.Header, Accessible.ListItem, Accessible.AlertMessage, Accessible.PageTab, Accessible.MenuItem, Accessible.Dialog or Accessible.List, written literally; the name as a string does as well"
                     .into(),
             )),
             Sink::NotationEnum => Some((

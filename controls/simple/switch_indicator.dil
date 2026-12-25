@@ -33,6 +33,11 @@ SwitchIndicator : Item {
         color: !art.active ? Theme.disabledContainer
              : art.position > 0.5 ? Theme.switchTrackOnColor
                                   : Theme.switchTrackColor
+        // Off, the track is the page's own shade but for this line round it
+        // (Theme.switchTrackOutline, which this style never drew: an off
+        // switch was 1.2:1 on the page; controls review 2026-12-25c).
+        border.width: art.position > 0.5 ? 0 : Theme.indicatorStroke
+        border.color: art.active ? Theme.switchTrackOutline : Theme.disabledIndicatorColor
     }
 
     StateLayer {

@@ -61,18 +61,19 @@ TabBar : Item {
     }
     onWidthChanged: { control.dil_askInset() }
 
-    // The least a tab that shares the bar is given. With more tabs than the
-    // bar has room for at that width, the row scrolls sideways (a drag, or
-    // the current tab brought into view) and each tab is as wide as its own
-    // label asks, this at least -- as Material's scrollable tabs are: shared
-    // out ever thinner, ten tabs on a phone were ten ellipses, and scrolled
-    // at this width each they still were (controls review 2026-12-25).
-    // 0: never scrolls, the tabs only shrink.
+    // The tabs share the bar equally while every label fits its share. Once
+    // one would be cut, each tab is as wide as its own label asks (this at
+    // least), and when together they are wider than the bar the row scrolls
+    // sideways (a drag, or the current tab brought into view) -- as
+    // Material's scrollable tabs are. The row used to scroll only once a
+    // share fell under this width: six tabs on a phone were six ellipses
+    // long before that (controls review 2026-12-25c). dil_spread() decides.
+    // 0: never scrolls, the tabs only share and shrink.
     property real minimumTabWidth: 56
     readonly property real dil_viewW: Math.max(0, control.width - control.safeLeft - control.safeRight)
     readonly property real dil_needW: control.minimumTabWidth > 0 && control.dil_shown > 0
         ? control.dil_shown * control.minimumTabWidth + (control.dil_shown - 1) * control.spacing : 0
-    readonly property bool dil_scrolls: control.dil_needW > control.dil_viewW + 0.5
+    property bool dil_scrolls: false
     // What the tabs ask for together when the row scrolls (dil_spread).
     property real dil_wantW: 0
     readonly property real dil_contentW: control.dil_scrolls ? Math.max(control.dil_needW, control.dil_wantW)
@@ -189,7 +190,7 @@ TabBar : Item {
         property: "dil_slide"
         from: 0
         to: 1
-        duration: 150
+        duration: Theme.reduceMotion ? 0 : 150
         easing.type: Easing.OutCubic
     }
     function dil_slideTo() {
@@ -277,9 +278,9 @@ TabBar : Item {
         self.with_dispatch(|cx, d| rdil_ui::nav::tab_bar_current(cx, d, me, current));
     }
 
-    // Every tab the same width, as TabBar lays them out -- or, in a row that
-    // scrolls, each its own label's (the test dil_scrolls makes, made here
-    // too: a binding is a recompute behind its handler).
+    // Every tab the same width, as TabBar lays them out, while each label
+    // fits its share; else each its own label's, and the row scrolls when
+    // those are wider together than the bar (see minimumTabWidth).
     function dil_spread() native {
         let c = *self.c();
         let (me, row) = (self.dil_root_item(), self.row_item());
@@ -288,15 +289,31 @@ TabBar : Item {
         let own_w = self.cx().tree.frame(me).w;
         let view = if own_w > 0.0 { (own_w / s - (self.safe_left() + self.safe_right()) as f32) * s } else { 0.0 };
         let shown = rdil_ui::nav::tab_bar_shown(&self.cx().tree, row);
-        if min > 0.0 && shown > 0 && view > 0.0 && shown as f32 * min + (shown - 1) as f32 * sp > view + 0.5 * s {
-            let (want, count) = rdil_ui::nav::tab_bar_spread_own(&mut self.cx().tree, row, sp, min, view, &c);
+        let (mut own, mut scrolls, mut want) = (false, false, 0.0f32);
+        let mut count = 0;
+        if min > 0.0 && shown > 0 && view > 0.0 {
+            // With the equal share as each tab's least: the sum is the bar's
+            // own width exactly when no label asks for more than its share.
+            let share = ((view - (shown - 1) as f32 * sp) / shown as f32).max(0.0);
+            let (total, n) = rdil_ui::nav::tab_bar_spread_own(&mut self.cx().tree, row, sp, share, view, &c);
+            count = n;
+            own = total > view + 0.5 * s;
+            if own {
+                let (w, n) = rdil_ui::nav::tab_bar_spread_own(&mut self.cx().tree, row, sp, min, view, &c);
+                want = w;
+                count = n;
+                scrolls = want > view + 0.5 * s;
+            }
+        }
+        if own {
             self.set_count(count);
-            self.set_dil_want_w_(f64::from(want / s));
+            self.set_dil_want_w_(if scrolls { f64::from(want / s) } else { 0.0 });
         } else {
             let count = rdil_ui::nav::tab_bar_spread(&mut self.cx().tree, row);
             self.set_count(count);
             self.set_dil_want_w_(0.0);
         }
+        self.set_dil_scrolls_(scrolls);
         // Each tab's width was just written directly; nothing declared here
         // depends on that, so nothing else would tell the layout to look at
         // the tabs again.
@@ -410,12 +427,9 @@ TabBar : Item {
     // are gathered until they make a whole one (as TabBar gathers them),
     // and a turn the other way starts over. Each part used to be a tab.
     property real dil_wheelAcc: 0
-    function dil_wheelSteps(notches: real) -> int {
-        if (control.dil_wheelAcc > 0) != (notches > 0) { control.dil_wheelAcc = 0 }
-        control.dil_wheelAcc += notches
-        let n: int = control.dil_wheelAcc > 0 ? Math.floor(control.dil_wheelAcc + 0.0001)
-                                              : Math.ceil(control.dil_wheelAcc - 0.0001)
-        control.dil_wheelAcc -= n
-        return n
+    function dil_wheelSteps(notches: real) -> int native {
+        let (n, acc) = rdil_ui::input::wheel_steps(self.dil_wheel_acc_(), notches);
+        self.set_dil_wheel_acc_(acc);
+        return n;
     }
 }

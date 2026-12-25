@@ -23,7 +23,7 @@ RadioIndicator : Item {
     readonly property color ink: !art.active ? Theme.fillPrimary
                                : art.checked ? (art.pressed ? Dil.alpha(Theme.checkedIndicatorColor, 0.7)
                                                             : Theme.checkedIndicatorColor)
-                               : art.hovered ? Theme.gray2
+                               : art.hovered ? Dil.alpha(Theme.label, 0.6)
                                : Theme.indicatorColor
 
     property real dot: art.checked ? (art.pressed ? 8 : 12) : (art.pressed && art.active ? 6 : 0)

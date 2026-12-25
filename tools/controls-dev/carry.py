@@ -6,7 +6,11 @@ DIL's working file, ours is controls/<file>; `git merge-file` merges them. A fil
 merges clean is written; one with conflicts is written with the markers (native bodies are
 Rust here and C++ there, so a change inside or beside one is carried by hand).
 
-    python tools/controls-dev/carry.py [--dil <path to the dil repo>] [--dry]
+    python tools/controls-dev/carry.py [--dil <path to the dil repo>] [--base <rev>] [--dry]
+
+--base names the DIL commit the merge starts from (HEAD without it), and the files are those
+that differ from it: for carrying changes DIL has committed since, where `--base <the commit
+controls/ was last level with>` takes what came after it (changes already here merge clean).
 
 Line endings: each controls file keeps the ones it had.
 """
@@ -29,7 +33,8 @@ def main():
     if "--dil" in args:
         dil = args[args.index("--dil") + 1]
     dry = "--dry" in args
-    names = subprocess.run(["git", "diff", "--name-only", "--", "dil/controls"], cwd=dil,
+    base_rev = args[args.index("--base") + 1] if "--base" in args else "HEAD"
+    names = subprocess.run(["git", "diff", "--name-only", base_rev, "--", "dil/controls"], cwd=dil,
                            capture_output=True, text=True).stdout.split()
     clean, conflicts, missing = [], [], []
     for name in names:
@@ -38,7 +43,11 @@ def main():
         if not os.path.exists(ours_path):
             missing.append(rel)
             continue
-        base = lf(subprocess.run(["git", "show", "HEAD:" + name], cwd=dil, capture_output=True).stdout)
+        shown = subprocess.run(["git", "show", base_rev + ":" + name], cwd=dil, capture_output=True)
+        if shown.returncode != 0:      # new in DIL since the base: copied by hand
+            missing.append(rel + " (not in the base)")
+            continue
+        base = lf(shown.stdout)
         theirs = lf(open(os.path.join(dil, name.replace("/", os.sep)), "rb").read())
         raw = open(ours_path, "rb").read()
         crlf = b"\r\n" in raw

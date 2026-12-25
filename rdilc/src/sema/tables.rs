@@ -1253,6 +1253,8 @@ pub static kMouseArea: &[PropSpec] = &[
     // press -- what a control's `hovered` reads (review 2026-11-24c).
     PropSpec { name: "hovered", ty: TypeKind::Bool, length: false, geometry: false, sink: Sink::Poll, field: "hovered()", elem: TypeKind::Unknown, enum_type: None, native: None },
     PropSpec { name: "containsPress", ty: TypeKind::Bool, length: false, geometry: false, sink: Sink::Poll, field: "contains_press()", elem: TypeKind::Unknown, enum_type: None, native: None },
+    // DIL's own: the press down (or the last) was a mouse's, not a finger's.
+    PropSpec { name: "pressedByMouse", ty: TypeKind::Bool, length: false, geometry: false, sink: Sink::Poll, field: "pressed_by_mouse()", elem: TypeKind::Unknown, enum_type: None, native: None },
     PropSpec { name: "pressedButtons", ty: TypeKind::Int, length: false, geometry: false, sink: Sink::Poll, field: "pressed_buttons()", elem: TypeKind::Unknown, enum_type: None, native: None },
     PropSpec { name: "mouseX", ty: TypeKind::Real, length: true, geometry: false, sink: Sink::Poll, field: "mouse_x()", elem: TypeKind::Unknown, enum_type: None, native: None },
     PropSpec { name: "mouseY", ty: TypeKind::Real, length: true, geometry: false, sink: Sink::Poll, field: "mouse_y()", elem: TypeKind::Unknown, enum_type: None, native: None },
@@ -1816,6 +1818,8 @@ pub static kTextSignals: &[SignalSpec] = &[
 
 pub static kTextEditSignals: &[SignalSpec] = &[
     SignalSpec { name: "editingFinished", field: "on_editing_finished", ctx: "editing_finished_ctx", params: &[] },
+    // As a TextInput's: the text changed by the person, not by a write.
+    SignalSpec { name: "textEdited", field: "on_text_edited", ctx: "text_edited_ctx", params: &[] },
     SignalSpec { name: "linkActivated", field: "on_link_activated", ctx: "link_activated_ctx", params: kLinkParams },
 ];
 

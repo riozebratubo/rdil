@@ -1,7 +1,7 @@
 // DatePicker -- a calendar to pick a day in (Material's date picker, Fluent's
 // CalendarView): the month's name with arrows to page through the months, the
 // weekdays, the month's grid, and -- one click on the month's name -- a page of
-// years to jump to. A keyboard mode types the date instead, in `inputFormat`.
+// years to jump to, then that year's months. A keyboard mode types the date instead, in `inputFormat`.
 // With `showTime` a TimeSpinner under the grid sets the time of day; with
 // `range` (or as DateRangePicker) it picks a first and a last day.
 //
@@ -290,7 +290,7 @@ DatePicker : Item {
         property: "dil_slide"
         from: 1
         to: 0
-        duration: 160
+        duration: Theme.reduceMotion ? 0 : 160
         easing.type: Easing.OutCubic
     }
     function dil_cursorToShown() {
@@ -345,6 +345,7 @@ DatePicker : Item {
         control.dil_yearBase = control.shownYear - 7
         control.dil_yearCursor = control.shownYear
         if monthTitle.activeFocus { pages.forceActiveFocus() }
+        control.dil_months = false
         control.dil_years = true
     }
     // The keys' year moved by `by`, the page turned to show it.
@@ -377,13 +378,14 @@ DatePicker : Item {
     property real dil_wheelAcc: 0
     function dil_wheel(notches: real) {
         if !control.enabled || notches == 0 { return }
-        if (control.dil_wheelAcc > 0) != (notches > 0) { control.dil_wheelAcc = 0 }
-        control.dil_wheelAcc += notches
-        let n: int = control.dil_wheelAcc > 0 ? Math.floor(control.dil_wheelAcc + 0.0001)
-                                              : Math.ceil(control.dil_wheelAcc - 0.0001)
-        control.dil_wheelAcc -= n
+        let n: int = control.dil_wheelSteps(notches)
         // Up is back, down is on.
         control.dil_page(-n)
+    }
+    function dil_wheelSteps(notches: real) -> int native {
+        let (n, acc) = rdil_ui::input::wheel_steps(self.dil_wheel_acc_(), notches);
+        self.set_dil_wheel_acc_(acc);
+        return n;
     }
     // `by` pages on (back when negative): months, or the years' pages, no
     // further than the arrows may go.
@@ -394,6 +396,8 @@ DatePicker : Item {
                 if by < 0 && !control.dil_yearAllowed(control.dil_yearBase - 1) { return }
                 if by > 0 && !control.dil_yearAllowed(control.dil_yearBase + 16) { return }
                 control.dil_turnYears(by < 0 ? -1 : 1)
+            } else if control.dil_months {
+                control.dil_turnYear(by < 0 ? -1 : 1)
             } else {
                 if by < 0 && !control.canGoBack { return }
                 if by > 0 && !control.canGoOn { return }
@@ -451,6 +455,47 @@ DatePicker : Item {
         control.showDate(first)
         control.dil_cursorToShown()
         control.dil_years = false
+        // ...and on to that year's months: from the years the calendar went
+        // straight back to its days, and a month far off was an arrow a
+        // month from there (controls review 2026-12-25c).
+        control.dil_monthCursor = control.shownMonth
+        control.dil_months = true
+    }
+
+    // ---- the months ---------------------------------------------------------------
+    // The page of the shown year's twelve months, and the month the keys are on.
+    property bool dil_months: false
+    property int  dil_monthCursor: 0
+    function dil_monthAllowed(m: int) -> bool {
+        let first = Date.ymd(control.shownYear, m, 1)
+        if control.minimumDate.isValid() && first.endOfMonth().startOfDay() < control.minimumDate.startOfDay() { return false }
+        if control.maximumDate.isValid() && first > control.maximumDate.startOfDay() { return false }
+        return true
+    }
+    function dil_pickMonth(m: int) {
+        if m < 0 || m > 11 || !control.dil_monthAllowed(m) { return }
+        control.showDate(control.dil_clamp(Date.ymd(control.shownYear, m, 1)))
+        control.dil_cursorToShown()
+        control.dil_months = false
+    }
+    function dil_moveMonth(by: int) {
+        let m: int = Math.max(0, Math.min(11, control.dil_monthCursor + by))
+        if control.dil_monthAllowed(m) { control.dil_monthCursor = m }
+    }
+    // The months' arrows: a year on or back, the keys' month kept where the
+    // limits allow it.
+    function dil_turnYear(by: int) {
+        let y: int = control.shownYear + by
+        if !control.dil_yearAllowed(y) { return }
+        control.shownYear = y
+        if !control.dil_monthAllowed(control.dil_monthCursor) {
+            for m in 0..12 {
+                if control.dil_monthAllowed(m) {
+                    control.dil_monthCursor = m
+                    break
+                }
+            }
+        }
     }
 
     // ---- the typed text -------------------------------------------------------------
@@ -504,7 +549,7 @@ DatePicker : Item {
     function dil_judge(which: int, text: string) -> string {
         let t = text.trim()
         if t == "" { return "" }
-        let d = control.dil_parse(t, control.inputFormat, control.dil_amText, control.dil_pmText)
+        let d = control.dil_parse(t, control.inputFormat, control.dil_amText, control.dil_pmText, Date.today().getFullYear())
         if !d.isValid() { return dTr("Not a date") }
         if !control.dil_allowed(d) { return dTr("Out of range") }
         if control.range {
@@ -536,7 +581,7 @@ DatePicker : Item {
                     field1.text = control.dil_textOf(control.selectedDate)
                 }
             } else {
-                let d = control.dil_parse(t, control.inputFormat, control.dil_amText, control.dil_pmText)
+                let d = control.dil_parse(t, control.inputFormat, control.dil_amText, control.dil_pmText, Date.today().getFullYear())
                 if control.range {
                     if which == 1 { control.startDate = d.startOfDay() } else { control.endDate = d.startOfDay() }
                     control.showDate(d)
@@ -582,7 +627,12 @@ DatePicker : Item {
     // or an invalid date: a day that does not exist (February 30) is not one.
     // Its own reader rather than Date.fromString(), which would link the whole
     // of date parsing (month names, zones) into every app with a DatePicker.
-    function dil_parse(text: string, pattern: string, am: string, pm: string) -> date reads() native {
+    // What is typed between the numbers may be any of . / - or a space,
+    // whichever the pattern has: "22-11-1999" was no date where the language
+    // writes 22/11/1999. A year of one or two digits is the nearest one that
+    // ends so, no more than twenty years on from `thisYear`: 85 is 1985, not
+    // 2085 (controls review 2026-12-25c).
+    function dil_parse(text: string, pattern: string, am: string, pm: string, thisYear: int) -> date reads() native {
         // year, month 1..12, day, hour, minute, second
         let mut f: [i32; 6] = [-1, 1, 1, 0, 0, 0];
         // 0 am, 1 pm, -1 no AP in the pattern
@@ -647,6 +697,7 @@ DatePicker : Item {
             };
             if slot < 0 {
                 // A literal: matched as it is, spaces as any run of spaces.
+                let sep = c == b'.' || c == b'/' || c == b'-';
                 for _ in 0..run {
                     if c == b' ' {
                         while i < t.len() && t[i] == b' ' {
@@ -654,10 +705,19 @@ DatePicker : Item {
                         }
                         continue;
                     }
-                    if i >= t.len() || t[i] != c {
+                    if i >= t.len() {
+                        return Date::invalid();
+                    }
+                    let g = t[i];
+                    if g != c && !(sep && (g == b'.' || g == b'/' || g == b'-' || g == b' ')) {
                         return Date::invalid();
                     }
                     i += 1;
+                    if sep {
+                        while i < t.len() && t[i] == b' ' {
+                            i += 1;
+                        }
+                    }
                 }
                 p += run;
                 continue;
@@ -673,10 +733,15 @@ DatePicker : Item {
             if n == 0 {
                 return Date::invalid();
             }
-            // One or two digits of a year are this century's, whatever the
-            // format writes: 25 typed for a yyyy was the year 25.
+            // One or two digits of a year are the nearest year that ends
+            // so, whatever the format writes (25 typed for a yyyy was the
+            // year 25): this century's, or the last one's when that would be
+            // more than twenty years on.
             if slot == 0 && n <= 2 {
-                v += 2000;
+                v += (thisYear / 100) * 100;
+                if v > thisYear + 20 {
+                    v -= 100;
+                }
             }
             f[slot as usize] = v;
             p += run;
@@ -710,6 +775,7 @@ DatePicker : Item {
     }
     onInputModeChanged: {
         control.dil_years = false
+        control.dil_months = false
         control.dil_error1 = ""
         control.dil_error2 = ""
         control.dil_refreshText()
@@ -766,6 +832,7 @@ DatePicker : Item {
                 rightPadding: 8
                 Accessible.name: control.dil_years ? dTr("Pick a month") : dTr("Pick a year")
                 onClicked: { if control.dil_years { control.dil_years = false } else { control.dil_openYears() } }
+                // (from the months, the years again: the way to another year)
                 contentItem: Row {
                     spacing: 6
                     // Cut with "…" where a long month's name or a large
@@ -776,6 +843,7 @@ DatePicker : Item {
                         elide: "ElideRight"
                         anchors.verticalCenter: parent.verticalCenter
                         text: control.dil_years ? "{control.dil_yearBase} – {control.dil_yearBase + 15}"
+                              : control.dil_months ? "{control.shownYear}"
                                                 : "{Date.monthName(control.shownMonth)} {control.shownYear}"
                         fontSize: control.headerFontSize
                         font.weight: 600
@@ -817,11 +885,16 @@ DatePicker : Item {
                 width: head.height
                 height: head.height
                 flat: true
-                enabled: control.dil_years ? control.dil_yearAllowed(control.dil_yearBase - 1) : control.canGoBack
-                Accessible.name: control.dil_years ? dTr("Earlier years") : control.previousMonthText
+                enabled: control.dil_years ? control.dil_yearAllowed(control.dil_yearBase - 1)
+                       : control.dil_months ? control.dil_yearAllowed(control.shownYear - 1) : control.canGoBack
+                Accessible.name: control.dil_years ? dTr("Earlier years") : control.dil_months ? dTr("Previous year") : control.previousMonthText
                 ToolTip.visible: prevButton.hovered
-                ToolTip.text: control.dil_years ? dTr("Earlier years") : control.previousMonthText
-                onClicked: { if control.dil_years { control.dil_turnYears(-1) } else { control.stepMonth(-1) } }
+                ToolTip.text: control.dil_years ? dTr("Earlier years") : control.dil_months ? dTr("Previous year") : control.previousMonthText
+                onClicked: {
+                    if control.dil_years { control.dil_turnYears(-1) }
+                    else if control.dil_months { control.dil_turnYear(-1) }
+                    else { control.stepMonth(-1) }
+                }
                 contentItem: Item {
                     implicitWidth: 16
                     implicitHeight: 16
@@ -848,11 +921,16 @@ DatePicker : Item {
                 width: head.height
                 height: head.height
                 flat: true
-                enabled: control.dil_years ? control.dil_yearAllowed(control.dil_yearBase + 16) : control.canGoOn
-                Accessible.name: control.dil_years ? dTr("Later years") : control.nextMonthText
+                enabled: control.dil_years ? control.dil_yearAllowed(control.dil_yearBase + 16)
+                       : control.dil_months ? control.dil_yearAllowed(control.shownYear + 1) : control.canGoOn
+                Accessible.name: control.dil_years ? dTr("Later years") : control.dil_months ? dTr("Next year") : control.nextMonthText
                 ToolTip.visible: nextButton.hovered
-                ToolTip.text: control.dil_years ? dTr("Later years") : control.nextMonthText
-                onClicked: { if control.dil_years { control.dil_turnYears(1) } else { control.stepMonth(1) } }
+                ToolTip.text: control.dil_years ? dTr("Later years") : control.dil_months ? dTr("Next year") : control.nextMonthText
+                onClicked: {
+                    if control.dil_years { control.dil_turnYears(1) }
+                    else if control.dil_months { control.dil_turnYear(1) }
+                    else { control.stepMonth(1) }
+                }
                 contentItem: Item {
                     implicitWidth: 16
                     implicitHeight: 16
@@ -944,6 +1022,7 @@ DatePicker : Item {
             activeFocusOnTab: control.inputMode == "calendar"
             opacity: control.enabled ? 1.0 : 0.5
             Accessible.name: control.dil_years ? "{control.dil_yearBase} – {control.dil_yearBase + 15}"
+                           : control.dil_months ? "{control.shownYear}"
                                                : "{Date.monthName(control.shownMonth)} {control.shownYear}"
             Keys.onPressed: {
                 // Left and Right as they look: mirrored, the earlier side is the right.
@@ -959,6 +1038,20 @@ DatePicker : Item {
                         control.dil_pickYear(control.dil_yearCursor); accepted = true
                     }
                     else if key == Dil.Key_Escape { control.dil_years = false; accepted = true }
+                } else if control.dil_months {
+                    // A row of three: the arrows walk them, Page Up and Page
+                    // Down turn the year, Return or Space takes the ringed
+                    // month, Escape goes back to the days.
+                    if key == Dil.Key_Left { control.dil_moveMonth(back); accepted = true }
+                    else if key == Dil.Key_Right { control.dil_moveMonth(-back); accepted = true }
+                    else if key == Dil.Key_Up { control.dil_moveMonth(-3); accepted = true }
+                    else if key == Dil.Key_Down { control.dil_moveMonth(3); accepted = true }
+                    else if key == Dil.Key_PageUp { control.dil_turnYear(-1); accepted = true }
+                    else if key == Dil.Key_PageDown { control.dil_turnYear(1); accepted = true }
+                    else if key == Dil.Key_Space || key == Dil.Key_Return || key == Dil.Key_Enter {
+                        control.dil_pickMonth(control.dil_monthCursor); accepted = true
+                    }
+                    else if key == Dil.Key_Escape { control.dil_months = false; accepted = true }
                 } else {
                     // The keys move the ring (and in single mode the answer).
                     let shift = (modifiers & Dil.ShiftModifier) != 0
@@ -981,7 +1074,7 @@ DatePicker : Item {
             }
 
         // ---- the weekdays and the month ------------------------------------------------
-        if !control.dil_years {
+        if !control.dil_years && !control.dil_months {
         Column {
             spacing: 2
 
@@ -1154,6 +1247,31 @@ DatePicker : Item {
                 }
             }
         }
+        }
+        }
+
+        // ---- calendar mode: the shown year's months ---------------------------------
+        if control.dil_months {
+        Grid {
+            columns: 3
+            width: 7 * control.dil_cellW
+            for i in 0..12 {
+                DatePickerYear {
+                    text: Date.monthName(i)
+                    allowed: control.dil_monthAllowed(i)
+                    current: i == control.shownMonth
+                    thisYear: i == Date.today().getMonth() && control.shownYear == Date.today().getFullYear()
+                    ringed: pages.activeFocus && i == control.dil_monthCursor
+                    mark: control.dil_mark
+                    fontSize: control.fontSize
+                    width: 7 * control.dil_cellW / 3
+                    height: control.dil_cellH + 8
+                    onClicked: {
+                        pages.forceActiveFocus()
+                        control.dil_pickMonth(i)
+                    }
+                }
+            }
         }
         }
 

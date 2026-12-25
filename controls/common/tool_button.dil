@@ -39,6 +39,13 @@ ToolButton : Button {
               : control.highlighted ? Theme.toolButtonHighlightedColor : Theme.flatButtonColor
     minWidth: Theme.toolButtonMinWidth
     minHeight: Theme.toolButtonMinHeight
+    // On a touch screen it is pressed as a touch target, however small the
+    // style draws it: an icon button was a 38 dp square in the styles that
+    // give it no least size (controls review 2026-12-25c). Half the room
+    // short of the target, each way; nothing where it is that big already,
+    // or where a mouse points.
+    dil_reachX: Dil.platform.isMobile ? Math.max(0, (Theme.touchTarget - control.width) * 0.5) : 0
+    dil_reachY: Dil.platform.isMobile ? Math.max(0, (Theme.touchTarget - control.height) * 0.5) : 0
 
     // A "square" tool button: `contentItem.width <= contentItem.height`
     // -- and a control sizes a control's content item to the whole room inside the

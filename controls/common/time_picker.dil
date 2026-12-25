@@ -494,6 +494,13 @@ TimePicker : Item {
                     control.dil_dialX = x
                     control.dil_dialY = y
                     dialArea.preventStealing = false
+                    // A mouse's press on the face is no scroll about to
+                    // begin: the hand goes there and then.
+                    if dialArea.pressedByMouse && dx * dx + dy * dy <= control.dil_cx * control.dil_cx {
+                        control.dil_dialTaken = true
+                        dialArea.preventStealing = true
+                        control.pick(x, y)
+                    }
                 }
                 onPositionChanged: {
                     if pressed && control.dil_dialDown {

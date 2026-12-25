@@ -80,6 +80,8 @@ pub struct MouseArea {
     contains_mouse: bool,
     /// ...and a mouse, not a finger, is what is in it
     by_mouse: bool,
+    /// the press down now, or the last, was a mouse's
+    press_mouse: bool,
     /// pressAndHold has already fired
     held: bool,
     /// ...or was offered and let go on (propagateComposedEvents)
@@ -143,6 +145,7 @@ impl Default for MouseArea {
             inside: false,
             contains_mouse: false,
             by_mouse: false,
+            press_mouse: false,
             held: false,
             hold_told: false,
             seen: false,
@@ -175,6 +178,13 @@ impl MouseArea {
     }
     pub fn contains_press(&self) -> bool {
         self.point >= 0 && self.inside
+    }
+    /// DIL's own: the press that is down (or the last one there was) came from a mouse,
+    /// not a finger or a pen. What a Slider reads to move on the press itself, as a
+    /// desktop's does, where a finger's press waits to see whether it is the page's scroll
+    /// (controls review 2026-12-25c).
+    pub fn pressed_by_mouse(&self) -> bool {
+        self.press_mouse
     }
     pub fn pressed_buttons(&self) -> i32 {
         if self.point >= 0 { self.button as i32 } else { 0 }
@@ -344,6 +354,7 @@ pub(crate) fn press(cx: &mut Cx, d: Dispatch<'_>, h: HandlerId, c: &Ctx, pi: usi
     }
     a.point = p.id;
     a.button = p.button;
+    a.press_mouse = p.device == PointerDevice::Mouse;
     a.inside = true;
     a.held = false;
     a.hold_told = false;

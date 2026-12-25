@@ -26,7 +26,13 @@ ProgressTrack : Item {
 
     readonly property real bar: Theme.progressHeight
     readonly property real rodW: art.indeterminate ? art.width * 0.4 : art.width * art.position
-    readonly property real rodX: art.indeterminate ? -art.rodW + (art.width + art.rodW) * art.sweep : 0
+    // Indeterminate, the rod starts off the left end and is slid across by a
+    // Translate (rodSlide): a transform is drawn, never laid out, so the
+    // sweep does not build the screen each frame, as the common
+    // ProgressTrack's does not (its x was moved; controls review
+    // 2026-12-25c).
+    readonly property real rodX: art.indeterminate ? -art.rodW : 0
+    readonly property real rodSlide: art.indeterminate ? (art.width + art.rodW) * art.sweep : 0
     // The rod's lift: an eighth of the global distance.
     readonly property real off: Theme.depthDistance * 0.125
 
@@ -50,6 +56,7 @@ ProgressTrack : Item {
         RectangularShadow {
             visible: art.rodW > art.bar
             x: art.rodX
+            transform: Translate { x: art.rodSlide }
             width: art.rodW
             height: art.bar
             radius: art.bar * 0.5
@@ -61,6 +68,7 @@ ProgressTrack : Item {
         Rectangle {
             visible: art.rodW > 0
             x: art.rodX
+            transform: Translate { x: art.rodSlide }
             width: Math.max(art.rodW, art.bar)
             height: art.bar
             radius: art.bar * 0.5

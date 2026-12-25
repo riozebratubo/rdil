@@ -19,6 +19,10 @@ StateLayer : Item {
     property bool  active: true
     property real  pressX: 0
     property real  pressY: 0
+    // Whether it draws the focus ring itself: the simple style's art, which
+    // this style takes for what it does not draw, turns it off where it has
+    // a ring of its own (and did not compile against a layer without it).
+    property bool  focusRing: true
 
     Rectangle {
         anchors.fill: parent
@@ -30,7 +34,7 @@ StateLayer : Item {
     }
 
     Rectangle {
-        visible: layer.focused && layer.active
+        visible: layer.focused && layer.active && layer.focusRing
         anchors.fill: parent
         anchors.margins: -3
         radius: layer.cornerRadius + 3

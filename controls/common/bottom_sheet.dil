@@ -236,7 +236,7 @@ BottomSheet : ControlBase {
         target: control
         property: "sheetHeight"
         to: 0
-        duration: 250
+        duration: Theme.reduceMotion ? 0 : 250
         easing.type: Easing.OutCubic
         onRunningChanged: { if !slide.running { control.dil_checkShut() } }
     }
@@ -513,6 +513,22 @@ BottomSheet : ControlBase {
             rdil_ui::popup::close(cx, d, id);
         });
     }
+    // dil_hold() for a step of a drag or a slide: only when the layer is
+    // down, or what it was told of the sheet (modal, keys, Back) is no longer
+    // so. Every frame the sheet moved used to set the layer up again from
+    // scratch, as a Drawer's did before its own dil_holdAsNeeded (controls
+    // review 2026-12-25c).
+    function dil_holdAsNeeded() native {
+        let me = self.dil_root_item();
+        let (modal, dismissible) = (self.modal(), self.dismissible());
+        let p = rdil_ui::popup::popup_of(self.cx(), me);
+        if p.opened() && p.content == Some(me) && p.modal == modal && p.takes_keys == modal && p.close_on_escape == (modal && dismissible) {
+            return;
+        }
+        self.dil_hold_();
+    }
+    onModalChanged: { if control.opened { control.dil_holdAsNeeded() } }
+    onDismissibleChanged: { if control.opened { control.dil_holdAsNeeded() } }
 
     // The keyboard is a modal sheet's while it is up, as a Popup's, a
     // Dialog's and a Drawer's is: its layer takes the keys only once
@@ -556,7 +572,7 @@ BottomSheet : ControlBase {
     onSheetHeightChanged: {
         if control.sheetHeight > 0.5 {
             listLook.restart()
-            control.dil_hold()
+            control.dil_holdAsNeeded()
             if !control.dil_wasOpen {
                 control.dil_wasOpen = true
                 if control.modal { control.dil_keys(true) }

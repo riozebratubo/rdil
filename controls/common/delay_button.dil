@@ -107,6 +107,9 @@ DelayButton : Button {
     bottomInset: control.dil_tool ? control.dil_discInset : Theme.buttonInset
     leftInset: control.dil_discSideInset
     rightInset: control.dil_discSideInset
+    // A tool button's touch reach (tool_button.dil).
+    dil_reachX: control.dil_tool && Dil.platform.isMobile ? Math.max(0, (Theme.touchTarget - control.width) * 0.5) : 0
+    dil_reachY: control.dil_tool && Dil.platform.isMobile ? Math.max(0, (Theme.touchTarget - control.height) * 0.5) : 0
 
     // nextCheckState: a click that ends a full hold checks it, and any
     // click on a checked one unchecks it.

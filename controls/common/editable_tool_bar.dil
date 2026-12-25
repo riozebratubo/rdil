@@ -34,8 +34,8 @@
 // startEdit() makes the pieces movable: each is outlined, pressed and moved it
 // follows the pointer and the others move aside, a right click (or a long
 // press) offers Delete, Insert button ▸ and Insert divider. save(), discard()
-// and reset() end or undo it; Escape discards and Ctrl+S saves
-// (editShortcuts). From the keyboard the pieces are one Tab stop while they are
+// and reset() end or undo it; Escape discards -- asking first when the
+// arrangement was changed -- and Ctrl+S saves (editShortcuts). From the keyboard the pieces are one Tab stop while they are
 // arranged: Left and Right, Home and End go from piece to piece, with Ctrl they
 // move the piece, Delete takes it out, and Return, Space or the Menu key opens
 // the same menu a right click does. `menuButton: true` puts a ☰ at the end with those, and the
@@ -127,6 +127,11 @@ EditableToolBar : ControlBase {
     property string insertDividerText: dTr("Insert divider")
     property string dividerText: dTr("Divider")
     property string noneDeletedText: dTr("Every button is in the bar")
+    // What Escape asks before it throws a changed arrangement away, and its
+    // two answers.
+    property string discardQuestionText: dTr("Discard the changes to the buttons?")
+    property string discardAnswerText: dTr("Discard")
+    property string keepEditingText: dTr("Keep editing")
 
     // ---- the arrangement ---------------------------------------------------------
     property list<string> order: []
@@ -163,8 +168,31 @@ EditableToolBar : ControlBase {
     function startEdit() {
         if control.dil_editing { return }
         control.dil_editKeys = control.keys
+        control.dil_editStart = control.keys
         control.dil_editing = true
         control.dil_push()
+    }
+    // Escape while it is arranged: discarded at once when nothing was moved,
+    // asked about when something was -- one stray key threw a whole
+    // arrangement away (controls review 2026-12-25c).
+    property list<string> dil_editStart: []
+    property int  dil_askTick: 0
+    property bool dil_asking: false
+    function dil_edited() -> bool {
+        if control.dil_editKeys.length != control.dil_editStart.length { return true }
+        for i in 0..control.dil_editKeys.length {
+            if control.dil_editKeys[i] != control.dil_editStart[i] { return true }
+        }
+        return false
+    }
+    function dil_escape() {
+        if !control.dil_editing || control.dil_asking { return }
+        if control.dil_edited() {
+            control.dil_asking = true
+            control.dil_askTick = control.dil_askTick + 1
+        } else {
+            control.discard()
+        }
     }
     // The copy handed to the app (saved); empty lists for the default bar.
     function save() {
@@ -268,6 +296,7 @@ EditableToolBar : ControlBase {
     property real dil_markX: -1
 
     function dil_endEdit() {
+        control.dil_asking = false
         editArea.at = -1
         control.dil_dragEnd()
         control.dil_editing = false
@@ -727,7 +756,22 @@ EditableToolBar : ControlBase {
         }
     }
 
-    Shortcut { sequence: "Escape"; enabled: control.dil_editing && control.editShortcuts; onActivated: { control.discard() } }
+    Shortcut { sequence: "Escape"; enabled: control.dil_editing && control.editShortcuts && !control.dil_asking; onActivated: { control.dil_escape() } }
+    // Made only while the bar is arranged: the question Escape asks.
+    if control.dil_editing {
+        MessageDialog {
+            id: discardAsk
+            text: control.discardQuestionText
+            buttons: MessageDialog.Discard | MessageDialog.Cancel
+            defaultButton: MessageDialog.Cancel
+            discardText: control.discardAnswerText
+            cancelText: control.keepEditingText
+            readonly property int dil_tick: control.dil_askTick
+            onDil_tickChanged: { if control.dil_asking { discardAsk.open() } }
+            onButtonClicked: { if button == MessageDialog.Discard { control.discard() } }
+            onClosed: { control.dil_asking = false }
+        }
+    }
     Shortcut { sequence: "Ctrl+S"; enabled: control.dil_editing && control.editShortcuts; onActivated: { control.save() } }
 
     // ---- the menus --------------------------------------------------------------------

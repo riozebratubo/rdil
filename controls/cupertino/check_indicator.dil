@@ -31,7 +31,7 @@ CheckIndicator : Item {
                        : Theme.checkedIndicatorColor)
                     : (art.pressed && art.active ? Theme.fillTertiary : "#00000000")
     readonly property color rimColor: !art.active ? Theme.fillPrimary
-                                    : art.hovered ? Theme.gray2
+                                    : art.hovered ? Dil.alpha(Theme.label, 0.6)
                                     : Theme.indicatorColor
 
     width: art.box

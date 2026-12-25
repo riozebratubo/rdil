@@ -121,6 +121,15 @@ Dial : ValueBase {
             // the finger points.
             control.dil_tracked = control.inputMode != Dial.Circular
                                   || Math.abs(control.dil_circularPos(x, y) - control.dil_valuePos) <= 0.5
+            // A mouse's press on a dial that is pointed at turns it there and
+            // then, as a desktop's does (a click turned nothing at all;
+            // controls review 2026-12-25c). A finger's still waits for the
+            // drag, and so do the two modes that are dragged.
+            if area.pressedByMouse && control.inputMode == Dial.Circular {
+                control.dil_taken = true
+                area.preventStealing = true
+                control.turnTo(x, y, true)
+            }
         }
         onPositionChanged: {
             if !area.pressed { return }
@@ -155,10 +164,29 @@ Dial : ValueBase {
     // The focus gone while a key is down: its release goes elsewhere.
     onVisualFocusChanged: { if !control.visualFocus { control.dil_keyHeld = false } }
     readonly property bool mirrored: control.LayoutMirroring.enabled
-    Keys.onLeftPressed:  { control.dil_keyHeld = true; control.nudge(control.mirrored ? 1 : -1); accepted = true }
-    Keys.onRightPressed: { control.dil_keyHeld = true; control.nudge(control.mirrored ? -1 : 1); accepted = true }
-    Keys.onDownPressed:  { control.dil_keyHeld = true; control.nudge(control.mirrored ? 1 : -1); accepted = true }
-    Keys.onUpPressed:    { control.dil_keyHeld = true; control.nudge(control.mirrored ? -1 : 1); accepted = true }
+    Keys.onLeftPressed:  { control.dil_keyHeld = true; control.dil_keyTurn(control.mirrored ? 1 : -1); accepted = true }
+    Keys.onRightPressed: { control.dil_keyHeld = true; control.dil_keyTurn(control.mirrored ? -1 : 1); accepted = true }
+    Keys.onDownPressed:  { control.dil_keyHeld = true; control.dil_keyTurn(control.mirrored ? 1 : -1); accepted = true }
+    Keys.onUpPressed:    { control.dil_keyHeld = true; control.dil_keyTurn(control.mirrored ? -1 : 1); accepted = true }
+    // A key's step, which with `wrap` goes on round the gap as a finger's
+    // drag does: a step past `to` lands on `from` (and the other way), saying
+    // `wrapped`. The keys stopped at the ends of a dial that wraps (controls
+    // review 2026-12-25c).
+    function dil_keyTurn(by: int) {
+        if control.wrap && control.span != 0 {
+            if by > 0 && control.value == control.to {
+                control.wrapped(Dial.Clockwise)
+                control.set(control.from)
+                return
+            }
+            if by < 0 && control.value == control.from {
+                control.wrapped(Dial.CounterClockwise)
+                control.set(control.to)
+                return
+            }
+        }
+        control.nudge(by)
+    }
     Keys.onPressed: {
         if key == Dil.Key_Home { control.dil_keyHeld = true; control.set(control.mirrored ? control.to : control.from); accepted = true }
         if key == Dil.Key_End  { control.dil_keyHeld = true; control.set(control.mirrored ? control.from : control.to); accepted = true }

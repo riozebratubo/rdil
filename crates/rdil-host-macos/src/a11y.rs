@@ -13,7 +13,10 @@ pub fn mac_role(r: Role) -> &'static str {
     match r {
         Role::Button => "AXButton",
         Role::CheckBox | Role::Switch => "AXCheckBox",
-        Role::RadioButton => "AXRadioButton",
+        // (a tab is a radio button there)
+        Role::RadioButton | Role::PageTab => "AXRadioButton",
+        Role::MenuItem => "AXMenuItem",
+        Role::List => "AXList",
         Role::StaticText | Role::AlertMessage => "AXStaticText",
         Role::EditableText => "AXTextField",
         Role::Image => "AXImage",
@@ -23,7 +26,7 @@ pub fn mac_role(r: Role) -> &'static str {
         Role::Link => "AXLink",
         Role::Header => "AXHeading",
         Role::ListItem => "AXCell",
-        Role::None => "AXGroup",
+        Role::None | Role::Dialog => "AXGroup",
     }
 }
 

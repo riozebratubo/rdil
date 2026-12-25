@@ -89,6 +89,10 @@ TextArea : ControlBase {
     readonly property bool visualFocus: edit.activeFocus
 
     callback editingFinished()
+    // The text changed by the person, not by a write: a TextField's (an
+    // area had no such word, and a screen watched `text` and could not tell
+    // its own writes from typing; controls review 2026-12-25c).
+    callback textEdited()
 
     // `color`, the text's colour; `textColor` is DIL's older name for it
     // and follows it unless written itself.
@@ -380,6 +384,7 @@ TextArea : ControlBase {
                     copyReplace: control.copyReplace
                     lineHeight: control.lineHeight
                     onEditingFinished: { control.editingFinished() }
+                    onTextEdited: { control.textEdited() }
                 }
             }
         }

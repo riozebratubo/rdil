@@ -93,16 +93,12 @@ SegmentedButton : Item {
         active: control.enabled
     }
 
-    // The keyboard's focus, round the outside: a chosen segment is often the
-    // accent's own colour.
-    Rectangle {
-        visible: control.visualFocus
+    // The keyboard's focus, round the outside (a chosen segment is often the
+    // accent's own colour): the style's ring.
+    FocusRing {
         anchors.fill: parent
-        anchors.margins: -3
-        radius: control.cornerRadius + 3
-        color: "#00000000"
-        border.width: 2
-        border.color: Theme.accent
+        shown: control.visualFocus
+        cornerRadius: control.cornerRadius
     }
 
     Row {

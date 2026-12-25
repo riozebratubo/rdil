@@ -40,6 +40,17 @@ pub enum Role {
     ListItem,
     /// a message the app puts up on its own: said when it appears or its text changes
     AlertMessage,
+    /// one of a set of tabs or destinations (a TabButton, a NavigationItem); added at
+    /// the end with the three after it, so the numbers a host reads still mean what
+    /// they did (controls review 2026-12-25c: tabs and menu rows read as plain
+    /// buttons, and a dialog was not said to be one)
+    PageTab,
+    /// a row of a menu
+    MenuItem,
+    /// a dialog: its name is its title
+    Dialog,
+    /// a list of things one of which is current (a CodeView's lines)
+    List,
 }
 
 impl Role {
@@ -61,13 +72,20 @@ impl Role {
             Role::Header => "Header",
             Role::ListItem => "ListItem",
             Role::AlertMessage => "AlertMessage",
+            Role::PageTab => "PageTab",
+            Role::MenuItem => "MenuItem",
+            Role::Dialog => "Dialog",
+            Role::List => "List",
         }
     }
 
     /// The Android class name TalkBack expects for a role.
     pub fn android_class_name(self) -> &'static str {
         match self {
-            Role::Button => "android.widget.Button",
+            // (Android has no class for a tab or a menu's row: a button is what its own are)
+            Role::Button | Role::PageTab | Role::MenuItem => "android.widget.Button",
+            Role::Dialog => "android.app.Dialog",
+            Role::List => "android.widget.ListView",
             Role::CheckBox => "android.widget.CheckBox",
             Role::RadioButton => "android.widget.RadioButton",
             Role::Switch => "android.widget.Switch",
@@ -82,7 +100,7 @@ impl Role {
     }
 
     fn actionable(self) -> bool {
-        matches!(self, Role::Button | Role::CheckBox | Role::RadioButton | Role::Switch | Role::ComboBox | Role::Link)
+        matches!(self, Role::Button | Role::CheckBox | Role::RadioButton | Role::Switch | Role::ComboBox | Role::Link | Role::PageTab | Role::MenuItem)
     }
 }
 

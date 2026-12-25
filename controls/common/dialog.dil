@@ -212,8 +212,21 @@ Dialog : ControlBase {
     readonly property bool hasButtons: control.leftButtons + control.rightButtons > 0 ||
                                        control.acceptText != "" || control.rejectText != ""
 
+    // Said as a dialog, by its title, to a screen reader that comes into it
+    // (it was a heading among the page's other things; controls review
+    // 2026-12-25c).
+    Accessible.role: Accessible.Dialog
+    Accessible.name: control.title
+
     width: fill
     height: content
+    // On a phone it fills the screen's width less its margins -- and on a
+    // tablet that was a dialog a metre wide (controls review 2026-12-25c):
+    // `maximumWidth` is the most it takes there (Material's 560), whatever
+    // width it is given; a dialog that wants more says so. A desktop's is as
+    // wide as what it holds (present()), and is left alone.
+    property real maximumWidth: 560
+    maxWidth: Dil.platform.isMobile && control.maximumWidth > 0 ? control.maximumWidth : 1000000
 
     slot background: backgroundHolder
     slot header: headerHolder
@@ -641,6 +654,15 @@ Dialog : ControlBase {
         }
         let plain = modifiers == Dil.NoModifier || modifiers == Dil.KeypadModifier
                     || (control.dil_shiftEnter && (modifiers == Dil.ShiftModifier || modifiers == Dil.ShiftModifier + Dil.KeypadModifier))
+        // A key still held from what opened the dialog -- Enter in a field
+        // whose onAccepted asks "Delete?" -- repeats into it: neither Enter
+        // nor a mnemonic answers from a repeat, as a Menu's letters and a
+        // button's Space do not (controls review 2026-12-25c). The repeat is
+        // taken all the same, so it goes no further.
+        if isAutoRepeat && (key == Dil.Key_Return || key == Dil.Key_Enter) && plain {
+            accepted = true
+            return
+        }
         if (key == Dil.Key_Return || key == Dil.Key_Enter) && plain {
             if control.dil_onButton() {
                 control.dil_pressFocused()
@@ -655,7 +677,7 @@ Dialog : ControlBase {
         } else if (key == Dil.Key_Down || key == Dil.Key_Up) && modifiers == Dil.NoModifier && control.dil_onButtons() {
             control.dil_stepButton(key == Dil.Key_Down)
             accepted = true
-        } else if modifiers == Dil.AltModifier || modifiers == Dil.NoModifier || modifiers == Dil.ShiftModifier {
+        } else if !isAutoRepeat && (modifiers == Dil.AltModifier || modifiers == Dil.NoModifier || modifiers == Dil.ShiftModifier) {
             // A field that took the letter never passes it on: only then is a
             // plain letter a mnemonic.
             if control.dil_pressMnemonic(key) { accepted = true }
@@ -695,17 +717,13 @@ Dialog : ControlBase {
         if !self.opened() {
             return;
         }
-        let (me, modal) = (self.dil_root_item(), self.modal());
-        let scrim = rdil_ui::popup::scrim_color(self.scrim_color(), self.scrim_opacity(), self.dim());
+        let me = self.dil_root_item();
+        let (modal, scrim, opacity, dim) = (self.modal(), self.scrim_color(), self.scrim_opacity(), self.dim());
+        let (on_press, on_escape, policy) = (self.close_on_press_outside(), self.close_on_escape(), self.close_policy());
         // ...and how it may be closed: a closePolicy written while it is up
         // was not heard until it opened again (controls review 2026-12-25).
-        let on_press = self.close_on_press_outside() && (self.close_policy() & 15) != 0;
-        let on_escape = self.close_on_escape() && (self.close_policy() & 16) != 0;
         let p = rdil_ui::popup::popup_of(self.cx(), me);
-        p.modal = modal;
-        p.scrim = scrim;
-        p.dismiss_on_press = on_press;
-        p.close_on_escape = on_escape;
+        rdil_ui::popup::policy(p, modal, scrim, opacity, dim, on_press, on_escape, policy);
         self.cx().tree.want_next_frame();
     }
 
@@ -732,9 +750,8 @@ Dialog : ControlBase {
         let placed = self.dil_placed_();
         let (enter, exit, grow) = (self.enter_duration() as f32, self.exit_duration() as f32, self.enter_scale() as f32);
         let (margin, modal) = (self.margin() as f32, self.modal());
-        let scrim = rdil_ui::popup::scrim_color(self.scrim_color(), self.scrim_opacity(), self.dim());
-        let on_press = self.close_on_press_outside() && (self.close_policy() & 15) != 0;
-        let on_escape = self.close_on_escape() && (self.close_policy() & 16) != 0;
+        let (scrim, opacity, dim) = (self.scrim_color(), self.scrim_opacity(), self.dim());
+        let (on_press, on_escape, policy) = (self.close_on_press_outside(), self.close_on_escape(), self.close_policy());
         let dismissed = self.fire_dil_dismissed_();
         let desktop = rdil_ui::screen::platform::is_desktop(self.cx());
         let kind = dil_dialog_kind(self.cx());
@@ -756,10 +773,7 @@ Dialog : ControlBase {
             p.y = y;
         }
         p.margin = margin;
-        p.modal = modal;
-        p.scrim = scrim;
-        p.dismiss_on_press = on_press;
-        p.close_on_escape = on_escape;
+        rdil_ui::popup::policy(p, modal, scrim, opacity, dim, on_press, on_escape, policy);
         // A press outside, or Back: dil_dismissed.
         p.on_dismiss = Some(dismissed);
         let id = rdil_ui::popup::popup_for(self.cx(), me);

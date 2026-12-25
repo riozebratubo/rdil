@@ -466,6 +466,19 @@ impl Popup {
 
 /// A dimming popup's scrim: `color` with its alpha times `opacity`, or none when it does
 /// not dim.
+/// What a Popup, a Dialog and a Menu each say of how they stand over the screen and how
+/// they may be closed -- modal, the scrim, closePolicy with the two older switches over it
+/// -- written to `p`: as they open, and again when one of those changes while they are up.
+/// One place for what the three each wrote out twice (controls review 2026-12-25c).
+/// closePolicy's press bits are 1, 2, 4 and 8; Escape's is 16.
+#[allow(clippy::too_many_arguments)]
+pub fn policy(p: &mut Popup, modal: bool, scrim: Color, scrim_opacity: f64, dim: bool, close_on_press_outside: bool, close_on_escape: bool, close_policy: i32) {
+    p.modal = modal;
+    p.scrim = scrim_color(scrim, scrim_opacity, dim);
+    p.dismiss_on_press = close_on_press_outside && (close_policy & 15) != 0;
+    p.close_on_escape = close_on_escape && (close_policy & 16) != 0;
+}
+
 pub fn scrim_color(color: Color, opacity: f64, dim: bool) -> Color {
     if !dim {
         return Color::new(0);

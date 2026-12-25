@@ -164,6 +164,23 @@ SpinBox : ControlBase {
         accepted = false
         if control.downEnabled { control.dil_downKey = true; control.step(-1); accepted = true }
     }
+    // Page Up and Page Down: ten steps, as a slider's page keys go further
+    // than its arrows; Home and End: `from` and `to`, said as a step is. Not
+    // from the field of an editable box, where Home and End are the caret's
+    // (controls review 2026-12-25c: a wide range was a key a step).
+    Keys.onPressed: {
+        if modifiers != Dil.NoModifier && modifiers != Dil.KeypadModifier { return }
+        if key == Dil.Key_PageUp && control.upEnabled { control.step(10); accepted = true }
+        else if key == Dil.Key_PageDown && control.downEnabled { control.step(-10); accepted = true }
+        else if (key == Dil.Key_Home || key == Dil.Key_End) && !field.activeFocus && control.enabled {
+            let to: int = key == Dil.Key_Home ? control.from : control.to
+            if to != control.value {
+                control.value = to
+                control.valueModified()
+            }
+            accepted = true
+        }
+    }
     Keys.onReleased: {
         if key == Dil.Key_Up && control.dil_upKey { control.dil_upKey = false; accepted = true }
         if key == Dil.Key_Down && control.dil_downKey { control.dil_downKey = false; accepted = true }
@@ -213,11 +230,16 @@ SpinBox : ControlBase {
                 anchors.fill: parent
                 color: control.enabled ? control.background : Theme.disabledContainer
                 radius: control.cornerRadius
-                // The keyboard's focus shows, as on every other control: a box
-                // that is not editable has no caret to show it, and Tab
-                // landed here with nothing on the screen to say so.
-                border.width: control.visualFocus ? 2 : 0
-                border.color: Theme.accent
+            }
+        }
+        // The keyboard's focus shows, as on every other control: a box
+        // that is not editable has no caret to show it, and Tab landed
+        // here with nothing on the screen to say so. The style's ring.
+        if !control.outlined {
+            FocusRing {
+                anchors.fill: parent
+                shown: control.visualFocus
+                cornerRadius: control.cornerRadius
             }
         }
         if control.outlined {
@@ -528,13 +550,18 @@ SpinBox : ControlBase {
     // A step's landing place: past an end it wraps to the other (
     // boundValue with wrap: straight to the end, not modular), or is clamped.
     function dil_stepped(by: int) -> int {
-        let n: int = control.value + (control.from <= control.to ? by : -by) * control.stepSize
+        // Worked out as a real and bounded before it is an int again: near
+        // the ends of what an int holds (a box of 0 to 2147483647) the sum
+        // ran over (controls review 2026-12-25c).
+        let want: real = control.value * 1.0 + (control.from <= control.to ? by : -by) * 1.0 * control.stepSize
         if control.wrap {
-            if n < control.dil_lo { n = control.dil_hi } else if n > control.dil_hi { n = control.dil_lo }
+            if want < control.dil_lo { return control.dil_hi }
+            if want > control.dil_hi { return control.dil_lo }
         } else {
-            if n < control.dil_lo { n = control.dil_lo }
-            if n > control.dil_hi { n = control.dil_hi }
+            if want < control.dil_lo { return control.dil_lo }
+            if want > control.dil_hi { return control.dil_hi }
         }
+        let n: int = Math.round(want)
         return n
     }
 
@@ -680,13 +707,10 @@ SpinBox : ControlBase {
     // are gathered until they make a whole one (as TabBar gathers them),
     // and a turn the other way starts over. Each part used to be a step.
     property real dil_wheelAcc: 0
-    function dil_wheelSteps(notches: real) -> int {
-        if (control.dil_wheelAcc > 0) != (notches > 0) { control.dil_wheelAcc = 0 }
-        control.dil_wheelAcc += notches
-        let n: int = control.dil_wheelAcc > 0 ? Math.floor(control.dil_wheelAcc + 0.0001)
-                                              : Math.ceil(control.dil_wheelAcc - 0.0001)
-        control.dil_wheelAcc -= n
-        return n
+    function dil_wheelSteps(notches: real) -> int native {
+        let (n, acc) = rdil_ui::input::wheel_steps(self.dil_wheel_acc_(), notches);
+        self.set_dil_wheel_acc_(acc);
+        return n;
     }
 
     // Never shown: the two ends of the range, measured (dil_numberW).

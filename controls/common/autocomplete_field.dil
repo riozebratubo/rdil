@@ -20,7 +20,9 @@
 //
 // With `filtering` on, the rows are the `model` entries matching the text:
 // `filterMode` "contains" (the default) or "prefix", case-insensitively unless
-// `caseSensitive`; at most `maxSuggestions` of them when that is above 0, and
+// `caseSensitive` -- and then without their accents too, so "sao" finds "São
+// Paulo" -- the entries that begin with the text first, then those that only
+// hold it; at most `maxSuggestions` of them when that is above 0, and
 // none until `minimumLength` characters are typed. With it off the rows are
 // the model as given, in order, and the app changes it as the text changes.
 //
@@ -201,7 +203,7 @@ AutocompleteField : ControlBase {
     function dil_rekey() {
         let k: list<string> = []
         if control.filtering && !control.caseSensitive {
-            for i in 0..control.model.length { k.append(control.model[i].toLowerCase()) }
+            for i in 0..control.model.length { k.append(control.dil_fold(control.model[i].toLowerCase())) }
         }
         control.dil_keys = k
         control.dil_lastTyped = ""
@@ -212,11 +214,35 @@ AutocompleteField : ControlBase {
     onFilterModeChanged: { control.dil_lastWhole = false; control.dil_refilter() }
     onMaxSuggestionsChanged: { control.dil_lastWhole = false; control.dil_refilter() }
 
-    function dil_matches(i: int, typed: string) -> bool {
+    // How entry `i` answers the text: 2 it begins with it, 1 it only holds
+    // it ("contains"), 0 neither. The ones that begin with it are listed
+    // first: in the model's order, "an" showed "Japan" over "Andorra"
+    // (controls review 2026-12-25c).
+    function dil_rank(i: int, typed: string) -> int {
         let a: string = control.caseSensitive || control.dil_keys.length != control.model.length
                         ? control.model[i] : control.dil_keys[i]
-        if control.filterMode == "prefix" { return a.startsWith(typed) }
-        return a.indexOf(typed) >= 0
+        if a.startsWith(typed) { return 2 }
+        if control.filterMode != "prefix" && a.indexOf(typed) >= 0 { return 1 }
+        return 0
+    }
+    // Latin letters without their accents, in lower case ("São" is "sao"),
+    // for the comparison alone: a person types what the keyboard has.
+    function dil_fold(s: string) -> string reads() native {
+        const K1: &[u8] = b"aaaaaa?ceeeeiiiidnooooo?ouuuuy?saaaaaa?ceeeeiiiidnooooo?ouuuuy?y";
+        const K2: &[u8] = b"aaaaaaccccccccddddeeeeeeeeeegggggggghhhhiiiiiiiiii??jjkk?llllllllllnnnnnnnnnoooooo??rrrrrrssssssssttttttuuuuuuuuuuuuwwyyyzzzzzzs";
+        let mut out = String::with_capacity(s.len());
+        for ch in s.chars() {
+            let cp = ch as u32;
+            let to = if (0xC0..=0xFF).contains(&cp) {
+                K1[(cp - 0xC0) as usize]
+            } else if (0x100..=0x17F).contains(&cp) {
+                K2[(cp - 0x100) as usize]
+            } else {
+                b'?'
+            };
+            out.push(if to != b'?' { to as char } else { ch });
+        }
+        return out;
     }
 
     // What the last filter was run with: when the new text only adds to it
@@ -237,28 +263,42 @@ AutocompleteField : ControlBase {
             }
             control.dil_lastWhole = false
         } else if control.text.length >= control.minimumLength {
-            let typed: string = control.caseSensitive ? control.text : control.text.toLowerCase()
+            let typed: string = control.caseSensitive ? control.text : control.dil_fold(control.text.toLowerCase())
             let narrow: bool = control.dil_lastWhole && control.dil_lastTyped != "" &&
                                typed.startsWith(control.dil_lastTyped)
             let whole: bool = true
+            // Those that only hold the text, kept for after those that begin
+            // with it.
+            let inside: list<int> = []
             if narrow {
                 let was: list<int> = control.dil_src
                 for j in 0..was.length {
                     if cap > 0 && rows.length >= cap { whole = false; break }
                     let i: int = was[j]
-                    if control.dil_matches(i, typed) {
+                    let r: int = control.dil_rank(i, typed)
+                    if r == 2 {
                         rows.append(control.model[i])
                         src.append(i)
+                    } else if r == 1 {
+                        inside.append(i)
                     }
                 }
             } else {
                 for i in 0..control.model.length {
                     if cap > 0 && rows.length >= cap { whole = false; break }
-                    if control.dil_matches(i, typed) {
+                    let r: int = control.dil_rank(i, typed)
+                    if r == 2 {
                         rows.append(control.model[i])
                         src.append(i)
+                    } else if r == 1 {
+                        inside.append(i)
                     }
                 }
+            }
+            for j in 0..inside.length {
+                if cap > 0 && rows.length >= cap { whole = false; break }
+                rows.append(control.model[inside[j]])
+                src.append(inside[j])
             }
             control.dil_lastTyped = typed
             control.dil_lastWhole = whole

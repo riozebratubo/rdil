@@ -176,6 +176,12 @@ ButtonBase : ControlBase {
     // sideways -- a SwipeView -- does not take that drag on the move that
     // passes the slop, which it hears before dil_pressMoved does.
     property int dil_keepAxis: 0
+    // How far past the box, each way, a press is still this button's: a
+    // button drawn smaller than a finger's target (an icon ToolButton, 38 dp
+    // in some styles) takes the taps that land just beside it, without being
+    // drawn or laid out any bigger. 0, unless a control says.
+    property real dil_reachX: 0
+    property real dil_reachY: 0
 
     // The finger. Written here rather than in a component of its own: what a
     // screen binds to a control's `pressed` would then be a frame behind, since
@@ -184,6 +190,10 @@ ButtonBase : ControlBase {
     MouseArea {
         id: area
         anchors.fill: parent
+        anchors.leftMargin: -control.dil_reachX
+        anchors.rightMargin: -control.dil_reachX
+        anchors.topMargin: -control.dil_reachY
+        anchors.bottomMargin: -control.dil_reachY
         hoverEnabled: control.hoverEnabled
         keepAxis: control.dil_keepAxis
         // Cleared on the way down, not only after a click: a press that ends
@@ -195,8 +205,8 @@ ButtonBase : ControlBase {
             control.dil_holdDead = false
             control.dil_dragging = false
             control.dil_spent = false
-            control.dil_pressX = x
-            control.dil_pressY = y
+            control.dil_pressX = x - control.dil_reachX
+            control.dil_pressY = y - control.dil_reachY
             control.pressed()
         }
         // A press that has travelled past the drag threshold is a drag, not a
@@ -205,12 +215,12 @@ ButtonBase : ControlBase {
         onPositionChanged: {
             if area.pressed {
                 if !control.dil_holdDead {
-                    let hdx: real = x - control.dil_pressX
-                    let hdy: real = y - control.dil_pressY
+                    let hdx: real = x - control.dil_reachX - control.dil_pressX
+                    let hdy: real = y - control.dil_reachY - control.dil_pressY
                     let slop: real = control.dil_slop()
                     if hdx * hdx + hdy * hdy > slop * slop { control.dil_holdDead = true }
                 }
-                control.dil_pressMoved(x, y)
+                control.dil_pressMoved(x - control.dil_reachX, y - control.dil_reachY)
             }
         }
         // The release that ends a repeat clicks once more

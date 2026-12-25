@@ -465,6 +465,19 @@ impl EventPoint {
     }
 }
 
+/// A wheel's notches gathered into whole steps, for a control the wheel steps (a SpinBox,
+/// a TabBar, a Tumbler, a slider with a stepSize): a touchpad's come as small parts of a
+/// notch, many a second, and are kept in `acc` until they make a whole one; a turn the
+/// other way starts over. Answers the whole steps there are now and what is left to keep.
+/// One place for what seven controls each wrote out (controls review 2026-12-25c).
+pub fn wheel_steps(acc: f64, notches: f64) -> (i32, f64) {
+    let mut acc = if (acc > 0.0) != (notches > 0.0) { 0.0 } else { acc };
+    acc += notches;
+    // (truncation is floor above 0 and ceil below it)
+    let n = (if acc > 0.0 { acc + 0.0001 } else { acc - 0.0001 }) as i32;
+    (n, acc - f64::from(n))
+}
+
 /// How far a point may travel before it is a drag rather than a tap: 8 dp, Android's touch
 /// slop.
 pub fn drag_threshold(c: &Ctx) -> f32 {

@@ -50,8 +50,16 @@ ProgressTrack : Item {
 
     // The indicator, from `from` to `to` along the width.
     readonly property real segW: art.width * 0.35
-    readonly property real from: art.indeterminate ? Math.max(0, (art.width + art.segW) * art.sweep - art.segW) : 0
-    readonly property real to: art.indeterminate ? Math.min(art.width, (art.width + art.segW) * art.sweep)
+    // A flat indeterminate bar is slid by a transform (the block at the
+    // foot), which is drawn and never laid out: `from` and `to` stand still
+    // for it, where each frame of the sweep moved and resized three boxes and
+    // built the screen again for as long as a page showed a busy bar
+    // (controls review 2026-12-25c; the common ProgressTrack's way). A wavy
+    // one is a new line every frame whatever is done.
+    readonly property bool slides: art.indeterminate && !art.wavy
+    readonly property real from: art.indeterminate && !art.slides ? Math.max(0, (art.width + art.segW) * art.sweep - art.segW) : 0
+    readonly property real to: art.slides ? 0
+                             : art.indeterminate ? Math.min(art.width, (art.width + art.segW) * art.sweep)
                                                  : art.width * Math.max(0, Math.min(1, art.position))
 
     // The track before the indicator (indeterminate only).
@@ -99,7 +107,7 @@ ProgressTrack : Item {
 
     // The track after it.
     Rectangle {
-        visible: art.width - art.to - (art.to > 0.5 ? art.gap : 0) > 0.5
+        visible: !art.slides && art.width - art.to - (art.to > 0.5 ? art.gap : 0) > 0.5
         x: art.to > 0.5 ? art.to + art.gap : 0
         y: art.top
         width: art.width - art.to - (art.to > 0.5 ? art.gap : 0)
@@ -117,6 +125,43 @@ ProgressTrack : Item {
         height: art.bar
         radius: art.bar * 0.5
         color: art.fill
+    }
+
+    // The flat indeterminate bar: the track before the indicator, the
+    // indicator and the track after it, the gaps between them, all three
+    // carried across by one Translate and cut at the bar's ends.
+    Item {
+        visible: art.slides
+        y: art.top
+        width: art.width
+        height: art.bar
+        clip: true
+        Item {
+            width: art.width
+            height: art.bar
+            transform: Translate { x: art.slides ? (art.width + art.segW) * art.sweep : 0 }
+            Rectangle {
+                x: -art.segW - art.gap - art.width
+                width: art.width
+                height: art.bar
+                radius: art.bar * 0.5
+                color: art.track
+            }
+            Rectangle {
+                x: -art.segW
+                width: art.segW
+                height: art.bar
+                radius: art.bar * 0.5
+                color: art.fill
+            }
+            Rectangle {
+                x: art.gap
+                width: art.width
+                height: art.bar
+                radius: art.bar * 0.5
+                color: art.track
+            }
+        }
     }
 
     function dil_wave(x0: real, x1: real, y: real, wavelength: real, phase: real, ramp: bool) -> list<point>

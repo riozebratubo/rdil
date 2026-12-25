@@ -65,8 +65,9 @@ TabButton : ButtonBase {
     implicitHeight: Theme.tabHeight
     // TabButton takes focus as any button does, and Space picks it.
 
-    // A tab a screen reader can name and say is the one picked.
-    Accessible.role: Accessible.Button
+    // A tab a screen reader can name and say is the one picked: said as a
+    // tab, where the system has the word (it was a plain button).
+    Accessible.role: Accessible.PageTab
     Accessible.name: control.dil_plain(control.text)
     Accessible.checkable: true
     Accessible.checked: control.checked

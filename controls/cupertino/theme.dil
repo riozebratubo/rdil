@@ -72,6 +72,14 @@ global Theme {
     // every change. A screen that wants its own says followSystemDark = false.
     property bool  followSystemDark: true
 
+    // Set by an app for a person who asks for less motion (its own
+    // setting, or the system's read by the app): popups, dialogs and menus
+    // come and go at once, pages change without the slide, a Drawer, a
+    // BottomSheet and a TabBar's line go straight to where they rest, and a
+    // Skeleton stands still. Nothing here reads the system's own switch
+    // (controls review 2026-12-25c: the styles had no such word at all).
+    property bool  reduceMotion: false
+
     // How big a dp is on a Windows display, as a share of 1/96 in. No effect on
     // Android or in the preview.
     property real  desktopScale: 0.8
@@ -388,7 +396,9 @@ global Theme {
     // the far end.
     property real  indicatorPadding:     (touchTarget - indicatorSize) * 0.5
     property real  indicatorEndPadding:  0
-    property color indicatorColor:       gray3
+    // The rim of an unchecked box or ring: 3:1 on a cell, where gray3 was
+    // 1.7:1 light and 1.9:1 dark (controls review 2026-12-25c).
+    property color indicatorColor:       labelSecondaryOpaque
     property color checkedIndicatorColor: tint
     property color indicatorTickColor:   "#ffffff"
     property color disabledIndicatorColor: fillPrimary
@@ -441,7 +451,7 @@ global Theme {
     // is "pulse", "shimmer" or "none"; the periods are one breath and one sweep.
     property color  skeletonColor:          dark ? "#2c2c2e" : "#e5e5ea"
     property color  skeletonHighlightColor: dark ? "#3a3a3c" : "#f2f2f7"
-    property string skeletonAnimation:      "pulse"
+    property string skeletonAnimation:      reduceMotion ? "none" : "pulse"
     property real   skeletonRadius:         6
     property real   skeletonLineHeight:     12
     property real   skeletonLineSpacing:    8
@@ -623,10 +633,10 @@ global Theme {
     // How a Popup, Dialog, Menu and ComboBox list come and go (the enter
     // and exit transitions), in ms, and the scale they open from: a plain fade, as iOS menus and alerts come and go.
     // 0 is at once. A ToolTip fades by toolTipFadeDuration.
-    property real  popupEnterDuration:   200
-    property real  popupExitDuration:    150
-    property real  popupEnterScale:      1
-    property real  toolTipFadeDuration:  150
+    property real  popupEnterDuration:   reduceMotion ? 0 : 200
+    property real  popupExitDuration:    reduceMotion ? 0 : 150
+    property real  popupEnterScale:      reduceMotion ? 1 : 1
+    property real  toolTipFadeDuration:  reduceMotion ? 0 : 150
     property real  toolTipDelay:         500
     property real  toolTipTimeout:       5000
     // Between the tip and the item it is about (it opens above it), the room
@@ -687,12 +697,15 @@ global Theme {
     property real  splitGripThickness:        0
     property real  splitGripPressedLength:    0
     property real  splitGripPressedThickness: 0
-    property real  transitionDuration:   350     // a push slides in over 0.35 s
+    property real  transitionDuration:   reduceMotion ? 0 : 350     // a push slides in over 0.35 s
 
     // ---- scroll bars ---------------------------------------------------------
 
-    property color scrollBarColor:        "#00000080"
-    property color scrollBarPressedColor: "#000000b3"
+    // Black on a light page and white on a dark one, as iOS's indicator
+    // is: black at a half was 1.0:1 on the dark grouped background (controls
+    // review 2026-12-25c: a dark page showed no bar at all).
+    property color scrollBarColor:        dark ? "#ffffff80" : "#00000080"
+    property color scrollBarPressedColor: dark ? "#ffffffb3" : "#000000b3"
     property color scrollBarTrackColor:   "#00000000"
 
     // ---- defaults the style decides ------------------------------------------
@@ -789,7 +802,10 @@ global Theme {
     property color datePickerOnSelectedColor:   onAccent
     property color datePickerTodayColor:        accent
     property color datePickerDayColor:          onSurface
-    property color datePickerOtherMonthColor:   Dil.alpha(onSurfaceVariant, 0.7)
+    // The days of the months beside: quieter than this month's, and clear
+    // of the days the limits grey out -- at 0.7 the two were one grey in
+    // the dark (controls review 2026-12-25c), and these can be picked.
+    property color datePickerOtherMonthColor:   onSurfaceVariant
     property color datePickerDisabledColor:     Dil.alpha(onSurface, 0.38)
     property color datePickerWeekdayColor:      onSurfaceVariant
     property color datePickerHeaderColor:       onSurface

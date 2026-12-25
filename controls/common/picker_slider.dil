@@ -78,6 +78,13 @@ PickerSlider : Item {
             control.dil_taken = false
             area.preventStealing = false
             control.dil_pressX = x
+            // A mouse's press is no scroll about to begin: it picks there
+            // and then, as a Slider's does.
+            if area.pressedByMouse {
+                control.dil_taken = true
+                area.preventStealing = true
+                control.moveTo(x)
+            }
         }
         onPositionChanged: {
             if !area.pressed { return }

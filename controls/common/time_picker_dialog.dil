@@ -1,0 +1,139 @@
+// TimePickerDialog -- a TimePicker (time_picker.dil) in a Dialog: the clock
+// (or the typed time), a button that changes between the two, and Cancel and
+// OK. What a DatePickerDialog is to a DatePicker.
+//
+//     TimePickerDialog {
+//         id: alarm
+//         hour: 7; minute: 30
+//         onAccepted: { setAlarm(alarm.hour, alarm.minute) }
+//     }
+//     Button { text: "Alarm"; onClicked: { alarm.open() } }
+//
+// `hour` (0..23) and `minute` follow what is picked while it is open; rejected
+// (Cancel, Escape, a press outside, Back) they go back to what they were as it
+// opened. `is24Hour`, `dialSize` and `showModeToggle` are the picker's;
+// `inputMode` ("dial" or "keyboard") is the mode each opening starts in (a
+// person's switch lasts until the dialog shuts), and each opening starts on
+// the hour. `title` is the small line over the picker ("" for none). Enter is
+// OK, as in any dialog. On a narrow or short screen the dial shrinks to what
+// the dialog is given.
+//
+// It is a 0 by 0 element that opens a Dialog over the screen: written where it
+// belongs, it takes no room.
+
+import "dialog.dil"
+import "time_picker.dil"
+
+TimePickerDialog : Item {
+    id: control
+    width: 0
+    height: 0
+
+    property int    hour: 7
+    property int    minute: 0
+    property bool   is24Hour: !Dil.locale().timeFormat(Locale.ShortFormat).includes("AP")
+    property string inputMode: "dial"
+    property bool   showModeToggle: true
+    property real   dialSize: Theme.timePickerDialSize
+    property string title: dTr("Select time")
+    property string okText: dTr("OK")
+    property string cancelText: dTr("Cancel")
+    property bool   modal: true
+
+    readonly property bool opened: dlg.opened
+
+    callback accepted()
+    callback rejected()
+
+    // The time as it was when the dialog opened, put back on rejection.
+    property int dil_hourAtOpen: 0
+    property int dil_minuteAtOpen: 0
+
+    function open() {
+        if !dlg.opened {
+            control.dil_hourAtOpen = control.hour
+            control.dil_minuteAtOpen = control.minute
+            picker.hour = control.hour
+            picker.minute = control.minute
+            picker.mode = "hour"
+            picker.inputMode = control.inputMode
+        }
+        dlg.open()
+    }
+    function close() { dlg.close() }
+    function accept() { dlg.accept() }
+    function reject() { dlg.reject() }
+
+    // The picker writes its own time as it is used, so the time is handed to
+    // it on each change rather than bound (a write would cut the binding).
+    onHourChanged: { if picker.hour != control.hour { picker.hour = control.hour } }
+    onMinuteChanged: { if picker.minute != control.minute { picker.minute = control.minute } }
+    onInputModeChanged: { picker.inputMode = control.inputMode }
+    Component.onCompleted: {
+        picker.hour = control.hour
+        picker.minute = control.minute
+        picker.inputMode = control.inputMode
+    }
+
+    // The dial, no bigger than the screen leaves it: the dialog's width less
+    // its paddings, and its height less the boxes over the dial, the title
+    // and the buttons (some 300 dp of them).
+    readonly property real dil_dial: Math.max(152, Math.min(control.dialSize,
+        Math.min(Screen.width - 2 * Theme.popupMargin - dlg.leftPadding - dlg.rightPadding - 8,
+                 Screen.height - 2 * Theme.popupMargin - 300)))
+
+    Dialog {
+        id: dlg
+        modal: control.modal
+        width: Math.min(picker.implicitWidth + dlg.leftPadding + dlg.rightPadding + 8, Screen.width - 2 * Theme.popupMargin)
+        standardButtons: Dialog.Ok | Dialog.Cancel
+        okText: control.okText
+        cancelText: control.cancelText
+        onAccepted: { control.accepted() }
+        onRejected: {
+            control.hour = control.dil_hourAtOpen
+            control.minute = control.dil_minuteAtOpen
+            control.rejected()
+        }
+
+        header: Column {
+            width: fill
+            topPadding: control.title != "" ? Theme.dialogHeaderPadding : 0
+            leftPadding: Theme.dialogHeaderPadding
+            rightPadding: Theme.dialogHeaderPadding
+            bottomPadding: control.title != "" ? 8 : 0
+            Label {
+                visible: control.title != ""
+                text: control.title
+                fontSize: Theme.smallFontSize
+                color: Theme.onSurfaceVariant
+            }
+        }
+
+        // Taller than the screen leaves -- a phone on its side -- it scrolls
+        // between the title and the buttons, as a DatePickerDialog does.
+        ScrollView {
+            id: scroller
+            width: parent.width
+            height: Math.min(body.height, Math.max(48, Screen.height - 2 * Theme.popupMargin
+                             - dlg.implicitHeaderHeight - dlg.implicitFooterHeight
+                             - dlg.topPadding - dlg.bottomPadding))
+
+        Column {
+            id: body
+            width: parent.width
+            TimePicker {
+                id: picker
+                anchors.horizontalCenter: parent.horizontalCenter
+                is24Hour: control.is24Hour
+                showModeToggle: control.showModeToggle
+                dialSize: control.dil_dial
+                onEdited: {
+                    control.hour = picker.hour
+                    control.minute = picker.minute
+                }
+            }
+        }
+        }
+    }
+}

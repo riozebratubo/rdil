@@ -94,6 +94,10 @@ const ROLE_WORDS: &[&str] = &[
     "Header",
     "ListItem",
     "AlertMessage",
+    "PageTab",
+    "MenuItem",
+    "Dialog",
+    "List",
 ];
 const CASE_WORDS: &[&str] = &["MixedCase", "AllUppercase", "AllLowercase", "Capitalize", "SmallCaps"];
 const TSTYLE_WORDS: &[&str] = &["Normal", "Outline", "Raised", "Sunken"];
@@ -120,8 +124,12 @@ const FILL_NUMS: &[EnumNum] = &[
 const ROLE_NUMS: &[EnumNum] = &[
     num(0, "None"),
     num(0x08, "AlertMessage"),
+    num(0x0C, "MenuItem"),
+    num(0x12, "Dialog"),
     num(0x1E, "Link"),
+    num(0x21, "List"),
     num(0x22, "ListItem"),
+    num(0x25, "PageTab"),
     num(0x28, "Image"),
     num(0x29, "StaticText"),
     num(0x2A, "EditableText"),

@@ -89,9 +89,8 @@ NavigationItem : ButtonBase {
     implicitWidth: Math.max(control.dil_indW, labelText.implicitWidth) + 8
     implicitHeight: control.rail ? Theme.navRailItemHeight : Theme.navBarHeight
 
-    // A tab, as far as the roles a screen reader is told go: a button
-    // that is checked while its page is shown.
-    Accessible.role: Accessible.Button
+    // A tab: checked while its page is shown.
+    Accessible.role: Accessible.PageTab
     Accessible.name: control.badge != "" ? control.dil_plain(control.text) + ", " + control.badge : control.dil_plain(control.text)
     Accessible.checkable: true
     Accessible.checked: control.checked

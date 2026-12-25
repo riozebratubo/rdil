@@ -56,6 +56,14 @@ global Theme {
     // root ApplicationWindow keeps it in step). Only fluent starts out following.
     property bool  followSystemDark: false
 
+    // Set by an app for a person who asks for less motion (its own
+    // setting, or the system's read by the app): popups, dialogs and menus
+    // come and go at once, pages change without the slide, a Drawer, a
+    // BottomSheet and a TabBar's line go straight to where they rest, and a
+    // Skeleton stands still. Nothing here reads the system's own switch
+    // (controls review 2026-12-25c: the styles had no such word at all).
+    property bool  reduceMotion: false
+
     // How big a dp is on a Windows display, as a share of 1/96 in; the Windows
     // scale factor multiplies it (and the text-size setting multiplies text on
     // top). Below 1 because these are a phone's touch sizes. Read by the
@@ -108,7 +116,10 @@ global Theme {
     property color surfaceContainerHighest: dark ? "#2a2a34" : "#e2e2ea"
     property color inverseSurface:     dark ? "#f2f2f7" : "#24242e"
     property color inverseOnSurface:   dark ? "#1d1d26" : "#f2f2f7"
-    property color outline:            dark ? "#4a4a58" : "#b4b4c0"
+    // 3:1 at least on the surfaces it is drawn on, as an outline that says
+    // where a control is has to be: a text box's was 2.1:1 dark and 1.9:1
+    // light (controls review 2026-12-25c). outlineVariant is the quiet one.
+    property color outline:            dark ? "#74748a" : "#80808f"
     property color outlineVariant:     dark ? "#2e2e3a" : "#d6d6de"
     property color scrim:              "#000000"
     property color shadow:             "#000000"
@@ -360,7 +371,7 @@ global Theme {
     // is "pulse", "shimmer" or "none"; the periods are one breath and one sweep.
     property color  skeletonColor:          surfaceContainerHighest
     property color  skeletonHighlightColor: Dil.alpha(surface, 0.6)
-    property string skeletonAnimation:      "pulse"
+    property string skeletonAnimation:      reduceMotion ? "none" : "pulse"
     property real   skeletonRadius:         4
     property real   skeletonLineHeight:     12
     property real   skeletonLineSpacing:    8
@@ -536,10 +547,10 @@ global Theme {
     // How a Popup, Dialog, Menu and ComboBox list come and go (the enter
     // and exit transitions), in ms, and the scale they open from: none.
     // 0 is at once. A ToolTip fades by toolTipFadeDuration.
-    property real  popupEnterDuration:   0
-    property real  popupExitDuration:    0
-    property real  popupEnterScale:      1
-    property real  toolTipFadeDuration:  0
+    property real  popupEnterDuration:   reduceMotion ? 0 : 0
+    property real  popupExitDuration:    reduceMotion ? 0 : 0
+    property real  popupEnterScale:      reduceMotion ? 1 : 1
+    property real  toolTipFadeDuration:  reduceMotion ? 0 : 0
     property real  toolTipDelay:         500     // ms of hover before it shows
     property real  toolTipTimeout:       3000    // ms it stays
     // Between the tip and the item it is about (it opens above it), the room
@@ -597,7 +608,7 @@ global Theme {
     property real  splitGripThickness:        0
     property real  splitGripPressedLength:    0
     property real  splitGripPressedThickness: 0
-    property real  transitionDuration:   180     // ms a pushed page takes to slide in
+    property real  transitionDuration:   reduceMotion ? 0 : 180     // ms a pushed page takes to slide in
 
     // ---- scroll bars ---------------------------------------------------------
     //
@@ -718,7 +729,10 @@ global Theme {
     property color datePickerOnSelectedColor:   onAccent
     property color datePickerTodayColor:        accent
     property color datePickerDayColor:          onSurface
-    property color datePickerOtherMonthColor:   Dil.alpha(onSurfaceVariant, 0.7)
+    // The days of the months beside: quieter than this month's, and clear
+    // of the days the limits grey out -- at 0.7 the two were one grey in
+    // the dark (controls review 2026-12-25c), and these can be picked.
+    property color datePickerOtherMonthColor:   onSurfaceVariant
     property color datePickerDisabledColor:     Dil.alpha(onSurface, 0.38)
     property color datePickerWeekdayColor:      onSurfaceVariant
     property color datePickerHeaderColor:       onSurface

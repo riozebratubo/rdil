@@ -74,7 +74,16 @@ ToolTip : ControlBase {
     property real dilWait: -1
     property real dilStay: -1
     property real waitMs: dilWait >= 0 ? dilWait : control.delay
-    property real lifeMs: dilStay >= 0 ? dilStay : control.timeout
+    // Its own `timeout` -- and, for more than a line of words (past forty
+    // characters), the time they take to read when that is longer: a second
+    // and 60 ms a character, three times the timeout at most, as a toast is
+    // given its time (controls review 2026-12-25c: a tip of three lines went
+    // in the three seconds a word gets). A time a request asked for
+    // (dilStay) is taken as it is.
+    property real lifeMs: dilStay >= 0 ? dilStay
+                        : control.timeout > 0 && control.text.length > 40
+                          ? Math.max(control.timeout, Math.min(control.timeout * 3, 1000 + 60 * control.text.length))
+                        : control.timeout
 
     width: content
     height: content

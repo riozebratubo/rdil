@@ -6,6 +6,9 @@ DatePickerYear : Item {
     id: control
 
     property int  year: 2026
+    // What it says instead of the year: a month's name, on the page of months.
+    property string text: ""
+    readonly property string dil_words: control.text != "" ? control.text : "{control.year}"
     property bool allowed: true
     property bool current: false
     property bool thisYear: false
@@ -17,7 +20,7 @@ DatePickerYear : Item {
     callback clicked()
 
     Accessible.role: Accessible.Button
-    Accessible.name: "{control.year}"
+    Accessible.name: control.dil_words
     Accessible.checkable: true
     Accessible.checked: control.current
 
@@ -51,7 +54,10 @@ DatePickerYear : Item {
     }
     Label {
         anchors.centerIn: parent
-        text: "{control.year}"
+        text: control.dil_words
+        // A long month's name in a narrow cell is cut, not run into the next.
+        width: Math.max(1, Math.min(implicitWidth, control.width - 12))
+        elide: "ElideRight"
         fontSize: control.fontSize
         color: control.current ? Theme.datePickerOnSelectedColor
              : !control.allowed ? Theme.datePickerDisabledColor : Theme.datePickerDayColor

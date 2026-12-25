@@ -71,8 +71,15 @@ RangeSlider : RangeBase {
     // (the held one while a finger is down), so each handle shows its own
     // halo, as each of SliderHandles does.
     readonly property int  dil_near: area.containsMouse ? control.nearest(area.mouseX, area.mouseY) : 0
-    readonly property bool first.hovered: control.hovered && (area.pressed ? control.holding == 1 : control.dil_near == 1)
-    readonly property bool second.hovered: control.hovered && (area.pressed ? control.holding == 2 : control.dil_near == 2)
+    // ...and only with the pointer on that handle itself, as a Slider's
+    // handleHovered: the nearer handle's halo came up with the pointer
+    // anywhere along the groove (controls review 2026-12-25c).
+    readonly property real dil_reach: Math.max(control.handleSize, Theme.touchTarget) * 0.5
+    readonly property real dil_pointerAlong: control.vertical ? control.height - area.mouseY : area.mouseX
+    readonly property bool first.hovered: control.hovered && (area.pressed ? control.holding == 1
+        : control.dil_near == 1 && Math.abs(control.dil_pointerAlong - control.dil_nodeAlong(control.first_position)) <= control.dil_reach)
+    readonly property bool second.hovered: control.hovered && (area.pressed ? control.holding == 2
+        : control.dil_near == 2 && Math.abs(control.dil_pointerAlong - control.dil_nodeAlong(control.second_position)) <= control.dil_reach)
     // The slider's, or one of its handles' screen-reader nodes'.
     readonly property bool visualFocus: control.activeFocus || firstNode.activeFocus || secondNode.activeFocus
     // Here the keys' handle shows the focus.
@@ -321,6 +328,17 @@ RangeSlider : RangeBase {
             // The held handle stays put: its position reads dil_dragPos.
             control.dil_dragPos = control.holding == 1 ? control.dil_firstValuePos
                                                        : control.dil_secondValuePos
+            // A mouse's press moves the handle there and then, as a Slider's
+            // does -- but not one on two handles lying on one place, where
+            // the way the drag sets off says which is meant
+            // (dil_pickOverlapped).
+            let stacked: bool = control.dil_firstValuePos == control.dil_secondValuePos
+                                && Math.abs(t - control.dil_firstValuePos) * Math.max(0, control.dil_room) <= control.handleSize
+            if area.pressedByMouse && !stacked {
+                control.dil_taken = true
+                area.preventStealing = true
+                control.moveTo(t)
+            }
         }
         onPositionChanged: {
             if !area.pressed { return }

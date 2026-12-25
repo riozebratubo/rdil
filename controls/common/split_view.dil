@@ -59,7 +59,9 @@ SplitView : Item {
 
     // How far either side of the drawn handle still takes a press, in dp: a
     // thin line is fiddly to hit, so one under 8 dp is grabbed as if it were 8.
-    property real handleGrabMargin: Math.max(0, (8 - control.handleWidth) * 0.5)
+    // On a touch screen it is grabbed as if it were 24: 8 dp is a mouse's
+    // target, which a finger misses (controls review 2026-12-25c).
+    property real handleGrabMargin: Math.max(0, ((Dil.platform.isMobile ? 24 : 8) - control.handleWidth) * 0.5)
 
     // The handle under the pointer, and the one being dragged; -1 for none.
     property int hoveredHandle: -1
@@ -102,16 +104,12 @@ SplitView : Item {
                 Accessible.name: dTr("Divider")
                 Keys.onPressed: { accepted = control.dil_key(i, key) }
                 readonly property bool keyed: activeFocus
-                // The keyboard's mark: a line in the accent, thick enough to
-                // see on a handle a pixel wide.
-                Rectangle {
-                    visible: keyed
+                // The keyboard's mark: the style's ring round the handle,
+                // which shows on one a pixel wide too.
+                FocusRing {
                     anchors.fill: parent
-                    anchors.leftMargin:   control.horizontal ? Math.min(0, (control.handleWidth - 3) * 0.5) : 0
-                    anchors.rightMargin:  control.horizontal ? Math.min(0, (control.handleWidth - 3) * 0.5) : 0
-                    anchors.topMargin:    control.horizontal ? 0 : Math.min(0, (control.handleWidth - 3) * 0.5)
-                    anchors.bottomMargin: control.horizontal ? 0 : Math.min(0, (control.handleWidth - 3) * 0.5)
-                    color: Theme.accent
+                    shown: keyed
+                    cornerRadius: 0
                 }
 
                 // The grip: a short line across the middle of the handle

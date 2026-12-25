@@ -1,0 +1,31 @@
+// FocusRing -- the mark round a control that has the keyboard, for a style
+// that draws none of its own (Cupertino, Fluent and Material You do, in
+// their focus_ring.dil): a line in the accent, 3 dp out from the control.
+//
+//     FocusRing { anchors.fill: parent; shown: control.visualFocus; cornerRadius: 8 }
+//
+// What the controls with no style art of their own show their focus with
+// (SegmentedButton, SpinBox, PageIndicator, a SplitView's handle): each drew a
+// rectangle of its own, whatever ring the style has (controls review
+// 2026-12-25c).
+
+FocusRing : Item {
+    id: ring
+
+    property bool shown: false
+    property real cornerRadius: 0
+
+    clip: false
+
+    Rectangle {
+        visible: ring.shown
+        x: -3
+        y: -3
+        width: ring.width + 6
+        height: ring.height + 6
+        radius: ring.cornerRadius + 3
+        color: "#00000000"
+        border.width: 2
+        border.color: Theme.accent
+    }
+}

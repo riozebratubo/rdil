@@ -57,6 +57,12 @@ ComboBox : ControlBase {
     // What the box shows: the current row's text, unless the app says otherwise
     // (`displayText`).
     property string displayText: control.currentText
+    // What the box says while no row is current (currentIndex -1) and it has
+    // nothing else to show: "Choose a country". In the style's placeholder
+    // ink, as a TextField's (DIL's own; controls review 2026-12-25c: such a
+    // box was blank).
+    property string placeholderText: ""
+    readonly property bool dil_placeholderShown: control.displayText == "" && control.placeholderText != ""
 
     // An editable combo box: the box is a text field. `editText` is what it
     // holds -- the current row's text until something is typed -- and Return
@@ -245,7 +251,8 @@ ComboBox : ControlBase {
     activeFocusOnTab: true
 
     Accessible.role: Accessible.ComboBox
-    Accessible.name: control.currentText
+    // What it is set to; unset, what it asks for.
+    Accessible.name: control.currentText != "" ? control.currentText : control.placeholderText
 
     slot background: boxHolder
 
@@ -282,8 +289,8 @@ ComboBox : ControlBase {
             id: shown
             stretch: 1
             visible: !control.editable
-            text: control.displayText
-            color: control.textColor
+            text: control.dil_placeholderShown ? control.placeholderText : control.displayText
+            color: control.dil_placeholderShown && control.enabled ? Theme.placeholderText : control.textColor
             font.pixelSize: control.font_pixelSize
             font.family: control.font_family
             font.weight: control.dil_shownWeight
@@ -307,6 +314,8 @@ ComboBox : ControlBase {
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
                 text: control.editText
+                placeholderText: control.placeholderText
+                placeholderTextColor: control.enabled ? Theme.placeholderText : Theme.disabledText
                 // From the start of the box -- its right-hand end right to left,
                 // as the plain box's text and a TextField's begin; the implicit
                 // alignment follows the text, so Latin stayed at the left
@@ -411,10 +420,17 @@ ComboBox : ControlBase {
             if control.opened { control.close() } else { control.open() }
             accepted = true
         }
-        if key == Dil.Key_Space && !isAutoRepeat && !control.editable {
+        // Space inside a word being typed ("new york") is part of the word,
+        // not the key that opens the list: it armed the opening, and the
+        // list came up halfway through the name (controls review
+        // 2026-12-25c).
+        let spaceTyped: bool = key == Dil.Key_Space && !control.editable && searchRest.running
+                               && control.dil_search != "" && control.dil_keysWalk
+        if key == Dil.Key_Space && !isAutoRepeat && !control.editable && !spaceTyped {
             control.dil_spaceHeld = true
             accepted = true
         }
+        if spaceTyped { accepted = true }
         // Home and End: the first or last row -- highlighted while the
         // list is open, made current (and activated) while it is closed. An
         // editable box's field takes them first, for its caret.
@@ -453,18 +469,20 @@ ComboBox : ControlBase {
         // and again still walks the rows that start with it. A key held
         // with Ctrl, Alt or the system's key is a shortcut, not a search
         // (controls review 2026-12-25).
-        if !control.editable && key != Dil.Key_Space && text != "" && control.dil_keysWalk
+        if !control.editable && (key != Dil.Key_Space || spaceTyped) && control.dil_keysWalk
+           && (text != "" || spaceTyped)
            && (modifiers & (Dil.ControlModifier | Dil.AltModifier | Dil.MetaModifier)) == 0 {
             let from: int = control.opened ? control.highlightedIndex : control.currentIndex
-            var typed: string = searchRest.running ? control.dil_search + text : text
+            let letter: string = spaceTyped ? " " : text
+            var typed: string = searchRest.running ? control.dil_search + letter : letter
             // The same letter over and over: the next row under it.
-            let again: bool = typed.length > 1 && typed.toLowerCase() == text.toLowerCase().repeat(typed.length)
-            var idx: int = again || typed.length == 1 ? control.dil_match(from + 1, text)
+            let again: bool = typed.length > 1 && typed.toLowerCase() == letter.toLowerCase().repeat(typed.length)
+            var idx: int = again || typed.length == 1 ? control.dil_match(from + 1, letter)
                                                       : control.dil_match(Math.max(0, from), typed)
             if idx < 0 && typed.length > 1 {
                 // No row starts with all of it: the key starts a new word.
-                typed = text
-                idx = control.dil_match(from + 1, text)
+                typed = letter
+                idx = control.dil_match(from + 1, letter)
             }
             if idx >= 0 {
                 control.dil_search = typed
@@ -984,12 +1002,9 @@ ComboBox : ControlBase {
     // are gathered until they make a whole one (as TabBar gathers them),
     // and a turn the other way starts over. Each part used to be a row.
     property real dil_wheelAcc: 0
-    function dil_wheelSteps(notches: real) -> int {
-        if (control.dil_wheelAcc > 0) != (notches > 0) { control.dil_wheelAcc = 0 }
-        control.dil_wheelAcc += notches
-        let n: int = control.dil_wheelAcc > 0 ? Math.floor(control.dil_wheelAcc + 0.0001)
-                                              : Math.ceil(control.dil_wheelAcc - 0.0001)
-        control.dil_wheelAcc -= n
-        return n
+    function dil_wheelSteps(notches: real) -> int native {
+        let (n, acc) = rdil_ui::input::wheel_steps(self.dil_wheel_acc_(), notches);
+        self.set_dil_wheel_acc_(acc);
+        return n;
     }
 }

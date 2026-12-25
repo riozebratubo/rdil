@@ -98,6 +98,7 @@ DatePickerDialog : Item {
             let first = control.range ? control.startDate : control.selectedDate
             picker.showDate(first.isValid() ? first : Date.today())
             picker.dil_years = false
+            picker.dil_months = false
             // Each opening starts in the app's mode, the typed fields written
             // from the dates: no text or error left from a cancelled time.
             picker.inputMode = control.inputMode
@@ -117,6 +118,7 @@ DatePickerDialog : Item {
     // the days: Today showed nothing under it (review 2026-12-22).
     function dil_today() {
         picker.dil_years = false
+        picker.dil_months = false
         if control.range {
             picker.pick(Date.today())
         } else if control.showTime {

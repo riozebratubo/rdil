@@ -284,7 +284,7 @@ const AREA_FIELDS: &[&str] = &[
     "drag_threshold_px", "drag_smoothed", "propagate_composed_events", "scroll_gesture_enabled", "press_and_hold_interval", "double_click_interval", "accepted",
 ];
 /// ...and what it reports.
-const AREA_READS: &[&str] = &["drag_active()", "pressed()", "contains_mouse()", "hovered()", "contains_press()", "pressed_buttons()", "mouse_x()", "mouse_y()", "velocity_x()", "velocity_y()"];
+const AREA_READS: &[&str] = &["drag_active()", "pressed()", "contains_mouse()", "hovered()", "contains_press()", "pressed_by_mouse()", "pressed_buttons()", "mouse_x()", "mouse_y()", "velocity_x()", "velocity_y()"];
 
 const PANEL_FIELDS: &[&str] = &["color", "border_color", "radius", "border", "border_aligned", "radius_tl", "radius_tr", "radius_br", "radius_bl", "border_l", "border_t", "border_r", "border_b"];
 

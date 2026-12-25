@@ -163,17 +163,13 @@ Popup : ControlBase {
         if !self.opened() {
             return;
         }
-        let (me, modal) = (self.dil_root_item(), self.modal());
-        let scrim = rdil_ui::popup::scrim_color(self.scrim_color(), self.scrim_opacity(), self.dim());
+        let me = self.dil_root_item();
+        let (modal, scrim, opacity, dim) = (self.modal(), self.scrim_color(), self.scrim_opacity(), self.dim());
+        let (on_press, on_escape, policy) = (self.close_on_press_outside(), self.close_on_escape(), self.close_policy());
         // ...and how it may be closed: a closePolicy written while it is up
         // was not heard until it opened again (controls review 2026-12-25).
-        let on_press = self.close_on_press_outside() && (self.close_policy() & 15) != 0;
-        let on_escape = self.close_on_escape() && (self.close_policy() & 16) != 0;
         let p = rdil_ui::popup::popup_of(self.cx(), me);
-        p.modal = modal;
-        p.scrim = scrim;
-        p.dismiss_on_press = on_press;
-        p.close_on_escape = on_escape;
+        rdil_ui::popup::policy(p, modal, scrim, opacity, dim, on_press, on_escape, policy);
         self.cx().tree.want_next_frame();
     }
 
@@ -196,9 +192,8 @@ Popup : ControlBase {
         let placed = self.dil_placed_();
         let (enter, exit, grow) = (self.enter_duration() as f32, self.exit_duration() as f32, self.enter_scale() as f32);
         let (margin, modal) = (self.margin() as f32, self.modal());
-        let scrim = rdil_ui::popup::scrim_color(self.scrim_color(), self.scrim_opacity(), self.dim());
-        let on_press = self.close_on_press_outside() && (self.close_policy() & 15) != 0;
-        let on_escape = self.close_on_escape() && (self.close_policy() & 16) != 0;
+        let (scrim, opacity, dim) = (self.scrim_color(), self.scrim_opacity(), self.dim());
+        let (on_press, on_escape, policy) = (self.close_on_press_outside(), self.close_on_escape(), self.close_policy());
         let dismissed = self.fire_dil_dismissed_();
         let p = rdil_ui::popup::popup_of(self.cx(), me);
         p.content = Some(me);
@@ -214,10 +209,7 @@ Popup : ControlBase {
             p.y = y;
         }
         p.margin = margin;
-        p.modal = modal;
-        p.scrim = scrim;
-        p.dismiss_on_press = on_press;
-        p.close_on_escape = on_escape;
+        rdil_ui::popup::policy(p, modal, scrim, opacity, dim, on_press, on_escape, policy);
         // A press outside, or Back: it is going, and says so before it does.
         p.on_dismiss = Some(dismissed);
         let id = rdil_ui::popup::popup_for(self.cx(), me);

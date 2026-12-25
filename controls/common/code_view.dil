@@ -142,6 +142,14 @@ CodeView : Item {
     activeFocusOnTab: true
     Keys.onPressed: { accepted = control.dil_key(key, modifiers) }
 
+    // A list to a screen reader, which hears the line the keys are on -- its
+    // number and its text -- as they move: the view said nothing at all
+    // (controls review 2026-12-25c).
+    Accessible.role: Accessible.List
+    Accessible.name: dTr("Code")
+    Accessible.description: control.selectedLine > 0 && control.selectedLine <= control.lines.length
+                            ? "{control.selectedLine}: " + control.lines[control.selectedLine - 1].text : ""
+
     signal gutterClicked(int line)
     signal lineClicked(int line)
     signal lineDoubleClicked(int line)

@@ -128,8 +128,11 @@ Slider : ValueBase {
     // its axis (then the handle follows), and a finger that goes across it
     // first is the page's to scroll (the list steals the press). Letting go
     // sets the value where the finger is, so a tap
-    // jumps there. A mouse could jump on the press itself; DIL's
-    // MouseArea does not tell a mouse from a finger, so both wait.
+    // jumps there. A mouse's press is no scroll about to begin: it moves
+    // the handle there and then, and the drag has it from the first move
+    // (MouseArea.pressedByMouse; both used to wait, and a click on a
+    // desktop's slider showed nothing until it was let go -- controls review
+    // 2026-12-25c).
     property bool dil_taken: false
     property real dil_pressX: 0
     property real dil_pressY: 0
@@ -148,6 +151,11 @@ Slider : ValueBase {
             control.dil_pressY = y
             // The handle stays put: `position` reads dil_dragPos while pressed.
             control.dil_dragPos = control.dil_valuePos
+            if area.pressedByMouse {
+                control.dil_taken = true
+                area.preventStealing = true
+                control.moveTo(x, y)
+            }
         }
         onPositionChanged: {
             if !area.pressed { return }

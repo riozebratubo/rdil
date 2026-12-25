@@ -66,6 +66,14 @@ global Theme {
     // root ApplicationWindow keeps it in step).
     property bool  followSystemDark: false
 
+    // Set by an app for a person who asks for less motion (its own
+    // setting, or the system's read by the app): popups, dialogs and menus
+    // come and go at once, pages change without the slide, a Drawer, a
+    // BottomSheet and a TabBar's line go straight to where they rest, and a
+    // Skeleton stands still. Nothing here reads the system's own switch
+    // (controls review 2026-12-25c: the styles had no such word at all).
+    property bool  reduceMotion: false
+
     // How big a dp is on a Windows display, as a share of 1/96 in.
     property real  desktopScale: 0.8
 
@@ -103,7 +111,9 @@ global Theme {
     // The secondary variant.
     property color tertiary:           dark ? "#f06292" : "#c2185b"
     // Red 500, and red 200 on dark.
-    property color error:              dark ? "#ef9a9a" : "#f44336"
+    // Red 700 on the light surface: red 500 was 3.6:1 as the words of an
+    // error (controls review 2026-12-25c).
+    property color error:              dark ? "#ef9a9a" : "#d32f2f"
     property color onError:            dark ? "#000000" : "#ffffff"
     // A faintly warm surface, and a near-black with the same warmth for text.
     property color surface:            dark ? "#1c1b1f" : "#fffbfe"
@@ -331,7 +341,7 @@ global Theme {
     // Skeleton.
     property color  skeletonColor:          Dil.alpha(onSurface, 0.12)
     property color  skeletonHighlightColor: Dil.alpha(surface, 0.6)
-    property string skeletonAnimation:      "pulse"
+    property string skeletonAnimation:      reduceMotion ? "none" : "pulse"
     property real   skeletonRadius:         4
     property real   skeletonLineHeight:     12
     property real   skeletonLineSpacing:    8
@@ -483,10 +493,10 @@ global Theme {
     property real  toolTipPadding:       8
     // Menus and dialogs grow from 0.8 as they fade in (150 ms), and fade out
     // (75 ms).
-    property real  popupEnterDuration:   150
-    property real  popupExitDuration:    75
-    property real  popupEnterScale:      0.8
-    property real  toolTipFadeDuration:  150
+    property real  popupEnterDuration:   reduceMotion ? 0 : 150
+    property real  popupExitDuration:    reduceMotion ? 0 : 75
+    property real  popupEnterScale:      reduceMotion ? 1 : 0.8
+    property real  toolTipFadeDuration:  reduceMotion ? 0 : 150
     property real  toolTipDelay:         500
     property real  toolTipTimeout:       3000
     property real  toolTipGap:           24
@@ -537,7 +547,7 @@ global Theme {
     property real  splitGripThickness:        1
     property real  splitGripPressedLength:    8
     property real  splitGripPressedThickness: 1
-    property real  transitionDuration:   300
+    property real  transitionDuration:   reduceMotion ? 0 : 300
 
     // ---- scroll bars ---------------------------------------------------------
     //
@@ -638,7 +648,10 @@ global Theme {
     property color datePickerOnSelectedColor:   onAccent
     property color datePickerTodayColor:        accent
     property color datePickerDayColor:          onSurface
-    property color datePickerOtherMonthColor:   Dil.alpha(onSurfaceVariant, 0.7)
+    // The days of the months beside: quieter than this month's, and clear
+    // of the days the limits grey out -- at 0.7 the two were one grey in
+    // the dark (controls review 2026-12-25c), and these can be picked.
+    property color datePickerOtherMonthColor:   onSurfaceVariant
     property color datePickerDisabledColor:     Dil.alpha(onSurface, 0.38)
     property color datePickerWeekdayColor:      onSurfaceVariant
     property color datePickerHeaderColor:       onSurface

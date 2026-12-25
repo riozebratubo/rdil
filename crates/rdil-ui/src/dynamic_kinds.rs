@@ -32,7 +32,7 @@ fn set_common_Accessible_name(t: &mut Target, v: &Value, scale: f32) {
 }
 fn set_common_Accessible_role(t: &mut Target, v: &Value, scale: f32) {
     let _ = (scale, &v);
-    t.tree.acc(t.item).role = match v.str.rsplit('.').next().unwrap_or("") { "Button" => rdil_ui::a11y::Role::Button, "CheckBox" => rdil_ui::a11y::Role::CheckBox, "RadioButton" => rdil_ui::a11y::Role::RadioButton, "Switch" => rdil_ui::a11y::Role::Switch, "StaticText" => rdil_ui::a11y::Role::StaticText, "EditableText" => rdil_ui::a11y::Role::EditableText, "Image" => rdil_ui::a11y::Role::Image, "Slider" => rdil_ui::a11y::Role::Slider, "ProgressBar" => rdil_ui::a11y::Role::ProgressBar, "ComboBox" => rdil_ui::a11y::Role::ComboBox, "Link" => rdil_ui::a11y::Role::Link, "Header" => rdil_ui::a11y::Role::Header, "ListItem" => rdil_ui::a11y::Role::ListItem, "AlertMessage" => rdil_ui::a11y::Role::AlertMessage, _ => rdil_ui::a11y::Role::None };
+    t.tree.acc(t.item).role = match v.str.rsplit('.').next().unwrap_or("") { "Button" => rdil_ui::a11y::Role::Button, "CheckBox" => rdil_ui::a11y::Role::CheckBox, "RadioButton" => rdil_ui::a11y::Role::RadioButton, "Switch" => rdil_ui::a11y::Role::Switch, "StaticText" => rdil_ui::a11y::Role::StaticText, "EditableText" => rdil_ui::a11y::Role::EditableText, "Image" => rdil_ui::a11y::Role::Image, "Slider" => rdil_ui::a11y::Role::Slider, "ProgressBar" => rdil_ui::a11y::Role::ProgressBar, "ComboBox" => rdil_ui::a11y::Role::ComboBox, "Link" => rdil_ui::a11y::Role::Link, "Header" => rdil_ui::a11y::Role::Header, "ListItem" => rdil_ui::a11y::Role::ListItem, "AlertMessage" => rdil_ui::a11y::Role::AlertMessage, "PageTab" => rdil_ui::a11y::Role::PageTab, "MenuItem" => rdil_ui::a11y::Role::MenuItem, "Dialog" => rdil_ui::a11y::Role::Dialog, "List" => rdil_ui::a11y::Role::List, _ => rdil_ui::a11y::Role::None };
 }
 fn set_common_Layout_alignment(t: &mut Target, v: &Value, scale: f32) {
     let _ = (scale, &v);
@@ -264,7 +264,7 @@ static PROPS_common: &[PropDef] = &[
     PropDef { name: "Accessible.description", ty: VType::String, length: false, geometry: false, set: set_common_Accessible_description, enum_names: &[] },
     PropDef { name: "Accessible.ignored", ty: VType::Bool, length: false, geometry: false, set: set_common_Accessible_ignored, enum_names: &[] },
     PropDef { name: "Accessible.name", ty: VType::String, length: false, geometry: false, set: set_common_Accessible_name, enum_names: &[] },
-    PropDef { name: "Accessible.role", ty: VType::Enum, length: false, geometry: false, set: set_common_Accessible_role, enum_names: &["None", "Button", "CheckBox", "RadioButton", "Switch", "StaticText", "EditableText", "Image", "Slider", "ProgressBar", "ComboBox", "Link", "Header", "ListItem", "AlertMessage"] },
+    PropDef { name: "Accessible.role", ty: VType::Enum, length: false, geometry: false, set: set_common_Accessible_role, enum_names: &["None", "Button", "CheckBox", "RadioButton", "Switch", "StaticText", "EditableText", "Image", "Slider", "ProgressBar", "ComboBox", "Link", "Header", "ListItem", "AlertMessage", "PageTab", "MenuItem", "Dialog", "List"] },
     PropDef { name: "Layout.alignment", ty: VType::Enum, length: false, geometry: true, set: set_common_Layout_alignment, enum_names: &["start", "center", "end", "stretch"] },
     PropDef { name: "Layout.bottomMargin", ty: VType::Real, length: true, geometry: true, set: set_common_Layout_bottomMargin, enum_names: &[] },
     PropDef { name: "Layout.centerIn", ty: VType::Bool, length: false, geometry: true, set: set_common_Layout_centerIn, enum_names: &[] },

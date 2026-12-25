@@ -201,7 +201,7 @@ MenuItem : Item {
         // A checkable item reads to a screen reader as its box would. The
         // roles are written as text: the Accessible.* enum names only exist
         // in an ACCESSIBILITY build, a string role works in both.
-        Accessible.role: control.checkable ? "CheckBox" : "Button"
+        Accessible.role: control.checkable ? (control.dil_radio ? "RadioButton" : "CheckBox") : "MenuItem"
         Accessible.checkable: control.checkable
         Accessible.checked: control.checked
         text: control.text
@@ -316,9 +316,28 @@ MenuItem : Item {
         visible: control.checkable
         clip: false
         CheckIndicator {
+            visible: !control.dil_radio
             checked: control.checked
             active: control.enabled
         }
+        // One of a set that keeps one on -- autoExclusive, or in an exclusive
+        // ButtonGroup -- is marked as a radio button is: it drew a check
+        // box, which says "any number of these" (controls review
+        // 2026-12-25c).
+        RadioIndicator {
+            visible: control.dil_radio
+            checked: control.checked
+            active: control.enabled
+        }
+    }
+    property bool dil_radio: false
+    function dil_kind() {
+        var one: bool = control.autoExclusive
+        if !one && control.group.valid {
+            let g: ButtonGroup = control.group
+            one = g.exclusive
+        }
+        control.dil_radio = one
     }
 
     // click(): as though the row were tapped -- the check toggled when
@@ -374,8 +393,8 @@ MenuItem : Item {
         self.with_dispatch(|cx, d| rdil_ui::checkgroup::check_sync(cx, d, me, set, checked, exclusive, group));
     }
     onCheckedChanged:       { control.dil_joinGroup() }
-    onGroupChanged:         { control.dil_joinGroup() }
-    onAutoExclusiveChanged: { control.dil_joinGroup() }
+    onGroupChanged:         { control.dil_joinGroup(); control.dil_kind() }
+    onAutoExclusiveChanged: { control.dil_joinGroup(); control.dil_kind() }
 
     // Closes the menu this row is in -- that one, whatever its closePolicy:
     // the top popup that closes on Escape could be a menu that does not, or
@@ -428,7 +447,7 @@ MenuItem : Item {
         rdil_ui::menubar::join(self.cx(), rdil_ui::menubar::Kind::Item, me, hooks, None);
     }
 
-    Component.onCompleted:   { control.dil_joinMenu(); control.dil_joinBar(); control.dil_joinGroup(); control.dil_focusSetup() }
+    Component.onCompleted:   { control.dil_joinMenu(); control.dil_joinBar(); control.dil_joinGroup(); control.dil_kind(); control.dil_focusSetup() }
     // Its focus is the row's inside it, as RoundButton's is its Button's:
     // forceActiveFocus() and `focus: true` land there (Space then picks it),
     // and `activeFocus` says so when Tab brought it.

@@ -33,7 +33,11 @@ PageIndicator : Item {
     // more pages than dots. A `delegate`'s `index` counts the dots, so its
     // page is `index + pi.firstIndex`.
     property int  maximumDots: 64
-    readonly property int dil_shown: Math.max(0, Math.min(control.count, Math.max(1, control.maximumDots)))
+    // ...and no more than the screen is wide: sixty-four dots are some
+    // 770 dp, twice a phone (controls review 2026-12-25c).
+    readonly property int dil_fit: Math.max(1, Math.floor((Screen.width - 2 * control.padding - 32 + control.spacing)
+                                                          / Math.max(1, control.dotSize + control.spacing)))
+    readonly property int dil_shown: Math.max(0, Math.min(control.count, Math.min(Math.max(1, control.maximumDots), control.dil_fit)))
     readonly property int firstIndex: Math.max(0, Math.min(control.currentIndex - Math.floor(control.dil_shown / 2),
                                                            control.count - control.dil_shown))
     property bool interactive: false
@@ -123,13 +127,10 @@ PageIndicator : Item {
         control.tapped(to)
         return true
     }
-    Rectangle {
-        visible: control.activeFocus && control.interactive
+    FocusRing {
         anchors.fill: parent
-        radius: control.height * 0.5
-        color: "#00000000"
-        border.width: 2
-        border.color: Theme.accent
+        shown: control.activeFocus && control.interactive
+        cornerRadius: control.height * 0.5
     }
 
     MouseArea {

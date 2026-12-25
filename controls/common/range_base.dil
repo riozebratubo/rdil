@@ -65,12 +65,9 @@ RangeBase : Item {
     // are gathered until they make a whole one, and a turn the other way
     // starts over.
     property real dil_wheelAcc: 0
-    function dil_wheelSteps(notches: real) -> int {
-        if (control.dil_wheelAcc > 0) != (notches > 0) { control.dil_wheelAcc = 0 }
-        control.dil_wheelAcc += notches
-        let n: int = control.dil_wheelAcc > 0 ? Math.floor(control.dil_wheelAcc + 0.0001)
-                                              : Math.ceil(control.dil_wheelAcc - 0.0001)
-        control.dil_wheelAcc -= n
-        return n
+    function dil_wheelSteps(notches: real) -> int native {
+        let (n, acc) = rdil_ui::input::wheel_steps(self.dil_wheel_acc_(), notches);
+        self.set_dil_wheel_acc_(acc);
+        return n;
     }
 }

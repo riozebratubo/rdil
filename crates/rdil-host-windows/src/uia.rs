@@ -101,6 +101,10 @@ fn control_type(r: Role) -> i32 {
         Role::Header => u::CT_HEADER,
         Role::ListItem => u::CT_LISTITEM,
         Role::AlertMessage => u::CT_TEXT,
+        Role::PageTab => u::CT_TABITEM,
+        Role::MenuItem => u::CT_MENUITEM,
+        Role::Dialog => u::CT_PANE, // a pane named by the dialog's title
+        Role::List => u::CT_LIST,
         Role::None => u::CT_GROUP,
     }
 }

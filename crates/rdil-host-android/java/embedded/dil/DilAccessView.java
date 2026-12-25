@@ -198,6 +198,11 @@ public final class DilAccessView extends View
         case 11: return "android.widget.TextView";       // Link
         case 12: return "android.widget.TextView";       // Header
         case 13: return "android.widget.TextView";       // ListItem
+        case 14: return "android.widget.TextView";       // AlertMessage
+        case 15: return "android.widget.Button";         // PageTab
+        case 16: return "android.widget.Button";         // MenuItem
+        case 17: return "android.app.Dialog";            // Dialog
+        case 18: return "android.widget.ListView";       // List
         default: return "android.view.View";
         }
     }

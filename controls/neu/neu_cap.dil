@@ -32,7 +32,10 @@ NeuCap : Item {
     RectangularShadow { anchors.fill: parent; radius: art.cornerRadius; offset.x: art.ux * 4.09 * art.rise; offset.y: art.uy * 4.09 * art.rise; blur: art.u * 8.11; spread: art.u * -1.4; color: Dil.rgba(0, 0, 0, 0.23) }
     RectangularShadow { anchors.fill: parent; radius: art.cornerRadius; offset.x: art.ux * 6.7 * art.rise; offset.y: art.uy * 6.7 * art.rise; blur: art.u * 13.27; spread: art.u * -1.69; color: Dil.rgba(0, 0, 0, 0.21) }
     RectangularShadow { anchors.fill: parent; radius: art.cornerRadius; offset.x: art.ux * 11.54 * art.rise; offset.y: art.uy * 11.54 * art.rise; blur: art.u * 22.85; spread: art.u * -1.97; color: Dil.rgba(0, 0, 0, 0.17) }
-    RectangularShadow { anchors.fill: parent; radius: art.cornerRadius; offset.x: art.ux * 21 * art.rise; offset.y: art.uy * 21 * art.rise; blur: art.u * 41.58; spread: art.u * -2.25; color: Dil.rgba(0, 0, 0, 0.09) }
+    // (An eighth layer -- 21 units off, 41.58 of blur, at 0.09 -- is left
+    // out: the widest and the faintest, it filled some four times the room of
+    // the one before it for a shade no eye picks out, on every switch's thumb
+    // and every radio's dot of a screen; controls review 2026-12-25c.)
 
     // The rim, lit from the lamp's side...
     Rectangle {

@@ -1,0 +1,83 @@
+// Controls review 2026-12-25, third pass: what its fixes changed
+// (fix_1225c_test.rs).
+Fix1225c : Item {
+    id: root
+    width: 900
+    height: 700
+
+    property int    accepts: 0
+    property bool   askOpen: ask.opened
+    property int    comboIndex: combo.currentIndex
+    property bool   comboOpen: combo.opened
+    property int    spinValue: spin.value
+    property real   dialValue: dial.value
+    property real   plainDial: plain.value
+    property int    wraps: 0
+    property int    hits: ac.suggestions.length
+    property string firstHit: ""
+    property bool   dateOk: false
+    property int    yearRead: 0
+    property bool   timeOpen: timeAsk.opened
+    property int    timeHour: timeAsk.hour
+    property bool   monthsUp: picker.dil_months
+    property int    shownMonth: picker.shownMonth
+    property real   shortLife: shortTip.lifeMs
+    property real   longLife: longTip.lifeMs
+    property bool   radioRow: one.dil_radio
+    property bool   checkRow: two.dil_radio
+    property int    edits: 0
+
+    function openAsk() { ask.open() }
+    function focusCombo() { combo.forceActiveFocus() }
+    function focusSpin() { spin.forceActiveFocus() }
+    function focusDial() { dial.forceActiveFocus() }
+    function typeAc(t: string) {
+        ac.text = t
+        ac.dil_refilter()
+        root.firstHit = ac.suggestions.length > 0 ? ac.suggestions[0] : ""
+    }
+    function parse(t: string) {
+        let d = picker.dil_parse(t, "dd/MM/yyyy", "AM", "PM", 2026)
+        root.dateOk = d.isValid()
+        root.yearRead = d.isValid() ? d.getFullYear() : 0
+    }
+    function openTime() { timeAsk.open() }
+    function rejectTime() { timeAsk.hour = 9; timeAsk.reject() }
+    function pickYear() { picker.dil_pickYear(2020) }
+    function pickMonth() { picker.dil_pickMonth(2) }
+    // (the lives are bindings: read a frame after the words are written)
+    function measureTips() {
+        shortTip.text = "Copy"
+        longTip.text = "Copies everything that is selected on this page to the clipboard, pictures too"
+    }
+
+    Column {
+        spacing: 8
+        ComboBox { id: combo; width: 220; model: ["Boston", "New Delhi", "New York", "Oslo"]; placeholderText: "City" }
+        SpinBox { id: spin; from: 0; to: 100; value: 50 }
+        Row {
+            spacing: 24
+            Dial { id: dial; wrap: true; from: 0; to: 100; value: 100; onWrapped: { root.wraps = root.wraps + 1 } }
+            Dial { id: plain; from: 0; to: 100; value: 0 }
+        }
+        AutocompleteField { id: ac; width: 300; model: ["Japan", "Andorra", "São Paulo", "Santiago"] }
+        DatePicker { id: picker; selectedDate: Date.ymd(2026, 11, 25) }
+        TextArea { id: notes; width: 300; onTextEdited: { root.edits = root.edits + 1 } }
+        ToolTip { id: shortTip; timeout: 3000 }
+        ToolTip { id: longTip; timeout: 3000 }
+        Menu {
+            id: sorts
+            MenuItem { id: one; text: "By name"; checkable: true; autoExclusive: true }
+            MenuItem { id: two; text: "Folders first"; checkable: true }
+        }
+    }
+
+    Dialog {
+        id: ask
+        title: "Delete?"
+        standardButtons: Dialog.Ok | Dialog.Cancel
+        onAccepted: { root.accepts = root.accepts + 1 }
+        Label { text: "It cannot be brought back." }
+    }
+    TimePickerDialog { id: timeAsk; hour: 7; minute: 30 }
+}

@@ -171,73 +171,87 @@ StateLayer : Item {
     readonly property real farX: Math.max(layer.pressX, layer.width - layer.pressX)
     readonly property real farY: Math.max(layer.pressY, layer.height - layer.pressY)
     readonly property real reach: 2 * Math.sqrt(layer.farX * layer.farX + layer.farY * layer.farY)
-    readonly property real size: layer.grow * layer.reach   // the rounded box's circle
 
-    // The circle, as much of it as lies inside the control's rounded shape.
-    // `clip` is a rectangle, so a clipped circle would fill the control's
-    // square box and show past its rounded corners; instead the ripple is a
-    // rounded box: the circle's box cut to the control's, each corner given
-    // AT LEAST the radius that keeps it inside the silhouette. A box corner
-    // sitting `d` in from a control corner's square needs `corner - d` -- its
-    // arc is then tangent to the control's from inside -- and one clear of
-    // the squares needs none and takes the circle's own rounding. A needed
-    // radius the box cannot hold (a press beside a rounded corner: it used to
-    // show as a square block over the curve) stretches the box the least that
-    // holds it; a need is never more than `corner`, so the stretch stays
-    // inside the control, and the needs of one side always fit together.
-    // (The same geometry as material's and materialyou's.)
-    readonly property real half: layer.size * 0.5
-    readonly property real rl: Math.max(0, layer.pressX - layer.half)
-    readonly property real rr: Math.min(layer.width, layer.pressX + layer.half)
-    readonly property real rt: Math.max(0, layer.pressY - layer.half)
-    readonly property real rb: Math.min(layer.height, layer.pressY + layer.half)
-    readonly property real corner: Math.max(0, Math.min(layer.cornerRadius, Math.min(layer.width, layer.height) * 0.5))
-    readonly property real needTL: Math.max(0, layer.corner - Math.max(layer.rl, layer.rt))
-    readonly property real needTR: Math.max(0, layer.corner - Math.max(layer.width - layer.rr, layer.rt))
-    readonly property real needBL: Math.max(0, layer.corner - Math.max(layer.rl, layer.height - layer.rb))
-    readonly property real needBR: Math.max(0, layer.corner - Math.max(layer.width - layer.rr, layer.height - layer.rb))
-    readonly property real dl: Math.max(0, Math.min(layer.rl, Math.min(layer.rr - layer.needTR, layer.rr - layer.needBR)))
-    readonly property real dr: Math.min(layer.width, Math.max(layer.rr, Math.max(layer.rl + layer.needTL, layer.rl + layer.needBL)))
-    readonly property real dt: Math.max(0, Math.min(layer.rt, Math.min(layer.rb - layer.needBL, layer.rb - layer.needBR)))
-    readonly property real db: Math.min(layer.height, Math.max(layer.rb, Math.max(layer.rt + layer.needTL, layer.rt + layer.needTR)))
-    readonly property real dw: Math.max(0, layer.dr - layer.dl)
-    readonly property real dh: Math.max(0, layer.db - layer.dt)
-    readonly property real circleR: Math.min(layer.half, Math.min(layer.dw, layer.dh) * 0.5)
-    // How far the press is from each corner of the box. A corner the circle
-    // has reached is the box's own -- the control's, where the box was cut
-    // to it -- and needs only `need`; one it has not reached is cut off by
-    // the circle's arc, which a rounded corner stands in for: a corner of
-    // radius r takes r (sqrt 2 - 1) off the diagonal, so the arc's cut,
-    // d - half, asks (d - half) / (sqrt 2 - 1) -- the circle's own radius at
-    // a corner the circle only touches (d = half sqrt 2), nothing once it
-    // has swallowed it. Before this every corner took the circle's radius,
-    // so a grown ripple on a square control (a tab) was a pill where its
-    // hover veil is the square. (The same geometry as material's and
-    // materialyou's.)
-    readonly property real dTL: Math.sqrt((layer.pressX - layer.dl) * (layer.pressX - layer.dl) + (layer.pressY - layer.dt) * (layer.pressY - layer.dt))
-    readonly property real dTR: Math.sqrt((layer.pressX - layer.dr) * (layer.pressX - layer.dr) + (layer.pressY - layer.dt) * (layer.pressY - layer.dt))
-    readonly property real dBL: Math.sqrt((layer.pressX - layer.dl) * (layer.pressX - layer.dl) + (layer.pressY - layer.db) * (layer.pressY - layer.db))
-    readonly property real dBR: Math.sqrt((layer.pressX - layer.dr) * (layer.pressX - layer.dr) + (layer.pressY - layer.db) * (layer.pressY - layer.db))
-    readonly property real arcTL: Math.max(0, Math.min(layer.circleR, (layer.dTL - layer.half) * 2.41421))
-    readonly property real arcTR: Math.max(0, Math.min(layer.circleR, (layer.dTR - layer.half) * 2.41421))
-    readonly property real arcBL: Math.max(0, Math.min(layer.circleR, (layer.dBL - layer.half) * 2.41421))
-    readonly property real arcBR: Math.max(0, Math.min(layer.circleR, (layer.dBR - layer.half) * 2.41421))
+    // The rounded box's geometry below is some thirty values, and there is
+    // a state layer under every button, row, check box and day of a
+    // calendar: it is made only while a ripple is up (`shapeLive`: from
+    // the press until its fade is over), where every layer carried it
+    // from the start and worked it out again at each resize (controls
+    // review 2026-12-25c).
+    readonly property bool shapeLive: layer.shapeOn || layer.fade > 0
+    if layer.shapeLive {
+    Item {
+        id: box
+        anchors.fill: parent
+        readonly property real size: layer.grow * layer.reach   // the rounded box's circle
 
-    Rectangle {
-        visible: layer.fade > 0 && layer.dw > 0 && layer.dh > 0
-        x: layer.dl
-        y: layer.dt
-        width: layer.dw
-        height: layer.dh
-        topLeftRadius: Math.max(layer.needTL,
-                       Math.max(0, Math.min(layer.arcTL, Math.min(layer.dw - layer.needTR, layer.dh - layer.needBL))))
-        topRightRadius: Math.max(layer.needTR,
-                        Math.max(0, Math.min(layer.arcTR, Math.min(layer.dw - layer.needTL, layer.dh - layer.needBR))))
-        bottomLeftRadius: Math.max(layer.needBL,
-                          Math.max(0, Math.min(layer.arcBL, Math.min(layer.dw - layer.needBR, layer.dh - layer.needTL))))
-        bottomRightRadius: Math.max(layer.needBR,
-                           Math.max(0, Math.min(layer.arcBR, Math.min(layer.dw - layer.needBL, layer.dh - layer.needTR))))
-        color: layer.tint
-        opacity: layer.fade * layer.boost
+        // The circle, as much of it as lies inside the control's rounded shape.
+        // `clip` is a rectangle, so a clipped circle would fill the control's
+        // square box and show past its rounded corners; instead the ripple is a
+        // rounded box: the circle's box cut to the control's, each corner given
+        // AT LEAST the radius that keeps it inside the silhouette. A box corner
+        // sitting `d` in from a control corner's square needs `corner - d` -- its
+        // arc is then tangent to the control's from inside -- and one clear of
+        // the squares needs none and takes the circle's own rounding. A needed
+        // radius the box cannot hold (a press beside a rounded corner: it used to
+        // show as a square block over the curve) stretches the box the least that
+        // holds it; a need is never more than `corner`, so the stretch stays
+        // inside the control, and the needs of one side always fit together.
+        // (The same geometry as material's and materialyou's.)
+        readonly property real half: box.size * 0.5
+        readonly property real rl: Math.max(0, layer.pressX - box.half)
+        readonly property real rr: Math.min(layer.width, layer.pressX + box.half)
+        readonly property real rt: Math.max(0, layer.pressY - box.half)
+        readonly property real rb: Math.min(layer.height, layer.pressY + box.half)
+        readonly property real corner: Math.max(0, Math.min(layer.cornerRadius, Math.min(layer.width, layer.height) * 0.5))
+        readonly property real needTL: Math.max(0, box.corner - Math.max(box.rl, box.rt))
+        readonly property real needTR: Math.max(0, box.corner - Math.max(layer.width - box.rr, box.rt))
+        readonly property real needBL: Math.max(0, box.corner - Math.max(box.rl, layer.height - box.rb))
+        readonly property real needBR: Math.max(0, box.corner - Math.max(layer.width - box.rr, layer.height - box.rb))
+        readonly property real dl: Math.max(0, Math.min(box.rl, Math.min(box.rr - box.needTR, box.rr - box.needBR)))
+        readonly property real dr: Math.min(layer.width, Math.max(box.rr, Math.max(box.rl + box.needTL, box.rl + box.needBL)))
+        readonly property real dt: Math.max(0, Math.min(box.rt, Math.min(box.rb - box.needBL, box.rb - box.needBR)))
+        readonly property real db: Math.min(layer.height, Math.max(box.rb, Math.max(box.rt + box.needTL, box.rt + box.needTR)))
+        readonly property real dw: Math.max(0, box.dr - box.dl)
+        readonly property real dh: Math.max(0, box.db - box.dt)
+        readonly property real circleR: Math.min(box.half, Math.min(box.dw, box.dh) * 0.5)
+        // How far the press is from each corner of the box. A corner the circle
+        // has reached is the box's own -- the control's, where the box was cut
+        // to it -- and needs only `need`; one it has not reached is cut off by
+        // the circle's arc, which a rounded corner stands in for: a corner of
+        // radius r takes r (sqrt 2 - 1) off the diagonal, so the arc's cut,
+        // d - half, asks (d - half) / (sqrt 2 - 1) -- the circle's own radius at
+        // a corner the circle only touches (d = half sqrt 2), nothing once it
+        // has swallowed it. Before this every corner took the circle's radius,
+        // so a grown ripple on a square control (a tab) was a pill where its
+        // hover veil is the square. (The same geometry as material's and
+        // materialyou's.)
+        readonly property real dTL: Math.sqrt((layer.pressX - box.dl) * (layer.pressX - box.dl) + (layer.pressY - box.dt) * (layer.pressY - box.dt))
+        readonly property real dTR: Math.sqrt((layer.pressX - box.dr) * (layer.pressX - box.dr) + (layer.pressY - box.dt) * (layer.pressY - box.dt))
+        readonly property real dBL: Math.sqrt((layer.pressX - box.dl) * (layer.pressX - box.dl) + (layer.pressY - box.db) * (layer.pressY - box.db))
+        readonly property real dBR: Math.sqrt((layer.pressX - box.dr) * (layer.pressX - box.dr) + (layer.pressY - box.db) * (layer.pressY - box.db))
+        readonly property real arcTL: Math.max(0, Math.min(box.circleR, (box.dTL - box.half) * 2.41421))
+        readonly property real arcTR: Math.max(0, Math.min(box.circleR, (box.dTR - box.half) * 2.41421))
+        readonly property real arcBL: Math.max(0, Math.min(box.circleR, (box.dBL - box.half) * 2.41421))
+        readonly property real arcBR: Math.max(0, Math.min(box.circleR, (box.dBR - box.half) * 2.41421))
+
+        Rectangle {
+            visible: layer.fade > 0 && box.dw > 0 && box.dh > 0
+            x: box.dl
+            y: box.dt
+            width: box.dw
+            height: box.dh
+            topLeftRadius: Math.max(box.needTL,
+                           Math.max(0, Math.min(box.arcTL, Math.min(box.dw - box.needTR, box.dh - box.needBL))))
+            topRightRadius: Math.max(box.needTR,
+                            Math.max(0, Math.min(box.arcTR, Math.min(box.dw - box.needTL, box.dh - box.needBR))))
+            bottomLeftRadius: Math.max(box.needBL,
+                              Math.max(0, Math.min(box.arcBL, Math.min(box.dw - box.needBR, box.dh - box.needTL))))
+            bottomRightRadius: Math.max(box.needBR,
+                               Math.max(0, Math.min(box.arcBR, Math.min(box.dw - box.needBL, box.dh - box.needTR))))
+            color: layer.tint
+            opacity: layer.fade * layer.boost
+        }
+    }
     }
 }
