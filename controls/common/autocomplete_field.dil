@@ -64,6 +64,25 @@ AutocompleteField : ControlBase {
     property alias inputMethodHints: field.inputMethodHints
     property alias maximumLength: field.maximumLength
     readonly property alias length: field.length
+    // The rest of what a screen sets on a TextField, handed to the one
+    // inside (the field had its text and its placeholder and little else:
+    // no way to show a mistake, set its face or move its caret; controls
+    // review 2026-12-25).
+    property alias invalid: field.invalid
+    property alias color: field.color
+    property alias placeholderColor: field.placeholderColor
+    property alias fontSize: field.fontSize
+    property alias floatingLabel: field.floatingLabel
+    property alias hoverEnabled: field.hoverEnabled
+    property alias cursorPosition: field.cursorPosition
+    property alias selectByMouse: field.selectByMouse
+    property alias activeFocusOnPress: field.activeFocusOnPress
+    readonly property alias selectedText: field.selectedText
+    readonly property alias displayText: field.displayText
+    readonly property alias hovered: field.hovered
+    property string font.family: ""
+    property int    font.weight: 0
+    property bool   font.italic: false
 
     property real rowHeight: Theme.menuItemHeight
     // The style's combo list rows; where it has no cap (material2's list
@@ -100,6 +119,9 @@ AutocompleteField : ControlBase {
         id: field
         anchors.left: parent.left
         anchors.right: parent.right
+        font.family: control.font_family
+        font.weight: control.font_weight
+        font.italic: control.font_italic
         onTextEdited: {
             // New text, new rows: nothing lit, the list from its top. The
             // row number walked to before named another word now, which
@@ -354,6 +376,7 @@ AutocompleteField : ControlBase {
                         highlighted: index == control.highlightedIndex
                         background: index == control.highlightedIndex ? Theme.comboRowHighlight : "#00000000"
                         fontSize: field.font_pixelSize
+                        font.family: control.font_family
                         font.weight: 0
                         cornerRadius: Theme.comboRowRadius
                         // The lit row is the highlight alone: the pointer
@@ -423,6 +446,23 @@ AutocompleteField : ControlBase {
         self.set_opened(false);
         self.set_highlighted_index(-1);
     }
+
+    // A TextField's functions, the field's inside. clear() empties the text
+    // and shuts the list.
+    function clear() {
+        field.clear()
+        control.highlightedIndex = -1
+        control.dil_refilter()
+        control.close()
+    }
+    function selectAll() { field.selectAll() }
+    function select(start: int, end: int) { field.select(start, end) }
+    function deselect() { field.deselect() }
+    function cut() { field.cut() }
+    function copy() { field.copy() }
+    function paste() { field.paste() }
+    function undo() { field.undo() }
+    function redo() { field.redo() }
 
     // Focus given to the control goes to its field.
     function dil_focusSetup() native {

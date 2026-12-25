@@ -371,6 +371,9 @@ pub(crate) struct Facts {
     screens: Vec<Info>,
     /// which screen each window's root is on; the first when not said
     root_screens: Vec<(ItemId, usize)>,
+    /// The boxes inside which the system's insets are already kept clear
+    /// ([`inset_clear_mark`]).
+    inset_boxes: Vec<ItemId>,
 
     state: app::State,
     state_version: u32,
@@ -449,6 +452,7 @@ impl Default for Facts {
             dynamic_wanted: false,
             screens: Vec::new(),
             root_screens: Vec::new(),
+            inset_boxes: Vec::new(),
             state: app::State::Active,
             state_version: 1,
             activations: 0,
@@ -862,6 +866,37 @@ pub fn screen_of(cx: &Cx, item: Option<ItemId>) -> Cow<'_, Info> {
         Some(s) => Cow::Borrowed(s),
         None => Cow::Owned(lone_screen(&cx.facts.metrics)),
     }
+}
+
+/// A box inside which the system's insets are already kept clear: an ApplicationWindow's
+/// body in an edge-to-edge window, which the window pads by whatever of the safe area its
+/// own bars do not cover. A bar written inside such a box -- a Page's header ToolBar, a
+/// NavigationBar at a page's foot -- asks [`inset_clear`] and adds no inset of its own: it
+/// used to pad itself by Screen.safeTop wherever it sat, so the status bar's height was
+/// counted twice under a window with no header of its own (controls review 2026-12-25).
+pub fn inset_clear_mark(cx: &mut Cx, item: ItemId) {
+    if !cx.facts.inset_boxes.contains(&item) {
+        cx.facts.inset_boxes.push(item);
+    }
+}
+
+pub fn inset_clear_drop(cx: &mut Cx, item: ItemId) {
+    cx.facts.inset_boxes.retain(|&b| b != item);
+}
+
+/// Whether `item` is inside a marked box (the box itself is not).
+pub fn inset_clear(cx: &Cx, item: ItemId) -> bool {
+    if cx.facts.inset_boxes.is_empty() {
+        return false;
+    }
+    let mut at = item;
+    while let Some(p) = cx.tree.get(at).and_then(|n| n.parent) {
+        if cx.facts.inset_boxes.contains(&p) {
+            return true;
+        }
+        at = p;
+    }
+    false
 }
 
 /// Moves the window `item` is in to the screen of that name, if it is on another: what

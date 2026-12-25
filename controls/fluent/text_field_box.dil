@@ -5,6 +5,8 @@
 // the input-active colour and the bottom edge becomes a 2 dp line of the
 // accent. A ComboBox and an outlined SpinBox sit in the same box.
 
+import "focus_ring.dil"
+
 TextFieldBox : Item {
     id: art
 
@@ -30,13 +32,19 @@ TextFieldBox : Item {
     property real gapWidth: 0
 
     readonly property real r: Theme.controlRadius
+    // A box that is pressed, not typed in -- a ComboBox that is not editable
+    // says `hoverTint` -- is a button: it keeps its fill with the keyboard in
+    // it, shows that with the focus ring, and has a button's edge along its
+    // foot where a text box has the accent's line (controls review
+    // 2026-12-25: a focused ComboBox was drawn as a field being typed in).
+    readonly property bool key: art.hoverTint
 
     Rectangle {
         anchors.fill: parent
         radius: art.r
         color: !art.active ? Theme.controlFillDisabled
              : art.pressed ? Theme.controlFillTertiary
-             : art.focused ? Theme.controlFillInputActive
+             : art.focused && !art.key ? Theme.controlFillInputActive
              : art.hovered ? Theme.controlFillSecondary
              : Theme.controlFill
         border.width: 1
@@ -47,10 +55,16 @@ TextFieldBox : Item {
     // rest, the accent 2 dp while it has focus.
     Rectangle {
         visible: art.active
-        x: art.focused ? art.r * 0.5 : art.r
-        y: art.height - (art.focused ? 2 : 1)
-        width: Math.max(0, art.width - (art.focused ? art.r : art.r * 2))
-        height: art.focused ? 2 : 1
-        color: art.focused ? art.accent : Theme.controlStrongStroke
+        x: art.lit ? art.r * 0.5 : art.r
+        y: art.height - (art.lit ? 2 : 1)
+        width: Math.max(0, art.width - (art.lit ? art.r : art.r * 2))
+        height: art.lit ? 2 : 1
+        color: art.lit ? art.accent : art.key ? Theme.controlStrokeSecondary : Theme.controlStrongStroke
+    }
+    readonly property bool lit: art.focused && !art.key
+    FocusRing {
+        anchors.fill: parent
+        shown: art.key && art.focused && art.active
+        cornerRadius: art.r
     }
 }

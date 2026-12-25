@@ -32,9 +32,23 @@ NavigationBar : NavigationBarBase {
     // `footer:` (as for a ToolBar). A footer in an edge-to-edge window
     // reaches under the navigation bar and keeps its items above it.
     property int position: 0
-    property real safeBottom: Screen.edgeToEdge && control.position == 1 ? Screen.safeBottom : 0
-    property real safeLeft:   Screen.edgeToEdge && control.position == 1 ? Screen.safeLeft : 0
-    property real safeRight:  Screen.edgeToEdge && control.position == 1 ? Screen.safeRight : 0
+    property real safeBottom: control.dil_edge && control.position == 1 ? Screen.safeBottom : 0
+    property real safeLeft:   control.dil_edge && control.position == 1 ? Screen.safeLeft : 0
+    property real safeRight:  control.dil_edge && control.position == 1 ? Screen.safeRight : 0
+    readonly property bool dil_edge: Screen.edgeToEdge && !control.dil_insetClear
+    // Not inside a box that keeps the insets clear already (an
+    // ApplicationWindow's body: dil_screen.h inset_clear): a bar there -- a
+    // Page's header under a window with no header of its own -- added the
+    // inset a second time (controls review 2026-12-25). Asked once it is in
+    // its tree, and again when it is given its width.
+    property bool dil_insetClear: false
+    function dil_askInset() native {
+        let me = self.dil_root_item();
+        let clear = rdil_ui::screen::inset_clear(self.cx(), me);
+        self.set_dil_inset_clear_(clear);
+    }
+    Component.onCompleted: { control.dil_askInset() }
+    onWidthChanged: { control.dil_askInset() }
     dil_padBottom: control.safeBottom
     dil_padLeft: control.safeLeft
     dil_padRight: control.safeRight

@@ -15,7 +15,8 @@
 // and is what the dialog opens on; rejected (Cancel, Escape, a press outside),
 // it goes back to what it was when the dialog opened. `options` is: `ColorDialog.ShowAlphaChannel`
 // adds the alpha strip and a field for it, `ColorDialog.NoButtons` leaves Cancel and
-// OK out (the dialog is then closed by the app or by a press outside it). The
+// OK out (the dialog is then closed by the app or by a press outside it, and
+// the colour picked is kept either way: there is nothing to cancel with). The
 // eye-dropper is not made: it is hidden on Android. `okText` and `cancelText` are the
 // buttons' words; Enter is OK, as in any dialog. The colour is kept as hue, saturation, lightness and alpha, as
 // The hue is kept, so a grey does not send the hue strip back to red. The body is a
@@ -107,8 +108,13 @@ ColorDialog : Item {
         // Enter did nothing here (review 2026-12-22).
         dil_ownAccept: !control.noButtons
         onAccepted: { control.accepted() }
+        // With no buttons the pick is live and there is nothing to cancel
+        // with: a press outside or Escape is the only way a person has to
+        // shut it, and the colour picked stays (it was put back to what it
+        // was as the dialog opened, so the pick was always lost; controls
+        // review 2026-12-25). `rejected` is still said.
         onRejected: {
-            control.selectedColor = control.dil_atOpen
+            if !control.noButtons { control.selectedColor = control.dil_atOpen }
             control.rejected()
         }
 

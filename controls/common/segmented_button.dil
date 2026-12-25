@@ -37,6 +37,12 @@ SegmentedButton : Item {
     // row is as wide as its segments (controls review 2026-12-24: given a
     // width, only the background grew).
     property bool         fillWidth: false
+    // The row's corners: the style's buttons', and half the row's height
+    // where its buttons are pills whatever their height
+    // (Theme.buttonFullRound) -- the row was a rounded box beside pills
+    // (controls review 2026-12-25).
+    property real         cornerRadius: Theme.buttonFullRound ? control.height * 0.5
+                                                              : Math.min(Theme.buttonRadius, control.height * 0.5)
 
     signal activated(int index)
 
@@ -83,6 +89,7 @@ SegmentedButton : Item {
     SegmentBackground {
         anchors.fill: parent
         fill: Theme.buttonColor
+        cornerRadius: control.cornerRadius
         active: control.enabled
     }
 
@@ -92,7 +99,7 @@ SegmentedButton : Item {
         visible: control.visualFocus
         anchors.fill: parent
         anchors.margins: -3
-        radius: Theme.buttonRadius + 3
+        radius: control.cornerRadius + 3
         color: "#00000000"
         border.width: 2
         border.color: Theme.accent
@@ -126,7 +133,7 @@ SegmentedButton : Item {
                     visible: segArea.containsMouse && !seg.chosen && control.enabled
                     anchors.fill: parent
                     anchors.margins: 2
-                    radius: Theme.buttonRadius
+                    radius: Math.max(0, control.cornerRadius - 2)
                     // The label's ink at the style's hover strength: the
                     // flat checked fill it used to borrow is clear in some
                     // styles (materialp), and nothing showed (controls
@@ -139,7 +146,7 @@ SegmentedButton : Item {
                     visible: segArea.pressed && segArea.containsMouse && !seg.chosen
                     anchors.fill: parent
                     anchors.margins: 2
-                    radius: Theme.buttonRadius
+                    radius: Math.max(0, control.cornerRadius - 2)
                     color: Dil.alpha(Theme.buttonTextColor, 0.12)
                 }
 
@@ -150,6 +157,7 @@ SegmentedButton : Item {
                     visible: seg.chosen
                     anchors.fill: parent
                     chosen: true
+                    cornerRadius: control.cornerRadius
                     leftEnd: seg.leftEnd
                     rightEnd: seg.rightEnd
                     fill: Theme.checkedButtonColor

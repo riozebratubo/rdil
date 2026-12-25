@@ -3453,6 +3453,13 @@ impl Tree {
         if let Some(at) = line {
             let lh = t.line_px();
             r = Rect { x: frame.x, y: at.y, w: frame.w, h: lh };
+            // Lines that do not wrap run past the view that scrolls them: the caret itself
+            // is what has to be in sight, not the whole of a line that may be many views
+            // wide (a view that reveals sideways brings it there: Flickable::reveal_h).
+            if t.wrap_mode == WrapMode::NoWrap {
+                r.x = at.x;
+                r.w = t.cursor_px();
+            }
             if at.y <= frame.y + 0.5 {
                 r.y -= pad_top;
                 r.h += pad_top;

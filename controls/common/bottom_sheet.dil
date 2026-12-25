@@ -34,7 +34,8 @@
 // detent shut it.
 //
 // The sheet follows a finger on its drag handle (`dragHandle`, the style's
-// short bar at its top) or, when nothing in it scrolls, anywhere on it; let
+// short bar at its top), on whatever of its content is above its list (a
+// title, a row of buttons) or, when nothing in it scrolls, anywhere on it; let
 // go, it settles at the nearest detent, or the next one the way a quick
 // flick was going. A list inside it hands the drag over as Android's nested
 // scrolling does: dragging up first raises the sheet to its highest detent
@@ -59,6 +60,11 @@ BottomSheet : ControlBase {
     property list<real> detents: [0.5, 1.0]
     property int        currentDetent: -1
     property bool       dragHandle: true
+    // The list in it whose scroll the sheet shares (see below). Left out, it
+    // is the first view in the content that scrolls up and down; name it when
+    // that is not the one meant -- a Tumbler above the list, say.
+    property element    scrollTarget
+    onScrollTargetChanged: { control.dil_findList() }
     property bool       dismissible: control.modal
     property real       scrimOpacity: Theme.scrimOpacity
     property color      color: Theme.sheetColor
@@ -147,6 +153,26 @@ BottomSheet : ControlBase {
             // height: a drag moves it rather than laying it out each frame.
             height: Math.max(0, control.dil_highest - control.dil_handleRoom - control.bottomPadding - control.dil_safeBottom)
             clip: true
+        }
+
+        // ...and, with a list, on what is above the list: a sheet with a
+        // title over its rows moved by its handle alone (controls review
+        // 2026-12-25). It watches the press and takes it only once it has
+        // gone up or down past the threshold, so a button there still taps.
+        Item {
+            id: headArea
+            x: 0
+            y: 0
+            width: panel.width
+            height: control.dil_hasList ? Math.max(0, control.dil_listTop) : 0
+            DragHandler {
+                id: headDrag
+                target: null
+                enabled: control.dil_hasList && control.dil_listTop > 0
+                xAxis.enabled: false
+                onActiveChanged: { control.dil_dragActive(headDrag.active, centroid.velocity.y) }
+                onTranslationChanged: { control.dil_dragBy(headDrag.activeTranslation.y) }
+            }
         }
 
         // The handle's strip, over the top of the content.
@@ -333,6 +359,10 @@ BottomSheet : ControlBase {
 
     property element dil_list
     property bool dil_hasList: false
+    // Where the list begins, in dp from the sheet's top (dil_findList): 0
+    // until it is laid out. Asked again as the sheet comes to rest, when the
+    // content has its place (listLook).
+    property real dil_listTop: 0
     // A list that comes while the sheet is up (an `if`, a Loader): looked
     // for when any Flickable is made (Flickable::on_born), once it is in its
     // tree -- not polled (review 2026-11-23b: a sheet with no list woke the
@@ -416,15 +446,22 @@ BottomSheet : ControlBase {
     // drag, so one that comes later is found. The sheet hears when it goes
     // (Flickable::on_gone) and lets go of it, rather than reading freed memory.
     function dil_findList() native {
-        fn find(t: &rdil_ui::item::Tree, it: ItemId) -> Option<ItemId> {
-            if t.flickable(it).is_some() {
-                return Some(it);
-            }
-            (0..t.child_count(it)).filter_map(|i| t.child_at(it, i)).find_map(|k| find(t, k))
-        }
         let (me, holder, gone) = (self.dil_root_item(), self.content_holder_item(), self.fire_dil_list_gone_());
-        let s = self.c().scale;
-        let now = find(&self.cx().tree, holder);
+        let panel = self.panel_item();
+        let c = *self.c();
+        let s = c.scale;
+        // The view the screen named, else the first list there is in the
+        // content (Tree::flick_first_list_in says what counts as one).
+        let named = self.scroll_target().filter(|&w| self.cx().tree.flickable(w).is_some());
+        let now = named.or_else(|| self.cx().tree.flick_first_list_in(holder));
+        // How far down the sheet the list begins: what is above it there (a
+        // title, a row of buttons) drags the sheet (headDrag).
+        {
+            let k = if s > 0.0 { s } else { 1.0 };
+            let t = &self.cx().tree;
+            let top = now.map(|l| (t.frame(l), t.frame(panel))).filter(|(l, _)| l.h > 0.0).map_or(0.0, |(l, p)| f64::from((l.y - p.y) / k));
+            self.set_dil_list_top_(top);
+        }
         let was = self.dil_list_().filter(|&w| self.cx().tree.flickable(w).is_some());
         if was == now {
             return;
@@ -508,9 +545,17 @@ BottomSheet : ControlBase {
         }
     }
 
+    // Once the sheet has come to rest its content has its place: where the
+    // list begins is asked then (dil_listTop), once, not at every step.
+    Timer {
+        id: listLook
+        interval: 120
+        onTriggered: { if control.opened && !control.dil_dragging { control.dil_findList() } }
+    }
     property bool dil_wasOpen: false
     onSheetHeightChanged: {
         if control.sheetHeight > 0.5 {
+            listLook.restart()
             control.dil_hold()
             if !control.dil_wasOpen {
                 control.dil_wasOpen = true

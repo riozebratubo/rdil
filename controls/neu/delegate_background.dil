@@ -69,6 +69,7 @@ DelegateBackground : Item {
         ink: art.ink
         cornerRadius: art.cornerRadius
         pressed: art.pressed
+        pressVeil: false      // it sinks instead
         hovered: art.hovered
         focusRing: false
         active: art.active

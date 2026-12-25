@@ -23,6 +23,11 @@ MenuItem : Item {
     id: control
 
     property string text: ""
+    // The keys that do the same, written at the row's end as a desktop's menu
+    // has them ("Ctrl+C"), in the style's quieter ink. Only shown: the keys
+    // themselves are a Shortcut's, written where the action is (DIL's own;
+    // controls review 2026-12-25).
+    property string shortcutText: ""
     property string icon.source: ""
     // DIL's: a glyph of an icon font in the picture's place (ButtonBase).
     property string icon.glyph: ""
@@ -118,11 +123,15 @@ MenuItem : Item {
     // Material spacing is the delegates' 16: Theme.delegateSpacing). A check
     // at the row's end (checkable, the style's check not leading) keeps the
     // box's room the same way the leading side does.
-    readonly property real dil_trailPad: control.dil_submenu
-                                       ? control.horizontalPadding + 5 + Theme.delegateSpacing
-                                       : control.checkable && !control.leading
-                                       ? control.horizontalPadding * 2 + control.indicatorWidth
-                                       : control.horizontalPadding
+    // ...and, before any of that, the room its shortcut's words take.
+    readonly property real dil_trailBase: control.dil_submenu
+                                        ? control.horizontalPadding + 5 + Theme.delegateSpacing
+                                        : control.checkable && !control.leading
+                                        ? control.horizontalPadding * 2 + control.indicatorWidth
+                                        : control.horizontalPadding
+    readonly property real dil_shortcutRoom: control.shortcutText != ""
+                                           ? shortcutLabel.implicitWidth + Theme.delegateSpacing : 0
+    readonly property real dil_trailPad: control.dil_trailBase + control.dil_shortcutRoom
 
     // Paddings, as a Control has them: the room between the row's edges
     // and its text, the leading side taking the check's room as well when
@@ -439,5 +448,22 @@ MenuItem : Item {
     Item {
         id: dilExtras
         anchors.fill: parent
+    }
+
+    // The shortcut's words, at the row's trailing end, before the check or
+    // the submenu's arrow when there is one. Over the row, which pads its
+    // label clear of them (dil_trailPad); it hears nothing. Last, so what
+    // was in a MenuItem keeps its place among its children.
+    Text {
+        id: shortcutLabel
+        visible: control.shortcutText != ""
+        text: control.shortcutText
+        x: control.mirrored ? control.dil_trailBase
+                            : control.width - control.dil_trailBase - shortcutLabel.implicitWidth
+        y: (control.height - shortcutLabel.implicitHeight) * 0.5
+        color: !control.enabled ? Theme.disabledText
+             : control.dil_lit ? Theme.delegateHighlightText : Theme.onSurfaceVariant
+        font.pixelSize: control.font_pixelSize
+        font.family: control.font_family
     }
 }

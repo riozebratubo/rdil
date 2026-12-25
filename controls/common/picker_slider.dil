@@ -63,9 +63,15 @@ PickerSlider : Item {
     // scrolled nothing (controls review 2026-12-25).
     property bool dil_taken: false
     property real dil_pressX: 0
+    // How far over and under the strip a press is still its own: the strip
+    // is 20 dp tall, which a finger misses (controls review 2026-12-25).
+    // Half the 12 dp a picker leaves between two strips, so no two overlap.
+    property real reach: 6
     MouseArea {
         id: area
         anchors.fill: parent
+        anchors.topMargin: -control.reach
+        anchors.bottomMargin: -control.reach
         hoverEnabled: control.hoverEnabled
         keepAxis: Drag.XAxis
         onPressed: {

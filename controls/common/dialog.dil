@@ -106,6 +106,12 @@ Dialog : ControlBase {
     // The standard buttons to grey out, as a flag set: 
     // `standardButton(b).enabled = false`.
     property int disabledButtons: Dialog.NoButton
+    // The standard button the keyboard starts on and Enter presses from
+    // anywhere else: the accepting one unless this names another of
+    // `standardButtons` -- `defaultButton: Dialog.Cancel` for a question
+    // whose yes cannot be taken back, where Enter must not be "Delete"
+    // (DIL's own; controls review 2026-12-25).
+    property int defaultButton: Dialog.NoButton
     // Shift+Enter answers as Enter does: the button with the keyboard, else the
     // default one (an app's delete asked by Shift+Delete, the Shift still down).
     // Off by default, as a dialog takes Enter only without modifiers.
@@ -195,6 +201,7 @@ Dialog : ControlBase {
             control.opened()
         } else {
             control.dil_altHeld = false   // Alt let go in another window
+            control.dil_defaultOn = false
             control.closed()
         }
     }
@@ -309,10 +316,10 @@ Dialog : ControlBase {
                     onClicked: { control.clickStandard(control.standardAt(true, i)) }
                     dil_showMnemonic: control.dil_altHeld
                     // The button the keyboard starts on (dil_takeDefault).
-                    readonly property bool dil_isDefault: control.acceptText == ""
+                    readonly property bool dil_isDefault: !control.dil_textDefault
                         && control.standardAt(true, i) == control.dil_defaultFlag()
                     readonly property int dil_focusTick: control.dil_defaultTick
-                    onDil_focusTickChanged: { if dil_isDefault { forceActiveFocus() } }
+                    onDil_focusTickChanged: { if dil_isDefault && !control.dil_stacked { forceActiveFocus() } }
                 }
             }
 
@@ -329,10 +336,10 @@ Dialog : ControlBase {
                     onClicked: { control.clickStandard(control.standardAt(false, i)) }
                     dil_showMnemonic: control.dil_altHeld
                     // The button the keyboard starts on (dil_takeDefault).
-                    readonly property bool dil_isDefault: control.acceptText == ""
+                    readonly property bool dil_isDefault: !control.dil_textDefault
                         && control.standardAt(false, i) == control.dil_defaultFlag()
                     readonly property int dil_focusTick: control.dil_defaultTick
-                    onDil_focusTickChanged: { if dil_isDefault { forceActiveFocus() } }
+                    onDil_focusTickChanged: { if dil_isDefault && !control.dil_stacked { forceActiveFocus() } }
                 }
             }
 
@@ -347,9 +354,9 @@ Dialog : ControlBase {
                 visible: text != "" && !control.dil_stacked
                 onClicked: { if yes { control.accept() } else { control.reject() } }
                 dil_showMnemonic: control.dil_altHeld
-                readonly property bool dil_isDefault: yes && control.acceptText != ""
+                readonly property bool dil_isDefault: yes && control.dil_textDefault
                 readonly property int dil_focusTick: control.dil_defaultTick
-                onDil_focusTickChanged: { if dil_isDefault { forceActiveFocus() } }
+                onDil_focusTickChanged: { if dil_isDefault && !control.dil_stacked { forceActiveFocus() } }
             }
             Button {
                 readonly property bool yes: !control.dil_acceptFirst
@@ -360,9 +367,9 @@ Dialog : ControlBase {
                 visible: text != "" && !control.dil_stacked
                 onClicked: { if yes { control.accept() } else { control.reject() } }
                 dil_showMnemonic: control.dil_altHeld
-                readonly property bool dil_isDefault: yes && control.acceptText != ""
+                readonly property bool dil_isDefault: yes && control.dil_textDefault
                 readonly property int dil_focusTick: control.dil_defaultTick
-                onDil_focusTickChanged: { if dil_isDefault { forceActiveFocus() } }
+                onDil_focusTickChanged: { if dil_isDefault && !control.dil_stacked { forceActiveFocus() } }
             }
 
             // Stacked: the same buttons one under the other, each as wide
@@ -383,9 +390,9 @@ Dialog : ControlBase {
                         Material.foreground: Theme.dialogButtonColor
                         onClicked: { control.accept() }
                         dil_showMnemonic: control.dil_altHeld
-                        readonly property bool dil_isDefault: control.acceptText != ""
+                        readonly property bool dil_isDefault: control.dil_textDefault
                         readonly property int dil_focusTick: control.dil_defaultTick
-                        onDil_focusTickChanged: { if dil_isDefault { forceActiveFocus() } }
+                        onDil_focusTickChanged: { if dil_isDefault && control.dil_stacked { forceActiveFocus() } }
                     }
                     Button {
                         visible: control.rejectText != ""
@@ -406,9 +413,9 @@ Dialog : ControlBase {
                             enabled: (control.disabledButtons & flag) == 0
                             onClicked: { control.clickStandard(flag) }
                             dil_showMnemonic: control.dil_altHeld
-                            readonly property bool dil_isDefault: control.acceptText == "" && flag == control.dil_defaultFlag()
+                            readonly property bool dil_isDefault: !control.dil_textDefault && flag == control.dil_defaultFlag()
                             readonly property int dil_focusTick: control.dil_defaultTick
-                            onDil_focusTickChanged: { if dil_isDefault { forceActiveFocus() } }
+                            onDil_focusTickChanged: { if dil_isDefault && control.dil_stacked { forceActiveFocus() } }
                         }
                     }
                 }
@@ -416,12 +423,30 @@ Dialog : ControlBase {
         }
     }
 
+    // acceptText's button is the default one: there is one, and no standard
+    // button was named instead (defaultButton).
+    readonly property bool dil_textDefault: control.acceptText != ""
+        && !(control.defaultButton != Dialog.NoButton && (control.standardButtons & control.defaultButton) != 0)
+
     // Whether the buttons are stacked (see the footer). The row is asked what
     // it wants while it is a row; once that is more than it has, the buttons
     // stack and what the row wanted is kept, so they go back side by side
     // only when there is that much room again (stacked, the row no longer
     // says what its buttons would take).
     property bool dil_stacked: false
+    // The buttons changed places (side by side, or stacked) while the dialog
+    // is up with the keyboard on them: the default one of those now shown
+    // takes it. The stack is made after the opening's own tick, so its
+    // default had no focus and the hidden row's kept it (controls review
+    // 2026-12-25). Later, once the `if` above has made or dropped them.
+    onDil_stackedChanged: { if control.opened && control.dil_defaultOn { Dil.callLater(dil_refocus) } }
+    function dil_refocus() {
+        if control.opened && control.dil_defaultOn && control.dil_onButtons() {
+            control.dil_defaultTick = control.dil_defaultTick + 1
+        }
+    }
+    // Whether this opening put the keyboard on the default button (present()).
+    property bool dil_defaultOn: false
     property real dil_rowNeed: 0
     readonly property real dil_rowHas: footerHolder.width
     readonly property real dil_rowWants: footerHolder.implicitWidth
@@ -477,6 +502,9 @@ Dialog : ControlBase {
     // The accepting standard button's flag, the first in the order shown; 0
     // for none (then acceptText's button, when there is one, is the default).
     function dil_defaultFlag() -> int {
+        if control.defaultButton != Dialog.NoButton && (control.standardButtons & control.defaultButton) != 0 {
+            return control.defaultButton
+        }
         for i in 0..control.rightButtons {
             let f = control.standardAt(false, i)
             if control.dil_accepting(f) { return f }
@@ -496,7 +524,7 @@ Dialog : ControlBase {
     property bool dil_ownAccept: false
     // Enter from outside the buttons: what the accepting button does.
     function dil_pressDefault() {
-        if control.acceptText != "" || control.dil_ownAccept {
+        if control.dil_textDefault || control.dil_ownAccept {
             control.accept()
             return
         }
@@ -660,15 +688,24 @@ Dialog : ControlBase {
     onScrimOpacityChanged: { control.dil_rescrim() }
     onDimChanged: { control.dil_rescrim() }
     onModalChanged: { control.dil_rescrim() }
+    onClosePolicyChanged: { control.dil_rescrim() }
+    onCloseOnPressOutsideChanged: { control.dil_rescrim() }
+    onCloseOnEscapeChanged: { control.dil_rescrim() }
     function dil_rescrim() native {
         if !self.opened() {
             return;
         }
         let (me, modal) = (self.dil_root_item(), self.modal());
         let scrim = rdil_ui::popup::scrim_color(self.scrim_color(), self.scrim_opacity(), self.dim());
+        // ...and how it may be closed: a closePolicy written while it is up
+        // was not heard until it opened again (controls review 2026-12-25).
+        let on_press = self.close_on_press_outside() && (self.close_policy() & 15) != 0;
+        let on_escape = self.close_on_escape() && (self.close_policy() & 16) != 0;
         let p = rdil_ui::popup::popup_of(self.cx(), me);
         p.modal = modal;
         p.scrim = scrim;
+        p.dismiss_on_press = on_press;
+        p.close_on_escape = on_escape;
         self.cx().tree.want_next_frame();
     }
 
@@ -751,6 +788,7 @@ Dialog : ControlBase {
             // (dil_isDefault), as their dialogs open; a phone and the Mac show
             // no focus until the keyboard is used.
             if desktop && kind != 0 {
+                self.set_dil_default_on_(true);
                 let tick = self.dil_default_tick_() + 1;
                 self.set_dil_default_tick_(tick);
             }

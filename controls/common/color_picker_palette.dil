@@ -31,7 +31,8 @@
 // Inline, a tap or the arrow keys while it has the focus pick, as a radio
 // group's do. In the menu a tap picks and closes it; the arrows only move the
 // keyboard's ring there, and Space or Return picks; Escape closes it as it was.
-// The button opens it on a tap, Space, Return or Down.
+// The button opens it on a tap, Space, Return or Down. Home and End go to the
+// first and the last swatch.
 //
 // `columns` is how many swatches a row has. 0, the default, is: inline, as many
 // as its width takes (unsized, it is one row); in the menu, about square (at
@@ -65,6 +66,12 @@ ColorPickerPalette : Item {
     property color customColor: "#00000000"
     property bool hasCustomColor: control.customColor.a > 0
     property bool hoverEnabled: true
+
+    // How its menu comes and goes: the style's, as a ComboBox's list (it had
+    // the popup layer's own, whatever the style; controls review 2026-12-25).
+    property real enterDuration: Theme.popupEnterDuration
+    property real exitDuration: Theme.popupExitDuration
+    property real enterScale: Theme.popupEnterScale
 
     // The menu is up.
     property bool opened: false
@@ -112,7 +119,7 @@ ColorPickerPalette : Item {
         ? Math.max(0, (control.columns > 0 ? Math.min(control.cells, control.columns) : control.cells) * control.step - control.spacing) + 2 * control.dil_ring
         : control.dil_padX * 2 + (control.dil_showPlaceholder ? placeholder.implicitWidth : control.dil_chipSize) + 8 + 14
     implicitHeight: control.inlineMode ? Math.max(0, control.rows * control.step - control.spacing) + 2 * control.dil_ring
-                                   : Math.max(32, control.dil_chipSize + 12)
+                                   : Math.max(Theme.buttonHeight, control.dil_chipSize + 12)
     activeFocusOnTab: true
     clip: false
 
@@ -135,6 +142,16 @@ ColorPickerPalette : Item {
     Keys.onSpacePressed:  { control.enterKey(); accepted = true }
     Keys.onReturnPressed: { control.enterKey(); accepted = true }
     Keys.onEnterPressed:  { control.enterKey(); accepted = true }
+    // Home and End: the first and the last swatch, as the arrows go there
+    // (picked inline, only moved to in the menu).
+    Keys.onPressed: {
+        if (key == Dil.Key_Home || key == Dil.Key_End) && control.cells > 0 && (control.inlineMode || control.opened) {
+            let from: int = control.dil_key >= 0 ? control.dil_key : Math.max(0, control.currentIndex)
+            let to: int = key == Dil.Key_Home ? 0 : control.cells - 1
+            if to != from { control.arrowKey(to - from, false) }
+            accepted = true
+        }
+    }
     Keys.onEscapePressed: {
         if control.opened {
             control.close()
@@ -340,6 +357,9 @@ ColorPickerPalette : Item {
                 anchors.fill: parent
                 focused: control.activeFocus || control.opened
                 hovered: area.hovered
+                pressed: area.pressed && area.containsMouse
+                // A button that opens a menu, not a field to type in.
+                hoverTint: true
                 active: control.enabled
                 filled: true
             }
@@ -387,9 +407,13 @@ ColorPickerPalette : Item {
                 }
             }
 
+            // A touch target tall, though the button is drawn as tall as the
+            // style's buttons: the press area reaches over and under it.
             MouseArea {
                 id: area
                 anchors.fill: parent
+                anchors.topMargin: -Math.max(0, (Theme.touchTarget - control.height) * 0.5)
+                anchors.bottomMargin: -Math.max(0, (Theme.touchTarget - control.height) * 0.5)
                 hoverEnabled: control.hoverEnabled
                 onClicked: {
                     control.forceActiveFocus()
@@ -467,9 +491,13 @@ ColorPickerPalette : Item {
 
     function dil_present() native {
         let (me, menu) = (self.dil_root_item(), self.menu_item());
+        let (enter, exit, grow) = (self.enter_duration() as f32, self.exit_duration() as f32, self.enter_scale() as f32);
         let dismissed = self.fire_dil_dismissed_();
         let p = rdil_ui::popup::popup_of(self.cx(), me);
         p.content = Some(menu);
+        p.enter_ms = enter;
+        p.exit_ms = exit;
+        p.enter_scale = grow;
         p.anchor = Some(me);
         p.gap = 4.0;
         p.hug = true;

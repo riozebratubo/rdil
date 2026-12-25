@@ -370,8 +370,21 @@ ButtonBase : ControlBase {
             accepted = true
         }
     }
-    // Focus taken away mid-hold -- a popup, Tab -- lets the key go.
-    onVisualFocusChanged: { if !control.visualFocus { control.dil_spaceHeld = false } }
+    // Focus taken away mid-hold -- a popup, Tab -- lets the key go, and the
+    // press it was is said over: `pressed()` was said as Space went down, and
+    // with nothing after it a screen that pairs the two (hold to talk) was
+    // left pressed (controls review 2026-12-25). Not while a finger still
+    // has the button: that press goes on, and ends by itself.
+    onVisualFocusChanged: {
+        if !control.visualFocus && control.dil_spaceHeld {
+            control.dil_spaceHeld = false
+            if !area.pressed {
+                control.dil_repeating = false
+                control.canceled()
+                control.dil_pressEnded(true)
+            }
+        }
+    }
 
     // What a tap does, and what a screen calls to click the button itself.
     // A disabled control's click() does nothing (toggle() still works).

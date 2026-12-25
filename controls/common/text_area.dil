@@ -12,7 +12,9 @@
 // style floats one (Material). Left to itself it is as tall as its text
 // (a TextField tall at least); given a height its text is shorter than, it
 // scrolls inside its box and shows the style's scroll bar while the text
-// moves, which fades once it rests. In a ScrollView it fills the view and the
+// moves, which fades once it rests. With `wrapMode: "NoWrap"` its lines run
+// on past the box and it scrolls sideways too, the caret kept in sight. In a
+// ScrollView it fills the view and the
 // view scrolls it, as TextArea in a Flickable does -- and a bare
 // ScrollView it is the one child of is handed that bar, so the text has one
 // either way.
@@ -40,6 +42,24 @@ TextArea : ControlBase {
     // Enums, as the name after the dot: "NoWrap", "WordWrap", "WrapAnywhere"
     // or "Wrap", and "start", "center" or "end".
     property string wrapMode: "WordWrap"
+    // Lines that do not wrap run past the box: the view the text is in then
+    // scrolls sideways as well as down, and brings the caret into sight
+    // that way too (dil_wrapDir). They were cut at the box's edge with no
+    // way to reach the rest of a line (controls review 2026-12-25).
+    readonly property bool dil_noWrap: control.wrapMode == "NoWrap"
+    onWrapModeChanged: { control.dil_wrapDir() }
+    function dil_wrapDir() native {
+        let (flick, wide) = (self.flick_item(), self.wrap_mode() == "NoWrap");
+        let t = &mut self.cx().tree;
+        if let Some(f) = t.flickable_mut(flick) {
+            f.flickable_direction = if wide { rdil_ui::flick::Direction::HorizontalAndVertical } else { rdil_ui::flick::Direction::Vertical };
+            f.reveal_h = wide;
+        }
+        if !wide {
+            t.set_content_x(flick, 0.0);
+        }
+        t.relayout(flick);
+    }
     // Pairs (from, to) swapped in what copy and cut put on the clipboard (DIL's own).
     property list<string> copyReplace: []
     property string horizontalAlignment: "start"
@@ -283,7 +303,7 @@ TextArea : ControlBase {
         onClicked: {
             if control.activeFocusOnPress {
                 edit.forceActiveFocus()
-                edit.cursorPosition = edit.positionAt(x - control.leftPadding,
+                edit.cursorPosition = edit.positionAt(x - control.leftPadding + flick.contentX,
                                                       y - control.topPadding + flick.contentY)
             }
         }
@@ -303,9 +323,12 @@ TextArea : ControlBase {
         anchors.bottomMargin: control.dil_clipGap
         clip: true
         flickableDirection: Flickable.VerticalFlick
-        interactive: control.dil_overflows
+        interactive: control.dil_overflows || control.dil_overflowsAcross
 
         ScrollBar.vertical: ScrollBar { id: bar }
+        // Along the foot, for lines that do not wrap: shown only while one
+        // runs past the box.
+        ScrollBar.horizontal: ScrollBar { policy: ScrollBar.AsNeeded }
 
         // The page: the editor inside the paddings, as tall as its text. The
         // view's content is this page's extent (its width the view's, as a
@@ -374,6 +397,9 @@ TextArea : ControlBase {
     // gets it. Read off the control's own height, which is the box's.
     readonly property bool dil_overflows: edit.implicitHeight + control.topPadding + control.bottomPadding
                                           > control.height - control.topInset + 0.5
+    // ...or, with lines that do not wrap, wider.
+    readonly property bool dil_overflowsAcross: control.dil_noWrap
+        && edit.implicitWidth + control.leftPadding + control.rightPadding > control.width + 0.5
 
     // A tap anywhere in the box gives the editor focus -- a tap, not a press, so a
     // finger scrolling the page from here does not raise the keyboard (see
@@ -404,6 +430,7 @@ TextArea : ControlBase {
     // usual (dil_inView), and a bare ScrollView it is the one child of --
     // which is what scrolls then -- is handed the bar made for its own text.
     Component.onCompleted: native {
+        self.dil_wrap_dir_();
         let (me, edit, flick, bar) = (self.dil_root_item(), self.edit_item(), self.flick_item(), self.bar_item());
         let (box_holder, label_pin) = (self.box_holder_item(), self.label_pin_item());
         let (bounce, fixed) = (self.bounce(), self.line_height_mode() == "FixedHeight");
@@ -464,13 +491,13 @@ TextArea : ControlBase {
     // text scrolled inside the box having moved up by contentY.
     function positionToRectangle(pos: int) -> rect {
         let r: rect = edit.positionToRectangle(pos)
-        return Dil.rect(r.x + control.leftPadding, r.y + control.topPadding + control.topInset - flick.contentY,
+        return Dil.rect(r.x + control.leftPadding - flick.contentX, r.y + control.topPadding + control.topInset - flick.contentY,
                        r.width, r.height)
     }
 
     // `x` and `y` are the area's, (the editor sits inside the padding).
     function positionAt(x: real, y: real) -> int {
-        let at: int = edit.positionAt(x - control.leftPadding, y - control.topPadding - control.topInset + flick.contentY)
+        let at: int = edit.positionAt(x - control.leftPadding + flick.contentX, y - control.topPadding - control.topInset + flick.contentY)
         return at
     }
 }

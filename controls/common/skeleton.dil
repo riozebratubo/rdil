@@ -20,7 +20,13 @@
 // sweeps across, Fluent's) or "none". Every skeleton on the screen takes its
 // phase from the same clock (the frame time), so a list of them breathes, or
 // is swept, as one. `running: false` holds them still; a skeleton that is not
-// visible asks for no frames.
+// visible asks for no frames. The pulse only fades the bones, so its frames
+// are fast frames ("Fast frames" in dil/runtime/dil.h); the shimmer moves a
+// gradient, which builds the screen each frame.
+//
+// To a screen reader each skeleton says "Loading". A row of several -- a
+// picture, two lines of text -- says it once when all but one are written
+// `announced: false`.
 
 import "skeleton_bone.dil"
 
@@ -39,11 +45,15 @@ Skeleton : Item {
     property color  highlightColor: Theme.skeletonHighlightColor
     property string animation: Theme.skeletonAnimation
     property bool   running: true
+    // Whether a screen reader is told of this one (see the top).
+    property bool   announced: true
     // One breath, or one sweep, in ms.
     property real   period: control.animation == "shimmer" ? Theme.skeletonShimmerPeriod
                                                            : Theme.skeletonPulsePeriod
 
-    // 0..1 through the period, the same for every skeleton on the screen.
+    // 0..1 through the period, the same for every skeleton on the screen:
+    // the shimmer's, which its band is drawn from. A pulse moves none (0): it
+    // fades its bones by an animation of their opacity alone.
     property real phase: 0
 
     implicitWidth: control.shape == "circle" ? 40 : 120
@@ -54,20 +64,49 @@ Skeleton : Item {
     // Says "loading" once, rather than nothing or each bone.
     Accessible.role: Accessible.ProgressBar
     Accessible.name: dTr("Loading")
+    Accessible.ignored: !control.announced
 
-    // The clock: an endless animation of a tick nobody draws, whose every
-    // step reads the frame time. Bound to whether anyone sees it.
     readonly property bool dil_animating: control.running && control.visible && control.animation != "none"
+
+    // The shimmer's clock: an endless animation of a tick nobody draws, whose
+    // every step reads the frame time. Bound to whether anyone sees it.
+    readonly property bool dil_sweeping: control.dil_animating && control.animation == "shimmer"
     property real dil_tick: 0
     NumberAnimation on dil_tick {
-        running: control.dil_animating
+        running: control.dil_sweeping
         loops: Animation.Infinite
         from: 0
         to: 1
         duration: 1000
     }
     onDil_tickChanged: { control.phase = control.dil_clock(control.period) }
-    onDil_animatingChanged: { if !control.dil_animating { control.phase = 0 } }
+    onDil_sweepingChanged: { if !control.dil_sweeping { control.phase = 0 } }
+
+    // The pulse: the bones' holder fades to 40 % and back, an animation of
+    // its opacity alone -- so a screen of skeletons is drawn again from last
+    // frame's picture, not built again sixty times a second for as long as
+    // it loads (controls review 2026-12-25: each one ran a clock of its own
+    // through a property, a full frame a tick). It sets off on a beat of the
+    // period, the frame clock's, so skeletons that come at different moments
+    // still breathe as one: `dil_wait` is how long until the next beat.
+    readonly property bool dil_pulsing: control.dil_animating && control.animation == "pulse"
+    property bool dil_beat: false
+    Timer {
+        id: beatWait
+        onTriggered: { control.dil_beat = true }
+    }
+    onDil_pulsingChanged: { control.dil_arm() }
+    onPeriodChanged: { control.dil_arm() }
+    Component.onCompleted: { control.dil_arm() }
+    function dil_arm() {
+        control.dil_beat = false
+        beatWait.stop()
+        bones.opacity = 1
+        if control.dil_pulsing && control.period > 0 {
+            beatWait.interval = Math.max(1, Math.round((1 - control.dil_clock(control.period)) * control.period))
+            beatWait.restart()
+        }
+    }
 
     function dil_clock(ms: real) -> real native {
         if ms <= 0.0 {
@@ -77,13 +116,27 @@ Skeleton : Item {
         return (t % ms) / ms;
     }
 
+    Item {
+        id: bones
+        anchors.fill: parent
+        // Easing.SineCurve runs out and back in one go: 1, 0.4, 1 -- the
+        // cosine a bone drew from the phase.
+        NumberAnimation on opacity {
+            running: control.dil_pulsing && control.dil_beat
+            loops: Animation.Infinite
+            from: 1
+            to: 0.4
+            duration: control.period
+            easing.type: Easing.SineCurve
+        }
+
     if control.shape != "text" {
         SkeletonBone {
             anchors.fill: parent
             radius: control.radius
             color: control.color
             highlight: control.highlightColor
-            animation: control.animation
+            animation: control.animation == "shimmer" ? "shimmer" : "none"
             phase: control.phase
         }
     }
@@ -102,10 +155,11 @@ Skeleton : Item {
                     radius: Math.min(control.radius, control.lineHeight * 0.5)
                     color: control.color
                     highlight: control.highlightColor
-                    animation: control.animation
+                    animation: control.animation == "shimmer" ? "shimmer" : "none"
                     phase: control.phase
                 }
             }
         }
+    }
     }
 }

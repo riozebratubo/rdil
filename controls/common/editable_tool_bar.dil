@@ -65,10 +65,22 @@ EditableToolBar : ControlBase {
     // It had neither (controls review 2026-12-25).
     enum Position { Header = 0, Footer = 1 }
     property int position: EditableToolBar.Header
-    property real safeTop:    Screen.edgeToEdge && control.position == EditableToolBar.Header ? Screen.safeTop : 0
-    property real safeBottom: Screen.edgeToEdge && control.position == EditableToolBar.Footer ? Screen.safeBottom : 0
-    property real safeLeft:   Screen.edgeToEdge ? Screen.safeLeft : 0
-    property real safeRight:  Screen.edgeToEdge ? Screen.safeRight : 0
+    property real safeTop:    control.dil_edge && control.position == EditableToolBar.Header ? Screen.safeTop : 0
+    property real safeBottom: control.dil_edge && control.position == EditableToolBar.Footer ? Screen.safeBottom : 0
+    property real safeLeft:   control.dil_edge ? Screen.safeLeft : 0
+    property real safeRight:  control.dil_edge ? Screen.safeRight : 0
+    readonly property bool dil_edge: Screen.edgeToEdge && !control.dil_insetClear
+    // Not inside a box that keeps the insets clear already (an
+    // ApplicationWindow's body: dil_screen.h inset_clear): a bar there -- a
+    // Page's header under a window with no header of its own -- added the
+    // inset a second time (controls review 2026-12-25). Asked once it is in
+    // its tree, and again when it is given its width.
+    property bool dil_insetClear: false
+    function dil_askInset() native {
+        let me = self.dil_root_item();
+        let clear = rdil_ui::screen::inset_clear(self.cx(), me);
+        self.set_dil_inset_clear_(clear);
+    }
 
     width: fill
     height: content
@@ -441,6 +453,7 @@ EditableToolBar : ControlBase {
     }
 
     Component.onCompleted: {
+        control.dil_askInset()
         control.dil_look()
         control.dil_attach()
         control.dil_push()
@@ -660,7 +673,7 @@ EditableToolBar : ControlBase {
     function dil_markSoon() {
         if control.dil_editing && editArea.activeFocus { markLater.restart() }
     }
-    onWidthChanged: { control.dil_markSoon() }
+    onWidthChanged: { control.dil_askInset(); control.dil_markSoon() }
     onDil_versionChanged: { control.dil_markSoon() }
     onDil_editKeysChanged: { control.dil_markSoon() }
 

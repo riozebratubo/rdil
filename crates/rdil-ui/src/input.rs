@@ -1565,3 +1565,10 @@ pub fn route_input(cx: &mut Cx, c: &Ctx, root: ItemId, d: Dispatch<'_>) {
         cx.tree.input.queue = events;
     }
 }
+
+/// Where the mouse is in the window these frames are drawn in, in its pixels; None when
+/// there is none over it (a touch screen, the pointer elsewhere). What a menu popped up
+/// "at the cursor" asks.
+pub fn mouse_at(cx: &Cx) -> Option<Vec2> {
+    cx.tree.input.hover_in.then_some(cx.tree.input.hover_at)
+}

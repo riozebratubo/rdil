@@ -508,15 +508,24 @@ Menu : ControlBase {
     onScrimOpacityChanged: { control.dil_rescrim() }
     onDimChanged: { control.dil_rescrim() }
     onModalChanged: { control.dil_rescrim() }
+    onClosePolicyChanged: { control.dil_rescrim() }
+    onCloseOnPressOutsideChanged: { control.dil_rescrim() }
+    onCloseOnEscapeChanged: { control.dil_rescrim() }
     function dil_rescrim() native {
         if !self.opened() {
             return;
         }
         let (me, modal) = (self.dil_root_item(), self.modal());
         let scrim = rdil_ui::popup::scrim_color(self.scrim_color(), self.scrim_opacity(), self.dim());
+        // ...and how it may be closed: a closePolicy written while it is up
+        // was not heard until it opened again (controls review 2026-12-25).
+        let on_press = self.close_on_press_outside() && (self.close_policy() & 15) != 0;
+        let on_escape = self.close_on_escape() && (self.close_policy() & 16) != 0;
         let p = rdil_ui::popup::popup_of(self.cx(), me);
         p.modal = modal;
         p.scrim = scrim;
+        p.dismiss_on_press = on_press;
+        p.close_on_escape = on_escape;
         self.cx().tree.want_next_frame();
     }
 
@@ -653,11 +662,19 @@ Menu : ControlBase {
     // as popup(x, y) is: `menu.popup(mouse.x, mouse.y)` from a MouseArea
     // the menu sits in opens where the finger went down. (`popup(item, x, y)`
     // is mapped to the screen by dilc and comes to dil_popupScreen below.)
-    // With no point, popup() opens at the mouse cursor or centred on a
-    // touch screen; DIL has no cursor to ask, so it opens as open() does --
-    // under what it is written in, or centred in the screen.
+    // With no point, popup() opens at the mouse's pointer when there is one
+    // over the window -- a context menu from a right click, with no
+    // coordinates to hand on -- and otherwise (a touch screen) as open()
+    // does: under what it is written in, or centred in the screen.
     function popup(x: real = -1000000, y: real = -1000000) native {
         if x <= -999999.0 && y <= -999999.0 {
+            let c = *self.c();
+            let at = rdil_ui::input::mouse_at(self.cx()).filter(|_| rdil_ui::screen::platform::is_desktop(self.cx()));
+            if let Some(at) = at {
+                let k = if c.scale > 0.0 { c.scale } else { 1.0 };
+                self.dil_popup_screen_(f64::from((at.x - c.bounds.x) / k), f64::from((at.y - c.bounds.y) / k));
+                return;
+            }
             self.open();
             return;
         }

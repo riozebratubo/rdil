@@ -10,10 +10,12 @@
 // way inside its own box: at the bottom centre, one at a time, each waiting
 // for the one before it to go (a repeat of the one showing keeps it up
 // instead, a repeat of the last waiting is dropped, and at most five wait),
-// for Toast.Short (2 s) or Toast.Long (3.5 s), in
+// for Toast.Short (2 s) or Toast.Long (3.5 s) -- longer for a long text, which
+// is given the time it takes to read -- in
 // the style's toast look (Theme.toast*: M3's snackbar colours in material,
 // Android's grey pill in material2, ...), which Toast.show() draws with too.
-// It takes no touches; whatever is under it still gets them. Write it last
+// It takes no touches; whatever is under it still gets them -- unless
+// `dismissOnTap` is on, when a tap on the toast puts it away. Write it last
 // among its siblings, so it is drawn over them. A screen reader says each
 // toast as it comes (its bubble is an Accessible.AlertMessage), and on an
 // edge-to-edge screen it keeps above the navigation bar.
@@ -36,6 +38,9 @@ ToastManager : Item {
     property real  cornerRadius: Theme.toastRadius
     property real  bottomMargin: Theme.toastMargin
     property real  maximumWidth: 400
+    // A tap on the toast puts it away, and the next one comes. Off, as a
+    // toast takes no touches: on, the bubble takes the taps that land on it.
+    property bool  dismissOnTap: false
 
     // What is waiting, oldest first, and for how long each is to show.
     property list<string> dil_texts: []
@@ -53,6 +58,15 @@ ToastManager : Item {
     width: fill
     height: fill
 
+    property bool dil_insetClear: false
+    function dil_askInset() native {
+        let me = self.dil_root_item();
+        let clear = rdil_ui::screen::inset_clear(self.cx(), me);
+        self.set_dil_inset_clear_(clear);
+    }
+    Component.onCompleted: { manager.dil_askInset() }
+    onWidthChanged: { manager.dil_askInset() }
+
     // How many may wait behind the one showing; past that the oldest waiting
     // goes.
     readonly property int dil_maxWaiting: 5
@@ -69,7 +83,7 @@ ToastManager : Item {
         }
         if manager.dil_current == text && manager.dil_texts.length == 0 {
             if duration == 1 {
-                holdTimer.interval = 3500
+                holdTimer.interval = manager.dil_holdMs(text, 1)
             }
             fadeTimer.stop()
             manager.dil_shown = true
@@ -109,13 +123,22 @@ ToastManager : Item {
         manager.dil_current = ""
     }
 
+    // How long a toast stays: Short's 2 s or Long's 3.5 s, and for a text
+    // too long to read in that, a second and 60 ms a character, twice the
+    // usual at most (a sentence of two lines went in the two seconds a word
+    // gets; controls review 2026-12-25).
+    function dil_holdMs(text: string, duration: int) -> int {
+        let base: int = duration == 1 ? 3500 : 2000
+        return Math.min(base * 2, Math.max(base, 1000 + 60 * text.length))
+    }
+
     function dil_next() {
         if manager.dil_texts.length == 0 {
             manager.dil_current = ""
             return
         }
         manager.dil_current = manager.dil_texts[0]
-        holdTimer.interval = manager.dil_durations[0] == 1 ? 3500 : 2000
+        holdTimer.interval = manager.dil_holdMs(manager.dil_current, manager.dil_durations[0])
         manager.dil_texts.removeAt(0)
         manager.dil_durations.removeAt(0)
         manager.dil_shown = true
@@ -129,7 +152,10 @@ ToastManager : Item {
         anchors.bottom: parent.bottom
         // Edge to edge, the box runs under the navigation bar; in the
         // safe-area layout (the default) the screen already stops above it.
-        anchors.bottomMargin: manager.bottomMargin + (Screen.edgeToEdge ? Screen.safeBottom : 0)
+        // ...and so does an ApplicationWindow's body, where a manager written
+        // in a page is (dil_screen.h inset_clear): there it added the
+        // navigation bar's height a second time.
+        anchors.bottomMargin: manager.bottomMargin + (Screen.edgeToEdge && !manager.dil_insetClear ? Screen.safeBottom : 0)
         width: Math.min(label.implicitWidth + Theme.toastPaddingX * 2, manager.dil_cap)
         height: Math.max(Theme.toastMinHeight, label.implicitHeight + Theme.toastPaddingY * 2)
         radius: Math.min(manager.cornerRadius, height / 2)
@@ -154,6 +180,20 @@ ToastManager : Item {
             font.pixelSize: manager.fontSize
             wrapMode: Text.WordWrap
             horizontalAlignment: Text.AlignHCenter
+        }
+
+        // Only there while asked for: a toast takes no touches otherwise.
+        if manager.dismissOnTap {
+            MouseArea {
+                anchors.fill: parent
+                onClicked: {
+                    if manager.dil_shown {
+                        holdTimer.stop()
+                        manager.dil_shown = false
+                        fadeTimer.restart()
+                    }
+                }
+            }
         }
     }
 

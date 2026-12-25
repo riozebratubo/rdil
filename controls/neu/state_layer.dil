@@ -21,11 +21,19 @@ StateLayer : Item {
     // Whether the keyboard's focus is ringed here. Off for art that draws a
     // ring of its own.
     property bool  focusRing: true
+    // Whether a press shows here, as a veil a step past the hover's. On for
+    // what has no look of its own held down -- a tab, a navigation item, a
+    // day of the calendar: they showed nothing under a finger, which has no
+    // hover either (controls review 2026-12-25). Off for neu's own art that
+    // sinks when pressed (a key, a row).
+    property bool  pressVeil: true
 
     Rectangle {
         anchors.fill: parent
         radius: layer.cornerRadius
-        color: layer.active && layer.hovered && !layer.pressed ? Dil.alpha(Theme.onSurface, 0.06) : "#00000000"
+        color: !layer.active ? "#00000000"
+             : layer.pressed ? (layer.pressVeil ? Dil.alpha(Theme.onSurface, 0.12) : "#00000000")
+             : layer.hovered ? Dil.alpha(Theme.onSurface, 0.06) : "#00000000"
     }
 
     Rectangle {

@@ -249,13 +249,13 @@ rdil_test!(ColorPickerPalette, transparent_is_a_colour_and_has_selection_ticks_n
 /// The menu's swatch i: the menu opens under the button (650, 300, 32 tall) by 4, with 12
 /// of padding; 5 a row, 32 big, 8 apart.
 fn tap_menu_swatch(s: &mut S, i: i32) {
-    s.tap_at(650.0 + 12.0 + (i % 5) as f32 * 40.0 + 16.0, 336.0 + 12.0 + (i / 5) as f32 * 40.0 + 16.0);
+    s.tap_at(650.0 + 12.0 + (i % 5) as f32 * 40.0 + 16.0, 344.0 + 12.0 + (i / 5) as f32 * 40.0 + 16.0);
     s.settle(2000);
 }
 
 rdil_test!(ColorPickerPalette, menu_is_the_default_a_tap_picks_and_closes, {
     let mut s = screen();
-    compare!(s.menu_h(), 32.0);
+    compare!(s.menu_h(), 40.0); // the style's buttons' height (material: 40); it was a fixed 32
     compare!(s.menu_per_row(), 5);
     verify!(!s.menu_open());
     compare!(s.menu_index(), -1);

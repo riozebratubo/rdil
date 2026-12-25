@@ -1,0 +1,146 @@
+// Controls review 2026-12-25, second pass: what its fixes changed
+// (fix_probe_dtest.cpp).
+Fix1225b : Item {
+    id: root
+    width: 900
+    height: 700
+
+    property real shortTab: tShort.width
+    property real longTab: tLong.width
+    property real tabsWide: manyTabs.dil_contentW
+    property real tabsView: manyTabs.dil_viewW
+    property int  manyIndex: manyTabs.currentIndex
+
+    property bool windowBarClear: windowBar.dil_insetClear
+    property bool pageBarClear: pageBar.dil_insetClear
+    property bool pageTabsClear: pageTabs.dil_insetClear
+
+    property int  dialMoves: 0
+    property real dialValue: dial.value
+    property real spinWidth: spin.width
+    property int  comboLit: combo.highlightedIndex
+    property bool comboOpen: combo.opened
+    property real plainRow: plainItem.implicitWidth
+    property real keyedRow: keyedItem.implicitWidth
+    property bool sheetHasList: sheet.dil_hasList
+    property real sheetListTop: sheet.dil_listTop
+    property bool noWrapWide: wide.dil_overflowsAcross
+    property bool wrapWide: wrapped.dil_overflowsAcross
+    property int  holds: 0
+    property int  lets: 0
+    property int  rangeMoves: 0
+    property real rangeFirst: rs.first_value
+    property color picked: liveColor.selectedColor
+    property bool liveOpen: liveColor.opened
+    property int  toastShort: 0
+    property int  toastLong: 0
+    function measureToasts() {
+        root.toastShort = toasts.dil_holdMs("Saved", 0)
+        root.toastLong = toasts.dil_holdMs("The file could not be saved because the disk it was on is full now", 0)
+    }
+
+    function spinTo(v: int) { spin.value = v }
+    function focusMany() { tShort.forceActiveFocus() }
+    function openCombo() { combo.forceActiveFocus(); combo.open() }
+    function openSheet() { sheet.open() }
+    function focusHold() { hold.forceActiveFocus() }
+    function focusOther() { other.forceActiveFocus() }
+    function openLive() { liveColor.open() }
+    function pickLive() { liveColor.selectedColor = "#112233" }
+    function caretToEnd() { wide.forceActiveFocus(); wide.cursorPosition = wide.length }
+    function wheelRange() { rs.dil_wheel(1) }
+    // Where the last character of the long line is, in its box's own dp: past
+    // the box's 200 until the view scrolls it into sight.
+    property real caretLeft: 0
+    function readCaret() { root.caretLeft = wide.positionToRectangle(wide.length).x }
+
+    ApplicationWindow {
+        anchors.fill: parent
+        header: ToolBar { id: windowBar; Label { text: "Window" } }
+
+        Page {
+            anchors.fill: parent
+            header: ToolBar { id: pageBar; Label { text: "Page" } }
+            footer: TabBar {
+                id: pageTabs
+                TabButton { text: "A" }
+                TabButton { text: "B" }
+            }
+
+            TabBar {
+                id: manyTabs
+                x: 0; y: 0; width: 200
+                TabButton { id: tShort; text: "A" }
+                TabButton { id: tLong; text: "A much longer label" }
+                TabButton { text: "Three" }
+                TabButton { text: "Four" }
+                TabButton { text: "Five" }
+                TabButton { text: "Six" }
+                TabButton { text: "Seven" }
+                TabButton { text: "Eight" }
+            }
+
+            Dial { id: dial; objectName: "dial"; x: 0; y: 60; from: 0; to: 100; value: 0; live: false; onMoved: { root.dialMoves += 1 } }
+            SpinBox { id: spin; x: 120; y: 60; from: 0; to: 100000; value: 5 }
+            ComboBox {
+                id: combo
+                x: 320; y: 60; width: 200
+                model: ["r00", "r01", "r02", "r03", "r04", "r05", "r06", "r07", "r08", "r09",
+                        "r10", "r11", "r12", "r13", "r14", "r15", "r16", "r17", "r18", "r19"]
+            }
+            Button {
+                id: hold
+                x: 540; y: 60
+                text: "Hold"
+                onPressed: { root.holds += 1 }
+                onCanceled: { root.lets += 1 }
+                onReleased: { root.lets += 1 }
+            }
+            Button { id: other; x: 640; y: 60; text: "Other" }
+
+            RangeSlider {
+                id: rs
+                x: 0; y: 150; width: 300
+                from: 0; to: 10; stepSize: 1
+                first.value: 2; second.value: 8
+                wheelEnabled: true
+                onMoved: { root.rangeMoves += 1 }
+            }
+
+            TextArea { id: wide; x: 0; y: 220; width: 200; height: 90; wrapMode: "NoWrap"
+                       text: "one line that is a good deal longer than the two hundred dp its box is wide" }
+            TextArea { id: wrapped; x: 220; y: 220; width: 200; height: 90
+                       text: "one line that is a good deal longer than the two hundred dp its box is wide" }
+
+            Column {
+                x: 440; y: 220
+                MenuItem { id: plainItem; text: "Copy" }
+                MenuItem { id: keyedItem; text: "Copy"; shortcutText: "Ctrl+C" }
+            }
+
+            ToastManager { id: toasts; anchors.fill: parent }
+        }
+    }
+
+    ColorDialog { id: liveColor; options: ColorDialog.NoButtons; selectedColor: "#ffffff" }
+
+    BottomSheet {
+        id: sheet
+        detents: [0.6]
+        Column {
+            anchors.fill: parent
+            TabBar {
+                width: parent.width
+                TabButton { text: "Rows" }
+                TabButton { text: "More" }
+            }
+            ListView {
+                id: list
+                width: parent.width
+                height: 240
+                model: 40
+                delegate: ItemDelegate { text: "row {index}" }
+            }
+        }
+    }
+}

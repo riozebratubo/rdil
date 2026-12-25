@@ -394,12 +394,15 @@ rdil_test!(MobSkeleton, text_shape_sizes_itself_from_lines, {
 rdil_test!(MobSkeleton, phase_runs_and_is_shared, {
     let mut s: Sk = screen(400.0, 400.0);
     s.frames(2);
+    // The shimmer's: the band is drawn from it. (The pulse fades its bones by an
+    // animation of their opacity alone, on fast frames, and moves no phase.)
     s.advance(400);
-    let a = s.card_phase() as f32;
+    let a = s.shim_phase() as f32;
     s.advance(300);
-    let b = s.card_phase() as f32;
+    let b = s.shim_phase() as f32;
     verify!(a != b);
     verify!((0.0..1.0).contains(&a) && (0.0..1.0).contains(&b));
+    compare!(s.card_phase() as f32, 0.0);
     // Held still: no phase.
     compare!(s.still_phase() as f32, 0.0);
 });

@@ -15,7 +15,7 @@ use crate::cx::Cx;
 use crate::input::{Dispatch, Fire};
 use crate::item::{ItemId, Kind, Tree};
 use crate::layouts::Axis;
-use crate::values::SizeMode;
+use crate::values::{Ctx, SizeMode};
 use std::collections::HashMap;
 
 // ---- a row's children --------------------------------------------------------
@@ -257,6 +257,42 @@ pub fn tab_bar_spread(t: &mut Tree, row: ItemId) -> i32 {
     tabs.len() as i32
 }
 
+/// The same for a bar that scrolls: each tab as wide as its own label asks (its implicit
+/// width), `min_px` at least, where sharing the bar equally would leave every one of them
+/// `min_px` and its label an ellipsis. The widths are given as the tabs' shares of the row
+/// (their stretch), so the row, made as wide as what this answers -- all of them and the
+/// spacing between, in pixels -- lays each out at its own. Says how many tabs there are too.
+pub fn tab_bar_spread_own(t: &mut Tree, row: ItemId, spacing_px: f32, min_px: f32, bar_w_px: f32, c: &Ctx) -> (f32, i32) {
+    let tabs = kids_of(t, row);
+    let (mut total, mut shown) = (0.0f32, 0);
+    for &it in &tabs {
+        let own = t.get(it).is_some_and(tab_own_width);
+        // What its label asks for, read before its width is the row's to give: the
+        // implicit size is the tab's own, whatever it is given.
+        let nat = if own { 0.0 } else { t.implicit_size(it, c).w };
+        let Some(n) = t.get_mut(it) else { continue };
+        let w = if own {
+            n.stretch = 0.0;
+            tab_own_width_px(n, bar_w_px)
+        } else {
+            let w = min_px.max(if nat > 0.0 { nat } else { 0.0 });
+            (n.w_mode, n.w_frac, n.w_off) = (SizeMode::Affine, 0.0, 0.0);
+            n.stretch = w.max(1.0);
+            w
+        };
+        (n.h_mode, n.h_frac, n.h_off) = (SizeMode::Fill, 0.0, 0.0);
+        if n.visible {
+            total += w;
+            shown += 1;
+        }
+        t.relayout(it);
+    }
+    if shown > 1 {
+        total += spacing_px * (shown - 1) as f32;
+    }
+    (total, tabs.len() as i32)
+}
+
 /// Where the shown tab `slot` will be and how wide, in px from the row's start: the
 /// arithmetic of the row's own layout, so the line is where the tab will be, not where it
 /// was a pass ago.
@@ -266,21 +302,28 @@ pub fn tab_bar_slot_geom(t: &Tree, row: ItemId, slot: i32, bar_w_px: f32, spacin
     if slot < 0 || slot >= n {
         return None;
     }
-    // What the tabs with a width of their own take, and the rest shared out equally among
-    // the others.
-    let (mut fixed, mut shared) = (0.0f32, 0);
+    // What the tabs with a width of their own take, and the rest shared out among the
+    // others by their stretch -- equally (tab_bar_spread), or each its own label's width
+    // in a bar that scrolls (tab_bar_spread_own).
+    let weight = |it: &crate::Node| if it.stretch > 0.0 { it.stretch } else { 1.0 };
+    let (mut fixed, mut shares) = (0.0f32, 0.0f32);
     for it in &tabs {
         if tab_own_width(it) {
             fixed += tab_own_width_px(it, bar_w_px);
         } else {
-            shared += 1;
+            shares += weight(it);
         }
     }
     let room = (bar_w_px - spacing_px * (n - 1) as f32 - fixed).max(0.0);
-    let share = if shared > 0 { room / shared as f32 } else { 0.0 };
     let mut x = 0.0f32;
     for (i, it) in tabs.iter().enumerate() {
-        let w = if tab_own_width(it) { tab_own_width_px(it, bar_w_px) } else { share };
+        let w = if tab_own_width(it) {
+            tab_own_width_px(it, bar_w_px)
+        } else if shares > 0.0 {
+            room * weight(it) / shares
+        } else {
+            0.0
+        };
         if i as i32 == slot {
             return Some((x, w));
         }

@@ -11,7 +11,8 @@
 //
 // It finds the Flickable inside it -- a ListView, a GridView, a ScrollView,
 // a Flickable, however deep, also one that comes later (an `if`, a Loader)
-// -- and turns its pull on. The same pull can be
+// -- and turns its pull on: the first that scrolls up and down, a TabBar's
+// row and a TextArea's own text passed over, or the one `scrollTarget` names. The same pull can be
 // written on the view itself, without this around it:
 //
 //     ListView {
@@ -35,6 +36,10 @@ PullToRefresh : Item {
     default property alias content: holder.children
 
     property bool refreshing: false
+    // The view that is pulled. Left out, it is the first one inside that
+    // scrolls up and down; name it when that is not the one meant.
+    property element scrollTarget
+    onScrollTargetChanged: { control.dil_find() }
 
     // How far the pull has gone, in dp, and as a share of the threshold.
     readonly property real pullDistance: control.dil_target.pullDistance
@@ -103,14 +108,11 @@ PullToRefresh : Item {
     // runtime unless an indicator was given here. It hears when the view goes
     // (Flickable::on_gone) and lets go of it, rather than reading freed memory.
     function dil_find() native {
-        fn find(t: &rdil_ui::item::Tree, it: ItemId) -> Option<ItemId> {
-            if t.flickable(it).is_some() {
-                return Some(it);
-            }
-            (0..t.child_count(it)).filter_map(|i| t.child_at(it, i)).find_map(|k| find(t, k))
-        }
         let (me, holder, gone) = (self.dil_root_item(), self.holder_item(), self.fire_dil_target_gone_());
-        let now = find(&self.cx().tree, holder);
+        // The view the screen named, else the first list there is inside
+        // (Tree::flick_first_list_in says what counts as one).
+        let named = self.scroll_target().filter(|&w| self.cx().tree.flickable(w).is_some());
+        let now = named.or_else(|| self.cx().tree.flick_first_list_in(holder));
         let was = self.dil_target_().filter(|&w| self.cx().tree.flickable(w).is_some());
         if was == now {
             return;

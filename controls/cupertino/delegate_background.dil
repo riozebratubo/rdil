@@ -13,6 +13,11 @@ import "focus_ring.dil"
 DelegateBackground : Item {
     id: art
 
+    // The separator's thickness: half a dp, and a whole pixel at least -- on
+    // a display of one pixel a dp it was half a pixel, drawn as a faint
+    // smear or not at all (controls review 2026-12-25).
+    readonly property real hair: Math.max(0.5, 1 / Math.max(1, Screen.devicePixelRatio))
+
     property color fill: "#00000000"
     property color ink: "#000000"
     property real  cornerRadius: 0
@@ -55,9 +60,9 @@ DelegateBackground : Item {
     Rectangle {
         visible: Theme.rowSeparators
         x: art.LayoutMirroring.enabled ? 0 : 16
-        y: art.height - 0.5
+        y: art.height - art.hair
         width: Math.max(0, art.width - 16)
-        height: 0.5
+        height: art.hair
         color: Theme.separator
     }
 

@@ -207,6 +207,7 @@ ApplicationWindow : Item {
         } else {
             window.dil_toScreen()
         }
+        dil_markBody()
         dil_material()
         dil_title()
         dil_edge_to_edge()
@@ -214,6 +215,18 @@ ApplicationWindow : Item {
         dil_hide_navigation()
         dil_visibility()
         dil_limits()
+    }
+
+    // What is shown is kept clear of the system's insets by the window (the
+    // body's margins, below), and says so: a bar written inside it adds none
+    // of its own (dil_screen.h inset_clear).
+    function dil_markBody() native {
+        let body = self.body_item();
+        rdil_ui::screen::inset_clear_mark(self.cx(), body);
+    }
+    Component.onDestruction: native {
+        let body = self.body_item();
+        rdil_ui::screen::inset_clear_drop(self.cx(), body);
     }
 
     width: fill

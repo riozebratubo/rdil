@@ -43,22 +43,40 @@ TabBar : Item {
     // the bottom one, both by the sides. Zero in any other window. (It had
     // none: a TabBar given to `header:` sat under the status bar, one given
     // to `footer:` under the navigation bar -- controls review 2026-12-25.)
-    property real safeTop:    Screen.edgeToEdge && control.position == TabBar.Header ? Screen.safeTop : 0
-    property real safeBottom: Screen.edgeToEdge && control.position == TabBar.Footer ? Screen.safeBottom : 0
-    property real safeLeft:   Screen.edgeToEdge ? Screen.safeLeft : 0
-    property real safeRight:  Screen.edgeToEdge ? Screen.safeRight : 0
+    property real safeTop:    control.dil_edge && control.position == TabBar.Header ? Screen.safeTop : 0
+    property real safeBottom: control.dil_edge && control.position == TabBar.Footer ? Screen.safeBottom : 0
+    property real safeLeft:   control.dil_edge ? Screen.safeLeft : 0
+    property real safeRight:  control.dil_edge ? Screen.safeRight : 0
+    readonly property bool dil_edge: Screen.edgeToEdge && !control.dil_insetClear
+    // Not inside a box that keeps the insets clear already (an
+    // ApplicationWindow's body: dil_screen.h inset_clear): a bar there -- a
+    // Page's header under a window with no header of its own -- added the
+    // inset a second time (controls review 2026-12-25). Asked once it is in
+    // its tree, and again when it is given its width.
+    property bool dil_insetClear: false
+    function dil_askInset() native {
+        let me = self.dil_root_item();
+        let clear = rdil_ui::screen::inset_clear(self.cx(), me);
+        self.set_dil_inset_clear_(clear);
+    }
+    onWidthChanged: { control.dil_askInset() }
 
     // The least a tab that shares the bar is given. With more tabs than the
-    // bar has room for at that width, the tabs keep it and the row scrolls
-    // sideways (a drag, or the current tab brought into view), as Material's
-    // scrollable tabs do: shared out ever thinner, ten tabs on a phone were
-    // ten ellipses. 0: never scrolls, the tabs only shrink.
+    // bar has room for at that width, the row scrolls sideways (a drag, or
+    // the current tab brought into view) and each tab is as wide as its own
+    // label asks, this at least -- as Material's scrollable tabs are: shared
+    // out ever thinner, ten tabs on a phone were ten ellipses, and scrolled
+    // at this width each they still were (controls review 2026-12-25).
+    // 0: never scrolls, the tabs only shrink.
     property real minimumTabWidth: 56
     readonly property real dil_viewW: Math.max(0, control.width - control.safeLeft - control.safeRight)
     readonly property real dil_needW: control.minimumTabWidth > 0 && control.dil_shown > 0
         ? control.dil_shown * control.minimumTabWidth + (control.dil_shown - 1) * control.spacing : 0
     readonly property bool dil_scrolls: control.dil_needW > control.dil_viewW + 0.5
-    readonly property real dil_contentW: control.dil_scrolls ? control.dil_needW : control.dil_viewW
+    // What the tabs ask for together when the row scrolls (dil_spread).
+    property real dil_wantW: 0
+    readonly property real dil_contentW: control.dil_scrolls ? Math.max(control.dil_needW, control.dil_wantW)
+                                                             : control.dil_viewW
 
     width: fill
     height: content
@@ -133,7 +151,8 @@ TabBar : Item {
         }
         if x != scroller.contentX { scroller.contentX = x }
     }
-    onDil_scrollsChanged: { control.dil_reveal() }
+    onDil_scrollsChanged: { control.dil_stopSlide(); control.dil_spread(); control.dil_slots(); control.dil_reveal() }
+    onMinimumTabWidthChanged: { control.dil_stopSlide(); control.dil_spread(); control.dil_slots() }
     onDil_indXChanged: { control.dil_reveal() }
     onDil_indWChanged: { control.dil_reveal() }
 
@@ -258,11 +277,26 @@ TabBar : Item {
         self.with_dispatch(|cx, d| rdil_ui::nav::tab_bar_current(cx, d, me, current));
     }
 
-    // Every tab the same width, as TabBar lays them out.
+    // Every tab the same width, as TabBar lays them out -- or, in a row that
+    // scrolls, each its own label's (the test dil_scrolls makes, made here
+    // too: a binding is a recompute behind its handler).
     function dil_spread() native {
-        let row = self.row_item();
-        let count = rdil_ui::nav::tab_bar_spread(&mut self.cx().tree, row);
-        self.set_count(count);
+        let c = *self.c();
+        let (me, row) = (self.dil_root_item(), self.row_item());
+        let s = if c.scale > 0.0 { c.scale } else { 1.0 };
+        let (sp, min) = (self.spacing() as f32 * s, self.minimum_tab_width() as f32 * s);
+        let own_w = self.cx().tree.frame(me).w;
+        let view = if own_w > 0.0 { (own_w / s - (self.safe_left() + self.safe_right()) as f32) * s } else { 0.0 };
+        let shown = rdil_ui::nav::tab_bar_shown(&self.cx().tree, row);
+        if min > 0.0 && shown > 0 && view > 0.0 && shown as f32 * min + (shown - 1) as f32 * sp > view + 0.5 * s {
+            let (want, count) = rdil_ui::nav::tab_bar_spread_own(&mut self.cx().tree, row, sp, min, view, &c);
+            self.set_count(count);
+            self.set_dil_want_w_(f64::from(want / s));
+        } else {
+            let count = rdil_ui::nav::tab_bar_spread(&mut self.cx().tree, row);
+            self.set_count(count);
+            self.set_dil_want_w_(0.0);
+        }
         // Each tab's width was just written directly; nothing declared here
         // depends on that, so nothing else would tell the layout to look at
         // the tabs again.
@@ -302,7 +336,32 @@ TabBar : Item {
             t.force_active_focus(tab);
         }
     }
+    // Home and End: the first and the last tab that can be gone to, picked
+    // and given the keyboard, as the arrows pick the one beside (ButtonBase).
+    // The keys come up from the tab that has them (controls review
+    // 2026-12-25: a long bar was an arrow a tab).
+    Keys.onPressed: {
+        if (key == Dil.Key_Home || key == Dil.Key_End) && modifiers == Dil.NoModifier && control.count > 0 {
+            let by: int = key == Dil.Key_Home ? 1 : -1
+            var to: int = key == Dil.Key_Home ? 0 : control.count - 1
+            while to >= 0 && to < control.count && !control.dil_usable(to) { to = to + by }
+            if to >= 0 && to < control.count {
+                control.currentIndex = to
+                control.dil_focusTab(to)
+                accepted = true
+            }
+        }
+    }
+    function dil_focusTab(i: int) native {
+        let row = self.row_item();
+        let t = &mut self.cx().tree;
+        let tab = rdil_ui::nav::tab_bar_item(t, row, i);
+        if let Some(tab) = tab.filter(|&k| t.get(k).is_some_and(|n| n.visible)) {
+            t.force_active_focus(tab);
+        }
+    }
     Component.onCompleted:    {
+        control.dil_askInset()
         control.dil_focusIn()
         control.dil_join()
         control.dil_spread()

@@ -1321,7 +1321,12 @@ is hidden and the bars' band is filled with `Theme.window`. `Screen.safeTop`,
 
 **Edge to edge** is the model: the window's colour reaches every edge, a
 `ToolBar` that is the `header` pads itself by `Screen.safeTop` (a footer by
-`safeBottom`), and the content between is inset by what is left. The exporter
+`safeBottom`), and the content between is inset by what is left. A bar written
+inside that content -- a `Page`'s own `header` or `footer` under a window with
+none, a `TabBar` or a `NavigationBar` there -- adds no inset of its own: the
+window has already kept it clear (it used to add the status bar's height a
+second time). So the bar whose colour should reach under the status bar is the
+window's `header`, not a page's. The exporter
 has a switch for it:
 
 ```dil fragment

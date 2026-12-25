@@ -53,7 +53,8 @@
 // which `showDate(d)` turns to. Sizes are `cellSize` (a day's square),
 // `fontSize` and `headerFontSize` (the month's name, fontSize + 2 unless
 // set); colours are the style's (Theme.datePicker*). Words are dTr()'s:
-// "Start", "End", "Not a date", "Out of range", for the app's catalog; the
+// "Start", "End", "Not a date", "Out of range", "After the end", "Before
+// the start", for the app's catalog; the
 // arrows' and the mode button's are properties too (previousMonthText,
 // nextMonthText, typeText, calendarText), for an app with its own words.
 
@@ -508,8 +509,10 @@ DatePicker : Item {
         if !control.dil_allowed(d) { return dTr("Out of range") }
         if control.range {
             let day = d.startOfDay()
-            if which == 1 && control.endDate.isValid() && day > control.endDate.startOfDay() { return dTr("Out of range") }
-            if which == 2 && control.startDate.isValid() && day < control.startDate.startOfDay() { return dTr("Out of range") }
+            // Said for what it is: "Out of range" sent the person to the
+            // limits, which the date was inside (controls review 2026-12-25).
+            if which == 1 && control.endDate.isValid() && day > control.endDate.startOfDay() { return dTr("After the end") }
+            if which == 2 && control.startDate.isValid() && day < control.startDate.startOfDay() { return dTr("Before the start") }
         }
         return ""
     }
@@ -526,6 +529,11 @@ DatePicker : Item {
                 if control.range {
                     if which == 1 { control.startDate = Date.invalid() } else { control.endDate = Date.invalid() }
                     control.edited()
+                } else {
+                    // One day is always picked: a field emptied goes back to
+                    // saying it, focused or not. Left blank, OK took the
+                    // old date with nothing on the screen to say which.
+                    field1.text = control.dil_textOf(control.selectedDate)
                 }
             } else {
                 let d = control.dil_parse(t, control.inputFormat, control.dil_amText, control.dil_pmText)

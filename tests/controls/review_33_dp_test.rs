@@ -73,7 +73,7 @@ rdil_test!(Review33Dp, range_ends_never_cross, {
     call(&mut s, |k, cx, c, up| k.fn_span_type(cx, c, up, 1, "2026-11-30".into()));
     s.frames(1);
     compare!(s.start_text(), "2026-11-20"); // left as it was
-    compare!(s.span_error(), "Out of range");
+    compare!(s.span_error(), "After the end"); // said for what it is (it said "Out of range")
     verify!(!s.span_valid());
     call(&mut s, |k, cx, c, up| k.fn_span_mode(cx, c, up, "calendar".into()));
     s.frames(1);
@@ -85,7 +85,7 @@ rdil_test!(Review33Dp, range_ends_never_cross, {
     call(&mut s, |k, cx, c, up| k.fn_span_type(cx, c, up, 2, "2026-11-10".into()));
     s.frames(1);
     compare!(s.end_text(), "2026-11-25");
-    compare!(s.span_error(), "Out of range");
+    compare!(s.span_error(), "Before the start");
 });
 
 // Finding 12: the month arrows take the keys' ring along.

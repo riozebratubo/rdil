@@ -280,6 +280,11 @@ pub struct Flickable {
     /// scrolls along that axis too, rather than pulling itself past (Android's nested
     /// scrolling).
     pub nested_hand_off: bool,
+    /// Set on a view that brings a caret into sight sideways too ([`Tree::flick_reveal`]):
+    /// a TextArea's own, whose lines do not wrap. Off, a reveal only ever scrolls up and
+    /// down -- a pager's row must not be nudged across by a field on one of its pages
+    /// taking the focus.
+    pub reveal_h: bool,
     /// Set by a control that takes a pull down at the top for itself: a drag down at the
     /// start is this view's and goes past it even when it stops at its bounds. A count.
     pub nested_pull_top: i32,
@@ -362,6 +367,7 @@ impl Default for Flickable {
             content_height: -1.0,
             bounds_behavior: Bounds::DragAndOvershootBounds,
             nested_hand_off: false,
+            reveal_h: false,
             nested_pull_top: 0,
             nested_wheel_top: 0.0,
             wheels_y: 0,
@@ -1194,23 +1200,72 @@ impl Tree {
     /// `margin` to spare; where it cannot all fit, its top is what shows.
     pub fn flick_reveal(&mut self, id: ItemId, r: Rect, margin: f32) -> bool {
         let Some(f) = self.flickable(id) else { return false };
-        if f.viewport.w <= 0.0 || f.viewport.h <= 0.0 || !f.can_flick_v() || f.v.dragging {
+        if f.viewport.w <= 0.0 || f.viewport.h <= 0.0 {
             return false;
         }
         let vp = f.viewport;
-        let mut dy = 0.0;
-        if r.y + r.h + margin > vp.y + vp.h {
-            dy = r.y + r.h + margin - (vp.y + vp.h);
+        // Sideways, where the view says so (reveal_h): a caret on a line that does not
+        // wrap. The left edge wins when the two cannot both show.
+        let mut to_x = None;
+        if f.reveal_h && f.can_flick_h() && !f.h.dragging && r.w < vp.w - 2.0 * margin {
+            let mut dx = 0.0;
+            if r.x + r.w + margin > vp.x + vp.w {
+                dx = r.x + r.w + margin - (vp.x + vp.w);
+            }
+            if r.x - dx < vp.x + margin {
+                dx = r.x - vp.x - margin;
+            }
+            let to = (f.h.pos + dx).max(0.0).min(f.max_x());
+            if (to - f.h.pos).abs() >= 0.5 {
+                to_x = Some(to);
+            }
         }
-        if r.y - dy < vp.y + margin {
-            dy = r.y - vp.y - margin;
+        let mut to_y = None;
+        if f.can_flick_v() && !f.v.dragging {
+            let mut dy = 0.0;
+            if r.y + r.h + margin > vp.y + vp.h {
+                dy = r.y + r.h + margin - (vp.y + vp.h);
+            }
+            if r.y - dy < vp.y + margin {
+                dy = r.y - vp.y - margin;
+            }
+            let to = (f.v.pos + dy).max(0.0).min(f.max_y());
+            if (to - f.v.pos).abs() >= 0.5 {
+                to_y = Some(to);
+            }
         }
-        let to = (f.v.pos + dy).max(0.0).min(f.max_y());
-        if (to - f.v.pos).abs() < 0.5 {
-            return false;
+        if let Some(to) = to_x {
+            self.set_content_x(id, to);
         }
-        self.set_content_y(id, to);
-        true
+        if let Some(to) = to_y {
+            self.set_content_y(id, to);
+        }
+        to_x.is_some() || to_y.is_some()
+    }
+
+    /// The list a control built round one follows (BottomSheet, PullToRefresh): the first
+    /// view under `holder`, depth first, that is shown, is laid out with what holds it (not
+    /// a popup's content written there: a ComboBox's list), may scroll up and down, and is
+    /// not an editor's own text (nested_hand_off: a TextArea). The first Flickable of any
+    /// kind used to be taken -- a TabBar's row, a TextArea, a popup's list written above
+    /// the real one (controls review 2026-12-25).
+    pub fn flick_first_list_in(&self, holder: ItemId) -> Option<ItemId> {
+        for i in 0..self.child_count(holder) {
+            let Some(ch) = self.child_at(holder, i) else { continue };
+            if !self.get(ch).is_some_and(|n| n.visible && !n.no_layout) {
+                continue;
+            }
+            if let Some(f) = self.flickable(ch) {
+                if f.flickable_direction != Direction::Horizontal && !f.nested_hand_off {
+                    return Some(ch);
+                }
+                continue; // not what scrolls here, and nothing inside it is
+            }
+            if let Some(found) = self.flick_first_list_in(ch) {
+                return Some(found);
+            }
+        }
+        None
     }
 
     /// What bindings reading the content see has changed without it moving.

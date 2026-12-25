@@ -121,7 +121,8 @@ rdil_test!(Compat1010, range_slider_second_handle_by_keyboard, {
 rdil_test!(Compat1010, overflowing_tabs_keep_their_width, {
     let mut s = screen();
     let t = s.rect("#to1");
-    expect_fail!("", "DIL's the compatibility plan is not done; rdil as DIL");
+    // (an expected failure until the controls review of 2026-12-25 made a bar that
+    // scrolls give each tab its own label's width)
     expect2!(t.w >= 70.0, format!("the first of six long tabs in a 300 bar is {t:?} wide (expected: its implicit width, the bar flickable)"));
 });
 

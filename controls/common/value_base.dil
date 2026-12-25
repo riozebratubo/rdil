@@ -1,0 +1,94 @@
+// ValueBase -- a RangeBase with one value in it: what a Slider and a Dial
+// share beyond the range itself. The value kept inside the range, the steps
+// the keys and the wheel take, and increase() and decrease().
+//
+//     Slider : ValueBase { ... }
+//     Dial : ValueBase { ... }
+//
+// It draws nothing and is not written on a screen (see range_base.dil).
+
+import "range_base.dil"
+
+ValueBase : RangeBase {
+    id: control
+
+    property real value: 0
+
+    // Where the value is along the range, 0 to 1; and where a finger has put
+    // the handle while one is down, which the control's own `position` reads.
+    readonly property real dil_valuePos: control.span == 0 ? 0
+                                   : Math.min(1, Math.max(0, (control.value - control.from) / control.span))
+    property real dil_dragPos: 0
+
+    // A value a person set: held inside the range, and said `moved` when it
+    // changed.
+    function set(v: real) {
+        let lo: real = Math.min(control.from, control.to)
+        let hi: real = Math.max(control.from, control.to)
+        let n: real  = Math.min(hi, Math.max(lo, v))
+        if n != control.value {
+            control.value = n
+            control.moved()
+        }
+    }
+
+    // A key's step, toward `to` for +1: the handle moves the way the key
+    // points even on a range that runs backwards (from > to) -- value + step
+    // would move it against the arrow there. increase() and decrease() below
+    // stay as they are.
+    function nudge(by: int) {
+        let step: real = control.dil_step()
+        control.set(control.value + (control.to >= control.from ? by : -by) * step)
+    }
+    // A Page key's: a fifth of the range in whole steps, one at least.
+    function dil_pageBy(by: int) {
+        let step: real = control.dil_step()
+        if step <= 0 { return }
+        let page: real = Math.max(1, Math.round(Math.abs(control.to - control.from) * 0.2 / step)) * step
+        control.set(control.value + (control.to >= control.from ? by : -by) * page)
+    }
+
+    // increase() and decrease(): a step (see dil_step()), bounded, and no
+    // `moved` -- the app moved it, not the person.
+    function increase() { control.dil_shift(1) }
+    function decrease() { control.dil_shift(-1) }
+    function dil_shift(by: int) {
+        let step: real = control.dil_step()
+        let lo: real = Math.min(control.from, control.to)
+        let hi: real = Math.max(control.from, control.to)
+        control.value = Math.min(hi, Math.max(lo, control.value + by * step))
+    }
+
+    // `value` written out of the range -- by the screen, or by the range
+    // moving under it -- is brought back into it, as writing the value bounds
+    // it (whichever way the range runs). A binding of the screen's on `value`
+    // stays; it is only overruled until what it reads changes.
+    onValueChanged: { control.dil_bound() }
+    onFromChanged:  { control.dil_bound() }
+    onToChanged:    { control.dil_bound() }
+    Component.onCompleted: { control.dil_bound() }
+    function dil_bound() {
+        let lo: real = Math.min(control.from, control.to)
+        let hi: real = Math.max(control.from, control.to)
+        if control.value < lo { control.value = lo } else if control.value > hi { control.value = hi }
+    }
+
+    // A notch of the wheel away from the person is a step toward `to`, as an
+    // Up key is; said `moved`, as a key's step is. With a stepSize only whole
+    // steps, so a touchpad's parts of a notch leave the value on a step
+    // (review 2026-12-22); with none it follows them smoothly.
+    function dil_wheel(notches: real) {
+        if !control.enabled || notches == 0 { return }
+        let step: real = control.dil_step()
+        if control.stepSize > 0 {
+            let whole: int = control.dil_wheelSteps(notches)
+            if whole != 0 { control.nudge(whole) }
+        } else {
+            control.set(control.value + (control.to >= control.from ? notches : -notches) * step)
+        }
+    }
+
+    // A slider a screen reader can read, as far as the roles go.
+    Accessible.role: Accessible.Slider
+    Accessible.description: "{control.dil_said(control.value)}"
+}

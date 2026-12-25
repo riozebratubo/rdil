@@ -74,6 +74,10 @@ MessageDialog : Item {
     property string informativeText: ""
     property string detailedText: ""
     property int buttons: MessageDialog.NoButton
+    // The button the keyboard starts on and Enter presses (Dialog's
+    // defaultButton): `defaultButton: MessageDialog.Cancel` for a question
+    // whose yes cannot be taken back.
+    property int defaultButton: MessageDialog.NoButton
     property bool modal: true
 
     // Each button's words, as the Dialog's: English through dTr (so an
@@ -148,6 +152,7 @@ MessageDialog : Item {
         modal: control.modal
         width: Math.min(Screen.width - 2 * Theme.popupMargin, 400)
         standardButtons: control.buttons == MessageDialog.NoButton ? Dialog.Ok : control.buttons
+        defaultButton: control.defaultButton
         okText: control.okText
         saveText: control.saveText
         saveAllText: control.saveAllText

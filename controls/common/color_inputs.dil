@@ -81,7 +81,9 @@ ColorInputs : Item {
         ComboBox {
             id: box
             model: ["Hex", "RGB", "HSV", "HSL"]
-            width: 86
+            // Room for "RGB" beside the style's arrow: a triangle's cell is
+            // 40 dp, where a chevron and its gap are 22.
+            width: Theme.comboTriangle ? 104 : 86
             height: control.dil_fieldH
             Accessible.name: dTr("Color system")
         }

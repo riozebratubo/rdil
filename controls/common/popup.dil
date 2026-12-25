@@ -156,15 +156,24 @@ Popup : ControlBase {
     onScrimOpacityChanged: { control.dil_rescrim() }
     onDimChanged: { control.dil_rescrim() }
     onModalChanged: { control.dil_rescrim() }
+    onClosePolicyChanged: { control.dil_rescrim() }
+    onCloseOnPressOutsideChanged: { control.dil_rescrim() }
+    onCloseOnEscapeChanged: { control.dil_rescrim() }
     function dil_rescrim() native {
         if !self.opened() {
             return;
         }
         let (me, modal) = (self.dil_root_item(), self.modal());
         let scrim = rdil_ui::popup::scrim_color(self.scrim_color(), self.scrim_opacity(), self.dim());
+        // ...and how it may be closed: a closePolicy written while it is up
+        // was not heard until it opened again (controls review 2026-12-25).
+        let on_press = self.close_on_press_outside() && (self.close_policy() & 15) != 0;
+        let on_escape = self.close_on_escape() && (self.close_policy() & 16) != 0;
         let p = rdil_ui::popup::popup_of(self.cx(), me);
         p.modal = modal;
         p.scrim = scrim;
+        p.dismiss_on_press = on_press;
+        p.close_on_escape = on_escape;
         self.cx().tree.want_next_frame();
     }
 

@@ -155,7 +155,7 @@ ColorPickerProbe : Item {
     }
 
     // The default, a menu: a button at (650, 300), "Auto" until something is
-    // picked; "simple" in its menu, 5 a row, under the button (y 336 + 12 padding).
+    // picked; "simple" in its menu, 5 a row, under the button (y 344 + 12 padding: the button is 40 tall in material).
     ColorPickerPalette {
         id: menuPal
         x: 650

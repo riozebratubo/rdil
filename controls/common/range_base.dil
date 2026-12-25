@@ -1,0 +1,76 @@
+// RangeBase -- what a Slider, a RangeSlider and a Dial share: a range from
+// `from` to `to`, a step, and the arithmetic every control that picks a
+// number from one does the same way.
+//
+//     Slider : ValueBase { ... the groove, the finger, the keys ... }
+//     RangeSlider : RangeBase { ... two values in the one range ... }
+//
+// It draws nothing and is not written on a screen. Until 2026-12-25 each of
+// the three carried its own copy of what is below, and the copies had begun
+// to drift (a Dial that is not `live` said no `moved` as it was dragged,
+// where a Slider did; controls review of that day). ValueBase (value_base.dil)
+// adds the one value a Slider and a Dial have.
+
+RangeBase : Item {
+    id: control
+
+    // Control.hoverEnabled: whether a mouse pointer over it shows.
+    property bool hoverEnabled: true
+
+    property real from: 0
+    property real to: 1
+    property real stepSize: 0
+    // The value follows the finger; off, it is only set as the finger lets
+    // go, though the position -- and so the handle -- follows either way.
+    property bool live: true
+
+    // `from` may be more than `to`: the range then runs backwards.
+    readonly property real span: control.to - control.from
+
+    // Said while it is dragged, and when a key or the wheel moves it.
+    callback moved()
+
+    // A value as a screen reader says it: six significant digits at most, so
+    // a step of 0.1 is said "0.3", not "0.30000000000000004".
+    function dil_said(v: real) -> real {
+        if v == 0 { return 0 }
+        let scale: real = Math.pow(10, 5 - Math.floor(Math.log10(Math.abs(v))))
+        return Math.round(v * scale) / scale
+    }
+
+    // `v` on the nearest step, counted from `from`; as it is with no step.
+    function snapped(v: real) -> real {
+        if control.stepSize <= 0 { return v }
+        return control.from + Math.round((v - control.from) / control.stepSize) * control.stepSize
+    }
+
+    // A step: `stepSize`, or a tenth of the range with none (0.1 whatever the
+    // range was nothing at all on one of 0 to 100).
+    function dil_step() -> real {
+        return control.stepSize > 0 ? control.stepSize : Math.abs(control.to - control.from) * 0.1
+    }
+
+    // The runtime's own touch slop, in dp.
+    function dil_slop() -> real native {
+        let c = self.c();
+        return f64::from(rdil_ui::input::drag_threshold(c) / (if c.scale > 0.0 { c.scale } else { 1.0 }));
+    }
+
+    // wheelEnabled: whether the mouse wheel over it moves it, a step a notch.
+    // Off unless a screen asks: a control in a page that scrolls would
+    // otherwise take the wheel from the page as the pointer passed over it.
+    // (The handler itself is the control's own, made only while this is on.)
+    property bool wheelEnabled: false
+    // A touchpad's wheel comes as small parts of a notch, many a second: they
+    // are gathered until they make a whole one, and a turn the other way
+    // starts over.
+    property real dil_wheelAcc: 0
+    function dil_wheelSteps(notches: real) -> int {
+        if (control.dil_wheelAcc > 0) != (notches > 0) { control.dil_wheelAcc = 0 }
+        control.dil_wheelAcc += notches
+        let n: int = control.dil_wheelAcc > 0 ? Math.floor(control.dil_wheelAcc + 0.0001)
+                                              : Math.ceil(control.dil_wheelAcc - 0.0001)
+        control.dil_wheelAcc -= n
+        return n
+    }
+}

@@ -13,24 +13,19 @@
 // Vertical -- so a press alone moves nothing. The ring and the needle are
 // the style's DialFace.
 
-Dial : Item {
+import "value_base.dil"
+
+// The range, the value kept inside it, the steps the keys and the wheel take,
+// increase() and decrease() are ValueBase's (value_base.dil, range_base.dil),
+// which a Slider shares: from, to, value, stepSize, live, moved, wheelEnabled.
+Dial : ValueBase {
     id: control
 
-    // Control.hoverEnabled: whether a mouse pointer over it shows.
-    property bool hoverEnabled: true
-
-    property real from: 0
-    property real to: 1
-    property real value: 0
-    property real stepSize: 0
     // NoSnap (the default: the needle and the value run free),
     // SnapAlways (both snap to a step while it is dragged) or SnapOnRelease
     // (free under the finger, settling on a step as it lets go).
     enum SnapMode { NoSnap = 0, SnapAlways = 1, SnapOnRelease = 2 }
     property int  snapMode: Dial.NoSnap
-    // `value` follows the finger; off, it is only set as the finger
-    // lets go, though `position` -- and so the needle -- follows either way.
-    property bool live: true
     // Circular points, Horizontal and Vertical drag (see the
     // top), and `wrap` lets a circular drag go round the ends -- through the
     // gap at the bottom, max to min and back -- saying `wrapped` which way.
@@ -50,20 +45,14 @@ Dial : Item {
     property real endAngle: 140
     readonly property real angle: control.startAngle + control.position * (control.endAngle - control.startAngle)
 
-    readonly property real span: control.to - control.from
     // Where the needle points, 0 to 1: under a finger it follows the finger,
     // as position does, and otherwise it is worked out from `value`.
-    readonly property real dil_valuePos: control.span == 0 ? 0
-                                   : Math.min(1, Math.max(0, (control.value - control.from) / control.span))
-    property real dil_dragPos: 0
     readonly property real position: area.pressed ? control.dil_dragPos : control.dil_valuePos
     // A finger on it -- or a key held, which holds a dial pressed
     // (keyPressEvent's setPressed(true)). Only the pointer moves `position`.
     readonly property bool pressed: area.pressed || control.dil_keyHeld
     readonly property bool hovered: area.hovered
     readonly property bool visualFocus: control.activeFocus
-
-    callback moved()
 
     property real size: Theme.dialSize
 
@@ -77,16 +66,6 @@ Dial : Item {
     implicitHeight: control.size
     activeFocusOnTab: true
 
-    // A dial a screen reader can name and read, as a Slider is.
-    Accessible.role: Accessible.Slider
-    // Six significant digits at most: a step of 0.1 is said "0.3", not
-    // "0.30000000000000004".
-    Accessible.description: "{control.dil_said(control.value)}"
-    function dil_said(v: real) -> real {
-        if v == 0 { return 0 }
-        let scale: real = Math.pow(10, 5 - Math.floor(Math.log10(Math.abs(v))))
-        return Math.round(v * scale) / scale
-    }
 
     slot handle: faceHolder
 
@@ -168,11 +147,6 @@ Dial : Item {
             if control.dil_taken { control.settle() }
         }
     }
-    // The runtime's own touch slop, in dp.
-    function dil_slop() -> real native {
-        let c = self.c();
-        return f64::from(rdil_ui::input::drag_threshold(c) / (if c.scale > 0.0 { c.scale } else { 1.0 }));
-    }
 
     // Left and Down turn it anticlockwise, Right and Up clockwise, by a step (see dil_step() and nudge(): toward `to`);
     // Home and End go to the ends. All six swap right to left. The dial shows
@@ -247,9 +221,14 @@ Dial : Item {
             let went: real = across ? x - control.dil_grabX : control.dil_grabY - y
             if room > 0 { p = Math.min(1, Math.max(0, control.dil_grabPos + went / room)) }
         }
-        control.dil_dragPos = control.snapMode == Dial.SnapAlways ? control.dil_snapPos(p) : p
+        let to: real = control.snapMode == Dial.SnapAlways ? control.dil_snapPos(p) : p
+        let went: bool = to != control.dil_dragPos
+        control.dil_dragPos = to
         control.dil_tracked = true
+        // Not live, the needle still moved under the finger: said, as a
+        // Slider says it (it said nothing until the finger let go).
         if control.live { control.set(control.from + control.dil_dragPos * control.span) }
+        else if went { control.moved() }
     }
 
     // Letting go: where the finger left it, snapped to a step for
@@ -262,11 +241,6 @@ Dial : Item {
         control.set(want)
     }
 
-    function snapped(v: real) -> real {
-        if control.stepSize <= 0 { return v }
-        return control.from + Math.round((v - control.from) / control.stepSize) * control.stepSize
-    }
-
     // A position, snapped in the value's terms and brought back to 0..1.
     function dil_snapPos(p: real) -> real {
         if control.stepSize <= 0 || control.span == 0 { return p }
@@ -274,68 +248,7 @@ Dial : Item {
         return Math.min(1, Math.max(0, q))
     }
 
-    function set(v: real) {
-        let lo: real = Math.min(control.from, control.to)
-        let hi: real = Math.max(control.from, control.to)
-        let n: real = Math.min(hi, Math.max(lo, v))
-        if n != control.value {
-            control.value = n
-            control.moved()
-        }
-    }
-
-    // A step: `stepSize`, or a tenth of the range with none (0.1 whatever the
-    // range was nothing at all on one of 0 to 100).
-    function dil_step() -> real {
-        return control.stepSize > 0 ? control.stepSize : Math.abs(control.to - control.from) * 0.1
-    }
-
-    // A key's step, toward `to` for +1: the handle moves the way the key
-    // points even on a range that runs backwards (from > to), as RangeSlider's
-    // does -- value + step would move it against the arrow there.
-    // increase() and decrease() below stay as they are.
-    function nudge(by: int) {
-        let step: real = control.dil_step()
-        control.set(control.value + (control.to >= control.from ? by : -by) * step)
-    }
-
-    // A Page key's: a fifth of the range in whole steps, one at least.
-    function dil_pageBy(by: int) {
-        let step: real = control.dil_step()
-        if step <= 0 { return }
-        let page: real = Math.max(1, Math.round(Math.abs(control.to - control.from) * 0.2 / step)) * step
-        control.set(control.value + (control.to >= control.from ? by : -by) * page)
-    }
-
-    // increase() and decrease(): a step, bounded, and no `moved`.
-    function increase() { control.dil_shift(1) }
-    function decrease() { control.dil_shift(-1) }
-    function dil_shift(by: int) {
-        let step: real = control.dil_step()
-        let lo: real = Math.min(control.from, control.to)
-        let hi: real = Math.max(control.from, control.to)
-        control.value = Math.min(hi, Math.max(lo, control.value + by * step))
-    }
-
-    // `value` written out of the range -- by the screen, or by the range
-    // moving under it -- is brought back into it, as writing the value bounds it
-    // (whichever way the range runs). A binding of the screen's on `value`
-    // stays; it is only overruled until what it reads changes.
-    onValueChanged: { control.dil_bound() }
-    onFromChanged:  { control.dil_bound() }
-    onToChanged:    { control.dil_bound() }
-    Component.onCompleted: { control.dil_bound() }
-    function dil_bound() {
-        let lo: real = Math.min(control.from, control.to)
-        let hi: real = Math.max(control.from, control.to)
-        if control.value < lo { control.value = lo } else if control.value > hi { control.value = hi }
-    }
-
-    // wheelEnabled: whether the mouse wheel over it moves it, a step a notch.
-    // Off unless a screen asks: a control in a page that scrolls
-    // would otherwise take the wheel from the page as the pointer passed
-    // over it. The handler is only there while it is on.
-    property bool wheelEnabled: false
+    // wheelEnabled (RangeBase's): the handler is only there while it is on.
     if control.wheelEnabled {
         Item {
             anchors.fill: parent
@@ -343,30 +256,5 @@ Dial : Item {
                 onWheel: { control.dil_wheel(deltaY != 0 ? deltaY : deltaX) }
             }
         }
-    }
-    // A notch away from the person is a step toward `to`, as an Up key is;
-    // said `moved`, as a key's step is. With a stepSize only whole steps, so a
-    // touchpad's parts of a notch leave the value on a step (review
-    // 2026-12-22); with none it follows them smoothly.
-    function dil_wheel(notches: real) {
-        if !control.enabled || notches == 0 { return }
-        let step: real = control.dil_step()
-        if control.stepSize > 0 {
-            let whole: int = control.dil_wheelSteps(notches)
-            if whole != 0 { control.nudge(whole) }
-        } else {
-            control.set(control.value + (control.to >= control.from ? notches : -notches) * step)
-        }
-    }
-    // The parts are gathered until they make a whole notch (as TabBar gathers
-    // them), and a turn the other way starts over.
-    property real dil_wheelAcc: 0
-    function dil_wheelSteps(notches: real) -> int {
-        if (control.dil_wheelAcc > 0) != (notches > 0) { control.dil_wheelAcc = 0 }
-        control.dil_wheelAcc += notches
-        let n: int = control.dil_wheelAcc > 0 ? Math.floor(control.dil_wheelAcc + 0.0001)
-                                              : Math.ceil(control.dil_wheelAcc - 0.0001)
-        control.dil_wheelAcc -= n
-        return n
     }
 }

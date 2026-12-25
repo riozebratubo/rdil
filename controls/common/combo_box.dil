@@ -263,7 +263,10 @@ ComboBox : ControlBase {
             pressed: control.pressed
             pressX: control.dil_pressX
             pressY: control.dil_pressY
-            hoverTint: true
+            // A plain box is pressed like a button, and the styles that draw
+            // the two apart (neu's key, fluent's button) read this; an
+            // editable one is a text field.
+            hoverTint: !control.editable
             active: control.enabled
             filled: true
         }
@@ -421,6 +424,18 @@ ComboBox : ControlBase {
         }
         if key == Dil.Key_End && control.count > 0 && control.dil_keysWalk {
             if control.opened { control.highlight(control.count - 1) } else { control.dil_moveTo(control.count - 1) }
+            accepted = true
+        }
+        // Page Up and Page Down in the open list: the highlight a screenful
+        // on, one row short so the row it was on stays in sight (a long list
+        // was a row a press; controls review 2026-12-25). Closed, they are
+        // left for the page around.
+        if (key == Dil.Key_PageUp || key == Dil.Key_PageDown) && control.opened && control.count > 0 {
+            let viewH: real = sv.height > 0 ? Math.min(sv.height, control.dil_listWant) : control.dil_listWant
+            let page: int = Math.max(1, Math.floor(viewH / Math.max(1, control.rowHeight)) - 1)
+            let from: int = Math.max(0, control.highlightedIndex)
+            control.highlight(key == Dil.Key_PageUp ? Math.max(0, from - page)
+                                                    : Math.min(control.count - 1, from + page))
             accepted = true
         }
         // Key search: a typed character walks to the next row whose text

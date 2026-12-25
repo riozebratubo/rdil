@@ -93,6 +93,15 @@ SpinBox : ControlBase {
     property int  dil_validatorDecimals: 0
     readonly property string displayText: control.textFromValue(control.value, "")
 
+    // How wide the number may get: the wider of the two ends of the range as
+    // they are written, or what is in the field now when that is wider (a
+    // typed text, a textFromValue of names). The box was as wide as the
+    // number it held, and changed width -- with what was beside it -- as the
+    // number gained a digit (controls review 2026-12-25).
+    // (The Text that measures them is the last thing in the box, below:
+    // what is in it keeps its place among the box's children.)
+    readonly property real dil_numberW: Math.max(field.implicitWidth, widest.implicitWidth)
+
     property color background: Theme.spinBoxColor
     property color textColor: control.enabled ? Theme.labelColor : Theme.disabledText
     // Outlined, it is a text field's text, as large as a TextField's.
@@ -182,9 +191,9 @@ SpinBox : ControlBase {
     width: content
     height: content
     implicitWidth: control.stacked
-                   ? Math.max(Theme.touchTarget, field.implicitWidth + control.leftPadding + control.rightPadding)
+                   ? Math.max(Theme.touchTarget, control.dil_numberW + control.leftPadding + control.rightPadding)
                    : control.outlined
-                   ? Math.max(140, field.implicitWidth + Theme.textFieldMinHeight * 2)
+                   ? Math.max(140, control.dil_numberW + Theme.textFieldMinHeight * 2)
                    : row.implicitWidth
     implicitHeight: control.stacked ? control.dil_boxHeight + 2 * control.dil_stackH
                   : control.outlined ? control.dil_boxHeight : row.implicitHeight
@@ -274,7 +283,7 @@ SpinBox : ControlBase {
             // less than the number wants.
             stretch: 1
             minWidth: control.outlined || control.stacked ? 0
-                    : Math.max(Theme.touchTarget, field.implicitWidth + control.leftPadding + control.rightPadding)
+                    : Math.max(Theme.touchTarget, control.dil_numberW + control.leftPadding + control.rightPadding)
             height: control.dil_sqLook ? control.height : control.dil_boxHeight
 
             // One line, centred in the box, as SpinBox sets its text.
@@ -678,5 +687,17 @@ SpinBox : ControlBase {
                                               : Math.ceil(control.dil_wheelAcc - 0.0001)
         control.dil_wheelAcc -= n
         return n
+    }
+
+    // Never shown: the two ends of the range, measured (dil_numberW).
+    Text {
+        id: widest
+        visible: false
+        text: control.textFromValue(control.from, "") + "\n" + control.textFromValue(control.to, "")
+        font.pixelSize: control.font_pixelSize
+        font.family: control.font_family
+        font.weight: control.dil_shownWeight
+        font.italic: control.font_italic
+        font.capitalization: control.font_capitalization
     }
 }

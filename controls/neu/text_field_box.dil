@@ -75,6 +75,7 @@ TextFieldBox : Item {
         cornerRadius: art.corner
         hovered: art.hovered && art.hoverTint
         pressed: art.pressed
+        pressVeil: false      // it sinks instead
         focusRing: false
         active: art.active
     }
