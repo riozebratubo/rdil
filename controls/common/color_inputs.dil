@@ -69,7 +69,9 @@ ColorInputs : Item {
 
     width: fill
     height: content
-    minHeight: 58
+    // As tall as the style's text boxes (they were 56 dp in every style).
+    readonly property real dil_fieldH: Theme.textFieldMinHeight
+    minHeight: control.dil_fieldH + 2
 
     HorizontalLayout {
         width: fill
@@ -80,14 +82,14 @@ ColorInputs : Item {
             id: box
             model: ["Hex", "RGB", "HSV", "HSL"]
             width: 86
-            height: 56
+            height: control.dil_fieldH
             Accessible.name: dTr("Color system")
         }
 
         TextField {
             id: f0
             stretch: 1
-            height: 56
+            height: control.dil_fieldH
             filledContainer: true
             // Hex takes a colour name too ("lightgoldenrodyellow" is 20).
             maximumLength: control.mode == 0 ? 24 : 4
@@ -103,7 +105,7 @@ ColorInputs : Item {
             id: f1
             visible: control.mode != 0
             stretch: 1
-            height: 56
+            height: control.dil_fieldH
             filledContainer: true
             maximumLength: 4
             horizontalAlignment: "center"
@@ -117,7 +119,7 @@ ColorInputs : Item {
             id: f2
             visible: control.mode != 0
             stretch: 1
-            height: 56
+            height: control.dil_fieldH
             filledContainer: true
             maximumLength: 4
             horizontalAlignment: "center"
@@ -131,7 +133,7 @@ ColorInputs : Item {
             id: f3
             visible: control.mode != 0 && control.showAlpha
             stretch: 1
-            height: 56
+            height: control.dil_fieldH
             filledContainer: true
             maximumLength: 4
             horizontalAlignment: "center"

@@ -149,6 +149,10 @@ fn text_starting(cx: &Cx, it: Option<ItemId>, head: &str) -> Option<ItemId> {
     if cx.tree.text(it).is_some_and(|t| t.text.starts_with(head)) {
         return Some(it);
     }
+    // (a MessageDialog's detailedText is a read-only editor, so it can be copied)
+    if cx.tree.text_input(it).is_some_and(|t| t.text().starts_with(head)) {
+        return Some(it);
+    }
     (0..).map_while(|i| cx.tree.child_at(it, i)).find_map(|k| text_starting(cx, Some(k), head))
 }
 

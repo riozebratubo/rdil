@@ -46,7 +46,7 @@ AbstractButton : ButtonBase {
     implicitHeight: control.topPadding + contentHolder.implicitHeight + control.bottomPadding
 
     Accessible.role: control.checkable ? "CheckBox" : "Button"
-    Accessible.name: control.text
+    Accessible.name: control.dil_plain(control.text)
     Accessible.checkable: control.checkable
     Accessible.checked: control.checked
 

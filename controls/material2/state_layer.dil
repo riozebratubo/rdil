@@ -35,6 +35,9 @@ StateLayer : Item {
     property bool  active: true
     property real  pressX: 0
     property real  pressY: 0
+    // Whether the keyboard's ring is drawn here, just inside the shape. Off
+    // for a halo round an indicator, which draws its own ring round itself.
+    property bool  focusRing: true
 
     // The veil. The ripple is `active` while its control is down, focused
     // or hovered, and shows its whole clip shape then (its background node,
@@ -48,9 +51,17 @@ StateLayer : Item {
                                : layer.hovered ? Theme.hoveredOpacity
                                : 0
     onVeilChanged: veilFade.restart()
-    Component.onCompleted: veilShape.opacity = layer.veil
+    onBoostChanged: veilFade.restart()
+    Component.onCompleted: veilShape.opacity = layer.veil * layer.boost
 
-    readonly property color tint: layer.highlighted ? Theme.highlightedRippleColor : Theme.rippleColor
+    // The ripple colour's own hue, solid: its strength is the veil's and the
+    // wave's opacity alone. Drawn in the colour with its alpha (12 %) and
+    // faded by those opacities as well, hover was half a percent, focus and
+    // a press under one and a half -- no one saw them (controls review
+    // 2026-12-24). The highlighted colour carries twice the plain one's
+    // alpha, so what is checked or highlighted is twice as strong: `boost`.
+    readonly property color tint: Dil.alpha(layer.highlighted ? Theme.highlightedRippleColor : Theme.rippleColor, 1)
+    readonly property real boost: layer.highlighted ? 2 : 1
 
     clip: true
 
@@ -61,7 +72,19 @@ StateLayer : Item {
         color: layer.tint
         opacity: 0
     }
-    NumberAnimation { id: veilFade; target: veilShape; property: "opacity"; to: layer.veil; duration: 120 }
+    NumberAnimation { id: veilFade; target: veilShape; property: "opacity"; to: layer.veil * layer.boost; duration: 120 }
+
+    // The keyboard's ring: 2 dp of the content colour just inside the shape,
+    // as the Simple style rings what has the keyboard. The focus veil alone
+    // is a tenth of that colour, which is not seen on every fill.
+    Rectangle {
+        visible: layer.focused && layer.active && layer.focusRing
+        anchors.fill: parent
+        radius: layer.cornerRadius
+        color: "#00000000"
+        border.width: 2
+        border.color: Theme.onSurface
+    }
 
     // ---- the ripple --------------------------------------------------------
     //
@@ -114,7 +137,7 @@ StateLayer : Item {
     NumberAnimation {
         id: waveFade
         target: wave; property: "opacity"
-        to: layer.waveOn ? Theme.pressedOpacity : 0
+        to: layer.waveOn ? Theme.pressedOpacity * layer.boost : 0
         duration: layer.waveOn ? 220 : 333; easing.type: Easing.OutQuad
     }
 
@@ -215,6 +238,6 @@ StateLayer : Item {
         bottomRightRadius: Math.max(layer.needBR,
                            Math.max(0, Math.min(layer.arcBR, Math.min(layer.dw - layer.needBL, layer.dh - layer.needTR))))
         color: layer.tint
-        opacity: layer.fade
+        opacity: layer.fade * layer.boost
     }
 }

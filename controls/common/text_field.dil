@@ -91,6 +91,13 @@ TextField : ControlBase {
     // field has focus.
     property color Material.accent: Theme.accent
 
+    // What is in it is wrong: the box is drawn as it is with the keyboard in
+    // it, in the style's error colour, and so is its floating label. The
+    // screen says when -- `invalid: !field.acceptableInput`, or its own rule
+    // (DIL's own; a field had no way to show a mistake).
+    property bool invalid: false
+    readonly property color dil_accent: control.invalid ? Theme.error : control.Material_accent
+
     // The room between the box and the text: ControlBase's padding, each side
     // following its pair. The style's is not one number (more at the ends
     // than above and below), so the vertical pair is the style's while
@@ -116,12 +123,19 @@ TextField : ControlBase {
     // The floating label's side, as the text's alignment has it: 0 the
     // left, 1 the middle, 2 the right. The placeholder follows the field's
     // effectiveHorizontalAlignment, and the outline's gap moves with it.
+    // "left" and "right" are sides and stay where they say; "start" and "end"
+    // turn over right to left. ("right" was taken for "end" and mirrored.)
     readonly property int dil_labelAlign: control.horizontalAlignment == "center" ? 1
-        : ((control.horizontalAlignment == "end" || control.horizontalAlignment == "right") != control.mirrored) ? 2 : 0
+        : control.horizontalAlignment == "right" ? 2
+        : control.horizontalAlignment == "left" ? 0
+        : ((control.horizontalAlignment == "end") != control.mirrored) ? 2 : 0
 
     // The floating label's size, 0.8 up on the outline.
     property real dil_labelScale: control.floated ? 0.8 : 1
     Behavior on dil_labelScale { NumberAnimation { duration: 300; easing.type: Easing.OutSine } }
+    // How far the label has floated, 0 at rest to 1 on the outline: the
+    // scale's own run, so the two move as one.
+    readonly property real dil_labelFloat: (1 - control.dil_labelScale) / 0.2
 
 
     // The floating label's room -- the field less its side paddings -- and
@@ -170,12 +184,12 @@ TextField : ControlBase {
         anchors.topMargin: control.topInset
         clip: false
         TextFieldBox {
-            focused: control.visualFocus
+            focused: control.visualFocus || control.invalid
             hovered: control.hovered
             active: control.enabled
             filled: field.text != "" || field.activeFocus
             filledContainer: control.filledContainer
-            accent: control.Material_accent
+            accent: control.dil_accent
             // Where the label floats: with the text's alignment (dil_labelAlign).
             gapStart: control.dil_labelAlign == 1 ? (control.width - control.dil_labelW * 0.8) * 0.5
                     : control.dil_labelAlign == 2 ? control.width - control.rightPadding - control.dil_labelW * 0.8
@@ -198,14 +212,19 @@ TextField : ControlBase {
         maxWidth: control.dil_labelRoom
         elide: Text.ElideRight
         color: !control.enabled ? Theme.disabledText
+             : control.invalid ? Theme.error
              : control.floated && field.activeFocus ? control.Material_accent : control.placeholderColor
         font.pixelSize: control.font_pixelSize
         font.family: control.font_family
         x: control.dil_labelAlign == 1 ? (control.width - control.dil_labelW) * 0.5
          : control.dil_labelAlign == 2 ? control.width - control.rightPadding - control.dil_labelW
          : control.leftPadding
-        y: control.floated ? control.topInset - label.implicitHeight / 2
-                           : control.topInset + (control.height - control.topInset - label.implicitHeight) / 2
+        // Between its place at rest and its place on the outline by how far
+        // it has floated (dil_labelFloat, which moves only as it floats or
+        // comes back). A Behavior on y also ran whenever the field's own
+        // height changed, and the label drifted after a resize.
+        y: control.topInset + (control.height - control.topInset - label.implicitHeight) / 2 * (1 - control.dil_labelFloat)
+           - label.implicitHeight / 2 * control.dil_labelFloat
         // Shrunk about the middle of the edge it is aligned to (as
         // transformOrigin Left, Center or Right with the text's alignment),
         // which `transformOrigin` can only say as a literal.
@@ -216,7 +235,6 @@ TextField : ControlBase {
                     : control.dil_labelAlign == 2 ? label.width : 0
             origin.y: label.height * 0.5
         }
-        Behavior on y { NumberAnimation { duration: 300; easing.type: Easing.OutSine } }
     }
 
     StackLayout {

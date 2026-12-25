@@ -519,6 +519,112 @@ rdil_test!(Ctl1123d, combo_current_past_new_end, {
     verify!(s.combo_index() < 2);
 });
 
+/// The Texts under `it` that say exactly `words` (an open list's rows are in its popup's
+/// tree, which a selector does not walk).
+fn texts_saying(cx: &Cx, it: Option<rdil_ui::ItemId>, words: &str, out: &mut Vec<rdil_ui::ItemId>) {
+    let Some(it) = it else { return };
+    if !cx.tree.get(it).is_some_and(|n| n.visible) {
+        return;
+    }
+    if cx.tree.text(it).is_some_and(|t| t.text.len() == words.len() && t.text.starts_with(words)) {
+        out.push(it);
+    }
+    let mut i = 0;
+    while let Some(k) = cx.tree.child_at(it, i) {
+        texts_saying(cx, Some(k), words, out);
+        i += 1;
+    }
+}
+
+fn rows_saying<C: Component>(s: &mut Screen<C>, list: Option<rdil_ui::ItemId>, words: &str) -> usize {
+    let mut found = Vec::new();
+    texts_saying(s.cx(), list, words, &mut found);
+    found.len()
+}
+
+fn tap_row<C: Component>(s: &mut Screen<C>, list: Option<rdil_ui::ItemId>, words: &str) -> bool {
+    let mut found = Vec::new();
+    texts_saying(s.cx(), list, words, &mut found);
+    let Some(&it) = found.first() else { return false };
+    let r = s.cx().tree.frame(it);
+    s.tap_at(r.x + r.w * 0.5, r.y + r.h * 0.5);
+    s.frames(3);
+    true
+}
+
+// A long list makes a window of its rows, not all of them, and the window goes with the
+// scroll: the last row is there to be tapped once the highlight has gone to it (controls
+// review 2026-12-24).
+rdil_test!(Ctl1123d, combo_long_list_makes_the_rows_in_sight, {
+    use shrink::*;
+    let mut s = screen();
+    let rows: Vec<String> = (0..500).map(|i| format!("Row {i}")).collect();
+    s.between(|k, cx, c| k.set_combo_rows(cx, c, rows));
+    s.frames(3);
+    s.call_with(|k, cx, c| k.fn_open_combo(cx, c, &mut NoUp));
+    s.frames(3);
+    s.advance(400);
+    let combo = s.find("#combo").item();
+    let list = combo.and_then(|d| rdil_ui::popup::popup_of(s.cx(), d).content);
+    verify!(list.is_some());
+    // Far fewer rows than values: the first are there, one far down is not.
+    compare!(rows_saying(&mut s, list, "Row 1"), 1);
+    compare!(rows_saying(&mut s, list, "Row 300"), 0);
+    // To the last row, as End takes the highlight there.
+    s.call_with(|k, cx, c| k.fn_combo_to(cx, c, &mut NoUp, 499));
+    s.frames(3);
+    s.advance(400);
+    compare!(rows_saying(&mut s, list, "Row 1"), 0);
+    verify!(tap_row(&mut s, list, "Row 499"));
+    compare!(s.combo_index(), 499);
+    compare!(s.combo_text(), "Row 499");
+    // Back near the top, a row there.
+    s.call_with(|k, cx, c| k.fn_open_combo(cx, c, &mut NoUp));
+    s.frames(3);
+    s.advance(400);
+    s.call_with(|k, cx, c| k.fn_combo_to(cx, c, &mut NoUp, 3));
+    s.frames(3);
+    s.advance(400);
+    // (row 3 is at the list's top now; the one under it is in sight)
+    verify!(tap_row(&mut s, list, "Row 4"));
+    compare!(s.combo_index(), 4);
+});
+
+// The same with a `delegate:` of the screen's own: its elements run over the window too,
+// each showing the row it stands for, and a tap picks that row.
+rdil_test!(Ctl1123d, combo_long_list_with_a_delegate, {
+    use shrink::*;
+    let mut s = screen();
+    let rows: Vec<String> = (0..400).map(|i| format!("Item {i}")).collect();
+    s.between(|k, cx, c| k.set_long_rows(cx, c, rows));
+    s.frames(3);
+    s.call_with(|k, cx, c| k.fn_open_long(cx, c, &mut NoUp));
+    s.frames(3);
+    s.advance(400);
+    let combo = s.find("#longCombo").item();
+    let list = combo.and_then(|d| rdil_ui::popup::popup_of(s.cx(), d).content);
+    verify!(list.is_some());
+    compare!(s.long_made(), 100);
+    compare!(rows_saying(&mut s, list, "d Item 1"), 1);
+    compare!(rows_saying(&mut s, list, "d Item 300"), 0);
+    s.call_with(|k, cx, c| k.fn_long_to(cx, c, &mut NoUp, 399));
+    s.frames(3);
+    s.advance(400);
+    compare!(rows_saying(&mut s, list, "d Item 1"), 0);
+    verify!(tap_row(&mut s, list, "d Item 399"));
+    compare!(s.long_index(), 399);
+    compare!(s.long_text(), "Item 399");
+    // A short list after a long one: every row, from the first.
+    s.between(|k, cx, c| k.set_long_rows(cx, c, strings(&["a", "b", "c"])));
+    s.frames(3);
+    s.call_with(|k, cx, c| k.fn_open_long(cx, c, &mut NoUp));
+    s.frames(3);
+    s.advance(400);
+    compare!(s.long_made(), 3);
+    verify!(tap_row(&mut s, list, "d b"));
+    compare!(s.long_index(), 1);
+});
+
 rdil_test!(Ctl1123d, tumbler_values_shrink, {
     use shrink::*;
     let mut s = screen();

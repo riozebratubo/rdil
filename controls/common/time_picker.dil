@@ -27,6 +27,12 @@ TimePicker : Item {
     property string mode: "hour"          // "hour" | "minute"
     property string inputMode: "dial"     // "dial" | "keyboard"
     property real   dialSize: Theme.timePickerDialSize
+    // A button under the picker that changes between the dial and typing, as
+    // a DatePicker's mode button does. Off unless asked: a screen that has
+    // its own stays as it is.
+    property bool   showModeToggle: false
+    property string typeText: dTr("Type the time")
+    property string dialText: dTr("Use the clock")
 
     callback edited()
 
@@ -39,6 +45,10 @@ TimePicker : Item {
     readonly property real outerR: control.dialSize / 2 - 30 * control.dil_k
     readonly property real innerR: control.dialSize / 2 - 76 * control.dil_k
     readonly property real dil_disc: 48 * control.dil_k
+    // The boxes over the dial shrink with a dial smaller than 256 dp (they
+    // kept their size while the dial under them scaled), and grow with their
+    // text, which follows the system's font size.
+    readonly property real dil_hk: Math.min(1, control.dil_k)
     readonly property real dil_cell: 40 * control.dil_k
     readonly property bool pm: control.hour >= 12
     readonly property int  hour12: control.hour % 12 == 0 ? 12 : control.hour % 12
@@ -176,8 +186,8 @@ TimePicker : Item {
                 spacing: 6
                 Rectangle {
                     id: hourBox
-                    width: 96
-                    height: 80
+                    width: Math.max(96 * control.dil_hk, hourText.implicitWidth + 16)
+                    height: Math.max(80 * control.dil_hk, hourText.implicitHeight + 8)
                     radius: Theme.timePickerBoxRadius
                     color: control.mode == "hour" ? Theme.timePickerSelectedBoxColor : Theme.timePickerBoxColor
                     activeFocusOnTab: true
@@ -186,11 +196,16 @@ TimePicker : Item {
                         cornerRadius: Theme.timePickerBoxRadius
                         ink: control.mode == "hour" ? Theme.timePickerOnSelectedBoxColor : Theme.timePickerOnBoxColor
                         focused: hourBox.activeFocus
+                        hovered: hourArea.hovered
+                        pressed: hourArea.pressed
+                        pressX: hourArea.mouseX
+                        pressY: hourArea.mouseY
                     }
                     Text {
+                        id: hourText
                         anchors.centerIn: parent
                         text: control.shownHour()
-                        pixelSize: Theme.timePickerDisplayFontSize
+                        pixelSize: Theme.timePickerDisplayFontSize * control.dil_hk
                         color: control.mode == "hour" ? Theme.timePickerOnSelectedBoxColor : Theme.timePickerOnBoxColor
                     }
                     Accessible.role: "Slider"
@@ -201,18 +216,25 @@ TimePicker : Item {
                     Keys.onSpacePressed:  { control.mode = "hour"; accepted = true }
                     Keys.onReturnPressed: { control.mode = "hour"; accepted = true }
                     Keys.onEnterPressed:  { control.mode = "hour"; accepted = true }
-                    onClicked: { control.mode = "hour" }
+                    // Its own press area, for the pointer's and the press's look
+                    // (a plain tap handler showed neither).
+                    MouseArea {
+                        id: hourArea
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        onClicked: { control.mode = "hour" }
+                    }
                 }
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
                     text: ":"
-                    pixelSize: Theme.timePickerDisplayFontSize
+                    pixelSize: Theme.timePickerDisplayFontSize * control.dil_hk
                     color: Theme.timePickerOnBoxColor
                 }
                 Rectangle {
                     id: minuteBox
-                    width: 96
-                    height: 80
+                    width: Math.max(96 * control.dil_hk, minuteText.implicitWidth + 16)
+                    height: Math.max(80 * control.dil_hk, minuteText.implicitHeight + 8)
                     radius: Theme.timePickerBoxRadius
                     color: control.mode == "minute" ? Theme.timePickerSelectedBoxColor : Theme.timePickerBoxColor
                     activeFocusOnTab: true
@@ -221,11 +243,16 @@ TimePicker : Item {
                         cornerRadius: Theme.timePickerBoxRadius
                         ink: control.mode == "minute" ? Theme.timePickerOnSelectedBoxColor : Theme.timePickerOnBoxColor
                         focused: minuteBox.activeFocus
+                        hovered: minuteArea.hovered
+                        pressed: minuteArea.pressed
+                        pressX: minuteArea.mouseX
+                        pressY: minuteArea.mouseY
                     }
                     Text {
+                        id: minuteText
                         anchors.centerIn: parent
                         text: control.pad(control.minute)
-                        pixelSize: Theme.timePickerDisplayFontSize
+                        pixelSize: Theme.timePickerDisplayFontSize * control.dil_hk
                         color: control.mode == "minute" ? Theme.timePickerOnSelectedBoxColor : Theme.timePickerOnBoxColor
                     }
                     Accessible.role: "Slider"
@@ -236,7 +263,14 @@ TimePicker : Item {
                     Keys.onSpacePressed:  { control.mode = "minute"; accepted = true }
                     Keys.onReturnPressed: { control.mode = "minute"; accepted = true }
                     Keys.onEnterPressed:  { control.mode = "minute"; accepted = true }
-                    onClicked: { control.mode = "minute" }
+                    // Its own press area, for the pointer's and the press's look
+                    // (a plain tap handler showed neither).
+                    MouseArea {
+                        id: minuteArea
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        onClicked: { control.mode = "minute" }
+                    }
                 }
             }
             Column {
@@ -245,8 +279,8 @@ TimePicker : Item {
                 spacing: 2
                 Rectangle {
                     id: amBox
-                    width: 52
-                    height: 38
+                    width: Math.max(52 * control.dil_hk, amLabel.implicitWidth + 16)
+                    height: Math.max(38 * control.dil_hk, amLabel.implicitHeight + 8)
                     radius: Theme.timePickerBoxRadius * 0.67
                     color: !control.pm ? Theme.timePickerPeriodColor : Theme.timePickerBoxColor
                     border.width: 1
@@ -257,8 +291,13 @@ TimePicker : Item {
                         cornerRadius: Theme.timePickerBoxRadius * 0.67
                         ink: !control.pm ? Theme.timePickerOnPeriodColor : Theme.timePickerOnBoxColor
                         focused: amBox.activeFocus
+                        hovered: amArea.hovered
+                        pressed: amArea.pressed
+                        pressX: amArea.mouseX
+                        pressY: amArea.mouseY
                     }
                     Label {
+                        id: amLabel
                         anchors.centerIn: parent
                         text: dTr("AM")
                         color: !control.pm ? Theme.timePickerOnPeriodColor : Theme.timePickerOnBoxColor
@@ -270,12 +309,19 @@ TimePicker : Item {
                     Keys.onSpacePressed:  { control.setPm(false); accepted = true }
                     Keys.onReturnPressed: { control.setPm(false); accepted = true }
                     Keys.onEnterPressed:  { control.setPm(false); accepted = true }
-                    onClicked: { control.setPm(false) }
+                    // Its own press area, for the pointer's and the press's look
+                    // (a plain tap handler showed neither).
+                    MouseArea {
+                        id: amArea
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        onClicked: { control.setPm(false) }
+                    }
                 }
                 Rectangle {
                     id: pmBox
-                    width: 52
-                    height: 38
+                    width: Math.max(52 * control.dil_hk, pmLabel.implicitWidth + 16)
+                    height: Math.max(38 * control.dil_hk, pmLabel.implicitHeight + 8)
                     radius: Theme.timePickerBoxRadius * 0.67
                     color: control.pm ? Theme.timePickerPeriodColor : Theme.timePickerBoxColor
                     border.width: 1
@@ -286,8 +332,13 @@ TimePicker : Item {
                         cornerRadius: Theme.timePickerBoxRadius * 0.67
                         ink: control.pm ? Theme.timePickerOnPeriodColor : Theme.timePickerOnBoxColor
                         focused: pmBox.activeFocus
+                        hovered: pmArea.hovered
+                        pressed: pmArea.pressed
+                        pressX: pmArea.mouseX
+                        pressY: pmArea.mouseY
                     }
                     Label {
+                        id: pmLabel
                         anchors.centerIn: parent
                         text: dTr("PM")
                         color: control.pm ? Theme.timePickerOnPeriodColor : Theme.timePickerOnBoxColor
@@ -299,7 +350,14 @@ TimePicker : Item {
                     Keys.onSpacePressed:  { control.setPm(true); accepted = true }
                     Keys.onReturnPressed: { control.setPm(true); accepted = true }
                     Keys.onEnterPressed:  { control.setPm(true); accepted = true }
-                    onClicked: { control.setPm(true) }
+                    // Its own press area, for the pointer's and the press's look
+                    // (a plain tap handler showed neither).
+                    MouseArea {
+                        id: pmArea
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        onClicked: { control.setPm(true) }
+                    }
                 }
             }
         }
@@ -476,6 +534,14 @@ TimePicker : Item {
                 onValueModified: { control.dil_set(control.hour, value) }
             }
         }
+        }
+
+        Button {
+            visible: control.showModeToggle
+            anchors.horizontalCenter: parent.horizontalCenter
+            flat: true
+            text: control.inputMode == "dial" ? control.typeText : control.dialText
+            onClicked: { control.inputMode = control.inputMode == "dial" ? "keyboard" : "dial" }
         }
     }
 }

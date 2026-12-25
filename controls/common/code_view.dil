@@ -80,7 +80,38 @@ CodeView : Item {
     readonly property real markerWidth: lineHeight
     readonly property real arrowWidth: lineHeight * 0.8
     readonly property real numberWidth: charWidth * Math.max(3, ("" + lines.length).length) + 8
-    readonly property int  longest: control.longestLine()
+    // The longest line's columns. Kept by dil_measure(): lines added to the
+    // end of what was counted (a log that grows) are the only ones counted
+    // again, where every change of `lines` counted them all (controls review
+    // 2026-12-24).
+    property int    longest: 0
+    property int    dil_seen: 0
+    property string dil_head: ""
+    property string dil_tail: ""
+    function dil_measure() {
+        let n: int = control.lines.length
+        var from: int = 0
+        var most: int = 0
+        if control.dil_seen > 0 && n >= control.dil_seen
+           && control.lines[0].text == control.dil_head
+           && control.lines[control.dil_seen - 1].text == control.dil_tail {
+            from = control.dil_seen
+            most = control.longest
+        } else {
+            // Other lines: the widest row drawn is not theirs.
+            control.dil_widestEms = 0
+        }
+        for i in from..n {
+            let cols: int = control.dil_columns(control.lines[i].text, control.tabSize)
+            if cols > most { most = cols }
+        }
+        control.longest = most
+        control.dil_seen = n
+        control.dil_head = n > 0 ? control.lines[0].text : ""
+        control.dil_tail = n > 0 ? control.lines[n - 1].text : ""
+    }
+    onTabSizeChanged: { control.dil_seen = 0; control.dil_measure() }
+    Component.onCompleted: { control.dil_measure() }
     // How wide a row is: the longest line, or the view when that is wider --
     // or the widest row drawn so far, which a line of wide characters is
     // (its columns times charWidth fell short of it).
@@ -95,7 +126,7 @@ CodeView : Item {
     // (2026-12-16).
     property real dil_widestEms: 0
     readonly property real dil_widest: control.dil_widestEms > 0 ? control.dil_widestEms * control.fontSize + control.charWidth * 2 : 0
-    onLinesChanged: { control.dil_widestEms = 0 }
+    onLinesChanged: { control.dil_measure() }
 
     // The lines selected: `selectedLine` alone, or a range from where Shift
     // was first held to it. 0 and 0 when nothing is.

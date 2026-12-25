@@ -259,6 +259,21 @@ pub fn check_locked(cx: &Cx, me: ItemId) -> bool {
     }
 }
 
+/// Whether the control that is `other` is one of the same exclusive set as `me` -- the
+/// members of its exclusive ButtonGroup, or its `autoExclusive` siblings: where an arrow
+/// key on one of a set may go.
+pub fn check_peer(cx: &Cx, me: ItemId, other: ItemId) -> bool {
+    let Some(m) = cx.checks.members.get(&me) else { return false };
+    let exclusive = match find_group(cx, m.group) {
+        Some(g) => g.exclusive,
+        None => m.auto_exclusive,
+    };
+    if !exclusive {
+        return false;
+    }
+    cx.checks.members.get(&other).is_some_and(|o| together(cx, m, o))
+}
+
 pub fn check_leave(cx: &mut Cx, d: Dispatch<'_>, me: ItemId) {
     let Some(m) = cx.checks.members.remove(&me) else { return };
     cx.checks.unindex(&m);

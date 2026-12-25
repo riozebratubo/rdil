@@ -89,7 +89,7 @@ NavigationItem : ButtonBase {
     // A tab, as far as the roles a screen reader is told go: a button
     // that is checked while its page is shown.
     Accessible.role: Accessible.Button
-    Accessible.name: control.badge != "" ? control.text + ", " + control.badge : control.text
+    Accessible.name: control.badge != "" ? control.dil_plain(control.text) + ", " + control.badge : control.dil_plain(control.text)
     Accessible.checkable: true
     Accessible.checked: control.checked
 

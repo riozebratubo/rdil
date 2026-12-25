@@ -314,8 +314,45 @@ ButtonBase : ControlBase {
             control.dil_keyPressPoint()
             control.pressed()
             accepted = true
+        } else if (key == Dil.Key_Left || key == Dil.Key_Right || key == Dil.Key_Up || key == Dil.Key_Down)
+                  && modifiers == Dil.NoModifier && control.checkable
+                  && (control.autoExclusive || control.group.valid) {
+            // One of a set: the arrows go to the one before or after it and
+            // pick it, as a radio group's and a tab bar's do (controls review
+            // 2026-12-24: only Tab and Space reached them). Left and Right as
+            // they look; a key with nowhere to go is left for what is around.
+            let on: bool = key == Dil.Key_Down || (key == Dil.Key_Right) != control.LayoutMirroring.enabled
+            accepted = control.dil_arrowTo(key == Dil.Key_Up ? false : on)
         }
     }
+    // The next (or the one before) of the exclusive set this is one of, among
+    // what its parent holds, given the keyboard and picked as Space picks it.
+    // Whether there was one.
+    function dil_arrowTo(forward: bool) -> bool native {
+        let c = *self.c();
+        let me = self.dil_root_item();
+        let Some(parent) = self.cx().tree.get(me).and_then(|n| n.parent) else { return false };
+        let mut at = me;
+        let mut found = None;
+        for _ in 0..256 {
+            let Some(next) = self.cx().tree.next_in_chain(parent, Some(at), forward) else { break };
+            if next == me {
+                break;
+            }
+            if rdil_ui::checkgroup::check_peer(self.cx(), me, next) {
+                found = Some(next);
+                break;
+            }
+            at = next;
+        }
+        let Some(to) = found else { return false };
+        self.cx().tree.force_active_focus(to);
+        self.with_dispatch(|cx, d| rdil_ui::focus::offer_key(cx, d, &c, to, to, rdil_ui::keys::Key_Space));
+        return true;
+    }
+    // The label as it is shown and said: without its mnemonic's mark
+    // ("&Delete" is "Delete"), for a screen reader's name.
+    function dil_plain(t: string) -> string reads() native { return rdil_ui::mnemonic::shown(&t); }
     // Only a release whose press this button saw: a key release asks
     // `pressed` first, so a button the focus reached while Space was already
     // down -- a dialog's button, focus put back as a popup closes -- does not

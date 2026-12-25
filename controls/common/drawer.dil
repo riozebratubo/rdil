@@ -18,7 +18,8 @@
 // back. `position` runs from 0 (shut) to 1 (open) and is what everything here
 // is drawn from, so a screen can follow it too.
 //
-// `edge` is "left", "right", "top" or "bottom" -- Dil.LeftEdge and the rest;
+// `edge` is "left", "right", "top" or "bottom" -- Dil.LeftEdge and the rest
+// -- or "start" or "end", the left and the right turned over right to left;
 // the first two are `drawerWidth` wide and as tall as the screen, the others
 // `drawerHeight` tall and as wide as it. `interactive` turns the drag off,
 // leaving open() and close(). While it is open what is under it hears nothing,
@@ -31,6 +32,11 @@ Drawer : ControlBase {
     default property alias content: column.children
 
     property string edge: "left"
+    // "start" and "end" are the sides the language reads from and to: the
+    // left and the right, turned over right to left.
+    readonly property string dil_edge: control.edge == "start" ? (control.LayoutMirroring.enabled ? "right" : "left")
+                                     : control.edge == "end" ? (control.LayoutMirroring.enabled ? "left" : "right")
+                                     : control.edge
     property real   drawerWidth: Theme.drawerWidth
     property real   drawerHeight: control.height * 0.5
     property bool   interactive: true
@@ -146,12 +152,19 @@ Drawer : ControlBase {
     property bool dil_keysHeld: false
     property bool dil_saidHide: false
     property bool dil_saidClosed: false
-    readonly property bool fromRight: control.edge == "right"
-    readonly property bool horizontal: control.edge == "left" || control.edge == "right"
-    readonly property bool fromEnd: control.edge == "right" || control.edge == "bottom"
+    readonly property bool fromRight: control.dil_edge == "right"
+    readonly property bool horizontal: control.dil_edge == "left" || control.dil_edge == "right"
+    readonly property bool fromEnd: control.dil_edge == "right" || control.dil_edge == "bottom"
 
     // The panel's size along the way it slides, and the screen's.
-    readonly property real extent: control.horizontal ? control.drawerWidth : control.drawerHeight
+    // No bigger than the screen leaves it: a panel as wide as a narrow
+    // window (or wider) left none of the dimmed part to press, and ran off
+    // the far edge (controls review 2026-12-24).
+    readonly property real dil_panelW: control.width > 0
+        ? Math.min(control.drawerWidth, Math.max(control.width * 0.6, control.width - 56)) : control.drawerWidth
+    readonly property real dil_panelH: control.height > 0 ? Math.min(control.drawerHeight, control.height)
+                                                          : control.drawerHeight
+    readonly property real extent: control.horizontal ? control.dil_panelW : control.dil_panelH
     readonly property real span:   control.horizontal ? control.width : control.height
 
     // Where the panel is along that way: off the screen at 0, against its edge at 1.
@@ -166,10 +179,10 @@ Drawer : ControlBase {
     // The safe area, in an edge-to-edge window: the panel is drawn under the
     // bars and the cutout, what it holds is kept clear of them -- on the edges
     // of the screen the panel touches. Named and written as a ToolBar's.
-    property real safeTop:    Screen.edgeToEdge && control.edge != "bottom" ? Screen.safeTop : 0
-    property real safeBottom: Screen.edgeToEdge && control.edge != "top" ? Screen.safeBottom : 0
-    property real safeLeft:   Screen.edgeToEdge && control.edge != "right" ? Screen.safeLeft : 0
-    property real safeRight:  Screen.edgeToEdge && control.edge != "left" ? Screen.safeRight : 0
+    property real safeTop:    Screen.edgeToEdge && control.dil_edge != "bottom" ? Screen.safeTop : 0
+    property real safeBottom: Screen.edgeToEdge && control.dil_edge != "top" ? Screen.safeBottom : 0
+    property real safeLeft:   Screen.edgeToEdge && control.dil_edge != "right" ? Screen.safeLeft : 0
+    property real safeRight:  Screen.edgeToEdge && control.dil_edge != "left" ? Screen.safeRight : 0
 
     slot contentItem: column
     slot background: backgroundHolder
@@ -199,6 +212,31 @@ Drawer : ControlBase {
             }
             onClicked: { if control.interactive { control.close() } }
         }
+
+        // The dimmed part takes the drag too: an open drawer is pushed back
+        // from anywhere beside it, not only by the strip along its inner
+        // edge (controls review 2026-12-24). It takes the point only past
+        // the drag threshold, so a tap still closes.
+        DragHandler {
+            id: scrimDrag
+            target: null
+            enabled: control.interactive && control.position > 0
+            xAxis.enabled: control.horizontal
+            yAxis.enabled: !control.horizontal
+            onActiveChanged: {
+                if scrimDrag.active {
+                    control.dil_stopSlide()
+                    control.grabPosition = control.position
+                    control.dil_hold()
+                } else {
+                    control.settle(control.horizontal ? centroid.velocity.x : centroid.velocity.y)
+                }
+            }
+            onTranslationChanged: {
+                control.dragBy(control.horizontal ? scrimDrag.activeTranslation.x
+                                                  : scrimDrag.activeTranslation.y)
+            }
+        }
     }
 
     // The panel. The style's background reaches past the edge it comes from by
@@ -207,8 +245,8 @@ Drawer : ControlBase {
         id: panel
         x: control.horizontal ? control.panelPos : 0
         y: control.horizontal ? 0 : control.panelPos
-        width: control.horizontal ? control.drawerWidth : control.width
-        height: control.horizontal ? control.height : control.drawerHeight
+        width: control.horizontal ? control.dil_panelW : control.width
+        height: control.horizontal ? control.height : control.dil_panelH
         clip: false
 
         // The panel is solid to a press, as popups are: without this a
@@ -222,10 +260,10 @@ Drawer : ControlBase {
         StackLayout {
             id: backgroundHolder
             anchors.fill: parent
-            anchors.leftMargin:   control.edge == "left"   ? -Theme.drawerRadius : 0
-            anchors.rightMargin:  control.edge == "right"  ? -Theme.drawerRadius : 0
-            anchors.topMargin:    control.edge == "top"    ? -Theme.drawerRadius : 0
-            anchors.bottomMargin: control.edge == "bottom" ? -Theme.drawerRadius : 0
+            anchors.leftMargin:   control.dil_edge == "left"   ? -Theme.drawerRadius : 0
+            anchors.rightMargin:  control.dil_edge == "right"  ? -Theme.drawerRadius : 0
+            anchors.topMargin:    control.dil_edge == "top"    ? -Theme.drawerRadius : 0
+            anchors.bottomMargin: control.dil_edge == "bottom" ? -Theme.drawerRadius : 0
             clip: false
             // Shut, the panel is just off the screen, and its shadow was not:
             // a dark line down the edge of every screen with a drawer.
@@ -243,8 +281,8 @@ Drawer : ControlBase {
             rightPadding: control.rightPadding + control.safeRight
             // A Drawer keeps its content a corner radius clear of the edges that
             // are not the one it comes from.
-            topPadding: control.topPadding + control.safeTop + (control.edge != "top" ? Theme.drawerRadius : 0)
-            bottomPadding: control.bottomPadding + control.safeBottom + (control.edge != "bottom" ? Theme.drawerRadius : 0)
+            topPadding: control.topPadding + control.safeTop + (control.dil_edge != "top" ? Theme.drawerRadius : 0)
+            bottomPadding: control.bottomPadding + control.safeBottom + (control.dil_edge != "bottom" ? Theme.drawerRadius : 0)
             clip: false
             spacing: 0
 
@@ -315,6 +353,7 @@ Drawer : ControlBase {
     }
 
     function dragBy(d: real) {
+        if extent <= 0 { return }
         let by: real = d / extent
         let p: real = grabPosition + (fromEnd ? -by : by)
         position = p < 0 ? 0 : p > 1 ? 1 : p

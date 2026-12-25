@@ -522,8 +522,8 @@ global Theme {
     property color  navIconSelectedColor:      onSecondaryContainer
     property color  navLabelColor:             onSurfaceVariant
     property color  navLabelSelectedColor:     secondary
-    property real   navLabelFontSize:          12
-    property real   navLabelSelectedFontSize:  12
+    property real   navLabelFontSize:          12sp
+    property real   navLabelSelectedFontSize:  12sp
     property int    navLabelWeight:            500
     property int    navLabelSelectedWeight:    700
     property real   navLabelGap:               4
@@ -536,7 +536,7 @@ global Theme {
     property color  navBadgeTextColor:         onError
     property real   navBadgeSize:              16
     property real   navBadgeDotSize:           6
-    property real   navBadgeFontSize:          11
+    property real   navBadgeFontSize:          11sp
     property real   navSuiteBreakpoint:        600
 
     // LargeTopAppBar: the bar collapses from appBarLargeHeight
@@ -553,10 +553,10 @@ global Theme {
     property color  appBarDivider:             "#00000000"
     property color  appBarScrolledDivider:     "#00000000"
     property color  appBarTitleColor:          onSurface
-    property real   appBarSmallTitleSize:      22
+    property real   appBarSmallTitleSize:      22sp
     property int    appBarSmallTitleWeight:    400
-    property real   appBarMediumTitleSize:     26
-    property real   appBarLargeTitleSize:      32
+    property real   appBarMediumTitleSize:     26sp
+    property real   appBarLargeTitleSize:      32sp
     property int    appBarLargeTitleWeight:    400
     property bool   appBarTitleCentered:       false
     property bool   appBarLargeTitleFades:     true
@@ -623,7 +623,7 @@ global Theme {
     property real  dialogFooterHeight:   0              // at least, when there are buttons
     property real  dialogRadius:         shapeExtraLarge
     property real  dialogTitleFontSize:  headlineFontSize
-    property bool  dialogModal:          false
+    property bool  dialogModal:          true
     property color dialogButtonColor:    flatButtonTextColor
     // Expressive's menus: a rounder card, rows with their own rounded
     // highlight inset from its sides.
@@ -814,15 +814,15 @@ global Theme {
     property color timePickerPeriodColor:        tertiaryContainer
     property color timePickerOnPeriodColor:      onTertiaryContainer
     property real  timePickerBoxRadius:          12
-    property real  timePickerDisplayFontSize:    52
-    property real  timePickerNumberFontSize:     18
+    property real  timePickerDisplayFontSize:    52sp
+    property real  timePickerNumberFontSize:     18sp
 
     // DatePicker / DatePickerDialog (date_picker.dil): a day's square, the
     // day's text, the large date over the dialog; `datePickerCircle` marks a
     // day with a disc (else a rounded box `datePickerCellRadius` round).
     property real  datePickerCellSize:          40
-    property real  datePickerFontSize:          14
-    property real  datePickerHeadlineFontSize:  32
+    property real  datePickerFontSize:          14sp
+    property real  datePickerHeadlineFontSize:  32sp
     property bool  datePickerCircle:            true
     property real  datePickerCellRadius:        20
     property color datePickerSelectedColor:     accent

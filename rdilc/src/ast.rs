@@ -1581,6 +1581,9 @@ pub struct SlotDecl {
     pub holder_kind: String,
     pub repeat_block: Option<ElemId>,
     pub count_prop: String,
+    /// The property the block's range starts at (`for i in control.first..control.last`,
+    /// a window of a long list); "" for a block that counts from 0.
+    pub from_prop: String,
     pub click_fn: String,
     pub click_loc: Loc,
 }

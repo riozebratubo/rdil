@@ -45,6 +45,12 @@ import "item_delegate.dil"
 AutocompleteField : ControlBase {
     id: control
 
+    // How its list comes and goes: the style's, as a ComboBox's list (it
+    // had the popup layer's own, whatever the style).
+    property real enterDuration: Theme.popupEnterDuration
+    property real exitDuration: Theme.popupExitDuration
+    property real enterScale: Theme.popupEnterScale
+
     property list<string> model: []
     property bool   filtering: true
     property string filterMode: "contains"
@@ -100,6 +106,7 @@ AutocompleteField : ControlBase {
             // Return gave "Row 12").
             control.highlightedIndex = -1
             rowsView.contentY = 0
+            control.dil_escaped = false
             control.dil_refilter()
             control.dil_showIfAny()
             control.textEdited()
@@ -113,7 +120,7 @@ AutocompleteField : ControlBase {
             }
         }
         onEditingFinished: { control.editingFinished() }
-        onVisualFocusChanged: { if !field.visualFocus { control.close() } }
+        onVisualFocusChanged: { if !field.visualFocus { control.close(); control.dil_escaped = false } }
     }
 
     // The keys reach here from the field: a one-line editor leaves the
@@ -147,16 +154,20 @@ AutocompleteField : ControlBase {
         accepted = false
         if control.opened {
             control.close()
+            // Shut by Escape, it stays shut until something is typed: rows
+            // that came late (a lookup's answer) opened it again.
+            control.dil_escaped = true
             accepted = true
         }
     }
+    property bool dil_escaped: false
 
     // A model the app changes (filtering off, or a list that arrives later)
     // shows at once while the field is being typed into.
     onModelChanged: {
         control.dil_rekey()
         control.dil_refilter()
-        if control.visualFocus { control.dil_showIfAny() }
+        if control.visualFocus && !control.dil_escaped { control.dil_showIfAny() }
     }
 
     // ---- the rows ---------------------------------------------------------
@@ -371,9 +382,13 @@ AutocompleteField : ControlBase {
         }
         let (me, list) = (self.dil_root_item(), self.list_item());
         let max_height = self.max_popup_height() as f32;
+        let (enter, exit, grow) = (self.enter_duration() as f32, self.exit_duration() as f32, self.enter_scale() as f32);
         let dismissed = self.fire_dil_dismissed_();
         let p = rdil_ui::popup::popup_of(self.cx(), me);
         p.content = Some(list);
+        p.enter_ms = enter;
+        p.exit_ms = exit;
+        p.enter_scale = grow;
         p.anchor = Some(me);
         p.gap = 4.0;
         p.max_height = max_height;

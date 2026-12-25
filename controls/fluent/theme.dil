@@ -507,8 +507,8 @@ global Theme {
     property color  navIconSelectedColor:      onSurface
     property color  navLabelColor:             onSurfaceVariant
     property color  navLabelSelectedColor:     onSurface
-    property real   navLabelFontSize:          12
-    property real   navLabelSelectedFontSize:  12
+    property real   navLabelFontSize:          12sp
+    property real   navLabelSelectedFontSize:  12sp
     property int    navLabelWeight:            400
     property int    navLabelSelectedWeight:    600
     property real   navLabelGap:               2
@@ -521,7 +521,7 @@ global Theme {
     property color  navBadgeTextColor:         "#ffffff"
     property real   navBadgeSize:              16
     property real   navBadgeDotSize:           6
-    property real   navBadgeFontSize:          11
+    property real   navBadgeFontSize:          11sp
     property real   navSuiteBreakpoint:        600
 
     // LargeTopAppBar: the bar collapses from appBarLargeHeight
@@ -538,10 +538,10 @@ global Theme {
     property color  appBarDivider:             "#00000000"
     property color  appBarScrolledDivider:     outlineVariant
     property color  appBarTitleColor:          onSurface
-    property real   appBarSmallTitleSize:      20
+    property real   appBarSmallTitleSize:      20sp
     property int    appBarSmallTitleWeight:    600
-    property real   appBarMediumTitleSize:     24
-    property real   appBarLargeTitleSize:      28
+    property real   appBarMediumTitleSize:     24sp
+    property real   appBarLargeTitleSize:      28sp
     property int    appBarLargeTitleWeight:    600
     property bool   appBarTitleCentered:       false
     property bool   appBarLargeTitleFades:     true
@@ -816,15 +816,15 @@ global Theme {
     property color timePickerPeriodColor:        secondaryContainer
     property color timePickerOnPeriodColor:      onSecondaryContainer
     property real  timePickerBoxRadius:          12
-    property real  timePickerDisplayFontSize:    52
-    property real  timePickerNumberFontSize:     18
+    property real  timePickerDisplayFontSize:    52sp
+    property real  timePickerNumberFontSize:     18sp
 
     // DatePicker / DatePickerDialog (date_picker.dil): a day's square, the
     // day's text, the large date over the dialog; `datePickerCircle` marks a
     // day with a disc (else a rounded box `datePickerCellRadius` round).
     property real  datePickerCellSize:          40
-    property real  datePickerFontSize:          14
-    property real  datePickerHeadlineFontSize:  24
+    property real  datePickerFontSize:          14sp
+    property real  datePickerHeadlineFontSize:  24sp
     property bool  datePickerCircle:            false
     property real  datePickerCellRadius:        4
     property color datePickerSelectedColor:     accent

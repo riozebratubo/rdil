@@ -181,6 +181,7 @@ LargeTopAppBar : Item {
             elide: Text.ElideRight
             x: Theme.appBarSideMargin
             width: Math.max(1, control.width - 2 * Theme.appBarSideMargin)
+            horizontalAlignment: control.dil_mirrored ? Text.AlignRight : Text.AlignLeft
             y: parent.height - implicitHeight - Theme.appBarLargeTitleBottom
             opacity: Theme.appBarLargeTitleFades ? 1 - control.collapsedFraction : 1
         }

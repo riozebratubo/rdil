@@ -55,7 +55,15 @@ ButtonBackground : Item {
                        : art.solid ? Theme.accentFillDisabled : Theme.controlFillDisabled)
         : art.subtle ? (art.pressed ? Theme.subtleFillTertiary : art.hovered ? Theme.subtleFillSecondary : "#00000000")
         : art.solid ? (art.pressed ? Dil.alpha(art.fill, 0.8) : art.hovered ? Dil.alpha(art.fill, 0.9) : art.fill)
+        : art.own ? (art.pressed ? Dil.alpha(art.fill, art.fill.a * 0.8) : art.hovered ? Dil.alpha(art.fill, art.fill.a * 0.9) : art.fill)
         : art.pressed ? Theme.controlFillTertiary : art.hovered ? Theme.controlFillSecondary : art.fill
+    // A see-through colour a screen gave the button, not one of the style's
+    // own fills: dimmed as a solid one is. It was taken for the standard
+    // fill and replaced by it under the pointer (controls review 2026-12-24).
+    readonly property bool own: !art.subtle && !art.solid
+                                && !(art.fill == Theme.buttonColor || art.fill == Theme.flatCheckedButtonColor
+                                     || art.fill == Theme.toolButtonHighlightedColor || art.fill == Theme.spinBoxColor
+                                     || art.fill == Theme.flatHighlightedButtonColor)
 
     // The rim: a screen's own outline wins; otherwise WinUI's, none on a subtle
     // or a disabled accent button, and flat while pressed.

@@ -28,6 +28,10 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 RUST = os.path.normpath(os.path.join(HERE, "..", ".."))
 REPO = os.path.normpath(os.path.join(RUST, ".."))
+# DIL beside this repository in a folder of its own (../dil is its repository, with
+# dil/controls in it), where it once was this repository's parent.
+if not os.path.isdir(os.path.join(REPO, "dil", "controls")) and os.path.isdir(os.path.join(REPO, "dil", "dil", "controls")):
+    REPO = os.path.join(REPO, "dil")
 SRC = os.path.join(REPO, "dil", "controls")
 DST = os.path.join(RUST, "controls")
 ORIGIN = os.path.join(DST, "ORIGIN.txt")

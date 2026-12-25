@@ -43,7 +43,7 @@ ItemDelegate : ButtonBase {
     // A row a screen reader can name and press: a list's, a combo box's list's,
     // a Menu's item.
     Accessible.role: Accessible.Button
-    Accessible.name: control.text
+    Accessible.name: control.dil_plain(control.text)
     Accessible.checkable: control.checkable
     Accessible.checked: control.checked
 

@@ -229,9 +229,24 @@ Review1123dShrink : Item {
     property list<string> comboRows: ["One", "Two", "Three", "Four", "Five"]
     ComboBox { id: combo; objectName: "combo"; x: 16; y: 500; width: 160; model: root.comboRows }
     function openCombo() { combo.open() }
+    function comboTo(i: int) { combo.highlight(i) }
     readonly property int comboIndex: combo.currentIndex
     readonly property int comboHi: combo.highlightedIndex
     readonly property string comboText: combo.currentText
+
+    // ---- a long list, with a delegate of the screen's own: only the rows in
+    // sight are made, and the delegate's elements run with them ---------------
+    property list<string> longRows: []
+    ComboBox {
+        id: longCombo; objectName: "longCombo"; x: 560; y: 500; width: 200
+        model: root.longRows
+        delegate: ItemDelegate { text: index < root.longRows.length ? "d " + root.longRows[index] : "" }
+    }
+    function openLong() { longCombo.open() }
+    function longTo(i: int) { longCombo.highlight(i) }
+    readonly property int longIndex: longCombo.currentIndex
+    readonly property string longText: longCombo.currentText
+    readonly property int longMade: longCombo.dil_winLast - longCombo.dil_winFirst
 
     // ---- a Tumbler whose values shrink while it is spun to the end ---------
     property list<string> tumblerRows: ["0", "1", "2", "3", "4", "5", "6", "7"]

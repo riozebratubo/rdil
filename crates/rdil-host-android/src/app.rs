@@ -122,6 +122,10 @@ struct AppLoop {
 
     started_ms: f64,
     first_shown: bool,
+    /// idle_frame(): the queued closures the last windowless build left untaken, and
+    /// whether one more build follows
+    me_left: usize,
+    me_again: bool,
     frames: i32,
     /// how light what is behind the status bar is, edge to edge; below 0 not known
     edge_lum: f32,
@@ -155,6 +159,7 @@ impl AppLoop {
         let Some(how) = self.egl.open(&w, current) else { return };
         self.damage.reset(); // a new surface: its buffers hold nothing yet
         self.swap_retry.shown(); // ...and has failed no swap: the last window's failures are not its own
+        (self.me_left, self.me_again) = (0, false); // drawn frames take what is queued from here on
         self.sched.dirty = true;
         if how == Opened::New {
             self.new_context();
@@ -547,6 +552,21 @@ impl AppLoop {
         // a task asking for the next frame is looked at again a period later, not at once
         let p = self.period();
         rdil_ui::hostloop::idle_frame(&mut self.cx, self.screen.as_deref_mut(), &mut self.sched, now, p);
+        // What a callback queued for its screen (`self.me().with(..)`: a network answer's
+        // handler) runs in a built frame, and there is none to draw: the screen is built
+        // without one, as at Stop, or the handler waited for the app to come back -- and
+        // with it whatever it would have started (the next request of a chain). Once more
+        // after closures ran, for what a holder reads of a held component. Closures nobody
+        // took (their component is gone) earn no build of their own: only a new one does.
+        let waiting = rdil_ui::me::pending(&mut self.cx);
+        if waiting != self.me_left || self.me_again {
+            self.frame_without_surface();
+            let left = rdil_ui::me::pending(&mut self.cx);
+            self.me_again = left < waiting;
+            self.me_left = left;
+            let wanted = self.cx.frame_wanted_in();
+            self.sched.take_idle(wanted, now, p);
+        }
     }
 
     /// Full screen, or with only the navigation bar hidden, the band above the safe area (a
@@ -1007,6 +1027,8 @@ pub fn start(init: fn(&mut Cx), main: impl FnOnce(&mut Application) -> i32) -> E
         props: Props::default(),
         started_ms,
         first_shown: false,
+        me_left: 0,
+        me_again: false,
         frames: 0,
         edge_lum: -1.0,
         started: false,

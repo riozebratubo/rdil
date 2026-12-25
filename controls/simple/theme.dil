@@ -180,7 +180,7 @@ global Theme {
     property real radius:        10
     property real smallRadius:   6
     property real controlHeight: 36
-    property real touchTarget:   40
+    property real touchTarget:   44
 
     // A text size as this style measures it, the height of the line. With an
     // app built with FONT_SIZES em every size is the em, and this
@@ -388,8 +388,8 @@ global Theme {
     property color  navIconSelectedColor:      onSecondaryContainer
     property color  navLabelColor:             onSurfaceVariant
     property color  navLabelSelectedColor:     onSurface
-    property real   navLabelFontSize:          12
-    property real   navLabelSelectedFontSize:  12
+    property real   navLabelFontSize:          12sp
+    property real   navLabelSelectedFontSize:  12sp
     property int    navLabelWeight:            500
     property int    navLabelSelectedWeight:    700
     property real   navLabelGap:               4
@@ -402,7 +402,7 @@ global Theme {
     property color  navBadgeTextColor:         onError
     property real   navBadgeSize:              16
     property real   navBadgeDotSize:           6
-    property real   navBadgeFontSize:          11
+    property real   navBadgeFontSize:          11sp
     property real   navSuiteBreakpoint:        600
 
     // LargeTopAppBar: the bar collapses from appBarLargeHeight
@@ -419,10 +419,10 @@ global Theme {
     property color  appBarDivider:             "#00000000"
     property color  appBarScrolledDivider:     "#00000000"
     property color  appBarTitleColor:          onSurface
-    property real   appBarSmallTitleSize:      22
+    property real   appBarSmallTitleSize:      22sp
     property int    appBarSmallTitleWeight:    400
-    property real   appBarMediumTitleSize:     24
-    property real   appBarLargeTitleSize:      28
+    property real   appBarMediumTitleSize:     24sp
+    property real   appBarLargeTitleSize:      28sp
     property int    appBarLargeTitleWeight:    400
     property bool   appBarTitleCentered:       false
     property bool   appBarLargeTitleFades:     true
@@ -491,7 +491,7 @@ global Theme {
     property real  dialogFooterHeight:   0              // at least, when there are buttons
     property real  dialogRadius:         12
     property real  dialogTitleFontSize:  titleFontSize
-    property bool  dialogModal:          false
+    property bool  dialogModal:          true
     property color dialogButtonColor:    flatButtonTextColor
     property real  menuWidth:            200
     property bool  menuFixedWidth:       false   // at least menuWidth, growing to the items
@@ -700,15 +700,15 @@ global Theme {
     property color timePickerPeriodColor:        secondaryContainer
     property color timePickerOnPeriodColor:      onSecondaryContainer
     property real  timePickerBoxRadius:          12
-    property real  timePickerDisplayFontSize:    52
-    property real  timePickerNumberFontSize:     18
+    property real  timePickerDisplayFontSize:    52sp
+    property real  timePickerNumberFontSize:     18sp
 
     // DatePicker / DatePickerDialog (date_picker.dil): a day's square, the
     // day's text, the large date over the dialog; `datePickerCircle` marks a
     // day with a disc (else a rounded box `datePickerCellRadius` round).
     property real  datePickerCellSize:          40
-    property real  datePickerFontSize:          14
-    property real  datePickerHeadlineFontSize:  26
+    property real  datePickerFontSize:          14sp
+    property real  datePickerHeadlineFontSize:  26sp
     property bool  datePickerCircle:            true
     property real  datePickerCellRadius:        20
     property color datePickerSelectedColor:     accent

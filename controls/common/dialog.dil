@@ -238,6 +238,9 @@ Dialog : ControlBase {
             clip: false
             Label {
                 text: control.title
+                // Said as a heading: what the dialog is, to a screen reader
+                // that lands in it.
+                Accessible.role: Accessible.Header
                 fontSize: Theme.dialogTitleFontSize
                 color: Theme.onSurface
                 visible: control.title != ""

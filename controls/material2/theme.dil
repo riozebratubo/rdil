@@ -347,8 +347,8 @@ global Theme {
     property color  navIconSelectedColor:      primary
     property color  navLabelColor:             onSurfaceVariant
     property color  navLabelSelectedColor:     primary
-    property real   navLabelFontSize:          12
-    property real   navLabelSelectedFontSize:  14
+    property real   navLabelFontSize:          12sp
+    property real   navLabelSelectedFontSize:  14sp
     property int    navLabelWeight:            400
     property int    navLabelSelectedWeight:    400
     property real   navLabelGap:               4
@@ -361,7 +361,7 @@ global Theme {
     property color  navBadgeTextColor:         onError
     property real   navBadgeSize:              16
     property real   navBadgeDotSize:           8
-    property real   navBadgeFontSize:          11
+    property real   navBadgeFontSize:          11sp
     property real   navSuiteBreakpoint:        600
 
     // LargeTopAppBar: the prominent bar (128 dp) collapsing to the plain one.
@@ -477,7 +477,7 @@ global Theme {
     property real  popupEnterScale:      0.8
     property real  toolTipFadeDuration:  150
     property real  toolTipDelay:         500
-    property real  toolTipTimeout:       1500
+    property real  toolTipTimeout:       3000
     property real  toolTipGap:           16
     property real  toolTipHorizontalPadding: 16
     property real  toolTipMinHeight:     32
@@ -611,13 +611,13 @@ global Theme {
     property color timePickerPeriodColor:        primaryContainer
     property color timePickerOnPeriodColor:      onPrimaryContainer
     property real  timePickerBoxRadius:          4
-    property real  timePickerDisplayFontSize:    56
-    property real  timePickerNumberFontSize:     16
+    property real  timePickerDisplayFontSize:    56sp
+    property real  timePickerNumberFontSize:     16sp
 
     // DatePicker / DatePickerDialog.
     property real  datePickerCellSize:          40
-    property real  datePickerFontSize:          14
-    property real  datePickerHeadlineFontSize:  32
+    property real  datePickerFontSize:          14sp
+    property real  datePickerHeadlineFontSize:  32sp
     property bool  datePickerCircle:            true
     property real  datePickerCellRadius:        20
     property color datePickerSelectedColor:     primary

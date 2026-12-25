@@ -230,12 +230,20 @@ MessageDialog : Item {
                 color: Theme.onSurfaceVariant
                 visible: control.informativeText != ""
             }
-            Label {
+            // The details -- a trace, an error's text -- can be selected and
+            // copied: a read-only editor, where a Label's text could only be
+            // read (controls review 2026-12-24).
+            TextEdit {
                 Layout.fillWidth: true
-                text: control.detailedText
-                wrapMode: Text.WordWrap
-                color: Theme.onSurfaceVariant
                 visible: control.detailedText != ""
+                text: control.detailedText
+                readOnly: true
+                selectByMouse: true
+                wrapMode: "WordWrap"
+                color: Theme.onSurfaceVariant
+                font.pixelSize: Theme.fontSize
+                selectionColor: Theme.accent
+                selectedTextColor: Theme.onAccent
             }
         }
         }

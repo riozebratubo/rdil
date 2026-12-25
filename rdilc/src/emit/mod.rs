@@ -7892,7 +7892,7 @@ rdil_test::rdil_test_rows!({name}, {}, {row}, [{}], |dil_row| {{
                 let (fed_new, fed_gone) = self.feed_code(b, &vp);
                 let mut held_new = String::new();
                 for (cxx, _) in self.held_slots(info, bid).iter().filter(|_| b.owning_repeat.is_none()) {
-                    let _ = writeln!(held_new, "            if let Some(Some(dil_it)) = usize::try_from(at).ok().and_then(|i| self.dil_slot_{cxx}_items.get(i)).copied() {{\n                self.rep{n}_fill_{cxx}(cx, {vp}.len() - 1, Some(dil_it));\n            }}");
+                    let _ = writeln!(held_new, "            if let Some(Some(dil_it)) = usize::try_from(at.wrapping_sub(from)).ok().and_then(|i| self.dil_slot_{cxx}_items.get(i)).copied() {{\n                self.rep{n}_fill_{cxx}(cx, {vp}.len() - 1, Some(dil_it));\n            }}");
                 }
                 let _ = writeln!(o, "\n    /// As many copies of block {n} as `n`, numbered from `from`: the ones past the end go, new\n    /// ones are made, and what holds them lists its children again.\n    fn rep{n}_resize(&mut self, cx: &mut Cx{kp}, n: i32, from: i32) {{\n        let n = n.max(0) as usize;\n        let resized = {vp}.len() != n;\n{made}        if {vp}.len() < n {{\n            self.grew = true;\n        }}\n        while {vp}.len() > n {{\n{gone}{fed_gone}            if let Some(r) = {vp}.pop() {{", gone = self.block_event_queue(b, &vp).0);
                 let _ = writeln!(o, "                Self::rep{n}_drop(cx, r);");

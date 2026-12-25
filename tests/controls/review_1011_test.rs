@@ -37,7 +37,7 @@ rdil_test!(ControlsPass17, spin_box_row_look_centres_its_buttons_on_the_number, 
     if T::spin_box_outlined(s.cx()) {
         return; // the outlined look: skipped
     }
-    let (sp, mi) = (s.rect("#spn"), s.rect("text:'-'"));
+    let (sp, mi) = (s.rect("#spn"), s.rect("text:'−'"));
     let (want, got) = (sp.y + sp.h * 0.5, mi.y + mi.h * 0.5);
     expect2!((got - want).abs() <= 1.0, format!("the - of a SpinBox is centred at y {got}; the control's middle is {want} (SpinBox {sp:?}, '-' {mi:?})"));
 });

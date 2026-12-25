@@ -48,9 +48,10 @@ DatePickerDialog : Item {
     property string inputMode: "calendar"
     property bool   showModeToggle: true
     property bool   adjacentDaysSelectable: true
-    property string inputFormat: !control.showTime || control.range ? "yyyy-MM-dd"
-                                 : control.is24Hour ? (control.showSeconds ? "yyyy-MM-dd HH:mm:ss" : "yyyy-MM-dd HH:mm")
-                                 : (control.showSeconds ? "yyyy-MM-dd h:mm:ss AP" : "yyyy-MM-dd h:mm AP")
+    // "": the picker's own, the language's short date (DatePicker.inputFormat);
+    // `dateFormat` is the date's part alone ("": the language's).
+    property string inputFormat: ""
+    property string dateFormat: ""
     property real   cellSize: Theme.datePickerCellSize
     property real   fontSize: Theme.datePickerFontSize
     property string title: control.range ? dTr("Select dates") : dTr("Select date")
@@ -215,7 +216,8 @@ DatePickerDialog : Item {
                 is24Hour: control.is24Hour
                 showModeToggle: control.showModeToggle
                 adjacentDaysSelectable: control.adjacentDaysSelectable
-                inputFormat: control.inputFormat
+                dateFormat: control.dateFormat != "" ? control.dateFormat : picker.dil_dateFormat
+                inputFormat: control.inputFormat != "" ? control.inputFormat : picker.dil_defaultFormat
                 cellSize: control.cellSize
                 fontSize: control.fontSize
                 previousMonthText: control.previousMonthText

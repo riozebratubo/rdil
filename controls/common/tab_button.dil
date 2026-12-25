@@ -63,7 +63,7 @@ TabButton : ButtonBase {
 
     // A tab a screen reader can name and say is the one picked.
     Accessible.role: Accessible.Button
-    Accessible.name: control.text
+    Accessible.name: control.dil_plain(control.text)
     Accessible.checkable: true
     Accessible.checked: control.checked
 

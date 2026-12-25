@@ -88,7 +88,12 @@ ColorPickerSwatches : Item {
 
             MouseArea {
                 id: hit
+                // A press just beside a swatch is that swatch's: its area
+                // reaches into the gap round it, short of the middle by 1 dp
+                // -- so a press dead between two swatches (or four) is still
+                // no one's, as it was, and a 32 dp swatch is a 38 dp target.
                 anchors.fill: parent
+                anchors.margins: -Math.max(0, control.spacing * 0.5 - 1)
                 z: 2
                 hoverEnabled: control.hoverEnabled
                 cursorShape: Dil.PointingHandCursor

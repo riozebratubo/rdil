@@ -111,6 +111,10 @@ Dial : Item {
     // direction); letting go sets the value where the finger is (only with
     // the grab kept), so a tap turns nothing.
     property bool dil_taken: false
+    // Whether this drag has the needle under the finger: one that began away
+    // from it (more than half the range) has not until its first move, which
+    // is where the finger points and not a crossing of the gap (turnTo).
+    property bool dil_tracked: false
     MouseArea {
         id: area
         anchors.fill: parent
@@ -125,6 +129,12 @@ Dial : Item {
             control.dil_grabY = y
             control.dil_grabPos = control.dil_valuePos
             control.dil_dragPos = control.dil_valuePos
+            // Pressed on the needle (within half the range of it), the drag
+            // has it from the start, and its moves are judged for crossing
+            // the gap as ever; pressed away from it, the first move is where
+            // the finger points.
+            control.dil_tracked = control.inputMode != Dial.Circular
+                                  || Math.abs(control.dil_circularPos(x, y) - control.dil_valuePos) <= 0.5
         }
         onPositionChanged: {
             if !area.pressed { return }
@@ -171,11 +181,15 @@ Dial : Item {
     Keys.onPressed: {
         if key == Dil.Key_Home { control.dil_keyHeld = true; control.set(control.mirrored ? control.to : control.from); accepted = true }
         if key == Dil.Key_End  { control.dil_keyHeld = true; control.set(control.mirrored ? control.from : control.to); accepted = true }
+        // Page Up and Page Down: a fifth of the range in whole steps, as a
+        // Slider's.
+        if key == Dil.Key_PageUp { control.dil_keyHeld = true; control.dil_pageBy(1); accepted = true }
+        if key == Dil.Key_PageDown { control.dil_keyHeld = true; control.dil_pageBy(-1); accepted = true }
     }
     Keys.onReleased: {
         if control.dil_keyHeld &&
            (key == Dil.Key_Left || key == Dil.Key_Right || key == Dil.Key_Up || key == Dil.Key_Down ||
-            key == Dil.Key_Home || key == Dil.Key_End) {
+            key == Dil.Key_Home || key == Dil.Key_End || key == Dil.Key_PageUp || key == Dil.Key_PageDown) {
             control.dil_keyHeld = false
             accepted = true
         }
@@ -210,9 +224,13 @@ Dial : Item {
         if control.inputMode == Dial.Circular {
             p = control.dil_circularPos(x, y)
             // On a travel of 180 degrees or more, a move over more than half
-            // the range is the finger crossing the gap.
+            // the range is the finger crossing the gap -- once the needle is
+            // under the finger. The first move of a drag that began away
+            // from the needle is not one: taken for a crossing, a dial at 0
+            // pointed at from past its middle turned nothing for as long as
+            // the finger stayed there (controls review 2026-12-24).
             let jump: real = p - control.position
-            if dragging && Math.abs(control.endAngle - control.startAngle) >= 180 && Math.abs(jump) > 0.5 {
+            if dragging && control.dil_tracked && Math.abs(control.endAngle - control.startAngle) >= 180 && Math.abs(jump) > 0.5 {
                 if !control.wrap { return }
                 control.wrapped(jump < 0 ? Dial.Clockwise : Dial.CounterClockwise)
             }
@@ -223,6 +241,7 @@ Dial : Item {
             if room > 0 { p = Math.min(1, Math.max(0, control.dil_grabPos + went / room)) }
         }
         control.dil_dragPos = control.snapMode == Dial.SnapAlways ? control.dil_snapPos(p) : p
+        control.dil_tracked = true
         if control.live { control.set(control.from + control.dil_dragPos * control.span) }
     }
 
@@ -271,6 +290,14 @@ Dial : Item {
     function nudge(by: int) {
         let step: real = control.dil_step()
         control.set(control.value + (control.to >= control.from ? by : -by) * step)
+    }
+
+    // A Page key's: a fifth of the range in whole steps, one at least.
+    function dil_pageBy(by: int) {
+        let step: real = control.dil_step()
+        if step <= 0 { return }
+        let page: real = Math.max(1, Math.round(Math.abs(control.to - control.from) * 0.2 / step)) * step
+        control.set(control.value + (control.to >= control.from ? by : -by) * page)
     }
 
     // increase() and decrease(): a step, bounded, and no `moved`.

@@ -19,6 +19,8 @@ DatePickerProbe : Item {
         spacing: 24
 
         DatePicker {
+
+            dateFormat: "yyyy-MM-dd"
             id: single
             objectName: "single"
             selectedDate: Date.ymd(2026, 10, 23)
@@ -27,12 +29,14 @@ DatePickerProbe : Item {
             onEdited: { root.edits = root.edits + 1 }
         }
         DateRangePicker {
+            dateFormat: "yyyy-MM-dd"
             id: span
             objectName: "span"
             onEdited: { root.rangeEdits = root.rangeEdits + 1 }
             Component.onCompleted: { span.showDate(Date.ymd(2026, 10, 1)) }
         }
         DatePicker {
+            dateFormat: "yyyy-MM-dd"
             id: timed
             objectName: "timed"
             showTime: true
@@ -42,6 +46,7 @@ DatePickerProbe : Item {
 
     // An app's: the neighbouring months' days drawn, not picked.
     DatePicker {
+        dateFormat: "yyyy-MM-dd"
         id: noAdj
         objectName: "noAdj"
         x: 16
@@ -51,6 +56,8 @@ DatePickerProbe : Item {
     }
 
     DatePickerDialog {
+
+        dateFormat: "yyyy-MM-dd"
         id: dlg
         selectedDate: Date.ymd(2026, 10, 23)
         maximumDate: Date.ymd(2026, 11, 31)

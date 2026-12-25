@@ -17,12 +17,15 @@ Dp33Probe : Item {
         spacing: 24
 
         DatePicker {
+
+            dateFormat: "yyyy-MM-dd"
             id: single
             objectName: "single"
             selectedDate: Date.ymd(2026, 10, 23)
             onEdited: { root.edits = root.edits + 1 }
         }
         DateRangePicker {
+            dateFormat: "yyyy-MM-dd"
             id: span
             objectName: "span"
             inputMode: "keyboard"
@@ -30,6 +33,7 @@ Dp33Probe : Item {
         }
         // A phone's room: less than 7 * cellSize, the time with AM/PM and seconds.
         DatePicker {
+            dateFormat: "yyyy-MM-dd"
             id: narrow
             objectName: "narrow"
             width: 260
@@ -41,6 +45,8 @@ Dp33Probe : Item {
     }
 
     DatePickerDialog {
+
+        dateFormat: "yyyy-MM-dd"
         id: dlg
         selectedDate: Date.ymd(2026, 10, 23)
     }

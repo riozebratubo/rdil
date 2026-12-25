@@ -101,6 +101,13 @@ TextArea : ControlBase {
     // has focus.
     property color Material.accent: Theme.accent
 
+    // What is in it is wrong: the box is drawn as it is with the keyboard in
+    // it, in the style's error colour, and so is its floating label. The
+    // screen says when -- `invalid: !field.acceptableInput`, or its own rule
+    // (DIL's own; a field had no way to show a mistake).
+    property bool invalid: false
+    readonly property color dil_accent: control.invalid ? Theme.error : control.Material_accent
+
     // The room between the box and the text: a TextField's (TextArea
     // pads textFieldHorizontalPadding at the sides and textFieldVerticalPadding
     // at the foot). `padding` is the horizontal one, `verticalPadding` the
@@ -143,12 +150,18 @@ TextArea : ControlBase {
     // The floating label's side, as the text's alignment has it: 0 the
     // left, 1 the middle, 2 the right (the placeholder follows the
     // effectiveHorizontalAlignment, and the outline's gap moves with it).
+    // "left" and "right" are sides and stay where they say; "start" and "end"
+    // turn over right to left. ("right" was taken for "end" and mirrored.)
     readonly property int dil_labelAlign: control.horizontalAlignment == "center" ? 1
-        : ((control.horizontalAlignment == "end" || control.horizontalAlignment == "right") != control.mirrored) ? 2 : 0
+        : control.horizontalAlignment == "right" ? 2
+        : control.horizontalAlignment == "left" ? 0
+        : ((control.horizontalAlignment == "end") != control.mirrored) ? 2 : 0
 
     // The floating label's size, 0.8 up on the outline.
     property real dil_labelScale: control.floated ? 0.8 : 1
     Behavior on dil_labelScale { NumberAnimation { duration: 300; easing.type: Easing.OutSine } }
+    // How far the label has floated, 0 at rest to 1 on the outline.
+    readonly property real dil_labelFloat: (1 - control.dil_labelScale) / 0.2
 
     // The floating label's room -- the field less its side paddings -- and
     // the width it is drawn at: its own, or the room when that is less.
@@ -187,7 +200,9 @@ TextArea : ControlBase {
 
     Accessible.role: Accessible.EditableText
     Accessible.name: control.placeholderText
-    Accessible.description: control.text
+    // The start of a long text, not all of it: a document was handed over
+    // whole at every key.
+    Accessible.description: edit.length > 2000 ? control.text.slice(0, 2000) : control.text
 
     slot background: boxHolder
     slot contentItem: editHolder
@@ -198,11 +213,11 @@ TextArea : ControlBase {
         anchors.topMargin: control.topInset
         clip: false
         TextFieldBox {
-            focused: control.visualFocus
+            focused: control.visualFocus || control.invalid
             hovered: control.hovered
             active: control.enabled
             filled: edit.text != "" || edit.activeFocus
-            accent: control.Material_accent
+            accent: control.dil_accent
             // Where the label floats: with the text's alignment (dil_labelAlign).
             gapStart: control.dil_labelAlign == 1 ? (control.width - control.dil_labelW * 0.8) * 0.5
                     : control.dil_labelAlign == 2 ? control.width - control.rightPadding - control.dil_labelW * 0.8
@@ -232,6 +247,7 @@ TextArea : ControlBase {
             maxWidth: control.dil_labelRoom
             elide: Text.ElideRight
             color: !control.enabled ? Theme.disabledText
+                 : control.invalid ? Theme.error
                  : control.floated && edit.activeFocus ? control.Material_accent : control.placeholderColor
             font.pixelSize: control.font_pixelSize
             font.family: control.font_family
@@ -241,7 +257,9 @@ TextArea : ControlBase {
             // Floated, its middle on the box's top edge; at rest, where the
             // first line of text sits (the target y for an area with
             // room: (implicitBackgroundHeight - largestHeight) / 2).
-            y: control.floated ? -label.implicitHeight / 2 : control.topPadding
+            // By how far it has floated (dil_labelFloat), not a Behavior on
+            // y, which also ran when the padding moved (see TextField).
+            y: control.topPadding * (1 - control.dil_labelFloat) - label.implicitHeight / 2 * control.dil_labelFloat
             // Shrunk about the middle of the edge it is aligned to (as
             // transformOrigin Left, Center or Right with the text's alignment).
             transform: Scale {
@@ -251,7 +269,6 @@ TextArea : ControlBase {
                         : control.dil_labelAlign == 2 ? label.width : 0
                 origin.y: label.height * 0.5
             }
-            Behavior on y { NumberAnimation { duration: 300; easing.type: Easing.OutSine } }
         }
     }
 

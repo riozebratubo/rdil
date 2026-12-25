@@ -21,6 +21,9 @@ StateLayer : Item {
     property bool  active: true
     property real  pressX: 0
     property real  pressY: 0
+    // Whether the keyboard's ring is drawn here, just inside the shape. Off
+    // for a halo round an indicator, which draws its own ring round itself.
+    property bool  focusRing: true
 
     // The veil: hover and focus only. A press is the ripple's.
     readonly property real veil: !layer.active ? 0
@@ -34,6 +37,19 @@ StateLayer : Item {
         anchors.fill: parent
         radius: layer.cornerRadius
         color: Dil.alpha(layer.ink, layer.veil)
+    }
+
+    // The keyboard's ring: 2 dp of the content colour just inside the shape,
+    // as the Simple style rings what has the keyboard. The focus veil alone
+    // is a tenth of the ink, which is not seen on every fill (controls review
+    // 2026-12-24).
+    Rectangle {
+        visible: layer.focused && layer.active && layer.focusRing
+        anchors.fill: parent
+        radius: layer.cornerRadius
+        color: "#00000000"
+        border.width: 2
+        border.color: Theme.onSurface
     }
 
     // ---- the ripple --------------------------------------------------------

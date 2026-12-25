@@ -191,8 +191,11 @@ impl<'a> Emitter<'a> {
         let it = self.item(self.el(inst));
         let h = it.strip_suffix("_root").unwrap_or(&it).to_string();
         let item = self.item(self.el(ch));
-        let made = format!("            {{\n                let k{n} = {vp}.len() - 1;\n                let (dil_i, dil_it) = ({vp}[k{n}].i, {item});\n                let _ = {h}.try_update(cx, |k, cx| k.dil_slot_{cxx}(cx, dil_i, Some(dil_it)));\n            }}\n");
-        let gone = format!("            if let Some(dil_i) = {vp}.last().map(|r| r.i) {{\n                let _ = {h}.try_update(cx, |k, cx| k.dil_slot_{cxx}(cx, dil_i, None));\n            }}\n");
+        let made = format!("            {{\n                let k{n} = {vp}.len() - 1;\n                let (dil_i, dil_it) = (k{n} as i32, {item});\n                let _ = {h}.try_update(cx, |k, cx| k.dil_slot_{cxx}(cx, dil_i, Some(dil_it)));\n            }}\n");
+        // (A slot's elements and its holders are paired by their place in the range, not by
+        // the index: a range that starts part way down a long list -- a window of it --
+        // moves on with both left as they are.)
+        let gone = format!("            if let Some(dil_i) = {vp}.len().checked_sub(1).map(|k| k as i32) {{\n                let _ = {h}.try_update(cx, |k, cx| k.dil_slot_{cxx}(cx, dil_i, None));\n            }}\n");
         (made, gone)
     }
 

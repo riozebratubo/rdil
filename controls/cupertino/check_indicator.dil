@@ -1,8 +1,11 @@
 // CheckIndicator -- the mark a CheckBox shows, in the Cupertino style.
 //
-// iOS has no check box; its convention is SF Symbols' checkmark.circle: a
-// 22 dp circle, empty in a grey 1.5 dp ring, and when on filled with the tint
-// with a white tick. Pressed, it dims. Keyboard focus is the FocusRing.
+// iOS has no check box; the Mac's is a rounded square, which this is: 22 dp,
+// its corners Theme.indicatorRadius, empty in a grey 1.5 dp rim, and when on
+// filled with the tint with a white tick. Pressed, it dims. Keyboard focus is
+// the FocusRing. (It was SF Symbols' checkmark.circle until the controls
+// review of 2026-12-24: unchecked, it was the very circle a RadioButton
+// shows, and nothing said which of the two a row of them was.)
 
 import "focus_ring.dil"
 
@@ -36,7 +39,7 @@ CheckIndicator : Item {
 
     Rectangle {
         anchors.fill: parent
-        radius: art.box * 0.5
+        radius: Theme.indicatorRadius
         color: art.boxFill
         border.width: art.checked ? 0 : Theme.indicatorStroke
         border.color: art.rimColor
@@ -62,7 +65,7 @@ CheckIndicator : Item {
     FocusRing {
         anchors.fill: parent
         shown: art.focused && art.active
-        cornerRadius: art.box * 0.5
+        cornerRadius: Theme.indicatorRadius
     }
 
     // Partly on: a dash across the middle, in the tick's ink.

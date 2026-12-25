@@ -249,20 +249,21 @@ SpinBox : ControlBase {
                 // Centred on the number: the button is shorter than the box
                 // (dil_boxHeight).
                 alignment: "center"
-                text: "-"
+                text: "−"   // a minus sign, as wide as the + beside it
                 Accessible.name: dTr("Decrease")
                 flat: true
                 hoverEnabled: control.hoverEnabled
                 activeFocusOnTab: false
                 autoRepeat: true
+                autoRepeatInterval: control.dil_repeatMs
                 // SpinBox skips the step on the release once its repeat
                 // timer ran (on release), where a Button
                 // of its own would click once more.
                 dil_releaseClicksAfterRepeat: false
                 enabled: control.downEnabled
                 horizontalPadding: Theme.padding
-                onClicked: { control.step(-1) }
-                onPressedChanged: { control.dil_downPressed = rowDown.pressed }
+                onClicked: { control.dil_heldStep(-1) }
+                onPressedChanged: { control.dil_downPressed = rowDown.pressed; if !rowDown.pressed { control.dil_holdSteps = 0 } }
                 onHoveredChanged: { control.dil_downHovered = rowDown.hovered }
             }
         }
@@ -340,11 +341,12 @@ SpinBox : ControlBase {
                 hoverEnabled: control.hoverEnabled
                 activeFocusOnTab: false
                 autoRepeat: true
+                autoRepeatInterval: control.dil_repeatMs
                 dil_releaseClicksAfterRepeat: false
                 enabled: control.upEnabled
                 horizontalPadding: Theme.padding
-                onClicked: { control.step(1) }
-                onPressedChanged: { control.dil_upPressed = rowUp.pressed }
+                onClicked: { control.dil_heldStep(1) }
+                onPressedChanged: { control.dil_upPressed = rowUp.pressed; if !rowUp.pressed { control.dil_holdSteps = 0 } }
                 onHoveredChanged: { control.dil_upHovered = rowUp.hovered }
             }
         }
@@ -373,6 +375,7 @@ SpinBox : ControlBase {
             rightInset: Theme.buttonInset
             cornerRadius: Theme.spinBoxIndicatorRadius
             autoRepeat: true
+            autoRepeatInterval: control.dil_repeatMs
             dil_releaseClicksAfterRepeat: false
             enabled: control.downEnabled
             Accessible.name: dTr("Decrease")
@@ -384,8 +387,8 @@ SpinBox : ControlBase {
                     color: control.downEnabled ? control.indicatorColor : Theme.disabledText
                 }
             }
-            onClicked: { control.step(-1) }
-            onPressedChanged: { control.dil_downPressed = sqDown.pressed }
+            onClicked: { control.dil_heldStep(-1) }
+            onPressedChanged: { control.dil_downPressed = sqDown.pressed; if !sqDown.pressed { control.dil_holdSteps = 0 } }
             onHoveredChanged: { control.dil_downHovered = sqDown.hovered }
         }
     }
@@ -411,6 +414,7 @@ SpinBox : ControlBase {
             rightInset: Theme.buttonInset
             cornerRadius: Theme.spinBoxIndicatorRadius
             autoRepeat: true
+            autoRepeatInterval: control.dil_repeatMs
             dil_releaseClicksAfterRepeat: false
             enabled: control.upEnabled
             Accessible.name: dTr("Increase")
@@ -428,8 +432,8 @@ SpinBox : ControlBase {
                     color: control.upEnabled ? control.indicatorColor : Theme.disabledText
                 }
             }
-            onClicked: { control.step(1) }
-            onPressedChanged: { control.dil_upPressed = sqUp.pressed }
+            onClicked: { control.dil_heldStep(1) }
+            onPressedChanged: { control.dil_upPressed = sqUp.pressed; if !sqUp.pressed { control.dil_holdSteps = 0 } }
             onHoveredChanged: { control.dil_upHovered = sqUp.hovered }
         }
     }
@@ -448,6 +452,7 @@ SpinBox : ControlBase {
             activeFocusOnTab: false
             cornerRadius: Theme.spinBoxIndicatorRadius
             autoRepeat: true
+            autoRepeatInterval: control.dil_repeatMs
             dil_releaseClicksAfterRepeat: false
             enabled: control.upEnabled
             Accessible.name: dTr("Increase")
@@ -465,8 +470,8 @@ SpinBox : ControlBase {
                     color: control.upEnabled ? control.indicatorColor : Theme.disabledText
                 }
             }
-            onClicked: { control.step(1) }
-            onPressedChanged: { control.dil_upPressed = stUp.pressed }
+            onClicked: { control.dil_heldStep(1) }
+            onPressedChanged: { control.dil_upPressed = stUp.pressed; if !stUp.pressed { control.dil_holdSteps = 0 } }
             onHoveredChanged: { control.dil_upHovered = stUp.hovered }
         }
     }
@@ -483,6 +488,7 @@ SpinBox : ControlBase {
             activeFocusOnTab: false
             cornerRadius: Theme.spinBoxIndicatorRadius
             autoRepeat: true
+            autoRepeatInterval: control.dil_repeatMs
             dil_releaseClicksAfterRepeat: false
             enabled: control.downEnabled
             Accessible.name: dTr("Decrease")
@@ -494,8 +500,8 @@ SpinBox : ControlBase {
                     color: control.downEnabled ? control.indicatorColor : Theme.disabledText
                 }
             }
-            onClicked: { control.step(-1) }
-            onPressedChanged: { control.dil_downPressed = stDown.pressed }
+            onClicked: { control.dil_heldStep(-1) }
+            onPressedChanged: { control.dil_downPressed = stDown.pressed; if !stDown.pressed { control.dil_holdSteps = 0 } }
             onHoveredChanged: { control.dil_downHovered = stDown.hovered }
         }
     }
@@ -521,16 +527,33 @@ SpinBox : ControlBase {
 
     // From what was typed, when something was: 50 typed over a 5 and then Up is
     // 51. It was 6, and the typing was gone.
+    // valueModified is said once for the whole of it: taking the typing and
+    // then stepping said it twice (controls review 2026-12-24).
     function step(by: int) {
         let typed: bool = control.editable && control.dil_typed
-        if typed { control.take(field.text) }
-        let n: int = control.dil_stepped(by)
-        if n != control.value {
-            control.value = n
-            control.valueModified()
+        let before: int = control.value
+        if typed {
+            control.dil_quiet = true
+            control.take(field.text)
+            control.dil_quiet = false
         }
+        let n: int = control.dil_stepped(by)
+        if n != control.value { control.value = n }
+        if control.value != before { control.valueModified() }
         // (a step back onto the value there was changes no displayText)
         if typed { field.text = control.textFromValue(control.value, "") }
+    }
+    // take() says nothing while a step that will say it is taking the typing.
+    property bool dil_quiet: false
+
+    // A step from one of the - and + buttons. Held, the repeats come faster
+    // once ten have gone by: a wide range took a second for every ten steps
+    // however long the button was held.
+    property int dil_holdSteps: 0
+    readonly property int dil_repeatMs: control.dil_holdSteps > 30 ? 15 : control.dil_holdSteps > 10 ? 40 : 100
+    function dil_heldStep(by: int) {
+        control.dil_holdSteps = control.dil_holdSteps + 1
+        control.step(by)
     }
 
     // increase() and decrease(): a step toward `to` or `from`, bounded
@@ -553,7 +576,7 @@ SpinBox : ControlBase {
             if n > control.dil_hi { n = control.dil_hi }
             if n != control.value {
                 control.value = n
-                control.valueModified()
+                if !control.dil_quiet { control.valueModified() }
             }
         }
         // From the value itself: `displayText` is a binding, still the old

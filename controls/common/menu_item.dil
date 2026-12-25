@@ -166,7 +166,9 @@ MenuItem : Item {
     Text {
         id: textMeasure
         visible: false
-        text: control.text
+        // As the row shows it: without the mnemonic's mark, which made a
+        // menu that grows to its rows an "&" too wide.
+        text: control.dil_plain(control.text)
         font.pixelSize: control.font_pixelSize
         font.family: control.font_family
         font.weight: control.font_weight
@@ -175,6 +177,8 @@ MenuItem : Item {
         font.letterSpacing: control.font_letterSpacing
         font.capitalization: control.font_capitalization
     }
+
+    function dil_plain(t: string) -> string reads() native { return rdil_ui::mnemonic::shown(&t); }
 
     // The one row every kind of item is: a checkable one only adds the check
     // box the indicator holder below draws beside it, rather than a whole

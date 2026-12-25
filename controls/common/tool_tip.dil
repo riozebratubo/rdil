@@ -56,6 +56,9 @@ ToolTip : ControlBase {
     property color  textColor: Theme.toolTipTextColor
     property real   cornerRadius: Theme.toolTipRadius
     property real   fontSize: Theme.toolTipFontSize
+    // The most its words take before they wrap, in dp: a long tip ran in one
+    // line as wide as the screen (controls review 2026-12-24).
+    property real   maximumWidth: 320
 
     property bool opened: false
 
@@ -113,7 +116,8 @@ ToolTip : ControlBase {
             font.pixelSize: control.fontSize
             font.weight: Theme.toolTipFontWeight
             wrapMode: Text.Wrap
-            maxWidth: Math.max(1, Screen.width - 2 * control.margin - control.leftPadding - control.rightPadding)
+            maxWidth: Math.max(1, Math.min(control.maximumWidth,
+                                           Screen.width - 2 * control.margin - control.leftPadding - control.rightPadding))
         }
     }
 

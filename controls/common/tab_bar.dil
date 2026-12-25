@@ -266,8 +266,19 @@ TabBar : Item {
         if !control.enabled || notches == 0 { return }
         let n: int = control.dil_wheelSteps(notches)
         if n == 0 { return }
-        let to: int = control.currentIndex + (n > 0 ? -1 : 1)
+        // The next tab that way that is shown and enabled: one that is not
+        // was made current, and nothing looked picked (controls review
+        // 2026-12-24).
+        let by: int = n > 0 ? -1 : 1
+        var to: int = control.currentIndex + by
+        while to >= 0 && to < control.count && !control.dil_usable(to) { to = to + by }
         if to >= 0 && to < control.count { control.currentIndex = to }
+    }
+    // Whether tab `i` can be gone to: it is there, shown and enabled.
+    function dil_usable(i: int) -> bool native {
+        let row = self.row_item();
+        let t = &self.cx().tree;
+        return rdil_ui::nav::tab_bar_item(t, row, i).is_some_and(|k| t.get(k).is_some_and(|n| n.visible && n.enabled));
     }
     // A touchpad's wheel comes as small parts of a notch, many a second: they
     // are gathered until they make a whole one (as TabBar gathers them),

@@ -72,7 +72,7 @@ RadioButton : ButtonBase {
     minHeight: Theme.touchTarget
 
     Accessible.role: Accessible.RadioButton
-    Accessible.name: control.text
+    Accessible.name: control.dil_plain(control.text)
     Accessible.checkable: true
     Accessible.checked: control.checked
 

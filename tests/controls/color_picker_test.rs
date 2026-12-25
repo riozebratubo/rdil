@@ -159,6 +159,11 @@ rdil_test!(ColorPickerPalette, a_tap_picks_once, {
     s.tap_at(400.0 + 40.0, 20.0 + 40.0); // the gap between swatches (4 dp in: 36..44)
     s.frames(1);
     compare!(s.good_index(), 10);
+    // ...but a press just beside a swatch (2 dp off it, short of the gap's middle) is
+    // that swatch's.
+    s.tap_at(400.0 + 38.0, 20.0 + 20.0);
+    s.frames(1);
+    compare!(s.good_index(), 0);
 });
 
 rdil_test!(ColorPickerPalette, arrow_keys_pick_like_a_radio_group, {

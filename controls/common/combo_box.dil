@@ -198,8 +198,29 @@ ComboBox : ControlBase {
     // The style decides: filling the row (DIL's default) or as wide as the
     // text, the chevron and the padding, and at least Theme.comboBoxMinWidth
     // (the usual one). A screen that gives it a `width` of its own replaces this.
+    // As wide as its widest row asks, not only the current one: the box
+    // changed width with every pick, and what was beside it moved (controls
+    // review 2026-12-24). The longest text stands for the widest.
+    readonly property string dil_longest: Theme.comboBoxFillsWidth ? "" : control.dil_longestText()
+    function dil_longestText() -> string {
+        var best: string = ""
+        for i in 0..count {
+            if model[i].length > best.length { best = model[i] }
+        }
+        return best
+    }
+    Text {
+        id: widest
+        visible: false
+        text: control.dil_longest
+        font.pixelSize: control.font_pixelSize
+        font.family: control.font_family
+        font.weight: control.dil_shownWeight
+        font.italic: control.font_italic
+        font.capitalization: control.font_capitalization
+    }
     width: Theme.comboBoxFillsWidth ? 100% : Math.max(Theme.comboBoxMinWidth,
-                                                       control.leftPadding + shown.implicitWidth +
+                                                       control.leftPadding + Math.max(shown.implicitWidth, widest.implicitWidth) +
                                                        (Theme.comboTriangle ? 40 : control.rightPadding + Theme.spacing + 14))
     height: content
     // As tall as a TextField: the text boxes stand the same height -- and
@@ -367,8 +388,11 @@ ComboBox : ControlBase {
     // Keys may walk the box: open, editable, or a box that picks while closed.
     readonly property bool dil_keysWalk: control.dil_closedKeysPick || control.opened || control.editable
     Keys.onPressed: {
-        if !control.dil_keysWalk && key == Dil.Key_F4 {
-            control.open()
+        // F4 opens the list and shuts it, as a desktop's combo box (it only
+        // opened one that picks nothing while closed; controls review
+        // 2026-12-24).
+        if key == Dil.Key_F4 {
+            if control.opened { control.close() } else { control.open() }
             accepted = true
         }
         if key == Dil.Key_Space && !isAutoRepeat && !control.editable {
@@ -414,10 +438,14 @@ ComboBox : ControlBase {
         }
     }
     Keys.onDownPressed: {
-        if !control.dil_keysWalk {
-            // Alt+Down opens; a bare arrow is left for the page around.
-            accepted = (modifiers & Dil.AltModifier) != 0
-            if accepted { control.open() }
+        if (modifiers & Dil.AltModifier) != 0 {
+            // Alt+Down opens the list, whatever the closed box does with
+            // its keys (it stepped the pick instead).
+            control.open()
+            accepted = true
+        } else if !control.dil_keysWalk {
+            // A bare arrow is left for the page around.
+            accepted = false
         } else {
             if control.opened { control.highlight(control.highlightedIndex + 1) } else { control.step(1) }
             accepted = true
@@ -426,9 +454,12 @@ ComboBox : ControlBase {
     Keys.onUpPressed: {
         // Open with nothing highlighted (-1), Up does nothing
         // decrementCurrentIndex asks index > 0; Down highlights the first.
-        if !control.dil_keysWalk {
-            accepted = (modifiers & Dil.AltModifier) != 0
-            if accepted { control.open() }
+        if (modifiers & Dil.AltModifier) != 0 {
+            // Alt+Up shuts an open list, and opens a shut one.
+            if control.opened { control.close() } else { control.open() }
+            accepted = true
+        } else if !control.dil_keysWalk {
+            accepted = false
         } else {
             if control.opened {
                 if control.highlightedIndex > 0 { control.highlight(control.highlightedIndex - 1) }
@@ -522,7 +553,19 @@ ComboBox : ControlBase {
                 // are a ListView's, made when the popup is): a closed box of a
                 // few hundred rows held a control for each of them, built with
                 // the screen and walked every frame.
-                for i in 0..control.dil_rows {
+                //
+                // A long list makes only the rows round what is in sight
+                // (dil_winFirst .. dil_winLast), with the room of the rest
+                // kept above and below them: a box of a thousand rows built
+                // a thousand controls each time it opened (controls review
+                // 2026-12-24). A `delegate:` runs over the same range (dilc
+                // pairs the two by their place in it), so as the list scrolls
+                // the rows there are take the next indices; none is made.
+                Item {
+                    width: 1
+                    height: control.dil_winFirst * control.rowHeight
+                }
+                for i in control.dil_winFirst..control.dil_winLast {
                     // Each row's holder: what `delegate:` gives takes the place of
                     // the ItemDelegate below, one per row (see the slot).
                     StackLayout {
@@ -595,9 +638,24 @@ ComboBox : ControlBase {
                         }
                     }
                 }
+                Item {
+                    width: 1
+                    height: (control.dil_rows - control.dil_winLast) * control.rowHeight
+                }
             }
         }
     }
+
+    // Which rows are made: all of a list of up to 120, else a hundred round
+    // the ones in sight -- from twenty before the twenty the list's top is in,
+    // so the window moves on only as a scroll passes a twenty.
+    readonly property bool dil_windowed: control.dil_rows > 120
+    readonly property int  dil_winAt: control.rowHeight > 0
+        ? Math.floor(Math.max(0, sv.offset) / control.rowHeight / 20) * 20 : 0
+    readonly property int  dil_winFirst: control.dil_windowed
+        ? Math.max(0, Math.min(control.dil_winAt - 20, control.dil_rows - 100)) : 0
+    readonly property int  dil_winLast: control.dil_windowed
+        ? Math.min(control.dil_rows, control.dil_winFirst + 100) : control.dil_rows
 
     // The room a row keeps at its start for the current row's check, where
     // the style draws one: the 14 of the check and a gap before the text.

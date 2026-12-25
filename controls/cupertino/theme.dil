@@ -381,7 +381,7 @@ global Theme {
     // The radio ring's box (material2 and M3: 20; the check box's 18).
     property real  radioIndicatorSize:   indicatorSize
     property real  indicatorStroke:      1.5
-    property real  indicatorRadius:      11
+    property real  indicatorRadius:      6
     property real  indicatorSpacing:     12
     // A CheckBox's or RadioButton's indicator this far in from the leading
     // edge (centred in a touch target; material2 pads 8), and the room at
@@ -469,8 +469,8 @@ global Theme {
     property color  navIconSelectedColor:      accent
     property color  navLabelColor:             "#8e8e93"
     property color  navLabelSelectedColor:     accent
-    property real   navLabelFontSize:          10
-    property real   navLabelSelectedFontSize:  10
+    property real   navLabelFontSize:          10sp
+    property real   navLabelSelectedFontSize:  10sp
     property int    navLabelWeight:            500
     property int    navLabelSelectedWeight:    500
     property real   navLabelGap:               2
@@ -483,7 +483,7 @@ global Theme {
     property color  navBadgeTextColor:         "#ffffff"
     property real   navBadgeSize:              18
     property real   navBadgeDotSize:           8
-    property real   navBadgeFontSize:          12
+    property real   navBadgeFontSize:          12sp
     property real   navSuiteBreakpoint:        600
 
     // LargeTopAppBar: the bar collapses from appBarLargeHeight
@@ -500,10 +500,10 @@ global Theme {
     property color  appBarDivider:             "#00000000"
     property color  appBarScrolledDivider:     dark ? "#ffffff26" : "#0000004d"
     property color  appBarTitleColor:          onSurface
-    property real   appBarSmallTitleSize:      17
+    property real   appBarSmallTitleSize:      17sp
     property int    appBarSmallTitleWeight:    600
-    property real   appBarMediumTitleSize:     34
-    property real   appBarLargeTitleSize:      34
+    property real   appBarMediumTitleSize:     34sp
+    property real   appBarLargeTitleSize:      34sp
     property int    appBarLargeTitleWeight:    700
     property bool   appBarTitleCentered:       true
     property bool   appBarLargeTitleFades:     false
@@ -771,15 +771,15 @@ global Theme {
     property color timePickerPeriodColor:        secondaryContainer
     property color timePickerOnPeriodColor:      onSecondaryContainer
     property real  timePickerBoxRadius:          12
-    property real  timePickerDisplayFontSize:    52
-    property real  timePickerNumberFontSize:     18
+    property real  timePickerDisplayFontSize:    52sp
+    property real  timePickerNumberFontSize:     18sp
 
     // DatePicker / DatePickerDialog (date_picker.dil): a day's square, the
     // day's text, the large date over the dialog; `datePickerCircle` marks a
     // day with a disc (else a rounded box `datePickerCellRadius` round).
     property real  datePickerCellSize:          44
-    property real  datePickerFontSize:          17
-    property real  datePickerHeadlineFontSize:  28
+    property real  datePickerFontSize:          17sp
+    property real  datePickerHeadlineFontSize:  28sp
     property bool  datePickerCircle:            true
     property real  datePickerCellRadius:        22
     property color datePickerSelectedColor:     accent

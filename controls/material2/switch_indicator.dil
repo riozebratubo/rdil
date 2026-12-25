@@ -50,6 +50,7 @@ SwitchIndicator : Item {
         pressed: art.pressed
         hovered: art.hovered
         focused: art.focused
+        focusRing: false
         active: art.active
         pressX: art.halo * 0.5
         pressY: art.halo * 0.5
@@ -75,5 +76,20 @@ SwitchIndicator : Item {
                                : Theme.switchThumbColor
             animate color { duration: 150ms }
         }
+    }
+
+    // The keyboard's ring, round the switch itself: 2 dp of Theme.onSurface,
+    // 1 dp clear of it, as the Simple style's. (The state layer's own ring
+    // would be round its halo, across the label beside it.)
+    Rectangle {
+        visible: art.focused && art.active
+        x: -3
+        y: -3
+        width: art.width + 6
+        height: art.height + 6
+        radius: art.height * 0.5 + 3
+        color: "#00000000"
+        border.width: 2
+        border.color: Theme.onSurface
     }
 }

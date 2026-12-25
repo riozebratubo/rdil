@@ -101,6 +101,15 @@ impl Sema<'_> {
 
                 let mut from = Expr::new(ExprKind::Number, cloc);
                 from.is_int = true;
+                if !s.from_prop.is_empty() {
+                    // The block holding the slot starts at a property of the component:
+                    // these start there too (`inst.<from_prop>`).
+                    let mut first = Expr::new(ExprKind::Ident, cloc);
+                    first.text = iid.clone();
+                    from = Expr::new(ExprKind::Member, cloc);
+                    from.text = s.from_prop.clone();
+                    from.a.push(first);
+                }
                 let mut obj = Expr::new(ExprKind::Ident, cloc);
                 obj.text = iid.clone();
                 let mut to = Expr::new(ExprKind::Member, cloc);
@@ -339,33 +348,49 @@ impl Sema<'_> {
                 // A repeated slot: one element per copy, which an instance supplies by counting
                 // what the block's range runs to. So the block is the component's own (not
                 // inside another), counts from 0, and ends at a property of the component.
+                // ...or from another property of the component to that one (`for i in
+                // control.first..control.last`): a window of a long list. The instance's
+                // elements run over the same range, and the two are paired by their place
+                // in it (emit's feed_code), so the window moves without anything made again.
                 let b = f.elem(blk);
                 let mut prop = String::new();
+                let mut from_prop = String::new();
+                // A property of the component, written bare or through its root's id.
+                let own_prop = |x: &Expr| -> String {
+                    let name = if x.kind == ExprKind::Ident {
+                        x.text.clone()
+                    } else if x.kind == ExprKind::Member && !x.a.is_empty() && x.a[0].kind == ExprKind::Ident && croot.is_some_and(|r| f.elem(r).has_id(&x.a[0].text)) {
+                        x.text.clone()
+                    } else {
+                        String::new()
+                    };
+                    if !name.is_empty() && f.components[ci].props.iter().any(|p| p.name == name) { name } else { String::new() }
+                };
                 if let (Some(to), Some(from)) = (b.repeat_to.as_deref(), b.repeat_from.as_deref())
                     && b.repeat_model.is_none()
                     && !b.detached
                     && !b.in_view
                     && b.owning_repeat.is_none()
-                    && from.kind == ExprKind::Number
-                    && from.num == 0.0
                 {
-                    if to.kind == ExprKind::Ident {
-                        prop = to.text.clone();
-                    } else if to.kind == ExprKind::Member && !to.a.is_empty() && to.a[0].kind == ExprKind::Ident && croot.is_some_and(|r| f.elem(r).has_id(&to.a[0].text)) {
-                        prop = to.text.clone();
+                    let from_zero = from.kind == ExprKind::Number && from.num == 0.0;
+                    if !from_zero {
+                        from_prop = own_prop(from);
+                    }
+                    if from_zero || !from_prop.is_empty() {
+                        prop = own_prop(to);
                     }
                 }
-                let known = !prop.is_empty() && f.components[ci].props.iter().any(|p| p.name == prop);
-                if !known {
+                if prop.is_empty() {
                     self.d.error(
                         sloc,
-                        format!("'{holder}' is inside a repeated block; a slot there needs the block to count from 0 to one of the component's own properties, as in for i in 0..control.count"),
+                        format!("'{holder}' is inside a repeated block; a slot there needs the block to count from 0, or from one of the component's own properties, to one of the component's own properties, as in for i in 0..control.count"),
                     );
                     continue;
                 }
                 let s = &mut f.components[ci].slots[si];
                 s.repeat_block = Some(blk);
                 s.count_prop = prop;
+                s.from_prop = from_prop;
             }
             let s = &f.components[ci].slots[si];
             if !s.click_fn.is_empty() {

@@ -110,7 +110,7 @@ Switch : ButtonBase {
     minHeight: Theme.switchMinHeight
 
     Accessible.role: Accessible.Switch
-    Accessible.name: control.text
+    Accessible.name: control.dil_plain(control.text)
     Accessible.checkable: true
     Accessible.checked: control.checked
 
@@ -211,6 +211,12 @@ Switch : ButtonBase {
             if adx < slop && ady < slop { return }
             if ady >= adx { return }
             control.dil_dragging = true
+            // The thumb goes on from where it is, by as far as the finger
+            // goes from here: read off where the finger is along the track,
+            // a small drag that began on the label threw the thumb to one
+            // end (controls review 2026-12-24).
+            control.dil_dragFromT = control.checked ? 1 : 0
+            control.dil_dragFromX = x
             // The drag is this control's now: the list around it may not
             // take it over for a scroll, as the thumb keeps its grab.
             area.preventStealing = true
@@ -229,15 +235,15 @@ Switch : ButtonBase {
     // ButtonBase's dil_pressX, and whether this press became a drag its
     // dil_dragging -- which is what keeps a drag from also counting as a tap).
     property real dil_dragT: 0
+    // Where the thumb was, and the finger, as the drag began.
+    property real dil_dragFromT: 0
+    property real dil_dragFromX: 0
 
-    // Where along the track `x` is, 0 to 1 (positionAt): against the
-    // indicator's box, read from its other end when mirrored.
+    // Where the drag has taken the thumb, 0 to 1: from where it was, by how
+    // far the finger has gone along the track (the other way when mirrored).
     function dil_dragTo(x: real) {
-        let ix: real = control.mirrored
-                     ? control.width - control.leftPadding - control.indicator_width
-                     : control.leftPadding
-        let t: real = control.indicator_width > 0 ? (x - ix) / control.indicator_width : 0
-        if control.mirrored { t = 1 - t }
+        let went: real = control.indicator_width > 0 ? (x - control.dil_dragFromX) / control.indicator_width : 0
+        let t: real = control.dil_dragFromT + (control.mirrored ? -went : went)
         control.dil_dragT = Math.min(1, Math.max(0, t))
     }
 

@@ -34,7 +34,7 @@ CheckDelegate : ButtonBase {
     // A checkable row a screen reader can name and toggle: a Menu's checkable
     // item among them.
     Accessible.role: Accessible.CheckBox
-    Accessible.name: control.text
+    Accessible.name: control.dil_plain(control.text)
     Accessible.checkable: true
     Accessible.checked: control.checked
     // No host has a third state to give a screen reader: the words say it.
@@ -158,9 +158,11 @@ CheckDelegate : ButtonBase {
         }
     }
 
-    // nextCheckState: the checked one of an exclusive set stays on.
+    // nextCheckState: the checked one of an exclusive set stays on -- but a
+    // tristate box goes round its three states whatever set it is in, as a
+    // CheckBox does.
     override function dil_nextCheckState() {
-        if !dil_locked() {
+        if tristate || !dil_locked() {
             dil_next()
             toggled()
         }

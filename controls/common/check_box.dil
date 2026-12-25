@@ -76,7 +76,7 @@ CheckBox : ButtonBase {
     minHeight: Theme.touchTarget
 
     Accessible.role: Accessible.CheckBox
-    Accessible.name: control.text
+    Accessible.name: control.dil_plain(control.text)
     Accessible.checkable: true
     Accessible.checked: control.checked
     // No host has a third state to give a screen reader: the words say it.

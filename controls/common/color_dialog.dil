@@ -100,10 +100,9 @@ ColorDialog : Item {
         spacing: 0
         headerPadding: 0
         footerPadding: 0
-        scrimColor: "#000000"
-        scrimOpacity: 0.5
-        cornerRadius: 2
-        Material.elevation: 24
+        // The style's own card, as every dialog's: it was Material's fixed
+        // one -- 2 dp corners, a 24 dp shadow, a black scrim -- in every
+        // style (controls review 2026-12-24).
         // Its buttons are its own footer's, which the Dialog cannot see:
         // Enter did nothing here (review 2026-12-22).
         dil_ownAccept: !control.noButtons
@@ -123,8 +122,7 @@ ColorDialog : Item {
                 text: control.title
                 visible: control.title != ""
                 elide: "ElideRight"
-                font.weight: 700
-                font.pixelSize: 16
+                fontSize: Theme.dialogTitleFontSize
                 padding: 24
             }
         }
@@ -161,7 +159,7 @@ ColorDialog : Item {
                     anchors.fill: parent
                     color: "#00000000"
                     border.width: 2
-                    border.color: "#a0a0a0"
+                    border.color: Theme.outline
                 }
                 Checkers {
                     x: 4

@@ -1,8 +1,8 @@
 // RadioIndicator -- the ring a RadioButton shows, in the Simple style.
 //
-// A rounded square with a softer corner: an outline when it is off, filled
-// with the accent and ticked when it is on. Simple has no ripple, so the
-// state layer is a veil over the box itself rather than a circle around it.
+// A ring, with a dot in it when it is on, both in the accent then. Simple has
+// no ripple, so the state layer is a veil over the ring itself rather than a
+// circle around it.
 
 import "state_layer.dil"
 

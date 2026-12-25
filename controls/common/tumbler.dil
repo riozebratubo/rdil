@@ -44,8 +44,25 @@ Tumbler : Item {
     property color textColor: control.enabled ? Theme.onSurface : Theme.disabledText
     property real  fontSize: Theme.tumblerFontSize
 
+    // As wide as its widest value asks (the longest stands for it), and 60
+    // at least: 60 whatever it held, a month's name was cut at both ends
+    // (controls review 2026-12-24).
     width: content
-    implicitWidth: 60
+    implicitWidth: Math.max(60, widest.implicitWidth + 24)
+    readonly property string dil_longest: control.dil_longestText()
+    function dil_longestText() -> string {
+        var best: string = ""
+        for i in 0..count {
+            if model[i].length > best.length { best = model[i] }
+        }
+        return best
+    }
+    Text {
+        id: widest
+        visible: false
+        text: control.dil_longest
+        font.pixelSize: control.fontSize
+    }
     height: content
     implicitHeight: control.rowHeight * control.visibleItemCount
     Text {
@@ -106,17 +123,36 @@ Tumbler : Item {
             // currentIndex a screen wrote before the values came (it is kept
             // pending) would be lost to that. Once they come, onCountChanged
             // puts the list on it.
+            //
+            // ...and only once the list has been put on the control's row
+            // (dil_listOn): its rows are made as `wrap` goes off, and a list
+            // that has just got its rows says "row 0" before it has been told
+            // where the tumbler is -- taken, the tumbler went to its first
+            // value whenever it stopped wrapping.
             onCurrentIndexChanged: {
-                if !control.wrap && view.count > 0 { control.currentIndex = view.currentIndex }
+                if !control.wrap && view.count > 0 && control.dil_listOn { control.currentIndex = view.currentIndex }
             }
-            onCountChanged: { if !control.wrap && view.count > 0 { view.currentIndex = control.currentIndex } }
+            onCountChanged: {
+                if !control.wrap && view.count > 0 {
+                    view.currentIndex = control.currentIndex
+                    control.dil_listOn = true
+                } else {
+                    control.dil_listOn = false
+                }
+            }
 
-            for i in 0..control.count {
+            // Only while this is the view showing: the ring has its own
+            // rows, and a wrapping tumbler built these as well, each with a
+            // binding that follows the scroll (controls review 2026-12-24).
+            for i in 0..(control.wrap ? 0 : control.count) {
                 Item {
                     width: view.width
                     height: control.dil_rowH
                     Text {
-                        anchors.centerIn: parent
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: parent.width
+                        horizontalAlignment: Text.AlignHCenter
+                        elide: Text.ElideRight
                         text: control.model[i]
                         color: control.textColor
                         font.pixelSize: control.fontSize
@@ -180,7 +216,10 @@ Tumbler : Item {
                 // spin and the rest stepped (review 2026-11-24c).
                 opacity: control.dil_fade(PathView.dilAway * (control.visibleItemCount + 1) * 0.5)
                 Text {
-                    anchors.centerIn: parent
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: parent.width
+                    horizontalAlignment: Text.AlignHCenter
+                    elide: Text.ElideRight
                     text: control.model[index]
                     color: control.textColor
                     font.pixelSize: control.fontSize
@@ -194,13 +233,17 @@ Tumbler : Item {
     // there, which set_current_index treats as nothing to do.
     onCurrentIndexChanged: { control.follow() }
 
+    // Whether the list (the view of a tumbler that does not wrap) has its
+    // rows and has been put on the control's row: see its handlers.
+    property bool dil_listOn: false
+
     function follow() {
         if count <= 0 { return }
         // A row there is not is not taken, the value is left where
         // it was: -1 written over six values went to the ring, which counts
         // round, and came back as the last one.
         if currentIndex < 0 || currentIndex > count - 1 {
-            let back: int = wrap ? ring.currentIndex : view.currentIndex
+            let back: int = wrap || !dil_listOn ? ring.currentIndex : view.currentIndex
             currentIndex = back < 0 ? 0 : back > count - 1 ? count - 1 : back
             return
         }

@@ -232,7 +232,15 @@ EditableToolBar : ControlBase {
         keyMark.y = b[1]
         keyMark.width = b[2]
         keyMark.height = b[3]
+        // (the box asked for may be the one before this frame's layout)
+        if b[2] != control.dil_markW || b[0] != control.dil_markX {
+            control.dil_markW = b[2]
+            control.dil_markX = b[0]
+            control.dil_markSoon()
+        }
     }
+    property real dil_markW: -1
+    property real dil_markX: -1
 
     function dil_endEdit() {
         editArea.at = -1
@@ -620,12 +628,21 @@ EditableToolBar : ControlBase {
         border.width: 2
         border.color: Theme.accent
     }
+    // The mark is put again once the layout has moved what it is round: after
+    // a key, a new order, the bar's width or what the native side says --
+    // once each, where a timer asked 20 times a second for as long as the bar
+    // was arranged with the keyboard on it (controls review 2026-12-24).
     Timer {
+        id: markLater
         interval: 50
-        repeat: true
-        running: control.dil_editing && editArea.activeFocus
         onTriggered: { control.dil_markAt() }
     }
+    function dil_markSoon() {
+        if control.dil_editing && editArea.activeFocus { markLater.restart() }
+    }
+    onWidthChanged: { control.dil_markSoon() }
+    onDil_versionChanged: { control.dil_markSoon() }
+    onDil_editKeysChanged: { control.dil_markSoon() }
 
     // The piece being dragged, under the pointer; its place in the bar is drawn faint.
     Rectangle {

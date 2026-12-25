@@ -50,6 +50,7 @@ RadioIndicator : Item {
         pressed: art.pressed
         hovered: art.hovered
         focused: art.focused
+        focusRing: false
         active: art.active
         pressX: art.pressX + (art.halo - art.box) * 0.5
         pressY: art.pressY + (art.halo - art.box) * 0.5
@@ -75,5 +76,20 @@ RadioIndicator : Item {
         height: art.dot
         radius: art.dot * 0.5
         color: art.line
+    }
+
+    // The keyboard's ring, round the ring itself: 2 dp of Theme.onSurface,
+    // 1 dp clear of it, as the Simple style's. (The state layer's own ring
+    // would be round its halo, across the label beside it.)
+    Rectangle {
+        visible: art.focused && art.active
+        x: -3
+        y: -3
+        width: art.box + 6
+        height: art.box + 6
+        radius: art.box * 0.5 + 3
+        color: "#00000000"
+        border.width: 2
+        border.color: Theme.onSurface
     }
 }

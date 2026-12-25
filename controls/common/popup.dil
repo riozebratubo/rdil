@@ -214,6 +214,13 @@ Popup : ControlBase {
         let id = rdil_ui::popup::popup_for(self.cx(), me);
         rdil_ui::popup::open(self.cx(), id);
         self.set_opened(true);
+        // A modal popup has the keyboard while it is up, as a Dialog has:
+        // with nothing in it focused its layer took no keys, and Tab and
+        // Space went on working the page it covers (controls review
+        // 2026-12-24). Not from something in it that asked for the focus.
+        if modal && self.cx().tree.active_focus_item(me).is_none() {
+            self.cx().tree.force_active_focus(me);
+        }
     }
 
     function dismiss() native {

@@ -88,6 +88,7 @@ SliderGroove : Item {
         pressed: art.pressed
         hovered: art.hovered
         focused: art.focused
+        focusRing: false
         active: art.active
         pressX: art.halo * 0.5
         pressY: art.halo * 0.5
@@ -100,5 +101,18 @@ SliderGroove : Item {
         height: art.handleSize
         radius: art.handleSize * 0.5
         color: art.active ? (art.tinted ? art.tint : Theme.handleColor) : Theme.disabledIndicatorColor
+
+        // The keyboard's ring, round the handle (not the halo).
+        Rectangle {
+            visible: art.focused && art.active
+            x: -3
+            y: -3
+            width: art.handleSize + 6
+            height: art.handleSize + 6
+            radius: art.handleSize * 0.5 + 3
+            color: "#00000000"
+            border.width: 2
+            border.color: Theme.onSurface
+        }
     }
 }

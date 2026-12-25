@@ -177,7 +177,7 @@ Button : ButtonBase {
     // expression -- exactly how TextField's `echoMode: control.echoMode`
     // passes an enum through as a plain string for the same reason.
     Accessible.role: control.checkable ? "CheckBox" : "Button"
-    Accessible.name: control.text
+    Accessible.name: control.dil_plain(control.text)
     Accessible.checkable: control.checkable
     Accessible.checked: control.checked
 

@@ -72,6 +72,7 @@ RangeGroove : Item {
         pressed: art.firstPressed
         hovered: art.firstHovered
         focused: art.firstFocused
+        focusRing: false
         active: art.active
         pressX: art.halo * 0.5
         pressY: art.halo * 0.5
@@ -86,6 +87,7 @@ RangeGroove : Item {
         pressed: art.secondPressed
         hovered: art.secondHovered
         focused: art.secondFocused
+        focusRing: false
         active: art.active
         pressX: art.halo * 0.5
         pressY: art.halo * 0.5
@@ -98,6 +100,19 @@ RangeGroove : Item {
         height: art.handleSize
         radius: art.half
         color: art.disc
+
+        // The keyboard's ring, round the handle (not the halo).
+        Rectangle {
+            visible: art.firstFocused && art.active
+            x: -3
+            y: -3
+            width: art.handleSize + 6
+            height: art.handleSize + 6
+            radius: art.handleSize * 0.5 + 3
+            color: "#00000000"
+            border.width: 2
+            border.color: Theme.onSurface
+        }
     }
     Rectangle {
         x: art.vertical ? (art.thick - art.handleSize) * 0.5 : art.c2 - art.half
@@ -106,5 +121,18 @@ RangeGroove : Item {
         height: art.handleSize
         radius: art.half
         color: art.disc
+
+        // The keyboard's ring, round the handle (not the halo).
+        Rectangle {
+            visible: art.secondFocused && art.active
+            x: -3
+            y: -3
+            width: art.handleSize + 6
+            height: art.handleSize + 6
+            radius: art.handleSize * 0.5 + 3
+            color: "#00000000"
+            border.width: 2
+            border.color: Theme.onSurface
+        }
     }
 }
