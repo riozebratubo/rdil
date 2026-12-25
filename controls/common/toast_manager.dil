@@ -161,7 +161,8 @@ ToastManager : Item {
         radius: Math.min(manager.cornerRadius, height / 2)
         color: manager.color
         opacity: manager.dil_shown ? 1 : 0
-        animate opacity { duration: 200ms }
+        // (at once for a person who asked for less motion: Theme.reduceMotion)
+        Behavior on opacity { NumberAnimation { duration: Theme.reduceMotion ? 0 : 200 } }
         // Said as it comes, where the screen reader's focus is (only in an
         // app built with accessibility; otherwise dilc drops it).
         // Out of the tree once it fades: no screen reader lands on a toast
@@ -209,7 +210,7 @@ ToastManager : Item {
 
     Timer {
         id: fadeTimer
-        interval: 250
+        interval: Theme.reduceMotion ? 16 : 250
         repeat: false
         onTriggered: { manager.dil_next() }
     }

@@ -274,6 +274,21 @@ pub fn check_peer(cx: &Cx, me: ItemId, other: ItemId) -> bool {
     cx.checks.members.get(&other).is_some_and(|o| together(cx, m, o))
 }
 
+/// The checked member of the exclusive set `me` is one of, when `me` is not it; none
+/// with none checked, or for what is in no such set: where Tab comes into a set
+/// (focus.rs tab_move_sets, DIL's focus::set_tab_sets).
+pub fn check_set_checked(cx: &Cx, me: ItemId) -> Option<ItemId> {
+    let m = cx.checks.members.get(&me)?;
+    let exclusive = match find_group(cx, m.group) {
+        Some(g) => g.exclusive,
+        None => m.auto_exclusive,
+    };
+    if m.checked || !exclusive {
+        return None;
+    }
+    cx.checks.members.values().find(|o| o.checked && together(cx, m, o)).map(|o| o.me)
+}
+
 pub fn check_leave(cx: &mut Cx, d: Dispatch<'_>, me: ItemId) {
     let Some(m) = cx.checks.members.remove(&me) else { return };
     cx.checks.unindex(&m);

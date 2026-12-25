@@ -158,16 +158,19 @@ Dial : ValueBase {
     }
 
     // Left and Down turn it anticlockwise, Right and Up clockwise, by a step (see dil_step() and nudge(): toward `to`);
-    // Home and End go to the ends. All six swap right to left. The dial shows
-    // pressed while a key is down.
+    // Home and End go to the ends. The same in every language: the face is
+    // not turned over right to left, so its keys are not either -- swapped,
+    // Left turned the needle to the right and Up brought the value down
+    // (controls review 2026-12-25d). The dial shows pressed while a key is
+    // down.
     property bool dil_keyHeld: false
     // The focus gone while a key is down: its release goes elsewhere.
     onVisualFocusChanged: { if !control.visualFocus { control.dil_keyHeld = false } }
     readonly property bool mirrored: control.LayoutMirroring.enabled
-    Keys.onLeftPressed:  { control.dil_keyHeld = true; control.dil_keyTurn(control.mirrored ? 1 : -1); accepted = true }
-    Keys.onRightPressed: { control.dil_keyHeld = true; control.dil_keyTurn(control.mirrored ? -1 : 1); accepted = true }
-    Keys.onDownPressed:  { control.dil_keyHeld = true; control.dil_keyTurn(control.mirrored ? 1 : -1); accepted = true }
-    Keys.onUpPressed:    { control.dil_keyHeld = true; control.dil_keyTurn(control.mirrored ? -1 : 1); accepted = true }
+    Keys.onLeftPressed:  { control.dil_keyHeld = true; control.dil_keyTurn(-1); accepted = true }
+    Keys.onRightPressed: { control.dil_keyHeld = true; control.dil_keyTurn(1); accepted = true }
+    Keys.onDownPressed:  { control.dil_keyHeld = true; control.dil_keyTurn(-1); accepted = true }
+    Keys.onUpPressed:    { control.dil_keyHeld = true; control.dil_keyTurn(1); accepted = true }
     // A key's step, which with `wrap` goes on round the gap as a finger's
     // drag does: a step past `to` lands on `from` (and the other way), saying
     // `wrapped`. The keys stopped at the ends of a dial that wraps (controls
@@ -188,8 +191,8 @@ Dial : ValueBase {
         control.nudge(by)
     }
     Keys.onPressed: {
-        if key == Dil.Key_Home { control.dil_keyHeld = true; control.set(control.mirrored ? control.to : control.from); accepted = true }
-        if key == Dil.Key_End  { control.dil_keyHeld = true; control.set(control.mirrored ? control.from : control.to); accepted = true }
+        if key == Dil.Key_Home { control.dil_keyHeld = true; control.set(control.from); accepted = true }
+        if key == Dil.Key_End  { control.dil_keyHeld = true; control.set(control.to); accepted = true }
         // Page Up and Page Down: a fifth of the range in whole steps, as a
         // Slider's.
         if key == Dil.Key_PageUp { control.dil_keyHeld = true; control.dil_pageBy(1); accepted = true }

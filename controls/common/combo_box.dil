@@ -163,6 +163,9 @@ ComboBox : ControlBase {
         if count == 0 {
             if currentIndex != -1 { currentIndex = -1 }
             dil_wasEmpty = true
+            // Emptied while its list is up: the list goes, rather than stay
+            // as a card of its padding alone.
+            if opened { close() }
             return
         }
         if currentIndex >= count || (currentIndex < 0 && dil_wasEmpty) {
@@ -275,7 +278,6 @@ ComboBox : ControlBase {
             // editable one is a text field.
             hoverTint: !control.editable
             active: control.enabled
-            filled: true
         }
     }
 
@@ -840,6 +842,11 @@ ComboBox : ControlBase {
         // Already open: nothing to do -- it put the
         // highlight back on the current row under the arrows' feet.
         if self.opened() {
+            return;
+        }
+        // No rows: nothing to show. It opened an empty card, the height of
+        // its padding (controls review 2026-12-25d).
+        if self.count() <= 0 {
             return;
         }
         let (me, list) = (self.dil_root_item(), self.list_item());

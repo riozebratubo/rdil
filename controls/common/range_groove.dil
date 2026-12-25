@@ -11,16 +11,13 @@ RangeGroove : Item {
     property real first: 0
     property real second: 1
     property bool vertical: false
-    property bool pressed: false
     // Which handle the finger (or the keys) has, which the pointer is nearer
     // and which shows the focus: a style that draws each handle's own state
     // (a halo, a ring) reads these; this plain groove draws none.
     property bool firstPressed: false
     property bool secondPressed: false
-    property bool hovered: false
     property bool firstHovered: false
     property bool secondHovered: false
-    property bool focused: false
     property bool firstFocused: false
     property bool secondFocused: false
     property bool active: true

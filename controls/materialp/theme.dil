@@ -69,8 +69,9 @@ global Theme {
     // Set by an app for a person who asks for less motion (its own
     // setting, or the system's read by the app): popups, dialogs and menus
     // come and go at once, pages change without the slide, a Drawer, a
-    // BottomSheet and a TabBar's line go straight to where they rest, and a
-    // Skeleton stands still. Nothing here reads the system's own switch
+    // BottomSheet, a TabBar's line, a Switch's thumb, a field's floating label
+    // and a row swiped aside go straight to where they rest, a press shows no
+    // ripple, and a Skeleton stands still. Nothing here reads the system's own switch
     // (controls review 2026-12-25c: the styles had no such word at all).
     property bool  reduceMotion: false
 
@@ -105,7 +106,10 @@ global Theme {
     property color onPrimaryContainer: primary
     // Pink 500, and pink 200 on dark.
     property color secondary:          dark ? "#f48fb1" : "#e91e63"
-    property color onSecondary:        "#ffffff"
+    // White on pink 500; black on dark's pink 200, where white was 2.2:1 --
+    // a highlighted button's label, a check box's tick, the picked day
+    // (controls review 2026-12-25d).
+    property color onSecondary:        dark ? "#000000" : "#ffffff"
     property color secondaryContainer: Dil.tint(surface, Dil.alpha(accent, dark ? 0.24 : 0.12))
     property color onSecondaryContainer: onSurface
     // The secondary variant.
@@ -141,6 +145,11 @@ global Theme {
     property color onAccent:        !customAccent ? onSecondary
                                     : (0.299 * accentColor.r + 0.587 * accentColor.g + 0.114 * accentColor.b > 0.55
                                        ? "#000000" : "#ffffff")
+    // The accent where it is text on a light fill -- a checked button's label
+    // on its grey, the picked box of a time picker: pink 800 on light, since
+    // pink 500 is 3:1 on those (controls review 2026-12-25d). On dark, and for
+    // an app's own accent, the accent itself.
+    property color accentInk:       customAccent || dark ? accent : "#ad1457"
     property color window:          surface
     property color windowText:      onSurface
     property color base:            surface
@@ -233,14 +242,14 @@ global Theme {
     // A highlighted flat button (a dialog's default) is a pale accent pill.
     property color flatHighlightedButtonColor:     Dil.alpha(accent, 0.2)
     property color toolButtonHighlightedColor:     "#00000000"
-    property color flatHighlightedButtonTextColor: accent
+    property color flatHighlightedButtonTextColor: accentInk
     // A checked flat Button or ToolButton (a toolbar toggle) is its label in
     // the accent.
     property color flatCheckedButtonColor:      "#00000000"
-    property color flatCheckedButtonTextColor:  accent
+    property color flatCheckedButtonTextColor:  accentInk
     property color flatButtonTextColor:         onSurface
     property color checkedButtonColor:          buttonColor
-    property color checkedButtonTextColor:      accent
+    property color checkedButtonTextColor:      accentInk
     property color disabledButtonColor:         disabledContainer
     property color disabledButtonTextColor:     disabledText
     property color highlightedCheckedButtonColor:  Dil.tint(accent, "#00000033")
@@ -527,7 +536,7 @@ global Theme {
     property color tabBarColor:          surfaceContainer
     property real  tabHeight:            48
     property color tabTextColor:         onSurface
-    property color tabSelectedTextColor: accent
+    property color tabSelectedTextColor: accentInk
     property color tabIndicatorColor:    accent
     property real  tabIndicatorHeight:   2
     property real  tabSpacing:           0
@@ -594,7 +603,7 @@ global Theme {
     property real  comboRowInset:      0
     property real  comboRowRadius:     0
     property color comboRowHighlight:  delegateHighlight
-    property color comboRowHighlightText: accent
+    property color comboRowHighlightText: accentInk
     property bool  comboRowsAccent:      true
     property bool  comboCurrentFill:   false   // the fill follows the pointer, as in a Menu
     property bool  comboCurrentCheck:  false
@@ -631,9 +640,9 @@ global Theme {
     property color timePickerBoxColor:           dark ? "#2b2930" : "#ffffff"
     property color timePickerOnBoxColor:         onSurface
     property color timePickerSelectedBoxColor:   Dil.tint(surface, Dil.alpha(accent, 0.24))
-    property color timePickerOnSelectedBoxColor: accent
+    property color timePickerOnSelectedBoxColor: accentInk
     property color timePickerPeriodColor:        timePickerSelectedBoxColor
-    property color timePickerOnPeriodColor:      accent
+    property color timePickerOnPeriodColor:      accentInk
     property real  timePickerBoxRadius:          4
     property real  timePickerDisplayFontSize:    56sp
     property real  timePickerNumberFontSize:     16sp

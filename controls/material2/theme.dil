@@ -66,8 +66,9 @@ global Theme {
     // Set by an app for a person who asks for less motion (its own
     // setting, or the system's read by the app): popups, dialogs and menus
     // come and go at once, pages change without the slide, a Drawer, a
-    // BottomSheet and a TabBar's line go straight to where they rest, and a
-    // Skeleton stands still. Nothing here reads the system's own switch
+    // BottomSheet, a TabBar's line, a Switch's thumb, a field's floating label
+    // and a row swiped aside go straight to where they rest, a press shows no
+    // ripple, and a Skeleton stands still. Nothing here reads the system's own switch
     // (controls review 2026-12-25c: the styles had no such word at all).
     property bool  reduceMotion: false
 
@@ -134,6 +135,12 @@ global Theme {
     property color onAccent:        !customAccent ? onSecondary
                                     : (0.299 * accentColor.r + 0.587 * accentColor.g + 0.114 * accentColor.b > 0.55
                                        ? "#000000" : "#ffffff")
+    // The accent where it is ink on the surface -- a selected tab's label, a
+    // check box, a slider's fill and handle: on light the spec's secondary
+    // variant (teal 700, 4.5:1 on white), since its secondary, #03dac6, is
+    // 1.8:1 there and was not read (controls review 2026-12-25d). On dark, and
+    // for an app's own accent, the accent itself.
+    property color accentInk:       customAccent || dark ? accent : tertiary
     property color window:          surface
     property color windowText:      onSurface
     property color base:            surface
@@ -284,7 +291,7 @@ global Theme {
     property real  indicatorPadding:     (touchTarget - indicatorSize) * 0.5
     property real  indicatorEndPadding:  0
     property color indicatorColor:       onSurfaceVariant
-    property color checkedIndicatorColor: accent
+    property color checkedIndicatorColor: accentInk
     property color indicatorTickColor:   onAccent
     property color disabledIndicatorColor: disabledText
 
@@ -297,9 +304,9 @@ global Theme {
     property real  switchThumbSize:      20
     property real  switchThumbOffSize:   20
     property color switchTrackColor:     Dil.alpha(onSurface, 0.38)
-    property color switchTrackOnColor:   Dil.alpha(accent, 0.54)
+    property color switchTrackOnColor:   Dil.alpha(accentInk, 0.54)
     property color switchThumbColor:     dark ? "#bdbdbd" : "#fafafa"
-    property color switchThumbOnColor:   accent
+    property color switchThumbOnColor:   accentInk
     property color switchTrackOutline:   "#00000000"
 
     // ---- Slider, Dial, SpinBox, ProgressBar, BusyIndicator -------------------
@@ -309,8 +316,8 @@ global Theme {
     property real  sliderLength:         touchTarget * 4
     property real  sliderPadding:        6
     property color trackColor:           Dil.alpha(accent, 0.24)
-    property color trackActiveColor:     accent
-    property color handleColor:          accent
+    property color trackActiveColor:     accentInk
+    property color handleColor:          accentInk
     property real  dialSize:             96
     property real  dialStroke:           4
     property real  progressHeight:       4
@@ -399,7 +406,7 @@ global Theme {
     property real   pullStroke:                3
     property real   pullSpinner:               24
     property color  pullDiscColor:             surfaceContainerHigh
-    property color  pullArcColor:              accent
+    property color  pullArcColor:              accentInk
 
     // BottomSheet.
     property color  sheetColor:                surfaceContainerHighest
@@ -515,15 +522,15 @@ global Theme {
     property color tabBarColor:          surfaceContainer
     property real  tabHeight:            48
     property color tabTextColor:         onSurfaceVariant
-    property color tabSelectedTextColor: accent
-    property color tabIndicatorColor:    accent
+    property color tabSelectedTextColor: accentInk
+    property color tabIndicatorColor:    accentInk
     property real  tabIndicatorHeight:   2
     property real  tabSpacing:           0
     property real  tabButtonPadding:     16
     property real  pageIndicatorSize:    8
     property real  pageIndicatorSpacing: 8
     property color pageIndicatorColor:        Dil.alpha(onSurface, 0.38)
-    property color pageIndicatorCurrentColor: accent
+    property color pageIndicatorCurrentColor: accentInk
     property color pageIndicatorPressedColor: Dil.alpha(onSurface, 0.6)
     property real  pageIndicatorPadding:      8
     property real  splitHandleWidth:     8
@@ -582,7 +589,7 @@ global Theme {
     property real  comboRowInset:      0
     property real  comboRowRadius:     0
     property color comboRowHighlight:  delegateHighlight
-    property color comboRowHighlightText: accent
+    property color comboRowHighlightText: accentInk
     property bool  comboRowsAccent:      true
     property bool  comboCurrentFill:   false   // the fill follows the pointer, as in a Menu
     property bool  comboCurrentCheck:  false

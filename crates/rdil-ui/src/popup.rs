@@ -105,6 +105,11 @@ pub struct Popup {
     pub own_monitor: bool,
     /// told when a press elsewhere, Back or another popup closed it
     pub on_dismiss: Option<Fire>,
+    /// Back or Escape came to it while it does not close on them (close_on_escape off):
+    /// it takes the key, modal or not, and is told -- a dialog whose content has a step
+    /// of its own to go back first (a calendar's page of years). None: as before, taken
+    /// in silence when modal, walked past when not.
+    pub on_back: Option<Fire>,
     /// painted over what it covers
     pub scrim: Color,
     /// hears no pointer at all: a tooltip
@@ -178,6 +183,7 @@ impl Default for Popup {
             origin: None,
             own_monitor: false,
             on_dismiss: None,
+            on_back: None,
             scrim: Color::new(0),
             passive: false,
             takes_keys: true,
@@ -832,6 +838,11 @@ pub fn close_top(cx: &mut Cx, d: Dispatch<'_>) -> bool {
         // that is neither is walked past: a shut drawer's edge strip must not hide a
         // popup beneath it.
         if !p.close_on_escape {
+            // Told, it takes the key, modal or not (on_back).
+            if let Some(said) = p.on_back {
+                fire(cx, &mut *d, Some(said), Args::None);
+                return true;
+            }
             if p.modal {
                 return true;
             }

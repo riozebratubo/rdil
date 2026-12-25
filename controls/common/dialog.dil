@@ -144,6 +144,14 @@ Dialog : ControlBase {
     property int  closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
     property bool closeOnPressOutside: true
     property bool closeOnEscape: true
+    // How many times Back or Escape came while the dialog does not close on
+    // them (`closeOnEscape: false`, or a closePolicy without CloseOnEscape).
+    // The popup layer takes those keys before anything in the dialog hears
+    // them, so a control built on a Dialog whose content has a step of its
+    // own to go back first -- a DatePickerDialog's page of years -- turns
+    // closeOnEscape off for that while and watches this (controls review
+    // 2026-12-25d: Escape there cancelled the whole dialog).
+    property int dil_backs: 0
 
     // Round the content, and the room the title and the buttons keep to
     // themselves: a Dialog has 24 on all sides of its content but 16 at the top,
@@ -738,6 +746,12 @@ Dialog : ControlBase {
         rejected()
     }
 
+    // Back or Escape while it does not close on them (Popup::on_back): counted,
+    // for whoever holds the dialog (dil_backs).
+    function dil_backed() {
+        dil_backs = dil_backs + 1
+    }
+
     function present() native {
         let (me, at, footer) = (self.dil_root_item(), self.overlay_parent(), self.footer_holder_item());
         self.column().popup_content = true;
@@ -753,6 +767,7 @@ Dialog : ControlBase {
         let (scrim, opacity, dim) = (self.scrim_color(), self.scrim_opacity(), self.dim());
         let (on_press, on_escape, policy) = (self.close_on_press_outside(), self.close_on_escape(), self.close_policy());
         let dismissed = self.fire_dil_dismissed_();
+        let backed = self.fire_dil_backed_();
         let desktop = rdil_ui::screen::platform::is_desktop(self.cx());
         let kind = dil_dialog_kind(self.cx());
         let p = rdil_ui::popup::popup_of(self.cx(), me);
@@ -776,6 +791,7 @@ Dialog : ControlBase {
         rdil_ui::popup::policy(p, modal, scrim, opacity, dim, on_press, on_escape, policy);
         // A press outside, or Back: dil_dismissed.
         p.on_dismiss = Some(dismissed);
+        p.on_back = Some(backed);
         let id = rdil_ui::popup::popup_for(self.cx(), me);
         rdil_ui::popup::open(self.cx(), id);
         self.set_opened(true);

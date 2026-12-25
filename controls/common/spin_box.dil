@@ -250,7 +250,6 @@ SpinBox : ControlBase {
                 focused: control.visualFocus
                 hovered: false
                 active: control.enabled
-                filled: true
             }
         }
     }

@@ -35,7 +35,7 @@ ProgressTrack : Item {
     // The wave's travel: a wavelength a second, while it is drawn and moving.
     property real phase: 0
     NumberAnimation on phase {
-        running: art.wavy && art.visible && (art.indeterminate || (art.position > 0 && art.position < 1))
+        running: art.wavy && art.visible && !Theme.reduceMotion && (art.indeterminate || (art.position > 0 && art.position < 1))
         loops: Animation.Infinite
         from: 0
         to: 1

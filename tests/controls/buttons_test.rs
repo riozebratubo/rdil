@@ -214,11 +214,14 @@ rdil_test!(Ctl1115Buttons, space_and_click_do_what_a_tap_does, {
         r.s.key_up(Key_Space, 0, " ");
         r.s.frames(2);
         expect_compare!(r.said(k), want(k, &format!("{}{}", kind.release, kind.click)));
-        // Return is no button's key.
+        // Return clicks a push button, as a desktop's does (controls review 2026-12-25d;
+        // it was no button's key) -- not one that is checked and unchecked, nor a row
+        // whose Return is its menu's or its own.
         r.fresh();
         r.s.key(Key_Return, 0, "");
         r.s.frames(2);
-        expect_compare!(r.said(k), want(k, ""));
+        let push = matches!(kind.id, "ab" | "bt" | "tb" | "rb" | "db" | "idl");
+        expect_compare!(r.said(k), want(k, if push { kind.click } else { "" }));
         // click(): every one of them has it, and a disabled one's does nothing.
         r.fresh();
         r.click(k);

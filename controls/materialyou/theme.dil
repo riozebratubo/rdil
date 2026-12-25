@@ -85,8 +85,9 @@ global Theme {
     // Set by an app for a person who asks for less motion (its own
     // setting, or the system's read by the app): popups, dialogs and menus
     // come and go at once, pages change without the slide, a Drawer, a
-    // BottomSheet and a TabBar's line go straight to where they rest, and a
-    // Skeleton stands still. Nothing here reads the system's own switch
+    // BottomSheet, a TabBar's line, a Switch's thumb, a field's floating label
+    // and a row swiped aside go straight to where they rest, a press shows no
+    // ripple, and a Skeleton stands still. Nothing here reads the system's own switch
     // (controls review 2026-12-25c: the styles had no such word at all).
     property bool  reduceMotion: false
 
@@ -294,12 +295,12 @@ global Theme {
     // springs (1.0; 3800, 1600, 800) settle in about 150, 200 and 300 ms.
     // The overshoots are written where each curve is used; these are the times.
 
-    property real motionFastSpatial:    250
-    property real motionDefaultSpatial: 370
-    property real motionSlowSpatial:    500
-    property real motionFastEffects:    150
-    property real motionDefaultEffects: 200
-    property real motionSlowEffects:    300
+    property real motionFastSpatial:    reduceMotion ? 0 : 250
+    property real motionDefaultSpatial: reduceMotion ? 0 : 370
+    property real motionSlowSpatial:    reduceMotion ? 0 : 500
+    property real motionFastEffects:    reduceMotion ? 0 : 150
+    property real motionDefaultEffects: reduceMotion ? 0 : 200
+    property real motionSlowEffects:    reduceMotion ? 0 : 300
 
     // ---- sizes, in dp --------------------------------------------------------
 
@@ -739,7 +740,7 @@ global Theme {
     property real  splitGripThickness:        0
     property real  splitGripPressedLength:    0
     property real  splitGripPressedThickness: 0
-    property real  transitionDuration:   reduceMotion ? 0 : motionDefaultSpatial
+    property real  transitionDuration:   motionDefaultSpatial
 
     // ---- scroll bars ---------------------------------------------------------
 

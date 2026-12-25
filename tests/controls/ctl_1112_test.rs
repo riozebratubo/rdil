@@ -406,10 +406,16 @@ rdil_test!(Ctl1113, a_tab_bar_has_the_focus_its_tabs_have, {
         s.frames(3);
         compare!(s.tab_has(), 0);
         verify!(s.bar_has()); // false
-        key(&mut s, Key_Tab);
+        // The arrows walk the tabs; Tab leaves the bar, which is one stop (controls
+        // review 2026-12-25d: each tab was a stop of its own).
+        key(&mut s, Key_Right);
         s.frames(3);
         compare!(s.tab_has(), 1);
         verify!(s.bar_has());
+        key(&mut s, Key_Tab);
+        s.frames(3);
+        compare!(s.tab_has(), -1);
+        verify!(!s.bar_has());
     }
     {
         let mut s = screen::<Ctl1113TabFocus>();

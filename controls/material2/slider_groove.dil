@@ -35,7 +35,6 @@ SliderGroove : Item {
     property bool  tinted: false
     property color tint: "#FFFFFFFF"
     readonly property color track: art.active ? (art.tinted ? Dil.alpha(art.tint, 0.33) : Theme.trackColor) : Theme.disabledContainer
-    readonly property color unusedTrack: art.active ? Theme.trackColor : Theme.disabledContainer
     readonly property color fill: art.active ? (art.tinted ? art.tint : Theme.trackActiveColor) : Theme.disabledIndicatorColor
 
     // The groove, across the middle.

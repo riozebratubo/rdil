@@ -72,7 +72,7 @@ StateLayer : Item {
         color: layer.tint
         opacity: 0
     }
-    NumberAnimation { id: veilFade; target: veilShape; property: "opacity"; to: layer.veil * layer.boost; duration: 120 }
+    NumberAnimation { id: veilFade; target: veilShape; property: "opacity"; to: layer.veil * layer.boost; duration: Theme.reduceMotion ? 0 : 120 }
 
     // The keyboard's ring: 2 dp of the content colour just inside the shape,
     // as the Simple style rings what has the keyboard. The focus veil alone
@@ -132,13 +132,13 @@ StateLayer : Item {
         id: waveGrow
         target: wave; property: "scale"
         to: 1
-        duration: 280; easing.type: Easing.OutCubic
+        duration: Theme.reduceMotion ? 0 : 280; easing.type: Easing.OutCubic
     }
     NumberAnimation {
         id: waveFade
         target: wave; property: "opacity"
         to: layer.waveOn ? Theme.pressedOpacity * layer.boost : 0
-        duration: layer.waveOn ? 220 : 333; easing.type: Easing.OutQuad
+        duration: Theme.reduceMotion ? 0 : layer.waveOn ? 220 : 333; easing.type: Easing.OutQuad
     }
 
     // A rounded control: the rounded box below, moved by these.
@@ -156,13 +156,13 @@ StateLayer : Item {
         id: growAnim
         target: layer; property: "grow"
         to: 1
-        duration: 280; easing.type: Easing.OutCubic
+        duration: Theme.reduceMotion ? 0 : 280; easing.type: Easing.OutCubic
     }
     NumberAnimation {
         id: fadeAnim
         target: layer; property: "fade"
         to: layer.shapeOn ? Theme.pressedOpacity : 0
-        duration: layer.shapeOn ? 220 : 333; easing.type: Easing.OutQuad
+        duration: Theme.reduceMotion ? 0 : layer.shapeOn ? 220 : 333; easing.type: Easing.OutQuad
     }
 
     // Far enough to cover the control from wherever it was touched: to its

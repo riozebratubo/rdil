@@ -22,6 +22,8 @@ MenuBarItem : Button {
     id: control
 
     flat: true
+    // Return opens its menu (below), first row highlighted: not a plain click.
+    dil_enterClicks: false
     textColor: control.enabled ? Theme.onSurface : Theme.disabledText
     // The menu's type, as MenuBarItem reads its MenuBar font (Material:
     // the menu item font, 16 regular) -- not a Button's 14 medium.

@@ -54,10 +54,18 @@ pub fn swipe_close_open(cx: &mut Cx, d: Dispatch<'_>) -> bool {
 /// Back and Escape, a press: what is open above the screen closes before anything in the
 /// tree hears the key, highest rank first (DIL's overlay::take_back_key and its
 /// kBackRank*): a popup, menu, drawer or combo box's list (30), then a row swiped open
-/// (20), then a Navigator's newest routed page (15: navigator.rs), then a StackView's
-/// pushed page (10: nav.rs). Says whether anything took it.
+/// (20). Says whether anything took it.
 pub fn take_back_key(cx: &mut Cx, d: Dispatch<'_>) -> bool {
-    crate::popup::close_top(cx, &mut *d) || swipe_close_open(cx, &mut *d) || crate::navigator::back_key(cx, &mut *d) || crate::nav::stack_pop_topmost(cx, d)
+    crate::popup::close_top(cx, &mut *d) || swipe_close_open(cx, d)
+}
+
+/// ...and the page stacks, asked once the tree and the Shortcuts have left the key alone
+/// (DIL's take_back_key_late): a Navigator's newest routed page (15: navigator.rs), then
+/// a StackView's pushed page (10: nav.rs). So Escape on a pushed page is first the
+/// focused control's -- a table's cell editor, a calendar's page of years, a Shortcut
+/// that discards an edit -- and pops the page only when none wants it.
+pub fn take_back_key_late(cx: &mut Cx, d: Dispatch<'_>) -> bool {
+    crate::navigator::back_key(cx, &mut *d) || crate::nav::stack_pop_topmost(cx, d)
 }
 
 #[cfg(test)]

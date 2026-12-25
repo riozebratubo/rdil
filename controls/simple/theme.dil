@@ -59,8 +59,9 @@ global Theme {
     // Set by an app for a person who asks for less motion (its own
     // setting, or the system's read by the app): popups, dialogs and menus
     // come and go at once, pages change without the slide, a Drawer, a
-    // BottomSheet and a TabBar's line go straight to where they rest, and a
-    // Skeleton stands still. Nothing here reads the system's own switch
+    // BottomSheet, a TabBar's line, a Switch's thumb, a field's floating label
+    // and a row swiped aside go straight to where they rest, a press shows no
+    // ripple, and a Skeleton stands still. Nothing here reads the system's own switch
     // (controls review 2026-12-25c: the styles had no such word at all).
     property bool  reduceMotion: false
 
@@ -105,7 +106,8 @@ global Theme {
     property color onSecondaryContainer: dark ? "#f2f2f7" : "#1d1d26"
     property color tertiary:           dark ? "#f0a35a" : "#b86a1c"
     property color error:              dark ? "#ff6b6b" : "#c62828"
-    property color onError:            "#ffffff"
+    // Black on dark's light red: white there was 2.8:1 (a badge's number).
+    property color onError:            dark ? "#000000" : "#ffffff"
     property color surface:            dark ? "#15151c" : "#f4f4f8"
     property color onSurface:          dark ? "#f2f2f7" : "#1d1d26"
     property color surfaceVariant:     dark ? "#2a2a34" : "#e2e2ea"

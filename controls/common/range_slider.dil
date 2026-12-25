@@ -145,13 +145,10 @@ RangeSlider : RangeBase {
                 first: control.first_position
                 second: control.second_position
                 vertical: control.vertical
-                pressed: control.pressed
                 firstPressed: control.first_pressed
                 secondPressed: control.second_pressed
-                hovered: control.hovered
                 firstHovered: control.first_hovered
                 secondHovered: control.second_hovered
-                focused: control.visualFocus
                 firstFocused: control.first_focused
                 secondFocused: control.second_focused
                 active: control.enabled

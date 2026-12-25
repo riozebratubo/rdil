@@ -17,7 +17,6 @@ DelegateBackground : Rectangle {
     property real  cornerRadius: 0
     property color outline: "#00000000"
     property real  outlineWidth: 0
-    property bool  flat: false
     property bool  highlighted: false
     // A combo box's current row (ItemDelegate.dil_current); only Fluent draws it.
     property bool  current: false

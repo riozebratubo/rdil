@@ -20,7 +20,6 @@ TextFieldBox : Item {
     // (material2's hover veil); a text box leaves it false.
     property bool hoverTint: false
     property bool active: true
-    property bool filled: false
     // `Material.containerStyle: Material.Filled`; this style's box is
     // filled already, so there is nothing to change.
     property bool filledContainer: false

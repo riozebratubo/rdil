@@ -317,12 +317,24 @@ ButtonBase : ControlBase {
     // more after the repeats, as a key release does. The key's own
     // autorepeat is ignored; the Timer above is the repeater.
     property bool dil_spaceHeld: false
+    // Whether Return and Enter click it: a push button. Not one that is
+    // checked and unchecked (Space is its key, and Enter is the form's), nor
+    // one whose Return is something else's to answer (a menu's row, a menu
+    // bar's item).
+    property bool dil_enterClicks: !control.checkable
     Keys.onPressed: {
         if key == Dil.Key_Space && !isAutoRepeat {
             control.dil_repeating = false
             control.dil_spaceHeld = true
             control.dil_keyPressPoint()
             control.pressed()
+            accepted = true
+        } else if (key == Dil.Key_Return || key == Dil.Key_Enter) && !isAutoRepeat && control.dil_enterClicks
+                  && (modifiers == Dil.NoModifier || modifiers == Dil.KeypadModifier) {
+            // Return and Enter click a push button that has the keyboard, as
+            // a desktop's do: in a dialog they went past a focused "Browse..."
+            // to its OK (controls review 2026-12-25d). At once, on the press.
+            control.click()
             accepted = true
         } else if (key == Dil.Key_Left || key == Dil.Key_Right || key == Dil.Key_Up || key == Dil.Key_Down)
                   && modifiers == Dil.NoModifier && control.checkable

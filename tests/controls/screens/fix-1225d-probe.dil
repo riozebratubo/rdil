@@ -1,0 +1,92 @@
+// Controls review 2026-12-25, fourth pass: what its fixes changed
+// (fix_1225d_test.rs; DIL's tests/regress/controls-1225d).
+Fix1225d : Item {
+    id: root
+    width: 900
+    height: 700
+
+    property bool formOpen: form.opened
+    property int  browses: 0
+    property int  accepts: 0
+    property bool listOpen: ac.opened
+    property bool heldOpen: held.opened
+    property int  backs: 0
+    property int  depth: stack.depth
+    property bool armed: false
+    property int  escapes: 0
+    property bool comboOpen: none.opened
+    property int  sheetOpens: 0
+    property int  monthAt: picker.dil_monthCursor
+    property bool dateOk: false
+
+    function openForm() { form.open() }
+    function focusBrowse() { browse.forceActiveFocus() }
+    function focusAc() { ac.forceActiveFocus() }
+    function openHeld() { held.open() }
+    function pushSecond() { stack.pushImmediate(second) }
+    function arm() { root.armed = true }
+    function openNone() { none.open() }
+    function openSheet() { sheet.open() }
+    function closeSheet() { sheet.close() }
+    function monthDownFrom(m: int) {
+        picker.dil_monthCursor = m
+        picker.dil_moveMonth(3)
+    }
+    function monthUpFrom(m: int) {
+        picker.dil_monthCursor = m
+        picker.dil_moveMonth(-3)
+    }
+    function parse(t: string) {
+        root.dateOk = picker.dil_parse(t, "yyyy. MM. dd", "AM", "PM", 2026).isValid()
+    }
+
+    // Escape while the bar is "armed" is the screen's own, before a page is popped.
+    Shortcut {
+        sequence: "Escape"
+        enabled: root.armed
+        onActivated: { root.escapes = root.escapes + 1; root.armed = false }
+    }
+
+    Column {
+        spacing: 8
+        ComboBox { id: none; width: 200; model: [] }
+        DatePicker { id: picker; selectedDate: Date.ymd(2026, 11, 25) }
+    }
+
+    StackView {
+        id: stack
+        x: 500
+        width: 300
+        height: 300
+        initialItem: first
+        Page { id: first; Label { text: "One" } }
+        Page { id: second; Label { text: "Two" } }
+    }
+
+    Dialog {
+        id: form
+        title: "Open"
+        standardButtons: Dialog.Ok | Dialog.Cancel
+        onAccepted: { root.accepts = root.accepts + 1 }
+        Column {
+            spacing: 8
+            Button { id: browse; text: "Browse"; onClicked: { root.browses = root.browses + 1 } }
+            AutocompleteField { id: ac; width: 260; model: ["Japan", "Jamaica", "Jordan"] }
+        }
+    }
+
+    // One that does not close on Escape counts it instead.
+    Dialog {
+        id: held
+        title: "Held"
+        closeOnEscape: false
+        onDil_backsChanged: { root.backs = root.backs + 1 }
+        Label { text: "Stays." }
+    }
+
+    BottomSheet {
+        id: sheet
+        onOpened: { root.sheetOpens = root.sheetOpens + 1 }
+        Label { text: "Sheet" }
+    }
+}

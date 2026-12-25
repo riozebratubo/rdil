@@ -123,9 +123,8 @@ ColorPickerPalette : Item {
     activeFocusOnTab: true
     clip: false
 
-    // DIL has no List role (Accessible.List failed every ACCESSIBILITY build,
-    // review 2026-11-21b): the inline grid is a plain group, its swatches its nodes.
-    Accessible.role: control.inlineMode ? Accessible.None : Accessible.ComboBox
+    // Inline, a list of its swatches, which are its nodes.
+    Accessible.role: control.inlineMode ? Accessible.List : Accessible.ComboBox
     Accessible.name: dTr("Colors")
     Accessible.description: control.dil_showPlaceholder ? control.placeholderText
                             : control.currentIndex >= 0 && control.currentIndex < control.count ? control.names[control.currentIndex]
@@ -361,7 +360,6 @@ ColorPickerPalette : Item {
                 // A button that opens a menu, not a field to type in.
                 hoverTint: true
                 active: control.enabled
-                filled: true
             }
 
             // The colour picked, the squares through it when it is not solid;

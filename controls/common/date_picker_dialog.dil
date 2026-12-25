@@ -156,6 +156,15 @@ DatePickerDialog : Item {
         disabledButtons: picker.valid ? Dialog.NoButton : Dialog.Ok
         okText: control.okText
         cancelText: control.cancelText
+        // Escape (or Back) on the page of years or of months goes back to
+        // the days, as it does in a picker of its own; only from the days
+        // does it cancel the dialog (it cancelled it from anywhere, and put
+        // the dates back).
+        closeOnEscape: !(picker.dil_years || picker.dil_months)
+        onDil_backsChanged: {
+            picker.dil_years = false
+            picker.dil_months = false
+        }
         // What is typed and not yet taken (its field still focused) is taken
         // first: OK was lit, so it is a date the picker may hold.
         onAccepted: { picker.dil_commitTyped(); control.accepted() }

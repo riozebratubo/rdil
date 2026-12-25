@@ -193,7 +193,7 @@ against them compiles -- and looks right -- under all six:
 | `CheckIndicator`, `RadioIndicator` | the box, the ring | `checked`, `pressed`, `hovered`, `focused`, `active`, `pressX`, `pressY` |
 | `SwitchIndicator` | the track and thumb | `position`, `checked`, `pressed`, `hovered`, `focused`, `active` |
 | `SliderGroove`, `RangeGroove` | the groove and handle(s) | `position` (or `first`, `second`), `vertical`, `ticks`, the states, `handleSize`, `groove` |
-| `TextFieldBox` | the box round an editor | `focused`, `hovered`, `pressed`, `pressX`, `pressY`, `active`, `filled`, `filledContainer`, `accent`, `gapStart`, `gapWidth` |
+| `TextFieldBox` | the box round an editor | `focused`, `hovered`, `pressed`, `pressX`, `pressY`, `active`, `filledContainer`, `accent`, `gapStart`, `gapWidth` |
 | `PopupBackground` | a popup's card | `fill`, `cornerRadius`, `outline`, `outlineWidth`, `elevation` |
 | `PaneBackground`, `ToolBarBackground` | a pane's and a bar's surface | `fill`, `cornerRadius`, `outline`, `elevation` |
 

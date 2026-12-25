@@ -404,8 +404,16 @@ SwipeDelegate : ControlBase {
             accepted = true
         }
     }
-    // Focus taken away mid-hold -- a popup, Tab -- lets the key go.
-    onVisualFocusChanged: { if !control.visualFocus { control.dil_spaceHeld = false } }
+    // Focus taken away mid-hold -- a popup, Tab -- lets the key go, and the
+    // press it was is said over, as a button's is (ButtonBase): `pressed()`
+    // was said as Space went down, and a screen that pairs the two was left
+    // pressed (controls review 2026-12-25d).
+    onVisualFocusChanged: {
+        if !control.visualFocus && control.dil_spaceHeld {
+            control.dil_spaceHeld = false
+            control.canceled()
+        }
+    }
 
     // The settle. `settleT` runs from 0 to 1 and the row is put between where
     // it was let go and where it is going; driven by hand rather than by a
@@ -421,7 +429,7 @@ SwipeDelegate : ControlBase {
         property: "settleT"
         from: 0
         to: 1
-        duration: 250
+        duration: Theme.reduceMotion ? 0 : 250
         easing.type: Easing.OutCubic
     }
 

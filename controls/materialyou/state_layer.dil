@@ -110,7 +110,7 @@ StateLayer : Item {
         id: waveGrow
         target: wave; property: "scale"
         to: 1
-        duration: 280; easing.type: Easing.OutCubic
+        duration: Theme.reduceMotion ? 0 : 280; easing.type: Easing.OutCubic
     }
     NumberAnimation {
         id: waveFade
@@ -134,7 +134,7 @@ StateLayer : Item {
         id: growAnim
         target: layer; property: "grow"
         to: 1
-        duration: 280; easing.type: Easing.OutCubic
+        duration: Theme.reduceMotion ? 0 : 280; easing.type: Easing.OutCubic
     }
     NumberAnimation {
         id: fadeAnim

@@ -63,7 +63,7 @@ Switch : ButtonBase {
     // which no eye catches.
     Behavior on position {
         enabled: !control.dil_dragging || !area.pressed
-        NumberAnimation { duration: 140; easing.type: Easing.OutCubic }
+        NumberAnimation { duration: Theme.reduceMotion ? 0 : 140; easing.type: Easing.OutCubic }
     }
 
     textColor: control.enabled ? Theme.labelColor : Theme.disabledText

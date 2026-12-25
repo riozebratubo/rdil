@@ -81,7 +81,7 @@ LargeTopAppBar : Item {
     readonly property real dil_y: control.scrollTarget.contentY
     readonly property bool scrolled: control.dil_y > 0.5 || (control.collapsedFraction >= 0.99 && !control.enterAlways)
     property real dil_tint: control.scrolled ? 1 : 0
-    Behavior on dil_tint { NumberAnimation { duration: 150 } }
+    Behavior on dil_tint { NumberAnimation { duration: Theme.reduceMotion ? 0 : 150 } }
     readonly property color dil_fill: Dil.tint(control.color, Dil.alpha(control.scrolledColor, control.scrolledColor.a * control.dil_tint))
     readonly property color dil_line: control.scrolled ? Theme.appBarScrolledDivider : Theme.appBarDivider
 
@@ -165,7 +165,7 @@ LargeTopAppBar : Item {
             opacity: control.pinned || control.enterAlways ? 0
                    : Theme.appBarLargeTitleFades ? Math.max(0, Math.min(1, (control.collapsedFraction - 0.5) * 2))
                    : (control.collapsedFraction >= 0.95 ? 1 : 0)
-            Behavior on opacity { enabled: !Theme.appBarLargeTitleFades; NumberAnimation { duration: 150 } }
+            Behavior on opacity { enabled: !Theme.appBarLargeTitleFades; NumberAnimation { duration: Theme.reduceMotion ? 0 : 150 } }
         }
 
         Row {
@@ -288,7 +288,7 @@ LargeTopAppBar : Item {
         target: control
         property: "offset"
         to: 0
-        duration: 200
+        duration: Theme.reduceMotion ? 0 : 200
         easing.type: Easing.OutCubic
     }
 

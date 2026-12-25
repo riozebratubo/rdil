@@ -478,8 +478,11 @@ DatePicker : Item {
         control.dil_cursorToShown()
         control.dil_months = false
     }
+    // A key that would go off the page moves nothing: held to the ends, Down
+    // from October went to December and Up from March to January.
     function dil_moveMonth(by: int) {
-        let m: int = Math.max(0, Math.min(11, control.dil_monthCursor + by))
+        let m: int = control.dil_monthCursor + by
+        if m < 0 || m > 11 { return }
         if control.dil_monthAllowed(m) { control.dil_monthCursor = m }
     }
     // The months' arrows: a year on or back, the keys' month kept where the
@@ -746,7 +749,9 @@ DatePicker : Item {
             f[slot as usize] = v;
             p += run;
         }
-        while i < t.len() && t[i] == b' ' {
+        // What a language writes after the last number ("1999. 11. 22.") and
+        // spaces: no part of the date, and no reason to refuse it.
+        while i < t.len() && matches!(t[i], b' ' | b'.' | b'/' | b'-') {
             i += 1;
         }
         if i != t.len() || f[0] < 0 {
@@ -1248,9 +1253,11 @@ DatePicker : Item {
             }
         }
         }
-        }
 
         // ---- calendar mode: the shown year's months ---------------------------------
+        // A page of `pages`, as the days and the years are: written after it,
+        // the wheel did nothing over the months and a disabled picker left
+        // them undimmed (controls review 2026-12-25d).
         if control.dil_months {
         Grid {
             columns: 3
@@ -1272,6 +1279,7 @@ DatePicker : Item {
                     }
                 }
             }
+        }
         }
         }
 

@@ -86,7 +86,6 @@ Controls1121bProbe : Item {
         second: root.rs
         firstPressed: root.held
         secondPressed: root.held
-        pressed: root.held
     }
     function setRange(a: real, b: real) { root.rf = a; root.rs = b }
 

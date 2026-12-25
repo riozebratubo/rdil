@@ -26,7 +26,6 @@ TextFieldBox : Item {
     // A ComboBox's box: tinted under the pointer; a text box leaves it false.
     property bool hoverTint: false
     property bool active: true
-    property bool filled: false
     // `Material.containerStyle: Material.Filled`: only material2 draws that.
     property bool filledContainer: false
     // The colour of the edge while the field has focus.

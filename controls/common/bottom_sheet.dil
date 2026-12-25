@@ -576,13 +576,29 @@ BottomSheet : ControlBase {
             if !control.dil_wasOpen {
                 control.dil_wasOpen = true
                 if control.modal { control.dil_keys(true) }
-                control.opened()
+                control.dil_saidOpened = false
             }
+            control.dil_sayOpened()
         } else {
             control.dil_checkShut()
         }
     }
+    // opened(): once it is up and at rest at a detent -- as a Drawer and a
+    // Popup say it when they are the whole way in -- not at the first step
+    // of the slide (controls review 2026-12-25d). A drag that takes it up
+    // from shut says it as the finger lets go and it settles.
+    property bool dil_saidOpened: false
+    function dil_sayOpened() {
+        if control.dil_saidOpened || !control.dil_wasOpen || control.dil_dragging { return }
+        // At the detent it was sent to (its height, not the slide's own word:
+        // that is a recompute late in the handler that hears the height).
+        if control.sheetHeight <= 0.5 || control.dil_at < 0 { return }
+        if Math.abs(control.sheetHeight - control.detentHeight(control.dil_at)) > 0.5 { return }
+        control.dil_saidOpened = true
+        control.opened()
+    }
     function dil_checkShut() {
+        control.dil_sayOpened()
         if control.sheetHeight > 0.5 || slide.running || control.dil_dragging { return }
         if control.dil_wasOpen {
             control.dil_wasOpen = false

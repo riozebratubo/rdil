@@ -178,21 +178,6 @@ CodeView : Item {
         }
     }
 
-    function longestLine() -> int {
-        var most = 0
-        for l in lines {
-            // As drawn: a tab is up to tabSize columns. (Counted as one, a
-            // line of tabs was wider than the room made for it, and its end
-            // could not be scrolled to.) Counted, not opened out into a
-            // string that was thrown away (review 2026-11-21).
-            let n = control.dil_columns(l.text, control.tabSize)
-            if n > most {
-                most = n
-            }
-        }
-        return most
-    }
-
     // How many columns `text` takes from column 0: code points, a tab to its
     // next stop.
     function dil_columns(text: string, tab: int) -> int reads() native {

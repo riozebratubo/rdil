@@ -132,7 +132,7 @@ TextField : ControlBase {
 
     // The floating label's size, 0.8 up on the outline.
     property real dil_labelScale: control.floated ? 0.8 : 1
-    Behavior on dil_labelScale { NumberAnimation { duration: 300; easing.type: Easing.OutSine } }
+    Behavior on dil_labelScale { NumberAnimation { duration: Theme.reduceMotion ? 0 : 300; easing.type: Easing.OutSine } }
     // How far the label has floated, 0 at rest to 1 on the outline: the
     // scale's own run, so the two move as one.
     readonly property real dil_labelFloat: (1 - control.dil_labelScale) / 0.2
@@ -187,7 +187,6 @@ TextField : ControlBase {
             focused: control.visualFocus || control.invalid
             hovered: control.hovered
             active: control.enabled
-            filled: field.text != "" || field.activeFocus
             filledContainer: control.filledContainer
             accent: control.dil_accent
             // Where the label floats: with the text's alignment (dil_labelAlign).

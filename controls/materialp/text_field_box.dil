@@ -23,8 +23,6 @@ TextFieldBox : Item {
     // (material2's hover veil); a text box leaves it false.
     property bool hoverTint: false
     property bool active: true
-    // The field has text or focus, so its label is floating.
-    property bool filled: false
     property bool filledContainer: false
     property color accent: Theme.accent
     property real gapStart: 0

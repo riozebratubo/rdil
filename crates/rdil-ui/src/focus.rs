@@ -721,15 +721,10 @@ impl Tree {
         None
     }
 
-    /// One step along the tab chain from `from`: false when there is nowhere to go.
-    fn tab_move(&mut self, tree: ItemId, from: Option<ItemId>, forward: bool) -> bool {
-        let Some(to) = self.next_in_chain(tree, from, forward) else { return false };
-        if Some(to) == from {
-            return false;
-        }
+    /// Focus moved along the tab chain to `to`.
+    fn tab_arrive(&mut self, to: ItemId, forward: bool) {
         self.force_active_focus(to);
         self.focus.arrival = if forward { 1 } else { -1 };
-        true
     }
 
     // ---- KeyNavigation ----
@@ -852,7 +847,7 @@ fn keys_part(cx: &mut Cx, d: Dispatch<'_>, c: &Ctx, it: ItemId, ev: &mut KeyEven
             && let Some(forward) = tab_direction(ev)
         {
             let top = cx.tree.top_of(f);
-            accepted = cx.tree.tab_move(top, Some(f), forward);
+            accepted = tab_move_sets(cx, top, Some(f), forward);
         }
     }
     let Some(k) = cx.tree.get_mut(it).and_then(|n| n.keys.as_deref_mut()) else { return accepted };
@@ -1083,6 +1078,10 @@ pub(crate) fn deliver(cx: &mut Cx, d: Dispatch<'_>, c: &Ctx, root: ItemId, e: &K
     }
     ev.accepted = false;
     if press && !overridden && shortcuts_take(cx, d, base, &ev, c.time) {
+        // (Back's release goes with a press that was taken, as below)
+        if e.key == keys::Key_Back || e.key == keys::Key_Escape {
+            cx.tree.focus.took_back = true;
+        }
         note(cx, true);
         return;
     }
@@ -1128,13 +1127,23 @@ pub(crate) fn deliver(cx: &mut Cx, d: Dispatch<'_>, c: &Ctx, root: ItemId, e: &K
             && let Some(forward) = tabbing
             && cx.tree.get(it).is_some_and(|n| n.active_focus_on_tab)
         {
-            accepted = cx.tree.tab_move(tree, Some(it), forward);
+            accepted = tab_move_sets(cx, tree, Some(it), forward);
         }
         at = cx.tree.get(it).and_then(|n| n.parent);
     }
     // ...and so does the top, the window, when nothing on the way did.
     if !accepted && let Some(forward) = tabbing {
-        accepted = cx.tree.tab_move(tree, None, forward);
+        accepted = tab_move_sets(cx, tree, None, forward);
+    }
+    // Back and Escape nothing in the tree took: the page stacks (swipe.rs
+    // take_back_key_late), a press taken there or in the tree taking its release too.
+    if press && (e.key == keys::Key_Back || e.key == keys::Key_Escape) {
+        if !accepted {
+            accepted = crate::swipe::take_back_key_late(cx, &mut *d);
+        }
+        if accepted {
+            cx.tree.focus.took_back = true;
+        }
     }
     // The screen's own onBackPressed is the last stop before the system gets the key
     // back. Its release is taken with it.
@@ -1170,6 +1179,44 @@ pub fn ask_screen_back_of(cx: &mut Cx, d: Dispatch<'_>, page: ItemId) -> bool {
         }
     }
     false
+}
+
+/// One step along the tab chain from `from`: false when there is nowhere to go. A set
+/// that keeps one checked -- radio buttons, the tabs of a bar, a navigation bar's items
+/// -- is one stop, as a desktop's is: Tab leaves it from any of its members and comes
+/// into it on the checked one, and the arrows walk it (ButtonBase). DIL's tab_move with
+/// focus::set_tab_sets (controls review 2026-12-25d: a bar of six tabs was six Tabs to
+/// cross).
+fn tab_move_sets(cx: &mut Cx, tree: ItemId, from: Option<ItemId>, forward: bool) -> bool {
+    let mut to = cx.tree.next_in_chain(tree, from, forward);
+    // Out of the set `from` is one of...
+    if let Some(f) = from {
+        for _ in 0..256 {
+            match to {
+                Some(t) if t != f && crate::checkgroup::check_peer(cx, f, t) => to = cx.tree.next_in_chain(tree, Some(t), forward),
+                _ => break,
+            }
+        }
+    }
+    let Some(first) = to.filter(|&t| Some(t) != from) else { return false };
+    // ...and into another on its checked member, when that is a stop.
+    let mut land = first;
+    if let Some(on) = crate::checkgroup::check_set_checked(cx, first) {
+        let mut at = Some(first);
+        for _ in 0..256 {
+            match at {
+                Some(a) if a != on => {
+                    at = cx.tree.next_in_chain(tree, Some(a), forward).filter(|&n| n != first && (n == on || crate::checkgroup::check_peer(cx, first, n)));
+                }
+                _ => break,
+            }
+        }
+        if at == Some(on) {
+            land = on;
+        }
+    }
+    cx.tree.tab_arrive(land, forward);
+    true
 }
 
 #[cfg(test)]

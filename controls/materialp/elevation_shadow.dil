@@ -27,7 +27,7 @@ ElevationShadow : Item {
     // animated values and a Behavior for each -- a flat tool button too, which
     // never has a shadow (controls review 2026-12-25).
     property real level: art.elevation
-    Behavior on level { NumberAnimation { duration: 280; easing.type: Easing.InOutCubic } }
+    Behavior on level { NumberAnimation { duration: Theme.reduceMotion ? 0 : 280; easing.type: Easing.InOutCubic } }
     readonly property int  lo: Math.floor(Math.max(0, art.level))
     readonly property int  hi: Math.ceil(Math.max(0, art.level))
     readonly property real part: Math.max(0, art.level) - art.lo

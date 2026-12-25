@@ -183,7 +183,7 @@ TextArea : ControlBase {
 
     // The floating label's size, 0.8 up on the outline.
     property real dil_labelScale: control.floated ? 0.8 : 1
-    Behavior on dil_labelScale { NumberAnimation { duration: 300; easing.type: Easing.OutSine } }
+    Behavior on dil_labelScale { NumberAnimation { duration: Theme.reduceMotion ? 0 : 300; easing.type: Easing.OutSine } }
     // How far the label has floated, 0 at rest to 1 on the outline.
     readonly property real dil_labelFloat: (1 - control.dil_labelScale) / 0.2
 
@@ -240,7 +240,6 @@ TextArea : ControlBase {
             focused: control.visualFocus || control.invalid
             hovered: control.hovered
             active: control.enabled
-            filled: edit.text != "" || edit.activeFocus
             accent: control.dil_accent
             // Where the label floats: with the text's alignment (dil_labelAlign).
             gapStart: control.dil_labelAlign == 1 ? (control.width - control.dil_labelW * 0.8) * 0.5

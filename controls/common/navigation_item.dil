@@ -80,7 +80,7 @@ NavigationItem : ButtonBase {
     // The pill grows out from the middle as the item comes on (Material 3's
     // active indicator); off, it shrinks back.
     property real dil_grow: control.checked ? 1 : 0
-    Behavior on dil_grow { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+    Behavior on dil_grow { NumberAnimation { duration: Theme.reduceMotion ? 0 : 200; easing.type: Easing.OutCubic } }
 
     // Every cell of the bar's grid alike: a bar shares its width out, and a
     // rail's grid is exactly its items' heights tall.

@@ -49,7 +49,9 @@ rdil_test!(Mirror1112, controls_follow_layout_mirroring, {
     expect_near!(s.bar_at(), 0.7, 0.001); // 0.3
     expect!(s.switch_mirrored()); // false
     expect!(s.spin_mirrored()); // false
-    // Left is towards the end of a mirrored slider, and of a mirrored dial.
+    // Left is towards the end of a mirrored slider. A dial's face is not turned over, so
+    // its keys are not either: Left turns it down in every language (controls review
+    // 2026-12-25d; it went up, the needle to the right).
     s.call_with(|k, cx, c| k.fn_to_slider(cx, c, &mut NoUp));
     s.frames(2);
     key(&mut s, rdil_ui::keys::Key_Left);
@@ -57,7 +59,7 @@ rdil_test!(Mirror1112, controls_follow_layout_mirroring, {
     s.call_with(|k, cx, c| k.fn_to_dial(cx, c, &mut NoUp));
     s.frames(2);
     key(&mut s, rdil_ui::keys::Key_Left);
-    expect_near!(s.dial_value(), 0.6, 0.001); // 0.4
+    expect_near!(s.dial_value(), 0.4, 0.001);
     // A press a quarter of the way along from the left is three quarters of the way up a
     // mirrored slider.
     let m = PointerDevice::Mouse;
