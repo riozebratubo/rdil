@@ -48,7 +48,7 @@ Fix1225b : Item {
     function openLive() { liveColor.open() }
     function pickLive() { liveColor.selectedColor = "#112233" }
     function caretToEnd() { wide.forceActiveFocus(); wide.cursorPosition = wide.length }
-    function wheelRange() { rs.dil_wheel(1) }
+    function wheelRange() { rs.dil_wheel(1, 1) }
     // Where the last character of the long line is, in its box's own dp: past
     // the box's 200 until the view scrolls it into sight.
     property real caretLeft: 0

@@ -581,7 +581,8 @@ global Theme {
     property real   sheetTopInset:             48
     property real   sheetHandleWidth:          40
     property real   sheetHandleHeight:         4
-    property color  sheetHandleColor:          outlineVariant
+    // (3:1 and more against the sheet, as a thing to take hold of -- controls review 2026-12-25e)
+    property color  sheetHandleColor:          outline
     property real   sheetHandleArea:           24
     property real   sheetPadding:              16
 
@@ -634,6 +635,18 @@ global Theme {
     property int   menuShowDelay:        platformMenuShowDelay()
     function platformMenuCascade() -> bool reads() native { return rdil_ui::screen::platform::is_desktop(cx); }
     function platformMenuShowDelay() -> int reads() native { return rdil_ui::screen::platform::menu_show_delay_ms(cx); }
+
+    // Whether `fill` is one of the style's own see-through fills for a button's
+    // box, which ButtonBackground swaps for the hover and pressed tokens;
+    // any other see-through fill is a screen's own, and is dimmed instead.
+    // A fill added to the tokens a Button, a ToolButton or a SpinBox may be
+    // given goes in here too.
+    function isControlFill(fill: color) -> bool
+        reads(buttonColor, flatCheckedButtonColor, toolButtonHighlightedColor, spinBoxColor, flatHighlightedButtonColor) native {
+        return fill == Theme::button_color(cx) || fill == Theme::flat_checked_button_color(cx)
+            || fill == Theme::tool_button_highlighted_color(cx) || fill == Theme::spin_box_color(cx)
+            || fill == Theme::flat_highlighted_button_color(cx);
+    }
     property color menuColor:            flyoutFill
     property real  menuRadius:           overlayRadius
     property real  menuPadding:          4

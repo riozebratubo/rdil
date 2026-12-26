@@ -173,6 +173,7 @@ pub static kPlatform: &[PlatformProp] = &[
     PlatformProp { ns: "Screen", name: "dil_screen", ty: TypeKind::Struct, geometry: false, read: "dil::screen::screen_of($ITEM)", version: "dil::screen::version()", elem: TypeKind::Unknown, value_type: Some("screeninfo") },
     PlatformProp { ns: "Application", name: "state", ty: TypeKind::String, geometry: false, read: "dil::app::state_name()", version: "dil::app::version()", elem: TypeKind::Unknown, value_type: None },
     PlatformProp { ns: "Application", name: "active", ty: TypeKind::Bool, geometry: false, read: "dil::app::active()", version: "dil::app::version()", elem: TypeKind::Unknown, value_type: None },
+    PlatformProp { ns: "Application", name: "keyboardNavigation", ty: TypeKind::Bool, geometry: false, read: "dil::app::keyboard_navigation()", version: "dil::app::version()", elem: TypeKind::Unknown, value_type: None },
     // Every screen there is, Dil.application.screens.
     PlatformProp { ns: "Application", name: "screens", ty: TypeKind::List, geometry: false, read: "dil::screen::screens()", version: "dil::screen::version()", elem: TypeKind::Unknown, value_type: Some("screeninfo") },
     PlatformProp { ns: "Clipboard", name: "text", ty: TypeKind::String, geometry: false, read: "dil::clipboard::text()", version: "dil::clipboard::version()", elem: TypeKind::Unknown, value_type: None },
@@ -196,6 +197,7 @@ pub static kPlatform: &[PlatformProp] = &[
     PlatformProp { ns: "$platform", name: "os", ty: TypeKind::String, geometry: false, read: "std::string(dil::platform::os_name())", version: "1u", elem: TypeKind::Unknown, value_type: None },
     PlatformProp { ns: "$platform", name: "isDesktop", ty: TypeKind::Bool, geometry: false, read: "dil::platform::is_desktop()", version: "1u", elem: TypeKind::Unknown, value_type: None },
     PlatformProp { ns: "$platform", name: "isMobile", ty: TypeKind::Bool, geometry: false, read: "dil::platform::is_mobile()", version: "1u", elem: TypeKind::Unknown, value_type: None },
+    PlatformProp { ns: "$platform", name: "dragThreshold", ty: TypeKind::Real, geometry: false, read: "(double)dil::platform::drag_threshold()", version: "1u", elem: TypeKind::Unknown, value_type: None },
     PlatformProp { ns: "$platform", name: "name", ty: TypeKind::String, geometry: false, read: "dil::platform::system_info().name", version: "1u", elem: TypeKind::Unknown, value_type: None },
     PlatformProp { ns: "$platform", name: "version", ty: TypeKind::String, geometry: false, read: "dil::platform::system_info().version", version: "1u", elem: TypeKind::Unknown, value_type: None },
     PlatformProp { ns: "$platform", name: "productType", ty: TypeKind::String, geometry: false, read: "dil::platform::system_info().product_type", version: "1u", elem: TypeKind::Unknown, value_type: None },

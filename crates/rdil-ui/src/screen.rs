@@ -1029,8 +1029,14 @@ pub mod app {
         cx.facts.state == State::Active
     }
 
+    /// Whether the keyboard is what is in use (`Dil.application.keyboardNavigation`): the
+    /// Tree keeps it, with the focus.
+    pub fn keyboard_navigation(cx: &Cx) -> bool {
+        cx.tree.keyboard_navigation()
+    }
+
     pub fn version(cx: &Cx) -> u32 {
-        cx.facts.state_version
+        cx.facts.state_version.wrapping_add(cx.tree.keyboard_navigation_version())
     }
 
     /// Something that holds a cache it can rebuild drops it here when the system asks

@@ -59,6 +59,8 @@ GroupBox : ControlBase {
             Label {
                 id: caption
                 text: control.title
+                // Said as a heading: what the controls under it are about.
+                Accessible.role: Accessible.Header
                 color: control.titleColor
                 fontSize: control.titleFontSize
                 visible: control.title != ""

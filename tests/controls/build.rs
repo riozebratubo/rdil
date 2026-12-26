@@ -28,7 +28,10 @@ fn main() {
         }
         // (spinner-1122d-probe names the Material You spinner's own properties; its test
         // asks for that feature)
-        let mut files: Vec<&str> = SCREENS.iter().copied().filter(|s| style == "materialyou" || !s.ends_with("spinner-1122d-probe.dil")).collect();
+        // (ripple-1122b-probe reads a StateLayer's `grow` and `fade`: the Material
+        // family's has them, materialp's being material2's)
+        let rippled = matches!(style, "material" | "materialyou" | "material2" | "materialp");
+        let mut files: Vec<&str> = SCREENS.iter().copied().filter(|s| style == "materialyou" || !s.ends_with("spinner-1122d-probe.dil")).filter(|s| rippled || !s.ends_with("ripple-1122b-probe.dil")).collect();
         files.extend(cases.iter().filter(|(_, styles)| styles.iter().any(|s| s == style)).map(|(p, _)| p.as_str()));
         rdilc::build::app(
             &files,

@@ -52,6 +52,11 @@ NavigationBarBase : Item {
     implicitHeight: control.vertical ? 0 : Theme.navBarHeight + control.dil_padBottom
     implicitWidth: control.vertical ? Theme.navRailWidth : 0
 
+    // Whether what holds the bar keeps the system's insets clear already
+    // (inset_probe.dil): what a NavigationBar asks before it pads itself.
+    InsetProbe { id: insetProbe }
+    readonly property bool dil_insetsKept: insetProbe.clear
+
     slot background: backgroundHolder
     // A rail's header: a menu button or a floating action button above the
     // items (Material 3's rail). A bar has none.

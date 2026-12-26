@@ -148,6 +148,8 @@ ItemDelegate : ButtonBase {
             fontCapitalization: control.font_capitalization
             fontLetterSpacing: control.font_letterSpacing
             spacing: control.spacing
+            // (a Menu's row underlines its mnemonic: MenuItem says when)
+            showMnemonic: control.dil_showMnemonic
         }
     }
 

@@ -1,0 +1,32 @@
+// TextLines -- what a control that sizes itself by its widest text hands the
+// hidden Text it measures with: a ComboBox, a Tumbler.
+//
+//     Text { id: widest; visible: false; text: TextLines.widest(control.model) }
+//     implicitWidth: widest.implicitWidth + 24
+//
+// widest(texts): the texts that may be the widest, a line each -- the longest
+// by its characters and every one at least two thirds as long (two dozen at
+// most). The longest alone stood for the widest, and a text of wide letters
+// ("WWWW" beside "iiiii") was cut short in a box sized for a narrower one
+// (controls review 2026-12-25). Both controls carried a copy of it until
+// 2026-12-25e. (A function, not a component round the Text: a control reading
+// a component's measure pays a layout pass more than one reading a Text's.)
+
+global TextLines {
+    function widest(texts: list<string>) -> string reads() native {
+        // (characters, not bytes)
+        let most = texts.iter().map(|t| t.chars().count()).max().unwrap_or(0);
+        let mut lines = String::new();
+        let mut taken = 0;
+        for t in texts.iter() {
+            if taken < 24 && t.chars().count() * 3 >= most * 2 {
+                if taken > 0 {
+                    lines.push('\n');
+                }
+                lines.push_str(t);
+                taken += 1;
+            }
+        }
+        return lines;
+    }
+}

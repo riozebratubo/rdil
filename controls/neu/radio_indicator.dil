@@ -50,6 +50,7 @@ RadioIndicator : Item {
     StateLayer {
         anchors.fill: parent
         cornerRadius: art.box * 0.5
+        pressed: art.pressed
         hovered: art.hovered
         focused: art.focused
         active: art.active

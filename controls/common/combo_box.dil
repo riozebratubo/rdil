@@ -147,7 +147,16 @@ ComboBox : ControlBase {
     property real dil_pressX: 0
     property real dil_pressY: 0
     readonly property bool hovered: area.hovered
-    readonly property bool visualFocus: control.activeFocus
+    // visualFocus: it has the keyboard's focus and the keyboard is what is in
+    // use (Dil.application.keyboardNavigation): a ring is for someone walking
+    // the screen with keys. By the focus alone it stayed round whatever Tab had
+    // last reached while a mouse went on working elsewhere, and came up round
+    // a control a click had focused (controls review 2026-12-25e). What only
+    // asks "is the focus here" reads dil_hasFocus.
+    // An editable box is a text field, whose box shows the focus however it
+    // came.
+    readonly property bool dil_hasFocus: control.activeFocus
+    readonly property bool visualFocus: control.dil_hasFocus && (control.editable || Dil.application.keyboardNavigation)
 
     // A new model: an index that no longer names a row goes to the first one,
     // or to -1 when there are none, and a list that fills after being empty
@@ -204,37 +213,13 @@ ComboBox : ControlBase {
     padding: Theme.textFieldPaddingX
     verticalPadding: control.padding != Theme.textFieldPaddingX ? control.padding : Theme.textFieldPaddingY
 
-    // The style decides: filling the row (DIL's default) or as wide as the
-    // text, the chevron and the padding, and at least Theme.comboBoxMinWidth
-    // (the usual one). A screen that gives it a `width` of its own replaces this.
     // As wide as its widest row asks, not only the current one: the box
     // changed width with every pick, and what was beside it moved (controls
-    // review 2026-12-24). The longest text stands for the widest.
-    // The rows that may be the widest, a line each, for the hidden Text
-    // below to measure: the longest by its characters and every row at least
-    // two thirds as long (two dozen at most). The longest alone stood for
-    // the widest, and a row of wide letters ("WWWW" beside "iiiii") was cut
-    // short in a box sized for a narrower one (controls review 2026-12-25).
-    readonly property string dil_longest: Theme.comboBoxFillsWidth ? "" : control.dil_longestText()
-    function dil_longestText() -> string {
-        var most: int = 0
-        for i in 0..count {
-            if model[i].length > most { most = model[i].length }
-        }
-        var lines: string = ""
-        var taken: int = 0
-        for i in 0..count {
-            if taken < 24 && model[i].length * 3 >= most * 2 {
-                lines = taken == 0 ? model[i] : lines + "\n" + model[i]
-                taken += 1
-            }
-        }
-        return lines
-    }
+    // review 2026-12-24). Nothing is measured for a box that fills its row.
     Text {
         id: widest
         visible: false
-        text: control.dil_longest
+        text: Theme.comboBoxFillsWidth ? "" : TextLines.widest(control.model)
         font.pixelSize: control.font_pixelSize
         font.family: control.font_family
         font.weight: control.dil_shownWeight
@@ -387,7 +372,11 @@ ComboBox : ControlBase {
             }
         }
         onClicked: {
-            if !control.editable { control.forceActiveFocus() }
+            // The keyboard comes with the click, to the field of an editable
+            // box (its focus proxy): opened by its chevron with the focus
+            // elsewhere, the arrows and Return went on working what had it
+            // (controls review 2026-12-25e).
+            control.forceActiveFocus()
             if control.opened { control.close() } else { control.open() }
         }
     }
@@ -507,7 +496,7 @@ ComboBox : ControlBase {
         interval: 1000
         onTriggered: { control.dil_search = "" }
     }
-    onVisualFocusChanged: { if !control.visualFocus { control.dil_spaceHeld = false } }
+    onDil_hasFocusChanged: { if !control.dil_hasFocus { control.dil_spaceHeld = false } }
     Keys.onReleased: {
         if key == Dil.Key_Space && !isAutoRepeat && !control.editable && control.dil_spaceHeld {
             control.dil_spaceHeld = false
@@ -732,10 +721,18 @@ ComboBox : ControlBase {
     readonly property bool dil_windowed: control.dil_rows > 120
     readonly property int  dil_winAt: control.rowHeight > 0
         ? Math.floor(Math.max(0, sv.offset) / control.rowHeight / 20) * 20 : 0
+    // A hundred, or more where the list shows more: twenty before its top,
+    // the rows in sight, and forty past them (a list with no cap of its own,
+    // of thin rows on a tall screen, showed more rows than the hundred held
+    // and ended in blank ones; controls review 2026-12-25e).
+    // (By the screen's height, which no list is taller than, not the list's
+    // own: read from the layout, the rows' count waited a pass on it.)
+    readonly property int  dil_winRows: Math.max(100, control.rowHeight > 0
+        ? Math.ceil(Screen.height / control.rowHeight) + 60 : 100)
     readonly property int  dil_winFirst: control.dil_windowed
-        ? Math.max(0, Math.min(control.dil_winAt - 20, control.dil_rows - 100)) : 0
+        ? Math.max(0, Math.min(control.dil_winAt - 20, control.dil_rows - control.dil_winRows)) : 0
     readonly property int  dil_winLast: control.dil_windowed
-        ? Math.min(control.dil_rows, control.dil_winFirst + 100) : control.dil_rows
+        ? Math.min(control.dil_rows, control.dil_winFirst + control.dil_winRows) : control.dil_rows
 
     // The room a row keeps at its start for the current row's check, where
     // the style draws one: the 14 of the check and a gap before the text.
@@ -991,27 +988,16 @@ ComboBox : ControlBase {
     // over it. The handler is only there while it is on.
     property bool wheelEnabled: false
     if control.wheelEnabled {
-        Item {
+        WheelSteps {
             anchors.fill: parent
-            WheelHandler {
-                onWheel: { control.dil_wheel(deltaY != 0 ? deltaY : deltaX) }
-            }
+            onTurned: { control.dil_wheel(notches, whole) }
         }
     }
     // A notch away from the person is the row before; said
     // `activated`, as a key's pick is.
-    function dil_wheel(notches: real) {
+    function dil_wheel(notches: real, whole: int) {
         if !control.enabled || control.opened || notches == 0 { return }
-        let n: int = control.dil_wheelSteps(notches)
+        let n: int = whole
         if n != 0 { control.step(n > 0 ? -1 : 1) }
-    }
-    // A touchpad's wheel comes as small parts of a notch, many a second: they
-    // are gathered until they make a whole one (as TabBar gathers them),
-    // and a turn the other way starts over. Each part used to be a row.
-    property real dil_wheelAcc: 0
-    function dil_wheelSteps(notches: real) -> int native {
-        let (n, acc) = rdil_ui::input::wheel_steps(self.dil_wheel_acc_(), notches);
-        self.set_dil_wheel_acc_(acc);
-        return n;
     }
 }

@@ -226,7 +226,9 @@ TextArea : ControlBase {
     Accessible.name: control.placeholderText
     // The start of a long text, not all of it: a document was handed over
     // whole at every key.
-    Accessible.description: edit.length > 2000 ? control.text.slice(0, 2000) : control.text
+    // `invalid` is said, not only drawn.
+    Accessible.description: (control.invalid ? dTr("Invalid entry") + ". " : "")
+                            + (edit.length > 2000 ? control.text.slice(0, 2000) : control.text)
 
     slot background: boxHolder
     slot contentItem: editHolder

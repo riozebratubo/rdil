@@ -36,9 +36,13 @@ ValueBase : RangeBase {
     // points even on a range that runs backwards (from > to) -- value + step
     // would move it against the arrow there. increase() and decrease() below
     // stay as they are.
+    // With a stepSize the landing place is a step, counted from `from`: summed
+    // step after step, the value drifted off its steps by what each sum
+    // rounds away (controls review 2026-12-25e).
     function nudge(by: int) {
         let step: real = control.dil_step()
-        control.set(control.value + (control.to >= control.from ? by : -by) * step)
+        let want: real = control.value + (control.to >= control.from ? by : -by) * step
+        control.set(control.stepSize > 0 ? control.snapped(want) : want)
     }
     // A Page key's: a fifth of the range in whole steps, one at least.
     function dil_pageBy(by: int) {
@@ -77,11 +81,10 @@ ValueBase : RangeBase {
     // Up key is; said `moved`, as a key's step is. With a stepSize only whole
     // steps, so a touchpad's parts of a notch leave the value on a step
     // (review 2026-12-22); with none it follows them smoothly.
-    function dil_wheel(notches: real) {
+    function dil_wheel(notches: real, whole: int) {
         if !control.enabled || notches == 0 { return }
         let step: real = control.dil_step()
         if control.stepSize > 0 {
-            let whole: int = control.dil_wheelSteps(notches)
             if whole != 0 { control.nudge(whole) }
         } else {
             control.set(control.value + (control.to >= control.from ? notches : -notches) * step)

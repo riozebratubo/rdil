@@ -337,7 +337,7 @@ ColorPickerPalette : Item {
             customColor: control.customColor
             currentIndex: control.currentIndex
             keyIndex: control.dil_key
-            showKey: control.activeFocus
+            showKey: control.activeFocus && Dil.application.keyboardNavigation
             perRow: control.perRow
             shape: control.shape
             swatchSize: control.swatchSize
@@ -354,7 +354,7 @@ ColorPickerPalette : Item {
 
             TextFieldBox {
                 anchors.fill: parent
-                focused: control.activeFocus || control.opened
+                focused: (control.activeFocus && Dil.application.keyboardNavigation) || control.opened
                 hovered: area.hovered
                 pressed: area.pressed && area.containsMouse
                 // A button that opens a menu, not a field to type in.

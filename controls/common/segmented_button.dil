@@ -52,7 +52,14 @@ SegmentedButton : Item {
     readonly property real dil_share: control.options.length > 0 ? control.width / control.options.length : 0
     opacity: control.enabled ? 1.0 : 0.5
     activeFocusOnTab: true
-    readonly property bool visualFocus: control.activeFocus
+    // visualFocus: it has the keyboard's focus and the keyboard is what is in
+    // use (Dil.application.keyboardNavigation): a ring is for someone walking
+    // the screen with keys. By the focus alone it stayed round whatever Tab had
+    // last reached while a mouse went on working elsewhere, and came up round
+    // a control a click had focused (controls review 2026-12-25e). What only
+    // asks "is the focus here" reads dil_hasFocus.
+    readonly property bool dil_hasFocus: control.activeFocus
+    readonly property bool visualFocus: control.dil_hasFocus && Dil.application.keyboardNavigation
     // Right to left the first segment is the right-hand one.
     readonly property bool mirrored: control.LayoutMirroring.enabled
 
@@ -81,8 +88,12 @@ SegmentedButton : Item {
     Keys.onLeftPressed:  { accepted = control.dil_step(control.mirrored ? 1 : -1) }
     Keys.onRightPressed: { accepted = control.dil_step(control.mirrored ? -1 : 1) }
     Keys.onPressed: {
-        if key == Dil.Key_Home { control.dil_choose(0); accepted = true }
-        if key == Dil.Key_End  { control.dil_choose(control.options.length - 1); accepted = true }
+        // (taken only when they move the choice, as the arrows are)
+        if key == Dil.Key_Home && control.currentIndex > 0 { control.dil_choose(0); accepted = true }
+        if key == Dil.Key_End && control.currentIndex < control.options.length - 1 {
+            control.dil_choose(control.options.length - 1)
+            accepted = true
+        }
     }
 
     // The whole row, as a button.
@@ -90,7 +101,6 @@ SegmentedButton : Item {
         anchors.fill: parent
         fill: Theme.buttonColor
         cornerRadius: control.cornerRadius
-        active: control.enabled
     }
 
     // The keyboard's focus, round the outside (a chosen segment is often the
@@ -157,7 +167,6 @@ SegmentedButton : Item {
                     leftEnd: seg.leftEnd
                     rightEnd: seg.rightEnd
                     fill: Theme.checkedButtonColor
-                    active: control.enabled
                 }
 
                 // Between two segments neither of which is chosen: a hairline.
@@ -191,7 +200,12 @@ SegmentedButton : Item {
                     anchors.fill: parent
                     hoverEnabled: true
                     enabled: control.enabled
-                    onClicked: { control.dil_choose(index) }
+                    // (the keyboard comes with a mouse's click: Left and Right
+                    // then go on from the segment clicked)
+                    onClicked: {
+                        if !Dil.platform.isMobile { control.forceActiveFocus() }
+                        control.dil_choose(index)
+                    }
                 }
             }
         }

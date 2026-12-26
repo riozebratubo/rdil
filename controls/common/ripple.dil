@@ -1,93 +1,41 @@
-// StateLayer -- how the Material style shows that a control is being used.
+// Ripple -- Material's press ripple: a circle of the content colour growing
+// from where the finger went down and fading as it goes.
 //
-// Two things over the control's own colour: Material's state layer, a veil of
-// the content colour whose opacity says hovered or focused, and the press
-// ripple, a circle of it growing from where the finger went down and fading as
-// it goes. Every style has a StateLayer with these properties; Simple's has no
-// ripple.
+//     Ripple {
+//         anchors.fill: parent
+//         ink: layer.ink; cornerRadius: layer.cornerRadius
+//         down: layer.pressed && layer.active
+//         pressX: layer.pressX; pressY: layer.pressY
+//     }
+//
+// What the StateLayer of each Material style (material, material2 with
+// materialp, materialyou) draws a press with: until 2026-12-25 each carried
+// the whole of this, the same but for the colour, its strength and three
+// times, and a fix to the geometry was made four times over. `ink` is the
+// colour and `strength` its opacity when it has arrived; `growMs`, `arriveMs`
+// and `leaveMs` are how long it takes to open, to come and to dissolve.
 //
 // The ripple stays inside the control's rounded shape, not just its box: it is
 // drawn as the part of its circle inside the control (see below), since a
 // clip is only ever a rectangle.
-//
-// Its motion runs in fast frames ("Fast frames" in dil/runtime/dil.h), as
-// The veil fades by an animation of its own
-// opacity, and on a square control -- a list row, a menu item, a tab -- the
-// ripple is a circle grown by its scale and faded by its opacity, which the
-// control's clip cuts exactly. Only a rounded control's ripple, the rounded
-// box below, moves its geometry, and builds each frame.
-//
-// Material style does not tint the veil with the control's own colour: it
-// is always `Material.rippleColor` -- a colour that carries its own alpha, six
-// percent of black or white -- or, for what is checked or highlighted,
-// `Material.highlightedRippleColor`. So `ink` is not read here; `highlighted`
-// picks the second one.
 
-StateLayer : Item {
+Ripple : Item {
     id: layer
 
     property color ink: Theme.onSurface
-    property bool  highlighted: false
     property real  cornerRadius: 0
-    property bool  pressed: false
-    property bool  hovered: false
-    property bool  focused: false
-    property bool  active: true
+    // A press that shows: the control pressed, and enabled.
+    property bool  down: false
     property real  pressX: 0
     property real  pressY: 0
-    // Whether the keyboard's ring is drawn here, just inside the shape. Off
-    // for a halo round an indicator, which draws its own ring round itself.
-    property bool  focusRing: true
-
-    // The veil. The ripple is `active` while its control is down, focused
-    // or hovered, and shows its whole clip shape then (its background node,
-    // in over 120 ms) with the wave over it on a press: a press tints the
-    // whole silhouette at once and the wave rides on it -- so a tap's end
-    // look is its hover look, which the ripple alone (growing to the
-    // silhouette, below) also comes to.
-    readonly property real veil: !layer.active ? 0
-                               : layer.pressed ? Theme.pressedOpacity
-                               : layer.focused ? Theme.focusedOpacity
-                               : layer.hovered ? Theme.hoveredOpacity
-                               : 0
-    onVeilChanged: veilFade.restart()
-    onBoostChanged: veilFade.restart()
-    Component.onCompleted: veilShape.opacity = layer.veil * layer.boost
-
-    // The ripple colour's own hue, solid: its strength is the veil's and the
-    // wave's opacity alone. Drawn in the colour with its alpha (12 %) and
-    // faded by those opacities as well, hover was half a percent, focus and
-    // a press under one and a half -- no one saw them (controls review
-    // 2026-12-24). The highlighted colour carries twice the plain one's
-    // alpha, so what is checked or highlighted is twice as strong: `boost`.
-    readonly property color tint: Dil.alpha(layer.highlighted ? Theme.highlightedRippleColor : Theme.rippleColor, 1)
-    readonly property real boost: layer.highlighted ? 2 : 1
+    property real  strength: Theme.pressedOpacity
+    // At once for a person who asked for less motion (Theme.reduceMotion).
+    property real  growMs: Theme.reduceMotion ? 0 : 280
+    property real  arriveMs: Theme.reduceMotion ? 0 : 220
+    property real  leaveMs: Theme.reduceMotion ? 0 : 333
 
     clip: true
 
-    Rectangle {
-        id: veilShape
-        anchors.fill: parent
-        radius: layer.cornerRadius
-        color: layer.tint
-        opacity: 0
-    }
-    NumberAnimation { id: veilFade; target: veilShape; property: "opacity"; to: layer.veil * layer.boost; duration: Theme.reduceMotion ? 0 : 120 }
-
-    // The keyboard's ring: 2 dp of the content colour just inside the shape,
-    // as the Simple style rings what has the keyboard. The focus veil alone
-    // is a tenth of that colour, which is not seen on every fill.
-    Rectangle {
-        visible: layer.focused && layer.active && layer.focusRing
-        anchors.fill: parent
-        radius: layer.cornerRadius
-        color: "#00000000"
-        border.width: 2
-        border.color: Theme.onSurface
-    }
-
-    // ---- the ripple --------------------------------------------------------
-    //
     // `grow` runs from 0 to 1 from the press, on past the lift;
     // `fade` is the opacity, which is quick to arrive and slow to leave, so
     // what is seen is a circle opening and dissolving.
@@ -99,10 +47,11 @@ StateLayer : Item {
     readonly property bool circle: layer.rounded && Math.abs(layer.width - layer.height) < 1
                                    && layer.cornerRadius >= Math.min(layer.width, layer.height) * 0.5 - 0.5
 
-    // A square control: the circle, from where the finger went down out past
-    // the farthest corner, grown and faded in fast frames. The clip cuts it
-    // to the control exactly.
-    readonly property bool waveOn: layer.pressed && layer.active && (!layer.rounded || layer.circle)
+    // A square control -- a list row, a menu item, a tab: the circle, from
+    // where the finger went down out past the farthest corner, grown by its
+    // scale and faded by its opacity, so its frames are fast frames
+    // ("Fast frames" in dil/runtime/dil.h). The clip cuts it exactly.
+    readonly property bool waveOn: layer.down && (!layer.rounded || layer.circle)
     // A press starts a wave from nothing; letting go leaves it growing on out
     // to its full size while it fades: it used to grow back to
     // nothing, so a quick tap showed a ripple that opened part way and closed
@@ -124,7 +73,7 @@ StateLayer : Item {
         width: wave.d
         height: wave.d
         radius: wave.d * 0.5
-        color: layer.tint
+        color: layer.ink
         scale: 0
         opacity: 0
     }
@@ -132,17 +81,17 @@ StateLayer : Item {
         id: waveGrow
         target: wave; property: "scale"
         to: 1
-        duration: Theme.reduceMotion ? 0 : 280; easing.type: Easing.OutCubic
+        duration: layer.growMs; easing.type: Easing.OutCubic
     }
     NumberAnimation {
         id: waveFade
         target: wave; property: "opacity"
-        to: layer.waveOn ? Theme.pressedOpacity * layer.boost : 0
-        duration: Theme.reduceMotion ? 0 : layer.waveOn ? 220 : 333; easing.type: Easing.OutQuad
+        to: layer.waveOn ? layer.strength : 0
+        duration: layer.waveOn ? layer.arriveMs : layer.leaveMs; easing.type: Easing.OutQuad
     }
 
     // A rounded control: the rounded box below, moved by these.
-    readonly property bool shapeOn: layer.pressed && layer.active && layer.rounded && !layer.circle
+    readonly property bool shapeOn: layer.down && layer.rounded && !layer.circle
     property real grow: 0
     property real fade: 0
     onShapeOnChanged: {
@@ -156,13 +105,13 @@ StateLayer : Item {
         id: growAnim
         target: layer; property: "grow"
         to: 1
-        duration: Theme.reduceMotion ? 0 : 280; easing.type: Easing.OutCubic
+        duration: layer.growMs; easing.type: Easing.OutCubic
     }
     NumberAnimation {
         id: fadeAnim
         target: layer; property: "fade"
-        to: layer.shapeOn ? Theme.pressedOpacity : 0
-        duration: Theme.reduceMotion ? 0 : layer.shapeOn ? 220 : 333; easing.type: Easing.OutQuad
+        to: layer.shapeOn ? layer.strength : 0
+        duration: layer.shapeOn ? layer.arriveMs : layer.leaveMs; easing.type: Easing.OutQuad
     }
 
     // Far enough to cover the control from wherever it was touched: to its
@@ -183,7 +132,7 @@ StateLayer : Item {
     Item {
         id: box
         anchors.fill: parent
-        readonly property real size: layer.grow * layer.reach   // the rounded box's circle
+        readonly property real size: layer.grow * layer.reach
 
         // The circle, as much of it as lies inside the control's rounded shape.
         // `clip` is a rectangle, so a clipped circle would fill the control's
@@ -197,7 +146,6 @@ StateLayer : Item {
         // show as a square block over the curve) stretches the box the least that
         // holds it; a need is never more than `corner`, so the stretch stays
         // inside the control, and the needs of one side always fit together.
-        // (The same geometry as material's and materialyou's.)
         readonly property real half: box.size * 0.5
         readonly property real rl: Math.max(0, layer.pressX - box.half)
         readonly property real rr: Math.min(layer.width, layer.pressX + box.half)
@@ -223,9 +171,8 @@ StateLayer : Item {
         // d - half, asks (d - half) / (sqrt 2 - 1) -- the circle's own radius at
         // a corner the circle only touches (d = half sqrt 2), nothing once it
         // has swallowed it. Before this every corner took the circle's radius,
-        // so a grown ripple on a square control (a tab) was a pill where its
-        // hover veil is the square. (The same geometry as material's and
-        // materialyou's.)
+        // so a grown ripple on a square control was a pill where its hover veil
+        // is the square.
         readonly property real dTL: Math.sqrt((layer.pressX - box.dl) * (layer.pressX - box.dl) + (layer.pressY - box.dt) * (layer.pressY - box.dt))
         readonly property real dTR: Math.sqrt((layer.pressX - box.dr) * (layer.pressX - box.dr) + (layer.pressY - box.dt) * (layer.pressY - box.dt))
         readonly property real dBL: Math.sqrt((layer.pressX - box.dl) * (layer.pressX - box.dl) + (layer.pressY - box.db) * (layer.pressY - box.db))
@@ -249,8 +196,7 @@ StateLayer : Item {
                               Math.max(0, Math.min(box.arcBL, Math.min(box.dw - box.needBR, box.dh - box.needTL))))
             bottomRightRadius: Math.max(box.needBR,
                                Math.max(0, Math.min(box.arcBR, Math.min(box.dw - box.needBL, box.dh - box.needTR))))
-            color: layer.tint
-            opacity: layer.fade * layer.boost
+            color: Dil.alpha(layer.ink, layer.fade)
         }
     }
     }

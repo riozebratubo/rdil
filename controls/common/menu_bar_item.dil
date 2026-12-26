@@ -32,13 +32,38 @@ MenuBarItem : Button {
     cornerRadius: Theme.menuRadius
     // The style's own room, until `padding` is written (a Button's -1).
     horizontalPadding: control.padding >= 0 ? control.padding : Theme.menuPadding + Theme.spacing
-    // MenuBarItem: 12 above and below the label on a 40 x 40
-    // background, and no shadow insets -- a Button's own (as
-    // Material's 6 above and below) made the bar 52 tall.
-    verticalPadding: control.padding >= 0 ? control.padding : 12
+    // The room a menu's own rows keep above and below their label (the
+    // style's menuItemVerticalPadding: material2's 12, on a 40 x 40
+    // background), and no shadow insets -- a Button's own (as Material's 6
+    // above and below) made the bar 52 tall. It was 12 and 40 in every
+    // style, a tall bar over a dense desktop style's 34 dp rows (controls
+    // review 2026-12-25e).
+    verticalPadding: control.padding >= 0 ? control.padding : Theme.menuItemVerticalPadding
     topInset: 0
     bottomInset: 0
-    minWidth: 40
+    minWidth: Math.min(40, Theme.touchTarget)
+
+    // Its mnemonic ("&File": F): Alt+F opens its menu, first row highlighted,
+    // from anywhere in the window, and the letter is underlined while the
+    // keyboard is in use -- a desktop's menu bar. There was neither (controls
+    // review 2026-12-25e). Not on a host with a menu bar of its own, nor
+    // where there are no mnemonics (the Mac, iOS).
+    readonly property string dil_mnKey: control.dil_mnLetter(control.text)
+    function dil_mnLetter(t: string) -> string reads() native {
+        if rdil_ui::menubar::native(self.cx()) || matches!(rdil_ui::screen::platform::os_name(self.cx()), "osx" | "ios") {
+            return String::new();
+        }
+        return rdil_ui::mnemonic::letter(&t).to_string();
+    }
+    dil_showMnemonic: control.dil_mnKey != "" && Dil.application.keyboardNavigation
+    Shortcut {
+        sequence: control.dil_mnKey != "" ? "Alt+" + control.dil_mnKey : ""
+        enabled: control.dil_mnKey != "" && control.enabled
+        onActivated: {
+            control.forceActiveFocus()
+            control.dil_openMenu(true)
+        }
+    }
 
     // Drawn pressed while its Menu is open, wherever the pointer is, as a
     // desktop's bar marks the menu that is up (review 2026-12-22).

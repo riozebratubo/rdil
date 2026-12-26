@@ -54,31 +54,10 @@ Tumbler : Item {
     // (controls review 2026-12-24).
     width: content
     implicitWidth: Math.max(60, widest.implicitWidth + 24)
-    // The values that may be the widest, a line each, for the hidden Text
-    // below to measure: the longest by its characters and every one at least
-    // two thirds as long (two dozen at most). The longest alone stood for
-    // the widest, which a value of wide letters is without being it
-    // (controls review 2026-12-25).
-    readonly property string dil_longest: control.dil_longestText()
-    function dil_longestText() -> string {
-        var most: int = 0
-        for i in 0..count {
-            if model[i].length > most { most = model[i].length }
-        }
-        var lines: string = ""
-        var taken: int = 0
-        for i in 0..count {
-            if taken < 24 && model[i].length * 3 >= most * 2 {
-                lines = taken == 0 ? model[i] : lines + "\n" + model[i]
-                taken += 1
-            }
-        }
-        return lines
-    }
     Text {
         id: widest
         visible: false
-        text: control.dil_longest
+        text: TextLines.widest(control.model)
         font.pixelSize: control.fontSize
     }
     height: content
@@ -98,7 +77,14 @@ Tumbler : Item {
     // current row while the keyboard is the tumbler's (a line over and under
     // it, unless the style draws its own). Tab landed here and nothing on
     // the screen said so (review 2026-11-13c).
-    readonly property bool visualFocus: control.activeFocus
+    // visualFocus: it has the keyboard's focus and the keyboard is what is in
+    // use (Dil.application.keyboardNavigation): a ring is for someone walking
+    // the screen with keys. By the focus alone it stayed round whatever Tab had
+    // last reached while a mouse went on working elsewhere, and came up round
+    // a control a click had focused (controls review 2026-12-25e). What only
+    // asks "is the focus here" reads dil_hasFocus.
+    readonly property bool dil_hasFocus: control.activeFocus
+    readonly property bool visualFocus: control.dil_hasFocus && Dil.application.keyboardNavigation
     TumblerBackground {
         width: control.width
         height: control.height
@@ -169,7 +155,7 @@ Tumbler : Item {
                     // A tap on a row brings it to the middle (it did nothing).
                     MouseArea {
                         anchors.fill: parent
-                        onClicked: { control.currentIndex = index }
+                        onClicked: { control.currentIndex = index; control.dil_clickFocus() }
                     }
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
@@ -240,7 +226,7 @@ Tumbler : Item {
                 // A tap on a row brings it to the middle (it did nothing).
                 MouseArea {
                     anchors.fill: parent
-                    onClicked: { control.currentIndex = index }
+                    onClicked: { control.currentIndex = index; control.dil_clickFocus() }
                 }
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
@@ -322,6 +308,12 @@ Tumbler : Item {
         if key == Dil.Key_PageDown { accepted = control.dil_step(Math.max(1, control.dil_visible - 1)) }
     }
 
+    // A click on a row gives the tumbler the keyboard, where there is a mouse:
+    // Up and Down then step what was clicked (controls review 2026-12-25e).
+    function dil_clickFocus() {
+        if !Dil.platform.isMobile { control.forceActiveFocus() }
+    }
+
     // Whether it moved.
     function dil_step(by: int) -> bool {
         if count <= 0 { return false }
@@ -343,25 +335,14 @@ Tumbler : Item {
     // over it. The handler is only there while it is on.
     property bool wheelEnabled: false
     if control.wheelEnabled {
-        Item {
+        WheelSteps {
             anchors.fill: parent
-            WheelHandler {
-                onWheel: { control.dil_wheel(deltaY != 0 ? deltaY : deltaX) }
-            }
+            onTurned: { control.dil_wheel(notches, whole) }
         }
     }
-    function dil_wheel(notches: real) {
+    function dil_wheel(notches: real, whole: int) {
         if !control.enabled || notches == 0 { return }
-        let n: int = control.dil_wheelSteps(notches)
+        let n: int = whole
         if n != 0 { control.dil_step(-n) }
-    }
-    // A touchpad's wheel comes as small parts of a notch, many a second: they
-    // are gathered until they make a whole one (as TabBar gathers them),
-    // and a turn the other way starts over. Each part used to be a row.
-    property real dil_wheelAcc: 0
-    function dil_wheelSteps(notches: real) -> int native {
-        let (n, acc) = rdil_ui::input::wheel_steps(self.dil_wheel_acc_(), notches);
-        self.set_dil_wheel_acc_(acc);
-        return n;
     }
 }

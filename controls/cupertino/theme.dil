@@ -211,7 +211,8 @@ global Theme {
     property color brightText:      "#ffffff"
     property color highlight:       tint
     property color highlightedText: "#ffffff"
-    property color placeholderText: labelTertiary
+    // (a text field's hint at 3:1 and more; the tertiary label was 1.7:1 -- controls review 2026-12-25e)
+    property color placeholderText: labelSecondary
     property color toolTipBase:     sheetFill
     property color toolTipText:     label
     property color link:            tint
@@ -544,7 +545,8 @@ global Theme {
     property real   sheetTopInset:             10
     property real   sheetHandleWidth:          36
     property real   sheetHandleHeight:         5
-    property color  sheetHandleColor:          dark ? "#5a5a5f" : "#c7c7cc"
+    // (3:1 and more against the sheet, as a thing to take hold of -- controls review 2026-12-25e)
+    property color  sheetHandleColor:          gray
     property real   sheetHandleArea:           20
     property real   sheetPadding:              16
 

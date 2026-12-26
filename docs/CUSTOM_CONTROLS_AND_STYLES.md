@@ -1655,6 +1655,12 @@ dil/controls/brand/
 Copy `controls/simple/` and change it piece by piece. Each part keeps its
 property list (the contract), and only the drawing inside changes.
 
+A style that is another one with a few parts changed need not copy it: a
+`base.txt` in its folder naming the other style (one word, `material2`) has
+every file the folder lacks taken from that style, before `common/`. The
+folder then holds its `theme.dil` and only the parts it draws differently --
+**materialp** is material2 with a Theme and a switch of its own.
+
 ### 2. The Theme: keep every property
 
 The Theme is the style's biggest file and its one hard rule: **declare every

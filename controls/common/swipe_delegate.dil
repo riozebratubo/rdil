@@ -78,7 +78,14 @@ SwipeDelegate : ControlBase {
                                     || control.dil_spaceHeld
     property bool          down: (area.pressed && (control.swiping || area.containsMouse)) || control.dil_spaceHeld
     readonly property bool hovered: area.hovered || sideArea.hovered
-    readonly property bool visualFocus: control.activeFocus
+    // visualFocus: it has the keyboard's focus and the keyboard is what is in
+    // use (Dil.application.keyboardNavigation): a ring is for someone walking
+    // the screen with keys. By the focus alone it stayed round whatever Tab had
+    // last reached while a mouse went on working elsewhere, and came up round
+    // a control a click had focused (controls review 2026-12-25e). What only
+    // asks "is the focus here" reads dil_hasFocus.
+    readonly property bool dil_hasFocus: control.activeFocus
+    readonly property bool visualFocus: control.dil_hasFocus && Dil.application.keyboardNavigation
 
     // A row a screen reader can name and press, and Tab reaches, as an
     // ItemDelegate is: SwipeDelegate is an AbstractButton.
@@ -120,7 +127,14 @@ SwipeDelegate : ControlBase {
         }
     }
 
-    property color background: control.highlighted ? Theme.delegateHighlight : Theme.surface
+    // At rest the row is clear, as an ItemDelegate is, and shows what it lies
+    // on; only while it is slid aside (or on its way) is it the surface's
+    // colour, which is what hides the sides behind it. It was Theme.surface
+    // always: a patch of another colour on a Pane, a dialog or a grouped list
+    // in the styles whose panes are not their surface (controls review
+    // 2026-12-25e).
+    property color background: control.highlighted ? Theme.delegateHighlight
+                             : control.swipe_position != 0 || control.swiping ? Theme.surface : "#00000000"
     // A highlighted row's ink is the highlight's, as an ItemDelegate's is.
     property color textColor: !control.enabled ? Theme.disabledText
                             : control.highlighted ? Theme.delegateHighlightText
@@ -138,7 +152,7 @@ SwipeDelegate : ControlBase {
     // The touch slop in dp, as the runtime itself has it: read as the finger
     // goes down, so the row measures the gesture with the same number the
     // list around it uses to decide whether to scroll.
-    property real slop: 3
+    property real slop: Dil.platform.dragThreshold
 
     width: fill
     height: content
@@ -254,7 +268,7 @@ SwipeDelegate : ControlBase {
             // The SwipeDelegate is the tab stop and holds the focus; the row
             // only shows it.
             activeFocusOnTab: false
-            dil_outerFocus: control.visualFocus
+            dil_outerFocus: control.dil_hasFocus
             // The taps are the SwipeDelegate's own, below: its MouseArea
             // covers this one, since it is what follows the finger -- so the
             // press state and the finger are handed in, or the row showed no
@@ -408,8 +422,8 @@ SwipeDelegate : ControlBase {
     // press it was is said over, as a button's is (ButtonBase): `pressed()`
     // was said as Space went down, and a screen that pairs the two was left
     // pressed (controls review 2026-12-25d).
-    onVisualFocusChanged: {
-        if !control.visualFocus && control.dil_spaceHeld {
+    onDil_hasFocusChanged: {
+        if !control.dil_hasFocus && control.dil_spaceHeld {
             control.dil_spaceHeld = false
             control.canceled()
         }
@@ -477,7 +491,6 @@ SwipeDelegate : ControlBase {
     function startAt(x: real, y: real) {
         dil_holdSaid = false
         dil_holdDead = false
-        dil_metrics()
         dil_sides()
         dil_cut = settleAnim.running
         settleAnim.stop()
@@ -606,14 +619,6 @@ SwipeDelegate : ControlBase {
         if swipe_position != 0 {
             slideTo(0)
         }
-    }
-
-    // The runtime's own touch slop, so that this row and the list around it
-    // measure the same gesture the same way.
-    function dil_metrics() native {
-        let c = self.c();
-        let slop = f64::from(rdil_ui::input::drag_threshold(c) / (if c.scale > 0.0 { c.scale } else { 1.0 }));
-        self.set_slop(slop);
     }
 
     // One row open at a time: the runtime remembers which, and closes the last.

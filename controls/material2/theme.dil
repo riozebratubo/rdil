@@ -416,7 +416,8 @@ global Theme {
     property real   sheetTopInset:             56
     property real   sheetHandleWidth:          32
     property real   sheetHandleHeight:         4
-    property color  sheetHandleColor:          outline
+    // (3:1 and more against the sheet, as a thing to take hold of -- controls review 2026-12-25e)
+    property color  sheetHandleColor:          onSurfaceVariant
     property real   sheetHandleArea:           24
     property real   sheetPadding:              16
 

@@ -49,7 +49,14 @@ Slider : ValueBase {
     readonly property bool handleHovered: area.pressed ? control.dil_taken
         : control.hovered && Math.abs((control.vertical ? control.height - area.mouseY : area.mouseX)
                                       - control.dil_handleAt) <= control.dil_reach
-    readonly property bool visualFocus: control.activeFocus
+    // visualFocus: it has the keyboard's focus and the keyboard is what is in
+    // use (Dil.application.keyboardNavigation): a ring is for someone walking
+    // the screen with keys. By the focus alone it stayed round whatever Tab had
+    // last reached while a mouse went on working elsewhere, and came up round
+    // a control a click had focused (controls review 2026-12-25e). What only
+    // asks "is the focus here" reads dil_hasFocus.
+    readonly property bool dil_hasFocus: control.activeFocus
+    readonly property bool visualFocus: control.dil_hasFocus && Dil.application.keyboardNavigation
 
     // `mirrored` and `visualPosition`: laid out right to left with the
     // language, where a horizontal slider's start is its right-hand end.
@@ -72,11 +79,8 @@ Slider : ValueBase {
     // steps from `from` to `to`, and fewer steps than the track is long over
     // thick -- and then one mark a step, both ends counted. 0 otherwise.
     readonly property real steps: control.stepSize > 0 ? Math.abs(control.span) / control.stepSize : 0
-    readonly property int  ticks: control.stepSize > 0
-                                  && (control.snapMode == Slider.SnapAlways || control.snapAlways)
-                                  && Math.abs(Math.round(control.steps) - control.steps) < 0.000001
-                                  && Math.round(control.steps) < (control.vertical ? control.height : control.width) / control.groove
-                                  ? Math.round(control.steps) + 1 : 0
+    readonly property int  ticks: control.dil_grooveTicks(control.snapMode == Slider.SnapAlways || control.snapAlways,
+                                                         control.vertical ? control.height : control.width, control.groove)
 
     // The size it asks for, not the least it takes: like one whose background
     // is implicitly 200 long with no minimum, so a slider set to fill a row
@@ -134,6 +138,15 @@ Slider : ValueBase {
     // desktop's slider showed nothing until it was let go -- controls review
     // 2026-12-25c).
     property bool dil_taken: false
+    // The keyboard comes with a press, where there is a keyboard to speak of
+    // (a desktop): the arrows then adjust what was just pressed, not whatever
+    // had the focus before (controls review 2026-12-25e). No ring comes with
+    // it: see visualFocus. A mouse's press gives it at once, a finger's as it
+    // lets go -- its press may be a page's scroll setting off. Not on a phone,
+    // where it would take the focus, and the keyboard, from a field.
+    function dil_clickFocus() {
+        if !Dil.platform.isMobile { control.forceActiveFocus() }
+    }
     property real dil_pressX: 0
     property real dil_pressY: 0
     MouseArea {
@@ -152,6 +165,7 @@ Slider : ValueBase {
             // The handle stays put: `position` reads dil_dragPos while pressed.
             control.dil_dragPos = control.dil_valuePos
             if area.pressedByMouse {
+                control.dil_clickFocus()
                 control.dil_taken = true
                 area.preventStealing = true
                 control.moveTo(x, y)
@@ -161,7 +175,7 @@ Slider : ValueBase {
             if !area.pressed { return }
             if !control.dil_taken {
                 let along: real = Math.abs(control.vertical ? y - control.dil_pressY : x - control.dil_pressX)
-                if along <= control.dil_slop() { return }
+                if along <= Dil.platform.dragThreshold { return }
                 control.dil_taken = true
                 // Nothing may take the point now, as keepTouchGrab does.
                 area.preventStealing = true
@@ -169,6 +183,7 @@ Slider : ValueBase {
             control.moveTo(x, y)
         }
         onReleased: {
+            control.dil_clickFocus()
             area.preventStealing = false
             control.moveTo(x, y)
             control.settle()
@@ -190,7 +205,7 @@ Slider : ValueBase {
     // handle shows pressed while the key is down.
     property bool dil_keyHeld: false
     // The focus gone while a key is down: its release goes elsewhere.
-    onVisualFocusChanged: { if !control.visualFocus { control.dil_keyHeld = false } }
+    onDil_hasFocusChanged: { if !control.dil_hasFocus { control.dil_keyHeld = false } }
     // A Keys.on<Key>Pressed handler starts accepted: each one
     // below that may pass its key on says `accepted = false` first, or the
     // key it leaves alone never reaches what is around (a list, a dialog's
@@ -226,12 +241,7 @@ Slider : ValueBase {
     // Where along the groove a point is, from 0 to 1: the handle travels
     // between `padding` + half of itself from either end.
     function at(x: real, y: real) -> real {
-        let half: real = control.handleSize * 0.5
-        let room: real = (control.vertical ? control.height : control.width) - control.handleSize - control.padding * 2
-        if room <= 0 { return 0 }
-        let along: real = (control.vertical ? (control.height - y - half) : (x - half)) - control.padding
-        let t: real = Math.min(1, Math.max(0, along / room))
-        return control.dil_flip ? 1 - t : t
+        return control.dil_grooveAt(x, y, control.vertical, control.dil_flip, control.handleSize, control.padding)
     }
 
     function moveTo(x: real, y: real) {
@@ -265,11 +275,10 @@ Slider : ValueBase {
 
     // wheelEnabled (RangeBase's): the handler is only there while it is on.
     if control.wheelEnabled {
-        Item {
+        WheelSteps {
             anchors.fill: parent
-            WheelHandler {
-                onWheel: { control.dil_wheel(deltaY != 0 ? deltaY : deltaX) }
-            }
+            // (not under a finger: the release would only put the value back)
+            onTurned: { if !area.pressed { control.dil_wheel(notches, whole) } }
         }
     }
 }

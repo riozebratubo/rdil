@@ -82,6 +82,31 @@ SwipeView : Item {
     width: fill
     height: fill
 
+    // Ctrl+Page Down and Ctrl+Page Up, with the keyboard on anything in a
+    // page: the next page and the one before, as tabs are walked on a desktop.
+    // Only a swipe (or a TabBar beside it) turned the pages (controls review
+    // 2026-12-25e). Taken only when there is a page that way.
+    Keys.onPressed: {
+        if (key == Dil.Key_PageDown || key == Dil.Key_PageUp) && modifiers == Dil.ControlModifier
+           && control.interactive {
+            let to: int = control.currentIndex + (key == Dil.Key_PageDown ? 1 : -1)
+            if to >= 0 && to < control.count {
+                control.setCurrentIndex(to)
+                accepted = true
+            }
+        }
+    }
+
+    // The wheel's parts of a notch, gathered into whole ones (wheel_steps.dil):
+    // the handlers in the view below are this control's own.
+    WheelSteps {
+        id: wheelAcc
+        listens: false
+        visible: false
+        width: 0
+        height: 0
+    }
+
     Flickable {
         id: flick
         anchors.fill: parent
@@ -293,10 +318,9 @@ SwipeView : Item {
     // A wheel's notches, in pages on (negative: back). A touchpad's come as
     // small parts of a notch, many a second: they are gathered until they make
     // a whole one, and a turn the other way starts over (as Tumbler's).
-    property real dil_wheelAcc: 0
     function dil_wheel(notches: real) {
         if !control.interactive || control.count <= 0 || notches == 0 || control.moving { return }
-        let n: int = control.dil_wheelSteps(notches)
+        let n: int = wheelAcc.steps(notches)
         if n == 0 { return }
         let to: int = control.currentIndex + n
         if to < 0 { to = 0 }
@@ -304,11 +328,6 @@ SwipeView : Item {
         control.setCurrentIndex(to)
     }
 
-    function dil_wheelSteps(notches: real) -> int native {
-        let (n, acc) = rdil_ui::input::wheel_steps(self.dil_wheel_acc_(), notches);
-        self.set_dil_wheel_acc_(acc);
-        return n;
-    }
 
     // Container: one page on, one page back, stopping at the ends.
     function incrementCurrentIndex() {

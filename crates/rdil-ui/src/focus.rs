@@ -224,6 +224,14 @@ pub(crate) struct FocusState {
     chord_time: f64,
     /// how the focus last came to an item: 1 by Tab, -1 by Backtab, 0 any other way
     arrival: i32,
+    /// Whether the keyboard is what is in use (DIL's app::keyboard_navigation()): true
+    /// from a key going down, and from anything taking the focus that no pointer gave
+    /// it; false from a pointer's press. `Dil.application.keyboardNavigation`.
+    keyboard_nav: bool,
+    /// bumped when it changes: part of the app's version (screen::app::version)
+    nav_version: u32,
+    /// a pointer's press, move or release is being routed now (input::route)
+    pointer_dispatch: u32,
     /// the screen's own last word on Back, by root
     screen_back: Vec<(ItemId, Fire)>,
     /// the app window's onClosing, by its root: asked when the user closes the window
@@ -508,10 +516,39 @@ impl Tree {
         }
     }
 
+    /// Whether the keyboard is what is in use: see `FocusState::keyboard_nav`.
+    pub fn keyboard_navigation(&self) -> bool {
+        self.focus.keyboard_nav
+    }
+
+    pub fn set_keyboard_navigation(&mut self, on: bool) {
+        if self.focus.keyboard_nav != on {
+            self.focus.keyboard_nav = on;
+            self.focus.nav_version = self.focus.nav_version.wrapping_add(1);
+        }
+    }
+
+    /// Counted with the app's state version: a binding on `keyboardNavigation` runs off it.
+    pub fn keyboard_navigation_version(&self) -> u32 {
+        self.focus.nav_version
+    }
+
+    /// Round the routing of a pointer's press, move or release: a focus given meanwhile
+    /// is the pointer's, and shows no ring.
+    pub(crate) fn pointer_dispatch(&mut self, routing: bool) {
+        self.focus.pointer_dispatch = if routing { self.focus.pointer_dispatch + 1 } else { self.focus.pointer_dispatch.saturating_sub(1) };
+    }
+
     /// `focus = on`.
     pub fn set_focus(&mut self, id: ItemId, on: bool) {
         if on {
             self.focus.arrival = 0;
+            // A focus no pointer gave -- a handler's forceActiveFocus(), `focus: true` --
+            // shows as the keyboard's does: only what a click or a tap focused goes
+            // without its ring.
+            if self.focus.pointer_dispatch == 0 {
+                self.set_keyboard_navigation(true);
+            }
         }
         if let Some(to) = self.proxy_of(id) {
             // asked for through the editor; given up, the editor's goes with it

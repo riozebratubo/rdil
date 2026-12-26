@@ -636,8 +636,8 @@ global Theme {
     // How a Popup, Dialog, Menu and ComboBox list come and go (the enter
     // and exit transitions), in ms, and the scale they open from: none.
     // 0 is at once. A ToolTip fades by toolTipFadeDuration.
-    property real  popupEnterDuration:   reduceMotion ? 0 : 0
-    property real  popupExitDuration:    reduceMotion ? 0 : 0
+    property real  popupEnterDuration:   0
+    property real  popupExitDuration:    0
     property real  popupEnterScale:      reduceMotion ? 1 : 1
     property real  toolTipFadeDuration:  reduceMotion ? 0 : 0
     property real  toolTipDelay:         500     // ms of hover before it shows

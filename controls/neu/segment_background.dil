@@ -14,9 +14,7 @@ SegmentBackground : Item {
     property bool  chosen: false
     property bool  leftEnd: true
     property bool  rightEnd: true
-    property bool  active: true
 
-    opacity: art.active ? 1 : 0.5
 
     NeuWell {
         visible: !art.chosen

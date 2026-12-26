@@ -405,10 +405,30 @@ fn strip_accessible(file: &File, a: &mut Vec<Element>, path: &Path, warn: bool) 
 
 // ---- the controls ----
 
+/// The style's directory and those of the styles it stands on, nearest first:
+/// controls/<style>/base.txt, when there is one, names the style whose art this one
+/// uses wherever it has none of its own (materialp stands on material2, with a Theme
+/// and a switch of its own). common/ comes after them all. (DIL's style_dirs().)
+pub fn style_dirs(controls: &str, style: &str) -> Vec<String> {
+    let mut d = vec![style.to_string()];
+    let mut i = 0;
+    // (a chain, each read once: a style naming itself, or two each other, ends it)
+    while i < d.len() && d.len() < 8 {
+        let base = std::fs::read_to_string(std::path::Path::new(controls).join(&d[i]).join("base.txt")).unwrap_or_default();
+        let base = base.split_whitespace().next().unwrap_or("").to_string();
+        if !base.is_empty() && !d.contains(&base) {
+            d.push(base);
+        }
+        i += 1;
+    }
+    d
+}
+
 /// The directories a control is looked for in, in order.
 fn control_dirs() -> Vec<String> {
     let s = settings();
-    let mut d = vec![s.style.clone(), "common".to_string()];
+    let mut d = style_dirs(&s.controls, &s.style);
+    d.push("common".to_string());
     d.extend(s.modules.iter().cloned());
     d
 }

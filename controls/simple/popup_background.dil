@@ -1,16 +1,18 @@
 // PopupBackground -- what a Popup, a Dialog, a Menu or a Drawer draws behind
 // what is in it.
 //
-// Style art: it only draws. Simple is a filled box with the same rim its
-// frames have, so what is above the page is told apart by its outline rather
-// than by its colour.
+// Style art: it only draws. Simple is a filled box with a rim, so what is
+// above the page is told apart by its outline rather than by its colour or a
+// shadow -- the style's `outline`, not the frames' faint one: at 1.3:1 a menu
+// over a page of the same colour had no edge to speak of (controls review
+// 2026-12-25e).
 
 PopupBackground : Rectangle {
     id: art
 
     property color fill: Theme.popupColor
     property real  cornerRadius: Theme.popupRadius
-    property color outline: Theme.frameOutline
+    property color outline: Theme.outline
     property real  outlineWidth: Theme.frameOutlineWidth
     // How far the surface is raised. This style throws no shadow for it
     // (material2, fluent, cupertino and materialyou do).

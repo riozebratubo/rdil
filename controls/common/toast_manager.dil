@@ -58,14 +58,9 @@ ToastManager : Item {
     width: fill
     height: fill
 
-    property bool dil_insetClear: false
-    function dil_askInset() native {
-        let me = self.dil_root_item();
-        let clear = rdil_ui::screen::inset_clear(self.cx(), me);
-        self.set_dil_inset_clear_(clear);
-    }
-    Component.onCompleted: { manager.dil_askInset() }
-    onWidthChanged: { manager.dil_askInset() }
+    // Not inside a box that keeps the insets clear already (inset_probe.dil).
+    InsetProbe { id: insetProbe }
+    readonly property bool dil_insetClear: insetProbe.clear
 
     // How many may wait behind the one showing; past that the oldest waiting
     // goes.

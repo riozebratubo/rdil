@@ -4,7 +4,9 @@
 // on-colour. The thumb grows as it travels, so a drag passes through the sizes
 // in between, and a 40 dp state layer sits round it.
 
-import "state_layer.dil"
+// (StateLayer is material2's, the style this one stands on: base.txt. It is
+// found by its name, as every shipped control is; there is no file of that
+// name here to import.)
 
 SwitchIndicator : Item {
     id: art

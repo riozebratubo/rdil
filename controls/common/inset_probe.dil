@@ -1,0 +1,34 @@
+// InsetProbe -- whether the bar it is written in sits inside a box that keeps
+// the system's insets clear already (an ApplicationWindow's body:
+// dil_screen.h inset_clear).
+//
+//     InsetProbe { id: insetProbe }
+//     readonly property bool dil_edge: Screen.edgeToEdge && !insetProbe.clear
+//
+// A bar in an edge-to-edge window pads itself by the status or navigation
+// bar's height -- unless what holds it has done so: a Page's header under a
+// window with no header of its own added the inset a second time (controls
+// review 2026-12-25). Asked once it is in its tree, and again when the bar is
+// given its width. It draws nothing and takes no room. Each bar (ToolBar,
+// TabBar, NavigationBar, EditableToolBar, LargeTopAppBar, ToastManager)
+// carried the question itself until 2026-12-25e.
+
+InsetProbe : Item {
+    id: probe
+
+    property bool clear: false
+
+    // As wide as the bar, so a new width is heard; nothing to see.
+    anchors.left: parent.left
+    anchors.right: parent.right
+    height: 0
+    visible: false
+
+    function ask() native {
+        let me = self.dil_root_item();
+        let clear = rdil_ui::screen::inset_clear(self.cx(), me);
+        self.set_clear(clear);
+    }
+    Component.onCompleted: { probe.ask() }
+    onWidthChanged: { probe.ask() }
+}

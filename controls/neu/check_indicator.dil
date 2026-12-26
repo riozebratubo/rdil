@@ -91,6 +91,9 @@ CheckIndicator : Item {
     StateLayer {
         anchors.fill: parent
         cornerRadius: art.corner
+        // (a press shows: the box gave no sign until the tick came; controls
+        // review 2026-12-25e)
+        pressed: art.pressed
         hovered: art.hovered
         focused: art.focused
         active: art.active

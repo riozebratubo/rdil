@@ -164,6 +164,17 @@ AutocompleteField : ControlBase {
             accepted = true
         }
     }
+    // Page Up and Page Down in the open list: a screenful, one row short, as a
+    // ComboBox's list takes them (a long list was a row a press).
+    Keys.onPressed: {
+        if (key == Dil.Key_PageUp || key == Dil.Key_PageDown) && control.opened && control.suggestions.length > 0 {
+            let viewH: real = rowsView.height > 0 ? rowsView.height : control.dil_listWant - Theme.comboPopupPadding * 2
+            let page: int = Math.max(1, Math.floor(viewH / Math.max(1, control.rowHeight)) - 1)
+            let from: int = Math.max(0, control.highlightedIndex)
+            control.highlight(key == Dil.Key_PageUp ? from - page : from + page)
+            accepted = true
+        }
+    }
     Keys.onUpPressed: {
         accepted = false
         if control.opened {
@@ -244,7 +255,15 @@ AutocompleteField : ControlBase {
     property string dil_lastTyped: ""
     property bool   dil_lastWhole: false
 
+    // The text the rows were last worked out for: one written from outside
+    // (`field.text = ...`, clear()) is no edit, and the rows stayed those of
+    // the text before it until the next key (controls review 2026-12-25e).
+    property string dil_filteredFor: ""
+    readonly property string dil_text: field.text
+    onDil_textChanged: { if control.dil_text != control.dil_filteredFor { control.dil_refilter() } }
+
     function dil_refilter() {
+        control.dil_filteredFor = control.text
         let rows: list<string> = []
         let src: list<int> = []
         let cap: int = control.maxSuggestions

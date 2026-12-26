@@ -41,6 +41,18 @@ TimeSpinner : Row {
     readonly property bool pm: control.dil_h >= 12
     readonly property int  hour12: control.dil_h % 12 == 0 ? 12 : control.dil_h % 12
 
+    // Written from outside out of range: brought back into it, as a
+    // TimePicker's are (only what was shown was held in; the properties kept
+    // an hour of 25).
+    onHourChanged:   { if control.hour != control.dil_h { control.hour = control.dil_h } }
+    onMinuteChanged: { if control.minute != control.dil_m { control.minute = control.dil_m } }
+    onSecondChanged: { if control.second != control.dil_s { control.second = control.dil_s } }
+    Component.onCompleted: {
+        if control.hour != control.dil_h { control.hour = control.dil_h }
+        if control.minute != control.dil_m { control.minute = control.dil_m }
+        if control.second != control.dil_s { control.second = control.dil_s }
+    }
+
     spacing: 4
     // Hour, minute, second: left to right in every language, as a time is
     // written and as TimePicker's boxes go (review 2026-12-22: right to left

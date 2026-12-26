@@ -22,7 +22,14 @@ PickerSlider : Item {
     property real position: 0
     property bool hoverEnabled: true
     readonly property bool pressed: area.pressed
-    readonly property bool visualFocus: control.activeFocus
+    // visualFocus: it has the keyboard's focus and the keyboard is what is in
+    // use (Dil.application.keyboardNavigation): a ring is for someone walking
+    // the screen with keys. By the focus alone it stayed round whatever Tab had
+    // last reached while a mouse went on working elsewhere, and came up round
+    // a control a click had focused (controls review 2026-12-25e). What only
+    // asks "is the focus here" reads dil_hasFocus.
+    readonly property bool dil_hasFocus: control.activeFocus
+    readonly property bool visualFocus: control.dil_hasFocus && Dil.application.keyboardNavigation
     readonly property bool mirrored: control.LayoutMirroring.enabled
 
     callback picked(real value)
@@ -62,6 +69,15 @@ PickerSlider : Item {
     // that began on the strip to scroll the page changed the colour and
     // scrolled nothing (controls review 2026-12-25).
     property bool dil_taken: false
+    // The keyboard comes with a press, where there is a keyboard to speak of
+    // (a desktop): the arrows then adjust what was just pressed, not whatever
+    // had the focus before (controls review 2026-12-25e). No ring comes with
+    // it: see visualFocus. A mouse's press gives it at once, a finger's as it
+    // lets go -- its press may be a page's scroll setting off. Not on a phone,
+    // where it would take the focus, and the keyboard, from a field.
+    function dil_clickFocus() {
+        if !Dil.platform.isMobile { control.forceActiveFocus() }
+    }
     property real dil_pressX: 0
     // How far over and under the strip a press is still its own: the strip
     // is 20 dp tall, which a finger misses (controls review 2026-12-25).
@@ -81,6 +97,7 @@ PickerSlider : Item {
             // A mouse's press is no scroll about to begin: it picks there
             // and then, as a Slider's does.
             if area.pressedByMouse {
+                control.dil_clickFocus()
                 control.dil_taken = true
                 area.preventStealing = true
                 control.moveTo(x)
@@ -89,22 +106,18 @@ PickerSlider : Item {
         onPositionChanged: {
             if !area.pressed { return }
             if !control.dil_taken {
-                if Math.abs(x - control.dil_pressX) <= control.dil_slop() { return }
+                if Math.abs(x - control.dil_pressX) <= Dil.platform.dragThreshold { return }
                 control.dil_taken = true
                 area.preventStealing = true
             }
             control.moveTo(x)
         }
         onReleased: {
+            control.dil_clickFocus()
             area.preventStealing = false
             control.moveTo(x)
         }
         onCanceled: { area.preventStealing = false }
-    }
-    // The runtime's own touch slop, in dp.
-    function dil_slop() -> real native {
-        let c = self.c();
-        return f64::from(rdil_ui::input::drag_threshold(c) / (if c.scale > 0.0 { c.scale } else { 1.0 }));
     }
 
     // What Shift+arrow steps (an arrow alone, Page Up and Page Down step 0.1).

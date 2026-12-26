@@ -125,15 +125,15 @@ DialFace : Item {
     // round the dial's own circle, which a box a layout stretched (a Dial
     // given the width of a column) is wider than -- filling that box drew a
     // pill round a circle.
-    Rectangle {
+    // The style's ring, outside the track: a line in the value's own colour
+    // along the track's edge was lost on the arc it lay on (controls review
+    // 2026-12-25e).
+    FocusRing {
         x: art.cx - art.edge * 0.5
         y: art.cy - art.edge * 0.5
         width: art.edge
         height: art.edge
-        visible: art.focused
-        color: "#00000000"
-        radius: art.edge * 0.5
-        border.width: 2
-        border.color: art.fill
+        shown: art.focused && art.active
+        cornerRadius: art.edge * 0.5
     }
 }

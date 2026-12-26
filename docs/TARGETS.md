@@ -456,8 +456,13 @@ VerticalLayout {
 | `productType` | `"android"` | `"windows"` | the distribution's ID | `"macos"` | `"ios"` |
 | `apiLevel` | `SDK_INT` | 0 | 0 | 0 | 0 |
 | `isMobile` / `isDesktop` | mobile | desktop | desktop | desktop | mobile |
+| `dragThreshold` | 8 | 8 | 8 | 8 | 8 |
 | `arch`, `deviceModel`, `deviceManufacturer`, `hostName` | yes | yes | yes | yes | yes |
 | `machineId` | empty | MachineGuid | `/etc/machine-id` | hardware UUID | empty |
+
+`dragThreshold` is how far, in dp, a point may travel before it is a drag
+and no longer a tap: what the runtime's own flicking and the controls measure
+by, for an item of yours that takes a drag itself.
 
 None of it changes while the app runs, so reading it costs nothing after the
 first frame. Rust reads `rdil_ui::screen::platform::system_info(cx)`, `os_name(cx)`,
@@ -531,6 +536,14 @@ GridLayout {
 ```
 
 ---
+
+**`Dil.application.keyboardNavigation`** says whether the keyboard is what is
+in use: true from a key going down, and from anything taking the focus that no
+pointer gave it (a handler's `forceActiveFocus()`), false from a click or a
+tap. The controls' `visualFocus` is their focus and this, so a control that
+was clicked holds the focus without its ring, and the ring comes back with the
+next key. A control of your own that draws a focus mark asks the same:
+`visible: control.activeFocus && Dil.application.keyboardNavigation`.
 
 ## 5. The lifecycle and Back
 

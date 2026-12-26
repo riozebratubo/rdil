@@ -780,7 +780,9 @@ pub fn screens(files: &[&str], opt: &Options) {
 /// up in: the style's own, the shared ones, then each opt-in module asked for.
 fn control_folders(opt: &Options) -> Vec<String> {
     let style = if opt.style.is_empty() { "material".to_string() } else { opt.style.clone() };
-    let mut v = vec![style, "common".to_string()];
+    // (the style, the styles it stands on -- base.txt -- then the shared ones)
+    let mut v = crate::loader::style_dirs(&opt.controls, &style);
+    v.push("common".to_string());
     v.extend(opt.modules.iter().cloned());
     v
 }

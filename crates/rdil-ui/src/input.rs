@@ -481,8 +481,12 @@ pub fn wheel_steps(acc: f64, notches: f64) -> (i32, f64) {
 /// How far a point may travel before it is a drag rather than a tap: 8 dp, Android's touch
 /// slop.
 pub fn drag_threshold(c: &Ctx) -> f32 {
-    8.0 * c.scale
+    DRAG_THRESHOLD_DP * c.scale
 }
+
+/// The same in dp: `Dil.platform.dragThreshold`, what a control that takes a drag of its
+/// own measures it by.
+pub const DRAG_THRESHOLD_DP: f32 = 8.0;
 
 // How the velocity is worked out, following Android's VelocityTracker: a least-squares
 // polynomial through the samples inside a horizon, and its slope where the finger last was
@@ -1521,6 +1525,9 @@ pub fn route_input(cx: &mut Cx, c: &Ctx, root: ItemId, d: Dispatch<'_>) {
         let e = match q {
             Queued::Pointer(e) => e,
             Queued::Key(k) => {
+                if k.press {
+                    cx.tree.set_keyboard_navigation(true);
+                }
                 crate::focus::deliver(cx, d, c, root, k);
                 continue;
             }
@@ -1538,9 +1545,22 @@ pub fn route_input(cx: &mut Cx, c: &Ctx, root: ItemId, d: Dispatch<'_>) {
         };
         hovered_this_frame = hovered_this_frame || matches!(e.kind, InputKind::Hover | InputKind::Leave);
         match e.kind {
-            InputKind::Press => press(cx, d, c, root, e),
-            InputKind::Move => move_or_release(cx, d, c, root, e, false),
-            InputKind::Release => move_or_release(cx, d, c, root, e, true),
+            InputKind::Press => {
+                cx.tree.set_keyboard_navigation(false);
+                cx.tree.pointer_dispatch(true);
+                press(cx, d, c, root, e);
+                cx.tree.pointer_dispatch(false);
+            }
+            InputKind::Move => {
+                cx.tree.pointer_dispatch(true);
+                move_or_release(cx, d, c, root, e, false);
+                cx.tree.pointer_dispatch(false);
+            }
+            InputKind::Release => {
+                cx.tree.pointer_dispatch(true);
+                move_or_release(cx, d, c, root, e, true);
+                cx.tree.pointer_dispatch(false);
+            }
             InputKind::Wheel => wheel(cx, d, c, root, e),
             InputKind::Hover | InputKind::Leave => hover(cx, d, c, root, e),
             InputKind::Cancel => {

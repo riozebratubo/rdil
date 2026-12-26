@@ -35,7 +35,13 @@ ToolButton : Button {
     spacing: Theme.toolButtonSpacing
     // Checked -- a toolbar toggle -- it shows it as a flat Button does (material
     // Material: the accent label, no fill; M3: the secondary container).
-    background: control.checked ? Theme.flatCheckedButtonColor
+    // (one written `flat: false` is a Button again, fill and all: it kept
+    // the flat fill; controls review 2026-12-25e.)
+    background: !control.flat ? (control.checked ? (control.highlighted ? Theme.highlightedCheckedButtonColor
+                                                                        : Theme.checkedButtonColor)
+                                 : control.highlighted ? Theme.highlightedButtonColor
+                                 : control.Material_background)
+              : control.checked ? Theme.flatCheckedButtonColor
               : control.highlighted ? Theme.toolButtonHighlightedColor : Theme.flatButtonColor
     minWidth: Theme.toolButtonMinWidth
     minHeight: Theme.toolButtonMinHeight

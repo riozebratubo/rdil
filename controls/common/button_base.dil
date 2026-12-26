@@ -118,7 +118,14 @@ ButtonBase : ControlBase {
     // The label's mnemonic ("&Delete": D) underlined, as a Dialog's buttons
     // show it while Alt is held (IconLabel.showMnemonic).
     property bool          dil_showMnemonic: false
-    readonly property bool visualFocus: control.activeFocus || control.dil_outerFocus
+    // visualFocus: it has the keyboard's focus and the keyboard is what is in
+    // use (Dil.application.keyboardNavigation): a ring is for someone walking
+    // the screen with keys. By the focus alone it stayed round whatever Tab had
+    // last reached while a mouse went on working elsewhere, and came up round
+    // a control a click had focused (controls review 2026-12-25e). What only
+    // asks "is the focus here" reads dil_hasFocus.
+    readonly property bool dil_hasFocus: control.activeFocus || control.dil_outerFocus
+    readonly property bool visualFocus: control.dil_hasFocus && Dil.application.keyboardNavigation
 
     // Where the press landed, taken as it lands (pressPoint): the finger,
     // or for a Space press wherever dil_keyPressPoint() puts it (the middle,
@@ -217,7 +224,7 @@ ButtonBase : ControlBase {
                 if !control.dil_holdDead {
                     let hdx: real = x - control.dil_reachX - control.dil_pressX
                     let hdy: real = y - control.dil_reachY - control.dil_pressY
-                    let slop: real = control.dil_slop()
+                    let slop: real = Dil.platform.dragThreshold
                     if hdx * hdx + hdy * hdy > slop * slop { control.dil_holdDead = true }
                 }
                 control.dil_pressMoved(x - control.dil_reachX, y - control.dil_reachY)
@@ -303,12 +310,6 @@ ButtonBase : ControlBase {
         }
     }
     function dil_holdWanted() -> bool native { return self.hears_press_and_hold(); }
-    // The runtime's own touch slop, in dp: the same number a list measures a
-    // drag by, and the drag distance stands in for.
-    function dil_slop() -> real native {
-        let c = self.c();
-        return f64::from(rdil_ui::input::drag_threshold(c) / (if c.scale > 0.0 { c.scale } else { 1.0 }));
-    }
     // The press-and-hold time, for a control built round one of these.
     readonly property real dil_holdMs: area.pressAndHoldInterval
 
@@ -397,8 +398,8 @@ ButtonBase : ControlBase {
     // with nothing after it a screen that pairs the two (hold to talk) was
     // left pressed (controls review 2026-12-25). Not while a finger still
     // has the button: that press goes on, and ends by itself.
-    onVisualFocusChanged: {
-        if !control.visualFocus && control.dil_spaceHeld {
+    onDil_hasFocusChanged: {
+        if !control.dil_hasFocus && control.dil_spaceHeld {
             control.dil_spaceHeld = false
             if !area.pressed {
                 control.dil_repeating = false

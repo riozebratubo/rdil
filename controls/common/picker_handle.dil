@@ -1,8 +1,8 @@
 // PickerHandle -- the ring on a colour picker's field and on its sliders:
 // eighteen dp across, a white ring with a thin dark outline, and inside it the
-// colour the picker has (`handleColor`, clear on a slider). The ring takes the
-// accent colour while the picker has the keyboard focus, and thickens while it
-// is pressed.
+// colour the picker has (`handleColor`, clear on a slider). A second ring in the
+// accent colour is drawn round it while the picker has the keyboard focus, and
+// the white one thickens while it is pressed.
 //
 // Where it sits is the picker's business: it is put at an x and a y like any
 // element.
@@ -30,6 +30,20 @@ PickerHandle : Item {
         radius: 8
         color: root.handleColor
         border.width: root.pressed ? 4 : 3
-        border.color: root.focused ? Theme.accent : "#ffffff"
+        border.color: "#ffffff"
+    }
+    // The keyboard's ring, outside the white one: in the accent alone, the
+    // handle's own ring vanished on a colour near the accent (controls review
+    // 2026-12-25e). The white ring keeps it apart from whatever is under it.
+    Rectangle {
+        visible: root.focused
+        x: -3
+        y: -3
+        width: 24
+        height: 24
+        radius: 12
+        color: "transparent"
+        border.width: 2
+        border.color: Theme.accent
     }
 }

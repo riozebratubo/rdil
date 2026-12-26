@@ -1203,7 +1203,9 @@ impl Server {
         self.control_style = style.to_string();
         self.control_files.clear();
         let controls = self.sh.controls();
-        for sub in [style, "common"] {
+        let mut subs = crate::loader::style_dirs(&controls, style);
+        subs.push("common".to_string());
+        for sub in &subs {
             let dir = std::path::Path::new(&controls).join(sub);
             let Ok(rd) = std::fs::read_dir(&dir) else { continue };
             let mut entries: Vec<_> = rd.flatten().map(|e| e.path()).collect();
@@ -1314,7 +1316,9 @@ impl Server {
         // the Theme global lives in the style's theme.dil
         let style = self.style_for(path);
         let controls = self.sh.controls();
-        for sub in [style.as_str(), "common"] {
+        let mut subs = crate::loader::style_dirs(&controls, &style);
+        subs.push("common".to_string());
+        for sub in &subs {
             let t = std::path::Path::new(&controls).join(sub).join("theme.dil");
             if t.exists() {
                 let mut seen2 = BTreeSet::new();

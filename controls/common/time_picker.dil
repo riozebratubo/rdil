@@ -71,11 +71,6 @@ TimePicker : Item {
     property bool dil_dialTaken: false
     property real dil_dialX: 0
     property real dil_dialY: 0
-    // The runtime's own touch slop, in dp.
-    function dil_slop() -> real native {
-        let c = self.c();
-        return f64::from(rdil_ui::input::drag_threshold(c) / (if c.scale > 0.0 { c.scale } else { 1.0 }));
-    }
 
     width: content
     height: content
@@ -85,7 +80,9 @@ TimePicker : Item {
     implicitHeight: body.height
 
     Accessible.role: Accessible.Slider
-    Accessible.description: "{control.shownHour()}:{control.pad(control.minute)}"
+    // (with the half of the day, in 12-hour mode: "07:30" was two times)
+    Accessible.description: control.shownHour() + ":" + control.pad(control.minute)
+                            + (control.is24Hour ? "" : " " + (control.pm ? dTr("PM") : dTr("AM")))
     // A screen reader's adjust on the picker as a whole (it offers Plus and
     // Minus first, dil::a11y::adjust_item) steps what the dial shows: the hour
     // or the minute. The boxes above take their own Up and Down.
@@ -206,7 +203,7 @@ TimePicker : Item {
                         anchors.fill: parent
                         cornerRadius: Theme.timePickerBoxRadius
                         ink: control.mode == "hour" ? Theme.timePickerOnSelectedBoxColor : Theme.timePickerOnBoxColor
-                        focused: hourBox.activeFocus
+                        focused: hourBox.activeFocus && Dil.application.keyboardNavigation
                         hovered: hourArea.hovered
                         pressed: hourArea.pressed
                         pressX: hourArea.mouseX
@@ -233,7 +230,7 @@ TimePicker : Item {
                         id: hourArea
                         anchors.fill: parent
                         hoverEnabled: true
-                        onClicked: { control.mode = "hour" }
+                        onClicked: { control.mode = "hour"; if !Dil.platform.isMobile { hourBox.forceActiveFocus() } }
                     }
                 }
                 Text {
@@ -253,7 +250,7 @@ TimePicker : Item {
                         anchors.fill: parent
                         cornerRadius: Theme.timePickerBoxRadius
                         ink: control.mode == "minute" ? Theme.timePickerOnSelectedBoxColor : Theme.timePickerOnBoxColor
-                        focused: minuteBox.activeFocus
+                        focused: minuteBox.activeFocus && Dil.application.keyboardNavigation
                         hovered: minuteArea.hovered
                         pressed: minuteArea.pressed
                         pressX: minuteArea.mouseX
@@ -280,7 +277,7 @@ TimePicker : Item {
                         id: minuteArea
                         anchors.fill: parent
                         hoverEnabled: true
-                        onClicked: { control.mode = "minute" }
+                        onClicked: { control.mode = "minute"; if !Dil.platform.isMobile { minuteBox.forceActiveFocus() } }
                     }
                 }
             }
@@ -301,7 +298,7 @@ TimePicker : Item {
                         anchors.fill: parent
                         cornerRadius: Theme.timePickerBoxRadius * 0.67
                         ink: !control.pm ? Theme.timePickerOnPeriodColor : Theme.timePickerOnBoxColor
-                        focused: amBox.activeFocus
+                        focused: amBox.activeFocus && Dil.application.keyboardNavigation
                         hovered: amArea.hovered
                         pressed: amArea.pressed
                         pressX: amArea.mouseX
@@ -326,7 +323,7 @@ TimePicker : Item {
                         id: amArea
                         anchors.fill: parent
                         hoverEnabled: true
-                        onClicked: { control.setPm(false) }
+                        onClicked: { control.setPm(false); if !Dil.platform.isMobile { amBox.forceActiveFocus() } }
                     }
                 }
                 Rectangle {
@@ -342,7 +339,7 @@ TimePicker : Item {
                         anchors.fill: parent
                         cornerRadius: Theme.timePickerBoxRadius * 0.67
                         ink: control.pm ? Theme.timePickerOnPeriodColor : Theme.timePickerOnBoxColor
-                        focused: pmBox.activeFocus
+                        focused: pmBox.activeFocus && Dil.application.keyboardNavigation
                         hovered: pmArea.hovered
                         pressed: pmArea.pressed
                         pressX: pmArea.mouseX
@@ -367,7 +364,7 @@ TimePicker : Item {
                         id: pmArea
                         anchors.fill: parent
                         hoverEnabled: true
-                        onClicked: { control.setPm(true) }
+                        onClicked: { control.setPm(true); if !Dil.platform.isMobile { pmBox.forceActiveFocus() } }
                     }
                 }
             }
@@ -505,7 +502,7 @@ TimePicker : Item {
                 onPositionChanged: {
                     if pressed && control.dil_dialDown {
                         if !control.dil_dialTaken {
-                            let slop: real = control.dil_slop()
+                            let slop: real = Dil.platform.dragThreshold
                             if Math.abs(x - control.dil_dialX) <= slop && Math.abs(y - control.dil_dialY) <= slop { return }
                             control.dil_dialTaken = true
                             dialArea.preventStealing = true

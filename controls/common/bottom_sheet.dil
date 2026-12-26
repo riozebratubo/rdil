@@ -189,8 +189,8 @@ BottomSheet : ControlBase {
                 radius: Theme.sheetHandleHeight * 0.5
                 x: (handleArea.width - width) * 0.5
                 y: (handleArea.height - height) * 0.5
-                color: handleArea.activeFocus ? Theme.accent : Theme.sheetHandleColor
-                opacity: handleArea.activeFocus ? 1.0 : 0.6
+                readonly property bool keyed: handleArea.activeFocus && Dil.application.keyboardNavigation
+                color: keyed ? Theme.accent : Theme.sheetHandleColor
             }
             // From the keyboard (controls review 2026-12-25: only a finger
             // could move a sheet): the handle is a Tab stop, Up and Down go

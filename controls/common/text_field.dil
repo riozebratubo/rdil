@@ -173,7 +173,9 @@ TextField : ControlBase {
     Accessible.role: Accessible.EditableText
     Accessible.name: control.placeholderText
     // Never a masked field's real text: TalkBack would read a password aloud.
-    Accessible.description: control.echoMode == "Normal" ? control.text : ""
+    // `invalid` is said, not only drawn (the box's colour was all there was).
+    Accessible.description: control.echoMode != "Normal" ? (control.invalid ? dTr("Invalid entry") : "")
+                          : control.invalid ? dTr("Invalid entry") + ". " + control.text : control.text
 
     slot background: boxHolder
     slot contentItem: fieldHolder

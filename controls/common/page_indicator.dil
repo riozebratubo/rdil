@@ -54,7 +54,9 @@ PageIndicator : Item {
     width: content
     height: content
 
-    Accessible.role: Accessible.StaticText
+    // One that answers presses and keys is said as what is adjusted, not as
+    // words to read.
+    Accessible.role: control.interactive ? "Slider" : "StaticText"
     Accessible.description: "{control.currentIndex + 1} / {control.count}"
 
     // Laid out right to left with the language, as every row is: the first
@@ -129,7 +131,7 @@ PageIndicator : Item {
     }
     FocusRing {
         anchors.fill: parent
-        shown: control.activeFocus && control.interactive
+        shown: control.activeFocus && control.interactive && Dil.application.keyboardNavigation
         cornerRadius: control.height * 0.5
     }
 
@@ -151,6 +153,7 @@ PageIndicator : Item {
             let i: int = control.dil_at(x, y - control.dil_reach)
             control.pressedIndex = -1
             if i >= 0 {
+                if !Dil.platform.isMobile { control.forceActiveFocus() }
                 control.currentIndex = i
                 control.tapped(i)
             }

@@ -57,6 +57,21 @@ RangeGroove : Item {
         color: art.fill
     }
 
+    // A discrete slider's step marks (`ticks`: one a step, both ends counted):
+    // a dot a step along the track, in the surface's colour over the part
+    // that is filled and the fill's over the rest. This style drew none
+    // (controls review 2026-12-25e).
+    for i in 0..art.ticks {
+        Rectangle {
+            readonly property real at: art.ticks > 1 ? i / (art.ticks - 1) : 0
+            x: art.vertical ? (art.thick - 2) * 0.5 : art.half - 1 + art.room * at
+            y: art.vertical ? art.len - (art.half + art.room * at) - 1 : (art.thick - 2) * 0.5
+            width: 2
+            height: 2
+            radius: 1
+            color: at > art.first && at < art.second ? Theme.surface : art.fill
+        }
+    }
     Rectangle {
         x: art.vertical ? (art.thick - art.handleSize) * 0.5 : art.c1 - art.half
         y: art.vertical ? art.len - art.c1 - art.half : (art.thick - art.handleSize) * 0.5

@@ -138,6 +138,8 @@ CodeView : Item {
     // selectedLine the app writes is one line again.
     property int dil_anchor: 0
     property int dil_anchorEnd: 0
+    // A mouse's drag over the lines has made a range (the row's MouseArea).
+    property bool dil_dragSel: false
 
     activeFocusOnTab: true
     Keys.onPressed: { accepted = control.dil_key(key, modifiers) }
@@ -517,8 +519,37 @@ CodeView : Item {
                     }
                 }
                 MouseArea {
+                    id: rowArea
                     anchors.fill: parent
+                    // A mouse dragged down or up the lines selects them, from
+                    // the line it was pressed on to the one it is over (only
+                    // Shift+click made a range; controls review 2026-12-25e).
+                    // A finger's drag is the list's scroll, as before.
+                    onPressed: { rowArea.preventStealing = rowArea.pressedByMouse }
+                    onPositionChanged: (mouse) => {
+                        if rowArea.pressed && rowArea.pressedByMouse {
+                            let to = Math.max(1, Math.min(control.lines.length,
+                                                          line + Math.floor(mouse.y / control.lineHeight)))
+                            if !control.dil_dragSel {
+                                if to == line { return }
+                                control.forceActiveFocus()
+                                control.dil_select(line, false)
+                                control.dil_dragSel = true
+                            }
+                            if to != control.selectedLine {
+                                control.dil_select(to, true)
+                                control.dil_keepInView(to)
+                            }
+                        }
+                    }
+                    onReleased: { rowArea.preventStealing = false }
+                    onCanceled: { rowArea.preventStealing = false; control.dil_dragSel = false }
                     onClicked: (mouse) => {
+                        // (the release that ends a drag is no click on a line)
+                        if control.dil_dragSel {
+                            control.dil_dragSel = false
+                            return
+                        }
                         control.forceActiveFocus()
                         control.dil_select(line, (mouse.modifiers & Dil.ShiftModifier) != 0)
                         control.lineClicked(line)

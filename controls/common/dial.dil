@@ -52,7 +52,27 @@ Dial : ValueBase {
     // (keyPressEvent's setPressed(true)). Only the pointer moves `position`.
     readonly property bool pressed: area.pressed || control.dil_keyHeld
     readonly property bool hovered: area.hovered
-    readonly property bool visualFocus: control.activeFocus
+    // visualFocus: it has the keyboard's focus and the keyboard is what is in
+    // use (Dil.application.keyboardNavigation): a ring is for someone walking
+    // the screen with keys. By the focus alone it stayed round whatever Tab had
+    // last reached while a mouse went on working elsewhere, and came up round
+    // a control a click had focused (controls review 2026-12-25e). What only
+    // asks "is the focus here" reads dil_hasFocus.
+    readonly property bool dil_hasFocus: control.activeFocus
+    readonly property bool visualFocus: control.dil_hasFocus && Dil.application.keyboardNavigation
+
+    // The pointer on the needle's end (or the dial held): what the face's
+    // halo shows, as a Slider's handleHovered. Told `hovered`, the halo came
+    // up with the pointer anywhere on the dial (controls review 2026-12-25e).
+    // The end is where DialFace draws it: 0.85 of the ring out from the middle.
+    readonly property real dil_tipR: (Math.min(control.width, control.height) - Theme.dialStroke) * 0.5 * 0.85
+    readonly property real dil_tipX: control.width * 0.5 + control.dil_tipR * Math.sin(control.angle * Math.PI / 180)
+    readonly property real dil_tipY: control.height * 0.5 - control.dil_tipR * Math.cos(control.angle * Math.PI / 180)
+    readonly property real dil_tipReach: Math.max(Theme.dialStroke * 5, Theme.touchTarget) * 0.5
+    readonly property bool handleHovered: area.pressed ? control.dil_taken
+        : control.hovered && (area.mouseX - control.dil_tipX) * (area.mouseX - control.dil_tipX)
+                             + (area.mouseY - control.dil_tipY) * (area.mouseY - control.dil_tipY)
+                             <= control.dil_tipReach * control.dil_tipReach
 
     property real size: Theme.dialSize
 
@@ -76,7 +96,7 @@ Dial : ValueBase {
         DialFace {
             position: control.position
             pressed: control.pressed
-            hovered: control.hovered
+            hovered: control.handleHovered
             focused: control.visualFocus
             active: control.enabled
             startAngle: control.startAngle
@@ -97,6 +117,15 @@ Dial : ValueBase {
     // direction); letting go sets the value where the finger is (only with
     // the grab kept), so a tap turns nothing.
     property bool dil_taken: false
+    // The keyboard comes with a press, where there is a keyboard to speak of
+    // (a desktop): the arrows then adjust what was just pressed, not whatever
+    // had the focus before (controls review 2026-12-25e). No ring comes with
+    // it: see visualFocus. A mouse's press gives it at once, a finger's as it
+    // lets go -- its press may be a page's scroll setting off. Not on a phone,
+    // where it would take the focus, and the keyboard, from a field.
+    function dil_clickFocus() {
+        if !Dil.platform.isMobile { control.forceActiveFocus() }
+    }
     // Whether this drag has the needle under the finger: one that began away
     // from it (more than half the range) has not until its first move, which
     // is where the finger points and not a crossing of the gap (turnTo).
@@ -125,6 +154,7 @@ Dial : ValueBase {
             // then, as a desktop's does (a click turned nothing at all;
             // controls review 2026-12-25c). A finger's still waits for the
             // drag, and so do the two modes that are dragged.
+            if area.pressedByMouse { control.dil_clickFocus() }
             if area.pressedByMouse && control.inputMode == Dial.Circular {
                 control.dil_taken = true
                 area.preventStealing = true
@@ -134,7 +164,7 @@ Dial : ValueBase {
         onPositionChanged: {
             if !area.pressed { return }
             if !control.dil_taken {
-                let slop: real = control.dil_slop()
+                let slop: real = Dil.platform.dragThreshold
                 if Math.abs(x - control.dil_grabX) <= slop && Math.abs(y - control.dil_grabY) <= slop { return }
                 control.dil_taken = true
                 area.preventStealing = true
@@ -142,6 +172,7 @@ Dial : ValueBase {
             control.turnTo(x, y, true)
         }
         onReleased: {
+            control.dil_clickFocus()
             area.preventStealing = false
             if control.dil_taken {
                 control.turnTo(x, y, true)
@@ -165,7 +196,7 @@ Dial : ValueBase {
     // down.
     property bool dil_keyHeld: false
     // The focus gone while a key is down: its release goes elsewhere.
-    onVisualFocusChanged: { if !control.visualFocus { control.dil_keyHeld = false } }
+    onDil_hasFocusChanged: { if !control.dil_hasFocus { control.dil_keyHeld = false } }
     readonly property bool mirrored: control.LayoutMirroring.enabled
     Keys.onLeftPressed:  { control.dil_keyHeld = true; control.dil_keyTurn(-1); accepted = true }
     Keys.onRightPressed: { control.dil_keyHeld = true; control.dil_keyTurn(1); accepted = true }
@@ -281,11 +312,10 @@ Dial : ValueBase {
 
     // wheelEnabled (RangeBase's): the handler is only there while it is on.
     if control.wheelEnabled {
-        Item {
+        WheelSteps {
             anchors.fill: parent
-            WheelHandler {
-                onWheel: { control.dil_wheel(deltaY != 0 ? deltaY : deltaX) }
-            }
+            // (not under a finger: the release would only put the value back)
+            onTurned: { if !area.pressed { control.dil_wheel(notches, whole) } }
         }
     }
 }

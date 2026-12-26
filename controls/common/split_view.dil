@@ -103,7 +103,7 @@ SplitView : Item {
                 Accessible.role: Accessible.Slider
                 Accessible.name: dTr("Divider")
                 Keys.onPressed: { accepted = control.dil_key(i, key) }
-                readonly property bool keyed: activeFocus
+                readonly property bool keyed: activeFocus && Dil.application.keyboardNavigation
                 // The keyboard's mark: the style's ring round the handle,
                 // which shows on one a pixel wide too.
                 FocusRing {
@@ -164,6 +164,8 @@ SplitView : Item {
                     onCanceled: { control.draggedHandle = -1 }
                     onPressed:  {
                         control.draggedHandle = i
+                        // (the arrows then move the handle just pressed)
+                        if !Dil.platform.isMobile { parent.forceActiveFocus() }
                         control.hold(i, parent.x + mouseX, parent.y + mouseY)
                     }
                     onPositionChanged: {

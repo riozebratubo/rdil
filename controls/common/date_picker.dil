@@ -179,8 +179,11 @@ DatePicker : Item {
     property bool dil_years: false
     // The first year on the years' page (16 of them).
     property int  dil_yearBase: control.shownYear - 7
-    // The day the keys are on.
+    // The day the keys are on, and whether its ring shows: the pages have the
+    // focus and the keyboard is in use (a click on a day gave them the focus,
+    // and its ring with it).
     property date dil_cursor: Date.today()
+    readonly property bool dil_keyed: pages.activeFocus && Dil.application.keyboardNavigation
     property string dil_error1: ""
     property string dil_error2: ""
     // What is in a field that has not been taken yet (it is taken when the
@@ -261,6 +264,20 @@ DatePicker : Item {
         let t = control.selectedDate
         if !t.isValid() { return d.startOfDay() }
         return Date.ymd(d.getFullYear(), d.getMonth(), d.getDate(), t.getHours(), t.getMinutes(), t.getSeconds())
+    }
+
+    // A month and its year as the language orders them: where its long date
+    // begins with the year (1999年11月22日, 1999. november 22.) the year leads,
+    // with what that date writes between the two; elsewhere "November 1999".
+    // It was the month and then the year in every language (controls review
+    // 2026-12-25e).
+    readonly property string dil_longSample: Dil.formatDate(Date.ymd(1999, 10, 22), Locale.LongFormat)
+    function dil_monthYear(m: int, y: int) -> string {
+        let sample: string = control.dil_longSample.trim()
+        if !sample.startsWith("1999") { return "{Date.monthName(m)} {y}" }
+        let at: int = sample.indexOf(Date.monthName(10))
+        if at < 4 { return "{y} {Date.monthName(m)}" }
+        return "{y}" + sample.slice(4, at) + Date.monthName(m)
     }
 
     // The month that holds `d` on screen.
@@ -375,17 +392,11 @@ DatePicker : Item {
         control.dil_yearCursor = control.dil_clampYear(y)
     }
     // The wheel: whole notches (a touchpad's parts gathered, as SpinBox's).
-    property real dil_wheelAcc: 0
     function dil_wheel(notches: real) {
         if !control.enabled || notches == 0 { return }
-        let n: int = control.dil_wheelSteps(notches)
+        let n: int = wheelAcc.steps(notches)
         // Up is back, down is on.
         control.dil_page(-n)
-    }
-    function dil_wheelSteps(notches: real) -> int native {
-        let (n, acc) = rdil_ui::input::wheel_steps(self.dil_wheel_acc_(), notches);
-        self.set_dil_wheel_acc_(acc);
-        return n;
     }
     // `by` pages on (back when negative): months, or the years' pages, no
     // further than the arrows may go.
@@ -813,6 +824,16 @@ DatePicker : Item {
         control.dil_refreshText()
     }
 
+    // The wheel's parts of a notch, gathered into whole ones (wheel_steps.dil):
+    // the handlers over the days are this control's own.
+    WheelSteps {
+        id: wheelAcc
+        listens: false
+        visible: false
+        width: 0
+        height: 0
+    }
+
     Column {
         id: body
         spacing: 4
@@ -849,7 +870,7 @@ DatePicker : Item {
                         anchors.verticalCenter: parent.verticalCenter
                         text: control.dil_years ? "{control.dil_yearBase} – {control.dil_yearBase + 15}"
                               : control.dil_months ? "{control.shownYear}"
-                                                : "{Date.monthName(control.shownMonth)} {control.shownYear}"
+                                                : control.dil_monthYear(control.shownMonth, control.shownYear)
                         fontSize: control.headerFontSize
                         font.weight: 600
                         color: control.dil_headerInk
@@ -1028,7 +1049,7 @@ DatePicker : Item {
             opacity: control.enabled ? 1.0 : 0.5
             Accessible.name: control.dil_years ? "{control.dil_yearBase} – {control.dil_yearBase + 15}"
                            : control.dil_months ? "{control.shownYear}"
-                                               : "{Date.monthName(control.shownMonth)} {control.shownYear}"
+                                               : control.dil_monthYear(control.shownMonth, control.shownYear)
             Keys.onPressed: {
                 // Left and Right as they look: mirrored, the earlier side is the right.
                 let back: int = control.dil_mirrored ? 1 : -1
@@ -1118,7 +1139,7 @@ DatePicker : Item {
                         readonly property bool banded: control.dil_inRange(model.date) && cell.thisMonth
                         readonly property bool isStart: control.range && control.startDate.isValid() && model.date.sameDay(control.startDate)
                         readonly property bool isEnd: control.range && control.endDate.isValid() && model.date.sameDay(control.endDate)
-                        readonly property bool ringed: pages.activeFocus && control.dil_cursor.isValid() && model.date.sameDay(control.dil_cursor)
+                        readonly property bool ringed: control.dil_keyed && control.dil_cursor.isValid() && model.date.sameDay(control.dil_cursor)
                         readonly property bool previewed: cell.thisMonth && control.dil_inPreview(model.date)
 
                         // The range as it would be (dil_previewEnd): from
@@ -1240,7 +1261,7 @@ DatePicker : Item {
                     allowed: control.dil_yearAllowed(control.dil_yearBase + i)
                     current: control.dil_yearBase + i == control.shownYear
                     thisYear: control.dil_yearBase + i == Date.today().getFullYear()
-                    ringed: pages.activeFocus && control.dil_yearBase + i == control.dil_yearCursor
+                    ringed: control.dil_keyed && control.dil_yearBase + i == control.dil_yearCursor
                     mark: control.dil_mark
                     fontSize: control.fontSize
                     width: 7 * control.dil_cellW / 4
@@ -1268,7 +1289,7 @@ DatePicker : Item {
                     allowed: control.dil_monthAllowed(i)
                     current: i == control.shownMonth
                     thisYear: i == Date.today().getMonth() && control.shownYear == Date.today().getFullYear()
-                    ringed: pages.activeFocus && i == control.dil_monthCursor
+                    ringed: control.dil_keyed && i == control.dil_monthCursor
                     mark: control.dil_mark
                     fontSize: control.fontSize
                     width: 7 * control.dil_cellW / 3

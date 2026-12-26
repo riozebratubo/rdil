@@ -163,6 +163,13 @@ ToolTip : ControlBase {
 
     // Up now, and away again after lifeMs.
     function dil_open() {
+        // Nothing to say, nothing shown: an empty tip was an empty bubble
+        // (controls review 2026-12-25e). One that is up with its words taken
+        // away goes.
+        if text == "" {
+            hide()
+            return
+        }
         dil_show()
         wait.stop()
         if lifeMs > 0 {

@@ -54,6 +54,19 @@ RangeGroove : Item {
         color: Theme.trackActiveColor
     }
 
+    // A discrete slider's step marks (`ticks`: one a step, both ends counted):
+    // a short line a step beside the groove. This style drew none (controls
+    // review 2026-12-25e).
+    for i in 0..art.ticks {
+        Rectangle {
+            readonly property real at: art.ticks > 1 ? i / (art.ticks - 1) : 0
+            x: art.vertical ? (art.thick + art.handleSize) * 0.5 + 2 : art.half + art.room * at - 0.5
+            y: art.vertical ? art.len - (art.half + art.room * at) - 0.5 : (art.thick + art.handleSize) * 0.5 + 2
+            width: art.vertical ? 4 : 1
+            height: art.vertical ? 1 : 4
+            color: Theme.onSurfaceVariant
+        }
+    }
     Item {
         x: art.vertical ? (art.thick - art.handleSize) * 0.5 : art.c1 - art.half
         y: art.vertical ? art.len - art.c1 - art.half : (art.thick - art.handleSize) * 0.5
@@ -64,6 +77,7 @@ RangeGroove : Item {
         StateLayer {
             anchors.fill: parent
             cornerRadius: art.half
+            pressed: art.firstPressed
             hovered: art.firstHovered
             focused: art.firstFocused
             active: art.active
@@ -79,6 +93,7 @@ RangeGroove : Item {
         StateLayer {
             anchors.fill: parent
             cornerRadius: art.half
+            pressed: art.secondPressed
             hovered: art.secondHovered
             focused: art.secondFocused
             active: art.active

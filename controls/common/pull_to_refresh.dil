@@ -47,6 +47,17 @@ PullToRefresh : Item {
 
     callback refresh()
 
+    // F5, or Ctrl+R, with the keyboard on anything inside: the refresh a pull
+    // asks for, where there is no finger to pull with (a mouse's wheel stops
+    // at the list's top; controls review 2026-12-25e). Nothing while one runs.
+    Keys.onPressed: {
+        if (key == Dil.Key_F5 || (key == Dil.Key_R && modifiers == Dil.ControlModifier))
+           && !isAutoRepeat && control.enabled {
+            if !control.refreshing { control.refresh() }
+            accepted = true
+        }
+    }
+
     slot indicator: indicatorHolder
 
     width: fill

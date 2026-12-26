@@ -48,7 +48,11 @@ def main():
             missing.append(rel + " (not in the base)")
             continue
         base = lf(shown.stdout)
-        theirs = lf(open(os.path.join(dil, name.replace("/", os.sep)), "rb").read())
+        theirs_path = os.path.join(dil, name.replace("/", os.sep))
+        if not os.path.exists(theirs_path):     # gone from DIL since the base: taken out by hand
+            missing.append(rel + " (deleted in DIL)")
+            continue
+        theirs = lf(open(theirs_path, "rb").read())
         raw = open(ours_path, "rb").read()
         crlf = b"\r\n" in raw
         ours = lf(raw)

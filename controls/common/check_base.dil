@@ -54,6 +54,15 @@ CheckBase : ButtonBase {
     }
     onCheckStateChanged: { control.checked = control.checkState == Dil.Checked }
 
+    // Unchecked by the set it is one of -- a group's uncheckAll(), "select
+    // none" -- a partial box is unchecked too: `checked` was false already,
+    // so the write changed nothing and the box stayed partial (controls
+    // review 2026-12-25e).
+    override function dil_setChecked(on: bool) {
+        if !on && checkState == Dil.PartiallyChecked { checkState = Dil.Unchecked }
+        checked = on
+    }
+
     // Declared `checkState: Dil.Checked` is a checked box; otherwise
     // `checked` decides (a declared partial state stays). Run after
     // ButtonBase's own, which join the set: it is told again once the two

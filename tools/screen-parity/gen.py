@@ -127,7 +127,13 @@ def settle(tmp, dst):
 def control_file(controls, style, stem):
     """The file of the controls library a module is made from: the style's own first,
     then the shared ones, then an opt-in module's (dilc's own order)."""
-    for d in (style, "common", "nav", "audio", "inbound", "tray"):
+    chain = [style]
+    for at in chain:        # the styles it stands on (controls/<style>/base.txt)
+        base_file = os.path.join(controls, at, "base.txt")
+        base = open(base_file).read().split()[:1] if os.path.exists(base_file) else []
+        if base and base[0] not in chain and len(chain) < 8:
+            chain.append(base[0])
+    for d in chain + ["common", "nav", "audio", "inbound", "tray"]:
         p = os.path.join(controls, d, stem + ".dil")
         if os.path.exists(p):
             return p, d

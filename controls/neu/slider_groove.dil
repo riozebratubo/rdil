@@ -52,6 +52,19 @@ SliderGroove : Item {
         color: art.fill
     }
 
+    // A discrete slider's step marks (`ticks`: one a step, both ends counted):
+    // a short line a step beside the groove. This style drew none (controls
+    // review 2026-12-25e).
+    for i in 0..art.ticks {
+        Rectangle {
+            readonly property real at: art.ticks > 1 ? i / (art.ticks - 1) : 0
+            x: art.vertical ? (art.width + art.handleSize) * 0.5 + 2 : art.half + art.room * at - 0.5
+            y: art.vertical ? art.half + art.room * (1 - at) - 0.5 : (art.height + art.handleSize) * 0.5 + 2
+            width: art.vertical ? 4 : 1
+            height: art.vertical ? 1 : 4
+            color: Theme.onSurfaceVariant
+        }
+    }
     Item {
         x: art.vertical ? (art.width - art.handleSize) * 0.5 : art.along
         y: art.vertical ? (art.room - art.along) : (art.height - art.handleSize) * 0.5
@@ -62,6 +75,7 @@ SliderGroove : Item {
         StateLayer {
             anchors.fill: parent
             cornerRadius: art.half
+            pressed: art.pressed
             hovered: art.hovered
             focused: art.focused
             active: art.active

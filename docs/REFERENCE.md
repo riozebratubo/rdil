@@ -8694,6 +8694,7 @@ app runs; each string is empty where the system does not say.
 |---|---|---|
 | `os` | string | `"android"`, `"ios"` (iPadOS too), `"windows"`, `"osx"`, `"linux"`: the names |
 | `isDesktop`, `isMobile` | bool | a phone or tablet (Android, iOS) is mobile, anything else desktop |
+| `dragThreshold` | real | how far, in dp, a point may travel before it is a drag and no longer a tap: 8 |
 | `name` | string | `"Windows 11 Pro"`, `"Android 14"`, `"macOS 15.1"`, `"iPadOS 18.1"`, `"Ubuntu 24.04.1 LTS"` |
 | `version` | string | `"10.0.26300"`, `"14"`, `"15.1"`, `"24.04"` |
 | `productType` | string | `"windows"`, `"android"`, `"macos"`, `"ios"`, or the Linux distribution's ID (`"ubuntu"`) |
@@ -8720,7 +8721,11 @@ another system (`--os ios`, an iPhone preset) answers as that system: its `os`,
 **`Application.state`** is `"active"`, `"inactive"` (visible without focus: a
 dialog over the app, the notification shade), `"suspended"` (not visible; the
 process may be killed without another word) or `"hidden"`;
-`Application.active` is the first of those as a bool. Two handlers on a
+`Application.active` is the first of those as a bool.
+`Dil.application.keyboardNavigation` is whether the keyboard is what is in
+use -- true from a key going down or a focus no pointer gave, false from a
+click or a tap -- which the controls' `visualFocus` asks besides the focus.
+Two handlers on a
 component's root hear it change:
 
 ```dil

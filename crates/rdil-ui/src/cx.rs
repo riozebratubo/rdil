@@ -198,7 +198,7 @@ impl Cx {
 
     pub fn globals_epoch(&self) -> u32 {
         // DIL's sum: the setters' bumps, the platform's versions and the language's
-        self.globals_epoch.get().wrapping_add(self.facts.epoch()).wrapping_add(rdil_text::i18n::version())
+        self.globals_epoch.get().wrapping_add(self.facts.epoch()).wrapping_add(self.tree.keyboard_navigation_version()).wrapping_add(rdil_text::i18n::version())
     }
 
     /// A global's property changed: what reads globals looks again.

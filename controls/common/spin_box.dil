@@ -65,6 +65,16 @@ SpinBox : ControlBase {
     readonly property bool up.hovered: control.dil_upHovered
     readonly property bool down.pressed: control.dil_downPressed || control.dil_downKey
     readonly property bool down.hovered: control.dil_downHovered
+    // A mouse on the - or the +: the keyboard comes to the box (Up and Down
+    // then step what was just clicked; controls review 2026-12-25e). Not a
+    // finger's: an editable box's focus is its field's, which would raise the
+    // phone's keyboard under every tap of a button.
+    readonly property bool dil_buttonHeld: control.dil_upPressed || control.dil_downPressed
+    onDil_buttonHeldChanged: {
+        if control.dil_buttonHeld && !Dil.platform.isMobile && !control.activeFocus && !field.activeFocus {
+            control.forceActiveFocus()
+        }
+    }
     // Something typed and not yet taken: a step takes it first (step()), so at
     // an end of the range the way off it may be either one.
     property bool dil_typed: false
@@ -148,7 +158,9 @@ SpinBox : ControlBase {
     // Tab of their own; an editable one hands its focus to the field
     // (dil_focusSetup), so typing works from this stop.
     activeFocusOnTab: true
-    readonly property bool visualFocus: control.activeFocus || field.activeFocus
+    // The field's focus shows however it came, as a text field's; the box's own
+    // only while the keyboard is in use (ButtonBase's visualFocus).
+    readonly property bool visualFocus: field.activeFocus || (control.activeFocus && Dil.application.keyboardNavigation)
     // Taken only while the step can be made: at the end of a range
     // that does not wrap, the key goes on to what is around (a list scrolls,
     // focus moves).
@@ -595,6 +607,24 @@ SpinBox : ControlBase {
         control.step(by)
     }
 
+    // The texts the box may show, a line each, for `widest` to measure: every
+    // value of a short range (up to 64: a textFromValue of names, whose
+    // longest is rarely an end), the two ends of a long one.
+    function dil_widestText(from: int, to: int) -> string {
+        let lo: int = Math.min(from, to)
+        let hi: int = Math.max(from, to)
+        if hi * 1.0 - lo > 63 {
+            return control.textFromValue(from, "") + "\n" + control.textFromValue(to, "")
+        }
+        var lines: string = control.textFromValue(lo, "")
+        var v: int = lo
+        while v < hi {
+            v = v + 1
+            lines = lines + "\n" + control.textFromValue(v, "")
+        }
+        return lines
+    }
+
     // increase() and decrease(): a step toward `to` or `from`, bounded
     // (wrapped when `wrap`), and no valueModified -- the app moved it, not
     // the person.
@@ -690,33 +720,22 @@ SpinBox : ControlBase {
     // over it. The handler is only there while it is on.
     property bool wheelEnabled: false
     if control.wheelEnabled {
-        Item {
+        WheelSteps {
             anchors.fill: parent
-            WheelHandler {
-                onWheel: { control.dil_wheel(deltaY != 0 ? deltaY : deltaX) }
-            }
+            onTurned: { control.dil_wheel(notches, whole) }
         }
     }
-    function dil_wheel(notches: real) {
+    function dil_wheel(notches: real, whole: int) {
         if !control.enabled || notches == 0 { return }
-        let n: int = control.dil_wheelSteps(notches)
+        let n: int = whole
         if n != 0 { control.step(n) }
-    }
-    // A touchpad's wheel comes as small parts of a notch, many a second: they
-    // are gathered until they make a whole one (as TabBar gathers them),
-    // and a turn the other way starts over. Each part used to be a step.
-    property real dil_wheelAcc: 0
-    function dil_wheelSteps(notches: real) -> int native {
-        let (n, acc) = rdil_ui::input::wheel_steps(self.dil_wheel_acc_(), notches);
-        self.set_dil_wheel_acc_(acc);
-        return n;
     }
 
     // Never shown: the two ends of the range, measured (dil_numberW).
     Text {
         id: widest
         visible: false
-        text: control.textFromValue(control.from, "") + "\n" + control.textFromValue(control.to, "")
+        text: control.dil_widestText(control.from, control.to)
         font.pixelSize: control.font_pixelSize
         font.family: control.font_family
         font.weight: control.dil_shownWeight

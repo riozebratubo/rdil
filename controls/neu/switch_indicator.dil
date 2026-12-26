@@ -57,6 +57,10 @@ SwitchIndicator : Item {
     StateLayer {
         anchors.fill: parent
         cornerRadius: art.trackH * 0.5
+        // (the pointer and a press show on the track: there was neither;
+        // controls review 2026-12-25e)
+        pressed: art.pressed
+        hovered: art.hovered
         focused: art.focused
         active: art.active
     }

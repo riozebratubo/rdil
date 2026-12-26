@@ -4,34 +4,56 @@
 //! screens/ripple-1122b-probe.dil. Material, Material You and material2 only (the
 //! others' StateLayer has no `grow`): `required-features` lists none, the suite checks.
 
-use rdil_test::screen::{Screen, ScreenOptions};
-use rdil_test::{expect2, expect_near, rdil_test, rdil_test_main};
-use rdil_test_controls::style::ripple_1122b_probe::Ripple1122bProbe;
-use rdil_ui::generated::NoUp;
-use rdil_ui::item::Kind;
-use rdil_ui::ItemId;
+use rdil_test::rdil_test_main;
 
-type P = Ripple1122bProbe;
-type S = Screen<P>;
+#[cfg(any(feature = "material", feature = "materialyou", feature = "material2", feature = "materialp"))]
+mod family {
+    pub use rdil_test::screen::{Screen, ScreenOptions};
+    pub use rdil_test::{expect2, expect_near, rdil_test};
+    pub use rdil_test_controls::style::ripple_1122b_probe::Ripple1122bProbe;
+    pub use rdil_ui::generated::NoUp;
+    pub use rdil_ui::item::Kind;
+    pub use rdil_ui::ItemId;
 
-/// The square layer's wave: its widest Rectangle (out past the farthest corner).
+    pub type P = Ripple1122bProbe;
+    pub type S = Screen<P>;
+}
+#[cfg(any(feature = "material", feature = "materialyou", feature = "material2", feature = "materialp"))]
+use family::*;
+
+#[cfg(any(feature = "material", feature = "materialyou", feature = "material2", feature = "materialp"))]
+/// The square layer's wave: its widest Rectangle (out past the farthest corner) -- in the
+/// layer or in the Ripple it holds (common/ripple.dil, from 2026-12-25e).
 fn wave_of(s: &mut S) -> Option<ItemId> {
     let sq = s.find("#sq").item()?;
     let t = &s.cx().tree;
-    t.get(sq)?.kids().iter().copied().filter(|&k| matches!(t.get(k).map(|n| &n.kind), Some(Kind::Rectangle(_)))).max_by(|&a, &b| t.frame(a).w.total_cmp(&t.frame(b).w))
+    let mut all = Vec::new();
+    let mut at = vec![(sq, 0)];
+    while let Some((id, depth)) = at.pop() {
+        let Some(n) = t.get(id) else { continue };
+        for &k in n.kids() {
+            all.push(k);
+            if depth < 4 {
+                at.push((k, depth + 1));
+            }
+        }
+    }
+    all.into_iter().filter(|&k| matches!(t.get(k).map(|n| &n.kind), Some(Kind::Rectangle(_)))).max_by(|&a, &b| t.frame(a).w.total_cmp(&t.frame(b).w))
 }
 
+#[cfg(any(feature = "material", feature = "materialyou", feature = "material2", feature = "materialp"))]
 fn press(s: &mut S, on: bool) {
     s.call_with(|k, cx, c| k.fn_press(cx, c, &mut NoUp, on));
 }
 
+#[cfg(any(feature = "material", feature = "materialyou", feature = "material2", feature = "materialp"))]
 /// The wave's (width, scale, opacity).
 fn wave(s: &mut S, w: ItemId) -> (f32, f32, f32) {
     let t = &s.cx().tree;
     t.get(w).map_or((0.0, 0.0, 0.0), |n| (t.frame(w).w, n.scale, n.opacity))
 }
 
-#[cfg(any(feature = "material", feature = "materialyou", feature = "material2"))]
+#[cfg(any(feature = "material", feature = "materialyou", feature = "material2", feature = "materialp"))]
 rdil_test!(R28Ripple, a_quick_tap_grows_on_while_it_fades, {
     let mut s: S = Screen::with(ScreenOptions { width: 300.0, height: 200.0, scale: 1.0, ..Default::default() });
     s.advance(100);

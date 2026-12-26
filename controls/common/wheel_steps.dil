@@ -1,0 +1,53 @@
+// WheelSteps -- a wheel's turns as whole notches, for a control the wheel
+// steps: a Slider, a SpinBox, a ComboBox, a TabBar, a Tumbler.
+//
+//     if control.wheelEnabled {
+//         WheelSteps {
+//             anchors.fill: parent
+//             onTurned: { control.dil_wheel(notches, whole) }
+//         }
+//     }
+//
+// A mouse's wheel comes a notch at a time; a touchpad's comes as small parts
+// of a notch, many a second. They are gathered here until they make a whole
+// one, and a turn the other way starts over: `turned` says what came
+// (`notches`, a touchpad's fractions as they are) and how many whole notches
+// that makes now (`whole`, mostly 0 under a touchpad). Each part used to be a
+// step, and each of seven controls gathered them with a copy of this (controls
+// review 2026-12-25e).
+//
+// It hears the wheel over its own box, so it is made only while the control's
+// `wheelEnabled` is on: a control in a page that scrolls would otherwise take
+// the wheel from the page as the pointer passed over it. A control with wheel
+// handlers of its own (a SwipeView's two, a DatePicker's) keeps one with
+// `listens: false` and asks it `steps(notches)`.
+
+WheelSteps : Item {
+    id: wheel
+
+    // Whether it hears the wheel itself (see the top).
+    property bool listens: true
+
+    callback turned(notches: real, whole: int)
+
+    // What is gathered of a notch so far.
+    property real dil_wheelAcc: 0
+    // `notches` more of a turn: how many whole notches that makes.
+    function steps(notches: real) -> int native {
+        let (n, acc) = rdil_ui::input::wheel_steps(self.dil_wheel_acc_(), notches);
+        self.set_dil_wheel_acc_(acc);
+        return n;
+    }
+
+    if wheel.listens {
+        Item {
+            anchors.fill: parent
+            WheelHandler {
+                onWheel: {
+                    let n: real = deltaY != 0 ? deltaY : deltaX
+                    wheel.turned(n, wheel.steps(n))
+                }
+            }
+        }
+    }
+}

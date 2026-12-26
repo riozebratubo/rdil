@@ -210,7 +210,7 @@ Switch : ButtonBase {
         if !control.dil_dragging {
             let adx: real = Math.abs(x - control.dil_pressX)
             let ady: real = Math.abs(y - control.dil_pressY)
-            let slop: real = control.dil_slop()
+            let slop: real = Dil.platform.dragThreshold
             if adx < slop && ady < slop { return }
             if ady >= adx { return }
             control.dil_dragging = true

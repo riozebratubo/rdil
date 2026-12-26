@@ -24,7 +24,14 @@ SaturationLightnessPicker : Item {
 
     readonly property bool pressed: area.pressed
     // The square's, or one of its screen-reader nodes' (below).
-    readonly property bool visualFocus: control.activeFocus || satNode.activeFocus || lightNode.activeFocus
+    // visualFocus: it has the keyboard's focus and the keyboard is what is in
+    // use (Dil.application.keyboardNavigation): a ring is for someone walking
+    // the screen with keys. By the focus alone it stayed round whatever Tab had
+    // last reached while a mouse went on working elsewhere, and came up round
+    // a control a click had focused (controls review 2026-12-25e). What only
+    // asks "is the focus here" reads dil_hasFocus.
+    readonly property bool dil_hasFocus: control.activeFocus || satNode.activeFocus || lightNode.activeFocus
+    readonly property bool visualFocus: control.dil_hasFocus && Dil.application.keyboardNavigation
 
     callback picked(real sat, real light)
 
@@ -101,6 +108,15 @@ SaturationLightnessPicker : Item {
     // on its way to scroll the page changed the colour (controls review
     // 2026-12-25).
     property bool dil_taken: false
+    // The keyboard comes with a press, where there is a keyboard to speak of
+    // (a desktop): the arrows then adjust what was just pressed, not whatever
+    // had the focus before (controls review 2026-12-25e). No ring comes with
+    // it: see visualFocus. A mouse's press gives it at once, a finger's as it
+    // lets go -- its press may be a page's scroll setting off. Not on a phone,
+    // where it would take the focus, and the keyboard, from a field.
+    function dil_clickFocus() {
+        if !Dil.platform.isMobile { control.forceActiveFocus() }
+    }
     property real dil_pressX: 0
     property real dil_pressY: 0
     MouseArea {
@@ -116,6 +132,7 @@ SaturationLightnessPicker : Item {
             // A mouse's press is no scroll about to begin: it picks there
             // and then, as a Slider's does.
             if area.pressedByMouse {
+                control.dil_clickFocus()
                 control.dil_taken = true
                 area.preventStealing = true
                 control.pick(x, y)
@@ -124,7 +141,7 @@ SaturationLightnessPicker : Item {
         onPositionChanged: {
             if !area.pressed { return }
             if !control.dil_taken {
-                let slop: real = control.dil_slop()
+                let slop: real = Dil.platform.dragThreshold
                 if Math.abs(x - control.dil_pressX) <= slop && Math.abs(y - control.dil_pressY) <= slop { return }
                 control.dil_taken = true
                 area.preventStealing = true
@@ -132,15 +149,11 @@ SaturationLightnessPicker : Item {
             control.pick(x, y)
         }
         onReleased: {
+            control.dil_clickFocus()
             area.preventStealing = false
             control.pick(x, y)
         }
         onCanceled: { area.preventStealing = false }
-    }
-    // The runtime's own touch slop, in dp.
-    function dil_slop() -> real native {
-        let c = self.c();
-        return f64::from(rdil_ui::input::drag_threshold(c) / (if c.scale > 0.0 { c.scale } else { 1.0 }));
     }
 
     // Taken only while the point can move that way: at an edge the key goes

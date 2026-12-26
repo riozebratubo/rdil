@@ -18,7 +18,6 @@ SegmentBackground : Rectangle {
     // it is seen: the whole row reaches both.
     property bool  leftEnd: true
     property bool  rightEnd: true
-    property bool  active: true
 
     color: art.fill
     topLeftRadius: art.leftEnd ? art.cornerRadius : 0

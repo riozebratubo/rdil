@@ -188,6 +188,10 @@ MenuItem : Item {
     }
 
     function dil_plain(t: string) -> string reads() native { return rdil_ui::mnemonic::shown(&t); }
+    // The Mac and iOS have no mnemonics (as Menu.dil_letter).
+    function dil_mnemonics() -> bool reads() native {
+        return !matches!(rdil_ui::screen::platform::os_name(self.cx()), "osx" | "ios");
+    }
 
     // The one row every kind of item is: a checkable one only adds the check
     // box the indicator holder below draws beside it, rather than a whole
@@ -201,6 +205,11 @@ MenuItem : Item {
         // Return is the menu's to answer (a submenu it opens starts on its
         // first row).
         dil_enterClicks: false
+        // The row's mnemonic ("&Copy": C) underlined while the keyboard is in
+        // use, as a desktop's menu shows its access keys: the letter picked
+        // the row (Menu.dil_typed) and nothing on the screen said which
+        // letter (controls review 2026-12-25e).
+        dil_showMnemonic: Dil.application.keyboardNavigation && control.dil_mnemonics()
         // A checkable item reads to a screen reader as its box would. The
         // roles are written as text: the Accessible.* enum names only exist
         // in an ACCESSIBILITY build, a string role works in both.

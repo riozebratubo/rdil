@@ -98,7 +98,19 @@ fn includes(h: &Path) -> Vec<String> {
 fn find_control(dil_root: &Path, style: &str, stem: &str) -> Option<PathBuf> {
     let ctl = dil_root.join("controls");
     let name = format!("{stem}.dil");
-    let mut dirs = vec![ctl.join(style), ctl.join("common")];
+    // The style, the styles it stands on (controls/<style>/base.txt), then common.
+    let mut chain = vec![style.to_string()];
+    let mut i = 0;
+    while i < chain.len() && chain.len() < 8 {
+        let base = std::fs::read_to_string(ctl.join(&chain[i]).join("base.txt")).unwrap_or_default();
+        let base = base.split_whitespace().next().unwrap_or("").to_string();
+        if !base.is_empty() && !chain.contains(&base) {
+            chain.push(base);
+        }
+        i += 1;
+    }
+    let mut dirs: Vec<PathBuf> = chain.iter().map(|s| ctl.join(s)).collect();
+    dirs.push(ctl.join("common"));
     if let Ok(rd) = std::fs::read_dir(&ctl) {
         let mut rest: Vec<PathBuf> = rd.filter_map(|e| e.ok()).map(|e| e.path()).filter(|p| p.is_dir()).collect();
         rest.sort();
