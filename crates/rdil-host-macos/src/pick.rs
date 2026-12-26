@@ -129,7 +129,7 @@ impl PickHost for Picker {
     }
 
     fn open_file(&mut self, q: &OpenRequest, ticket: u32) -> bool {
-        let spec = PanelSpec { title: q.title.clone(), extensions: extensions(&q.filters), multiple: q.multiple, name: String::new() };
+        let spec = PanelSpec { title: q.title.clone(), extensions: extensions(&q.filters), multiple: q.multiple, folder: q.start_dir.clone(), ..PanelSpec::default() };
         if !panels::open(&spec, false, ticket, ViewId::MAIN) {
             return false;
         }
@@ -138,7 +138,7 @@ impl PickHost for Picker {
     }
 
     fn save_file(&mut self, q: &SaveRequest, ticket: u32) -> bool {
-        let spec = PanelSpec { title: q.title.clone(), extensions: extensions(&q.filters), multiple: false, name: q.suggested_name.clone() };
+        let spec = PanelSpec { title: q.title.clone(), extensions: extensions(&q.filters), multiple: false, name: q.suggested_name.clone(), folder: q.start_dir.clone(), ..PanelSpec::default() };
         if !panels::save(&spec, ticket, ViewId::MAIN) {
             return false;
         }
@@ -147,7 +147,7 @@ impl PickHost for Picker {
     }
 
     fn pick_folder(&mut self, q: &FolderRequest, ticket: u32) -> bool {
-        let spec = PanelSpec { title: q.title.clone(), ..PanelSpec::default() };
+        let spec = PanelSpec { title: q.title.clone(), folder: q.start_dir.clone(), accept: q.accept_label.clone(), ..PanelSpec::default() };
         if !panels::open(&spec, true, ticket, ViewId::MAIN) {
             return false;
         }

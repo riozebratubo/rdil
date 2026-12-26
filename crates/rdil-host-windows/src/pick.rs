@@ -77,7 +77,7 @@ impl PickHost for Picker {
     }
 
     fn open_file(&mut self, q: &OpenRequest, ticket: u32) -> bool {
-        let got = shell::open_file(win::active_window(), &q.title, &filters(&q.filters), q.multiple);
+        let got = shell::open_file(win::active_window(), &q.title, &filters(&q.filters), q.multiple, &q.start_dir.replace('/', "\\"));
         let mut r = PickResult { error: got.error, ..PickResult::default() };
         if q.multiple {
             r.paths = got.paths;
@@ -106,7 +106,7 @@ impl PickHost for Picker {
     }
 
     fn save_file(&mut self, q: &SaveRequest, ticket: u32) -> bool {
-        let got = shell::save_file(win::active_window(), &q.title, &filters(&q.filters), &q.default_suffix, &q.suggested_name, q.confirm_overwrite);
+        let got = shell::save_file(win::active_window(), &q.title, &filters(&q.filters), &q.default_suffix, &q.suggested_name, q.confirm_overwrite, &q.start_dir.replace('/', "\\"));
         let mut r = PickResult { error: got.error, ..PickResult::default() };
         if let Some(p) = got.paths.into_iter().next() {
             r.name = file_part(&p);
@@ -126,7 +126,7 @@ impl PickHost for Picker {
     }
 
     fn pick_folder(&mut self, q: &FolderRequest, ticket: u32) -> bool {
-        let got = shell::pick_folder(win::active_window(), &q.title);
+        let got = shell::pick_folder(win::active_window(), &q.title, &q.start_dir.replace('/', "\\"), &q.accept_label);
         let mut r = PickResult { error: got.error, ..PickResult::default() };
         if let Some(p) = got.paths.into_iter().next() {
             r.ok = true;

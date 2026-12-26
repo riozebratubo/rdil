@@ -24,6 +24,23 @@ pub struct PanelSpec {
     pub multiple: bool,
     /// a save panel's suggested name
     pub name: String,
+    /// the folder it opens in; empty: where it last was
+    pub folder: String,
+    /// the word on the button that takes the choice; empty: the panel's own
+    pub accept: String,
+}
+
+/// Where a panel opens and what its button says, as the spec asks.
+fn place(p: Id, spec: &PanelSpec) {
+    if !spec.folder.is_empty() {
+        let u: Id = msg!(Id; objc::class(c"NSURL"), "fileURLWithPath:isDirectory:", objc::ns_string(&spec.folder) => Id, objc::YES => Bool);
+        if !u.is_null() {
+            msg!((); p, "setDirectoryURL:", u => Id);
+        }
+    }
+    if !spec.accept.is_empty() {
+        msg!((); p, "setPrompt:", objc::ns_string(&spec.accept) => Id);
+    }
 }
 
 static DESC: objc::BlockDescriptor = objc::BlockDescriptor::new(c"v@?q");
@@ -85,6 +102,7 @@ pub fn open(spec: &PanelSpec, folders: bool, ticket: u32, over: ViewId) -> bool 
     if !folders && !spec.extensions.is_empty() && !spec.extensions.iter().any(|e| e == "*") {
         msg!((); p, "setAllowedContentTypes:", content_types(&spec.extensions) => Id);
     }
+    place(p, spec);
     begin(p, ticket, false, over)
 }
 
@@ -105,5 +123,6 @@ pub fn save(spec: &PanelSpec, ticket: u32, over: ViewId) -> bool {
     if !spec.extensions.is_empty() && !spec.extensions.iter().any(|e| e == "*") {
         msg!((); p, "setAllowedContentTypes:", content_types(&spec.extensions) => Id);
     }
+    place(p, spec);
     begin(p, ticket, true, over)
 }

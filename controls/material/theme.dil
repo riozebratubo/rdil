@@ -599,11 +599,14 @@ global Theme {
     property color splitHandleHoverColor:   outline
     property color splitHandlePressedColor: primary
     // No grip on the handle (gripLength 0).
-    property color splitGripColor:            "#00000000"
-    property real  splitGripLength:           0
-    property real  splitGripThickness:        0
-    property real  splitGripPressedLength:    0
-    property real  splitGripPressedThickness: 0
+    // The grip across the middle of the handle: what says it can be taken
+    // hold of. The line itself is a divider, 1.1 to 1.4:1 from the surface;
+    // the grip is 3:1 or better (controls review 2026-12-25e).
+    property color splitGripColor:            outline
+    property real  splitGripLength:           48
+    property real  splitGripThickness:        4
+    property real  splitGripPressedLength:    24
+    property real  splitGripPressedThickness: 4
     property real  transitionDuration:   reduceMotion ? 0 : 220     // ms a pushed page takes to slide in
 
     // ---- scroll bars ---------------------------------------------------------

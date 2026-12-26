@@ -28,7 +28,9 @@
 // `defaultSuffix` is : a name typed with no extension gets the
 // chosen filter's ("*.zip": .zip), or defaultSuffix itself under a filter with
 // none to give ("All files (*)"); unset, nothing is added. A leading '.' is
-// dropped. `currentFolder` is accepted and ignored.
+// dropped. `currentFolder` is where the dialog opens, a path or a file: URL,
+// on Windows, Linux and macOS (a suggestion that is a whole path opens in its
+// own folder instead); Android's pickers start where the system says.
 //
 // `errorString` is why the last answer was rejected when it was not a plain
 // cancel (a copy that failed, no dialog on this platform); empty otherwise.
@@ -124,8 +126,8 @@ FileDialog : Item {
         // (D59: DIL's hands the runtime a lambda; dil_answered reads the outcome)
         let (me, answered) = (self.dil_root_item(), self.fire_dil_answered_());
         let (title, filters, source) = (self.title().to_string(), self.name_filters().clone(), self.source_file().to_string());
-        let (options, suffix) = (self.options(), self.default_suffix().to_string());
-        return rdil_ui::file_dialog::open(self.cx(), me, save, &title, &filters, &name, &source, answered, options, &suffix, many);
+        let (options, suffix, folder) = (self.options(), self.default_suffix().to_string(), self.current_folder().to_string());
+        return rdil_ui::file_dialog::open(self.cx(), me, save, &title, &filters, &name, &source, answered, options, &suffix, many, &folder);
     }
 
     Component.onDestruction: native {

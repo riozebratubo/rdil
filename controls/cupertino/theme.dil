@@ -212,7 +212,9 @@ global Theme {
     property color highlight:       tint
     property color highlightedText: "#ffffff"
     // (a text field's hint at 3:1 and more; the tertiary label was 1.7:1 -- controls review 2026-12-25e)
-    property color placeholderText: labelSecondary
+    // (light: the secondary label is 3.3:1 on the grouped background; this is
+    // the system grey's accessible shade, 4.7:1 -- controls review 2026-12-25e)
+    property color placeholderText: dark ? labelSecondary : "#6c6c70"
     property color toolTipBase:     sheetFill
     property color toolTipText:     label
     property color link:            tint
@@ -552,12 +554,14 @@ global Theme {
 
     // ---- Frame, GroupBox, Pane, Label ---------------------------------------
     //
-    // A Pane or a Frame is a grouped cell: the cell fill, 10 dp corners and no
-    // rim.
+    // A Pane or a Frame is a grouped cell: the cell fill and 10 dp corners. A
+    // Pane has no rim; a Frame has a hairline.
 
     property color paneColor:            cellFill
-    property color frameOutline:         "#00000000"
-    property real  frameOutlineWidth:    0
+    // (a Frame and a GroupBox: a hairline, or the box cannot be seen on a cell
+    // or a popup, which are the same fill -- controls review 2026-12-25e)
+    property color frameOutline:         opaqueSeparator
+    property real  frameOutlineWidth:    1
     property real  framePadding:         16
     // Between a GroupBox's title and its frame (material2: 6).
     property real  groupBoxSpacing:      spacing * 0.5
@@ -695,11 +699,14 @@ global Theme {
     property color splitHandleHoverColor:   gray2
     property color splitHandlePressedColor: tint
     // No grip on the handle (gripLength 0).
-    property color splitGripColor:            "#00000000"
-    property real  splitGripLength:           0
-    property real  splitGripThickness:        0
-    property real  splitGripPressedLength:    0
-    property real  splitGripPressedThickness: 0
+    // The grip across the middle of the handle: what says it can be taken
+    // hold of. The line itself is a divider, 1.1 to 1.4:1 from the surface;
+    // the grip is 3:1 or better (controls review 2026-12-25e).
+    property color splitGripColor:            labelSecondaryOpaque
+    property real  splitGripLength:           24
+    property real  splitGripThickness:        2
+    property real  splitGripPressedLength:    12
+    property real  splitGripPressedThickness: 2
     property real  transitionDuration:   reduceMotion ? 0 : 350     // a push slides in over 0.35 s
 
     // ---- scroll bars ---------------------------------------------------------

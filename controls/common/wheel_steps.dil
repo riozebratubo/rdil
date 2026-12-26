@@ -30,6 +30,12 @@ WheelSteps : Item {
 
     callback turned(notches: real, whole: int)
 
+    // A turn that is only sideways (a touchpad's sideways swipe, a tilt wheel)
+    // is a step like any other unless this is set: then it is `sideways`, as
+    // it came, for a control whose row it moves (a TabBar's tabs).
+    property bool sidewaysApart: false
+    callback sideways(notches: real)
+
     // What is gathered of a notch so far.
     property real dil_wheelAcc: 0
     // `notches` more of a turn: how many whole notches that makes.
@@ -44,6 +50,10 @@ WheelSteps : Item {
             anchors.fill: parent
             WheelHandler {
                 onWheel: {
+                    if wheel.sidewaysApart && deltaY == 0 && deltaX != 0 {
+                        wheel.sideways(deltaX)
+                        return
+                    }
                     let n: real = deltaY != 0 ? deltaY : deltaX
                     wheel.turned(n, wheel.steps(n))
                 }

@@ -412,6 +412,9 @@ TabBar : Item {
     }
 
     // wheelEnabled: whether the mouse wheel over it goes to the tab before or after.
+    // A turn that is only sideways moves a row of tabs wider than the bar, as
+    // it does with this off: it was a step too, so a touchpad's sideways
+    // swipe changed the tab (controls review 2026-12-25e).
     // Off unless a screen asks: a control in a page that scrolls
     // would otherwise take the wheel from the page as the pointer passed
     // over it. The handler is only there while it is on.
@@ -419,8 +422,16 @@ TabBar : Item {
     if control.wheelEnabled {
         WheelSteps {
             anchors.fill: parent
+            sidewaysApart: control.dil_scrolls
             onTurned: { control.dil_wheel(notches, whole) }
+            onSideways: { control.dil_wheelAlong(notches) }
         }
+    }
+    // A sideways turn: the row moved the way it turns, 80 dp a notch.
+    function dil_wheelAlong(notches: real) {
+        if !control.enabled || !control.dil_scrolls { return }
+        let x: real = Math.min(control.dil_scrollRoom, Math.max(0, scroller.contentX - notches * 80))
+        if x != scroller.contentX { scroller.contentX = x }
     }
     function dil_wheel(notches: real, whole: int) {
         if !control.enabled || notches == 0 { return }

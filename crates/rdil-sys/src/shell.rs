@@ -23,6 +23,7 @@ const SLOT_GET_OPTIONS: usize = 10;
 const SLOT_SET_FOLDER: usize = 12;
 const SLOT_SET_FILE_NAME: usize = 15;
 const SLOT_SET_TITLE: usize = 17;
+const SLOT_SET_OK_BUTTON_LABEL: usize = 18;
 const SLOT_GET_RESULT: usize = 20;
 const SLOT_SET_DEFAULT_EXTENSION: usize = 22;
 // IShellItem::GetDisplayName
@@ -108,7 +109,8 @@ pub struct Picked {
 }
 
 /// The common Open dialog: one file, or several with `multiple`.
-pub fn open_file(owner: Hwnd, title: &str, filters: &[Filter], multiple: bool) -> Picked {
+/// `start`: the folder it opens in (backslashes); "" where it last was.
+pub fn open_file(owner: Hwnd, title: &str, filters: &[Filter], multiple: bool, start: &str) -> Picked {
     // "Zip files\0*.zip\0All files\0*.*\0\0": what lpstrFilter wants
     let mut filter: Vec<u16> = Vec::new();
     for f in filters {
@@ -129,6 +131,7 @@ pub fn open_file(owner: Hwnd, title: &str, filters: &[Filter], multiple: bool) -
     // the list by two
     let mut file = vec![0u16; if multiple { 65536 } else { 260 * 4 }];
     let t = wide(title);
+    let dir = wide(start);
     let mut o = OpenFileNameW {
         size: core::mem::size_of::<OpenFileNameW>() as u32,
         owner: owner.0 as *mut c_void,
@@ -141,7 +144,7 @@ pub fn open_file(owner: Hwnd, title: &str, filters: &[Filter], multiple: bool) -
         max_file: file.len() as u32,
         file_title: null_mut(),
         max_file_title: 0,
-        initial_dir: null(),
+        initial_dir: if start.is_empty() { null() } else { dir.as_ptr() },
         title: if title.is_empty() { null() } else { t.as_ptr() },
         flags: OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR | OFN_EXPLORER | if multiple { OFN_ALLOWMULTISELECT } else { 0 },
         file_offset: 0,
@@ -225,7 +228,8 @@ fn show_and_take(d: &Com, owner: Hwnd, what: &str) -> Result<Option<String>, Str
 /// The shell's Save dialog: it adds the default extension the usual way and
 /// asks about overwriting the name it will really write. `suggested` may be a whole path,
 /// which opens in its folder.
-pub fn save_file(owner: Hwnd, title: &str, filters: &[Filter], default_suffix: &str, suggested: &str, confirm_overwrite: bool) -> Picked {
+/// `start`: the folder it opens in, unless `suggested` names one of its own.
+pub fn save_file(owner: Hwnd, title: &str, filters: &[Filter], default_suffix: &str, suggested: &str, confirm_overwrite: bool, start: &str) -> Picked {
     let _apt = Apartment::new();
     let mut r = Picked::default();
     let d = match Com::create(&CLSID_FILE_SAVE_DIALOG, &IID_IFILE_SAVE_DIALOG, true) {
@@ -254,6 +258,7 @@ pub fn save_file(owner: Hwnd, title: &str, filters: &[Filter], default_suffix: &
         unsafe { slot::<unsafe extern "system" fn(Obj, *const u16) -> Hresult>(d.0, SLOT_SET_DEFAULT_EXTENSION)(d.0, s.as_ptr()) };
     }
     set_title(&d, title);
+    set_folder(&d, start);
     // a suggestion that is a whole path opens in its folder, with its name in the box
     let mut name = suggested.replace('/', "\\");
     if let Some(slash) = name.rfind('\\') {
@@ -405,7 +410,9 @@ pub fn pick_font_family(owner: Hwnd, family: &str) -> Option<String> {
 }
 
 /// The shell's Open dialog in folder mode: the folder itself is the answer.
-pub fn pick_folder(owner: Hwnd, title: &str) -> Picked {
+/// `start`: the folder it opens in. `accept`: the word on the button that takes the
+/// folder; "" the shell's own.
+pub fn pick_folder(owner: Hwnd, title: &str, start: &str, accept: &str) -> Picked {
     let _apt = Apartment::new();
     let mut r = Picked::default();
     let d = match Com::create(&CLSID_FILE_OPEN_DIALOG, &IID_IFILE_OPEN_DIALOG, true) {
@@ -417,6 +424,12 @@ pub fn pick_folder(owner: Hwnd, title: &str) -> Picked {
     };
     add_options(&d, FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST | FOS_NOCHANGEDIR, 0);
     set_title(&d, title);
+    set_folder(&d, start);
+    if !accept.is_empty() {
+        let a = wide(accept);
+        // SAFETY: IFileDialog::SetOkButtonLabel with a NUL-terminated string.
+        unsafe { slot::<unsafe extern "system" fn(Obj, *const u16) -> Hresult>(d.0, SLOT_SET_OK_BUTTON_LABEL)(d.0, a.as_ptr()) };
+    }
     match show_and_take(&d, owner, "folder") {
         Ok(Some(p)) => r.paths.push(p),
         Ok(None) => {}

@@ -134,7 +134,41 @@ fn wait(cx: &mut Cx, me: ItemId, answered: Fire) -> u32 {
 /// False when the platform has no dialog (the control then says rejected). `options` is
 /// The dialog's option bits: 0x4 DontConfirmOverwrite is the one that changes anything.
 #[allow(clippy::too_many_arguments)]
-pub fn open(cx: &mut Cx, me: ItemId, save: bool, title: &str, name_filters: &[String], suggested_name: &str, source_file: &str, answered: Fire, options: i32, default_suffix: &str, multiple: bool) -> bool {
+/// A control's `currentFolder` as a local path: "file:///C:/Users/me" is "C:/Users/me",
+/// "file:///home/me" is "/home/me", its %XX read; a plain path is itself. A URL of
+/// another scheme is nothing: the dialog opens where it would have.
+pub fn local_path(path_or_url: &str) -> String {
+    if !path_or_url.contains("://") {
+        return path_or_url.to_string();
+    }
+    let Some(rest) = path_or_url.strip_prefix("file://") else { return String::new() };
+    let b = rest.as_bytes();
+    let mut out = Vec::with_capacity(b.len());
+    let mut i = 0;
+    while i < b.len() {
+        let hex = if b[i] == b'%' && i + 2 < b.len() { (b[i + 1] as char).to_digit(16).zip((b[i + 2] as char).to_digit(16)) } else { None };
+        match hex {
+            Some((hi, lo)) => {
+                out.push((hi * 16 + lo) as u8);
+                i += 3;
+            }
+            None => {
+                out.push(b[i]);
+                i += 1;
+            }
+        }
+    }
+    // "/C:/Users": the drive, not a folder called "C:" at the root
+    if out.len() >= 3 && out[0] == b'/' && out[1].is_ascii_alphabetic() && out[2] == b':' {
+        out.remove(0);
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+/// `current_folder` is where the dialog opens, a path or a file: URL ([`local_path`]), on
+/// the platforms that can be told.
+#[allow(clippy::too_many_arguments)]
+pub fn open(cx: &mut Cx, me: ItemId, save: bool, title: &str, name_filters: &[String], suggested_name: &str, source_file: &str, answered: Fire, options: i32, default_suffix: &str, multiple: bool, current_folder: &str) -> bool {
     let ticket = wait(cx, me, answered);
     let filters = parse_filters(name_filters);
     // setDefaultSuffix drops a leading dot
@@ -151,10 +185,11 @@ pub fn open(cx: &mut Cx, me: ItemId, save: bool, title: &str, name_filters: &[St
             filters,
             source_path: source_file.to_string(),
             confirm_overwrite: options & 0x4 == 0,
+            start_dir: local_path(current_folder),
         };
         pick::save_file_ticket(cx, &q, ticket)
     } else {
-        let q = OpenRequest { title: title.to_string(), mime_types: mime_types_for(&filters), filters, dest_path: String::new(), multiple };
+        let q = OpenRequest { title: title.to_string(), mime_types: mime_types_for(&filters), filters, dest_path: String::new(), multiple, start_dir: local_path(current_folder) };
         pick::open_file_ticket(cx, &q, ticket)
     };
     if !started {
@@ -164,10 +199,11 @@ pub fn open(cx: &mut Cx, me: ItemId, save: bool, title: &str, name_filters: &[St
 }
 
 /// The FolderDialog control's: the platform's folder picker for `me`. False when the
-/// platform has none.
-pub fn open_folder(cx: &mut Cx, me: ItemId, title: &str, answered: Fire) -> bool {
+/// platform has none. `current_folder` as [`open`]'s; `accept_label` is the word on the
+/// button that takes the folder, where the platform's dialog has one to set.
+pub fn open_folder(cx: &mut Cx, me: ItemId, title: &str, answered: Fire, current_folder: &str, accept_label: &str) -> bool {
     let ticket = wait(cx, me, answered);
-    let q = FolderRequest { title: title.to_string(), ..FolderRequest::default() };
+    let q = FolderRequest { title: title.to_string(), start_dir: local_path(current_folder), accept_label: accept_label.to_string(), ..FolderRequest::default() };
     let started = pick::pick_folder_ticket(cx, &q, ticket);
     if !started {
         leave(cx, me);
@@ -232,6 +268,7 @@ mod tests {
     struct Seen {
         open: Option<OpenRequest>,
         save: Option<SaveRequest>,
+        folder: Option<FolderRequest>,
         ticket: u32,
     }
 
@@ -248,8 +285,10 @@ mod tests {
             (s.save, s.ticket) = (Some(req.clone()), ticket);
             true
         }
-        fn pick_folder(&mut self, _req: &FolderRequest, _ticket: u32) -> bool {
-            false
+        fn pick_folder(&mut self, req: &FolderRequest, ticket: u32) -> bool {
+            let mut s = self.0.borrow_mut();
+            (s.folder, s.ticket) = (Some(req.clone()), ticket);
+            true
         }
     }
 
@@ -303,7 +342,7 @@ mod tests {
         let mut cx = Cx::manual();
         assert!(!pick::can_pick(&cx), "no host, nothing on offer");
         let (c, f) = control(&mut cx, 1);
-        assert!(!open(&mut cx, c, false, "", &[], "", "", f, 0, "", false), "the dialog says it could not open");
+        assert!(!open(&mut cx, c, false, "", &[], "", "", f, 0, "", false, ""), "the dialog says it could not open");
         assert!(cx.file_dialogs.waiting.is_empty(), "no answer without a dialog");
     }
 
@@ -312,7 +351,7 @@ mod tests {
         let (mut cx, seen) = with_fake();
         assert!(pick::can_pick(&cx), "the desktop's set: open and save");
         let (c, f) = control(&mut cx, 1);
-        assert!(open(&mut cx, c, false, "Pick", &strings(&["Zip files (*.zip)"]), "", "", f, 0, "", false), "open starts");
+        assert!(open(&mut cx, c, false, "Pick", &strings(&["Zip files (*.zip)"]), "", "", f, 0, "", false, ""), "open starts");
         {
             let s = seen.borrow();
             let q = s.open.as_ref().expect("an open request");
@@ -323,7 +362,7 @@ mod tests {
         assert_eq!(outcome(&cx, c), Outcome { ok: true, path: "/tmp/a.zip".into(), paths: strings(&["/tmp/a.zip"]), error: String::new() });
         assert!(answer(&mut cx, t, ok("/tmp/again.zip")).is_empty(), "one answer per request");
 
-        assert!(open(&mut cx, c, true, "", &strings(&["Text (*.txt)"]), "notes.txt", "/src/notes.txt", f, 0, "", false), "save starts");
+        assert!(open(&mut cx, c, true, "", &strings(&["Text (*.txt)"]), "notes.txt", "/src/notes.txt", f, 0, "", false, ""), "save starts");
         {
             let s = seen.borrow();
             let q = s.save.as_ref().expect("a save request");
@@ -335,16 +374,16 @@ mod tests {
 
         // A control that goes before its answer hears nothing.
         let (gone, gf) = control(&mut cx, 2);
-        open(&mut cx, gone, false, "", &[], "", "", gf, 0, "", false);
+        open(&mut cx, gone, false, "", &[], "", "", gf, 0, "", false, "");
         let t = seen.borrow().ticket;
         leave(&mut cx, gone);
         assert!(answer(&mut cx, t, ok("/tmp/late")).is_empty(), "left: the late answer is dropped");
 
         // Asking again: the first request's answer is stale.
         let (twice, tf) = control(&mut cx, 3);
-        open(&mut cx, twice, false, "", &[], "", "", tf, 0, "", false);
+        open(&mut cx, twice, false, "", &[], "", "", tf, 0, "", false, "");
         let first = seen.borrow().ticket;
-        open(&mut cx, twice, false, "", &[], "", "", tf, 0, "", false);
+        open(&mut cx, twice, false, "", &[], "", "", tf, 0, "", false, "");
         let second = seen.borrow().ticket;
         assert!(answer(&mut cx, first, ok("/first")).is_empty(), "the superseded answer is dropped");
         assert_eq!(answer(&mut cx, second, ok("/second")), [3]);
@@ -355,7 +394,7 @@ mod tests {
     fn pick_test_more_answers() {
         let (mut cx, seen) = with_fake();
         let (c, f) = control(&mut cx, 1);
-        open(&mut cx, c, true, "", &strings(&["Deck backup (*.adbk)", "All files (*)"]), "deck-2026", "", f, 0, ".adbk", false);
+        open(&mut cx, c, true, "", &strings(&["Deck backup (*.adbk)", "All files (*)"]), "deck-2026", "", f, 0, ".adbk", false, "");
         {
             let s = seen.borrow();
             let q = s.save.as_ref().expect("a save request");
@@ -363,7 +402,7 @@ mod tests {
             assert_eq!(q.suggested_name, "deck-2026.adbk", "the suggestion is given it");
             assert!(q.source_path.is_empty(), "no source: nothing to copy");
         }
-        open(&mut cx, c, true, "", &strings(&["Text (*.txt)"]), "notes", "/src", f, 0, "", false);
+        open(&mut cx, c, true, "", &strings(&["Text (*.txt)"]), "notes", "/src", f, 0, "", false, "");
         {
             let s = seen.borrow();
             let q = s.save.as_ref().expect("a save request");
@@ -373,22 +412,48 @@ mod tests {
         answer(&mut cx, t, PickResult { error: "cannot write X".into(), ..PickResult::default() });
         let o = outcome(&cx, c);
         assert!(!o.ok && o.error == "cannot write X", "the error reaches the control");
-        open(&mut cx, c, true, "", &[], "n", "/src", f, 0, "", false);
+        open(&mut cx, c, true, "", &[], "n", "/src", f, 0, "", false, "");
         let t = seen.borrow().ticket;
         answer(&mut cx, t, PickResult::default());
         assert!(outcome(&cx, c).error.is_empty(), "a cancel has none");
 
-        open(&mut cx, c, false, "", &[], "", "", f, 0, "", true);
+        open(&mut cx, c, false, "", &[], "", "", f, 0, "", true, "");
         assert!(seen.borrow().open.as_ref().is_some_and(|q| q.multiple), "OpenFiles asks for several");
         let t = seen.borrow().ticket;
         answer(&mut cx, t, PickResult { ok: true, paths: strings(&["/a", "/b", "/c"]), ..PickResult::default() });
         let o = outcome(&cx, c);
         assert!(o.ok && o.path == "/a" && o.paths.len() == 3, "every file, the first as path");
 
-        open(&mut cx, c, false, "", &[], "", "", f, 0, "", false);
+        open(&mut cx, c, false, "", &[], "", "", f, 0, "", false, "");
         assert!(seen.borrow().open.as_ref().is_some_and(|q| !q.multiple), "OpenFile asks for one");
         let t = seen.borrow().ticket;
         answer(&mut cx, t, ok("/one"));
         assert_eq!(outcome(&cx, c).paths, strings(&["/one"]), "one file: paths holds it");
+    }
+
+    /// currentFolder and acceptLabel reach the platform's request (controls review
+    /// 2026-12-25e: they were taken and dropped). DIL's pick-test, where_it_opens.
+    #[test]
+    fn pick_test_where_it_opens() {
+        assert!(local_path("C:/Users/me") == "C:/Users/me" && local_path("/home/me") == "/home/me", "a path is itself");
+        assert_eq!(local_path("file:///C:/Users/me"), "C:/Users/me", "a file: URL with a drive");
+        assert_eq!(local_path("file:///home/me/My%20Files"), "/home/me/My Files", "a file: URL, its %XX read");
+        assert!(local_path("content://tree/primary").is_empty() && local_path("").is_empty(), "another scheme: nothing");
+
+        let (mut cx, seen) = with_fake();
+        let (c, f) = control(&mut cx, 1);
+        open(&mut cx, c, false, "", &[], "", "", f, 0, "", false, "file:///home/me");
+        assert_eq!(seen.borrow().open.as_ref().map(|q| q.start_dir.clone()), Some("/home/me".to_string()), "an open starts in currentFolder");
+        open(&mut cx, c, true, "", &[], "a.txt", "", f, 0, "", false, "/srv/out");
+        assert_eq!(seen.borrow().save.as_ref().map(|q| q.start_dir.clone()), Some("/srv/out".to_string()), "a save too");
+        open(&mut cx, c, false, "", &[], "", "", f, 0, "", false, "");
+        assert!(seen.borrow().open.as_ref().is_some_and(|q| q.start_dir.is_empty()), "none asked: none sent");
+
+        assert!(open_folder(&mut cx, c, "Export to", f, "file:///C:/out", "Export here"), "a folder starts");
+        let q = seen.borrow().folder.clone().expect("the folder request");
+        assert!(q.title == "Export to" && q.start_dir == "C:/out" && q.accept_label == "Export here", "where, and the button's word");
+        let t = seen.borrow().ticket;
+        assert_eq!(answer(&mut cx, t, ok("C:/out/2026")), vec![1], "its answer reaches the control");
+        assert_eq!(outcome(&cx, c).path, "C:/out/2026");
     }
 }

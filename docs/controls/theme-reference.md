@@ -12,12 +12,13 @@ is a plain value an app may set (`Theme.dark = true`, `Theme.accentLight =
 "#00897b"`), and an expression is worked out from the others, so it follows
 them. See [Styles and the Theme](01-styles-and-theme.md) for how to use them.
 
-## Shared by every style (434 properties)
+## Shared by every style (435 properties)
 
 | property | type | material | simple | material2 | fluent | cupertino | materialyou | neu |
 |---|---|---|---|---|---|---|---|---|
 | `dark` | bool | `false` | `true` | `false` | `false` | `false` | `false` | `false` |
 | `followSystemDark` | bool | `false` | `false` | `false` | `true` | `true` | `true` | `true` |
+| `reduceMotion` | bool | `false` | `false` | `false` | `false` | `false` | `false` | `false` |
 | `desktopScale` | real | `0.8` | `0.8` | `0.8` | `0.95` | `0.8` | `0.8` | `0.8` |
 | `accentLight` | color | `"#6750a4"` | `"#6e4fe8"` | `"#6200ee"` | `accentShade(accentBase, -1)` | `"#007aff"` | `primary` | `"#0074c8"` |
 | `accentDark` | color | `"#d0bcff"` | `"#a48bff"` | `"#bb86fc"` | `accentShade(accentBase, 2)` | `"#0a84ff"` | `primary` | `"#007ad2"` |
@@ -37,7 +38,7 @@ them. See [Styles and the Theme](01-styles-and-theme.md) for how to use them.
 | `onSecondaryContainer` | color | `dark ? "#e8def8" : "#1d192b"` | `dark ? "#f2f2f7" : "#1d1d26"` | `onSurface` | `textPrimary` | `label` | `m3("on_secondary_container")` | `onSurface` |
 | `tertiary` | color | `dark ? "#efb8c8" : "#7d5260"` | `dark ? "#f0a35a" : "#b86a1c"` | `"#018786"` | `accentText` | `tint` | `m3("tertiary")` | `Dil.oklch(dark ? 0.78 : 0.5, 0.12, 60)` |
 | `error` | color | `dark ? "#f2b8b5" : "#b3261e"` | `dark ? "#ff6b6b" : "#c62828"` | `dark ? "#cf6679" : "#b00020"` | `systemCritical` | `systemRed` | `m3("error")` | `Dil.oklch(errorL, 0.2 * Math.min(1, (1 - er...` |
-| `onError` | color | `dark ? "#601410" : "#ffffff"` | `"#ffffff"` | `dark ? "#000000" : "#ffffff"` | `dark ? "#000000" : "#ffffff"` | `"#ffffff"` | `m3("on_error")` | `Dil.luminance(error) > 0.1791 ? "#000000" :...` |
+| `onError` | color | `dark ? "#601410" : "#ffffff"` | `dark ? "#000000" : "#ffffff"` | `dark ? "#000000" : "#ffffff"` | `dark ? "#000000" : "#ffffff"` | `"#ffffff"` | `m3("on_error")` | `Dil.luminance(error) > 0.1791 ? "#000000" :...` |
 | `surface` | color | `dark ? "#141218" : "#fef7ff"` | `dark ? "#15151c" : "#f4f4f8"` | `dark ? "#121212" : "#ffffff"` | `windowFill` | `groupedBackground` | `m3("surface")` | `dark ? surfaceDark : surfaceLight` |
 | `onSurface` | color | `dark ? "#e6e0e9" : "#1d1b20"` | `dark ? "#f2f2f7" : "#1d1d26"` | `dark ? "#e0e0e0" : "#212121"` | `textPrimary` | `label` | `m3("on_surface")` | `Dil.contrasting(surface, 7.2)` |
 | `surfaceVariant` | color | `dark ? "#49454f" : "#e7e0ec"` | `dark ? "#2a2a34" : "#e2e2ea"` | `dark ? "#333333" : "#e0e0e0"` | `dark ? "#3a3a3a" : "#e6e6e6"` | `gray5` | `m3("surface_variant")` | `grooveColor` |
@@ -48,7 +49,7 @@ them. See [Styles and the Theme](01-styles-and-theme.md) for how to use them.
 | `surfaceContainerHighest` | color | `dark ? "#36343b" : "#e6e0e9"` | `dark ? "#2a2a34" : "#e2e2ea"` | `dark ? "#383838" : "#f5f5f5"` | `dark ? "#2d2d2d" : "#ffffff"` | `sheetFill` | `m3("surface_container_highest")` | `grooveColor` |
 | `inverseSurface` | color | `dark ? "#e6e0e9" : "#322f35"` | `dark ? "#f2f2f7" : "#24242e"` | `dark ? "#e0e0e0" : "#323232"` | `dark ? "#f3f3f3" : "#202020"` | `dark ? "#f2f2f7" : "#1c1c1e"` | `m3("inverse_surface")` | `Dil.oklch(dark ? 0.9 : 0.27, surfaceC, surf...` |
 | `inverseOnSurface` | color | `dark ? "#322f35" : "#f5eff7"` | `dark ? "#1d1d26" : "#f2f2f7"` | `dark ? "#121212" : "#ffffff"` | `dark ? "#1b1b1b" : "#ffffff"` | `dark ? "#000000" : "#ffffff"` | `m3("inverse_on_surface")` | `Dil.contrasting(inverseSurface, 7.2)` |
-| `outline` | color | `dark ? "#938f99" : "#79747e"` | `dark ? "#4a4a58" : "#b4b4c0"` | `dark ? "#6c6c6c" : "#9e9e9e"` | `dark ? "#9a9a9a" : "#868686"` | `gray2` | `m3("outline")` | `edgeColor` |
+| `outline` | color | `dark ? "#938f99" : "#79747e"` | `dark ? "#74748a" : "#80808f"` | `dark ? "#6c6c6c" : "#9e9e9e"` | `dark ? "#9a9a9a" : "#868686"` | `gray2` | `m3("outline")` | `edgeColor` |
 | `outlineVariant` | color | `dark ? "#49454f" : "#cac4d0"` | `dark ? "#2e2e3a" : "#d6d6de"` | `dark ? "#2e2e2e" : "#e0e0e0"` | `dark ? "#323232" : "#e4e4e4"` | `opaqueSeparator` | `m3("outline_variant")` | `fieldEdgeColor` |
 | `scrim` | color | `"#000000"` | `"#000000"` | `"#000000"` | `"#000000"` | `"#000000"` | `"#000000"` | `"#000000"` |
 | `shadow` | color | `"#000000"` | `"#000000"` | `"#000000"` | `"#000000"` | `"#000000"` | `"#000000"` | `"#000000"` |
@@ -64,7 +65,7 @@ them. See [Styles and the Theme](01-styles-and-theme.md) for how to use them.
 | `brightText` | color | `inverseOnSurface` | `"#ffffff"` | `inverseOnSurface` | `"#ffffff"` | `"#ffffff"` | `inverseOnSurface` | `"#ffffff"` |
 | `highlight` | color | `accent` | `accent` | `accent` | `accentFill` | `tint` | `primary` | `accent` |
 | `highlightedText` | color | `onAccent` | `onAccent` | `onAccent` | `textOnAccent` | `"#ffffff"` | `onPrimary` | `onAccent` |
-| `placeholderText` | color | `onSurfaceVariant` | `onSurfaceVariant` | `onSurfaceVariant` | `textSecondary` | `labelTertiary` | `onSurfaceVariant` | `onSurfaceVariant` |
+| `placeholderText` | color | `onSurfaceVariant` | `onSurfaceVariant` | `onSurfaceVariant` | `textSecondary` | `dark ? labelSecondary : "#6c6c70"` | `onSurfaceVariant` | `onSurfaceVariant` |
 | `toolTipBase` | color | `inverseSurface` | `inverseSurface` | `"#616161e6"` | `flyoutFill` | `sheetFill` | `inverseSurface` | `surface` |
 | `toolTipText` | color | `inverseOnSurface` | `inverseOnSurface` | `"#ffffff"` | `textPrimary` | `label` | `inverseOnSurface` | `onSurface` |
 | `link` | color | `accent` | `accent` | `primary` | `accentText` | `tint` | `primary` | `accentInk` |
@@ -167,8 +168,8 @@ them. See [Styles and the Theme](01-styles-and-theme.md) for how to use them.
 | `indicatorSpacing` | real | `12` | `12` | `12` | `8` | `12` | `12` | `10` |
 | `indicatorPadding` | real | `(touchTarget - indicatorSize) * 0.5` | `(touchTarget - indicatorSize) * 0.5` | `(touchTarget - indicatorSize) * 0.5` | `(touchTarget - indicatorSize) * 0.5` | `(touchTarget - indicatorSize) * 0.5` | `(touchTarget - indicatorSize) * 0.5` | `(touchTarget - indicatorSize) * 0.5` |
 | `indicatorEndPadding` | real | `0` | `0` | `0` | `0` | `0` | `0` | `0` |
-| `indicatorColor` | color | `onSurfaceVariant` | `onSurfaceVariant` | `onSurfaceVariant` | `controlStrongStroke` | `gray3` | `onSurfaceVariant` | `onSurfaceVariant` |
-| `checkedIndicatorColor` | color | `accent` | `accent` | `accent` | `accentFill` | `tint` | `primary` | `accent` |
+| `indicatorColor` | color | `onSurfaceVariant` | `onSurfaceVariant` | `onSurfaceVariant` | `controlStrongStroke` | `labelSecondaryOpaque` | `onSurfaceVariant` | `onSurfaceVariant` |
+| `checkedIndicatorColor` | color | `accent` | `accent` | `accentInk` | `accentFill` | `tint` | `primary` | `accent` |
 | `indicatorTickColor` | color | `onAccent` | `onAccent` | `onAccent` | `textOnAccent` | `"#ffffff"` | `onPrimary` | `accent` |
 | `disabledIndicatorColor` | color | `disabledText` | `disabledText` | `disabledText` | `controlStrongStrokeDisabled` | `fillPrimary` | `disabledText` | `disabledText` |
 | `switchWidth` | real | `52` | `44` | `36` | `40` | `51` | `52` | `56` |
@@ -179,17 +180,17 @@ them. See [Styles and the Theme](01-styles-and-theme.md) for how to use them.
 | `switchThumbSize` | real | `24` | `20` | `20` | `12` | `27` | `24` | `22` |
 | `switchThumbOffSize` | real | `16` | `switchThumbSize` | `20` | `switchThumbSize` | `switchThumbSize` | `16` | `switchThumbSize` |
 | `switchTrackColor` | color | `surfaceVariant` | `surfaceVariant` | `Dil.alpha(onSurface, 0.38)` | `controlAltFill` | `dark ? "#39393d" : "#e9e9ea"` | `surfaceContainerHighest` | `grooveColor` |
-| `switchTrackOnColor` | color | `accent` | `accent` | `Dil.alpha(accent, 0.54)` | `accentFill` | `systemGreen` | `primary` | `accent` |
+| `switchTrackOnColor` | color | `accent` | `accent` | `Dil.alpha(accentInk, 0.54)` | `accentFill` | `systemGreen` | `primary` | `accent` |
 | `switchThumbColor` | color | `outline` | `outline` | `dark ? "#bdbdbd" : "#fafafa"` | `textSecondary` | `"#ffffff"` | `outline` | `capTopColor` |
-| `switchThumbOnColor` | color | `onAccent` | `onAccent` | `accent` | `textOnAccent` | `"#ffffff"` | `onPrimary` | `capTopColor` |
+| `switchThumbOnColor` | color | `onAccent` | `onAccent` | `accentInk` | `textOnAccent` | `"#ffffff"` | `onPrimary` | `capTopColor` |
 | `switchTrackOutline` | color | `outline` | `outline` | `"#00000000"` | `controlStrongStroke` | `"#00000000"` | `outline` | `"#00000000"` |
 | `trackThickness` | real | `4` | `4` | `4` | `4` | `4` | `16` | `14` |
 | `handleSize` | real | `20` | `20` | `20` | `20` | `28` | `16` | `20` |
 | `sliderLength` | real | `touchTarget * 4` | `touchTarget * 4` | `touchTarget * 4` | `touchTarget * 4` | `touchTarget * 4` | `touchTarget * 4` | `touchTarget * 4` |
 | `sliderPadding` | real | `0` | `0` | `6` | `0` | `0` | `0` | `0` |
 | `trackColor` | color | `surfaceVariant` | `surfaceVariant` | `Dil.alpha(accent, 0.24)` | `controlStrongFill` | `dark ? "#39393d" : "#e9e9ea"` | `secondaryContainer` | `grooveColor` |
-| `trackActiveColor` | color | `accent` | `accent` | `accent` | `accentFill` | `tint` | `primary` | `accent` |
-| `handleColor` | color | `accent` | `accent` | `accent` | `accentFill` | `"#ffffff"` | `primary` | `surface` |
+| `trackActiveColor` | color | `accent` | `accent` | `accentInk` | `accentFill` | `tint` | `primary` | `accent` |
+| `handleColor` | color | `accent` | `accent` | `accentInk` | `accentFill` | `"#ffffff"` | `primary` | `surface` |
 | `dialSize` | real | `80` | `72` | `96` | `compact ? 64 : 72` | `72` | `80` | `72` |
 | `dialStroke` | real | `6` | `6` | `4` | `4` | `4` | `6` | `6` |
 | `progressHeight` | real | `4` | `4` | `4` | `3` | `4` | `4` | `14` |
@@ -206,7 +207,7 @@ them. See [Styles and the Theme](01-styles-and-theme.md) for how to use them.
 | `loadingContainerColor` | color | `progressTrackColor` | `progressTrackColor` | `progressTrackColor` | `progressTrackColor` | `progressTrackColor` | `primaryContainer` | `progressTrackColor` |
 | `skeletonColor` | color | `surfaceContainerHighest` | `surfaceContainerHighest` | `Dil.alpha(onSurface, 0.12)` | `dark ? "#ffffff12" : "#0000000f"` | `dark ? "#2c2c2e" : "#e5e5ea"` | `surfaceContainerHighest` | `grooveColor` |
 | `skeletonHighlightColor` | color | `Dil.alpha(surface, 0.6)` | `Dil.alpha(surface, 0.6)` | `Dil.alpha(surface, 0.6)` | `dark ? "#ffffff14" : "#ffffffb3"` | `dark ? "#3a3a3c" : "#f2f2f7"` | `Dil.alpha(surface, 0.6)` | `Dil.alpha(surface, 0.6)` |
-| `skeletonAnimation` | string | `"pulse"` | `"pulse"` | `"pulse"` | `"shimmer"` | `"pulse"` | `"pulse"` | `"pulse"` |
+| `skeletonAnimation` | string | `reduceMotion ? "none" : "pulse"` | `reduceMotion ? "none" : "pulse"` | `reduceMotion ? "none" : "pulse"` | `reduceMotion ? "none" : "shimmer"` | `reduceMotion ? "none" : "pulse"` | `reduceMotion ? "none" : "pulse"` | `reduceMotion ? "none" : "pulse"` |
 | `skeletonRadius` | real | `4` | `4` | `4` | `4` | `6` | `8` | `4` |
 | `skeletonLineHeight` | real | `12` | `12` | `12` | `12` | `12` | `12` | `12` |
 | `skeletonLineSpacing` | real | `8` | `8` | `8` | `8` | `8` | `8` | `8` |
@@ -269,7 +270,7 @@ them. See [Styles and the Theme](01-styles-and-theme.md) for how to use them.
 | `pullStroke` | real | `3` | `3` | `3` | `2.5` | `2.5` | `3` | `3` |
 | `pullSpinner` | real | `24` | `24` | `24` | `24` | `22` | `24` | `24` |
 | `pullDiscColor` | color | `surfaceContainerHigh` | `surfaceContainerHigh` | `surfaceContainerHigh` | `"#00000000"` | `"#00000000"` | `surfaceContainerHigh` | `surface` |
-| `pullArcColor` | color | `primary` | `primary` | `accent` | `accent` | `"#8e8e93"` | `primary` | `primary` |
+| `pullArcColor` | color | `primary` | `primary` | `accentInk` | `accent` | `"#8e8e93"` | `primary` | `primary` |
 | `sheetColor` | color | `surfaceContainerLow` | `surfaceContainerLow` | `surfaceContainerHighest` | `popupColor` | `dark ? "#1c1c1e" : "#ffffff"` | `surfaceContainerLow` | `surface` |
 | `sheetRadius` | real | `28` | `16` | `4` | `8` | `14` | `28` | `16` |
 | `sheetElevation` | real | `1` | `1` | `16` | `8` | `0` | `1` | `2` |
@@ -277,12 +278,12 @@ them. See [Styles and the Theme](01-styles-and-theme.md) for how to use them.
 | `sheetTopInset` | real | `72` | `72` | `56` | `48` | `10` | `72` | `72` |
 | `sheetHandleWidth` | real | `32` | `32` | `32` | `40` | `36` | `32` | `32` |
 | `sheetHandleHeight` | real | `4` | `4` | `4` | `4` | `5` | `4` | `4` |
-| `sheetHandleColor` | color | `onSurfaceVariant` | `onSurfaceVariant` | `outline` | `outlineVariant` | `dark ? "#5a5a5f" : "#c7c7cc"` | `onSurfaceVariant` | `onSurfaceVariant` |
+| `sheetHandleColor` | color | `onSurfaceVariant` | `onSurfaceVariant` | `onSurfaceVariant` | `outline` | `gray` | `onSurfaceVariant` | `onSurfaceVariant` |
 | `sheetHandleArea` | real | `36` | `36` | `24` | `24` | `20` | `36` | `36` |
 | `sheetPadding` | real | `16` | `16` | `16` | `16` | `16` | `16` | `16` |
 | `paneColor` | color | `surfaceContainerLow` | `surfaceContainerLow` | `surface` | `cardFill` | `cellFill` | `surfaceContainerLow` | `surface` |
-| `frameOutline` | color | `outlineVariant` | `outlineVariant` | `outlineVariant` | `dark ? "#ffffff12" : "#00000014"` | `"#00000000"` | `outlineVariant` | `outlineVariant` |
-| `frameOutlineWidth` | real | `1` | `1` | `1` | `1` | `0` | `1` | `0` |
+| `frameOutline` | color | `outlineVariant` | `dark ? "#3a3a46" : "#c4c4ce"` | `dark ? "#383838" : "#d0d0d0"` | `dark ? "#ffffff24" : "#00000030"` | `opaqueSeparator` | `outlineVariant` | `outlineVariant` |
+| `frameOutlineWidth` | real | `1` | `1` | `1` | `1` | `1` | `1` | `0` |
 | `framePadding` | real | `12` | `10` | `16` | `16` | `16` | `16` | `10` |
 | `groupBoxSpacing` | real | `spacing * 0.5` | `spacing * 0.5` | `8` | `spacing * 0.5` | `spacing * 0.5` | `spacing * 0.5` | `spacing * 0.5` |
 | `labelColor` | color | `onSurface` | `onSurface` | `onSurface` | `textPrimary` | `label` | `onSurface` | `onSurface` |
@@ -331,10 +332,10 @@ them. See [Styles and the Theme](01-styles-and-theme.md) for how to use them.
 | `toolTipOutlineWidth` | real | `0` | `0` | `0` | `1` | `0` | `0` | `1` |
 | `toolTipRadius` | real | `4` | `6` | `4` | `controlRadius` | `8` | `shapeExtraSmall` | `8` |
 | `toolTipPadding` | real | `8` | `8` | `8` | `8` | `8` | `8` | `8` |
-| `popupEnterDuration` | real | `220` | `0` | `150` | `83` | `200` | `220` | `0` |
-| `popupExitDuration` | real | `150` | `0` | `75` | `83` | `150` | `150` | `0` |
-| `popupEnterScale` | real | `0.9` | `1` | `0.8` | `1` | `1` | `0.9` | `1` |
-| `toolTipFadeDuration` | real | `150` | `0` | `150` | `83` | `150` | `150` | `0` |
+| `popupEnterDuration` | real | `reduceMotion ? 0 : 220` | `0` | `reduceMotion ? 0 : 150` | `reduceMotion ? 0 : 83` | `reduceMotion ? 0 : 200` | `reduceMotion ? 0 : 220` | `0` |
+| `popupExitDuration` | real | `reduceMotion ? 0 : 150` | `0` | `reduceMotion ? 0 : 75` | `reduceMotion ? 0 : 83` | `reduceMotion ? 0 : 150` | `reduceMotion ? 0 : 150` | `0` |
+| `popupEnterScale` | real | `reduceMotion ? 1 : 0.9` | `reduceMotion ? 1 : 1` | `reduceMotion ? 1 : 0.8` | `reduceMotion ? 1 : 1` | `reduceMotion ? 1 : 1` | `reduceMotion ? 1 : 0.9` | `reduceMotion ? 1 : 1` |
+| `toolTipFadeDuration` | real | `reduceMotion ? 0 : 150` | `reduceMotion ? 0 : 0` | `reduceMotion ? 0 : 150` | `reduceMotion ? 0 : 83` | `reduceMotion ? 0 : 150` | `reduceMotion ? 0 : 150` | `reduceMotion ? 0 : 0` |
 | `toolTipDelay` | real | `500` | `500` | `500` | `500` | `500` | `500` | `500` |
 | `toolTipTimeout` | real | `3000` | `3000` | `3000` | `5000` | `5000` | `3000` | `3000` |
 | `toolTipGap` | real | `4` | `4` | `16` | `4` | `4` | `4` | `4` |
@@ -358,29 +359,29 @@ them. See [Styles and the Theme](01-styles-and-theme.md) for how to use them.
 | `tabBarColor` | color | `surfaceContainer` | `surfaceContainer` | `surfaceContainer` | `windowFill` | `barFill` | `surface` | `surface` |
 | `tabHeight` | real | `48` | `44` | `48` | `compact ? 40 : 48` | `49` | `48` | `44` |
 | `tabTextColor` | color | `onSurfaceVariant` | `onSurfaceVariant` | `onSurfaceVariant` | `textSecondary` | `gray` | `onSurfaceVariant` | `onSurfaceVariant` |
-| `tabSelectedTextColor` | color | `accent` | `accent` | `accent` | `textPrimary` | `tint` | `primary` | `accentInk` |
-| `tabIndicatorColor` | color | `accent` | `accent` | `accent` | `accentFill` | `"#00000000"` | `primary` | `accent` |
+| `tabSelectedTextColor` | color | `accent` | `accent` | `accentInk` | `textPrimary` | `tint` | `primary` | `accentInk` |
+| `tabIndicatorColor` | color | `accent` | `accent` | `accentInk` | `accentFill` | `"#00000000"` | `primary` | `accent` |
 | `tabIndicatorHeight` | real | `3` | `2` | `2` | `3` | `0` | `3` | `2` |
 | `tabSpacing` | real | `0` | `0` | `0` | `0` | `0` | `0` | `0` |
 | `tabButtonPadding` | real | `12` | `12` | `16` | `12` | `12` | `12` | `12` |
 | `pageIndicatorSize` | real | `8` | `7` | `8` | `6` | `7` | `8` | `7` |
 | `pageIndicatorSpacing` | real | `8` | `8` | `8` | `8` | `9` | `8` | `8` |
 | `pageIndicatorColor` | color | `Dil.alpha(onSurfaceVariant, 0.4)` | `Dil.alpha(onSurfaceVariant, 0.4)` | `Dil.alpha(onSurface, 0.38)` | `controlStrongStrokeDisabled` | `gray3` | `Dil.alpha(onSurfaceVariant, 0.4)` | `Dil.alpha(onSurfaceVariant, 0.4)` |
-| `pageIndicatorCurrentColor` | color | `primary` | `primary` | `accent` | `controlStrongFill` | `labelSecondaryOpaque` | `primary` | `primary` |
+| `pageIndicatorCurrentColor` | color | `primary` | `primary` | `accentInk` | `controlStrongFill` | `labelSecondaryOpaque` | `primary` | `primary` |
 | `pageIndicatorPressedColor` | color | `Dil.alpha(pageIndicatorCurrentColor, 0.5)` | `Dil.alpha(pageIndicatorCurrentColor, 0.5)` | `Dil.alpha(onSurface, 0.6)` | `Dil.alpha(pageIndicatorCurrentColor, 0.5)` | `Dil.alpha(pageIndicatorCurrentColor, 0.5)` | `Dil.alpha(pageIndicatorCurrentColor, 0.5)` | `Dil.alpha(pageIndicatorCurrentColor, 0.5)` |
 | `pageIndicatorPadding` | real | `pageIndicatorSpacing * 0.5` | `pageIndicatorSpacing * 0.5` | `8` | `pageIndicatorSpacing * 0.5` | `pageIndicatorSpacing * 0.5` | `pageIndicatorSpacing * 0.5` | `pageIndicatorSpacing * 0.5` |
 | `splitHandleWidth` | real | `8` | `6` | `8` | `compact ? 4 : 8` | `8` | `8` | `6` |
 | `splitHandleColor` | color | `outlineVariant` | `outlineVariant` | `outlineVariant` | `dividerStroke` | `separator` | `outlineVariant` | `outlineVariant` |
 | `splitHandleHoverColor` | color | `outline` | `outline` | `outline` | `controlStrongStroke` | `gray2` | `outline` | `outline` |
 | `splitHandlePressedColor` | color | `primary` | `primary` | `accent` | `accentFill` | `tint` | `primary` | `primary` |
-| `splitGripColor` | color | `"#00000000"` | `"#00000000"` | `"#00000000"` | `"#00000000"` | `"#00000000"` | `"#00000000"` | `"#00000000"` |
-| `splitGripLength` | real | `0` | `0` | `0` | `0` | `0` | `0` | `0` |
-| `splitGripThickness` | real | `0` | `0` | `0` | `0` | `0` | `0` | `0` |
-| `splitGripPressedLength` | real | `0` | `0` | `0` | `0` | `0` | `0` | `0` |
-| `splitGripPressedThickness` | real | `0` | `0` | `0` | `0` | `0` | `0` | `0` |
-| `transitionDuration` | real | `220` | `180` | `300` | `250` | `350` | `motionDefaultSpatial` | `180` |
-| `scrollBarColor` | color | `Dil.alpha(onSurfaceVariant, 0.6)` | `Dil.alpha(onSurfaceVariant, 0.6)` | `Dil.alpha(onSurface, 0.38)` | `controlStrongFill` | `"#00000080"` | `Dil.alpha(onSurfaceVariant, 0.6)` | `Dil.alpha(onSurfaceVariant, 0.6)` |
-| `scrollBarPressedColor` | color | `onSurfaceVariant` | `onSurfaceVariant` | `Dil.alpha(onSurface, 0.6)` | `textSecondary` | `"#000000b3"` | `onSurfaceVariant` | `onSurfaceVariant` |
+| `splitGripColor` | color | `outline` | `outline` | `onSurfaceVariant` | `controlStrongStroke` | `labelSecondaryOpaque` | `outline` | `onSurfaceVariant` |
+| `splitGripLength` | real | `48` | `24` | `32` | `24` | `24` | `48` | `24` |
+| `splitGripThickness` | real | `4` | `2` | `2` | `2` | `2` | `4` | `2` |
+| `splitGripPressedLength` | real | `24` | `12` | `16` | `12` | `12` | `24` | `12` |
+| `splitGripPressedThickness` | real | `4` | `2` | `2` | `2` | `2` | `4` | `2` |
+| `transitionDuration` | real | `reduceMotion ? 0 : 220` | `reduceMotion ? 0 : 180` | `reduceMotion ? 0 : 300` | `reduceMotion ? 0 : 250` | `reduceMotion ? 0 : 350` | `motionDefaultSpatial` | `reduceMotion ? 0 : 180` |
+| `scrollBarColor` | color | `Dil.alpha(onSurfaceVariant, 0.6)` | `Dil.alpha(onSurfaceVariant, 0.6)` | `Dil.alpha(onSurface, 0.38)` | `controlStrongFill` | `dark ? "#ffffff80" : "#00000080"` | `Dil.alpha(onSurfaceVariant, 0.6)` | `Dil.alpha(onSurfaceVariant, 0.6)` |
+| `scrollBarPressedColor` | color | `onSurfaceVariant` | `onSurfaceVariant` | `Dil.alpha(onSurface, 0.6)` | `textSecondary` | `dark ? "#ffffffb3" : "#000000b3"` | `onSurfaceVariant` | `onSurfaceVariant` |
 | `scrollBarTrackColor` | color | `"#00000000"` | `"#00000000"` | `"#00000000"` | `"#00000000"` | `"#00000000"` | `"#00000000"` | `"#00000000"` |
 | `textFieldFloatingLabel` | bool | `false` | `false` | `true` | `false` | `false` | `false` | `false` |
 | `textFieldPaddingX` | real | `padding` | `padding` | `16` | `compact ? 10 : 12` | `12` | `16` | `14` |
@@ -404,7 +405,7 @@ them. See [Styles and the Theme](01-styles-and-theme.md) for how to use them.
 | `comboRowInset` | real | `4` | `4` | `0` | `4` | `6` | `4` | `4` |
 | `comboRowRadius` | real | `smallRadius` | `smallRadius` | `0` | `controlRadius` | `8` | `shapeMedium` | `8` |
 | `comboRowHighlight` | color | `delegateHighlight` | `delegateHighlight` | `delegateHighlight` | `subtleFillSecondary` | `rowPressed` | `tertiaryContainer` | `delegateHighlight` |
-| `comboRowHighlightText` | color | `onSecondaryContainer` | `onSecondaryContainer` | `accent` | `onSecondaryContainer` | `onSecondaryContainer` | `onTertiaryContainer` | `onSecondaryContainer` |
+| `comboRowHighlightText` | color | `onSecondaryContainer` | `onSecondaryContainer` | `accentInk` | `onSecondaryContainer` | `onSecondaryContainer` | `onTertiaryContainer` | `onSecondaryContainer` |
 | `comboRowsAccent` | bool | `false` | `false` | `true` | `false` | `false` | `false` | `false` |
 | `comboCurrentFill` | bool | `true` | `true` | `false` | `false` | `false` | `true` | `true` |
 | `comboCurrentCheck` | bool | `false` | `false` | `false` | `false` | `true` | `false` | `false` |
@@ -443,7 +444,7 @@ them. See [Styles and the Theme](01-styles-and-theme.md) for how to use them.
 | `datePickerOnSelectedColor` | color | `onAccent` | `onAccent` | `onPrimary` | `onAccent` | `onAccent` | `onAccent` | `onAccent` |
 | `datePickerTodayColor` | color | `accent` | `accent` | `primary` | `accent` | `accent` | `accent` | `accent` |
 | `datePickerDayColor` | color | `onSurface` | `onSurface` | `onSurface` | `onSurface` | `onSurface` | `onSurface` | `onSurface` |
-| `datePickerOtherMonthColor` | color | `Dil.alpha(onSurfaceVariant, 0.7)` | `Dil.alpha(onSurfaceVariant, 0.7)` | `Dil.alpha(onSurfaceVariant, 0.7)` | `Dil.alpha(onSurfaceVariant, 0.7)` | `Dil.alpha(onSurfaceVariant, 0.7)` | `Dil.alpha(onSurfaceVariant, 0.7)` | `Dil.alpha(onSurfaceVariant, 0.7)` |
+| `datePickerOtherMonthColor` | color | `onSurfaceVariant` | `onSurfaceVariant` | `onSurfaceVariant` | `onSurfaceVariant` | `onSurfaceVariant` | `onSurfaceVariant` | `onSurfaceVariant` |
 | `datePickerDisabledColor` | color | `Dil.alpha(onSurface, 0.38)` | `Dil.alpha(onSurface, 0.38)` | `Dil.alpha(onSurface, 0.38)` | `Dil.alpha(onSurface, 0.38)` | `Dil.alpha(onSurface, 0.38)` | `Dil.alpha(onSurface, 0.38)` | `Dil.alpha(onSurface, 0.38)` |
 | `datePickerWeekdayColor` | color | `onSurfaceVariant` | `onSurfaceVariant` | `onSurfaceVariant` | `onSurfaceVariant` | `onSurfaceVariant` | `onSurfaceVariant` | `onSurfaceVariant` |
 | `datePickerHeaderColor` | color | `onSurface` | `onSurface` | `onSurface` | `onSurface` | `onSurface` | `onSurface` | `onSurface` |
@@ -458,10 +459,11 @@ declare it. They are mostly each design system's own token names --
 WinUI's for fluent, iOS's semantic colours for cupertino, Material 3's
 full role set and its shape and motion scales for materialyou.
 
-### material2 (5)
+### material2 (6)
 
 | property | type | value |
 |---|---|---|
+| `accentInk` | color | `customAccent \|\| dark ? accent : tertiary` |
 | `paneRaisedRadius` | real | `4` |
 | `scrollBarLinger` | real | `300` |
 | `scrollBarFade` | real | `250` |
@@ -615,12 +617,12 @@ full role set and its shape and motion scales for materialyou.
 | `shapeExtraLarge` | real | `28` |
 | `shapeExtraLargeIncreased` | real | `32` |
 | `shapeExtraExtraLarge` | real | `48` |
-| `motionFastSpatial` | real | `250` |
-| `motionDefaultSpatial` | real | `370` |
-| `motionSlowSpatial` | real | `500` |
-| `motionFastEffects` | real | `150` |
-| `motionDefaultEffects` | real | `200` |
-| `motionSlowEffects` | real | `300` |
+| `motionFastSpatial` | real | `reduceMotion ? 0 : 250` |
+| `motionDefaultSpatial` | real | `reduceMotion ? 0 : 370` |
+| `motionSlowSpatial` | real | `reduceMotion ? 0 : 500` |
+| `motionFastEffects` | real | `reduceMotion ? 0 : 150` |
+| `motionDefaultEffects` | real | `reduceMotion ? 0 : 200` |
+| `motionSlowEffects` | real | `reduceMotion ? 0 : 300` |
 | `buttonPressedShape` | real | `0.7` |
 | `switchIconOnColor` | color | `onPrimaryContainer` |
 | `handleWidth` | real | `4` |
@@ -629,7 +631,7 @@ full role set and its shape and motion scales for materialyou.
 | `trackStopColor` | color | `primary` |
 | `progressGap` | real | `4` |
 
-### neu (39)
+### neu (40)
 
 | property | type | value |
 |---|---|---|
@@ -641,6 +643,7 @@ full role set and its shape and motion scales for materialyou.
 | `depthShade` | real | `0.1` |
 | `depthAlpha` | real | `0.55` |
 | `highlightAlpha` | real | `0.3` |
+| `wellHighlightAlpha` | real | `0.5` |
 | `faceShade` | real | `0.03` |
 | `glintAmount` | real | `0.25` |
 | `lampDx` | real | `-Math.sin(lightAngle * Math.PI / 180)` |
@@ -678,7 +681,7 @@ full role set and its shape and motion scales for materialyou.
 - **material**: `textSize()`, `platformMenuCascade()`, `platformMenuShowDelay()`
 - **simple**: `textSize()`, `platformMenuCascade()`, `platformMenuShowDelay()`
 - **material2**: `textSize()`, `platformMenuCascade()`, `platformMenuShowDelay()`
-- **fluent**: `accentShade()`, `platformCompact()`, `textSize()`, `platformMenuCascade()`, `platformMenuShowDelay()`
+- **fluent**: `accentShade()`, `platformCompact()`, `textSize()`, `platformMenuCascade()`, `platformMenuShowDelay()`, `isControlFill()`
 - **cupertino**: `textSize()`, `platformDesktopInputs()`, `platformMenuCascade()`, `platformMenuShowDelay()`, `platformRowSeparators()`
 - **materialyou**: `variantIndex()`, `m3()`, `textSize()`, `platformMenuCascade()`, `platformMenuShowDelay()`
 - **neu**: `textSize()`, `platformMenuCascade()`, `platformMenuShowDelay()`

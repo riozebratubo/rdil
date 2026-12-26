@@ -12,9 +12,12 @@
 // `selectedFolder` is a local path once `accepted` says so -- on the desktop
 // the folder itself; on Android, whose picker hands back a document tree and
 // not a path, a copy of that tree in the app's cache (so it suits reading a
-// folder in, not writing out to it). The usual form is a URL. `currentFolder` is
-// accepted and ignored, as FileDialog's is. `errorString`, as FileDialog's:
-// why the last answer was rejected when it was not a plain cancel.
+// folder in, not writing out to it). The usual form is a URL. `currentFolder`
+// is where the picker opens (a path or a file: URL) and `acceptLabel` the word
+// on the button that takes the folder, on Windows, Linux and macOS; Android's picker
+// starts where the system says, in its own words. `rejectLabel` has no
+// counterpart in any of them. `errorString`, as FileDialog's: why the last
+// answer was rejected when it was not a plain cancel.
 //
 // It is a 0 by 0 element: written where it belongs, it takes no room.
 
@@ -37,7 +40,8 @@ FolderDialog : Item {
     property string title: ""
     property string currentFolder: ""
     property string selectedFolder: ""
-    // acceptLabel and rejectLabel: the platform's picker has its own words.
+    // acceptLabel: the button that takes the folder, where the platform's
+    // picker lets it be said. rejectLabel: none of them does.
     property string acceptLabel: ""
     property string rejectLabel: ""
     readonly property string errorString: control.dil_error
@@ -86,8 +90,8 @@ FolderDialog : Item {
 
     function dil_open() -> bool native {
         let (me, answered) = (self.dil_root_item(), self.fire_dil_answered_());
-        let title = self.title().to_string();
-        return rdil_ui::file_dialog::open_folder(self.cx(), me, &title, answered);
+        let (title, folder, accept) = (self.title().to_string(), self.current_folder().to_string(), self.accept_label().to_string());
+        return rdil_ui::file_dialog::open_folder(self.cx(), me, &title, answered, &folder, &accept);
     }
 
     Component.onDestruction: native {

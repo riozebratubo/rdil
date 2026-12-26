@@ -70,6 +70,17 @@ fn base_name(path: &str) -> String {
     path.rsplit('/').next().unwrap_or(path).to_string()
 }
 
+/// The FileChooser's current_folder, ay: the path as bytes, its NUL with it. None for no
+/// folder asked.
+fn current_folder(start_dir: &str) -> Option<Value> {
+    if start_dir.is_empty() {
+        return None;
+    }
+    let mut bytes = start_dir.as_bytes().to_vec();
+    bytes.push(0);
+    Some(Value::Bytes(bytes))
+}
+
 /// The portals' filter list, a(sa(us)).
 fn filters(list: &[FileFilter]) -> Value {
     let entry = |f: &FileFilter| {
@@ -333,6 +344,9 @@ impl Services {
         if !q.filters.is_empty() {
             o.push(("filters", filters(&q.filters)));
         }
+        if let Some(at) = current_folder(&q.start_dir) {
+            o.push(("current_folder", at));
+        }
         let title = if q.title.is_empty() { "Open" } else { &q.title };
         self.chooser("OpenFile", title, o, ticket, Pick::Open(q.clone()))
     }
@@ -356,13 +370,22 @@ impl Services {
         if !q.filters.is_empty() {
             o.push(("filters", filters(&q.filters)));
         }
+        if let Some(at) = current_folder(&q.start_dir) {
+            o.push(("current_folder", at));
+        }
         let title = if q.title.is_empty() { "Save" } else { &q.title };
         let args = vec![Value::Str(self.parent.clone()), Value::Str(title.into())];
         self.request("org.freedesktop.portal.FileChooser", "SaveFile", args, o, what)
     }
 
     pub fn pick_folder(&mut self, q: &FolderRequest, ticket: u32) -> bool {
-        let o = vec![("multiple", Value::Bool(false)), ("directory", Value::Bool(true))];
+        let mut o = vec![("multiple", Value::Bool(false)), ("directory", Value::Bool(true))];
+        if let Some(at) = current_folder(&q.start_dir) {
+            o.push(("current_folder", at));
+        }
+        if !q.accept_label.is_empty() {
+            o.push(("accept_label", Value::Str(q.accept_label.clone())));
+        }
         let title = if q.title.is_empty() { "Choose a folder" } else { &q.title };
         self.chooser("OpenFile", title, o, ticket, Pick::Folder)
     }

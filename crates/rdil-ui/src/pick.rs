@@ -42,6 +42,9 @@ pub struct OpenRequest {
     pub dest_path: String,
     /// more than one may be picked (ExistingFiles)
     pub multiple: bool,
+    /// The folder the dialog opens in (a local path), where the platform's dialog can be
+    /// told: Windows, Linux, macOS. Empty: where it last was.
+    pub start_dir: String,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -58,6 +61,9 @@ pub struct SaveRequest {
     pub confirm_overwrite: bool,
     /// defaultSuffix, without its dot
     pub default_suffix: String,
+    /// The folder the dialog opens in, as OpenRequest's. A suggested_name that is a
+    /// whole path opens in its own folder instead.
+    pub start_dir: String,
 }
 
 /// A folder, picked whole: the answer's path is a local directory (on Android a copy of
@@ -68,6 +74,11 @@ pub struct FolderRequest {
     pub dest_dir: String,
     /// Android: entries with these names, at any depth, are not copied
     pub skip_names: Vec<String>,
+    /// The folder the dialog opens in, as OpenRequest's.
+    pub start_dir: String,
+    /// The word on the button that takes the folder, where the dialog has one to set
+    /// (Windows, Linux, macOS). Empty: the platform's own.
+    pub accept_label: String,
 }
 
 /// What a host that has pickers does with a request: shows its dialog and says true, and

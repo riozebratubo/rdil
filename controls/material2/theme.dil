@@ -424,7 +424,8 @@ global Theme {
     // ---- Frame, GroupBox, Pane, Label ---------------------------------------
 
     property color paneColor:            surface
-    property color frameOutline:         outlineVariant
+    // (1.5:1 from the surface, as a rim that is all that marks the box -- controls review 2026-12-25e)
+    property color frameOutline:         dark ? "#383838" : "#d0d0d0"
     property real  frameOutlineWidth:    1
     property real  framePadding:         16
     property real  groupBoxSpacing:      8
@@ -538,11 +539,14 @@ global Theme {
     property color splitHandleColor:     outlineVariant
     property color splitHandleHoverColor:   outline
     property color splitHandlePressedColor: accent
-    property color splitGripColor:            "#00000000"
-    property real  splitGripLength:           0
-    property real  splitGripThickness:        0
-    property real  splitGripPressedLength:    0
-    property real  splitGripPressedThickness: 0
+    // The grip across the middle of the handle: what says it can be taken
+    // hold of. The line itself is a divider, 1.1 to 1.4:1 from the surface;
+    // the grip is 3:1 or better (controls review 2026-12-25e).
+    property color splitGripColor:            onSurfaceVariant
+    property real  splitGripLength:           32
+    property real  splitGripThickness:        2
+    property real  splitGripPressedLength:    16
+    property real  splitGripPressedThickness: 2
     property real  transitionDuration:   reduceMotion ? 0 : 300
 
     // ---- scroll bars ---------------------------------------------------------
