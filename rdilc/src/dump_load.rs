@@ -129,6 +129,10 @@ impl Dump<'_> {
             if s.is_const {
                 self.w(" const");
             }
+            if s.is_native {
+                self.w(" native=");
+                self.str(&s.native);
+            }
             if s.decl.kind != TypeKind::Unknown {
                 self.w(&format!(" decl={}", type_name(&s.decl)));
             }

@@ -150,6 +150,14 @@ struct Emitter<'a> {
     cur_keys: std::cell::Cell<bool>,
     /// what the function being written returns
     cur_ret: std::cell::RefCell<Option<Type>>,
+    /// The label of the merged handler's part being written: what its `return` leaves.
+    cur_leave: std::cell::RefCell<Option<String>>,
+    /// The answer that ends the parts of the handler being written (merged_part()).
+    cur_ends: std::cell::Cell<bool>,
+    /// The handler being written: its component, and its method's parameters.
+    cur_native: std::cell::RefCell<(String, String)>,
+    /// The parts written so far, which number them.
+    parts: std::cell::Cell<usize>,
 }
 
 /// A DIL name as Rust spells it: `cardWidth` is `card_width` (D26).
@@ -1384,10 +1392,11 @@ impl<'a> Emitter<'a> {
             ExprKind::Stmts => {
                 let (Some(b), Some(info)) = (e.block.as_ref(), self.cur_info()) else { return self.todo("a block with no component") };
                 let b = b.borrow();
-                let was = (self.cur_ret.replace(Some(e.ty.clone())), self.cur_k.replace(k));
+                let was = (self.cur_ret.replace(Some(e.ty.clone())), self.cur_k.replace(k), self.cur_leave.replace(None));
                 let mut out = String::new();
                 self.block(&mut out, &b.stmts, &b, info, 3);
                 self.cur_ret.replace(was.0);
+                self.cur_leave.replace(was.2);
                 self.cur_k.set(was.1);
                 // one every path of which returns has nothing after it; one that answers
                 // nothing is run for what it does
@@ -2672,7 +2681,7 @@ rdil_test::rdil_test_rows!({name}, {}, {row}, [{}], |dil_row| {{
         }
         // How a failed check leaves: a function that answers something answers its type's
         // default, the test having already failed.
-        let stop = if self.cur_ret.borrow().is_some() { "return Default::default();" } else { "return;" };
+        let stop = format!("{}{};", self.leave(), if self.cur_ret.borrow().is_some() { " Default::default()" } else { "" });
         let k = Ek::default();
         let arg = |i: usize| e.a.get(i).map_or("0".to_string(), |x| self.ex(x, k));
         // the frames a try... runs while it waits, on the machine's clock
@@ -2878,6 +2887,41 @@ rdil_test::rdil_test_rows!({name}, {}, {row}, [{}], |dil_row| {{
         }
     }
 
+    /// One of the handlers merged into one: a labelled block its `return` leaves, so that the
+    /// next runs; native code is a method of its own. Of those that answer something -- Back
+    /// taken, a close refused -- the first that does is the answer, and the rest do not run.
+    fn merged_part(&self, o: &mut String, s: &Stmt, body: &Body, info: &Info, depth: usize) {
+        let ind = " ".repeat(depth * 4);
+        let n = self.parts.get();
+        self.parts.set(n + 1);
+        if s.is_native {
+            let (name, params) = self.cur_native.borrow().clone();
+            let ret = if self.cur_ret.borrow().is_some() { "bool" } else { "" };
+            o.push_str(&self.native_run(&name, &format!("part{n}"), &s.handler_params, &s.native, s.native_line, (&params, ret), true));
+        }
+        let label = format!("'dil_part{n}");
+        let answers = self.cur_ret.borrow().is_some();
+        // true ends onBackPressed and the app's onClosing; false a Window's dil_closing, which
+        // answers whether it may close
+        let ends = self.cur_ends.get();
+        if !s.is_native {
+            let _ = writeln!(o, "{ind}{}{label}: {{", if answers { "let dil_answer: bool = " } else { "" });
+            let outer = self.cur_leave.replace(Some(label));
+            self.block(o, &s.body, body, info, depth + 1);
+            self.cur_leave.replace(outer);
+            let _ = if answers { writeln!(o, "{ind}    {}\n{ind}}};", !ends) } else { writeln!(o, "{ind}}}") };
+        }
+        if answers {
+            let _ = writeln!(o, "{ind}if dil_answer == {ends} {{\n{ind}    return {ends};\n{ind}}}");
+        }
+    }
+
+    /// How a statement leaves what it is in: `return`, or `break` out of the handler it is part
+    /// of.
+    fn leave(&self) -> String {
+        self.cur_leave.borrow().as_ref().map_or_else(|| "return".to_string(), |l| format!("break {l}"))
+    }
+
     fn stmt(&self, o: &mut String, s: &Stmt, body: &Body, info: &Info, depth: usize) {
         // --debug-lines: this statement's Rust is its .dil line
         if s.loc.file == 0 {
@@ -2888,6 +2932,7 @@ rdil_test::rdil_test_rows!({name}, {}, {row}, [{}], |dil_row| {{
         // (a local's values and what is answered are in the binding's units; the rest are plain)
         let units = self.cur_k.get();
         match s.kind {
+            StmtKind::Block if s.handler_part => self.merged_part(o, s, body, info, depth),
             StmtKind::Block => {
                 // `benchmark { }`: run again and again, timed (rdil_test's BenchLoop)
                 if s.name == "benchmark" {
@@ -2991,10 +3036,10 @@ rdil_test::rdil_test_rows!({name}, {}, {row}, [{}], |dil_row| {{
             StmtKind::Return => match s.value.as_deref() {
                 Some(v) => {
                     let ret = self.cur_ret.borrow().clone();
-                    let _ = writeln!(o, "{ind}return {};", ret.map_or_else(|| self.ex(v, units), |t| self.as_type(v, &t, units)));
+                    let _ = writeln!(o, "{ind}{} {};", self.leave(), ret.map_or_else(|| self.ex(v, units), |t| self.as_type(v, &t, units)));
                 }
                 None => {
-                    let _ = writeln!(o, "{ind}return{};", if self.cur_ret.borrow().is_some() { " Default::default()" } else { "" });
+                    let _ = writeln!(o, "{ind}{}{};", self.leave(), if self.cur_ret.borrow().is_some() { " Default::default()" } else { "" });
                 }
             },
             StmtKind::Break => {
@@ -5725,7 +5770,7 @@ rdil_test::rdil_test_rows!({name}, {}, {row}, [{}], |dil_row| {{
                 if h.kind != HandlerKind::Clicked && h.kind != HandlerKind::FuncOverride && h.kind != HandlerKind::StackEvent && h.kind != HandlerKind::ViewEvent && !Self::table_signal(e, h) && !Self::block_signal(e, h) && !Self::group_signal(e, h) && !global_watch && !polled && !signal && !own && !heard && !keys && !watch && !completed && !((Self::is_lifecycle(h) || h.kind == HandlerKind::Destruction) && written.owning_repeat.is_none() && !h.has_param_list) && Self::elem_signal(e, h).is_none() {
                     self.todo(&format!("a handler of this kind ({:?} on {} field={} own={} global={} params={} inst={} prop={})", h.kind, e.kind, h.rt_field, h.own_signal, h.signal_global.is_some(), h.has_param_list, e.instance_of.is_some(), h.prop.is_some()));
                 }
-                if h.is_native && matches!(h.kind, HandlerKind::Keys | HandlerKind::BackPressed | HandlerKind::AppClosing) {
+                if h.has_native() && h.kind == HandlerKind::Keys {
                     self.todo("a native handler in a repeated block, or one with parameters");
                 }
             }
@@ -7160,10 +7205,13 @@ rdil_test::rdil_test_rows!({name}, {}, {row}, [{}], |dil_row| {{
                 let _ = writeln!(o, "        let (p_key, p_modifiers, p_text, p_is_auto_repeat, p_count) = (ev.key, ev.modifiers, ev.text.clone(), ev.auto_repeat, ev.count);");
             }
             if h.is_native {
-                o.push_str(&self.native_handler(name, h, &params));
+                o.push_str(&self.native_handler(name, h, &params, &if back { "bool".to_string() } else { answers.as_ref().map_or(String::new(), |t| self.rust_type(t)) }));
             } else {
+                self.cur_ends.set(back);
+                *self.cur_native.borrow_mut() = (name.to_string(), params.clone());
                 self.block(o, &h.body.stmts, &h.body, info, 2);
                 o.push_str(&self.dl_back());
+                self.cur_ends.set(false);
             }
             if back {
                 let _ = writeln!(o, "        false");
@@ -7196,6 +7244,7 @@ rdil_test::rdil_test_rows!({name}, {}, {row}, [{}], |dil_row| {{
             if fd.is_native {
                 o.push_str(&self.native_function(name, fd));
             } else {
+                *self.cur_native.borrow_mut() = (name.to_string(), String::new());
                 self.block(o, &fd.body.stmts, &fd.body, info, 2);
                 o.push_str(&self.dl_back());
                 if !void {
@@ -8835,7 +8884,7 @@ impl SlotStmt {
 impl<'a> Emitter<'a> {
     /// An emitter for writing tables over an analyzed file (dyn_table.rs), not a screen.
     pub(crate) fn for_tables(f: &'a File, infos: &'a [Info], opt: &'a EmitOptions) -> Emitter<'a> {
-        Emitter { f, infos, opt, pct_unit: std::cell::Cell::new(false), missing: std::cell::RefCell::new(Vec::new()), cur_watch: std::cell::RefCell::new(Vec::new()), cur_name: std::cell::RefCell::new(String::new()), cur_k: Default::default(), kids: Default::default(), made: Default::default(), here: Default::default(), cur_up: std::cell::Cell::new(false), cur_from: std::cell::Cell::new(None), cur_f32_params: std::cell::Cell::new(false), cur_keys: std::cell::Cell::new(false), cur_ret: std::cell::RefCell::new(None) }
+        Emitter { f, infos, opt, pct_unit: std::cell::Cell::new(false), missing: std::cell::RefCell::new(Vec::new()), cur_watch: std::cell::RefCell::new(Vec::new()), cur_name: std::cell::RefCell::new(String::new()), cur_k: Default::default(), kids: Default::default(), made: Default::default(), here: Default::default(), cur_up: std::cell::Cell::new(false), cur_from: std::cell::Cell::new(None), cur_f32_params: std::cell::Cell::new(false), cur_keys: std::cell::Cell::new(false), cur_ret: std::cell::RefCell::new(None), cur_leave: Default::default(), cur_ends: Default::default(), cur_native: Default::default(), parts: Default::default() }
     }
 
     pub(crate) fn create_pub(&self, e: &Element) -> String {
@@ -8858,7 +8907,7 @@ pub fn emit(f: &File, infos: &[Info], opt: &EmitOptions) -> Result<String, Vec<S
 }
 
 fn new_emitter<'a>(f: &'a File, infos: &'a [Info], opt: &'a EmitOptions) -> Emitter<'a> {
-    Emitter { f, infos, opt, pct_unit: std::cell::Cell::new(false), missing: std::cell::RefCell::new(Vec::new()), cur_watch: std::cell::RefCell::new(Vec::new()), cur_name: std::cell::RefCell::new(String::new()), cur_k: Default::default(), kids: Default::default(), made: Default::default(), here: Default::default(), cur_up: std::cell::Cell::new(false), cur_from: std::cell::Cell::new(None), cur_f32_params: std::cell::Cell::new(false), cur_keys: std::cell::Cell::new(false), cur_ret: std::cell::RefCell::new(None) }
+    Emitter { f, infos, opt, pct_unit: std::cell::Cell::new(false), missing: std::cell::RefCell::new(Vec::new()), cur_watch: std::cell::RefCell::new(Vec::new()), cur_name: std::cell::RefCell::new(String::new()), cur_k: Default::default(), kids: Default::default(), made: Default::default(), here: Default::default(), cur_up: std::cell::Cell::new(false), cur_from: std::cell::Cell::new(None), cur_f32_params: std::cell::Cell::new(false), cur_keys: std::cell::Cell::new(false), cur_ret: std::cell::RefCell::new(None), cur_leave: Default::default(), cur_ends: Default::default(), cur_native: Default::default(), parts: Default::default() }
 }
 
 #[cfg(test)]

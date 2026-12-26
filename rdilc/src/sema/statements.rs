@@ -165,7 +165,17 @@ impl Sema<'_> {
                 let mut body = std::mem::take(&mut s.body);
                 let flow = self.block(f, &mut body, env);
                 s.body = body;
-                flow
+                // (a merged handler's `return` leaves it, and the next one runs)
+                if !s.handler_part {
+                    return flow;
+                }
+                // (in a function -- a Window's dil_closing -- its native code may do anything)
+                if s.is_native && env.fn_ >= 0 {
+                    let i = &mut self.fns[env.fn_ as usize];
+                    i.reads.deps.push(0);
+                    i.writes = "runs native C++ with no reads(...)".into();
+                }
+                Flow::Next
             }
             StmtKind::Let => {
                 self.let_(f, s, env);

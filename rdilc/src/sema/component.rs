@@ -294,9 +294,9 @@ impl Sema<'_> {
         // Functions first: a binding that calls one depends on everything it reads, through
         // every call it makes, and that must be known before any binding is checked. A
         // native body sees every element by its id, next to `self` and `c`.
-        let mut any_native = f.components[ci].funcs.iter().any(|x| x.is_native);
+        let mut any_native = f.components[ci].funcs.iter().any(|x| x.natives().next().is_some());
         for &e in &self.info().elements {
-            any_native = any_native || f.elem(e).handlers.iter().any(|h| h.is_native);
+            any_native = any_native || f.elem(e).handlers.iter().any(|h| h.has_native());
         }
         if any_native {
             for e in self.info().elements.clone() {

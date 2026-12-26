@@ -58,6 +58,23 @@ fn has_return(b: &Block) -> bool {
     b.iter().any(|s| s.kind == StmtKind::Return || has_return(&s.body) || has_return(&s.else_body))
 }
 
+/// What a handler does, taken out of it as the parts of a merged one: itself, or the parts it
+/// already is. `sees`: what its body calls the event's parameters.
+fn take_parts(h: &mut Handler, sees: Vec<String>) -> Vec<Stmt> {
+    let stmts = std::mem::take(&mut h.body.stmts);
+    if h.merged {
+        return stmts;
+    }
+    let mut part = Stmt::new(StmtKind::Block, stmts.first().map_or(h.loc, |s| s.loc));
+    part.handler_part = true;
+    part.handler_params = sees;
+    part.is_native = h.is_native;
+    part.native = std::mem::take(&mut h.native);
+    part.native_line = h.native_line;
+    part.body = stmts;
+    vec![part]
+}
+
 fn find_prop(c: &Component, n: &str) -> Option<usize> {
     c.props.iter().position(|p| p.name == n || (!p.dotted.is_empty() && p.dotted == n))
 }
@@ -549,16 +566,16 @@ pub fn inherit(d: &mut Component, b: &mut Component, structs: &BTreeSet<String>,
         };
         let same_native = a[br.idx()].handlers[si].is_native;
         let same_returns = has_return(&a[br.idx()].handlers[si].body.stmts);
-        if same_native || h.is_native || same_returns {
+        // `textFromValue: function(value) { ... }` is what the component answers with, not
+        // something that happened: there is one.
+        if (h.function_value || a[br.idx()].handlers[si].function_value) && (same_native || h.is_native || same_returns) {
             err!(
-                                h.loc,
-                format!(
-                    "'{}' is also handled by {}, and the two handlers cannot be run one after the other because one is native C++ or the base's returns early; put what yours does in a function the base's handler calls, or the other way round",
-                    h.name, b.name
-                ),
+                h.loc,
+                format!("'{}' is also given by {}, and a function given as a value cannot be run after another that is native C++ or returns; give it in one of the two", h.name, b.name),
             );
             continue;
         }
+        let (base_sees, mut mine_sees);
         // one handler takes one parameter list: the derived's statements read the
         // signal's values under the names the merged handler gives them
         {
@@ -578,26 +595,35 @@ pub fn inherit(d: &mut Component, b: &mut Component, structs: &BTreeSet<String>,
             let same = &mut a[br.idx()].handlers[si];
             let base_names = if same.has_param_list { same.param_names.clone() } else { declared.clone() };
             let mine = if h.has_param_list { h.param_names.clone() } else { declared.clone() };
+            (base_sees, mine_sees) = (base_names.clone(), mine.clone());
             if !same.has_param_list && h.has_param_list && declared.is_empty() {
                 // a built-in signal whose names the base did not write: the derived's list
                 // is the merged handler's
                 same.has_param_list = true;
                 same.param_names = h.param_names.clone();
-            } else {
+            } else if !h.is_native {
+                // (native code keeps its names: the emitter hands it the values under them)
                 rename_params(&mut h.body.stmts, &mine, &base_names);
+                if !base_names.is_empty() {
+                    mine_sees = base_names;
+                }
             }
         }
-        // each keeps its own variables: the base's statements, then the derived's, each in
-        // a block of its own
+        // each a body of its own, with its own variables and its own `return`: the base's,
+        // then the derived's. As the component goes away it is the other way round, as
+        // destructors run: the derived's still finds what it is based on whole.
         let same = &mut a[br.idx()].handlers[si];
-        let mut merged = Vec::new();
-        for part in [std::mem::take(&mut same.body.stmts), std::mem::take(&mut h.body.stmts)] {
-            let loc = part.first().map_or(h.loc, |s| s.loc);
-            let mut blk = Stmt::new(StmtKind::Block, loc);
-            blk.body = part;
-            merged.push(blk);
+        // (native code that names none sees the signal's own as Rust spells them)
+        let rust = |h: &Handler, sees: Vec<String>| if h.is_native && !h.has_param_list { sees.iter().map(|n| crate::emit::snake(n).trim_start_matches("r#").to_string()).collect() } else { sees };
+        let (base_sees, mine_sees) = (rust(same, base_sees), rust(&h, mine_sees));
+        let (mut first, mut then) = (take_parts(same, base_sees), take_parts(&mut h, mine_sees));
+        if h.name == "Component.onDestruction" {
+            std::mem::swap(&mut first, &mut then);
         }
-        same.body.stmts = merged;
+        first.append(&mut then);
+        same.body.stmts = first;
+        same.merged = true;
+        same.is_native = false;
     }
 
     // ---- what is written inside ----

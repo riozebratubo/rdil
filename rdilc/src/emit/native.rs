@@ -18,7 +18,7 @@ impl<'a> Emitter<'a> {
     pub(super) fn uses_me(&self, info: &Info) -> bool {
         let Some(c) = info.comp.map(|c| &self.f.components[c.idx()]) else { return false };
         let asks = |t: &str| t.contains("me()");
-        !c.imported && (c.funcs.iter().any(|f| f.is_native && asks(&f.native)) || info.elements.iter().any(|&e| self.el(e).handlers.iter().any(|h| h.is_native && asks(&h.native))))
+        !c.imported && (c.funcs.iter().any(|f| f.natives().any(asks)) || info.elements.iter().any(|&e| self.el(e).handlers.iter().any(|h| h.natives().any(asks))))
     }
 
     /// Whether anything in the file asks for `self.me()`.
@@ -29,7 +29,7 @@ impl<'a> Emitter<'a> {
     fn has_native(&self, info: &Info) -> bool {
         let Some(c) = info.comp.map(|c| &self.f.components[c.idx()]) else { return false };
         // (an imported component's view is its own module's)
-        !c.imported && (c.funcs.iter().any(|f| f.is_native) || info.elements.iter().any(|&e| self.el(e).handlers.iter().any(|h| h.is_native)))
+        !c.imported && (c.funcs.iter().any(|f| f.natives().next().is_some()) || info.elements.iter().any(|&e| self.el(e).handlers.iter().any(|h| h.has_native())))
     }
 
     /// The typed accessor of an element: the tree's method and the type it lends.
@@ -183,24 +183,43 @@ impl<'a> Emitter<'a> {
     /// The body of a native handler, inside its method. `params` are the generated
     /// method's (`, mut p_x: T`); the body names each as the handler wrote it, or as the
     /// signal declares it.
-    pub(super) fn native_handler(&self, name: &str, h: &Handler, params: &str) -> String {
-        let n = h.index;
+    pub(super) fn native_handler(&self, name: &str, h: &Handler, params: &str, ret: &str) -> String {
+        self.native_run(name, &h.index.to_string(), &h.param_names, &h.native, h.native_line, (params, ret), false)
+    }
+
+    /// Native code of a handler, or of one merged into it (`n` tells them apart), run where it
+    /// stands: a method of the native view, so its `return` leaves it alone. `names` is what
+    /// it calls the parameters; `ret`, what it answers, or nothing.
+    pub(super) fn native_run(&self, name: &str, n: &str, names: &[String], native: &str, line: i32, (params, ret): (&str, &str), shared: bool) -> String {
         let (mut takes, mut gives) = (String::new(), Vec::new());
         let carried = params.split(", mut ").skip(1).filter_map(|p| p.split_once(": "));
         for (i, (passed, ty)) in carried.enumerate() {
-            let own = h.param_names.get(i).map_or_else(|| passed.trim_start_matches("p_").to_string(), Clone::clone);
+            let own = names.get(i).map_or_else(|| passed.trim_start_matches("p_").to_string(), Clone::clone);
             // (a sender's `from` comes before the first `mut`, so it is in none of these)
             takes += &format!(", p_{own}: {ty}");
-            gives.push(passed.to_string());
+            // (the handlers after it get the values too)
+            gives.push(if shared { format!("{passed}.clone()") } else { passed.to_string() });
         }
+        // (what answers something: a part's is weighed by the handler, a whole handler's is its)
+        let returns = if ret.is_empty() { String::new() } else { format!(" -> {ret}") };
+        let before = match (ret.is_empty(), shared) {
+            (true, _) => "",
+            (_, true) => "let dil_answer: bool = ",
+            (_, false) => "return ",
+        };
+        let up = match (self.cur_up.get(), shared) {
+            (false, _) => "None",
+            (_, true) => "Some(&mut *up)",
+            (_, false) => "Some(up)",
+        };
         format!("        impl {name}Native<'_> {{
             #[allow(unused_variables)]
-            fn dil_h{n}(&mut self{takes}) {{
+            fn dil_h{n}(&mut self{takes}){returns} {{
 {}{}
 {}            }}
         }}
-        {name}Native {{ this: self, cx, c, up: Some(up) }}.dil_h{n}({});
-", self.dl_native(h.native_line), h.native, self.dl_back(), gives.join(", "))
+        {before}{name}Native {{ this: self, cx, c, up: {up} }}.dil_h{n}({});
+", self.dl_native(line), native, self.dl_back(), gives.join(", "))
     }
 
     /// The body of a native function, inside its method.

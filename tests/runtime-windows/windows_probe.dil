@@ -4,6 +4,7 @@
 global Tally {
     property int inits: 0
     property int closings: 0
+    property int stricter: 0
 }
 
 // A component built on Window, with handlers of its own beside the base's.
@@ -23,6 +24,23 @@ DocWin : Window {
         }
     }
     Label { text: "doc {dw.serial}" }
+}
+
+// Based on it, with an answer of its own: asked only when the base's lets it close.
+StrictWin : DocWin {
+    id: sw
+    property bool keep: false
+    onClosing: (ev) => {
+        Tally.stricter += 1
+        if sw.keep { ev.accepted = false; return }
+    }
+}
+
+// ...and a third, native: what it returns is whether the window may close.
+HeldWin : StrictWin {
+    id: hw
+    property bool hold: false
+    onClosing: native { return !self.hold(); }
 }
 
 WindowsProbe : Item {
@@ -95,6 +113,22 @@ WindowsProbe : Item {
         let d = root.last
         d.veto = true
     }
+    property HeldWin strict
+    function openStrict() {
+        root.strict = HeldWin.create(box, { serial: 50 })
+        root.strict.show()
+    }
+    function strictAnswers(veto: bool, keep: bool, hold: bool) {
+        let d = root.strict
+        d.veto = veto
+        d.keep = keep
+        d.hold = hold
+    }
+    // Native on an instance, with no other to go before it.
+    Window { id: stuck; title: "Stuck"; onClosing: native { return false; } }
+    function showStuck() { stuck.show() }
+    function closeStuck() { Windows.close(stuck) }
+    function closeStrict() { Windows.close(root.strict) }
     function closeLastThroughWindows() { Windows.close(root.last) }
     // Made and not kept: windows that may land where a destroyed one was.
     function makeOthers() {

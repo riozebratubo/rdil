@@ -95,7 +95,7 @@ const CAP: usize = 2000;
 rdil_test!(Windows, registry_follows_shown_and_hidden, {
     let (mut s, told) = hosted();
     verify!(s.settle(CAP));
-    compare!(s.listed(), 8); // tool, inner, free, given, kept, appModal, appModal2, helper
+    compare!(s.listed(), 9); // tool, inner, free, given, kept, appModal, appModal2, helper, stuck
     compare!(s.open(), 0);
     compare!(s.up(), 0);
 
@@ -158,6 +158,32 @@ rdil_test!(Windows, created_while_running, {
     // the host hears of the destroyed one -- after it was closed -- and of no other
     compare!(told.borrow().forgotten.clone(), vec!["doc 1".to_string()]);
     verify!(told.borrow().closed.iter().any(|t| t == "doc 1"));
+});
+
+// Three onClosing, one based on another and the last native: the first to refuse is the answer.
+rdil_test!(Windows, every_closing_is_asked, {
+    let (mut s, _told) = hosted();
+    verify!(s.settle(CAP));
+    call!(s, fn_open_strict);
+    verify!(s.settle(CAP));
+    let open = s.open();
+    let (base, own) = (Tally::closings(s.cx()), Tally::stricter(s.cx()));
+    // (what each refuses; how often each was asked by then; whether the window is still open)
+    for (veto, keep, hold, asked, stricter, stays) in [(true, false, false, 1, 0, true), (false, true, false, 2, 1, true), (false, false, true, 3, 2, true), (false, false, false, 4, 3, false)] {
+        s.call_with(move |p, cx, c| p.fn_strict_answers(cx, c, &mut NoUp, veto, keep, hold));
+        call!(s, fn_close_strict);
+        verify!(s.settle(CAP));
+        compare!(Tally::closings(s.cx()), base + asked);
+        compare!(Tally::stricter(s.cx()), own + stricter);
+        compare!(s.open(), if stays { open } else { open - 1 });
+    }
+    // native on an instance, with no other to go before it
+    call!(s, fn_show_stuck);
+    verify!(s.settle(CAP));
+    compare!(s.open(), open);
+    call!(s, fn_close_stuck);
+    verify!(s.settle(CAP));
+    compare!(s.open(), open);
 });
 
 rdil_test!(Windows, from_delegates, {

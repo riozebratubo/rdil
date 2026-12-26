@@ -1,0 +1,72 @@
+// Handlers of one event on a component and on what it is based on: each is a body
+// of its own, so one that returns early does not keep the next from running, and
+// any of them may be native. What ran, in order, is told to `note`.
+native {
+thread_local! {
+    pub static TRAIL: std::cell::RefCell<String> = const { std::cell::RefCell::new(String::new()) };
+}
+pub fn trail(s: &str) {
+    TRAIL.with(|t| t.borrow_mut().push_str(&format!("{s} ")));
+}
+}
+
+Source : Item {
+    id: src
+    width: 10
+    height: 10
+    property string tag: ""
+    signal picked(which: int, why: string)
+    function pick(which: int, why: string) { picked(which, why) }
+    function note(s: string) native { trail(&s); }
+}
+
+First : Source {
+    id: first
+    property int stopAt: 0
+    onPicked: (n, w) => {
+        let said = "first" + n + w
+        if n == 1 { note("first-left"); return }
+        note(said)
+    }
+    Keys.onPressed: (event) => {
+        note("key-first")
+        if event.key == Dil.Key_A { event.accepted = true; return }
+        note("key-first-end")
+    }
+    onBackPressed: {
+        note("back-first")
+        if first.stopAt == 1 { return true }
+    }
+    Component.onDestruction: { note("gone-first"); return }
+}
+
+// Native, under names of its own that are the base's swapped round.
+Second : First {
+    id: second
+    onPicked: (w, n) => native {
+        trail(&format!("second{p_w}{p_n}"));
+        if p_w == 1 {
+            return;
+        }
+        trail("second-end");
+    }
+    onBackPressed: native { trail("back-second"); return self.stop_at() == 2; }
+    Component.onDestruction: native { trail("gone-second"); return; }
+}
+
+// Native again, under the signal's own names.
+Third : Second {
+    id: third
+    onPicked: native { trail(&format!("third{p_which}{p_why}")); }
+    Keys.onPressed: (e) => { note(e.accepted ? "key-third-taken" : "key-third") }
+}
+
+HandlersProbe : Third {
+    id: root
+    width: 100
+    height: 100
+    focus: true
+    onPicked: { let said = "last" + which + why; note(said) }
+    onBackPressed: { note("back-last"); return root.stopAt == 3 }
+    Component.onDestruction: { note("gone-last") }
+}

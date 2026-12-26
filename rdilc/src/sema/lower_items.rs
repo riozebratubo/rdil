@@ -199,8 +199,9 @@ impl Sema<'_> {
                 fd.params[k].name = n.clone();
             }
             fd.body = h.body;
-            fd.is_native = false;
-            fd.native.clear();
+            fd.is_native = h.is_native;
+            fd.native = h.native;
+            fd.native_line = h.native_line;
         }
     }
 

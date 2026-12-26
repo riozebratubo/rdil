@@ -204,20 +204,34 @@ fn closing_block(b: &mut Block, param: &str, negate: bool) {
 
 /// `close.accepted = false` becomes the handler's answer: a local it returns.
 fn lower_closing(h: &mut Handler, negate: bool) {
-    let param = h.param_names.first().cloned().unwrap_or_else(|| "close".into());
-    closing_block(&mut h.body.stmts, &param, negate);
-    let mut let_ = Stmt::new(StmtKind::Let, h.loc);
-    let_.name = ACCEPTED.into();
-    let_.value = Some(Box::new(bool_lit(h.loc, true)));
-    h.body.stmts.insert(0, let_);
+    if h.merged {
+        // each answers for itself: the first to refuse is the answer
+        for s in h.body.stmts.iter_mut().filter(|s| !s.is_native) {
+            closing_body(&mut s.body, s.handler_params.first(), negate, s.loc);
+        }
+        let mut ret = Stmt::new(StmtKind::Return, h.loc);
+        ret.value = Some(Box::new(bool_lit(h.loc, !negate)));
+        h.body.stmts.push(ret);
+    } else if !h.is_native {
+        closing_body(&mut h.body.stmts, h.param_names.first(), negate, h.loc);
+    }
     h.param_names.clear();
     h.has_param_list = false;
-    if h.body.stmts.last().is_some_and(|s| s.kind == StmtKind::Return) {
+}
+
+/// One handler's statements; `param` is what they call the close event.
+fn closing_body(stmts: &mut Block, param: Option<&String>, negate: bool, at: Loc) {
+    closing_block(stmts, param.map_or("close", |p| p.as_str()), negate);
+    let mut let_ = Stmt::new(StmtKind::Let, at);
+    let_.name = ACCEPTED.into();
+    let_.value = Some(Box::new(bool_lit(at, true)));
+    stmts.insert(0, let_);
+    if stmts.last().is_some_and(|s| s.kind == StmtKind::Return) {
         return; // it ends with one of its own, which returns the answer now
     }
-    let mut ret = Stmt::new(StmtKind::Return, h.loc);
-    ret.value = Some(closing_result(negate, h.loc));
-    h.body.stmts.push(ret);
+    let mut ret = Stmt::new(StmtKind::Return, at);
+    ret.value = Some(closing_result(negate, at));
+    stmts.push(ret);
 }
 
 /// onClosing.

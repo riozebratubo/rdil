@@ -1189,8 +1189,22 @@ itself based on another works, to any depth. What this means:
 - **A handler on the root** of a signal the base declares runs *after* the base's
   own, with variables of its own; an `on<Signal>` a component writes on its own
   root is otherwise an error, and here it is what makes a derived component
-  useful. Two handlers cannot be merged when either is native Rust or the base's
-  returns early; say so in a function and call it.
+  useful. Each handler is a body of its own: a `return` leaves that one and the
+  next still runs, and any of them, at any level, may be native Rust (all but `Keys.on...`: rdilc does not
+  emit those native yet). Three
+  events have a rule of their own:
+  - `onBackPressed` and `onClosing` answer something, so they are asked in that
+    order until one takes the key or refuses to close; the rest are not asked. A
+    native one returns a bool: from `onBackPressed`, whether it took the key; from
+    an ApplicationWindow's `onClosing`, whether it *refuses*; from a Window's,
+    whether the window *may* close.
+  - `Keys.on...` handlers all run, and share the event: what one did to
+    `accepted` the next one sees.
+  - `Component.onDestruction` runs the other way round, the derived's *first*, as
+    C++ destructors do: it still finds the base whole.
+
+  A function given as a value (`textFromValue: function(value) { ... }`) is an
+  answer rather than an event: a base and what is based on it cannot both give one.
 - **States and animation**: a component has one set; a base that has states and a
   derived that adds some is an error.
 

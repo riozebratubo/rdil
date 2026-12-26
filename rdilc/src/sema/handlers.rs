@@ -159,8 +159,13 @@ impl Sema<'_> {
                 ..Env::default()
             };
             let flow = self.handler_body(f, el, k, &mut env);
+            // Native code: nothing here says what it returns or writes.
+            let native = f.elem(el).handlers[k].is_native;
+            if native {
+                self.scratch.strings[writes] = "is native C++ with no reads(...)".into();
+            }
             // As function() says it (S3-5): the lambda would fall off its end.
-            if ret.kind != TypeKind::Void && ret.kind != TypeKind::Unknown && flow != Flow::Exit {
+            if !native && ret.kind != TypeKind::Void && ret.kind != TypeKind::Unknown && flow != Flow::Exit {
                 self.d.error(hloc, format!("the function given to '{hname}' does not return a {} on every path; end it with a return", type_name(&ret)));
             }
             // A pure `property function` may be called from the component's own bindings,
@@ -210,6 +215,7 @@ impl Sema<'_> {
             }
             if let Some(sig) = h.signal_of.filter(|_| !h.param_names.is_empty()) {
                 let mut d = callback_decl(f, sig).clone();
+                let own: Vec<String> = d.params.iter().map(|p| crate::emit::snake(&p.name).trim_start_matches("r#").to_string()).collect();
                 for (i, n) in h.param_names.iter().enumerate() {
                     d.params[i].name = n.clone();
                 }
@@ -217,6 +223,10 @@ impl Sema<'_> {
                 let h = &mut f.elem_mut(el).handlers[k];
                 h.own_decl = Some(Rc::new(d));
                 h.signal_of = Some(sig);
+                // a merged handler's native code that names none sees the signal's own
+                for s in h.body.stmts.iter_mut().filter(|s| s.handler_part && s.is_native && s.handler_params.is_empty()) {
+                    s.handler_params = own.clone();
+                }
             }
         }
 

@@ -990,9 +990,10 @@ it's a use-site value.
 
 A component based on a component based on a control works too, to any depth
 (`ConfirmDangerButton : DangerButton { ... }`). Handlers you write on the root
-for a base signal run after the base's own. One limit: if either handler is
-native Rust or the base's returns early, the two can't be merged. Put the work
-in a function and call it.
+for a base signal run after the base's own, even when the base's returns early,
+and either may be native Rust. `Component.onDestruction` is the exception to the
+order: yours runs first, then the base's. The reference's "A handler on the root" has
+the rules for `onBackPressed`, `onClosing` and `Keys`.
 
 ### Children inside a control
 

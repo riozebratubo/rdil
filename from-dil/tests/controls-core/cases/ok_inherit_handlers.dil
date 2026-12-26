@@ -1,0 +1,33 @@
+// expect: ok
+// A base and what is based on it handle the same event: both run, whatever the
+// first one returns.
+Base : Dialog {
+    id: root
+    property int n: 0
+    Component.onCompleted: { if root.n > 5 { return } root.n = 1 }
+    Component.onDestruction: { return }
+}
+
+Derived : Base {
+    Component.onCompleted: { root.n = 2 }
+    Component.onDestruction: { console.log("gone") }
+}
+
+Third : Derived {
+    id: third
+    Component.onCompleted: { if third.n == 2 { return } third.n = 3 }
+}
+
+// The app's window: each may refuse to close, under a name of its own.
+Shell : ApplicationWindow {
+    id: shell
+    property bool edited: false
+    onClosing: (close) => { if shell.edited { close.accepted = false; return } }
+}
+
+Main : Shell {
+    id: main
+    property bool busy: false
+    onClosing: (ev) => { ev.accepted = !main.busy }
+    Third { id: dlg }
+}

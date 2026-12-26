@@ -94,10 +94,10 @@ pub fn mark_paint_caches(f: &File, info: &Info) -> HashSet<ElemId> {
     moved.extend(info.anims.iter().filter_map(|a| a.elem));
     moved.extend(comp.props.iter().filter_map(|p| p.alias_elem));
 
-    let mut natives: Vec<&str> = comp.funcs.iter().filter(|fun| fun.is_native).map(|fun| fun.native.as_str()).collect();
+    let mut natives: Vec<&str> = comp.funcs.iter().flat_map(|fun| fun.natives()).collect();
     for &id in &info.elements {
         let e = f.elem(id);
-        natives.extend(e.handlers.iter().filter(|h| h.is_native).map(|h| h.native.as_str()));
+        natives.extend(e.handlers.iter().flat_map(|h| h.natives()));
         moved.extend(e.anim_props.iter().filter_map(|r| r.elem));
         moved.extend(e.anim_items.iter().copied());
         moved.extend(e.trans_targets.iter().copied());

@@ -598,6 +598,18 @@ pub struct Stmt {
     pub path_param: Option<String>,
     /// For over a list: iterate over a copy (the body may change the list)
     pub copy: bool,
+
+    /// Block: one of the handlers of an event that a base and what is based on it both
+    /// handle (inherit.rs). They run one after the other, and a `return` in one leaves that
+    /// one only.
+    pub handler_part: bool,
+    /// ...what it calls the event's parameters, in order; empty for the names the event
+    /// gives them
+    pub handler_params: Vec<String>,
+    /// ...written `native { ... }`: its Rust, and `body` is empty
+    pub is_native: bool,
+    pub native: String,
+    pub native_line: i32,
 }
 
 impl Stmt {
@@ -766,6 +778,13 @@ impl FuncDecl {
     pub fn new() -> FuncDecl {
         FuncDecl { ret: Type::of(TypeKind::Void), key_param: -1, ..FuncDecl::default() }
     }
+
+    /// Every piece of Rust it has: its own, or -- a Window's `dil_closing`, given the bodies of
+    /// several onClosing -- those of the handlers merged into it.
+    pub fn natives(&self) -> impl Iterator<Item = &str> {
+        let own = self.is_native.then_some(self.native.as_str());
+        own.into_iter().chain(self.body.stmts.iter().filter(|s| s.handler_part && s.is_native).map(|s| s.native.as_str()))
+    }
 }
 
 /// `rows test_add { row "zero" { a: 0; want: 1 } ... }` in a TestCase.
@@ -905,10 +924,23 @@ pub struct Handler {
     pub is_native: bool,
     pub native: String,
     pub native_line: i32,
+    /// its body is several handlers' (`Stmt::handler_part`), a base's and its derived's
+    pub merged: bool,
     pub index: i32,
 }
 
 impl Handler {
+    /// Every piece of Rust it has: its own, or those of the handlers merged into it.
+    pub fn natives(&self) -> impl Iterator<Item = &str> {
+        let own = self.is_native.then_some(self.native.as_str());
+        let parts = self.body.stmts.iter().filter(|s| self.merged && s.handler_part && s.is_native).map(|s| s.native.as_str());
+        own.into_iter().chain(parts)
+    }
+
+    pub fn has_native(&self) -> bool {
+        self.natives().next().is_some()
+    }
+
     pub fn new(loc: Loc, name: &str) -> Handler {
         Handler { loc, name: name.to_string(), watched_global_prop: -1, index: -1, ..Handler::default() }
     }

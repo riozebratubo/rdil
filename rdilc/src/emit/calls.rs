@@ -28,13 +28,13 @@ impl Emitter<'_> {
     fn native_text(&self, info: &Info) -> String {
         let Some(c) = info.comp.map(|c| &self.f.components[c.idx()]) else { return String::new() };
         let mut all = String::new();
-        for f in c.funcs.iter().filter(|f| f.is_native) {
-            all.push_str(&f.native);
+        for t in c.funcs.iter().flat_map(|f| f.natives()) {
+            all.push_str(t);
             all.push('\n');
         }
         for &e in &info.elements {
-            for h in self.el(e).handlers.iter().filter(|h| h.is_native) {
-                all.push_str(&h.native);
+            for t in self.el(e).handlers.iter().flat_map(|h| h.natives()) {
+                all.push_str(t);
                 all.push('\n');
             }
         }

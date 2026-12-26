@@ -1,12 +1,10 @@
-// expect: is also handled by
-// Two handlers of one signal run one after the other; that cannot be when the
-// base's returns early, because the derived's would be skipped.
-Base : Dialog {
-    id: root
-    property int n: 0
-    Component.onCompleted: { if root.n > 5 { return } root.n = 1 }
+// expect: is also given by
+// A function given as a value is what the component answers with, not something
+// that happened: a base and what is based on it cannot both give one.
+Base : SpinBox {
+    textFromValue: function(value, locale) { return "a" + value }
 }
 
 Derived : Base {
-    Component.onCompleted: { root.n = 2 }
+    textFromValue: function(value, locale) { return "b" + value }
 }
