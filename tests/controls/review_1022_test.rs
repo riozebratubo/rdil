@@ -43,6 +43,11 @@ fn with_comp<T: Component, C: 'static, R: Default>(s: &mut Screen<T>, it: Option
     out
 }
 
+fn shown<T: Component>(s: &mut Screen<T>, selector: &str) -> bool {
+    let f = s.find(selector);
+    f.visible(&s.cx().tree)
+}
+
 type P = ControlsProbe1022;
 
 rdil_test!(ControlsPass22, stack_view_busy_eats_presses, {
@@ -67,6 +72,26 @@ rdil_test!(ControlsPass22, stack_view_insert_top_at_zero_tells_both, {
     expect2!(s.st_depth() == 2 && s.top_is_a(), "insertItem(0, B) on [A, B]: A is the top now");
     expect2!(s.b_deact() == 1, format!("B stopped being the top: deactivated {} times; want 1", s.b_deact()));
     expect2!(s.a_act() == 1, format!("A became the top: activated {} times; want 1", s.a_act()));
+});
+
+// A frame longer than the slide (a big window drawn in software) steps it from 0 to 1 at
+// once: `slide` ends the frame as it began it, and the pages were never placed -- a pushed
+// page stayed hidden, a popped one stayed up (DIL's navtest, 2026-12-27).
+rdil_test!(ControlsPass22, stack_view_slide_shorter_than_a_frame_places_pages, {
+    let mut s: Screen<P> = Screen::with(ScreenOptions { dt: 0.5, ..opts() });
+    s.settle(2000);
+    call(&mut s, |k, cx, c, up| k.fn_push_b(cx, c, up));
+    s.settle(2000);
+    expect2!(s.st_depth() == 2 && shown(&mut s, "#pageB"), "pushed: page B is shown");
+    expect2!(!shown(&mut s, "#pageA"), "pushed: page A is hidden");
+    call(&mut s, |k, cx, c, up| k.fn_pop_b(cx, c, up));
+    s.settle(2000);
+    expect2!(s.st_depth() == 1 && shown(&mut s, "#pageA"), "popped: page A is shown");
+    expect2!(!shown(&mut s, "#pageB"), "popped: page B is hidden");
+    // The stack's own transitions run on an animation of their own.
+    call(&mut s, |k, cx, c, up| k.fn_ct_push(cx, c, up));
+    s.settle(2000);
+    expect2!(shown(&mut s, "#ctB") && !shown(&mut s, "#ctA"), "custom transition: page B replaces page A");
 });
 
 rdil_test!(ControlsPass22, nested_stack_back_pops_inner_first, {

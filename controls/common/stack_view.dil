@@ -122,6 +122,10 @@ StackView : Item {
         to: 1
         duration: control.transitionDuration
         easing.type: Easing.OutCubic
+        // A frame longer than the whole slide steps it from 0 to 1 at once:
+        // `slide` is then what it was, onSlideChanged says nothing, and the
+        // pages would stay where the move before left them.
+        onFinished: { control.dil_place() }
     }
 
     // The same run for the stack's own transitions, which each ease their own
@@ -134,6 +138,7 @@ StackView : Item {
         to: 1
         duration: control.customMs
         easing.type: Easing.Linear
+        onFinished: { control.dil_place() }
     }
 
     // The box's size, watched: the pages are placed from it, so they are
