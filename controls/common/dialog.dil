@@ -234,7 +234,11 @@ Dialog : ControlBase {
     // width it is given; a dialog that wants more says so. A desktop's is as
     // wide as what it holds (present()), and is left alone.
     property real maximumWidth: 560
-    maxWidth: Dil.platform.isMobile && control.maximumWidth > 0 ? control.maximumWidth : 1000000
+    // (No most at all on a desktop -- 1e30 is the layout's "unbounded". A large
+    // number instead is a most like any other: the dialog, which fills, then
+    // took all of it when asked what it would take with nothing to fill, and
+    // every desktop dialog was as wide as its window.)
+    maxWidth: Dil.platform.isMobile && control.maximumWidth > 0 ? control.maximumWidth : 1.0e30
 
     slot background: backgroundHolder
     slot header: headerHolder

@@ -298,19 +298,63 @@ pub fn app_rs(m: &MacManifest) -> String {
     )
 }
 
-/// The Mac's icon: an .icns holding PNGs at the sizes Finder and the Dock ask for, 16 to
-/// 1024 px with the Retina types, each box-filtered from the source and none larger than
-/// it, but the small sizes every icon needs (DIL's png_to_icns_main).
+/// One channel of an RGBA picture, packed the icns way: a byte below 128 is that many + 1
+/// literal bytes, one from 128 up is the next byte repeated (it - 125) times, 3 to 130.
+fn icns_rle(out: &mut Vec<u8>, rgba: &[u8], channel: usize) {
+    let v: Vec<u8> = rgba.chunks_exact(4).map(|p| p[channel]).collect();
+    let n = v.len();
+    let mut i = 0;
+    while i < n {
+        let mut run = 1;
+        while i + run < n && run < 130 && v[i + run] == v[i] {
+            run += 1;
+        }
+        if run >= 3 {
+            out.push((run + 125) as u8);
+            out.push(v[i]);
+            i += run;
+            continue;
+        }
+        // Literals, up to 128 of them, until a run of three starts.
+        let from = i;
+        while i < n && i - from < 128 && !(i + 2 < n && v[i] == v[i + 1] && v[i] == v[i + 2]) {
+            i += 1;
+        }
+        out.push((i - from - 1) as u8);
+        out.extend_from_slice(&v[from..i]);
+    }
+}
+
+fn icns_argb(rgba: &[u8]) -> Vec<u8> {
+    let mut out = b"ARGB".to_vec();
+    for channel in [3, 0, 1, 2] {
+        icns_rle(&mut out, rgba, channel);
+    }
+    out
+}
+
+/// The Mac's icon: an .icns at the sizes Finder and the Dock ask for, 16 to 1024 px with
+/// the Retina types, each box-filtered from the source and none larger than it, but the
+/// small sizes every icon needs (DIL's png_to_icns_main). Every entry is a PNG but the 16
+/// and 32 px ones: those are ic04 and ic05, "ARGB" then the four channels run-length
+/// packed, as iconutil writes them. A PNG there (under icp4, icp5) is read by macOS as raw
+/// pixels and drawn as noise in every list and title bar.
 pub fn icns(png: &[u8]) -> Result<Vec<u8>, String> {
     let (sq, side) = square_icon(png)?;
     let square = rdil_image::png::decode_png(png).is_ok_and(|d| d.width == d.height && d.width == side);
-    const KINDS: [(&[u8; 4], i32); 11] = [(b"icp4", 16), (b"icp5", 32), (b"icp6", 64), (b"ic07", 128), (b"ic08", 256), (b"ic09", 512), (b"ic10", 1024), (b"ic11", 32), (b"ic12", 64), (b"ic13", 256), (b"ic14", 512)];
+    const KINDS: [(&[u8; 4], i32, bool); 10] = [(b"ic04", 16, true), (b"ic05", 32, true), (b"ic07", 128, false), (b"ic08", 256, false), (b"ic09", 512, false), (b"ic10", 1024, false), (b"ic11", 32, false), (b"ic12", 64, false), (b"ic13", 256, false), (b"ic14", 512, false)];
     let mut out = b"icns\0\0\0\0".to_vec();
-    for (ty, px) in KINDS {
+    for (ty, px, argb) in KINDS {
         if px > side && px > 128 {
             continue;
         }
-        let enc = if px == side && square { png.to_vec() } else { rdil_image::encode::encode_png(&box_scale(&sq, side, px), px, px, 9) };
+        let enc = if argb {
+            icns_argb(&box_scale(&sq, side, px))
+        } else if px == side && square {
+            png.to_vec()
+        } else {
+            rdil_image::encode::encode_png(&box_scale(&sq, side, px), px, px, 9)
+        };
         out.extend_from_slice(ty);
         out.extend_from_slice(&(enc.len() as u32 + 8).to_be_bytes());
         out.extend_from_slice(&enc);
@@ -501,6 +545,9 @@ mod tests {
             at += u32::from_be_bytes([b[at + 4], b[at + 5], b[at + 6], b[at + 7]]) as usize;
         }
         assert_eq!(at, b.len());
-        assert!(kinds.iter().any(|k| k == "icp4") && kinds.iter().any(|k| k == "ic07"));
+        assert!(kinds.iter().any(|k| k == "ic04") && kinds.iter().any(|k| k == "ic07"));
+        // No PNG under the small types: macOS draws one there as noise.
+        assert!(!kinds.iter().any(|k| k.starts_with("icp")));
+        assert_eq!(&b[16..20], b"ARGB");
     }
 }
