@@ -359,6 +359,38 @@ def preflight(o, tools):
     return pick_device(tools, o.serial) if o.install else (None, None)
 
 
+ABI_RULE = f'abis is a list of one or more of {", ".join(sorted(TARGETS))}, each once; the first is the main lane'
+
+
+def android_manifest(project, variant):
+    """AndroidManifest[.<variant>].json, Android's optional platform manifest: (the app's name
+    from Manifest.json with its keys over it, its "abis"). rdilc's build script checks the
+    file's other keys (rdilc::build_android)."""
+    merged, abis = {}, []
+    leaf = f'AndroidManifest.{variant}.json' if variant else 'AndroidManifest.json'
+    if variant and not os.path.exists(os.path.join(project, leaf)):
+        leaf = 'AndroidManifest.json'
+    for name in ('Manifest.json', leaf):
+        path = os.path.join(project, name)
+        if not os.path.exists(path):
+            continue
+        try:
+            with open(path, encoding='utf-8-sig') as f:
+                own = json.load(f)
+        except ValueError as e:
+            die(f'{name}: not JSON ({e})')
+        if not isinstance(own, dict):
+            die(f'{name}: not a JSON object')
+        merged.update(own)
+        if name == leaf and 'abis' in own:
+            abis = own['abis']
+            if (not isinstance(abis, list) or not abis or any(a not in TARGETS for a in map(str, abis))
+                    or any(not isinstance(a, str) for a in abis) or len(set(abis)) != len(abis)):
+                die(f'{leaf}: {ABI_RULE}')
+    name = merged.get('name')
+    return (name if isinstance(name, str) else ''), abis, leaf
+
+
 def build(o):
     root = o.root
     tools = Tools()
@@ -384,7 +416,19 @@ def build(o):
     print(f'SDK         {tools.sdk}')
     print(f'NDK         {os.path.basename(tools.ndk)}')
     print(f'build-tools {os.path.basename(tools.build_tools)}')
-    print(f'platform    android-{target_sdk}   abi {o.abi}   minSdk {o.min_sdk}')
+    # the lanes: --abi's, else AndroidManifest.json's "abis", else arm64-v8a; --armv7 adds
+    # armeabi-v7a to any of them. The first is the main lane: the assets and the dex are its.
+    central_name, manifest_abis, android_leaf = android_manifest(o.project, o.variant)
+    abis = [o.abi or 'arm64-v8a']
+    if manifest_abis:
+        if o.abi:
+            print(f"note: --abi {o.abi} replaces {android_leaf}'s abis ({' '.join(manifest_abis)})")
+        else:
+            abis = list(manifest_abis)
+    if o.armv7 and 'armeabi-v7a' not in abis:
+        abis.append('armeabi-v7a')
+    o.abi = abis[0]
+    print(f'platform    android-{target_sdk}   abi {" ".join(abis)}   minSdk {o.min_sdk}')
     print('ime bridge  ' + (f'javac {tools.javac}' if tools.javac else 'off: no JDK found (set JAVA_HOME)'))
     print()
 
@@ -409,10 +453,9 @@ def build(o):
     app_element = man.find('application')
     label = app_element.get('{%s}label' % ANDNS, '')
     changed = False
-    central = os.path.join(o.project, 'Manifest.json')
-    if not label and os.path.exists(central):
-        with open(central, encoding='utf-8-sig') as f:
-            label = str(json.load(f).get('name') or '')
+    # (android:label, else the name of Manifest.json with AndroidManifest.json's keys over it)
+    if not label and central_name:
+        label = central_name
         if label:
             # aapt2 takes a value starting with @ or ? as a reference: a name is text
             app_element.set('{%s}label' % ANDNS, '\\' + label if label[0] in '@?' else label)
@@ -446,7 +489,6 @@ def build(o):
         tree.write(manifest, encoding='utf-8', xml_declaration=True)
 
     # ---- 1. compile and strip, a lane an ABI (the rest comes from the first) ----
-    abis = [o.abi] + (['armeabi-v7a'] if o.armv7 and o.abi != 'armeabi-v7a' else [])
     lanes = []
     for abi in abis:
         library, out_dir = build_lane(tools, o, abi)
@@ -702,7 +744,8 @@ def main():
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument('--project', required=True)
     p.add_argument('--package', required=True, help="the cargo package (not the manifest's)")
-    p.add_argument('--abi', default='arm64-v8a', choices=sorted(TARGETS))
+    p.add_argument('--abi', default='', choices=sorted(TARGETS),
+                   help='default: the app\'s AndroidManifest.json "abis", else arm64-v8a')
     p.add_argument('--min-sdk', type=int, default=24)
     p.add_argument('--target-sdk', type=int, default=0)
     p.add_argument('--target', default='main', help='the example (cdylib) target to build')

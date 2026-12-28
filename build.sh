@@ -34,10 +34,12 @@
 #   --no-metal                 macOS: OpenGL only (no Metal renderer)
 #   --sign IDENTITY            macOS: a Developer ID signature (default ad-hoc)
 #   --no-zip                   macOS: no out/<app>-macos.zip
-#   --abi arm64-v8a|armeabi-v7a|x86_64   Android ABI (default arm64-v8a)
+#   --abi arm64-v8a|armeabi-v7a|x86_64   Android ABI (default: the app's AndroidManifest.json "abis", else
+#                              arm64-v8a). Given, it replaces the manifest's list.
 #   --min-sdk N                Android minSdk (default 24)
 #   --target-sdk N             default: the app's target_sdk, else the newest installed
-#   --armv7                    Android: an armeabi-v7a lane in the APK and the bundle
+#   --armv7                    Android: an armeabi-v7a lane in the APK and the bundle (an app that always
+#                              ships it says so itself: AndroidManifest.json, "abis": ["arm64-v8a", "armeabi-v7a"])
 #   --aab                      Android: also the App Bundle (BUNDLETOOL_JAR, a JDK)
 #   --install, --serial ID     Android: adb install and start (default $ANDROID_SERIAL)
 #                              (signed with keys/debug.keystore, or the RDIL_KEYSTORE release key;

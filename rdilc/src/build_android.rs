@@ -73,10 +73,71 @@ fn writes_rich_clipboard(out: &Path) -> bool {
     rd.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "rs")).any(|p| std::fs::read_to_string(p).is_ok_and(|t| ["clipboard::set_image(", "clipboard::set_files(", "clipboard::set_data("].iter().any(|c| t.contains(c))))
 }
 
-/// The version the APK says: the metadata's, else Manifest.json's; None leaves the app's
-/// AndroidManifest.xml its own.
+/// AndroidManifest.json's keys: the central ones a platform may override, and `abis`.
+const ANDROID_KEYS: &[&str] = &["name", "id", "description", "icon", "single_instance", "elevated", "min_size", "default_size", "file_associations", "version", "version_code", "abis"];
+/// The ABIs `abis` may name (tools/android: build_android.py's TARGETS, sdk.ps1's).
+const ANDROID_ABIS: &[&str] = &["arm64-v8a", "armeabi-v7a", "x86_64"];
+
+/// What is wrong with an AndroidManifest.json read as `own` (`leaf` names it), if anything:
+/// a key that is not one of its own, or `abis` that is not a list of one or more ABIs, each
+/// once.
+fn android_manifest_error(own: &rdil_json::Value, leaf: &str) -> Option<String> {
+    if !own.is_object() {
+        return Some(format!("{leaf}: not a JSON object"));
+    }
+    for (k, _) in own.members() {
+        if !ANDROID_KEYS.contains(&k.as_str()) {
+            return Some(format!("{leaf}: unknown key \"{k}\" (one of: {})", ANDROID_KEYS.join(", ")));
+        }
+    }
+    if own.has("abis") {
+        let abis = own.get("abis");
+        let names: Vec<&str> = abis.elements().iter().map(|a| a.to_str("")).collect();
+        let ok = abis.is_array() && !names.is_empty() && names.iter().enumerate().all(|(i, a)| ANDROID_ABIS.contains(a) && !names[..i].contains(a));
+        if !ok {
+            return Some(format!("{leaf}: abis is a list of one or more of {}, each once; the first is the main lane", ANDROID_ABIS.join(", ")));
+        }
+    }
+    None
+}
+
+/// AndroidManifest[.<variant>].json, Android's optional platform manifest, checked: its keys
+/// go over Manifest.json's as LinuxManifest.json's do on Linux, and `abis` lists the ABIs
+/// the app's APK and bundle carry (build.ps1 / build.sh read that one before any lane is
+/// compiled; here it is only refused when malformed). None when the app has none.
+fn android_manifest(dir: &Path) -> Option<rdil_json::Value> {
+    let variant = std::env::var("RDIL_APP_VARIANT").ok().filter(|v| !v.is_empty());
+    let (leaf, _) = super::build::variant_manifest(dir, "AndroidManifest", variant.as_deref());
+    let text = std::fs::read_to_string(dir.join(&leaf)).ok()?;
+    let stop = |why: String| -> ! {
+        eprintln!("rdilc: {why}");
+        std::process::exit(1);
+    };
+    let own = match rdil_json::parse(text.trim_start_matches('\u{feff}')) {
+        Ok(v) => v,
+        Err(e) => stop(format!("{leaf}: {}", e.summary())),
+    };
+    if let Some(why) = android_manifest_error(&own, &leaf) {
+        stop(why);
+    }
+    Some(own)
+}
+
+/// The version the APK says: the metadata's, else that of Manifest.json with (on Android)
+/// AndroidManifest.json's keys over it; None leaves the app's AndroidManifest.xml its own.
 pub(crate) fn version(dir: &Path, meta: &rdil_json::Value) -> Option<(String, i64)> {
-    let central = std::fs::read_to_string(dir.join("Manifest.json")).ok().and_then(|t| rdil_json::parse(&t).ok());
+    let mut central = std::fs::read_to_string(dir.join("Manifest.json")).ok().and_then(|t| rdil_json::parse(&t).ok());
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("android")
+        && let Some(own) = android_manifest(dir)
+    {
+        // (an AndroidManifest.json alone, with no version: the .xml's own stands)
+        if central.is_some() || own.has("version") {
+            let merged = central.get_or_insert_with(rdil_json::object);
+            for (k, v) in own.members() {
+                merged.set(k, v.clone());
+            }
+        }
+    }
     let own = meta.get("version_name").to_str("").to_string();
     let (name, code) = if !own.is_empty() {
         (own, meta.get("version_code").clone())
@@ -170,6 +231,10 @@ pub fn android_app() {
     let gen_dir = out.join("dil_android");
     let _ = std::fs::create_dir_all(&gen_dir);
     super::build::watch_optional(&dir, "Manifest.json");
+    super::build::watch_optional(&dir, "AndroidManifest.json");
+    if let Some(v) = std::env::var("RDIL_APP_VARIANT").ok().filter(|v| !v.is_empty()) {
+        super::build::watch_optional(&dir, &format!("AndroidManifest.{v}.json"));
+    }
     println!("cargo:rerun-if-changed={}", dir.join("Cargo.toml").display());
     // a JobService, an FCM service or the alarm's service with no activity loads
     // libmain.so with System.loadLibrary(), which calls JNI_OnLoad: each module that has
@@ -331,4 +396,23 @@ pub fn inbound_manifest(links: &[String], share_in: &[String]) -> String {
     }
     x.push_str("        </activity>\n    </application>\n</dil-manifest-additions>\n");
     x
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn android_manifest_keys_and_abis() {
+        let check = |text: &str| android_manifest_error(&rdil_json::parse(text).unwrap(), "AndroidManifest.json");
+        assert_eq!(check("{}"), None);
+        assert_eq!(check(r#"{"abis": ["arm64-v8a", "armeabi-v7a"], "name": "X", "version": "1.2"}"#), None);
+        assert_eq!(check(r#"{"abis": ["x86_64"]}"#), None);
+        assert!(check(r#"{"abis": []}"#).unwrap().contains("abis is a list"));
+        assert!(check(r#"{"abis": "arm64-v8a"}"#).unwrap().contains("abis is a list"));
+        assert!(check(r#"{"abis": ["arm64-v8a", "arm64-v8a"]}"#).unwrap().contains("each once"));
+        assert!(check(r#"{"abis": ["armv7"]}"#).unwrap().contains("abis is a list"));
+        assert!(check(r#"{"abi": ["arm64-v8a"]}"#).unwrap().contains("unknown key \"abi\""));
+        assert!(check("[]").unwrap().contains("not a JSON object"));
+    }
 }

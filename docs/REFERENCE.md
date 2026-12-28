@@ -10033,12 +10033,31 @@ is packaged. Android and iOS ignore it.
 **`Manifest.json`**, beside `Cargo.toml`, is the app's central manifest: what
 every platform says the same way (`rdilc/src/build_assets.rs`). Each platform
 reads it first and its own manifest over it -- `WindowsManifest.json`,
-`LinuxManifest.json`, `MacManifest.json`, `IosManifest.json` -- and a key the
+`LinuxManifest.json`, `MacManifest.json`, `IosManifest.json`, `AndroidManifest.json` -- and a key the
 platform file has replaces the central one, whole (a list or an object is not
 merged item by item). With a `Manifest.json` a platform file is optional; keep in
 it only what that platform says differently (Windows' short `id`, the exe's
 name, and `publisher`; Linux's `categories`; Apple's `category`, `copyright`,
 `usage`).
+
+**`AndroidManifest.json`** is Android's platform file, optional and beside the
+`AndroidManifest.xml` the APK is linked from (which stays required;
+`AndroidManifest.<variant>.json` for a variant, else the plain one). It may
+override any central key but the framework version and `platforms` -- on Android
+that changes `version` / `version_code` and `name` (the label, when the `.xml`
+has no `android:label`) -- and adds one key of its own:
+
+```json
+{ "abis": ["arm64-v8a", "armeabi-v7a"] }
+```
+
+`abis` lists the ABIs the app's APK and bundle carry: one or more of `arm64-v8a`,
+`armeabi-v7a` and `x86_64`, each once. The first is the main lane (its build
+gives the assets and the dex); every other one is the project compiled again for
+that ABI. Without the key a build is arm64-v8a only. `-Abi` (`--abi`) on the
+command line replaces the list for that build -- `--abi x86_64` for an emulator
+-- and `-Armv7` (`--armv7`) still adds armeabi-v7a to whatever is built.
+rdilc's build script refuses an unknown key or a malformed `abis`.
 
 | key | |
 | --- | --- |
@@ -15225,7 +15244,9 @@ fonts stored, split by ABI only) and jar-signed. It needs **`BUNDLETOOL_JAR`** (
 
 The bundle carries arm64-v8a, which Play accepts on its own; `-Armv7` (`--armv7`)
 builds the project a second time for armeabi-v7a and
-puts that `libmain.so` in both the APK and the bundle, for old 32-bit phones.
+puts that `libmain.so` in both the APK and the bundle, for old 32-bit phones. An
+app that always ships both says so in its `AndroidManifest.json`
+(`"abis": ["arm64-v8a", "armeabi-v7a"]`), and every build of it has both lanes.
 
 `<app>-native-debug-symbols.zip` holds each lane's unstripped `libmain.so` as
 `<abi>/libmain.so`, which is what Play Console's "native debug symbols" upload

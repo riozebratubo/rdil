@@ -16,7 +16,8 @@ param(
     [Parameter(Mandatory)] [string] $ProjectDir,
     # the cargo package (the manifest's is another thing, and PowerShell's names ignore case)
     [Parameter(Mandatory)] [string] $CargoPackage,
-    [string] $Abi = 'arm64-v8a',
+    # '': the app's AndroidManifest.json "abis", else arm64-v8a
+    [string] $Abi = '',
     [int] $MinSdk = 24,
     [switch] $Clean,
     [switch] $Install,
@@ -64,7 +65,7 @@ if ($targetSdkAsked -gt 0) { Set-TargetSdk $targetSdkAsked '-TargetSdk' }
 Write-Host "SDK         $sdk"
 Write-Host "NDK         $(Split-Path $t.Ndk -Leaf)"
 Write-Host "build-tools $(Split-Path $t.BuildTools -Leaf)"
-Write-Host "platform    android-$targetSdk   abi $Abi   minSdk $MinSdk"
+Write-Host "platform    android-$targetSdk   minSdk $MinSdk"
 Write-Host "ime bridge  $(if ($javac) { "javac $javac" } else { 'off: no JDK found (set JAVA_HOME)' })"
 Write-Host ''
 
@@ -131,20 +132,53 @@ $package = $mx.manifest.GetAttribute('package')
 if (-not $package) { throw "$manifest declares no package" }
 $label   = $mx.manifest.application.GetAttribute('label', $andns)
 $changed = $false
-if (-not $label) {
-    # the manifest's android:label, else Manifest.json's name (the central manifest every
-    # platform reads first), else the app's own
-    $central = Join-Path $ProjectDir 'Manifest.json'
-    if (Test-Path -LiteralPath $central) {
-        $label = [string](Get-Content -LiteralPath $central -Raw -Encoding UTF8 | ConvertFrom-Json).name
-        if ($label) {
-            # aapt2 takes a value starting with @ or ? as a resource reference: a name is text
-            $text = if ($label -match '^[@?]') { '\' + $label } else { $label }
-            [void]$mx.manifest.application.SetAttribute('label', $andns, $text)
-            $changed = $true
+# AndroidManifest[.<variant>].json, Android's optional platform manifest: its keys over
+# Manifest.json's (the central manifest every platform reads first), and "abis", the ABIs
+# this app ships. rdilc's build script checks the file's other keys (rdilc::build_android).
+$centralName = ''
+$manifestAbis = @()
+$central = Join-Path $ProjectDir 'Manifest.json'
+if (Test-Path -LiteralPath $central) {
+    $centralName = [string](Get-Content -LiteralPath $central -Raw -Encoding UTF8 | ConvertFrom-Json).name
+}
+$androidLeaf = if ($Variant) { "AndroidManifest.$Variant.json" } else { 'AndroidManifest.json' }
+if ($Variant -and -not (Test-Path -LiteralPath (Join-Path $ProjectDir $androidLeaf))) { $androidLeaf = 'AndroidManifest.json' }
+$androidPath = Join-Path $ProjectDir $androidLeaf
+if (Test-Path -LiteralPath $androidPath) {
+    $own = Get-Content -LiteralPath $androidPath -Raw -Encoding UTF8 | ConvertFrom-Json
+    if ($own -isnot [System.Management.Automation.PSCustomObject]) { throw "${androidLeaf}: not a JSON object" }
+    if ($own.PSObject.Properties['name'] -and $own.name) { $centralName = [string]$own.name }
+    if ($own.PSObject.Properties['abis']) {
+        $known = 'arm64-v8a', 'armeabi-v7a', 'x86_64'
+        $manifestAbis = @($own.abis)
+        $bad = @($manifestAbis | Where-Object { $_ -isnot [string] -or $_ -cnotin $known })
+        if ($own.abis -isnot [array] -or $manifestAbis.Count -lt 1 -or $bad.Count -gt 0 -or
+            @($manifestAbis | Select-Object -Unique).Count -ne $manifestAbis.Count) {
+            throw "${androidLeaf}: abis is a list of one or more of $($known -join ', '), each once; the first is the main lane"
         }
     }
 }
+if (-not $label -and $centralName) {
+    # the manifest's android:label, else the name those two give, else the app's own
+    $label = $centralName
+    # aapt2 takes a value starting with @ or ? as a resource reference: a name is text
+    $text = if ($label -match '^[@?]') { '\' + $label } else { $label }
+    [void]$mx.manifest.application.SetAttribute('label', $andns, $text)
+    $changed = $true
+}
+# The lanes: -Abi's, else the manifest's "abis", else arm64-v8a; -Armv7 adds armeabi-v7a to
+# any of them. The first is the main lane.
+$abis = @($(if ($Abi) { $Abi } else { 'arm64-v8a' }))
+if ($manifestAbis.Count -gt 0) {
+    if ($Abi) {
+        Write-Host "note: -Abi $Abi replaces ${androidLeaf}'s abis ($($manifestAbis -join ' '))"
+    } else {
+        $abis = $manifestAbis
+    }
+}
+if ($Armv7 -and $abis -notcontains 'armeabi-v7a') { $abis += 'armeabi-v7a' }
+$Abi = $abis[0]
+Write-Host "abi         $($abis -join ' ')"
 if (-not $label) { $label = $appFull }
 $renameArgs = @()
 if ($variantFallback) {
@@ -176,8 +210,6 @@ if ($changed) {
 # 1. Compile and strip, a lane an ABI. Only libmain.so comes from a second lane: the
 #    manifest, the dex and the assets are the first's.
 # ---------------------------------------------------------------------------
-$abis = @($Abi)
-if ($Armv7 -and $Abi -ne 'armeabi-v7a') { $abis += 'armeabi-v7a' }
 $lanes = @()
 foreach ($a in $abis) {
     $lane = Build-RustAndroid -Tools $t -Root $root -CargoPackage $CargoPackage -Abi $a -MinSdk $MinSdk -Features $Features -DebugBuild:$DebugBuild -Clean:$Clean -Target $Target

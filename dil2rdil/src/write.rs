@@ -285,7 +285,7 @@ impl Out<'_> {
     pub fn copy_files(&self) -> Result<Vec<String>, String> {
         let app = self.app;
         let mut done = Vec::new();
-        for m in ["WindowsManifest.json", "AndroidManifest.xml", "LinuxManifest.json", "MacManifest.json", "IosManifest.json", "README.md"] {
+        for m in ["WindowsManifest.json", "AndroidManifest.xml", "AndroidManifest.json", "LinuxManifest.json", "MacManifest.json", "IosManifest.json", "README.md"] {
             let p = app.dir.join(m);
             if p.exists() {
                 copy(&p, &self.dir.join(m))?;

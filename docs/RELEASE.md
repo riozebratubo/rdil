@@ -455,6 +455,15 @@ serves each phone one lane.
 `-Abi x86_64` builds a single x86_64 lane for an emulator. There is no x86_64 lane *beside*
 arm64 in one APK or bundle; that was a deliberate choice when the bundle was built.
 
+An app that always ships both lanes says so once, in an `AndroidManifest.json` beside its
+`AndroidManifest.xml`, and then every build of it carries them without the switch:
+
+```json
+{ "abis": ["arm64-v8a", "armeabi-v7a"] }
+```
+
+`-Abi` on the command line replaces that list for one build.
+
 ---
 
 ## 6. Android: the manifest you ship

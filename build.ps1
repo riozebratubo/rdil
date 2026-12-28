@@ -19,7 +19,9 @@
     -Platform android   tools\android\build-android.ps1: cargo with the NDK's clang and the
                         standard library built again small, aapt2, zipalign, apksigner; no
                         Gradle. -> out\<app>.apk (-Debug: out\<app>-debug.apk, debuggable,
-                        and out\<app>-debug-symbols\). -Armv7 adds an armeabi-v7a lane,
+                        and out\<app>-debug-symbols\). -Armv7 adds an armeabi-v7a lane
+                        (an app's AndroidManifest.json lists the ABIs it always ships,
+                        "abis": ["arm64-v8a", "armeabi-v7a"]; -Abi replaces them),
                         -Aab the App Bundle Play takes. The key is keys\debug.keystore
                         (kept out of the repository: the build says what to put there
                         when it is missing) unless RDIL_KEYSTORE (with RDIL_KEY_ALIAS, RDIL_STORE_PASS,
@@ -194,7 +196,7 @@ if (-not $use.Member) {
 if ($Platform -eq 'android') {
     try {
         if ($use.Target -ne (Join-Path $here 'target') -and -not $env:RDIL_TARGET_DIR) { $env:RDIL_TARGET_DIR = Join-Path $use.Target 'android' }
-        & (Join-Path $here 'tools\android\build-android.ps1') -ProjectDir $dir -CargoPackage $pkg -Abi $Abi -MinSdk $MinSdk `
+        & (Join-Path $here 'tools\android\build-android.ps1') -ProjectDir $dir -CargoPackage $pkg -Abi $(if ($PSBoundParameters.ContainsKey('Abi')) { $Abi } else { '' }) -MinSdk $MinSdk `
             -Clean:$Clean -Install:$Install -Serial $Serial -Variant $Variant -OutDir $OutDir -Aab:$Aab -Armv7:$Armv7 `
             -TargetSdk $TargetSdk -Features $Features -DebugBuild:$DebugBuild
     } finally { Restore-Env }
