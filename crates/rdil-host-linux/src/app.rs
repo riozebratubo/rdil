@@ -938,6 +938,7 @@ impl AppLoop {
         }
         if self.opt.hidden || rdil_ui::app_window::start_hidden(&self.cx) {
             SHOWN.set(Shown { shown: false, ..SHOWN.get() });
+            self.d(|d| d.stay_hidden());
         } else {
             self.d(|d| d.show(WinId::MAIN));
         }

@@ -105,6 +105,16 @@ struct Surf {
     popup: Option<popup::PopupRole>,
 }
 
+/// What gives a surface its role ([`Wayland::give_role`]).
+struct Role {
+    app_id: String,
+    maximised: bool,
+    server: bool,
+    no_frame: bool,
+    frameless: bool,
+    owner: Option<WinId>,
+}
+
 pub(crate) struct Wayland {
     conn: Connection,
     g: Globals,
@@ -125,6 +135,8 @@ pub(crate) struct Wayland {
     /// the last input's serial, for what the compositor wants one for
     input_serial: u32,
     hidden: bool,
+    /// what the main window was made with, to make it one again (stay_hidden, show)
+    main_role: Option<Role>,
     last_lifecycle: (bool, bool),
     /// the popups with an xdg_popup, bottom first: xdg-shell's popups are a stack
     popup_stack: Vec<WinId>,
@@ -165,6 +177,7 @@ impl Wayland {
             reading: false,
             input_serial: 0,
             hidden: spec.hidden,
+            main_role: None,
             last_lifecycle: (false, false),
             popup_stack: Vec::new(),
         };
@@ -313,51 +326,74 @@ impl Wayland {
             s.fractional = c.create(self.g.fractional, wp_fractional_scale_manager_v1::req::GET_FRACTIONAL_SCALE, &[Arg::NewId, Arg::Object(surface)], &WP_FRACTIONAL_SCALE_V1, 1);
         }
         let owner = if spec.independent { None } else { spec.owner.or((id != WinId::MAIN).then_some(WinId::MAIN)) };
-        if let Some(decor) = self.decor.as_ref().filter(|_| !spec.frameless) {
-            let mut f = decor.decorate(c, surface)?;
-            decor.set_title(&f, &spec.title);
-            decor.set_app_id(&f, app_id);
-            if min.0 > 0 && min.1 > 0 {
-                decor.set_size_limits(&f, min, (0, 0));
-            }
-            if maximised {
-                decor.set_maximised(&f, true);
-            }
-            if let Some(p) = owner.and_then(|o| self.surfs.get(o.0 as usize)?.as_ref()?.frame.as_ref()) {
-                decor.set_parent(&f, Some(p));
-            }
-            decor.map(c, &mut f);
-            s.frame = Some(f);
-        } else {
-            let version = c.version(self.g.wm_base);
-            s.xdg_surface = c.create(self.g.wm_base, xdg_wm_base::req::GET_XDG_SURFACE, &[Arg::NewId, Arg::Object(surface)], &XDG_SURFACE, version);
-            s.toplevel = c.create(s.xdg_surface, xdg_surface::req::GET_TOPLEVEL, &[Arg::NewId], &XDG_TOPLEVEL, version);
-            c.request(s.toplevel, xdg_toplevel::req::SET_TITLE, &[Arg::Str(&spec.title)]);
-            c.request(s.toplevel, xdg_toplevel::req::SET_APP_ID, &[Arg::Str(app_id)]);
-            if min.0 > 0 && min.1 > 0 {
-                c.request(s.toplevel, xdg_toplevel::req::SET_MIN_SIZE, &[Arg::Int(min.0), Arg::Int(min.1)]);
-            }
-            if maximised {
-                c.request(s.toplevel, xdg_toplevel::req::SET_MAXIMIZED, &[]);
-            }
-            if let Some(p) = owner.and_then(|o| self.surfs.get(o.0 as usize)?.as_ref()) {
-                let parent = p.frame.as_ref().map_or(p.toplevel, Frame::toplevel);
-                if parent.is_some() {
-                    c.request(s.toplevel, xdg_toplevel::req::SET_PARENT, &[Arg::Object(parent)]);
-                }
-            }
-            if server && !spec.frameless && self.g.decorations.is_some() {
-                s.decoration = c.create(self.g.decorations, zxdg_decoration_manager_v1::req::GET_TOPLEVEL_DECORATION, &[Arg::NewId, Arg::Object(s.toplevel)], &ZXDG_TOPLEVEL_DECORATION_V1, 1);
-                c.request(s.decoration, zxdg_toplevel_decoration_v1::req::SET_MODE, &[Arg::Uint(zxdg_toplevel_decoration_v1::mode::SERVER_SIDE)]);
-            }
-            s.csd = !spec.frameless && !no_frame && s.decoration.is_none();
-            c.request(surface, wl_surface::req::COMMIT, &[]); // asks for the first configure
+        let role = Role { app_id: app_id.to_string(), maximised, server, no_frame, frameless: spec.frameless, owner };
+        self.give_role(&mut s, &role)?;
+        if id == WinId::MAIN {
+            self.main_role = Some(role);
         }
         if id.0 as usize == self.surfs.len() {
             self.surfs.push(Some(s));
         } else {
             self.surfs[id.0 as usize] = Some(s);
         }
+        self.await_configure(id);
+        if !self.surf(id).is_some_and(|s| s.configured) {
+            rdil_core::log::error("rdil", "the compositor never configured the window");
+            self.destroy_surface(id);
+            return None;
+        }
+        Some(id)
+    }
+
+    /// The surface made a window of the desktop's: libdecor's frame or an xdg_toplevel, which
+    /// asks for its first configure. `s` is not in the list yet (or was taken out of it).
+    fn give_role(&self, s: &mut Surf, r: &Role) -> Option<()> {
+        let c = &self.conn;
+        if let Some(decor) = self.decor.as_ref().filter(|_| !r.frameless) {
+            let mut f = decor.decorate(c, s.surface)?;
+            decor.set_title(&f, &s.title);
+            decor.set_app_id(&f, &r.app_id);
+            if s.min.0 > 0 && s.min.1 > 0 {
+                decor.set_size_limits(&f, s.min, (0, 0));
+            }
+            if r.maximised {
+                decor.set_maximised(&f, true);
+            }
+            if let Some(p) = r.owner.and_then(|o| self.surfs.get(o.0 as usize)?.as_ref()?.frame.as_ref()) {
+                decor.set_parent(&f, Some(p));
+            }
+            decor.map(c, &mut f);
+            s.frame = Some(f);
+        } else {
+            let version = c.version(self.g.wm_base);
+            s.xdg_surface = c.create(self.g.wm_base, xdg_wm_base::req::GET_XDG_SURFACE, &[Arg::NewId, Arg::Object(s.surface)], &XDG_SURFACE, version);
+            s.toplevel = c.create(s.xdg_surface, xdg_surface::req::GET_TOPLEVEL, &[Arg::NewId], &XDG_TOPLEVEL, version);
+            c.request(s.toplevel, xdg_toplevel::req::SET_TITLE, &[Arg::Str(&s.title)]);
+            c.request(s.toplevel, xdg_toplevel::req::SET_APP_ID, &[Arg::Str(&r.app_id)]);
+            if s.min.0 > 0 && s.min.1 > 0 {
+                c.request(s.toplevel, xdg_toplevel::req::SET_MIN_SIZE, &[Arg::Int(s.min.0), Arg::Int(s.min.1)]);
+            }
+            if r.maximised {
+                c.request(s.toplevel, xdg_toplevel::req::SET_MAXIMIZED, &[]);
+            }
+            if let Some(p) = r.owner.and_then(|o| self.surfs.get(o.0 as usize)?.as_ref()) {
+                let parent = p.frame.as_ref().map_or(p.toplevel, Frame::toplevel);
+                if parent.is_some() {
+                    c.request(s.toplevel, xdg_toplevel::req::SET_PARENT, &[Arg::Object(parent)]);
+                }
+            }
+            if r.server && !r.frameless && self.g.decorations.is_some() {
+                s.decoration = c.create(self.g.decorations, zxdg_decoration_manager_v1::req::GET_TOPLEVEL_DECORATION, &[Arg::NewId, Arg::Object(s.toplevel)], &ZXDG_TOPLEVEL_DECORATION_V1, 1);
+                c.request(s.decoration, zxdg_toplevel_decoration_v1::req::SET_MODE, &[Arg::Uint(zxdg_toplevel_decoration_v1::mode::SERVER_SIDE)]);
+            }
+            s.csd = !r.frameless && !r.no_frame && s.decoration.is_none();
+            c.request(s.surface, wl_surface::req::COMMIT, &[]); // asks for the first configure
+        }
+        Some(())
+    }
+
+    /// The first configure after [`Wayland::give_role`], waited for.
+    fn await_configure(&mut self, id: WinId) {
         for _ in 0..50 {
             if self.surf(id).is_some_and(|s| s.configured) || self.dead {
                 break;
@@ -368,12 +404,50 @@ impl Wayland {
             }
             self.handle_decor();
         }
-        if !self.surf(id).is_some_and(|s| s.configured) {
-            rdil_core::log::error("rdil", "the compositor never configured the window");
-            self.destroy_surface(id);
-            return None;
+    }
+
+    /// A toplevel with no buffer is not on the screen, but it is a window to the compositor
+    /// all the same: GNOME's dock showed a button for it, which brought nothing forward. A
+    /// main window that is to stay hidden has none until show().
+    fn drop_main_role(&mut self) {
+        let Some(s) = self.surfs.get_mut(WinId::MAIN.0 as usize).and_then(Option::as_mut) else { return };
+        let c = &self.conn;
+        c.destroy(s.exported, Some(zxdg_exported_v2::req::DESTROY)); // before the toplevel it names
+        c.destroy(s.decoration, Some(zxdg_toplevel_decoration_v1::req::DESTROY));
+        match (s.frame.take(), self.decor.as_ref()) {
+            (Some(f), Some(d)) => d.unframe(c, f),
+            _ => {
+                c.destroy(s.toplevel, Some(xdg_toplevel::req::DESTROY));
+                c.destroy(s.xdg_surface, Some(xdg_surface::req::DESTROY));
+            }
         }
-        Some(id)
+        (s.exported, s.decoration, s.toplevel, s.xdg_surface) = (Id::NONE, Id::NONE, Id::NONE, Id::NONE);
+        s.exported_handle.clear();
+        self.roundtrip();
+    }
+
+    /// ...and has it again: what [`Wayland::drop_main_role`] took.
+    fn restore_main_role(&mut self) {
+        let at = WinId::MAIN.0 as usize;
+        let Some(role) = self.main_role.take() else { return };
+        let Some(mut s) = self.surfs.get_mut(at).and_then(Option::take) else { return };
+        if s.frame.is_some() || s.toplevel.is_some() {
+            self.surfs[at] = Some(s);
+            self.main_role = Some(role);
+            return;
+        }
+        s.configured = false;
+        let given = self.give_role(&mut s, &role).is_some();
+        self.surfs[at] = Some(s);
+        self.main_role = Some(role);
+        if given {
+            self.await_configure(WinId::MAIN);
+            self.export_main();
+        }
+        // (configured before: so it stays for the windows made meanwhile, whatever came of this)
+        if let Some(s) = self.surf(WinId::MAIN) {
+            s.configured = true;
+        }
     }
 
     fn make_egl_window(&mut self, id: WinId) -> bool {
@@ -965,10 +1039,19 @@ impl Display for Wayland {
 
     fn show(&mut self, id: WinId) {
         if id == WinId::MAIN {
+            if self.hidden {
+                self.restore_main_role();
+            }
             self.hidden = false;
         }
         if let Some(s) = self.surf(id) {
             (s.win.wants_frame, s.win.uncovered) = (true, true);
+        }
+    }
+
+    fn stay_hidden(&mut self) {
+        if self.hidden {
+            self.drop_main_role();
         }
     }
 

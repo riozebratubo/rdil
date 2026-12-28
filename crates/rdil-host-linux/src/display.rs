@@ -235,6 +235,11 @@ pub trait Display {
     fn set_maximised(&mut self, id: WinId, on: bool);
     fn minimise(&mut self, id: WinId);
     fn show(&mut self, id: WinId);
+    /// The first frame is drawn and the main window is not to be shown (a tray app that
+    /// starts hidden, an app whose every window is a Window element): until show() it is no
+    /// window of the desktop's at all. Wayland, where a toplevel with nothing drawn in it
+    /// still had a button in GNOME's dock.
+    fn stay_hidden(&mut self) {}
     /// Off the screen with the app still running (X11 unmaps; Wayland minimises).
     fn hide(&mut self, id: WinId);
     /// Brought to the front, with a launcher's activation token (may be empty).
