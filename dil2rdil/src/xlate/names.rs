@@ -27,6 +27,7 @@ pub fn crate_of(ns: &str) -> Option<&'static str> {
         "sql" => "rdil_sql",
         "zip" => "rdil_zip",
         "xml" => "rdil_xml",
+        "search" => "rdil_search",
         "doc" => "rdil_doc",
         "wav" => "rdil_wav",
         "crypto" => "rdil_crypto",

@@ -1,0 +1,28 @@
+# Probe (2026-12-29): Windows of their own when Theme.desktopScale is written while they are up
+# (rescaleprobe.dil says what it should log). It opens three windows; close the app to end it.
+#
+#     cargo build -p rescaleprobe
+#     target\debug\rescaleprobe.exe --console
+[package]
+name = "rescaleprobe"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "rescaleprobe"
+path = "main.rs"
+
+[dependencies]
+rdil = { path = "../../../crates/rdil" }
+rdil-ui = { path = "../../../crates/rdil-ui" }
+rdil-core = { path = "../../../crates/rdil-core" }
+rdil-render = { path = "../../../crates/rdil-render" }
+
+[build-dependencies]
+rdilc = { path = "../../../rdilc" }
+
+[lints]
+workspace = true

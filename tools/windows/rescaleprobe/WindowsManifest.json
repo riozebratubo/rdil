@@ -1,0 +1,8 @@
+{
+  "name": "Rescale probe",
+  "id": "rescaleprobe",
+  "publisher": "",
+  "description": "Windows when Theme.desktopScale is written",
+  "min_size": [320, 200],
+  "default_size": [720, 330]
+}

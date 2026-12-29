@@ -21,6 +21,7 @@ crates/rdil-sys/      platform calls (Win32, WinRT, JNI, D-Bus, ...) without cra
 controls/             the controls, written in DIL: common/ and one directory per style
 crates/rdil-net/      HTTP, WebSocket, TCP, UDP; .req requests
 crates/rdil-json/     the JSON value, its parser and its printer
+crates/rdil-search/   a typed needle matched against a name and scored (feature: search)
 crates/rdil-sql/      SQLite and the .qry declared queries (feature: sql)
 crates/rdil-zip/      a ZIP reader and writer
 crates/rdil-qr/       QR codes from text (feature: qr)
@@ -11653,6 +11654,60 @@ other: dil_json_net                   324     Response::json()
 `dil_net_client` is absent from that list because the sample never makes a
 `Client`. An app that calls `get()` and nothing else links the core and the
 backend alone.
+
+## Searching a list as the user types: `rdil_search`
+
+`rdil_search` (`crates/rdil-search/`, the `search` feature: `rdil::search`) is the
+engine under a "type to find" box: how well a typed needle matches a name, as a
+number to sort by. A small crate of generic functions that depends on nothing.
+
+```rust
+use rdil_search::{Folded, Options, letter_mask, score};
+
+let opt = Options::files();
+let name = Folded { text: &folded, starts: Some(&starts), mask: letter_mask(&folded) };
+let mut hits = Vec::new();   // the letters matched, to highlight
+let s = score(&name, &needle, /*partial*/ true, &opt, Some(&mut hits));
+```
+
+`score()` is 0 for no match and higher for better: the needle held as written
+(the whole name, then its start, then a word's start, then anywhere; earlier
+and in a shorter name first), then its words in any order, then -- with
+`partial` -- its letters in order ("vsc" in "Visual Studio Code"), letters
+side by side and at word starts counting most. `find()` answers the cheaper
+question: does it match at all, and where.
+
+The engine does not fold text. Case, accents and width are the app's: each
+system has its own idea of them, and a list searched at every key is usually
+folded once and kept. `Folded` is a name folded ahead of time; any other type
+is one by the `Name` trait: `size()`, `at(i)` (unit `i`, folded as the needle
+is), `word_start(i)`, and, for the options that ask, `stem()` (where the
+extension's dot is) and `letters()`. Units are `u8`, `u16`, `u32` or `char`, the
+same in the name and the needle; the places in `hits` count those units.
+
+Every rule and every weight is a field of `Options`, so lists that want
+different things share the code and each keeps its order
+(`Options { stem: false, ..Options::files() }`):
+
+| option | what it switches |
+| --- | --- |
+| `wildcards` | `*` and `?` make the needle a pattern over the whole name |
+| `words_any_order` | "studio visual" finds "Visual Studio" |
+| `one_letter_at_word` | a one-letter needle only at the name's start or a word's |
+| `stem` | the name but its extension counts as the whole name |
+| `letter_mask` | a needle with a letter the name lacks is refused early |
+| `strict_len` | needles up to this length must begin at a word's start |
+| `order_bounded` | letters-in-order always scores under held-as-written |
+| `first_way_past` | past this length, the first placing found, not the best |
+
+and the weights (`held`, `at_start`, `whole`, `at_word`, `ends_word`,
+`letter_beside`, `gap_cost`, ...) are beside them. Two sets are given:
+`Options::files()` for file names (patterns, extensions) and
+`Options::launcher()` for a launcher's names (words in any order, a lone letter
+only at a word's start).
+
+The scores are the ones DIL's `dil::search` gives: `tools/search-parity` runs
+both engines over the same made-up names. `tests/search` has the engine's tests.
 
 ## Declared requests: `.req`
 

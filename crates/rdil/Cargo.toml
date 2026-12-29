@@ -15,8 +15,8 @@
 #     VERSION_NAME, VERSION_CODE, PUSH_CONFIG, ...) are metadata. SQLITE system is
 #     the exception: it changes what is linked, so it is the feature sqlite_system;
 #   - modules DIL links whenever they are used, with no keyword (dil::zip, dil::xml,
-#     dil::doc, the WAV reader, dil::crypto, dil::secret), are features here, as a
-#     crate is only reached through one: zip, xml, doc, wav, qr, crypto, secret.
+#     dil::doc, the WAV reader, dil::crypto, dil::secret, dil::search), are features here, as a
+#     crate is only reached through one: zip, xml, doc, wav, qr, crypto, secret, search.
 #
 # Each feature pulls in the crate that implements it as that crate is written;
 # until then it is empty. tools/inventory/inventory.py checks that every DIL
@@ -52,6 +52,7 @@ rdil-net = { path = "../rdil-net", optional = true }
 rdil-sql = { path = "../rdil-sql", optional = true, default-features = false }
 rdil-zip = { path = "../rdil-zip", optional = true }
 rdil-xml = { path = "../rdil-xml", optional = true }
+rdil-search = { path = "../rdil-search", optional = true }
 rdil-doc = { path = "../rdil-doc", optional = true }
 rdil-wav = { path = "../rdil-wav", optional = true }
 rdil-qr = { path = "../rdil-qr", optional = true }
@@ -106,6 +107,8 @@ doc = ["dep:rdil-doc"]
 wav = ["dep:rdil-wav"]
 # QR codes made from text (DIL's dil::encode_qr, linked when used): `rdil::qr`
 qr = ["dep:rdil-qr"]
+# a typed needle matched against a name and scored (DIL's dil::search): `rdil::search`
+search = ["dep:rdil-search"]
 # random bytes, hashes, Argon2id, AES-256-GCM, base64 (DIL's dil::crypto): `rdil::crypto`
 crypto = ["dep:rdil-crypto"]
 # a secret sealed by the platform's keystore (DIL's dil::secret): `rdil::secret`

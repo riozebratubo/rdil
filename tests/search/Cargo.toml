@@ -1,0 +1,25 @@
+[package]
+name = "rdil-test-search"
+description = "DIL's tests/search: rdil-search under both of its given sets of rules"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[lib]
+path = "lib.rs"
+
+[dependencies]
+
+[dev-dependencies]
+rdil-search = { path = "../../crates/rdil-search" }
+rdil-test = { path = "../../crates/rdil-test" }
+
+[[test]]
+name = "search"
+path = "search.rs"
+harness = false
+
+[lints]
+workspace = true

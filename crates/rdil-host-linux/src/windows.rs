@@ -248,12 +248,14 @@ struct NativeWin {
     stale: bool,
     /// a Window's own width and height as written, dp
     declared: (f32, f32),
+    /// px per dp when its place was last told to the .dil (report(); 0: not yet)
+    reported_scale: f32,
     dead: bool,
 }
 
 impl NativeWin {
     fn new(owner: Owner, session: SessionId) -> NativeWin {
-        NativeWin { owner, session, win: None, root: None, dl: DrawList::new(), damage: DamageTracker::default(), shown: false, stale: true, declared: (0.0, 0.0), dead: false }
+        NativeWin { owner, session, win: None, root: None, dl: DrawList::new(), damage: DamageTracker::default(), shown: false, stale: true, declared: (0.0, 0.0), reported_scale: 0.0, dead: false }
     }
     fn window(&self) -> Option<WindowId> {
         match self.owner {
@@ -591,6 +593,14 @@ impl Natives {
             return;
         }
         let Some(win) = self.wins[k].win else { return };
+        // The scale moved under it with no move and no resize (Theme.desktopScale written: an
+        // app's zoom setting). The window keeps its size, which is other dp now: told to the
+        // .dil below, and held to its limits, which are dp.
+        let was = self.wins[k].reported_scale;
+        let rescaled = self.wins[k].shown && was > 0.0 && d.window(win).is_some_and(|x| (x.scale * self.factor - was).abs() > 0.0005);
+        if rescaled && st.min_width | st.min_height | st.max_width | st.max_height != 0 {
+            self.limits(d, win, &st);
+        }
         // its own width and height written again by the .dil: what the window is
         let (dw, dh) = st.root.map_or((None, None), |r| cx.tree.written_size(r));
         let want = (dw.map(|v| v / self.scale), dh.map(|v| v / self.scale));
@@ -612,7 +622,7 @@ impl Natives {
         if resize && !filled {
             let (cw, ch) = ((w.declared.0 * self.factor).round() as i32, (w.declared.1 * self.factor).round() as i32);
             d.resize(win, cw, ch);
-        } else if !resize && d.window(win).is_some_and(|x| x.resized) {
+        } else if !resize && (rescaled || d.window(win).is_some_and(|x| x.resized)) {
             // What the window system did to it (a drag, a move, its first size on
             // screen), told to the .dil -- but not over a size the .dil has just written:
             // the report after the resize says what it got. A frame that changes nothing
@@ -678,11 +688,12 @@ impl Natives {
     }
 
     /// What the window says about a Window, read back by the .dil.
-    fn report(&self, cx: &mut Cx, k: usize, d: &mut dyn ChildBoard) {
+    fn report(&mut self, cx: &mut Cx, k: usize, d: &mut dyn ChildBoard) {
         let Some(id) = self.wins[k].window() else { return };
         let Some(win) = self.wins[k].win else { return };
         let Some(st) = rdil_ui::window::state(cx, id).cloned() else { return };
         let Some(x) = d.window(win) else { return };
+        self.wins[k].reported_scale = x.scale * self.factor;
         // not up yet: how it was asked to be is not what the window system says
         let vis = if !self.wins[k].shown {
             st.visibility

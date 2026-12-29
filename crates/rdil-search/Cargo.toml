@@ -1,0 +1,20 @@
+[package]
+name = "rdil-search"
+description = "rdil's search engine (DIL's dil/search): a typed needle matched against a name and scored, as written, by words or by letters in order"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+
+# tools/search-parity's Rust side: the same dump as search_dump.cpp, by DIL's engine.
+[[example]]
+name = "search_dump"
+
+[lints]
+workspace = true

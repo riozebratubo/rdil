@@ -157,6 +157,8 @@ struct NativeWin {
     stale: bool,
     /// a Window's own width and height as written, dp
     declared: (f32, f32),
+    /// px per dp when its place was last told to the .dil (report(); 0: not yet)
+    reported_scale: f32,
     dead: bool,
     /// an AppBarWindow's: the dp -> points factor it was last docked at (0: not yet)
     dock_k: f32,
@@ -321,7 +323,7 @@ impl Natives {
                 Req::Open(o) => {
                     let session = self.shared.borrow_mut().session_of(o);
                     if self.find(o).is_none() {
-                        self.wins.push(NativeWin { owner: o, session, view: None, input: WinInput::default(), root: None, dl: DrawList::new(), damage: DamageTracker::default(), shown: false, stale: true, declared: (0.0, 0.0), dead: false, dock_k: 0.0 });
+                        self.wins.push(NativeWin { owner: o, session, view: None, input: WinInput::default(), root: None, dl: DrawList::new(), damage: DamageTracker::default(), shown: false, stale: true, declared: (0.0, 0.0), reported_scale: 0.0, dead: false, dock_k: 0.0 });
                     }
                 }
                 Req::Close(o) => {
@@ -470,6 +472,14 @@ impl Natives {
         if st.docked() && st.appbar.docked_w > 0 {
             return;
         }
+        // The scale moved under it with no move and no resize (Theme.desktopScale written: an
+        // app's zoom setting). The window keeps its size, which is other dp now: told to the
+        // .dil below, and held to its limits, which are dp.
+        let was = self.wins[k].reported_scale;
+        let rescaled = self.wins[k].shown && was > 0.0 && ak::state(v, |s| s.scale).is_some_and(|b| (b * self.factor - was).abs() > 0.0005);
+        if rescaled && st.min_width | st.min_height | st.max_width | st.max_height != 0 {
+            self.limits(v, &st);
+        }
         // its own width and height written again by the .dil: what the window is
         let (dw, dh) = st.root.map_or((None, None), |r| cx.tree.written_size(r));
         let want = (dw.map(|x| x / self.scale), dh.map(|x| x / self.scale));
@@ -490,6 +500,8 @@ impl Natives {
         if resize {
             let (cw, ch) = ((w.declared.0 * self.factor).round() as i32, (w.declared.1 * self.factor).round() as i32);
             ak::resize(v, cw, ch);
+        } else if rescaled {
+            self.report(cx, k);
         }
     }
 
@@ -560,11 +572,12 @@ impl Natives {
     }
 
     /// What the window says about a Window, read back by the .dil.
-    fn report(&self, cx: &mut Cx, k: usize) {
+    fn report(&mut self, cx: &mut Cx, k: usize) {
         let Some(id) = self.wins[k].window() else { return };
         let Some(v) = self.wins[k].view else { return };
         let Some(st) = rdil_ui::window::state(cx, id).cloned() else { return };
         let Some(x) = ak::state(v, |s| s.clone()) else { return };
+        self.wins[k].reported_scale = x.scale * self.factor;
         let vis = if x.fullscreen {
             5
         } else if x.suspended && !ak::is_visible(v) {

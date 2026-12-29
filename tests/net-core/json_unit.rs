@@ -4,7 +4,7 @@
 //!   .\tests\rdil-test.ps1 -Suites rdil-test-net-core/json_unit
 
 use rdil_json::{self as json, Options, Value};
-use rdil_test::{expect2, rdil_test, rdil_test_main};
+use rdil_test::{expect2, rdil_test, rdil_test_main, skip};
 
 fn check(cond: bool, what: &str) {
     expect2!(cond, what);
@@ -126,6 +126,59 @@ rdil_test!(Json, numbers, {
     for (t, w) in [("[01]", "a leading zero"), ("[+1]", "a leading plus"), ("[.5]", "a point with no digits before it"), ("[5.]", "a point with no digits after it"), ("[1e]", "an exponent with no digits"), ("[1e+]", "an exponent with a sign and no digits"), ("[NaN]", "NaN"), ("[Infinity]", "Infinity"), ("[-]", "a lone minus")] {
         bad_parse(t.as_bytes(), w);
     }
+});
+
+/// The process's LC_NUMERIC set to a locale with a decimal comma, and back when dropped.
+struct DecimalComma(std::ffi::CString);
+
+unsafe extern "C" {
+    fn setlocale(category: std::ffi::c_int, locale: *const std::ffi::c_char) -> *const std::ffi::c_char;
+}
+
+/// As each C library numbers it.
+const LC_NUMERIC: std::ffi::c_int = if cfg!(any(target_os = "linux", target_os = "android")) { 1 } else { 4 };
+
+impl DecimalComma {
+    /// None when this system has no such locale.
+    fn set() -> Option<DecimalComma> {
+        // SAFETY: a null locale asks for the name of the one set, copied before the next call.
+        let was = unsafe {
+            let p = setlocale(LC_NUMERIC, std::ptr::null());
+            if p.is_null() {
+                return None;
+            }
+            std::ffi::CStr::from_ptr(p).to_owned()
+        };
+        // SAFETY: NUL-terminated names; the suite's tests run one at a time.
+        let set = [c"de-DE", c"de_DE.UTF-8", c"de_DE", c"pt-BR", c"pt_BR.UTF-8", c"German", c"fr_FR.UTF-8"].iter().any(|n| !unsafe { setlocale(LC_NUMERIC, n.as_ptr()) }.is_null());
+        set.then_some(DecimalComma(was))
+    }
+}
+
+impl Drop for DecimalComma {
+    fn drop(&mut self) {
+        // SAFETY: the name setlocale() gave.
+        unsafe { setlocale(LC_NUMERIC, self.0.as_ptr()) };
+    }
+}
+
+// JSON's decimal point is '.', whatever locale the process is in: strtod follows LC_NUMERIC,
+// and under one with a decimal comma "1.5" read as 0.
+rdil_test!(Json, numbers_under_a_decimal_comma, {
+    let Some(comma) = DecimalComma::set() else { skip!("this system has no locale with a decimal comma to set") };
+    unsafe extern "C" {
+        fn strtod(s: *const std::ffi::c_char, end: *mut *mut std::ffi::c_char) -> f64;
+    }
+    // SAFETY: a NUL-terminated string; no end asked for.
+    check(unsafe { strtod(c"1,5".as_ptr(), std::ptr::null_mut()) } == 1.5, "the C library reads a comma now");
+    let v = ok_parse("[1.5, 0.1, -2.25e3, 3.0]", "doubles, under a decimal comma");
+    let read = [&v[0], &v[1], &v[2]].map(|d| d.to_double(0.0));
+    let text = v.dump();
+    let hard = ok_parse("[0.30000000000000004]", "an awkward one").dump();
+    drop(comma);
+    check(read == [1.5, 0.1, -2250.0], "a double is read by JSON's point, not the locale's");
+    check_str(&text, "[1.5,0.1,-2250.0,3.0]", "and printed with it");
+    check_str(&hard, "[0.30000000000000004]", "the shortest round trip still holds");
 });
 
 rdil_test!(Json, strings, {

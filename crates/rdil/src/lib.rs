@@ -30,6 +30,9 @@ pub use rdil_wav as wav;
 /// QR codes made from text (D92).
 #[cfg(feature = "qr")]
 pub use rdil_qr as qr;
+/// "Type to find": a typed needle matched against a name and scored.
+#[cfg(feature = "search")]
+pub use rdil_search as search;
 #[cfg(feature = "pdfium")]
 pub use rdil_pdfium as pdfium;
 #[cfg(feature = "crypto")]

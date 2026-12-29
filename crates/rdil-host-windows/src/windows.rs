@@ -270,6 +270,8 @@ pub struct NativeWin {
     /// a Window's own width and height as written, dp, last seen
     declared_w: f32,
     declared_h: f32,
+    /// px per dp when its place was last told to the .dil (report(); 0: not yet)
+    reported_scale: f32,
     pub full: bool,
     pub sizing: bool,
     /// its system menu is up (another loop of Windows')
@@ -307,6 +309,7 @@ impl NativeWin {
             stale: true,
             declared_w: 0.0,
             declared_h: 0.0,
+            reported_scale: 0.0,
             full: false,
             sizing: false,
             menu_loop: false,
@@ -500,18 +503,19 @@ impl Natives {
 
     /// What the window says about a Window, read back by the .dil: where it is in dp on
     /// the desktop, its client size and visibility.
-    fn report(&self, cx: &mut Cx, k: usize, main_scale: f32, main_dpi: i32) {
-        let nw = &self.wins[k];
+    fn report(&mut self, cx: &mut Cx, k: usize, main_scale: f32, main_dpi: i32) {
+        let s = self.window_scale(k, main_scale, main_dpi);
+        let nw = &mut self.wins[k];
         let Some(id) = nw.window() else { return };
         if nw.hwnd.is_null() {
             return;
         }
         let Some(st) = rdil_ui::window::state(cx, id).cloned() else { return };
+        nw.reported_scale = s;
         if w::is_iconic(nw.hwnd) {
             rdil_ui::window::moved(cx, id, st.x, st.y, st.width, st.height, 3);
             return;
         }
-        let s = self.window_scale(k, main_scale, main_dpi);
         let rc = w::client_rect(nw.hwnd).unwrap_or_default();
         let o = w::client_to_screen(nw.hwnd, w::Point { x: 0, y: 0 });
         // not shown yet: what was asked (minimised, maximised) stays until it is on screen
@@ -937,6 +941,19 @@ impl Natives {
         }
         let Some(st) = rdil_ui::window::state(cx, id).cloned() else { return };
         let s = self.window_scale(k, main_scale, main_dpi);
+        // The scale moved under it with no move and no resize (Theme.desktopScale written: an
+        // app's zoom setting). The window keeps its pixels, which are other dp now: told to
+        // the .dil -- its x, y, width and height stayed the old scale's until the next drag
+        // -- and held to its limits, which are dp.
+        let nw = &mut self.wins[k];
+        if nw.shown && nw.reported_scale > 0.0 && (s - nw.reported_scale).abs() > 0.0005 {
+            if st.min_width | st.min_height | st.max_width | st.max_height != 0 {
+                nw.pending |= WANT_LIMITS;
+            }
+            if nw.pending & (WANT_X | WANT_Y | WANT_W | WANT_H) == 0 {
+                self.report(cx, k, main_scale, main_dpi);
+            }
+        }
         // its own width and height written again by the .dil: what the window is
         let main_s = if main_scale > 0.0 { main_scale } else { 1.0 };
         let (dw, dh) = written(cx, st.root);

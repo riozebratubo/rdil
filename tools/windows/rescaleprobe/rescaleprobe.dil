@@ -1,0 +1,47 @@
+// Probe (2026-12-29): two Windows up while Theme.desktopScale goes 0.8 -> 1.0 -> 0.5, by a
+// Timer, no input. A window keeps its pixels, so its size in dp has to be told anew, and one
+// with limits (dp) has to be brought inside them:
+//
+//     step 1 (0.8)  free 300x200   held 300x200
+//     step 2 (1.0)  free 240x160   held 280x180   (its minimum)
+//     step 3 (0.5)  free 480x320   held 400x300   (its maximum)
+
+RescaleProbe : Item {
+    id: root
+    width: 420
+    height: 240
+    property int step: 0
+    // (what a Window is now is read through a handle to it)
+    property Window f: free
+    property Window h: held
+
+    Window { id: free; title: "Free"; width: 300; height: 200 }
+    Window {
+        id: held
+        title: "Held"
+        width: 300
+        height: 200
+        minimumWidth: 280
+        minimumHeight: 180
+        maximumWidth: 400
+        maximumHeight: 300
+    }
+
+    Component.onCompleted: {
+        Theme.desktopScale = 0.8
+        free.show()
+        held.show()
+    }
+
+    Timer {
+        interval: 1200
+        repeat: true
+        running: root.step < 3
+        onTriggered: {
+            root.step += 1
+            console.log("rescale step {root.step} scale {Theme.desktopScale} free {root.f.width}x{root.f.height} at {root.f.x},{root.f.y} held {root.h.width}x{root.h.height}")
+            if root.step == 1 { Theme.desktopScale = 1.0 }
+            if root.step == 2 { Theme.desktopScale = 0.5 }
+        }
+    }
+}

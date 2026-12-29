@@ -206,7 +206,8 @@ pub mod dylib;
 
 /// `s`, the whole of it, as a decimal number; None when it is anything else (a hexadecimal
 /// number and the words for infinity among them). The C library's strtod, which rounds
-/// right on every system rdil runs on: std's own parser brings a table of 10 KB.
+/// right on every system rdil runs on: std's own parser brings a table of 10 KB. The decimal
+/// point is '.' whatever locale the process is in ([`whole_number`]).
 pub fn parse_f64(s: &str) -> Option<f64> {
     unsafe extern "C" {
         fn strtod(s: *const core::ffi::c_char, end: *mut *mut core::ffi::c_char) -> f64;
@@ -231,11 +232,35 @@ fn whole_number(s: &str, strto: Strto<'_>) -> Option<f64> {
     if !plain {
         return None;
     }
-    let c = std::ffi::CString::new(s).ok()?;
+    // strtod follows LC_NUMERIC: under a locale with a decimal comma "1.5" stopped at the
+    // point. Nothing in rdil sets such a locale; an app, or a library it loads, may.
+    let text = match s.split_once('.').and_then(|(whole, rest)| Some((whole, odd_decimal_point()?, rest))) {
+        Some((whole, point, rest)) => [whole.as_bytes(), &point, rest.as_bytes()].concat(),
+        None => s.as_bytes().to_vec(),
+    };
+    let c = std::ffi::CString::new(text).ok()?;
     let mut end = core::ptr::null_mut();
     let v = strto(c.as_ptr(), &mut end);
     // (a NUL-terminated string that outlives the call; `end` is set into it)
-    (end.addr() - c.as_ptr().addr() == s.len()).then_some(v)
+    (end.addr() - c.as_ptr().addr() == c.as_bytes().len()).then_some(v)
+}
+
+/// The C locale's decimal point when it is not ".", else None.
+fn odd_decimal_point() -> Option<Vec<u8>> {
+    unsafe extern "C" {
+        // (a struct lconv, whose first field is `char* decimal_point` in every C library)
+        fn localeconv() -> *const *const core::ffi::c_char;
+    }
+    // SAFETY: localeconv() answers the C library's own struct, or null; its first field is a
+    // NUL-terminated string, copied before anything else is called.
+    let point = unsafe {
+        let lc = localeconv();
+        if lc.is_null() || (*lc).is_null() {
+            return None;
+        }
+        core::ffi::CStr::from_ptr(*lc).to_bytes()
+    };
+    (!point.is_empty() && point != b".").then(|| point.to_vec())
 }
 
 /// The processors that are on.
