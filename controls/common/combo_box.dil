@@ -438,7 +438,7 @@ ComboBox : ControlBase {
         // was a row a press; controls review 2026-12-25). Closed, they are
         // left for the page around.
         if (key == Dil.Key_PageUp || key == Dil.Key_PageDown) && control.opened && control.count > 0 {
-            let viewH: real = sv.height > 0 ? Math.min(sv.height, control.dil_listWant) : control.dil_listWant
+            let viewH: real = control.dil_viewHeight()
             let page: int = Math.max(1, Math.floor(viewH / Math.max(1, control.rowHeight)) - 1)
             let from: int = Math.max(0, control.highlightedIndex)
             control.highlight(key == Dil.Key_PageUp ? Math.max(0, from - page)
@@ -592,32 +592,31 @@ ComboBox : ControlBase {
             elevation: Theme.comboPopupElevation
         }
 
+        // The rows scroll inside the card's margin, not with it: the margin
+        // was the list's own padding and scrolled away, so a lit row at the
+        // top or the bottom lay flush on the card's edge, past its round
+        // corners, and one part way out was cut square (2026-12-27). What
+        // is cut now is cut to a row's own corners (clipRadius, a layer: only
+        // for a list that scrolls).
         ScrollView {
             id: sv
             anchors.fill: parent
+            anchors.topMargin: Theme.comboPopupPadding
+            anchors.bottomMargin: Theme.comboPopupPadding
+            // Room for the bar, so it never sits over a row's text or
+            // highlight (review 2026-11-25 #6). Right to left, a mirrored card
+            // swaps the margins as it moves the bar: no asking here.
+            anchors.leftMargin: Theme.comboRowInset
+            anchors.rightMargin: Theme.comboRowInset + (control.dil_listScrolls ? 8 : 0)
+            clipRadius: control.dil_listScrolls ? Theme.comboRowRadius : 0
             // Swiped only when it holds more rows than it shows: a list
             // that holds them all is not pulled about.
             flickableDirection: Flickable.AutoFlickIfNeeded
 
-            // A list with more rows than it shows says so: the style's bar,
-            // shown for as long as the list is open (a bar that only showed
-            // while the rows moved left the rest of the list unannounced),
-            // and draggable. None on a list that holds them all: AsNeeded only
-            // shows over something to scroll, and an endless linger keeps it.
-            ScrollBar.vertical: ScrollBar {
-                policy: ScrollBar.AsNeeded
-                dil_linger: 1e9
-            }
+            ScrollBar.vertical: listBar
 
             VerticalLayout {
                 width: fill
-                topPadding: Theme.comboPopupPadding
-                bottomPadding: Theme.comboPopupPadding
-                // Room for the bar, so it never sits over a row's text or
-                // highlight: on the side the bar is, the left right to left
-                // (review 2026-11-25 #6).
-                leftPadding: Theme.comboRowInset + (control.dil_listScrolls && control.mirrored ? 8 : 0)
-                rightPadding: Theme.comboRowInset + (control.dil_listScrolls && !control.mirrored ? 8 : 0)
                 // The rows are made as the list opens and go as it shuts (
                 // are a ListView's, made when the popup is): a closed box of a
                 // few hundred rows held a control for each of them, built with
@@ -713,6 +712,25 @@ ComboBox : ControlBase {
                 }
             }
         }
+
+        // A list with more rows than it shows says so: the style's bar,
+        // shown for as long as the list is open (a bar that only showed
+        // while the rows moved left the rest of the list unannounced),
+        // and draggable. None on a list that holds them all: AsNeeded only
+        // shows over something to scroll, and an endless linger keeps it.
+        // On the card and not in the ScrollView, whose round clip is the
+        // rows'; clear of the card's corners, as the rows are.
+        ScrollBar {
+            id: listBar
+            anchors.top: parent.top
+            anchors.bottom: parent.bottom
+            anchors.right: parent.right
+            anchors.rightMargin: 2
+            anchors.topMargin: Theme.comboPopupPadding
+            anchors.bottomMargin: Theme.comboPopupPadding
+            policy: ScrollBar.AsNeeded
+            dil_linger: 1e9
+        }
     }
 
     // Which rows are made: all of a list of up to 120, else a hundred round
@@ -756,7 +774,7 @@ ComboBox : ControlBase {
     // asks for, or more than the screen left it (its placed height, once placed).
     readonly property bool dil_listScrolls: control.opened &&
         (control.count * control.rowHeight + Theme.comboPopupPadding * 2 > control.dil_listWant + 0.5 ||
-         (sv.height > 0 && control.dil_listWant > sv.height + 0.5))
+         (sv.height > 0 && control.dil_listWant - Theme.comboPopupPadding * 2 > sv.height + 0.5))
 
     // Which row is drawn highlighted: the highlighted one while the list is
     // up, else the current one (the list is only seen open, so this is the
@@ -775,13 +793,23 @@ ComboBox : ControlBase {
     function dil_pointerMoved() {
         if !control.opened || !listHover.hovered { return }
         control.dil_keyed = false
-        let y: real = control.dil_hy - Theme.comboPopupPadding + sv.offset
-        if y < 0 || control.rowHeight <= 0 { return }
-        let i: int = Math.floor(y / control.rowHeight)
+        // On the card's margin the pointer is on no row, though one scrolled
+        // out of sight would be there.
+        let y: real = control.dil_hy - Theme.comboPopupPadding
+        if y < 0 || y >= control.dil_viewHeight() || control.rowHeight <= 0 { return }
+        let i: int = Math.floor((y + sv.offset) / control.rowHeight)
         if i < control.count {
             control.dil_typedOpen = false
             control.highlightedIndex = i
         }
+    }
+
+    // The height the rows are seen through, the card less its margins: the
+    // list's own once it has been placed -- the screen may have left it less
+    // than it asked for -- else what it asks for.
+    function dil_viewHeight() -> real {
+        let want: real = dil_listWant - Theme.comboPopupPadding * 2
+        return sv.height > 0 ? Math.min(sv.height, want) : want
     }
 
     // The arrows' and the app's way to a row (dil_show does the work).
@@ -807,17 +835,9 @@ ComboBox : ControlBase {
         if n < 0 { n = 0 }
         if n > count - 1 { n = count - 1 }
         highlightedIndex = n
-        // The row's span in the list, the list's padding with it at either
-        // end: the first row brought into view shows the top padding too, and
-        // the last the bottom (review 2026-11-25 #8: offset stayed at the
-        // padding, the row flush with the card's edge).
-        let top: real = n == 0 ? 0 : Theme.comboPopupPadding + n * rowHeight
-        let end: real = Theme.comboPopupPadding + (n + 1) * rowHeight
-                        + (n == count - 1 ? Theme.comboPopupPadding : 0)
-        // The list's own height once it has been placed -- the screen may
-        // have left it less than it asked for -- else what it asks for.
-        let want: real = dil_listWant
-        let viewH: real = sv.height > 0 ? Math.min(sv.height, want) : want
+        let top: real = n * rowHeight
+        let end: real = top + rowHeight
+        let viewH: real = dil_viewHeight()
         if end > sv.offset + viewH { sv.offset = end - viewH }
         if top < sv.offset { sv.offset = top }
     }

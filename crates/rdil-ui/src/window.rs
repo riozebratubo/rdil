@@ -213,6 +213,10 @@ pub(crate) struct Windows {
     /// the one with the keyboard
     active: WindowId,
     app_active: bool,
+    /// the Windows that had the keyboard, the latest first (by_use())
+    used: Vec<WindowId>,
+    /// what the app does as it is about to be ended from outside (set_before_quit())
+    before_quit: Option<fn(&mut Cx)>,
     holds: Vec<Hold>,
     next_hold: i32,
     /// a Window element was ever built: until then every item's window counts as the
@@ -224,7 +228,7 @@ pub(crate) struct Windows {
 
 impl Default for Windows {
     fn default() -> Windows {
-        Windows { main: WindowState::default(), owned: Vec::new(), list: Vec::new(), made: 0, host: None, revision: 1, shown_seq: 0, listener: None, by_control: Vec::new(), active: WindowId::MAIN, app_active: true, holds: Vec::new(), next_hold: 0, hooked: false, taskbar: Vec::new() }
+        Windows { main: WindowState::default(), owned: Vec::new(), list: Vec::new(), made: 0, host: None, revision: 1, shown_seq: 0, listener: None, by_control: Vec::new(), active: WindowId::MAIN, app_active: true, used: Vec::new(), before_quit: None, holds: Vec::new(), next_hold: 0, hooked: false, taskbar: Vec::new() }
     }
 }
 
@@ -413,6 +417,7 @@ pub fn unregister(cx: &mut Cx, id: WindowId) {
     if cx.windows.active == id {
         cx.windows.active = WindowId::MAIN;
     }
+    rdil_core::vecmap::remove_all(&mut cx.windows.used, id);
     touch(cx);
 }
 
@@ -792,6 +797,10 @@ pub fn find(cx: &Cx, title: &str) -> Option<ItemId> {
 pub fn activated(cx: &mut Cx, w: Option<WindowId>) {
     let app = w.is_some();
     let w = w.unwrap_or(cx.windows.active); // the one that had it gets it back
+    if app && w != WindowId::MAIN && cx.windows.used.first() != Some(&w) {
+        rdil_core::vecmap::remove_all(&mut cx.windows.used, w);
+        cx.windows.used.insert(0, w);
+    }
     if w == cx.windows.active && app == cx.windows.app_active {
         return;
     }
@@ -808,6 +817,27 @@ pub fn active(cx: &Cx) -> Option<ItemId> {
 
 pub fn app_active(cx: &Cx) -> bool {
     cx.windows.app_active
+}
+
+/// The Windows in the order they last had the keyboard, the latest first: what tells which was
+/// used last when none has it now (the app is behind another, or the one that had it has just
+/// been closed -- a closed Window stays in the order for as long as it is built). One that
+/// never had the keyboard is not among them, nor is the app's own window.
+pub fn by_use(cx: &Cx) -> Vec<ItemId> {
+    cx.windows.used.iter().filter_map(|&w| item_of(cx, Some(w))).collect()
+}
+
+/// Called once as the app is about to end by the system's word and not by its own (the Mac's
+/// Quit, a logout, a signal), after every Window agreed to close: its last saves, its workers
+/// told to stop. One hook; a later call replaces it.
+pub fn set_before_quit(cx: &mut Cx, f: Option<fn(&mut Cx)>) {
+    cx.windows.before_quit = f;
+}
+
+pub fn before_quit(cx: &mut Cx) {
+    if let Some(f) = cx.windows.before_quit {
+        f(cx);
+    }
 }
 
 // ---- ownership and modality ----

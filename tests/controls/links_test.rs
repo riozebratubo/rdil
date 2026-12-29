@@ -192,6 +192,53 @@ rdil_test!(Links, another_apps_drag_lands_on_an_area_without_keys, {
     compare!(s.drop_hits(), 2);
 });
 
+rdil_test!(Links, an_area_says_what_it_would_do_with_no_key_held, {
+    use rdil_ui::keys;
+    use rdil_ui::drop::{COPY_ACTION, MOVE_ACTION};
+    let mut s = screen();
+    s.frames(2);
+    let k = s.options().scale;
+    let at = Vec2::new(200.0 * k, 200.0 * k);
+    let both = COPY_ACTION | MOVE_ACTION;
+    let files = ["/home/me/a.txt".to_string()];
+
+    // no preference: a copy
+    s.cx().tree.external_drag_actions(both, 0);
+    s.cx().tree.external_drag_enter(at);
+    s.frames(1);
+    verify!(s.cx().tree.external_drag_over(at));
+    compare!(s.cx().tree.external_drag_action(), COPY_ACTION);
+
+    // a move preferred, while the drag is over it: heard at the next tick
+    s.between(|k, cx, c| k.set_prefers(cx, c, MOVE_ACTION));
+    s.frames(2);
+    verify!(s.cx().tree.external_drag_over(at));
+    compare!(s.cx().tree.external_drag_action(), MOVE_ACTION);
+
+    // the keys still say otherwise, and are the app's word on what is held meanwhile
+    s.cx().tree.external_drag_actions(both, keys::ControlModifier);
+    s.frames(1);
+    verify!(s.cx().tree.external_drag_over(at));
+    compare!(s.cx().tree.external_drag_action(), COPY_ACTION);
+    compare!(s.cx().tree.held_modifiers_app(), keys::ControlModifier);
+
+    // let go with no key: landed as a move
+    s.cx().tree.external_drag_actions(both, 0);
+    s.frames(1);
+    s.cx().tree.external_drag_carries(files.to_vec());
+    compare!(s.cx().tree.external_drag_files(), files.to_vec());
+    verify!(s.cx().tree.external_drag_drop(at, &files, ""));
+    s.frames(1);
+    compare!(s.dropped_as(), MOVE_ACTION);
+    verify!(s.cx().tree.external_drag_files().is_empty());
+
+    // a drag that leaves takes its keys and its files with it
+    s.cx().tree.external_drag_actions(both, keys::ShiftModifier);
+    s.cx().tree.external_drag_enter(at);
+    s.cx().tree.external_drag_leave();
+    compare!(s.cx().tree.held_modifiers_app(), 0);
+});
+
 // ---- the clipboard beyond text (C5), over a fake platform half ----
 
 #[derive(Default)]

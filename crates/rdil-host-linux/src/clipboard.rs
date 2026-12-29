@@ -22,6 +22,11 @@ fn with<R: Default>(f: impl FnOnce(&mut dyn Display) -> R) -> R {
     DISPLAY.with(|d| d.borrow().as_ref().and_then(|d| d.try_borrow_mut().ok().map(|mut d| f(d.as_mut())))).unwrap_or_default()
 }
 
+/// A token for a program about to be started (Display::launch_token). The frame thread's.
+pub fn launch_token() -> String {
+    with(|d| d.launch_token())
+}
+
 const TEXT: &str = "text/plain;charset=utf-8";
 const URIS: &str = "text/uri-list";
 
@@ -87,6 +92,13 @@ impl Board for DisplayBoard {
     fn put(&mut self, items: Vec<(String, Vec<u8>)>) {
         with(|d| d.clipboard_put(items));
     }
+}
+
+/// The desktop's clipboard with its types as they are, for native code that puts or reads more
+/// than one at once (a file manager's list of files with its mark of a cut). The frame
+/// thread's.
+pub fn board() -> impl Board {
+    DisplayBoard
 }
 
 /// The runtime's clipboard over a [`Board`]: which type is text, a picture, files, HTML.

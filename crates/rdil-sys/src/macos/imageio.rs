@@ -87,6 +87,7 @@ unsafe extern "C" {
     fn CGImageGetHeight(i: CFTypeRef) -> usize;
     fn CGColorSpaceCreateWithName(name: CFStringRef) -> CFTypeRef;
     fn CGBitmapContextCreate(data: *mut c_void, w: usize, h: usize, bits: usize, row: usize, cs: CFTypeRef, info: u32) -> CFTypeRef;
+    fn CGContextSetInterpolationQuality(c: CFTypeRef, quality: i32);
     fn CGContextSetBlendMode(c: CFTypeRef, mode: i32);
     fn CGContextDrawImage(c: CFTypeRef, r: CGRect, i: CFTypeRef);
     static kCGColorSpaceSRGB: CFStringRef;
@@ -95,6 +96,50 @@ unsafe extern "C" {
 const ALPHA_PREMULTIPLIED_LAST: u32 = 1;
 const BYTE_ORDER_32_BIG: u32 = 4 << 12;
 const BLEND_COPY: i32 = 17;
+const INTERPOLATION_HIGH: i32 = 3;
+
+/// `image` (a CGImage; null: None) drawn into `most` pixels a side at most, its own shape kept,
+/// as straight RGBA.
+pub(crate) fn pixels_of(image: CFTypeRef, most: usize) -> Option<(Vec<u8>, i32, i32)> {
+    if image.is_null() {
+        return None;
+    }
+    let (iw, ih) = unsafe { (CGImageGetWidth(image), CGImageGetHeight(image)) };
+    if iw == 0 || ih == 0 {
+        return None;
+    }
+    let scale = (most as f64 / iw.max(ih) as f64).min(1.0);
+    let of = |n: usize| ((n as f64 * scale + 0.5) as usize).max(1);
+    let (w, h) = (of(iw), of(ih));
+    Some((drawn(image, w, h)?, w as i32, h as i32))
+}
+
+/// ...into `w` by `h` pixels.
+fn drawn(image: CFTypeRef, w: usize, h: usize) -> Option<Vec<u8>> {
+    let mut rgba = vec![0u8; w * h * 4];
+    let cs = Cf(unsafe { CGColorSpaceCreateWithName(kCGColorSpaceSRGB) });
+    let ctx = Cf(unsafe { CGBitmapContextCreate(rgba.as_mut_ptr().cast(), w, h, 8, w * 4, cs.0, ALPHA_PREMULTIPLIED_LAST | BYTE_ORDER_32_BIG) });
+    if ctx.is_null() {
+        return None;
+    }
+    unsafe {
+        CGContextSetInterpolationQuality(ctx.0, INTERPOLATION_HIGH);
+        CGContextSetBlendMode(ctx.0, BLEND_COPY);
+        CGContextDrawImage(ctx.0, CGRect { x: 0.0, y: 0.0, w: w as f64, h: h as f64 }, image);
+    }
+    drop(ctx);
+    // (drawn with its colours already multiplied by how solid each dot is: divided back)
+    for p in rgba.as_chunks_mut::<4>().0 {
+        let a = u32::from(p[3]);
+        if a == 0 || a == 255 {
+            continue;
+        }
+        for c in &mut p[..3] {
+            *c = ((u32::from(*c) * 255 + a / 2) / a).min(255) as u8;
+        }
+    }
+    Some(rgba)
+}
 
 fn number(d: CFDictionaryRef, key: CFStringRef) -> i32 {
     dict_get(d, key).and_then(number_value_i32).unwrap_or(0)
@@ -125,25 +170,6 @@ pub fn decode_rgba(data: &[u8], max_pixels: i64) -> Result<(Vec<u8>, usize, usiz
         return Err("ImageIO could not decode the HEIC");
     }
     let (w, h) = unsafe { (CGImageGetWidth(img.0), CGImageGetHeight(img.0)) };
-    let mut rgba = vec![0u8; w * h * 4];
-    let cs = Cf(unsafe { CGColorSpaceCreateWithName(kCGColorSpaceSRGB) });
-    let ctx = Cf(unsafe { CGBitmapContextCreate(rgba.as_mut_ptr().cast(), w, h, 8, w * 4, cs.0, ALPHA_PREMULTIPLIED_LAST | BYTE_ORDER_32_BIG) });
-    if ctx.is_null() {
-        return Err("no room to draw the HEIC into");
-    }
-    unsafe {
-        CGContextSetBlendMode(ctx.0, BLEND_COPY);
-        CGContextDrawImage(ctx.0, CGRect { x: 0.0, y: 0.0, w: w as f64, h: h as f64 }, img.0);
-    }
-    drop(ctx);
-    for p in rgba.as_chunks_mut::<4>().0 {
-        let a = u32::from(p[3]);
-        if a == 0 || a == 255 {
-            continue;
-        }
-        for c in &mut p[..3] {
-            *c = ((u32::from(*c) * 255 + a / 2) / a).min(255) as u8;
-        }
-    }
+    let rgba = drawn(img.0, w, h).ok_or("no room to draw the HEIC into")?;
     Ok((rgba, w, h))
 }

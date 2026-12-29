@@ -1593,6 +1593,8 @@ pub static kDropArea: &[PropSpec] = &[
     PropSpec { name: "dropAccepted", ty: TypeKind::Bool, length: false, geometry: false, sink: Sink::Field, field: "drop_accepted", elem: TypeKind::Unknown, enum_type: None, native: None },
     PropSpec { name: "supportedActions", ty: TypeKind::Int, length: false, geometry: false, sink: Sink::Poll, field: "supported_actions()", elem: TypeKind::Unknown, enum_type: None, native: None },
     PropSpec { name: "proposedAction", ty: TypeKind::Int, length: false, geometry: false, sink: Sink::Poll, field: "proposed_action()", elem: TypeKind::Unknown, enum_type: None, native: None },
+    // What it would do with another app's drag when no key is held (0: a copy).
+    PropSpec { name: "preferredAction", ty: TypeKind::Int, length: false, geometry: false, sink: Sink::Field, field: "preferred_action", elem: TypeKind::Unknown, enum_type: None, native: None },
 ];
 
 /// Where the pointer was, in the item's own pixels, and which button it was.

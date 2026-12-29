@@ -13,6 +13,8 @@ LinksElement : Item {
     property string shareTypes: ""
     property int    shareHits: 0
     property string dropFiles: ""
+    property int    prefers: 0
+    property int    droppedAs: 0
     property string dropText: ""
     property int    dropHits: 0
     property int    keyedHits: 0
@@ -72,7 +74,8 @@ LinksElement : Item {
     DropArea {
         id: drop
         x: 0; y: 100; width: 400; height: 200
-        onDropped: { root.dropHits = root.dropHits + 1 }
+        preferredAction: root.prefers
+        onDropped: { root.dropHits = root.dropHits + 1; root.droppedAs = drop.dropAction }
         onDroppedFiles: { root.dropFiles = paths.join("|") }
         onDroppedText: { root.dropText = text }
     }

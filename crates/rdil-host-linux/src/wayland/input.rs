@@ -78,7 +78,7 @@ pub(super) struct Seat {
     axis_twin: [bool; 2],
 
     pub(super) focus: WinId,
-    focused: bool,
+    pub(super) focused: bool,
     leave_pending: bool,
     repeat_code: Option<u32>,
     repeat_next: f64,
@@ -518,6 +518,7 @@ impl Wayland {
                     }
                 }
                 self.lifecycle();
+                self.raise_wanted_now();
             }
             wl_keyboard::ev::LEAVE => {
                 self.seat.repeat_code = None;

@@ -980,7 +980,7 @@ impl<'a> Emitter<'a> {
         if let Some(p) = self.view_place(kind, &it, field) {
             return p;
         }
-        if kind == "DropArea" &&(matches!(field, "accept_keys" | "drop_action" | "drop_accepted") || field.ends_with("()")) {
+        if kind == "DropArea" &&(matches!(field, "accept_keys" | "drop_action" | "drop_accepted" | "preferred_action") || field.ends_with("()")) {
             return format!("cx.tree.dropa({it}).{field}");
         }
         if matches!(kind, "Flickable" | "ScrollView") {

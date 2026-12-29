@@ -15,7 +15,8 @@ fn usable(mimes: &[String]) -> bool {
 }
 
 /// A drag over the window whose content root is `root` (None: the main one). Answers
-/// whether it would be taken. Our own drag is taken whatever it carries.
+/// whether it would be taken (the tree's `external_drag_action` says how). Our own drag is
+/// taken whatever it carries.
 pub fn drag_over(tree: &mut Tree, root: Option<ItemId>, x: f32, y: f32, mimes: &[String]) -> bool {
     if !tree.external_drag_active() && !usable(mimes) {
         return false;

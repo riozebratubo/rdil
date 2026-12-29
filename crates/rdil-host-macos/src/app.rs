@@ -131,6 +131,10 @@ struct AppLoop {
     keep_awake: bool,
     quit: bool,
     ended: bool,
+    /// The system's quit, held while the app's windows are asked to close: until when (0:
+    /// none is held), and the answer to give it once the loop's turn is over.
+    quit_asked_until: f64,
+    quit_answer: Option<bool>,
     exit_code: i32,
     requests: Requests,
 }
@@ -729,7 +733,7 @@ impl AppLoop {
     /// Animating: one frame per display-link tick. A frame for anything else never waits,
     /// and nothing waits for a tick from a link that has stopped.
     fn can_draw(&self) -> bool {
-        !self.tick_wait || !ak::link_on() || ak::ticks() != self.last_tick
+        ak::resize_frame() || !self.tick_wait || !ak::link_on() || ak::ticks() != self.last_tick
     }
 
     /// Input (the view's wants_frame, which AppKit's events set) does not wait for the tick:
@@ -939,8 +943,30 @@ impl AppLoop {
             self.draw_frame();
         }
         if self.quit || QUIT.load(Ordering::Acquire) {
+            if self.quit_asked_until > 0.0 {
+                // The app ended itself over the closes the system's quit asked for (its last
+                // window went): the quit goes on, and Cocoa ends the process.
+                self.quit_asked_until = 0.0;
+                self.quit_answer = Some(true);
+                return true;
+            }
             self.ended = true;
             return false;
+        }
+        if self.quit_asked_until > 0.0 {
+            // Every window down: the quit goes on. One still up after its moment: it refused (a
+            // question of its own is open), and the quit is off.
+            if rdil_ui::window::count(&self.cx) == 0 {
+                self.quit_asked_until = 0.0;
+                self.quit_answer = Some(true);
+                return true;
+            }
+            if ak::now() >= self.quit_asked_until {
+                self.quit_asked_until = 0.0;
+                self.quit_answer = Some(false);
+            } else {
+                self.dirty = true; // frames until then: the closes are done in them
+            }
         }
         let due_again = self.next || self.dirty || self.frame_due();
         ak::animate(due_again);
@@ -1056,12 +1082,33 @@ fn tick() {
     if with_host(AppLoop::tick) == Some(false) {
         ak::stop();
     }
+    // outside the loop's turn: it asks should_quit(), which takes the loop
+    if let Some(go) = with_host(|l| l.quit_answer.take()).flatten() {
+        mac_app::quit_answer(go);
+    }
+}
+
+/// The system's quit: every Window up is asked as its close button asks (onClosing may refuse,
+/// to ask about work not saved); tick() answers once they are down, or says no when one stays.
+fn quit_asks() -> bool {
+    with_host(|l| {
+        if l.ended || rdil_ui::window::count(&l.cx) == 0 {
+            return false;
+        }
+        rdil_ui::window::close_all(&mut l.cx);
+        l.quit_asked_until = ak::now() + 1.0;
+        l.dirty = true;
+        ak::request();
+        true
+    })
+    .unwrap_or(false)
 }
 
 /// ⌘Q, the Dock's Quit, logout: saved, then the app goes. Asked while a frame runs (a
 /// menu performed from inside it), the loop ends on its own instead.
 fn should_quit() -> bool {
     let saved = with_host(|l| {
+        rdil_ui::window::before_quit(&mut l.cx);
         rdil_ui::window::save_all(&mut l.cx);
         l.save_geometry();
         l.ended = true;
@@ -1236,6 +1283,7 @@ pub fn start(info: &'static AppInfo, init: fn(&mut Cx), main: impl FnOnce(&mut A
 
     // the application, its delegate and its menus, before anything else
     mac_app::start(info.name, !info.agent && !opt.hidden, should_quit);
+    mac_app::set_quit_asks(quit_asks);
     #[cfg(feature = "accessibility")]
     rdil_sys::macos::ax::install();
 
@@ -1353,6 +1401,8 @@ pub fn start(info: &'static AppInfo, init: fn(&mut Cx), main: impl FnOnce(&mut A
         keep_awake: false,
         quit: false,
         ended: false,
+        quit_asked_until: 0.0,
+        quit_answer: None,
         exit_code: 0,
         requests,
     };

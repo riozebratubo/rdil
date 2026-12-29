@@ -140,6 +140,15 @@ pub(crate) struct Wayland {
     last_lifecycle: (bool, bool),
     /// the popups with an xdg_popup, bottom first: xdg-shell's popups are a stack
     popup_stack: Vec<WinId>,
+    /// A Window asked forward while no window of the app had the keyboard -- the windows a
+    /// session opens at the start, one of them the one used last: asked again once one has it
+    /// (a compositor lets a window come forward only for a token made with the keyboard's own
+    /// serial).
+    raise_wanted: Option<WinId>,
+    /// a token asked for to bring a window of ours forward, and which
+    raise_token: Option<(Id, WinId)>,
+    /// a token asked for a program about to be started, and it once it came
+    launch: Option<(Id, Option<String>)>,
 }
 
 /// DIL_WL_SKIP=a,b: globals not to bind, to find which one a compositor misbehaves with.
@@ -180,6 +189,9 @@ impl Wayland {
             main_role: None,
             last_lifecycle: (false, false),
             popup_stack: Vec::new(),
+            raise_wanted: None,
+            raise_token: None,
+            launch: None,
         };
         w.roundtrip();
         w.roundtrip(); // the globals' own events: outputs, seat capabilities
@@ -473,6 +485,57 @@ impl Wayland {
         }
         // (the variables stay: removing them is unsound once threads run, and the host's
         // own children are started with them taken out)
+    }
+
+    /// A token asked for with the last input's serial, for the window with the keyboard.
+    fn ask_token(&mut self) -> Id {
+        let t = self.conn.create(self.g.activation, xdg_activation_v1::req::GET_ACTIVATION_TOKEN, &[Arg::NewId], &XDG_ACTIVATION_TOKEN_V1, 1);
+        self.conn.request(t, xdg_activation_token_v1::req::SET_SERIAL, &[Arg::Uint(self.input_serial), Arg::Object(self.g.seat)]);
+        if let Some(s) = self.surf_ref(self.seat.focus).map(|s| s.surface) {
+            self.conn.request(t, xdg_activation_token_v1::req::SET_SURFACE, &[Arg::Object(s)]);
+        }
+        self.conn.request(t, xdg_activation_token_v1::req::COMMIT, &[]);
+        t
+    }
+
+    fn drop_token(&mut self, t: Id) {
+        self.conn.destroy(t, Some(xdg_activation_token_v1::req::DESTROY));
+    }
+
+    fn token_came(&mut self, id: Id, token: String) {
+        if let Some(l) = self.launch.as_mut().filter(|l| l.0 == id) {
+            l.1 = Some(token);
+        } else if let Some((t, win)) = self.raise_token.take_if(|r| r.0 == id) {
+            self.drop_token(t);
+            self.raise(win, &token);
+        }
+    }
+
+    /// A window of ours asked forward by the app itself: with a token of our own.
+    fn raise_by_input(&mut self, id: WinId) {
+        if self.popup_stack.contains(&id) || self.surf_ref(id).is_none() {
+            return;
+        }
+        // No window of the app has the keyboard yet (the start): there is nothing to make a
+        // token with that a compositor would honour. Asked again when one has it.
+        if !self.seat.focused || self.input_serial == 0 || self.g.seat.is_none() {
+            self.raise_wanted = Some(id);
+            return;
+        }
+        self.raise_wanted = None;
+        // asked again before the last answer: that one is not wanted now
+        if let Some((old, _)) = self.raise_token.take() {
+            self.drop_token(old);
+        }
+        let t = self.ask_token();
+        self.raise_token = Some((t, id));
+        self.conn.flush();
+    }
+
+    fn raise_wanted_now(&mut self) {
+        if let Some(id) = self.raise_wanted.take() {
+            self.raise_by_input(id);
+        }
     }
 
     fn export_main(&mut self) {
@@ -806,7 +869,15 @@ impl Wayland {
                 self.integer_scale_from_outputs(id);
                 self.events.push(Event::Screens);
             }
+            "xdg_activation_token_v1" => {
+                if e.opcode == xdg_activation_token_v1::ev::DONE {
+                    self.token_came(e.id, e.str(0).to_string());
+                }
+            }
             "wl_callback" => {
+                if self.dnd_synced(e.id) {
+                    return;
+                }
                 let main = WinId::MAIN.0 as usize;
                 if let Some((i, s)) = self.surfs.iter_mut().enumerate().find_map(|(i, s)| s.as_mut().filter(|s| s.frame_cb == e.id).map(|s| (i, s))) {
                     s.frame_cb = Id::NONE;
@@ -1061,7 +1132,11 @@ impl Display for Wayland {
     }
 
     fn raise(&mut self, id: WinId, token: &str) {
-        if token.is_empty() || self.g.activation.is_none() {
+        if self.g.activation.is_none() {
+            return;
+        }
+        if token.is_empty() {
+            self.raise_by_input(id);
             return;
         }
         let Some(surface) = self.surf_ref(id).map(|s| s.surface) else { return };
@@ -1309,7 +1384,28 @@ impl Display for Wayland {
     }
 
     fn drag_accept(&mut self, accept: bool) {
-        self.dnd_accept(accept);
+        self.dnd_answer(i32::from(accept), false);
+    }
+
+    fn drag_answer(&mut self, action: i32, after_frame: bool) {
+        self.dnd_answer(action, after_frame);
+    }
+
+    fn launch_token(&mut self) -> String {
+        if self.g.activation.is_none() || self.g.seat.is_none() || self.input_serial == 0 {
+            return String::new();
+        }
+        let t = self.ask_token();
+        self.launch = Some((t, None));
+        // the compositor answers a token request at once: two round trips at most
+        for _ in 0..2 {
+            self.roundtrip();
+            if self.dead || self.launch.as_ref().is_none_or(|l| l.1.is_some()) {
+                break;
+            }
+        }
+        self.drop_token(t);
+        self.launch.take().and_then(|l| l.1).unwrap_or_default()
     }
 
     fn drag_out(&mut self, data: Vec<(String, Vec<u8>)>, allow_move: bool) -> bool {

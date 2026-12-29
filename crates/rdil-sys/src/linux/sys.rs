@@ -131,9 +131,9 @@ pub fn install_signals(wake: &WakeFd) {
     }
 }
 
-/// Whether SIGINT or SIGTERM came.
-pub fn quit_signalled() -> bool {
-    SIGNALLED.load(Ordering::Acquire) != 0
+/// Whether SIGINT or SIGTERM came since this was last asked.
+pub fn take_quit_signal() -> bool {
+    SIGNALLED.swap(0, Ordering::AcqRel) != 0
 }
 
 #[cfg(test)]

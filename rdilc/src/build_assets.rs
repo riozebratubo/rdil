@@ -171,10 +171,11 @@ pub fn cut_words(item: &str) -> (&str, Option<bool>) {
 
 /// `fonts`: each "<file>", "<file>=<family>" or a folder of them, packed under fonts/ by its
 /// file name; `GLYPHS` (or `GLYPHS LIGATURES`) after it marks a font to cut (DIL's FONTS).
-pub fn fonts(meta: &rdil_json::Value) -> Vec<Font> {
+/// `more`: the build script's own (`Options::fonts`).
+pub fn fonts(meta: &rdil_json::Value, more: &[String]) -> Vec<Font> {
     let mut out: Vec<Font> = Vec::new();
-    for item in meta.get("fonts").elements() {
-        let (item, cut) = cut_words(item.to_str(""));
+    for item in meta.get("fonts").elements().iter().map(|v| v.to_str("")).chain(more.iter().map(String::as_str)) {
+        let (item, cut) = cut_words(item);
         // The family is after the last '=' and holds no slash, so a folder with '=' in it
         // stays whole.
         let (path, family) = match item.rsplit_once('=') {

@@ -115,6 +115,12 @@ pub enum Event {
     Screens,
     /// Something dragged from another app, over a window (px).
     DragOver { win: WinId, x: f32, y: f32, mimes: Vec<String> },
+    /// What the drag over a window allows and the keys held with it, as far as the window
+    /// system tells (the window has not the keyboard): said before the DragOver it goes with,
+    /// and by itself when the keys change.
+    DragKeys { supported: i32, modifiers: i32 },
+    /// The text/uri-list another app's drag carries, read before the drop (Wayland).
+    DragCarries { uris: Vec<u8> },
     DragLeave { win: WinId },
     /// ...and dropped: what it carried, by type.
     Drop { win: WinId, x: f32, y: f32, data: Vec<(String, Vec<u8>)> },
@@ -351,6 +357,18 @@ pub trait Display {
     }
     /// Accepts or refuses the drag over a window.
     fn drag_accept(&mut self, _accept: bool) {}
+    /// ...with the action it would be taken with (Dil.DropAction's; 0: refused).
+    /// `after_frame`: said after a frame, which has heard the keys last told.
+    fn drag_answer(&mut self, action: i32, _after_frame: bool) {
+        self.drag_accept(action != 0);
+    }
+    /// An xdg-activation token for a program the app is about to start, made with the last
+    /// input the app had: handed over as XDG_ACTIVATION_TOKEN, it lets that program's window
+    /// come to the front. Waits for the compositor's answer. Empty where there is no such
+    /// thing (X11, an old compositor) or no window of the app has had input.
+    fn launch_token(&mut self) -> String {
+        String::new()
+    }
     /// A drag of ours going out. False when the backend cannot.
     fn drag_out(&mut self, _data: Vec<(String, Vec<u8>)>, _allow_move: bool) -> bool {
         false

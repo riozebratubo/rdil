@@ -428,7 +428,7 @@ pub fn macos_app() {
         }
         write(&stage.join(".icon-source"), &png);
     }
-    push_profile(&dir, &meta, &stage);
+    push_profile(&dir, &meta, &stage, &m.usage);
     let pak = stage.join("dil.assets");
     match crate::build_assets::pak(&out) {
         Some(bytes) => write(&pak, &bytes),
@@ -451,14 +451,31 @@ pub fn aps_environment(profile: &[u8]) -> Option<String> {
 
 /// PUSH on the Mac (D92 stage 4): `push_config` names the app's provisioning profile, which
 /// goes into the stage as embedded.provisionprofile, with an entitlements.plist holding the
-/// aps-environment it grants (what build-macos.sh embeds and signs with). Both removed
-/// without the push feature.
-fn push_profile(dir: &Path, meta: &rdil_json::Value, stage: &Path) {
+/// aps-environment it grants (what build-macos.sh embeds and signs with), and what the
+/// hardened runtime wants for each usage the app says it has. Each removed when there is no
+/// need of it.
+fn push_profile(dir: &Path, meta: &rdil_json::Value, stage: &Path, usage: &[(String, String)]) {
+    let mut keys = String::new();
+    for (k, _) in usage {
+        let key = match k.as_str() {
+            "camera" => "com.apple.security.device.camera",
+            "microphone" => "com.apple.security.device.audio-input",
+            "bluetooth" => "com.apple.security.device.bluetooth",
+            // without it every Apple Event the app sends is refused
+            _ => "com.apple.security.automation.apple-events",
+        };
+        keys.push_str(&format!("\t<key>{key}</key>\n\t<true/>\n"));
+    }
+    let plist = |keys: &str| format!("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\">\n<dict>\n{keys}</dict>\n</plist>\n");
     let (prov, ent) = (stage.join("embedded.provisionprofile"), stage.join("entitlements.plist"));
     println!("cargo:rerun-if-env-changed=CARGO_FEATURE_PUSH");
     if std::env::var_os("CARGO_FEATURE_PUSH").is_none() {
         let _ = std::fs::remove_file(&prov);
-        let _ = std::fs::remove_file(&ent);
+        if keys.is_empty() {
+            let _ = std::fs::remove_file(&ent);
+        } else {
+            write(&ent, plist(&keys).as_bytes());
+        }
         return;
     }
     let cfg = meta.get("push_config").to_str("").to_string();
@@ -470,8 +487,8 @@ fn push_profile(dir: &Path, meta: &rdil_json::Value, stage: &Path) {
     let bytes = std::fs::read(&path).unwrap_or_else(|e| stop(&format!("{}: {e}", path.display())));
     let Some(env) = aps_environment(&bytes) else { stop(&format!("{} does not grant aps-environment (is Push Notifications on for the app's id, and the profile made again since?)", path.display())) };
     write(&prov, &bytes);
-    let plist = format!("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\">\n<dict>\n\t<key>com.apple.developer.aps-environment</key>\n\t<string>{env}</string>\n</dict>\n</plist>\n");
-    write(&ent, plist.as_bytes());
+    keys.push_str(&format!("\t<key>com.apple.developer.aps-environment</key>\n\t<string>{env}</string>\n"));
+    write(&ent, plist(&keys).as_bytes());
 }
 
 #[cfg(test)]

@@ -103,6 +103,12 @@ struct AppLoop {
     vulkan: bool,
 
     dirty: bool,
+    /// a drag from outside over a window: where, for the answer after each frame
+    drag_at: Option<(WinId, rdil_ui::Vec2)>,
+    /// SIGTERM or SIGINT came and the Windows were asked to close; until when they are
+    /// waited for (0: not)
+    term_asked: bool,
+    term_until: f64,
     screens_changed: bool,
     next: bool,
     /// seconds on the host's clock; NEVER for no time
@@ -280,14 +286,23 @@ impl AppLoop {
             Event::DragOver { win, x, y, mimes } => {
                 let root = self.content_root(win);
                 let accept = !self.blocked(win) && session::drag_over(&mut self.cx.tree, root, x, y, &mimes);
-                self.d(|d| d.drag_accept(accept));
+                let action = if accept { self.cx.tree.external_drag_action() } else { 0 };
+                self.d(|d| d.drag_answer(action, false));
+                self.drag_at = Some((win, rdil_ui::Vec2::new(x, y)));
                 self.dirty = true;
             }
+            Event::DragKeys { supported, modifiers } => {
+                self.cx.tree.external_drag_actions(supported, modifiers);
+                self.dirty = true;
+            }
+            Event::DragCarries { uris } => self.cx.tree.external_drag_carries(clipboard::paths_of(&String::from_utf8_lossy(&uris))),
             Event::DragLeave { .. } => {
+                self.drag_at = None;
                 self.cx.tree.external_drag_leave();
                 self.dirty = true;
             }
             Event::Drop { win, x, y, data } => {
+                self.drag_at = None;
                 let root = self.content_root(win);
                 session::drop(&mut self.cx.tree, root, x, y, &data);
                 self.dirty = true;
@@ -1072,7 +1087,7 @@ impl AppLoop {
     fn turn(&mut self) -> bool {
         self.wait();
         self.events();
-        if sys::quit_signalled() || QUIT.load(Ordering::Acquire) {
+        if QUIT.load(Ordering::Acquire) || self.ended_by_signal() {
             return false;
         }
         let close = self.d(|d| d.window(WinId::MAIN).is_some_and(|w| std::mem::take(&mut w.close_requested)));
@@ -1099,8 +1114,52 @@ impl AppLoop {
         }
         if self.frame_due() || now() >= self.task_at {
             self.draw_frame();
+            self.drag_again();
         }
         !self.quit
+    }
+
+    /// A drag over us: the answer after the frame that heard of new keys, or in which a
+    /// DropArea took another verdict.
+    fn drag_again(&mut self) {
+        let Some((win, at)) = self.drag_at else { return };
+        if !self.cx.tree.external_drag_active() {
+            return;
+        }
+        let action = if !self.blocked(win) && self.cx.tree.external_drag_over(at) { self.cx.tree.external_drag_action() } else { 0 };
+        self.d(|d| d.drag_answer(action, true));
+    }
+
+    /// Asked to end by a signal (a `kill`, a logout, Ctrl+C in a terminal); true when the app
+    /// is to end now. An app of Window elements has its windows asked first, as their close
+    /// buttons ask -- it ends by itself once the last is down, having done what it does at its
+    /// end (a file manager writes which windows were open). One still up a second later
+    /// refused (a question of its own is open: work not saved, a job running) and the app
+    /// stays; a second signal ends it whatever is open. With no Window up: at once.
+    fn ended_by_signal(&mut self) -> bool {
+        use rdil_ui::window;
+        if sys::take_quit_signal() {
+            if self.term_asked || window::count(&self.cx) == 0 {
+                window::before_quit(&mut self.cx);
+                return true;
+            }
+            self.term_asked = true;
+            self.term_until = now() + 1.0;
+            window::close_all(&mut self.cx);
+            self.dirty = true;
+        }
+        if self.term_until > 0.0 {
+            if window::count(&self.cx) == 0 {
+                window::before_quit(&mut self.cx);
+                return true;
+            }
+            if now() >= self.term_until {
+                self.term_until = 0.0;
+            } else {
+                self.dirty = true; // frames until then: the closes are done in them
+            }
+        }
+        false
     }
 }
 
@@ -1408,6 +1467,9 @@ pub fn start(info: &'static AppInfo, init: fn(&mut Cx), main: impl FnOnce(&mut A
         display,
         vulkan,
         dirty: true,
+        drag_at: None,
+        term_asked: false,
+        term_until: 0.0,
         screens_changed: true,
         next: false,
         at: NEVER,

@@ -43,7 +43,10 @@ pub const PROPERTY_CHANGE_MASK: c_long = 1 << 22;
 
 // button and modifier state bits
 pub const BUTTON_MASKS: c_uint = (1 << 8) | (1 << 9) | (1 << 10);
+pub const SHIFT_MASK: c_uint = 1;
 pub const LOCK_MASK: c_uint = 1 << 1;
+pub const CONTROL_MASK: c_uint = 1 << 2;
+pub const MOD1_MASK: c_uint = 1 << 3;
 pub const MOD2_MASK: c_uint = 1 << 4;
 
 // NotifyMode

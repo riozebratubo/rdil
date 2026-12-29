@@ -1322,10 +1322,18 @@ impl Gpu {
         }
         let _pool = Pool::new();
         self.end_pass();
-        if !self.drawable.is_null() {
+        let layer: Id = if self.drawable.is_null() { null_mut() } else { msg!(Id; self.drawable, "layer") };
+        // A live resize: shown by the Core Animation transaction that resizes the window, which
+        // wants it presented here, once its commands are scheduled.
+        let in_transaction = !layer.is_null() && msg!(bool; layer, "presentsWithTransaction");
+        if !self.drawable.is_null() && !in_transaction {
             msg!((); self.cb, "presentDrawable:", self.drawable => Id);
         }
         let cb = self.commit_now();
+        if in_transaction {
+            msg!((); cb, "waitUntilScheduled");
+            msg!((); self.drawable, "present");
+        }
         release(cb);
         self.drop_drawable();
     }

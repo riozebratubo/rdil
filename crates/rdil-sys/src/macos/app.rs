@@ -42,6 +42,9 @@ thread_local! {
     static APP_MENUS: Cell<isize> = const { Cell::new(0) };
     static QUITTING: Cell<bool> = const { Cell::new(false) };
     static SHOULD_QUIT: Cell<Option<fn() -> bool>> = const { Cell::new(None) };
+    static QUIT_ASKS: Cell<Option<fn() -> bool>> = const { Cell::new(None) };
+    /// applicationShouldTerminate answered "later": quit_answer() ends it
+    static QUIT_WAITS: Cell<bool> = const { Cell::new(false) };
 }
 
 const APP_MENUS_AT: isize = 2;
@@ -192,6 +195,16 @@ extern "C" fn a_should_terminate(_: Id, _: Sel, _: Id) -> usize {
     if QUITTING.get() {
         return 1;
     }
+    if QUIT_WAITS.get() {
+        return 2; // asked again while the windows are
+    }
+    // The app's own windows first, each as its close button asks: one may refuse (work not
+    // saved, jobs running). "Later" (2) keeps a logout and an AppleScript `quit` waiting for
+    // quit_answer().
+    if QUIT_ASKS.get().is_some_and(|f| f()) {
+        QUIT_WAITS.set(true);
+        return 2;
+    }
     if let Some(f) = SHOULD_QUIT.get()
         && !f()
     {
@@ -199,6 +212,25 @@ extern "C" fn a_should_terminate(_: Id, _: Sel, _: Id) -> usize {
     }
     QUITTING.set(true);
     1
+}
+
+/// What asks the app's windows to close as the system quits it: true when some are up and were
+/// asked, and [`quit_answer`] will follow; false to go on at once.
+pub fn set_quit_asks(f: fn() -> bool) {
+    QUIT_ASKS.set(Some(f));
+}
+
+/// The answer to a quit the windows were asked over: go (`should_quit` is asked, and the
+/// process ends) or stay. Nothing when no quit waits. Not from inside a frame.
+pub fn quit_answer(go: bool) {
+    if !QUIT_WAITS.replace(false) {
+        return;
+    }
+    let go = go && SHOULD_QUIT.get().is_none_or(|f| f());
+    if go {
+        QUITTING.set(true);
+    }
+    msg!((); app(), "replyToApplicationShouldTerminate:", objc::yes(go) => Bool);
 }
 
 /// The Dock icon clicked with the window closed: shown again.
@@ -281,6 +313,20 @@ fn install_press_watch() {
     let mask: u64 = (1 << 1) | (1 << 3) | (1 << 25);
     let m: Id = msg!(Id; objc::class(c"NSEvent"), "addGlobalMonitorForEventsMatchingMask:handler:", mask => u64, PRESS_BLOCK.as_id() => Id);
     objc::retain(m);
+    let m: Id = msg!(Id; objc::class(c"NSEvent"), "addLocalMonitorForEventsMatchingMask:handler:", mask => u64, BAR_BLOCK.as_id() => Id);
+    objc::retain(m);
+}
+
+// This app's own title bars: a press there reaches no view of ours, so no frame sees it
+// (Windows' WM_NCLBUTTONDOWN). One on a view is the frame's to judge.
+static BAR_DESC: objc::BlockDescriptor = objc::BlockDescriptor::new(c"@@?@");
+static BAR_BLOCK: objc::GlobalBlock = objc::GlobalBlock::new(press_on_bar as *const core::ffi::c_void, &BAR_DESC);
+
+extern "C" fn press_on_bar(_: *mut core::ffi::c_void, e: Id) -> Id {
+    if appkit::on_title_bar(e) {
+        appkit::push_event(Event::DismissPopups);
+    }
+    e
 }
 
 // ---- the menus ----

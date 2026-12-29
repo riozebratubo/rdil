@@ -126,6 +126,7 @@ struct Member {
     dos_time: u16,
     dos_date: u16,
     dir: bool,
+    mode: Option<u32>,
 }
 
 /// Writes a ZIP archive.
@@ -138,6 +139,7 @@ pub struct Writer {
     failed: bool,
     dos_time: u16,
     dos_date: u16,
+    mode: Option<u32>,
     members: Vec<Member>,
     error: String,
 }
@@ -187,6 +189,7 @@ impl Writer {
         self.members.clear();
         self.at = 0;
         self.zip64 = force_zip64;
+        self.mode = None;
         if path.as_os_str().is_empty() {
             self.fail("there is no file name");
             return Err(std::io::ErrorKind::InvalidInput.into());
@@ -206,6 +209,13 @@ impl Writer {
     /// them with its own moment).
     pub fn set_time(&mut self, dos_time: u16, dos_date: u16) {
         (self.dos_time, self.dos_date) = (dos_time, dos_date);
+    }
+
+    /// The mode the members after this are given, its kind in the bits above the permissions
+    /// (0o100644, 0o040755): they are then said to be made on Unix, which is where unzip looks
+    /// for it. None (as open() leaves it): none, as an MS-DOS archive has.
+    pub fn set_mode(&mut self, mode: Option<u32>) {
+        self.mode = mode;
     }
 
     /// Where the archive's next byte goes (its size so far).
@@ -326,6 +336,7 @@ impl Writer {
             dos_time: self.dos_time,
             dos_date: self.dos_date,
             dir,
+            mode: self.mode,
             ..Member::default()
         };
         m.csize = body.len() as u64;
@@ -375,7 +386,7 @@ impl Writer {
             self.fail("a member needs a name (of fewer than 65536 bytes)");
             return Err(AddError::Archive);
         };
-        let mut m = Member { offset: self.at, flags: if name.is_ascii() { 0 } else { 0x0800 }, dos_time: self.dos_time, dos_date: self.dos_date, method: if method == Method::Store { 0 } else { 8 }, ..Member::default() };
+        let mut m = Member { offset: self.at, flags: if name.is_ascii() { 0 } else { 0x0800 }, dos_time: self.dos_time, dos_date: self.dos_date, method: if method == Method::Store { 0 } else { 8 }, mode: self.mode, ..Member::default() };
         // The sizes go in the ZIP64 extra field when either may reach 4 GB.
         let sizes64 = self.zip64 || size >= 0xF000_0000;
         let mut h = Out::default();
@@ -494,7 +505,8 @@ impl Writer {
             let any64 = extra > 0;
             let mut c = Out::default();
             c.u32(CENTRAL_SIG as u64);
-            c.u16(if any64 { 45 } else { 20 }); // made by: MS-DOS, this version
+            // made by: this version, on MS-DOS -- or Unix (3), where the member has a mode
+            c.u16(if any64 { 45 } else { 20 } | if m.mode.is_some() { 3 << 8 } else { 0 });
             c.u16(if any64 { 45 } else { 20 }); // needed to extract
             c.u16(m.flags as u64);
             c.u16(m.method as u64);
@@ -508,7 +520,8 @@ impl Writer {
             c.u16(0); // comment
             c.u16(0); // disk
             c.u16(0); // internal attributes
-            c.u32(if m.dir { 0x10 } else { 0 }); // external: MS-DOS directory bit
+            // external: MS-DOS's directory bit, and the mode in the high half
+            c.u32(if m.dir { 0x10 } else { 0 } | (m.mode.unwrap_or(0) as u64 & 0xFFFF) << 16);
             c.u32(if offset64 { MAX32 } else { m.offset });
             c.bytes(m.name.as_bytes());
             if any64 {

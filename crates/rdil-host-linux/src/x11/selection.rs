@@ -3,8 +3,10 @@
 
 use super::X11;
 use crate::display::{Event, WinId, now};
+use rdil_core::keys;
 use rdil_sys::linux::sys;
 use rdil_sys::linux::x11::{self as x, Atom, Xid};
+use rdil_ui::drop::{COPY_ACTION, LINK_ACTION, MOVE_ACTION};
 
 /// A selection's answer bigger than one request may carry: the property says INCR, and
 /// each time the requestor deletes it the next piece is put there, then an empty one.
@@ -27,7 +29,10 @@ struct DragIn {
     mimes: Vec<String>,
     at: (f32, f32),
     entered: bool,
-    accepted: bool,
+    /// the action it would be taken with, as last answered (0: refused)
+    action: i32,
+    /// the action the source's last position asked for
+    asked: Atom,
     /// dropped: the data is being converted
     dropped: bool,
 }
@@ -276,8 +281,40 @@ impl X11 {
 
     // ---- drags from other apps ----
 
-    fn finished(&self, d_source: Xid, window: Xid, took: bool) {
-        let data = [window as i64, i64::from(took), if took { self.a.xdnd_copy as i64 } else { 0 }, 0, 0];
+    /// The keys held, for the drag over a window of ours (another app's, or ours out on the
+    /// display): the window has not the keyboard, but the server says what is down with the
+    /// pointer's place. A DropArea proposes by them, and the answer to the source is the
+    /// action it took.
+    fn say_drag_keys(&mut self) {
+        let mask = self.c.query_pointer().map_or(0, |p| p.2);
+        let mut modifiers = 0;
+        for (bit, key) in [(x::SHIFT_MASK, keys::ShiftModifier), (x::CONTROL_MASK, keys::ControlModifier), (x::MOD1_MASK, keys::AltModifier)] {
+            if mask & bit != 0 {
+                modifiers |= key;
+            }
+        }
+        // Under Xwayland, with the drag come from a Wayland program, the X server has not the
+        // keyboard and its word of the keys is an old one. What the compositor's bridge does
+        // pass on is the action the keys forced, as the one the source asks for: a move asked
+        // for is Shift held (a copy says nothing: it is also what is asked for with no key).
+        if self.sel.drag_out.is_none() && self.sel.drag_in.as_ref().is_some_and(|d| d.asked == self.a.xdnd_move) && modifiers & keys::ControlModifier == 0 {
+            modifiers |= keys::ShiftModifier;
+        }
+        self.events.push(Event::DragKeys { supported: COPY_ACTION | MOVE_ACTION | LINK_ACTION, modifiers });
+    }
+
+    fn action_atom(&self, action: i32) -> i64 {
+        match action {
+            0 => 0,
+            MOVE_ACTION => self.a.xdnd_move as i64,
+            LINK_ACTION => self.a.xdnd_link as i64,
+            _ => self.a.xdnd_copy as i64,
+        }
+    }
+
+    /// The end of a drag from outside, with the action it was taken with (0: it was not).
+    fn finished(&self, d_source: Xid, window: Xid, action: i32) {
+        let data = [window as i64, i64::from(action != 0), self.action_atom(action), 0, 0];
         self.c.send_client_message(d_source, d_source, self.a.xdnd_finished, data, 0);
     }
 
@@ -296,7 +333,7 @@ impl X11 {
             };
             let take = [self.a.uri_list, self.a.utf8, self.a.text_plain_utf8, self.a.text_plain].into_iter().find(|w| types.contains(w)).unwrap_or(x::NONE);
             let mimes = types.iter().filter_map(|&t| self.c.atom_name(t)).collect();
-            self.sel.drag_in = Some(DragIn { source, version: (data[1] >> 24) & 0xFF, window, take, mimes, at: (0.0, 0.0), entered: false, accepted: false, dropped: false });
+            self.sel.drag_in = Some(DragIn { source, version: (data[1] >> 24) & 0xFF, window, take, mimes, at: (0.0, 0.0), entered: false, action: 0, asked: x::NONE, dropped: false });
             return;
         }
         let Some(d) = self.sel.drag_in.as_mut().filter(|d| d.source == source) else { return };
@@ -306,25 +343,32 @@ impl X11 {
             let (wx, wy) = self.c.translate(self.c.root(), window, rx, ry).map_or((0, 0), |t| (t.0, t.1));
             let Some(d) = self.sel.drag_in.as_mut() else { return };
             d.at = (wx as f32, wy as f32);
+            d.asked = if d.version >= 2 { data[4] as Atom } else { x::NONE };
             if d.take == x::NONE {
-                self.accept_drag(false);
+                self.answer_drag(0);
                 return;
             }
             d.entered = true;
             let mimes = d.mimes.clone();
+            self.say_drag_keys();
             self.events.push(Event::DragOver { win: id, x: wx as f32, y: wy as f32, mimes });
         } else if message_type == self.a.xdnd_leave {
+            // Let go over us and its data asked for: a source that says Leave before the data
+            // has come (the compositor's bridge from Wayland does) has not taken the drop back.
+            if d.dropped {
+                return;
+            }
             if d.entered {
                 self.events.push(Event::DragLeave { win: id });
             }
             self.sel.drag_in = None;
         } else if message_type == self.a.xdnd_drop {
-            if d.take == x::NONE || !d.accepted {
+            if d.take == x::NONE || d.action == 0 {
                 let (source, window, entered) = (d.source, d.window, d.entered);
                 if entered {
                     self.events.push(Event::DragLeave { win: id });
                 }
-                self.finished(source, window, false);
+                self.finished(source, window, 0);
                 self.sel.drag_in = None;
                 return;
             }
@@ -332,6 +376,9 @@ impl X11 {
             d.dropped = true;
             let (take, version) = (d.take, d.version);
             let time = if version >= 1 { data[2] as u64 } else { 0 };
+            // the keys are read now, as it is let go: by the time the data has come they may
+            // be up
+            self.say_drag_keys();
             let (main, prop) = (self.main_xw(), self.a.dil_dnd);
             self.c.delete_property(main, prop);
             self.c.convert_selection(self.a.xdnd_selection, take, prop, main, time);
@@ -339,17 +386,20 @@ impl X11 {
         }
     }
 
-    /// The host's word on the drag over our window.
-    pub(super) fn accept_drag(&mut self, accept: bool) {
+    /// The host's word on the drag over our window: the action it would be taken with (0: it
+    /// would not).
+    pub(super) fn answer_drag(&mut self, action: i32) {
+        let accept = action != 0;
         // our own drag over our own window
         if let Some(o) = self.sel.drag_out.as_mut().filter(|o| o.ours) {
             o.accepted = accept;
             return;
         }
-        let Some(d) = self.sel.drag_in.as_mut() else { return };
-        d.accepted = accept;
+        let atom = self.action_atom(action);
+        let Some(d) = self.sel.drag_in.as_mut().filter(|d| !d.dropped) else { return };
+        d.action = action;
         // 2: send positions even inside the same rectangle
-        let data = [d.window as i64, i64::from(accept) | 2, 0, 0, if accept { self.a.xdnd_copy as i64 } else { 0 }];
+        let data = [d.window as i64, i64::from(accept) | 2, 0, 0, atom];
         let source = d.source;
         self.c.send_client_message(source, source, self.a.xdnd_status, data, 0);
     }
@@ -368,7 +418,7 @@ impl X11 {
         } else {
             self.events.push(Event::DragLeave { win });
         }
-        self.finished(d.source, d.window, took);
+        self.finished(d.source, d.window, if took { d.action } else { 0 });
         if let Some(w) = self.win(win) {
             w.win.wants_frame = true;
         }
@@ -395,7 +445,11 @@ impl X11 {
             }
         }
         let main = self.main_xw();
-        if !self.c.grab(main) {
+        // The grab is taken on a window that is on screen: the main one is not when the program
+        // shows only Window elements, and a grab on it was refused as not viewable -- no drag
+        // out ever began. The one the pointer is in, then.
+        let on = self.wins.iter().flatten().filter(|w| w.mapped).find(|w| w.win.mouse.held != 0 || w.win.mouse.hovering).map_or(main, |w| w.xw);
+        if !self.c.grab(on) {
             return false;
         }
         let types: Vec<Atom> = items.iter().map(|i| i.0).collect();
@@ -497,6 +551,7 @@ impl X11 {
             if let Some(o) = self.sel.drag_out.as_mut() {
                 o.at = (wx as f32, wy as f32);
             }
+            self.say_drag_keys();
             self.events.push(Event::DragOver { win: id, x: wx as f32, y: wy as f32, mimes });
             if let Some(w) = self.win(id) {
                 w.win.wants_frame = true;

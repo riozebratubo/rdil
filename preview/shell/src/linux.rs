@@ -365,7 +365,7 @@ impl Shell {
                 }
                 Event::DragOutEnded { taken, moved } => send(la::Event { kind: la::EVENT_DRAG_ENDED, down: taken.into(), repeat: moved.into(), ..none }),
                 // the preview's popups stay inside its window: none of their own to close
-                Event::Screens | Event::DismissPopups => {}
+                Event::Screens | Event::DismissPopups | Event::DragKeys { .. } | Event::DragCarries { .. } => {}
             }
         }
     }

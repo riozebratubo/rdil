@@ -627,11 +627,14 @@ pub(crate) struct InputState {
     cursor: i32,
     /// the keys held as the last event said
     modifiers: i32,
+    /// ...as the last one of any session said, and a drag from outside's drop target
+    app_modifiers: i32,
+    drag_modifiers: Option<i32>,
 }
 
 impl Default for InputState {
     fn default() -> InputState {
-        InputState { points: [EventPoint::default(); MAX_POINTS], hits: Vec::new(), queue: Vec::new(), fired: std::collections::VecDeque::new(), owners: 0, hoverers: Vec::new(), hover_at: Vec2::default(), hover_in: false, hover_root: None, cursor: 0, modifiers: 0 }
+        InputState { points: [EventPoint::default(); MAX_POINTS], hits: Vec::new(), queue: Vec::new(), fired: std::collections::VecDeque::new(), owners: 0, hoverers: Vec::new(), hover_at: Vec2::default(), hover_in: false, hover_root: None, cursor: 0, modifiers: 0, app_modifiers: 0, drag_modifiers: None }
     }
 }
 
@@ -827,6 +830,7 @@ impl Tree {
         };
         let held = if bit == 0 { modifiers } else if down { modifiers | bit } else { modifiers & !bit };
         self.input.modifiers = held & !keys::KeypadModifier;
+        self.input.app_modifiers = self.input.modifiers;
         self.input.queue.push(Queued::Key(crate::focus::KeyInput { press: down, key: code, modifiers, text: text.to_string(), auto_repeat, serial }));
         serial
     }
@@ -879,9 +883,22 @@ impl Tree {
     pub fn held_modifiers(&self) -> i32 {
         self.input.modifiers
     }
+    /// The modifier keys held, whichever window of the app heard of them last (each window has
+    /// a session of its own, and `held_modifiers` is the one in place's): what code that is no
+    /// window's asks -- a file manager deciding whether a drop copies or moves. While another
+    /// app's drag is over a window of the app, or has just been let go there, it is the drop
+    /// target's word instead: the app has not the keyboard then, and no key reaches it.
+    pub fn held_modifiers_app(&self) -> i32 {
+        self.input.drag_modifiers.unwrap_or(self.input.app_modifiers)
+    }
+    /// The drop target's word on the keys held; None: no drag says.
+    pub fn set_drag_modifiers(&mut self, modifiers: Option<i32>) {
+        self.input.drag_modifiers = modifiers.map(|m| m & !rdil_core::keys::KeypadModifier);
+    }
 
     pub fn set_held_modifiers(&mut self, modifiers: i32) {
         self.input.modifiers = modifiers & !0x2000_0000; // the keypad bit aside
+        self.input.app_modifiers = self.input.modifiers;
     }
 
     /// The shape the pointer should take, as the last hover pass left it (Dil.CursorShape's

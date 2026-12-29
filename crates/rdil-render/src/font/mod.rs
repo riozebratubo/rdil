@@ -176,7 +176,26 @@ pub fn with<R>(f: impl FnOnce(&mut Fonts) -> R) -> R {
 }
 
 /// The code point at `s` and the bytes it took (never 0): a malformed byte is one U+FFFD.
+///
+/// On a Mac a letter and the combining marks after it are read as the one letter they make
+/// where Unicode has it: its volumes (HFS+, FAT, a share) hand names over taken apart ("c" +
+/// U+0327 for a c with a cedilla), and this path, which places no mark by the font's own tables, drew each
+/// mark over the letter after it. The bytes are the letter's and its marks'.
 pub(crate) fn utf8_next(t: &[u8], s: usize, end: usize) -> (u32, usize) {
+    #[cfg_attr(not(target_os = "macos"), allow(unused_mut))]
+    let (mut cp, mut n) = utf8_raw(t, s, end);
+    #[cfg(target_os = "macos")]
+    // (U+0300..U+036F begin with the byte CC or CD)
+    while end - (s + n) >= 2 && matches!(t[s + n], 0xCC | 0xCD) && cp >= 0x41 {
+        let (mark, m) = utf8_raw(t, s + n, end);
+        let Some(one) = rdil_text::normalize::compose_mark(cp, mark) else { break };
+        cp = one;
+        n += m;
+    }
+    (cp, n)
+}
+
+fn utf8_raw(t: &[u8], s: usize, end: usize) -> (u32, usize) {
     let c = t[s] as u32;
     if c < 0x80 {
         return (c, 1);

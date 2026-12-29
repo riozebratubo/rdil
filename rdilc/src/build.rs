@@ -113,6 +113,11 @@ pub struct Options {
     pub native_cxx: bool,
     /// `--no-app-font`: a Text does not follow the app's font.
     pub no_app_font: bool,
+    /// [`app`]: fonts packed beside the ones `[package.metadata.rdil]` lists, written the same
+    /// way ("ui/fonts/icons.ttf=Icons"): what one platform's build alone has (an icon font in
+    /// the place of a face only Windows brings), as the build script finds it from
+    /// `CARGO_CFG_TARGET_OS`.
+    pub fonts: Vec<String>,
     /// `--controls`: where the controls library is. Empty: none for [`screens`], rdil's own
     /// (`controls`, beside rdilc) for [`app`].
     pub controls: String,
@@ -1085,7 +1090,7 @@ pub fn app(files: &[&str], opt: &Options) -> Vec<String> {
     // what the build packs beside the code: the pictures the screens name, the app's fonts,
     // its ASSETS folders whole (named from the .dil above each file, DIL's rule)
     let meta = crate::build_assets::app_metadata();
-    let mut fonts = crate::build_assets::fonts(&meta);
+    let mut fonts = crate::build_assets::fonts(&meta, &opt.fonts);
     cut_fonts(&mut fonts, &sources, &out);
     let dil_dirs: Vec<PathBuf> = files.iter().map(|f| Path::new(f).parent().filter(|d| !d.as_os_str().is_empty()).map_or_else(|| PathBuf::from("."), Path::to_path_buf)).collect();
     pictures.extend(crate::build_assets::assets(&meta, &dil_dirs));

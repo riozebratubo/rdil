@@ -330,6 +330,22 @@ rdil_test!(Windows, focus, {
     compare!(s.front_title(), String::new());
 });
 
+rdil_test!(Windows, by_use_names_the_one_used_last, {
+    let (mut s, _told) = hosted();
+    verify!(s.settle(CAP));
+    call!(s, fn_show_tool);
+    verify!(s.settle(CAP));
+    verify!(window::by_use(s.cx()).is_empty()); // none has had the keyboard
+
+    let tool = id_of(s.cx(), "Tool");
+    window::activated(s.cx(), tool);
+    window::activated(s.cx(), Some(WindowId::MAIN)); // the app's own is not in the order
+    window::activated(s.cx(), None); // and another app having it changes nothing
+    let found = window::find(s.cx(), "Tool");
+    verify!(found.is_some());
+    compare!(window::by_use(s.cx()), found.into_iter().collect::<Vec<_>>());
+});
+
 rdil_test!(Windows, cascade, {
     let (mut s, _told) = hosted();
     verify!(s.settle(CAP));

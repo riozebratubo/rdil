@@ -120,6 +120,15 @@ fn compose_pair(a: u32, b: u32) -> u32 {
     }
 }
 
+/// The one letter a letter and a combining mark of U+0300..U+036F after it make, where Unicode
+/// has it (NFC's pairs).
+pub fn compose_mark(letter: u32, mark: u32) -> Option<u32> {
+    if letter >= 0x2000 || !(0x300..=0x36F).contains(&mark) {
+        return None;
+    }
+    Some(compose_pair(letter, mark)).filter(|&c| c != 0)
+}
+
 fn compose(v: &mut Vec<u32>) {
     if v.is_empty() {
         return;

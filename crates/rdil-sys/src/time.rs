@@ -54,6 +54,29 @@ pub fn local_parts(unix_s: i64) -> Parts {
     Parts { year: (if m <= 2 { y + 1 } else { y }) as i32, month: m, day: d, hour: sod / 3600, minute: sod / 60 % 60, second: sod % 60 }
 }
 
+/// The seconds since 1970-01-01 of calendar fields, as if they were UTC's (local_parts' other
+/// way round).
+pub fn seconds_of(p: &Parts) -> i64 {
+    // days from civil (Howard Hinnant's algorithm)
+    let y = i64::from(p.year) - i64::from(p.month <= 2);
+    let era = y.div_euclid(400);
+    let yoe = y.rem_euclid(400);
+    let doy = (153 * ((i64::from(p.month) + 9) % 12) + 2) / 5 + i64::from(p.day) - 1;
+    let days = era * 146_097 + yoe * 365 + yoe / 4 - yoe / 100 + doy - 719_468;
+    days * 86_400 + i64::from(p.hour) * 3600 + i64::from(p.minute) * 60 + i64::from(p.second)
+}
+
+/// `p` as the user's settings write a short date and a time without seconds ("29/12/2026
+/// 14:02"). None when the system cannot say it.
+///
+/// Linux: LC_TIME of the environment, the program's own locale left as it is.
+#[cfg(target_os = "linux")]
+pub fn short_date_time(p: &Parts) -> Option<String> {
+    imp::short_date_time(p)
+}
+#[cfg(target_os = "macos")]
+pub use crate::macos::dates::short_date_time;
+
 /// An abbreviation worth showing: letters only, as "CEST" (not "-03", which tz data
 /// gives a zone with no name of its own).
 pub fn alphabetic(s: &str) -> bool {
@@ -225,6 +248,47 @@ mod imp {
         fn mktime(t: *mut Tm) -> c_long;
     }
 
+    #[cfg(target_os = "linux")]
+    pub fn short_date_time(p: &super::Parts) -> Option<String> {
+        use std::sync::OnceLock;
+        type Locale = *mut core::ffi::c_void;
+        unsafe extern "C" {
+            fn newlocale(mask: c_int, name: *const c_char, base: Locale) -> Locale;
+            fn nl_langinfo_l(item: c_int, l: Locale) -> *const c_char;
+            fn strftime_l(out: *mut c_char, room: usize, format: *const c_char, t: *const Tm, l: Locale) -> usize;
+        }
+        // glibc's and musl's
+        const LC_TIME_MASK: c_int = 1 << 2;
+        const T_FMT: c_int = 0x2002A;
+        /// (the locale, kept for good; whether its hours are twelve)
+        static LOCALE: OnceLock<(usize, bool)> = OnceLock::new();
+        let &(locale, half) = LOCALE.get_or_init(|| {
+            // SAFETY: the environment's own locale, for the times alone; no base.
+            let l = unsafe { newlocale(LC_TIME_MASK, c"".as_ptr(), core::ptr::null_mut()) };
+            if l.is_null() {
+                return (0, false);
+            }
+            // SAFETY: a locale just made; the text is the C library's, or null.
+            let format = unsafe { nl_langinfo_l(T_FMT, l) };
+            // SAFETY: as above.
+            let format = if format.is_null() { String::new() } else { unsafe { CStr::from_ptr(format) }.to_string_lossy().into_owned() };
+            (l as usize, ["%r", "%I", "%l"].iter().any(|f| format.contains(f)))
+        });
+        if locale == 0 {
+            return None;
+        }
+        let mut t = Tm::zeroed();
+        (t.tm_year, t.tm_mon, t.tm_mday) = (p.year - 1900, p.month as c_int - 1, p.day as c_int);
+        (t.tm_hour, t.tm_min, t.tm_sec) = (p.hour as c_int, p.minute as c_int, p.second as c_int);
+        let write = |format: &CStr| {
+            let mut buf = [0u8; 96];
+            // SAFETY: a buffer of the room said, a format ended by its NUL, fields in range.
+            let n = unsafe { strftime_l(buf.as_mut_ptr().cast(), buf.len(), format.as_ptr(), &t, locale as Locale) };
+            (n > 0).then(|| String::from_utf8_lossy(&buf[..n]).into_owned())
+        };
+        Some(format!("{} {}", write(c"%x")?, write(if half { c"%I:%M %p" } else { c"%H:%M" })?))
+    }
+
     pub fn local_time(utc_ms: i64) -> Option<LocalTime> {
         let secs = utc_ms.div_euclid(1000);
         let mut t = Tm::zeroed();
@@ -322,6 +386,13 @@ pub fn system_property(name: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn fields_as_seconds() {
+        assert_eq!(seconds_of(&Parts { year: 1970, month: 1, day: 1, ..Parts::default() }), 0);
+        assert_eq!(seconds_of(&Parts { year: 2000, month: 2, day: 29, hour: 12, minute: 30, second: 5 }), 951_827_405);
+        assert_eq!(seconds_of(&Parts { year: 1950, month: 12, day: 31, ..Parts::default() }), -599_702_400);
+    }
 
     #[test]
     fn round_trips_through_the_machine_zone() {

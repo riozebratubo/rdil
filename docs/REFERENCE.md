@@ -5688,6 +5688,16 @@ fonts = [
 ]
 ```
 
+A font only one platform's build is to have goes in the build script instead, in
+`rdilc::build::Options { fonts, .. }`, written the same way:
+
+```rust
+let windows = std::env::var("CARGO_CFG_TARGET_OS").is_ok_and(|os| os == "windows");
+let fonts = if windows { vec![] } else { vec!["ui/fonts/icons.ttf=Icons".to_string()] };
+```
+
+(The preview reads the metadata alone.)
+
 Each is packed uncompressed as `assets/fonts/<file name>` and read in place from
 the APK, never inflated or copied. A screen names one by family with no FontLoader,
 and so can Rust before `run()`:
@@ -7799,7 +7809,11 @@ DropArea {
 The event's members are the area's while it hears the drag: `drag.x`, `drag.y`,
 `drag.action` (the area's `dropAction`, read and written), `drag.accepted`
 (`dropAccepted`), `drag.supportedActions`, `drag.proposedAction`, `accept(action)`,
-`accept()` and `acceptProposedAction()`. Not accepted, the area does not take the
+`accept()` and `acceptProposedAction()`. Another app's drag proposes a copy, and
+what Ctrl and Shift say; an area that would do otherwise with no key held says so
+with `preferredAction` (a file manager's folder: `Dil.MoveAction` for files of its
+own volume, which it knows from `cx.tree.external_drag_files()` where the host reads
+them before the drop), and that is proposed there instead. Not accepted, the area does not take the
 drag (the pointer says so over another app's) and a drop does nothing.
 `Drag.onDragFinished` is for an Automatic drag; rdil says it after an
 Internal drag's `Drag.drop()` too (Dil.IgnoreAction when nothing took it). On

@@ -104,6 +104,12 @@ pub struct DropArea {
     /// with, and `accepted`, true until a handler says otherwise.
     pub drop_action: i32,
     pub drop_accepted: bool,
+    /// `preferredAction`: what this area would do with a drag from outside the app when no
+    /// key is held -- a drag that proposes nothing of its own, so that a copy is proposed.
+    /// Set (a file manager's folder: MOVE_ACTION for files of the same volume), it is what is
+    /// proposed here, and Ctrl and Shift still say otherwise. It may change while the drag is
+    /// over the area (the handlers hear the new proposal). 0: none, a copy.
+    pub preferred_action: i32,
     // x, y: where the drag is, in dp from the area's corner (Args::Drag)
     pub on_entered: Option<Fire>,
     pub on_exited: Option<Fire>,
@@ -129,6 +135,7 @@ impl Default for DropArea {
             accept_keys: Vec::new(),
             drop_action: COPY_ACTION,
             drop_accepted: true,
+            preferred_action: IGNORE_ACTION,
             on_entered: None,
             on_exited: None,
             on_position_changed: None,
@@ -195,6 +202,16 @@ pub struct DragOut {
 /// drag went with `Tree::drag_out_over` and `Tree::drag_out_ended_action`.
 pub type DragOutHost = fn(&mut Tree, &DragOut) -> bool;
 
+/// What native code that began a drag out ([`Tree::start_drag_out`]) is told at its end: the
+/// action it was taken with.
+struct OutEnded(Box<dyn FnOnce(i32)>);
+
+impl std::fmt::Debug for OutEnded {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("OutEnded")
+    }
+}
+
 /// Another app's drag: where it is, and a drop waiting for the next tick.
 #[derive(Clone, Debug)]
 struct External {
@@ -216,6 +233,8 @@ struct External {
     /// ...as they were when it was let go
     drop_supported: i32,
     drop_proposed: i32,
+    /// its files, where the host reads them before the drop
+    carried: Vec<String>,
     /// the window it is over, by its root (None: the app's own), as the drop target says;
     /// and the one it was let go over
     window: Option<ItemId>,
@@ -238,6 +257,7 @@ impl Default for External {
             action: IGNORE_ACTION,
             drop_supported: 0,
             drop_proposed: IGNORE_ACTION,
+            carried: Vec::new(),
             window: None,
             drop_window: None,
         }
@@ -283,6 +303,7 @@ pub(crate) struct DropState {
     ext: External,
     out: Out,
     out_host: Option<DragOutHost>,
+    out_ended: Option<OutEnded>,
 }
 
 fn keys_match(wanted: &[String], carried: &[String]) -> bool {
@@ -534,10 +555,21 @@ impl Tree {
     /// The action `a` takes the drag with: its verdict once it has heard the drag, the
     /// proposed one before.
     fn action_of(&self, a: ItemId, outside: bool) -> i32 {
-        let (_, proposed) = self.current_actions(outside);
+        let (supported, proposed) = self.current_actions(outside);
         match self.drop_area(a) {
             Some(a) if a.contains_drag => a.verdict(),
-            _ => proposed,
+            Some(a) => self.proposed_to(a, outside, supported, proposed),
+            None => proposed,
+        }
+    }
+
+    /// What is proposed to the area `a`: its own preference for a drag from outside, by the
+    /// keys held; else what the drag proposes.
+    fn proposed_to(&self, a: &DropArea, outside: bool, supported: i32, proposed: i32) -> i32 {
+        if outside && a.preferred_action != IGNORE_ACTION {
+            drag_action_for(supported, a.preferred_action, self.drops.ext.modifiers)
+        } else {
+            proposed
         }
     }
 
@@ -646,6 +678,23 @@ impl Tree {
         }
     }
 
+    /// A drag out begun by native code, of nothing in the tree (a list's rows, as files): from
+    /// a press that is still held, at once. `ended` is told the action it was taken with
+    /// (Dil.IgnoreAction: nothing took it), once. False, and `ended` never called: the platform
+    /// cannot take it, or one is under way.
+    pub fn start_drag_out(&mut self, out: &DragOut, ended: impl FnOnce(i32) + 'static) -> bool {
+        <Dragged as rdil_core::used::Optional>::used().set();
+        if self.drops.out_ended.is_some() || self.drops.out.item.is_some() {
+            return false;
+        }
+        let host = self.drops.out_host.or_else(|| OUT_HOST.get());
+        let begun = host.is_some_and(|h| h(self, out));
+        if begun {
+            self.drops.out_ended = Some(OutEnded(Box::new(ended)));
+        }
+        begun
+    }
+
     /// The platform said our Automatic drag is over, with the action it was taken with:
     /// the element is not dragged, and hears how it ended (at the next frame's routing).
     #[inline(always)]
@@ -667,9 +716,16 @@ impl Tree {
             self.drops.source = None;
         }
         self.drops.out = Out::default();
+        let ended = self.drops.out_ended.take();
         self.drops.ext.active = false;
         self.drops.ext.at = NOWHERE;
+        if !self.drops.ext.dropping {
+            self.set_drag_modifiers(None);
+        }
         self.want_next_frame();
+        if let Some(OutEnded(told)) = ended {
+            told(action);
+        }
     }
 
     /// A host that says only whether it was dropped: a copy, then.
@@ -786,7 +842,34 @@ impl Tree {
     fn external_drag_leave_made(&mut self) {
         self.drops.ext.active = false;
         self.drops.ext.at = NOWHERE;
+        self.drops.ext.carried.clear();
+        self.set_drag_modifiers(None);
         self.want_next_frame();
+    }
+
+    /// The files another app's drag carries, for a host that can read them before the drop
+    /// (Wayland): told once it is over a window, forgotten as it leaves or lands.
+    #[inline(always)]
+    pub fn external_drag_carries(&mut self, files: Vec<String>) {
+        if <Dragged as rdil_core::used::Optional>::used().on() {
+            self.drops.ext.carried = files;
+        }
+    }
+
+    /// What lets an app say, while the drag is still over it, what a drop would do -- a file
+    /// manager moves within a volume and copies across -- so the pointer and the other app are
+    /// told the truth. Empty where the host cannot tell, and for a drag of text. For an
+    /// Automatic drag of the app's own out on the platform: its own files.
+    #[inline(always)]
+    pub fn external_drag_files(&self) -> Vec<String> {
+        if <Dragged as rdil_core::used::Optional>::used().on() { self.external_drag_files_made() } else { Vec::new() }
+    }
+
+    fn external_drag_files_made(&self) -> Vec<String> {
+        match self.drops.out.item.and_then(|it| self.drops.attached.get(&it)).filter(|d| d.out == 2) {
+            Some(d) => Tree::out_payload(d).0,
+            None => self.drops.ext.carried.clone(),
+        }
     }
 
     /// Whether a DropArea would take it at `at`, for the host's cursor.
@@ -826,6 +909,7 @@ impl Tree {
         }
         self.drops.ext.supported = supported;
         self.drops.ext.modifiers = modifiers;
+        self.set_drag_modifiers(Some(modifiers));
     }
 
     #[inline(always)]
@@ -856,6 +940,8 @@ impl Tree {
         let action = onto.map_or(IGNORE_ACTION, |a| self.action_of(a, !ours));
         self.drops.ext.action = action;
         if action == IGNORE_ACTION {
+            self.drops.ext.carried.clear();
+            self.set_drag_modifiers(None);
             return false;
         }
         let (supported, proposed) = self.current_actions(!ours);
@@ -943,8 +1029,12 @@ fn external_land(cx: &mut Cx, d: Dispatch<'_>) {
     let (at, ours, supported, proposed) = (e.drop_at, e.drop_ours, e.drop_supported, e.drop_proposed);
     let (keys, window) = (e.drop_keys.clone(), e.drop_window);
     if let Some(onto) = cx.tree.area_under_in(at, &keys, !ours, window) {
+        let proposed = cx.tree.drop_area(onto).map_or(proposed, |a| cx.tree.proposed_to(a, !ours, supported, proposed));
         take_external_drop(cx, d, onto, at, files, text, supported, proposed);
     }
+    // The drop target's word on the keys held till here: what took the drop asked.
+    cx.tree.set_drag_modifiers(None);
+    cx.tree.drops.ext.carried.clear();
 }
 
 /// Whether the drag is over it is worked out once a frame, with everything else that moves
@@ -990,7 +1080,12 @@ fn tick_made(cx: &mut Cx, d: Dispatch<'_>, id: ItemId, c: &Ctx) {
     let over = under && !refused && cx.tree.area_under_in(at, &keys, outside, here) == Some(id);
     // What the drag allows and proposes now: the handlers hear it as the drag enters, and
     // again as it moves or the keys held change the proposal.
-    let (supported, proposed) = if over { cx.tree.current_actions(outside) } else { (0, IGNORE_ACTION) };
+    let (supported, proposed) = if over {
+        let (supported, proposed) = cx.tree.current_actions(outside);
+        (supported, cx.tree.drop_area(id).map_or(proposed, |a| cx.tree.proposed_to(a, outside, supported, proposed)))
+    } else {
+        (0, IGNORE_ACTION)
+    };
     let (x, y) = in_area(cx, id, at);
     if over != was_over {
         let Some(a) = cx.tree.drop_area_mut(id) else { return };
@@ -1020,5 +1115,35 @@ fn tick_made(cx: &mut Cx, d: Dispatch<'_>, id: ItemId, c: &Ctx) {
     if let Some(a) = cx.tree.drop_area_mut(id) {
         (a.last_x, a.last_y) = (at.x, at.y);
         a.last_proposed = if over { proposed } else { -1 };
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::cell::Cell;
+    use std::rc::Rc;
+
+    #[test]
+    fn a_native_drag_out_is_told_its_end_once() {
+        let mut t = Tree::default();
+        let told = Rc::new(Cell::new((0, -1)));
+        let hear = |told: &Rc<Cell<(i32, i32)>>| {
+            let told = told.clone();
+            move |action| told.set((told.get().0 + 1, action))
+        };
+        let files = DragOut { urls: vec!["file:///a".into()], supported: COPY_ACTION, ..DragOut::default() };
+        // a platform that cannot: not begun, nothing told
+        t.set_drag_out_host(Some(|_, _| false));
+        assert!(!t.start_drag_out(&files, hear(&told)));
+        t.set_drag_out_host(Some(|_, out| out.item.is_none() && out.urls.len() == 1));
+        assert!(t.start_drag_out(&files, hear(&told)));
+        assert!(!t.start_drag_out(&files, |_| panic!("one at a time")));
+        assert_eq!(told.get(), (0, -1));
+        t.drag_out_ended_action(MOVE_ACTION);
+        t.drag_out_ended_action(COPY_ACTION);
+        assert_eq!(told.get(), (1, MOVE_ACTION));
+        // ...and the next one begins
+        assert!(t.start_drag_out(&files, |_| {}));
     }
 }

@@ -6,6 +6,7 @@
 use super::objc::{self, Bool, Id, msg};
 use core::ffi::c_void;
 use core::ptr::null_mut;
+use std::ffi::OsString;
 
 fn general() -> Id {
     msg!(Id; objc::class(c"NSPasteboard"), "generalPasteboard")
@@ -53,6 +54,43 @@ pub(crate) fn file_paths(pb: Id) -> Vec<String> {
     let opts: Id = msg!(Id; objc::class(c"NSDictionary"), "dictionaryWithObject:forKey:", yes => Id, key => Id);
     let urls: Id = msg!(Id; pb, "readObjectsForClasses:options:", classes => Id, opts => Id);
     objc::array_items(urls).into_iter().map(|u| objc::string_of(msg!(Id; u, "path"))).collect()
+}
+
+/// Whether the general pasteboard has files, without reading them.
+pub fn has_files() -> bool {
+    let _pool = objc::Pool::new();
+    let classes = objc::ns_array(&[objc::class(c"NSURL")]);
+    let key = objc::ns_string("NSPasteboardURLReadingFileURLsOnlyKey");
+    let yes: Id = msg!(Id; objc::class(c"NSNumber"), "numberWithBool:", objc::YES => Bool);
+    let opts: Id = msg!(Id; objc::class(c"NSDictionary"), "dictionaryWithObject:forKey:", yes => Id, key => Id);
+    objc::is(msg!(Bool; general(), "canReadObjectForClasses:options:", classes => Id, opts => Id))
+}
+
+/// Replaces what is on the general pasteboard with files, as the Finder leaves them; `mark`: a
+/// type of the app's own put beside them ("1"). False: it was refused.
+pub fn put_files(paths: &[OsString], mark: Option<&str>) -> bool {
+    let _pool = objc::Pool::new();
+    let urls: Vec<Id> = paths.iter().map(|p| super::workspace::url_of(p, false)).filter(|u| !u.is_null()).collect();
+    if urls.is_empty() {
+        return false;
+    }
+    let pb = general();
+    msg!(isize; pb, "clearContents");
+    if !objc::is(msg!(Bool; pb, "writeObjects:", objc::ns_array(&urls) => Id)) {
+        return false;
+    }
+    if let Some(m) = mark {
+        let t = objc::ns_string(m);
+        let _: isize = msg!(isize; pb, "addTypes:owner:", objc::ns_array(&[t]) => Id, null_mut() => Id);
+        let _: Bool = msg!(Bool; pb, "setString:forType:", objc::ns_string("1") => Id, t => Id);
+    }
+    true
+}
+
+/// The general pasteboard emptied.
+pub fn clear() {
+    let _pool = objc::Pool::new();
+    msg!(isize; general(), "clearContents");
 }
 
 /// The general pasteboard's files.

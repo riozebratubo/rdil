@@ -31,6 +31,13 @@ pub fn deflate(data: &[u8], level: i32) -> Vec<u8> {
     rdil_image::deflate::compress(data, level)
 }
 
+/// Raw deflate undone, whole: None for a stream that is damaged, cut short, or comes to more
+/// than `max_size` bytes (0: any). A zlib stream is this after its two first bytes.
+pub fn inflate(data: &[u8], max_size: usize) -> Option<Vec<u8>> {
+    let mut out = Vec::new();
+    rdil_image::inflate::inflate(data, &mut out, max_size, max_size).map(|_| out)
+}
+
 use std::collections::HashMap;
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
@@ -48,6 +55,8 @@ pub struct Entry {
     pub flags: u16,
     /// the external attributes (MS-DOS's in the low 16 bits: 0x10 a directory)
     pub external_attrs: u32,
+    /// the system it was made on: 0 MS-DOS (and Windows), 3 Unix, 19 macOS
+    pub made_on: u8,
     /// uncompressed
     pub size: u64,
     pub compressed_size: u64,
@@ -61,6 +70,14 @@ pub struct Entry {
     /// MS-DOS date and time, as stored; [`dos_to_unix`] turns them into seconds
     pub dos_date: u16,
     pub dos_time: u16,
+}
+
+impl Entry {
+    /// The item's mode as Unix writes it, its kind in the bits above the permissions (0o040000
+    /// a folder, 0o100000 a file, 0o120000 a link); None: not made on Unix.
+    pub fn mode(&self) -> Option<u32> {
+        (self.made_on == 3).then_some(self.external_attrs >> 16)
+    }
 }
 
 fn le16(p: &[u8]) -> u16 {
@@ -346,6 +363,7 @@ impl<'a> Archive<'a> {
                 encrypted: flags & 0x0001 != 0 || flags & 0x0040 != 0,
                 flags,
                 external_attrs: le32(&h[38..]),
+                made_on: h[5],
                 ..Entry::default()
             };
             let raw_name = &h[46..46 + nlen];
@@ -595,6 +613,27 @@ mod tests {
         let d = ((2024 - 1980) << 9) | (2 << 5) | 29;
         let t = (13 << 11) | (45 << 5) | 5;
         assert_eq!(dos_to_unix(d, t), 1_709_214_310);
+    }
+
+    #[test]
+    fn modes() {
+        let path = std::env::temp_dir().join(format!("rdil-zip-modes-{}.zip", std::process::id()));
+        let _ = std::fs::remove_file(&path);
+        let mut w = Writer::new();
+        w.open_new(&path, false).unwrap();
+        assert!(w.add("plain.txt", b"x", Method::Store, 0));
+        w.set_mode(Some(0o100755));
+        assert!(w.add("run.sh", b"y", Method::Store, 0));
+        w.add_reader("read.sh", &mut &b"zz"[..], 2, Method::Store, 0).unwrap();
+        w.set_mode(Some(0o040700));
+        assert!(w.add_dir("d") && w.close());
+        let mut a = Archive::new();
+        assert!(a.open(&path));
+        let got: Vec<_> = a.entries().iter().map(|e| (e.made_on, e.mode(), e.is_dir)).collect();
+        assert_eq!(got, [(0, None, false), (3, Some(0o100755), false), (3, Some(0o100755), false), (3, Some(0o040700), true)]);
+        assert_eq!(a.entries()[3].external_attrs & 0xFFFF, 0x10);
+        a.close();
+        std::fs::remove_file(&path).unwrap();
     }
 
     /// A reader that fails after `ok` bytes.

@@ -129,6 +129,10 @@ pub mod files;
 #[cfg(windows)]
 pub mod fileops;
 
+/// The same of Linux and macOS: renames, copies by the kernel, attributes, dates, users, volumes.
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+pub mod unixfs;
+
 /// Following a folder's changes: ReadDirectoryChangesW overlapped, completion ports, the
 /// change journal, items by id (D95, an app's watch).
 #[cfg(windows)]
@@ -142,6 +146,10 @@ pub mod wpd;
 /// verb or IFileOperation's delete; the Recycle Bin emptied (D95, an app).
 #[cfg(windows)]
 pub mod shellitem;
+
+/// The menu of the program's taskbar button: links to it with an argument each.
+#[cfg(windows)]
+pub mod jumplist;
 
 /// The shell's own context menu and Properties sheet, run on the calling thread (D95, an app).
 #[cfg(windows)]

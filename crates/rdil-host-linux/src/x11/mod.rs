@@ -58,6 +58,8 @@ struct Atoms {
     xdnd_finished: Atom,
     xdnd_selection: Atom,
     xdnd_copy: Atom,
+    xdnd_move: Atom,
+    xdnd_link: Atom,
     xdnd_type_list: Atom,
     uri_list: Atom,
     text_plain_utf8: Atom,
@@ -103,6 +105,8 @@ impl Atoms {
             xdnd_finished: a("XdndFinished"),
             xdnd_selection: a("XdndSelection"),
             xdnd_copy: a("XdndActionCopy"),
+            xdnd_move: a("XdndActionMove"),
+            xdnd_link: a("XdndActionLink"),
             xdnd_type_list: a("XdndTypeList"),
             uri_list: a("text/uri-list"),
             text_plain_utf8: a("text/plain;charset=utf-8"),
@@ -1098,7 +1102,11 @@ impl Display for X11 {
     }
 
     fn drag_accept(&mut self, accept: bool) {
-        self.accept_drag(accept);
+        self.answer_drag(i32::from(accept));
+    }
+
+    fn drag_answer(&mut self, action: i32, _after_frame: bool) {
+        self.answer_drag(action);
     }
 
     fn drag_out(&mut self, data: Vec<(String, Vec<u8>)>, _allow_move: bool) -> bool {

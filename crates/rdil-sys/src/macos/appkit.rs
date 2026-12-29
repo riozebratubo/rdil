@@ -350,6 +350,8 @@ thread_local! {
     static FRAME: Cell<Option<fn()>> = const { Cell::new(None) };
     static IN_FRAME: Cell<bool> = const { Cell::new(false) };
     static RUNNING: Cell<bool> = const { Cell::new(false) };
+    /// drawing for a step of a live resize: no wait for the display's tick
+    static RESIZE_FRAME: Cell<bool> = const { Cell::new(false) };
     static CLASSES: Cell<Option<Classes>> = const { Cell::new(None) };
 }
 
@@ -427,6 +429,11 @@ pub(crate) fn loop_turn() {
     f();
     drop(pool);
     IN_FRAME.set(false);
+}
+
+/// Whether the frame being drawn is a live resize's step, which waits for no tick.
+pub fn resize_frame() -> bool {
+    RESIZE_FRAME.get()
 }
 
 pub(crate) fn timer_fired() {
@@ -546,6 +553,7 @@ fn make_classes() -> Classes {
         b.add(sel!("updateLayer"), imp!(v_update_layer as extern "C" fn(Id, Sel)), c"v@:");
         b.add(sel!("makeBackingLayer"), imp!(v_make_backing_layer as extern "C" fn(Id, Sel) -> Id), c"@@:");
         b.add(sel!("setFrameSize:"), imp!(v_set_frame_size as extern "C" fn(Id, Sel, NSSize)), &size_arg);
+        b.add(sel!("viewWillStartLiveResize"), imp!(v_will_start_live_resize as extern "C" fn(Id, Sel)), c"v@:");
         b.add(sel!("viewDidEndLiveResize"), imp!(v_did_end_live_resize as extern "C" fn(Id, Sel)), c"v@:");
         b.add(sel!("viewDidChangeBackingProperties"), imp!(v_did_change_backing as extern "C" fn(Id, Sel)), c"v@:");
         b.add(sel!("viewDidMoveToWindow"), imp!(v_did_move_to_window as extern "C" fn(Id, Sel)), c"v@:");
@@ -639,6 +647,7 @@ fn make_classes() -> Classes {
             (sel!("windowDidExitFullScreen:"), d_exited_full),
             (sel!("windowDidMove:"), d_moved),
             (sel!("windowDidResize:"), d_resized),
+            (sel!("windowWillStartLiveResize:"), d_will_start_live_resize),
             (sel!("windowDidChangeBackingProperties:"), d_backing),
             (sel!("windowDidChangeScreen:"), d_screen),
             (sel!("windowDidChangeOcclusionState:"), d_occlusion),
@@ -791,10 +800,30 @@ extern "C" fn v_set_frame_size(this: Id, _: Sel, size: NSSize) {
     update_size(this);
 }
 
+/// A Metal view's frames shown by the Core Animation transaction that resizes the window, not
+/// a refresh after it (metal.rs's present_and_commit).
+fn present_with_transaction(v: ViewId, on: bool) {
+    if let Some(l) = slot(v, |s| s.metal).filter(|l| !l.is_null()) {
+        msg!((); l, "setPresentsWithTransaction:", objc::yes(on) => Bool);
+    }
+}
+
+extern "C" fn v_will_start_live_resize(this: Id, _: Sel) {
+    msg_super!((); classes().view, this, "viewWillStartLiveResize");
+    if let Some(v) = view_id(this) {
+        present_with_transaction(v, true);
+    }
+}
+
 extern "C" fn v_did_end_live_resize(this: Id, _: Sel) {
     msg_super!((); classes().view, this, "viewDidEndLiveResize");
     if let Some(v) = view_id(this) {
-        slot(v, |s| s.gl_resized = true);
+        present_with_transaction(v, false);
+        // the surface made afresh keeps nothing: the frame is drawn even if nothing changed
+        slot(v, |s| {
+            s.gl_resized = true;
+            s.st.resized = true;
+        });
     }
     update_size(this);
 }
@@ -1493,7 +1522,40 @@ extern "C" fn d_resized(this: Id, _: Sel, n: Id) {
         // resized from the top or the left: the top-left corner moved
         note_position(v, w);
     }
-    update_size(view_of(v));
+    let view = view_of(v);
+    update_size(view);
+    // A step of a live resize, drawn before AppKit commits the window's new size: left to the
+    // loop, the window was shown at the new size with the last frame stretched over it.
+    if !view.is_null() && objc::is(msg!(Bool; view, "inLiveResize")) {
+        RESIZE_FRAME.set(true);
+        loop_turn();
+        RESIZE_FRAME.set(false);
+    }
+}
+
+/// A drag of the window's edge, which no view is told of: its menus close, as on Windows
+/// (WM_ENTERSIZEMOVE).
+extern "C" fn d_will_start_live_resize(this: Id, _: Sel, _: Id) {
+    push_event(Event::DismissPopups);
+    if let Some(v) = delegate_view(this) {
+        dirty(v);
+    }
+}
+
+/// Whether a press is on the frame of a window of ours: its title bar, not a view of ours.
+pub(crate) fn on_title_bar(e: Id) -> bool {
+    let w: Id = msg!(Id; e, "window");
+    if w.is_null() || !with(|s| s.slots.iter().flatten().any(|x| x.window.id() == w && matches!(x.kind, Kind::Main | Kind::Child))) {
+        return false;
+    }
+    let content: Id = msg!(Id; w, "contentView");
+    let frame: Id = if content.is_null() { null_mut() } else { msg!(Id; content, "superview") };
+    if frame.is_null() {
+        return false;
+    }
+    let at = msg!(NSPoint; e, "locationInWindow");
+    let hit: Id = msg!(Id; frame, "hitTest:", at => NSPoint);
+    hit.is_null() || !objc::is(msg!(Bool; hit, "isKindOfClass:", classes().view => Id))
 }
 
 extern "C" fn d_backing(this: Id, _: Sel, _: Id) {
@@ -1616,6 +1678,9 @@ fn make_view(surface: Surface, popup: bool) -> (Obj, Id) {
         layer = MADE_LAYER.replace(null_mut());
     }
     msg!((); v, "setLayerContentsRedrawPolicy:", REDRAW_DURING_VIEW_RESIZE => isize);
+    // A frame of another size than the view (none could be drawn for a resize) is not
+    // stretched to it: NSViewLayerContentsPlacementTopLeft.
+    msg!((); v, "setLayerContentsPlacement:", 11isize => isize);
     if !popup {
         let types = objc::ns_array(&[objc::ns_string(PB_FILE_URL), objc::ns_string(PB_STRING)]);
         msg!((); v, "registerForDraggedTypes:", types => Id);
