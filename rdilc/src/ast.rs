@@ -757,6 +757,10 @@ pub struct FuncDecl {
     pub native_line: i32,
     /// a `global X controller`'s function written with no body
     pub dispatched: bool,
+    /// a global's function that is one call of the app's own (`native "crate::jobs"`,
+    /// parser's bind_native): given the context to write, as a controller's method is,
+    /// whether or not a binding may call it
+    pub bound: bool,
 
     // sema
     pub param_used: Vec<bool>,
@@ -1783,6 +1787,11 @@ pub struct GlobalDecl {
     pub reflect: bool,
     /// `global Pins controller { ... }`
     pub controller: bool,
+    /// `global Jobs native "crate::jobs" { function cancel(id: int) }`: its functions
+    /// written with no body call the app's own Rust functions directly --
+    /// `crate::jobs::cancel(cx, id)` -- with no trait object between. A module, or a
+    /// pattern with `{snake}` or `{name}` in it (`"crate::store().{snake}"`).
+    pub native_to: Option<String>,
     /// lowered from a .nav
     pub routes: bool,
     /// sema: per property, the global properties its binding reads

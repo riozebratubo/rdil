@@ -78,6 +78,7 @@ members = [
     "tests/runtime-signals",
     "tests/runtime-threads",
     "tests/lang-global-controller",
+    "tests/lang-global-native",
     "tests/lang-global-reflect",
     "tests/runtime-tips",
     "tests/runtime-fast-frames",

@@ -713,6 +713,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "rdil-test-lang-global-native"
+version = "1.0.0+7"
+dependencies = [
+ "rdil-core",
+ "rdil-render",
+ "rdil-test",
+ "rdil-ui",
+ "rdilc",
+]
+
+[[package]]
 name = "rdil-test-lang-global-reflect"
 version = "1.0.0+7"
 dependencies = [

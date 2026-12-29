@@ -4915,6 +4915,24 @@ existed a global said "this happened" with a counter property a
 `Connections { onXCountChanged }` watched; that still works, and is still the way to
 say "this is now true".
 
+A global's signal reaches every listener. One that is meant for one of them --
+the window showing pane 3, the page of one device -- carries who it is for, and
+each handler says which it takes with `when (...)` before its body:
+
+```dil fragment
+global Fx { signal renameAsked(pane: int, name: string) }
+
+Connections {
+    target: Fx
+    function onRenameAsked(pane, name) when (pane == win.pane) { rename.open(name) }
+}
+```
+
+The handler runs only when the test holds; it is the body inside an `if`, so a
+listener it is not for costs that one comparison. Any handler written in DIL
+takes one -- `onCountChanged: when (count > 10) { warn() }` -- and the signal's
+parameters are in scope in it as they are in the body.
+
 #### Reflected globals
 
 ```dil
@@ -4993,6 +5011,58 @@ Since the interface's methods and parameters carry the .dil's names, a
 body-less function or a parameter named with a C++ keyword (`delete`, `new`,
 `default`, ...) is an error, as is a property named `controller` (the
 global's `controller()` is its accessor).
+
+#### Globals over Rust functions
+
+```dil fragment
+global Jobs native "crate::jobs"
+{
+    function cancel(id: int)
+    function isRunning(id: int) -> bool reads()
+    function resume(id: int) native "crate::jobs::resume_cut"     // another name
+    function label(id: int) -> string native { format!("{}...", crate::jobs::title(cx, id)) }
+}
+```
+
+```rust
+pub mod jobs {
+    use rdil_ui::Cx;
+    pub fn cancel(cx: &mut Cx, id: i32) { /* ... */ }
+    pub fn is_running(cx: &mut Cx, id: i32) -> bool { false }
+    pub fn resume_cut(cx: &mut Cx, id: i32) { /* ... */ }
+}
+```
+
+`native "crate::jobs"` after a global's name says where its functions written
+with no body are: each is one direct call of the app's Rust function of the
+same name there, in snake case as Rust writes one, with the context and the
+function's parameters in order -- `Jobs.isRunning(7)` is
+`crate::jobs::is_running(cx, 7)`. Nothing sits between: no trait, no object to
+register, no `Rc` cloned for the call. The app's function takes `&mut Cx`
+first, as a controller's method does, whether or not a binding may call it, and
+its parameters as the .dil types them (a `string` is a `String`); rustc checks
+the two signatures against each other.
+
+The text names a module, or a type whose associated functions they are. With a
+placeholder in it, it is a pattern:
+
+| written | `nextName()` calls |
+|---|---|
+| `native "crate::jobs"` | `crate::jobs::next_name(cx)` |
+| `native "crate::bridge::JobsApi"` | `crate::bridge::JobsApi::next_name(cx)` |
+| `native "crate::store().{snake}"` | `crate::store().next_name(cx)` -- a method of what a function answers |
+| `native "crate::jobs::{name}"` | `crate::jobs::nextName(cx)` -- the name as the .dil writes it |
+
+A global's function may name its own -- `function resume(id: int) native
+"crate::jobs::resume_cut"`, the callee as written -- and one with a
+`native { }` body keeps it. (A component's function takes a `native { }` body:
+its Rust is a method of the component's view, not one call.) A `setX` is
+`set_x` here; the `dil_p_` a controller's trait puts before it is the trait's
+own.
+
+Against `controller`: a controller is an object, so a test can register a fake
+and a call with none registered does nothing; this is a call the linker
+resolves, with nothing to register. A global is one or the other.
 
 #### Keyed reactive reads
 
@@ -9890,6 +9960,46 @@ for tearing down the link this was batching writes for, where the queued
 values are for a connection that is gone. Header-only (no thread, no
 timer of its own): `put()`/`put_now()` may be called from any thread,
 `pump()` from one at a time -- typically a `SerialWorker`'s tick.
+
+### Slow work and its answer: background::run and Alive
+
+`rdil_core::background` (DIL's `dil::async` and `dil::Alive`) is the thread,
+the post back, and the question of whether what the answer is for still
+exists, in one call:
+
+```rust
+use rdil_core::background::{self, Alive};
+
+// work: a background thread.  done: the frame thread, with what work returned.
+background::run(cx, move || count_words(&path), |cx, words| Stats::set_words(cx, words));
+
+// With an owner -- an Alive, a field of what the answer is for: no answer once it is dropped.
+background::run_owned(cx, &self.alive, move || load_profile(id), |cx, p| show(cx, p));
+
+// In order, on a worker of the app's own (one database connection, one device).
+background::run_on(cx, &mut db_worker, move || read_row(id), |cx, row| { /* ... */ });
+```
+
+`work` may take as long as it needs and returns anything `Send`. `done` runs
+at the top of a frame with the context, and never leaves the frame thread: it
+may hold `Rc`s and anything else that is not `Send` -- only the result
+travels. Call these from the frame thread. With an owner, `done` is dropped
+unrun when the owner has gone by the time the answer arrives; the work itself
+is not interrupted (work that should stop early reads a flag of the app's
+own).
+
+Without a worker the work runs on a small pool every call shares: threads
+started as work arrives (one per core, eight at most), each ending when there
+is no more, so an idle app holds none. It starts in the order given and ends
+in any order.
+
+For work that reports as it goes, the same check is a post through the
+`Alive`: `let report = self.alive.poster(&poster);` before the work starts, and
+`report.post(|cx| ...)` from the worker is dropped once the owner is.
+`alive.mark()` is the `Weak` it checks, for a callback the app carries further
+itself.
+
+(DIL's `dil::fmt` has no counterpart here: Rust's `format!` is it.)
 
 ### An app project
 

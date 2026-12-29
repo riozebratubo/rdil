@@ -865,17 +865,70 @@ impl<'t, 'd> Parser<'t, 'd> {
         d
     }
 
-    /// What may come between a global's name and its `{`: `reflect`, `controller`.
-    fn global_modifier(t: &Token) -> bool {
-        t.kind == Tok::Ident && (t.text == "reflect" || t.text == "controller")
+    /// What may come between a global's name and its `{`, in any order: `reflect`,
+    /// `controller`, and `native "crate::jobs"` (its body-less functions call the app's
+    /// Rust functions of that module directly). How many tokens the one at `k` takes; 0
+    /// for none.
+    fn global_modifier(&self, k: usize) -> usize {
+        let t = self.peek(k);
+        if t.kind != Tok::Ident {
+            return 0;
+        }
+        if t.text == "reflect" || t.text == "controller" {
+            return 1;
+        }
+        if t.text == "native" && self.peek(k + 1).kind == Tok::String {
+            return 2;
+        }
+        0
     }
 
     /// From token `k` on, modifiers and then the global's `{`.
     fn global_head_ends(&self, mut k: usize) -> bool {
-        while Self::global_modifier(self.peek(k)) {
-            k += 1;
+        loop {
+            let n = self.global_modifier(k);
+            if n == 0 {
+                break;
+            }
+            k += n;
         }
         self.is_punct("{", k)
+    }
+
+    /// A global's function whose Rust is one call of the app's own function with the
+    /// context and its parameters, in order: `to` says which. "crate::jobs" is a module
+    /// (or a type with associated functions): the function of the .dil's name in it, in
+    /// snake case as Rust writes one -- `nextName` calls `crate::jobs::next_name(cx)`.
+    /// With a placeholder it is a pattern: "crate::store().{snake}" a method of what
+    /// `store()` answers, `{name}` the name as the .dil writes it. `whole` (a function's
+    /// own `native "crate::jobs::resume_cut"`): what is called, as written. The call is the
+    /// function's native body, so rustc checks it against the app's function, which takes
+    /// `&mut Cx` first -- as a controller's method does, whether or not a binding calls it.
+    fn bind_native(&mut self, f: &mut FuncDecl, to: &str, at: Loc, whole: bool) {
+        let snake_name = crate::emit::snake_plain(&f.name);
+        let placed = to.contains("{name}") || to.contains("{snake}");
+        let mut callee = to.replace("{name}", &f.name).replace("{snake}", &snake_name);
+        if !placed && !whole {
+            callee = format!("{callee}::{snake_name}");
+        }
+        // what a callee is made of: names, ::, ., the () of a call that answers the
+        // object, a turbofish. Anything else is Rust of its own: a `native { }` body.
+        let ok = !callee.is_empty() && callee.chars().all(|c| c.is_ascii_alphanumeric() || "_:.()<>, #&".contains(c));
+        if !ok {
+            self.err(
+                at,
+                format!(
+                    "native \"{to}\" names what is called -- a module (\"crate::jobs\"), a function (\"crate::jobs::cancel\") or a pattern with {{snake}} or {{name}} (\"crate::store().{{snake}}\"); for other Rust write a native {{ }} body"
+                ),
+            );
+            callee = "dil_bad_native_".to_string();
+        }
+        let args: String = f.params.iter().map(|p| format!(", {}", crate::emit::snake(&p.name))).collect();
+        let void = matches!(f.ret.kind, TypeKind::Void | TypeKind::Unknown);
+        f.is_native = true;
+        f.bound = true;
+        f.native = format!("        {callee}(cx{args}){}", if void { ";" } else { "" });
+        f.native_line = at.line;
     }
 
     /// global Theme { property color accent: "#7a5af0" }
@@ -883,14 +936,26 @@ impl<'t, 'd> Parser<'t, 'd> {
         let mut g = GlobalDecl { loc: self.peek(0).loc, ..GlobalDecl::default() };
         self.next(); // 'global'
         g.name = self.next().text.clone();
-        while Self::global_modifier(self.peek(0)) {
+        let mut native_at = g.loc;
+        while self.global_modifier(0) != 0 {
             let t = self.next();
+            if t.text == "native" {
+                if g.native_to.is_some() {
+                    self.err(t.loc, "'native' is written twice");
+                }
+                native_at = t.loc;
+                g.native_to = Some(self.next().text.clone());
+                continue;
+            }
             let flag = if t.text == "reflect" { &mut g.reflect } else { &mut g.controller };
             let twice = *flag;
             *flag = true;
             if twice {
                 self.err(t.loc, format!("'{}' is written twice", t.text));
             }
+        }
+        if g.controller && g.native_to.is_some() {
+            self.err(native_at, "a global is 'controller' or 'native \"...\"', not both: each says where its body-less functions go");
         }
         self.next(); // '{'
         while !self.at_end() && !self.is_punct("}", 0) {
@@ -906,7 +971,8 @@ impl<'t, 'd> Parser<'t, 'd> {
                 continue;
             }
             if self.is_ident("function", 0) && self.peek(1).kind == Tok::Ident {
-                let f = self.func_decl(g.controller);
+                let to = g.native_to.clone();
+                let f = self.func_decl(g.controller, Some(to.as_deref()));
                 g.funcs.push(f);
                 continue;
             }
@@ -1761,7 +1827,7 @@ impl<'t, 'd> Parser<'t, 'd> {
             // `property function name(p: T) -> R { ... }`: a function an instance may replace
             if t.text == "property" && self.is_ident("function", 1) {
                 self.next(); // 'property'
-                let mut f = self.func_decl(false);
+                let mut f = self.func_decl(false, None);
                 f.replaceable = true;
                 match comp.as_deref_mut() {
                     Some(c) => c.funcs.push(f),
@@ -1934,7 +2000,7 @@ impl<'t, 'd> Parser<'t, 'd> {
             if t.text == "override" && self.is_ident("function", 1) && self.peek(2).kind == Tok::Ident {
                 let at = t.loc;
                 self.next(); // 'override'
-                let mut f = self.func_decl(false);
+                let mut f = self.func_decl(false, None);
                 f.is_override = true;
                 match comp.as_deref_mut() {
                     Some(c) => c.funcs.push(f),
@@ -1945,7 +2011,7 @@ impl<'t, 'd> Parser<'t, 'd> {
 
             if t.text == "function" && self.peek(1).kind == Tok::Ident {
                 // on a child, : sema lowers it onto the component
-                let f = self.func_decl(false);
+                let f = self.func_decl(false, None);
                 match comp.as_deref_mut() {
                     Some(c) => c.funcs.push(f),
                     None => self.f.elem_mut(el).local_func_decls.push(f),
@@ -3546,8 +3612,10 @@ impl<'t, 'd> Parser<'t, 'd> {
     }
 
     /// `bodyless`: in a `global X controller`, a function may end after its signature (and
-    /// reads list): its body is the controller's method.
-    fn func_decl(&mut self, bodyless: bool) -> FuncDecl {
+    /// reads list): its body is the controller's method. `global`: a global's function
+    /// (`Some`), and what the global's `native "crate::jobs"` named, if it has one: such
+    /// a function with no body calls the app's Rust function it names (bind_native).
+    fn func_decl(&mut self, bodyless: bool, global: Option<Option<&str>>) -> FuncDecl {
         let mut f = FuncDecl::new();
         f.loc = self.peek(0).loc;
         self.next(); // 'function'
@@ -3641,6 +3709,36 @@ impl<'t, 'd> Parser<'t, 'd> {
             f.is_native = true;
             f.native = raw.text.clone();
             f.native_line = raw.loc.line;
+            return f;
+        }
+
+        // `function resume(id: int) native "crate::jobs::resume_cut"`: its Rust is that
+        // function, called with the context and its parameters
+        if self.is_ident("native", 0) && self.peek(1).kind == Tok::String {
+            self.next();
+            let to = self.next();
+            let (text, at) = (to.text.clone(), to.loc);
+            self.accept_punct(";");
+            if global.is_some() {
+                self.bind_native(&mut f, &text, at, true);
+            } else {
+                // (a component's native body is a method of its view, with `self` for the
+                // context: one call of a free function says too little there)
+                self.err(at, "native \"...\" names the Rust function a global's function calls; a component's function takes a native { } body");
+                f.is_native = true;
+                f.native_line = at.line;
+            }
+            return f;
+        }
+
+        // in a `global X native "crate::jobs"`, a function with no body: the app's
+        // function of its name there
+        if let Some(Some(to)) = global
+            && !self.is_punct("{", 0)
+        {
+            self.accept_punct(";");
+            let at = f.loc;
+            self.bind_native(&mut f, to, at, false);
             return f;
         }
 
@@ -3882,7 +3980,31 @@ impl<'t, 'd> Parser<'t, 'd> {
 
     fn handler_body(&mut self, h: &mut Handler) {
         self.arrow_params(h);
+
+        // `function onAsked(pane, text) when (pane == win.pane) { ... }`, and
+        // `onAsked: when (pane == win.pane) { ... }`: the handler runs only when the test
+        // holds -- how one of many listeners of a global's signal takes the events meant
+        // for it. It is the body inside an `if`, no more. Only `when (...)` followed by a
+        // `{` is one: a statement that calls a function named `when` stays a statement.
+        let mut guard: Option<Box<Expr>> = None;
+        let guard_at = self.peek(0).loc;
+        if self.is_ident("when", 0) && self.is_punct("(", 1) {
+            let back = self.i;
+            self.next(); // 'when'
+            self.next(); // '('
+            let test = self.expr();
+            if self.is_punct(")", 0) && (self.is_punct("{", 1) || (self.is_ident("native", 1) && self.peek(2).kind == Tok::Raw)) {
+                self.next(); // ')'
+                guard = Some(test);
+            } else {
+                self.i = back;
+            }
+        }
+
         if self.is_ident("native", 0) && self.peek(1).kind == Tok::Raw {
+            if guard.is_some() {
+                self.err(guard_at, "a native handler makes its test in its own Rust: 'when (...)' goes with a handler written in DIL");
+            }
             self.next();
             let raw = self.next();
             h.is_native = true;
@@ -3897,6 +4019,13 @@ impl<'t, 'd> Parser<'t, 'd> {
             let s = self.stmt(None);
             h.body.stmts.push(s);
             self.accept_punct(";");
+        }
+
+        if let Some(test) = guard {
+            let mut s = Stmt::new(StmtKind::If, guard_at);
+            s.value = Some(test);
+            s.body = std::mem::take(&mut h.body.stmts);
+            h.body.stmts.push(s);
         }
     }
 

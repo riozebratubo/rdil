@@ -101,7 +101,7 @@ impl<'a> Emitter<'a> {
             // (the body is the app's own Rust: the Cx is what it reaches the app by, D31.
             // One that says `reads(...)` writes nothing, and is called where the context
             // is only lent to read: a binding, a global's initial value.)
-            let _ = writeln!(o, "    pub fn fn_{}(cx: &{}Cx{params}){ret} {{\n{}\n    }}", snake(&f.name).trim_start_matches("r#"), if f.has_reads { "" } else { "mut " }, f.native);
+            let _ = writeln!(o, "    pub fn fn_{}(cx: &{}Cx{params}){ret} {{\n{}\n    }}", snake(&f.name).trim_start_matches("r#"), if f.has_reads && !f.bound { "" } else { "mut " }, f.native);
         }
         for s in &g.signals {
             let params: String = s.params.iter().enumerate().map(|(i, p)| format!(", a{i}: {}", self.rust_type(&p.ty))).collect();

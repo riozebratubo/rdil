@@ -1,0 +1,73 @@
+// `global X native "crate::jobs"`: its functions written with no body call the
+// app's Rust functions of that module directly, by the .dil's name in snake
+// case, with the context and their parameters. A pattern says another spelling
+// or an object; a function's own `native "..."` names one function. And
+// `when (...)` on a handler: it runs only when the test holds.
+
+struct Ref { screen: string, at: int }
+
+global Jobs native "crate::jobs"
+{
+    readonly property int revision: 0
+    signal asked(pane: int, text: string)
+    function cancel(id: int)
+    function unpin(pin: Ref)
+    function isPinned(key: string) -> bool reads()
+    function label(at: int) -> string reads(revision)
+    // Its own name for one function...
+    function resume(id: int) -> int native "crate::jobs::resume_cut"
+    // ...and a native body keeps working beside them.
+    function twice(x: int) -> int native { 2 * x }
+}
+
+global Names native "crate::names::{name}"
+{
+    function nextName() -> string
+    function copyAll(a: int, b: int) -> int reads() native "crate::names::copy_all"
+}
+
+global Store native "crate::store().{snake}"
+{
+    function add(n: int)
+    function sum() -> int
+}
+
+global Tools native "crate::Tools"
+{
+    function twice(x: int) -> int reads()
+}
+
+NativeProbe : Item {
+    id: probe
+    width: 100
+    height: 100
+    property int pane: 2
+    property string key: "a"
+    property string heard: ""
+    property string heardAll: ""
+    property int big: 0
+    property int count: 0
+    readonly property bool pinned: Jobs.isPinned(key)
+    readonly property string label: Jobs.label(3)
+    readonly property int four: Tools.twice(2)
+    readonly property int copied: Names.copyAll(3, 4)
+
+    function cancelIt() { Jobs.cancel(7) }
+    function unpinIt() { Jobs.unpin(Ref { screen: "DISPLAY1", at: 2 }) }
+    function resumeIt() -> int { return Jobs.resume(5) }
+    function twiceOf(x: int) -> int { return Jobs.twice(x) }
+    function nameIt() -> string { return Names.nextName() }
+    function addIt(n: int) -> int { Store.add(n); return Store.sum() }
+
+    Connections {
+        target: Jobs
+        // Only this pane's.
+        function onAsked(pane, text) when (pane == probe.pane) { probe.heard = probe.heard + text }
+    }
+    Connections {
+        target: Jobs
+        onAsked: { probe.heardAll = probe.heardAll + text }
+    }
+    // On a change handler: the same test.
+    onCountChanged: when (count > 10) { big += 1 }
+}

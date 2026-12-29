@@ -22,6 +22,7 @@
 #![debugger_visualizer(natvis_file = "../natvis/rdil_core.natvis")]
 
 pub mod arena;
+pub mod background;
 pub mod bits;
 pub mod entity;
 pub mod frame;
