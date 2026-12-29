@@ -73,6 +73,11 @@ path = "split_menu_test.rs"
 harness = false
 
 [[test]]
+name = "scale_hidden_test"
+path = "scale_hidden_test.rs"
+harness = false
+
+[[test]]
 name = "stack_resize_test"
 path = "stack_resize_test.rs"
 harness = false

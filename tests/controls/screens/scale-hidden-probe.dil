@@ -1,0 +1,46 @@
+// The scale changes while a view is hidden and its contentX is written then, in the
+// new scale's pixels: a SwipeView under a settings page that zooms (scale_hidden_test.rs).
+ScaleHidden : Item {
+    id: root
+    width: fill; height: fill
+    property bool shown: true
+    readonly property real flickAt: fl.contentX
+    Item {
+        anchors.fill: parent
+        visible: root.shown
+        Flickable {
+            id: fl
+            y: 100; width: 200; height: 50
+            contentWidth: 2000; contentHeight: 50
+            Rectangle { id: mark; x: 300; width: 20; height: 20; color: "#cccc00" }
+        }
+    }
+    function show(on: bool) { root.shown = on }
+    function write(v: real) { fl.contentX = v }
+}
+
+// ...and as an app has it: the pager on a StackView's first page, the zoom
+// changed on the page pushed over it.
+ScaleCovered : Item {
+    id: root
+    width: fill; height: fill
+    StackView {
+        id: stack
+        anchors.fill: parent
+        initialItem: home
+        Item {
+            id: home
+            SwipeView {
+                id: pager
+                anchors.fill: parent
+                currentIndex: 1
+                Rectangle { id: p0; color: "#cc0000" }
+                Rectangle { id: p1; color: "#00cc00" }
+                Rectangle { id: p2; color: "#0000cc" }
+            }
+        }
+        Item { id: over; Rectangle { anchors.fill: parent; color: "#ffffff" } }
+    }
+    function cover() { stack.push(over) }
+    function uncover() { stack.pop() }
+}

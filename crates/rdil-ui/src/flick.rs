@@ -1059,6 +1059,50 @@ impl Tree {
     // A position written from a handler moves the serial at once: what reads contentX is
     // polled on the serial, and one moved only by the next tick was read a frame late.
 
+    /// The positions brought to the pixels of `scale`, once for each change of it: the
+    /// display's scale changed (a window on another monitor, an app's zoom), and the
+    /// content keeps showing what it showed.
+    fn flick_follow_scale(&mut self, id: ItemId, scale: f32) {
+        let Some(f) = self.flickable_mut(id) else { return };
+        if f.pos_scale == scale {
+            return;
+        }
+        let was = std::mem::replace(&mut f.pos_scale, scale);
+        if was <= 0.0 || scale <= 0.0 {
+            return;
+        }
+        let k = scale / was;
+        for m in [&mut f.h, &mut f.v] {
+            m.pos *= k;
+            m.placed *= k;
+            m.vel *= k;
+            m.from *= k;
+            m.to *= k;
+            m.f_from *= k;
+            m.f_dist *= k;
+        }
+        // What reads contentX or contentY is polled on the serial: in dp they are what they
+        // were, but they were read before this, as the old pixels over the new scale.
+        f.serial = next_serial(f.serial);
+        // ...and so are a view's measured rows
+        if let Some(v) = self.views.get_mut(&id) {
+            v.scale_changed(k);
+        }
+        self.want_next_frame();
+    }
+
+    /// What is written is in the frame's pixels, and a view not laid out since the scale
+    /// changed -- hidden, or in this frame's bindings and handlers, before its layout --
+    /// still has the old scale's: brought along first, or the written position would be too
+    /// when the view is next arranged (a SwipeView under a settings page that zooms came
+    /// back between two pages, 2026-12-29).
+    fn flick_before_write(&mut self, id: ItemId) {
+        // 0: never arranged, nothing to bring along
+        if self.flickable(id).is_some_and(|f| f.pos_scale > 0.0) {
+            self.flick_follow_scale(id, rdil_render::font::frame_scale());
+        }
+    }
+
     /// contentX, set: whatever motion there was stops; the next frame keeps it inside the
     /// bounds.
     pub fn set_content_x(&mut self, id: ItemId, px: f32) {
@@ -1069,6 +1113,7 @@ impl Tree {
 
     /// h's position, from the content's start, whichever way it runs (a ScrollBar's).
     pub fn set_scroll_x(&mut self, id: ItemId, px: f32) {
+        self.flick_before_write(id);
         let Some(f) = self.flickable_mut(id) else { return };
         f.content_written = true;
         f.h.pos = px;
@@ -1097,6 +1142,7 @@ impl Tree {
         if px == 0.0 {
             return;
         }
+        self.flick_before_write(id);
         let Some(f) = self.flickable_mut(id) else { return };
         f.v.pos += px;
         if f.v.flinging {
@@ -1140,6 +1186,7 @@ impl Tree {
     }
 
     pub fn set_content_y(&mut self, id: ItemId, px: f32) {
+        self.flick_before_write(id);
         let Some(f) = self.flickable_mut(id) else { return };
         f.content_written = true;
         f.v.pos = px;
@@ -1183,6 +1230,7 @@ impl Tree {
         if px == 0.0 {
             return;
         }
+        self.flick_before_write(id);
         let Some(f) = self.flickable_mut(id) else { return };
         f.v.pos += px;
         if f.v.flinging {
@@ -1437,42 +1485,12 @@ impl Tree {
     }
 
     pub(crate) fn flick_arrange(cx: &mut Cx, id: ItemId, c: &Ctx, final_rect: Rect, d: Dispatch<'_>) {
+        cx.tree.flick_follow_scale(id, c.scale);
         let Some(f) = cx.tree.flickable_mut(id) else { return };
-        let mut scaled = None;
-        if f.pos_scale != c.scale {
-            // The display scale the positions are in the pixels of changed (a window on
-            // another monitor): they are brought along, so the content keeps showing what
-            // it showed.
-            if f.pos_scale > 0.0 && c.scale > 0.0 {
-                let k = c.scale / f.pos_scale;
-                for m in [&mut f.h, &mut f.v] {
-                    m.pos *= k;
-                    m.placed *= k;
-                    m.vel *= k;
-                    m.from *= k;
-                    m.to *= k;
-                    m.f_from *= k;
-                    m.f_dist *= k;
-                }
-                // What reads contentX or contentY is polled on the serial: in dp they are
-                // what they were, but they were read before this, as the old pixels over
-                // the new scale.
-                f.serial = next_serial(f.serial);
-                scaled = Some(k);
-            }
-            f.pos_scale = c.scale;
-        }
         f.viewport = match f.scroll {
             Some(s) => final_rect.deflate(s.padding),
             None => final_rect,
         };
-        if let Some(k) = scaled {
-            // ...and so are a view's measured rows
-            if let Some(v) = cx.tree.views.get_mut(&id) {
-                v.scale_changed(k);
-            }
-            cx.tree.want_next_frame();
-        }
         if let Some(n) = cx.tree.get_mut(id) {
             n.frame = final_rect;
         }
