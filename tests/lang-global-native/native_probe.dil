@@ -37,8 +37,23 @@ global Tools native "crate::Tools"
     function twice(x: int) -> int reads()
 }
 
+// What the app's Rust holds, read through its getters: refresh() takes them
+// again. `write` gives a .dil's assignment to the setter. A quoted `read` is
+// the Rust expression read, as written.
+global Engine native "crate::engine"
+{
+    property bool   running read
+    property int    total read
+    property string lastError read
+    property int    volume read write
+    property int    loudness read "crate::engine::volume(cx)"
+    property int    wide read "crate::engine::state().total"
+}
+
 NativeProbe : Item {
     id: probe
+    readonly property string engine: "{Engine.running} {Engine.total} [{Engine.lastError}] {Engine.volume} {Engine.loudness} {Engine.wide}"
+    function turnTo(v: int) { Engine.volume = v }
     width: 100
     height: 100
     property int pane: 2

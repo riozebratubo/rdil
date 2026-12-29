@@ -99,4 +99,40 @@ rdil_test!(HandlerWhen, a_change_handler_takes_one_too, {
     compare!(read(&mut s, |p| p.big()), 1);
 });
 
+rdil_test!(GlobalNativeState, read_properties_follow_refresh, {
+    use rdil_test_lang_global_native::engine;
+    use rdil_test_lang_global_native::native_probe::Engine;
+    engine::reset();
+    let mut s = screen();
+    Engine::refresh(s.cx());
+    s.frame();
+    compare!(read(&mut s, |p| p.engine().to_string()), "false 0 [] 3 3 0");
+
+    engine::put(engine::State { running: true, total: 42, last_error: "disk full".to_string(), volume: 3 });
+    s.frame();
+    compare!(read(&mut s, |p| p.engine().to_string()), "false 0 [] 3 3 0"); // not until refresh()
+    let volume_was = Engine::volume_version(s.cx());
+    Engine::refresh(s.cx());
+    s.frame();
+    compare!(read(&mut s, |p| p.engine().to_string()), "true 42 [disk full] 3 3 42");
+    compare!(Engine::volume_version(s.cx()), volume_was); // what did not change did not move
+});
+
+rdil_test!(GlobalNativeState, a_write_goes_to_the_setter_and_keeps_its_answer, {
+    use rdil_test_lang_global_native::engine;
+    use rdil_test_lang_global_native::native_probe::Engine;
+    engine::reset();
+    let mut s = screen();
+    Engine::refresh(s.cx());
+    s.frame();
+    s.call_with(|p, cx, c| p.fn_turn_to(cx, c, &mut NoUp, 7));
+    compare!(engine::state().volume, 7);
+    compare!(Engine::volume(s.cx()), 7);
+    s.call_with(|p, cx, c| p.fn_turn_to(cx, c, &mut NoUp, 50));
+    compare!(engine::state().volume, 10);
+    compare!(Engine::volume(s.cx()), 10); // the app clamped it
+    Engine::set_volume(s.cx(), -4); // Rust through the global: the same
+    compare!(Engine::volume(s.cx()), 0);
+});
+
 rdil_test_main!();

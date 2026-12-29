@@ -12,6 +12,7 @@ pub mod bidi;
 pub mod collate;
 pub mod date;
 pub mod dyntr;
+pub mod everyday;
 pub mod hyphen;
 pub mod i18n;
 pub mod linebreak;

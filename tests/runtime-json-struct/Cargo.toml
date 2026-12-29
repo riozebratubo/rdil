@@ -1,0 +1,32 @@
+[package]
+name = "rdil-test-runtime-json-struct"
+description = "DIL's tests/runtime-json-struct: a struct to JSON and back by its fields' names (rdil_ui::json_struct)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+build = "build.rs"
+
+[lib]
+path = "lib.rs"
+
+[dependencies]
+rdil-core = { path = "../../crates/rdil-core" }
+rdil-ui = { path = "../../crates/rdil-ui" }
+rdil-render = { path = "../../crates/rdil-render" }
+rdil-json = { path = "../../crates/rdil-json" }
+
+[build-dependencies]
+rdilc = { path = "../../rdilc" }
+
+[dev-dependencies]
+rdil-test = { path = "../../crates/rdil-test", features = ["screen"] }
+
+[[test]]
+name = "json_struct_test"
+path = "json_struct_test.rs"
+harness = false
+
+[lints]
+workspace = true

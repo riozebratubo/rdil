@@ -933,6 +933,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "rdil-test-runtime-json-struct"
+version = "1.0.0+7"
+dependencies = [
+ "rdil-core",
+ "rdil-json",
+ "rdil-render",
+ "rdil-test",
+ "rdil-ui",
+ "rdilc",
+]
+
+[[package]]
 name = "rdil-test-runtime-models-views"
 version = "1.0.0+7"
 dependencies = [

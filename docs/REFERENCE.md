@@ -5064,6 +5064,49 @@ Against `controller`: a controller is an object, so a test can register a fake
 and a call with none registered does nothing; this is a call the linker
 resolves, with nothing to register. A global is one or the other.
 
+**State the Rust holds.** A property written with `read` is what the app's
+getter answers:
+
+```dil fragment
+global Sync native "crate::sync"
+{
+    property bool   running read                 // crate::sync::running(cx)
+    property int    total read                   // crate::sync::total(cx)
+    property string lastError read               // crate::sync::last_error(cx)
+    property int    volume read write            // ...and crate::sync::set_volume(cx, v) on `Sync.volume = v`
+    property int    queued read "core::queue::state().queued"     // any Rust expression, a field too
+}
+```
+
+```rust
+Sync::refresh(cx);        // at start, and whenever the state changed: reads them again
+```
+
+`refresh(cx)` calls each getter and gives the answer to the property's setter,
+which is the compare-and-mark a hand-written `Sync::set_running(cx, ...)` did:
+a property whose value did not change moves nothing. It takes the place of a
+bridge function that copied a state struct into a global field by field -- and
+of the mistake of adding a field to one and not the other.
+
+A getter is the app's function of the property's name, in snake case, given
+the context, as every function a global calls is. `read name` names it (the
+pattern is applied); a quoted one is the Rust expression read, as written --
+a call, or a field of a state struct, with `cx` the context in it. That is
+the form for a core crate's functions, which take no context
+(`read "app_core::sync::running()"`). A number is cast to the property's type,
+so an `i64` or a `usize` behind an `int` needs no wrapper, and text is made a
+`String` of (a `&str` or a `String` alike). Without `write` nothing in a `.dil`
+may assign the property; with it an assignment calls the setter -- `set_volume`,
+or the one `write name` names -- with the context and the value, and the
+property becomes what the getter then answers, so a setter that clamps is
+followed. A `read` property takes no value, `bind` or `persist` of its own.
+
+(DIL's `signal finished(ok: bool) native` connects a global's signal to a
+static `dil::Signal` of the app's C++. Rust has no such static to connect to:
+the app's Rust emits the global's signal itself, `Sync::finished(cx, true)`,
+from another thread in a posted closure. rdilc says so where `native` is
+written after a signal.)
+
 #### Keyed reactive reads
 
 ```dil
@@ -10014,6 +10057,84 @@ For work that reports as it goes, the same check is a post through the
 itself.
 
 (DIL's `dil::fmt` has no counterpart here: Rust's `format!` is it.)
+
+### Everyday text: rdil_text::everyday
+
+```rust
+use rdil_text::everyday::*;
+
+trimmed("\u{A0} a b \t")               // "a b": the no-break space is whitespace here
+simplified("  a \n b ")                // "a b"
+split("a,,b", ',', true)               // ["a", "b"]; with false, ["a", "", "b"]
+lower("ÉCOLE")  upper(s)  equals_ci(a, b)  starts_with_ci(line, "etag:")
+to_int_strict("42")                    // Some(42); "42x", "" and " 42" are None
+to_int(" 42 ")  to_long(s)  to_uint(s)  to_ulong(s)  to_double("1.5")
+number(0.1 + 0.2)  fixed(1.23456, 2)   // "0.3" (C's %.6g), "1.23";  format_g(v, n), shortest(v)
+to_hex(bytes)  from_hex("0a1f")  html_escaped(s)
+wide(path)  wide_z(path)  utf8(&units) // UTF-8 <-> UTF-16, for a Win32 call
+```
+
+DIL's `dil::text`, less what `str` already is: `starts_with`, `ends_with`,
+`contains`, `replace`, `lines` and `join` are Rust's own and are not repeated.
+What is here is what differs from them. "Whitespace" is what `is_space` says
+(ASCII's, the no-break space and Unicode's other spaces; `str::trim` follows
+Unicode's White_Space, `trim_ascii` only ASCII's). Case goes through DIL's
+own table (Latin, Greek, Cyrillic), so an app compares names as its DIL build
+does. Numbers are read and written as C's `strtol`, `%.6g` and `%.Nf` do --
+what data a C++ program wrote holds. Each function stands alone, and an app
+links the ones it calls.
+
+### The file calls std::fs lacks: rdil_core::fs
+
+```rust
+use rdil_core::fs;
+
+fs::replace_file(&path, text)?;     // whole, or not at all
+fs::remove(&path)?;                 // Ok also when nothing was there
+fs::remove_all(&folder)?;           // a folder with what it holds, or a file
+```
+
+DIL's `dil::fs`, less what `std::fs` and `std::path` already are: reading,
+writing, listing, making folders, copying, renaming and a path's parts are
+the standard library's. `replace_file` writes beside the file and then puts
+it in place, so that after a crash or a full disk the file is the old one or
+the new one, never half of one -- the one for settings and documents, where
+`std::fs::write` truncates first. `remove` is Ok when nothing is there
+afterwards, deletes a read-only file as any other, and removes a link rather
+than following it; `remove_all` takes a folder with what it holds.
+
+(DIL's `dil::Guarded<T>`, a value reached only through its lock, has no
+counterpart here: `std::sync::Mutex<T>` is it.)
+
+### A struct to JSON and back: rdil_ui::json_struct
+
+```rust
+use rdil_ui::json_struct;
+
+let text = json_struct::write(&contact).dump();     // {"name":"Ada","tags":["a"],"kind":"Friend"}
+
+let mut back = Contact::default();
+if let Ok(j) = rdil_json::parse(&text) {
+    let all_fit = json_struct::read(&j, &mut back);
+}
+```
+
+By the fields' names, with nothing written per struct: rdilc writes the
+`JsonValue` of every struct and enum a `.dil` declares whose fields all have a
+place in JSON. A number, a bool and a string are JSON's; an enum is its
+value's name; a colour is `"#aarrggbb"`; a `list<T>` is an array, a
+`map<string, T>` and a struct an object. Reading leaves a field whose member
+is missing or `null` as it was (read into a `default()` for the defaults, or
+over a loaded value), replaces a list, ignores members the struct has no
+field for, and answers `false` when a member was of the wrong kind -- having
+read all that did fit. A struct of the app's own Rust joins by naming its
+fields:
+
+```rust
+#[derive(Default)]
+struct Server { host: String, port: i32 }
+rdil_ui::json_fields!(Server { host, port as "tcpPort" });
+```
 
 ### An app project
 

@@ -87,6 +87,7 @@ pub use rdil_core::keys;
 pub use rdil_core::log;
 pub use rdil_render::font::use_sdf_text;
 pub mod reflect;
+pub mod json_struct;
 pub mod inspect;
 pub mod registry;
 pub mod screen;

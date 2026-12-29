@@ -23,6 +23,7 @@
 
 pub mod arena;
 pub mod background;
+pub mod fs;
 pub mod bits;
 pub mod entity;
 pub mod frame;

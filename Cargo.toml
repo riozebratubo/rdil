@@ -79,6 +79,7 @@ members = [
     "tests/runtime-threads",
     "tests/lang-global-controller",
     "tests/lang-global-native",
+    "tests/runtime-json-struct",
     "tests/lang-global-reflect",
     "tests/runtime-tips",
     "tests/runtime-fast-frames",

@@ -668,6 +668,22 @@ pub struct PropDecl {
     pub init: Option<Box<Expr>>,
     /// verbatim native lvalue from `bind <expr>`, or empty
     pub bind_native: String,
+    /// In a `global X native "crate::jobs"`: `property int total read` is what the app's
+    /// `crate::jobs::total(cx)` answers, read again by the global's `refresh(cx)` -- this is
+    /// that expression. `read name` names the getter, `read "expr"` is the Rust read, as
+    /// written; `write` (or `write setName`) names a setter a .dil assignment calls
+    /// (`native_set`, called with the context and the value).
+    pub native_get: String,
+    pub native_set: String,
+    /// as written, until the global's pattern makes the two above of them
+    pub has_read: bool,
+    pub has_write: bool,
+    pub read_word: String,
+    pub write_word: String,
+    /// a quoted one, taken as written
+    pub read_whole: bool,
+    pub write_whole: bool,
+    pub read_loc: Loc,
     pub readonly: bool,
     pub required: bool,
     /// `persist property`

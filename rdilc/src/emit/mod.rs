@@ -649,6 +649,25 @@ impl<'a> Emitter<'a> {
         }
     }
 
+    /// A type JSON has a place for (rdil_ui::json_struct): a number, a bool, text, a colour,
+    /// an enum or a struct of the .dil's, and a list or a text-keyed map of those.
+    pub(super) fn jsonable(&self, t: &Type, depth: u32) -> bool {
+        if depth > 16 {
+            return false;
+        }
+        match t.kind {
+            TypeKind::Int | TypeKind::Real | TypeKind::Bool | TypeKind::String | TypeKind::Color => true,
+            TypeKind::Enum => !t.name.is_empty() && self.f.enums.iter().any(|e| e.name == t.name && !e.builtin && !e.items.is_empty()),
+            TypeKind::Struct => match t.st.filter(|id| id.0 < crate::sema::builtins::REGEX_BASE).map(|id| crate::sema::declare::struct_decl(self.f, id)) {
+                Some(st) if !st.builtin && !st.native => st.fields.iter().all(|fd| self.jsonable(&fd.ty, depth + 1)),
+                _ => false,
+            },
+            TypeKind::List => t.elem.as_deref().is_some_and(|el| self.jsonable(el, depth + 1)),
+            TypeKind::Map => t.key.as_deref().is_some_and(|k| k.kind == TypeKind::String) && t.elem.as_deref().is_some_and(|el| self.jsonable(el, depth + 1)),
+            _ => false,
+        }
+    }
+
     /// The `ValueType` a reflectable type is.
     pub(super) fn reflect_kind(t: &Type) -> &'static str {
         match t.kind {
@@ -1288,6 +1307,13 @@ impl<'a> Emitter<'a> {
             let tos: String = st.fields.iter().map(|fd| format!("({}, rdil_ui::reflect::Reflected::to_value(&self.{})), ", rust_str(&fd.name), self.field_name(&fd.cxx))).collect();
             let froms: String = st.fields.iter().map(|fd| format!("            if let Some(x) = v.field({}).and_then(<{} as rdil_ui::reflect::Reflected>::from_value) {{\n                out.{} = x;\n            }}\n", rust_str(&fd.name), self.rust_type(&fd.ty), self.field_name(&fd.cxx))).collect();
             let _ = writeln!(o, "\nimpl rdil_ui::reflect::Reflected for {name} {{\n    fn to_value(&self) -> rdil_ui::reflect::Value {{\n        rdil_ui::reflect::Value::Struct(vec![{tos}])\n    }}\n    #[allow(unused_mut)]\n    fn from_value(v: &rdil_ui::reflect::Value) -> Option<{name}> {{\n        if !matches!(v, rdil_ui::reflect::Value::Struct(_)) {{\n            return None;\n        }}\n        let mut out = {name}::default();\n{froms}        Some(out)\n    }}\n}}");
+        }
+        // To JSON and back by its fields' .dil names (rdil_ui::json_struct, DIL's
+        // dil_json_struct.h): when every field has a place in JSON.
+        if !st.builtin && st.fields.iter().all(|fd| self.jsonable(&fd.ty, 0)) {
+            let writes: String = st.fields.iter().map(|fd| format!("        o.set({}, rdil_ui::json_struct::JsonValue::json_write(&self.{}));\n", rust_str(&fd.name), self.field_name(&fd.cxx))).collect();
+            let reads: String = st.fields.iter().map(|fd| format!("        rdil_ui::json_struct::read_field(j, {}, &mut self.{}, &mut ok);\n", rust_str(&fd.name), self.field_name(&fd.cxx))).collect();
+            let _ = writeln!(o, "\n#[allow(unused_mut, unused_variables)]\nimpl rdil_ui::json_struct::JsonValue for {name} {{\n    fn json_write(&self) -> rdil_ui::generated::json::Value {{\n        let mut o = rdil_ui::generated::json::object();\n{writes}        o\n    }}\n    fn json_read(&mut self, j: &rdil_ui::generated::json::Value) -> bool {{\n        if !j.is_object() {{\n            return false;\n        }}\n        let mut ok = true;\n{reads}        ok\n    }}\n}}");
         }
         // One flag per field, for a model's changed(): which fields a change touched. Past
         // 63 fields they share the last one (dilc's F_<field>).
@@ -4619,6 +4645,10 @@ rdil_test::rdil_test_rows!({name}, {}, {row}, [{}], |dil_row| {{
         let _ = writeln!(o, "            _ => {name}::default(),\n        }}\n    }}\n}}");
         // in reflection, by its name and number (D83); a name or a number given back finds it
         let _ = writeln!(o, "\nimpl rdil_ui::reflect::Reflected for {name} {{\n    fn to_value(&self) -> rdil_ui::reflect::Value {{\n        rdil_ui::reflect::Value::Enum {{ name: self.name(), value: *self as i32 }}\n    }}\n    fn from_value(v: &rdil_ui::reflect::Value) -> Option<{name}> {{\n        match v {{\n            rdil_ui::reflect::Value::Enum {{ name, .. }} => {name}::from_name(name),\n            rdil_ui::reflect::Value::String(s) => {name}::from_name(s),\n            rdil_ui::reflect::Value::Int(i) => Some({name}::from_value(*i)),\n            _ => None,\n        }}\n    }}\n}}");
+        // in JSON, its value's name; a number is read too (rdil_ui::json_struct)
+        if !en.builtin {
+            let _ = writeln!(o, "\nimpl rdil_ui::json_struct::JsonValue for {name} {{\n    fn json_write(&self) -> rdil_ui::generated::json::Value {{\n        rdil_ui::generated::json::Value::String(self.name().to_string())\n    }}\n    fn json_read(&mut self, j: &rdil_ui::generated::json::Value) -> bool {{\n        let found = if j.is_string() {{\n            {name}::from_name(j.str())\n        }} else if j.is_int() {{\n            Some({name}::from_value(j.to_int(0) as i32)).filter(|v| i64::from(*v as i32) == j.to_int(0))\n        }} else {{\n            None\n        }};\n        match found {{\n            Some(v) => {{\n                *self = v;\n                true\n            }}\n            None => false,\n        }}\n    }}\n}}");
+        }
         // what `.arg(x)` and a string built of it write: its name, as interpolation does
         let _ = writeln!(o, "\nimpl rdil_ui::generated::Append for {name} {{\n    fn append_to(&self, s: &mut String) {{\n        s.push_str(self.name());\n    }}\n}}");
         // what a route passes it as, in a link and a persisted line: its name (DIL's
@@ -8800,9 +8830,40 @@ rdil_test::rdil_test_rows!({name}, {}, {row}, [{}], |dil_row| {{
                 let _ = writeln!(o, "    /// computed from other global properties: no setter\n    pub fn {f}(cx: &Cx) -> {ty} {{\n        Self::refresh_{n}(cx).{f}.{get}\n    }}\n\n    pub fn {n}_version(cx: &Cx) -> u32 {{\n        Self::refresh_{n}(cx).dil_p[{i}].version()\n    }}\n");
                 continue;
             }
-            let _ = writeln!(o, "    pub fn {f}(cx: &Cx) -> {ty} {{\n        cx.global::<{name}>().{f}.{get}\n    }}\n\n    pub fn set_{n}(cx: &mut Cx, v: {ty}) {{\n        let g = cx.global::<{name}>();\n        if g.dil_p[{i}].set{by}(&g.{f}, v) {{\n            cx.global_moved(); // what reads it looks again\n        }}\n    }}\n\n    /// Bumped on every real change; a component compares it once a frame.\n    pub fn {n}_version(cx: &Cx) -> u32 {{\n        cx.global::<{name}>().dil_p[{i}].version()\n    }}\n");
+            // One the app's Rust holds and a .dil may assign (`read ... write`): the setter
+            // gives the value to the app's, and keeps what the app then answers -- it may
+            // have clamped it. What stores is then `dil_put_`, which refresh() calls too.
+            let put = if p.native_set.is_empty() { format!("pub fn set_{n}") } else { format!("fn dil_put_{n}") };
+            if !p.native_set.is_empty() {
+                let _ = writeln!(o, "    pub fn set_{n}(cx: &mut Cx, v: {ty}) {{\n        {}(cx, v);\n        let dil_v: {ty} = {};\n        Self::dil_put_{n}(cx, dil_v);\n    }}\n", p.native_set, Self::native_read(p));
+            }
+            let _ = writeln!(o, "    pub fn {f}(cx: &Cx) -> {ty} {{\n        cx.global::<{name}>().{f}.{get}\n    }}\n\n    {put}(cx: &mut Cx, v: {ty}) {{\n        let g = cx.global::<{name}>();\n        if g.dil_p[{i}].set{by}(&g.{f}, v) {{\n            cx.global_moved(); // what reads it looks again\n        }}\n    }}\n\n    /// Bumped on every real change; a component compares it once a frame.\n    pub fn {n}_version(cx: &Cx) -> u32 {{\n        cx.global::<{name}>().dil_p[{i}].version()\n    }}\n");
+        }
+        // What the app's Rust holds (`read`): refresh() takes each again, and what changed
+        // moves what reads it -- the setters' own test.
+        if g.props.iter().any(|p| !p.native_get.is_empty()) {
+            let _ = writeln!(o, "    /// Reads every `read` property from the app's Rust again.\n    pub fn refresh(cx: &mut Cx) {{");
+            for p in g.props.iter().filter(|p| !p.native_get.is_empty()) {
+                let f = self.prop_field(&p.name);
+                let n = f.trim_start_matches("r#");
+                let put = if p.native_set.is_empty() { format!("set_{n}") } else { format!("dil_put_{n}") };
+                let _ = writeln!(o, "        let dil_v: {} = {};\n        Self::{put}(cx, dil_v);", self.rust_type(&p.ty), Self::native_read(p));
+            }
+            let _ = writeln!(o, "    }}");
         }
         let _ = writeln!(o, "}}");
+    }
+
+    /// What the app's Rust is read through (a getter's call, or the expression written): a
+    /// number is cast to the property's type, so an i64 or a usize behind an `int` needs
+    /// no wrapper, and text is made a String of (a `&str` or a `String` alike).
+    fn native_read(p: &crate::ast::PropDecl) -> String {
+        match p.ty.kind {
+            TypeKind::Int => format!("({}) as i32", p.native_get),
+            TypeKind::Real => format!("({}) as f64", p.native_get),
+            TypeKind::String => format!("String::from({})", p.native_get),
+            _ => p.native_get.clone(),
+        }
     }
 
     fn run(&self) -> String {

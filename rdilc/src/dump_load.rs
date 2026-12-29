@@ -230,6 +230,14 @@ impl Dump<'_> {
             self.w(" bind_native=");
             self.str(&p.bind_native);
         }
+        if !p.native_get.is_empty() {
+            self.w(" native_get=");
+            self.str(&p.native_get);
+        }
+        if !p.native_set.is_empty() {
+            self.w(" native_set=");
+            self.str(&p.native_set);
+        }
         self.loc(p.loc);
         for (what, x) in [(" init=", &p.init), (" twoway=", &p.twoway), (" persist_by=", &p.persist_by)] {
             if let Some(x) = x {

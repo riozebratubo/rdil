@@ -1,0 +1,26 @@
+// The structs and the enum dil::json::write and read are tried on: every kind
+// of field a struct holds that JSON has a place for.
+
+enum Relation { Friend, Work, Other }
+
+struct Phone { label: string, number: string }
+
+struct Contact {
+    name:    string
+    age:     int
+    score:   real
+    starred: bool
+    kind:    Relation
+    tint:    color
+    tags:    list<string>
+    phones:  list<Phone>
+    main:    Phone
+    flags:   list<bool>
+    kinds:   list<Relation>
+}
+
+JsonStructProbe : Item {
+    width: 100
+    height: 100
+    property Contact who
+}

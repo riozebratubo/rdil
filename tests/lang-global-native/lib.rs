@@ -78,3 +78,49 @@ impl Tools {
         2 * x
     }
 }
+
+/// State the app's Rust holds: what a global's `read` properties are. A getter takes the
+/// context, as every function a global calls does; `total` is wider than the .dil's int,
+/// and the setter clamps.
+pub mod engine {
+    use rdil_ui::Cx;
+    use std::cell::RefCell;
+
+    #[derive(Clone, Default)]
+    pub struct State {
+        pub running: bool,
+        pub total: i64,
+        pub last_error: String,
+        pub volume: i32,
+    }
+
+    thread_local! {
+        static STATE: RefCell<State> = RefCell::new(State { volume: 3, ..State::default() });
+    }
+
+    pub fn state() -> State {
+        STATE.with(|s| s.borrow().clone())
+    }
+    pub fn put(state: State) {
+        STATE.with(|s| *s.borrow_mut() = state);
+    }
+    pub fn reset() {
+        put(State { volume: 3, ..State::default() });
+    }
+
+    pub fn running(_: &mut Cx) -> bool {
+        state().running
+    }
+    pub fn total(_: &mut Cx) -> i64 {
+        state().total
+    }
+    pub fn last_error(_: &mut Cx) -> String {
+        state().last_error
+    }
+    pub fn volume(_: &mut Cx) -> i32 {
+        state().volume
+    }
+    pub fn set_volume(_: &mut Cx, v: i32) {
+        STATE.with(|s| s.borrow_mut().volume = v.clamp(0, 10));
+    }
+}

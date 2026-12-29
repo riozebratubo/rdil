@@ -360,6 +360,8 @@ pub struct Parser<'t, 'd> {
     /// parsing again what was parsed once
     quiet: bool,
     quiet_errors: i32,
+    /// a global's property or signal is being read
+    in_global: bool,
     /// ids nest_submenus() gave submenus written without one
     submenus: i32,
     /// ids stack_initial_items() gave StackViews written without one
@@ -416,6 +418,7 @@ impl<'t, 'd> Parser<'t, 'd> {
             ternaries: 0,
             stmts: 0,
             gave_up: false,
+            in_global: false,
             quiet: false,
             quiet_errors: 0,
             submenus: 0,
@@ -904,10 +907,12 @@ impl<'t, 'd> Parser<'t, 'd> {
     /// own `native "crate::jobs::resume_cut"`): what is called, as written. The call is the
     /// function's native body, so rustc checks it against the app's function, which takes
     /// `&mut Cx` first -- as a controller's method does, whether or not a binding calls it.
-    fn bind_native(&mut self, f: &mut FuncDecl, to: &str, at: Loc, whole: bool) {
-        let snake_name = crate::emit::snake_plain(&f.name);
+    /// What `name` is in the app's Rust, given a global's `native "..."` text (or, `whole`,
+    /// the text that names it outright).
+    fn native_callee(&mut self, name: &str, to: &str, at: Loc, whole: bool) -> String {
+        let snake_name = crate::emit::snake_plain(name);
         let placed = to.contains("{name}") || to.contains("{snake}");
-        let mut callee = to.replace("{name}", &f.name).replace("{snake}", &snake_name);
+        let mut callee = to.replace("{name}", name).replace("{snake}", &snake_name);
         if !placed && !whole {
             callee = format!("{callee}::{snake_name}");
         }
@@ -923,6 +928,59 @@ impl<'t, 'd> Parser<'t, 'd> {
             );
             callee = "dil_bad_native_".to_string();
         }
+        callee
+    }
+
+    /// `property int total read`, in a `global Jobs native "crate::jobs"`: the property is
+    /// what `crate::jobs::total(cx)` answers, taken again by the global's `refresh(cx)`.
+    /// `read getTotal` names the getter (the pattern is applied to it); `read
+    /// "crate::state().total"` is the Rust expression read, a call or a field, as written
+    /// (`cx` is the context in it). `write` adds a setter -- `set_total` unless named --
+    /// called with the context and the value when a .dil assigns the property; without it
+    /// nothing in a .dil may.
+    fn native_prop(&mut self, g: &GlobalDecl, p: &mut PropDecl) {
+        if !p.has_read {
+            self.err(p.loc, format!("'write' goes with 'read': a property the app's Rust holds is read from it too, as in property int {} read write", p.name));
+            return;
+        }
+        if g.native_to.is_none() && (!p.read_whole || (p.has_write && !p.write_whole)) {
+            self.err(
+                p.read_loc,
+                format!("'read' with no quoted expression needs the global to say where its Rust is: global {} native \"crate::{}\" {{ ... }}", g.name, crate::emit::snake_plain(&g.name)),
+            );
+            return;
+        }
+        if p.init.is_some() || p.twoway.is_some() || !p.bind_native.is_empty() || p.persist {
+            self.err(p.read_loc, format!("'{}' is read from the app's Rust, so it takes no value, link, bind or persist of its own", p.name));
+        }
+        if matches!(p.ty.kind, TypeKind::Model | TypeKind::Table) {
+            self.err(p.read_loc, "a model is given with bind \"...\": 'read' is for a value");
+        }
+        let to = g.native_to.clone().unwrap_or_default();
+        p.native_get = if p.read_whole {
+            p.read_word.clone()
+        } else {
+            let name = if p.read_word.is_empty() { p.name.clone() } else { p.read_word.clone() };
+            format!("{}(cx)", self.native_callee(&name, &to, p.read_loc, false))
+        };
+        if p.has_write {
+            p.native_set = if p.write_whole {
+                p.write_word.clone()
+            } else {
+                let mut setter = p.write_word.clone();
+                if setter.is_empty() {
+                    let mut cs = p.name.chars();
+                    setter = cs.next().map_or(String::from("set"), |c| format!("set{}{}", c.to_ascii_uppercase(), cs.as_str()));
+                }
+                self.native_callee(&setter, &to, p.read_loc, false)
+            };
+        } else {
+            p.readonly = true;
+        }
+    }
+
+    fn bind_native(&mut self, f: &mut FuncDecl, to: &str, at: Loc, whole: bool) {
+        let callee = self.native_callee(&f.name, to, at, whole);
         let args: String = f.params.iter().map(|p| format!(", {}", crate::emit::snake(&p.name))).collect();
         let void = matches!(f.ret.kind, TypeKind::Void | TypeKind::Unknown);
         f.is_native = true;
@@ -966,7 +1024,12 @@ impl<'t, 'd> Parser<'t, 'd> {
             if (self.is_ident("property", 0) && self.peek(1).kind == Tok::Ident)
                 || (self.is_ident("readonly", 0) && self.peek(1).kind == Tok::Ident && self.peek(1).text == "property")
             {
-                let p = self.property_decl();
+                self.in_global = true;
+                let mut p = self.property_decl();
+                self.in_global = false;
+                if p.has_read || p.has_write {
+                    self.native_prop(&g, &mut p);
+                }
                 g.props.push(p);
                 continue;
             }
@@ -977,7 +1040,9 @@ impl<'t, 'd> Parser<'t, 'd> {
                 continue;
             }
             if (self.is_ident("signal", 0) || self.is_ident("callback", 0)) && self.peek(1).kind == Tok::Ident {
+                self.in_global = true;
                 let c = self.callback_decl();
+                self.in_global = false;
                 g.signals.push(c);
                 continue;
             }
@@ -3569,6 +3634,28 @@ impl<'t, 'd> Parser<'t, 'd> {
                 self.err(l, "expected a quoted C++ lvalue after 'bind', as in bind \"app::state.counter\"");
             }
         }
+        // `read`, `read getTotal`, `read "crate::jobs::state().total"`, and `write` the same
+        // way: a global's property that the app's Rust holds (native_prop). On the
+        // declaration's own line. (A native object's are read by its own declaration.)
+        let line = p.loc.line;
+        while self.in_global && (self.is_ident("read", 0) || self.is_ident("write", 0)) && self.peek(0).loc.line == line {
+            let at = self.peek(0).loc;
+            let rd = self.next().text == "read";
+            let same = self.peek(0).loc.line == line;
+            let mut word = String::new();
+            let mut whole = false;
+            if same && self.peek(0).kind == Tok::String {
+                word = unescape(&self.next().text, false);
+                whole = true;
+            } else if same && self.peek(0).kind == Tok::Ident && !self.is_ident("read", 0) && !self.is_ident("write", 0) {
+                word = self.next().text.clone();
+            }
+            if rd {
+                (p.has_read, p.read_loc, p.read_word, p.read_whole) = (true, at, word, whole);
+            } else {
+                (p.has_write, p.write_word, p.write_whole) = (true, word, whole);
+            }
+        }
         self.accept_punct(";");
         p
     }
@@ -3584,6 +3671,7 @@ impl<'t, 'd> Parser<'t, 'd> {
         c.name = self.next().text.clone();
         // `signal changed`, with no parameters, needs no parentheses
         if !self.is_punct("(", 0) || self.peek(0).loc.line != c.loc.line {
+            self.signal_native(&c);
             self.accept_punct(";");
             return c;
         }
@@ -3607,8 +3695,29 @@ impl<'t, 'd> Parser<'t, 'd> {
             }
         }
         self.expect_punct(")");
+        self.signal_native(&c);
         self.accept_punct(";");
         c
+    }
+
+    /// DIL's `signal finished(ok: bool) native` connects a global's signal to the app's own
+    /// `dil::Signal`, a static the C++ emits. Rust has no such static to connect to: the
+    /// app emits the global's signal itself, with one call. Said here, where it is written.
+    fn signal_native(&mut self, c: &CallbackDecl) {
+        if !self.in_global || !self.is_ident("native", 0) || self.peek(0).loc.line != c.loc.line {
+            return;
+        }
+        let at = self.next().loc;
+        if self.peek(0).kind == Tok::String && self.peek(0).loc.line == c.loc.line {
+            self.next();
+        }
+        self.err(
+            at,
+            format!(
+                "a global's signal takes no 'native' here: the app's Rust emits it with one call, {}(cx, ...) on the global (from another thread, in a posted closure)",
+                crate::emit::snake_plain(&c.name)
+            ),
+        );
     }
 
     /// `bodyless`: in a `global X controller`, a function may end after its signature (and
