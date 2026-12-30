@@ -14,6 +14,8 @@
 
 #![cfg(all(target_os = "linux", not(target_os = "android")))]
 
+#[cfg(feature = "accessibility")]
+mod a11y;
 mod app;
 pub mod clipboard;
 pub mod display;

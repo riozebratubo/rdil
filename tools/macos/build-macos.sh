@@ -3,20 +3,31 @@
 # tools/macos/build-macos.sh).
 #
 #   tools/macos/build-macos.sh --project DIR --package NAME [--arch universal|arm64|x86_64]
-#       [--clean] [--debug] [--features a,b] [--no-metal] [--sign IDENTITY] [--no-zip]
-#       [--run] [--out-dir DIR]
+#       [--clean] [--debug] [--features a,b] [--no-metal] [--sign IDENTITY] [--notarize PROFILE]
+#       [--no-zip] [--dmg] [--run] [--out-dir DIR]
+#       [--store --installer-sign IDENTITY --profile FILE [--sandbox LIST]
+#                [--no-encryption|--encryption] [--validate|--upload --api-key ID --api-issuer UUID]]
 #
 # Output: out/<app folder>-macos/<Name>.app (universal by default: arm64 + x86_64, macOS 12+),
 # ad-hoc signed (an arm64 binary must carry a signature to run), and out/<app folder>-macos.zip
 # (ditto, so the signature survives). --sign signs with a Developer ID identity and the
 # hardened runtime instead. Metal is in unless --no-metal (OpenGL is the fallback either
 # way, DIL's decision 7). --debug: this machine's architecture, the dev profile, no zip.
+# --notarize submits the app with `xcrun notarytool --keychain-profile PROFILE` and staples the
+# ticket; --dmg also makes out/<app folder>-macos.dmg, the app beside a link to /Applications,
+# signed and notarized as the app is (tools/macos/make-dmg.sh).
+#
+# --store makes the Mac App Store's package instead, out/<app folder>-macos-store.pkg: --sign is
+# then the distribution identity ("Apple Distribution: ..."), and the app is signed inside the
+# App Sandbox with the Mac App Store profile's identifiers (tools/macos/store-macos.sh, which
+# says what each option does).
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 rust="$(cd "$here/../.." && pwd)"
 die() { echo "build-macos: $*" >&2; exit 1; }
 
 project='' pkg='' arch=universal clean=0 debug=0 features='' metal=1 sign='' zip=1 run=0 out='' variant=''
+notarize='' dmg=0 store=0 installer_sign='' profile='' store_args=()
 while [ $# -gt 0 ]; do
     case "$1" in
         --variant) variant="$2"; shift 2 ;;
@@ -31,9 +42,25 @@ while [ $# -gt 0 ]; do
         --no-zip) zip=0; shift ;;
         --run) run=1; shift ;;
         --out-dir) out="$2"; shift 2 ;;
+        --notarize) notarize="$2"; shift 2 ;;
+        --dmg) dmg=1; shift ;;
+        --store) store=1; shift ;;
+        --installer-sign) installer_sign="$2"; shift 2 ;;
+        --profile) profile="$2"; shift 2 ;;
+        --no-encryption | --encryption | --validate | --upload) store_args+=("$1"); shift ;;
+        --sandbox | --api-key | --api-issuer) store_args+=("$1" "$2"); shift 2 ;;
         *) die "unknown option $1" ;;
     esac
 done
+[ -z "$notarize" ] || [ -n "$sign" ] || die "--notarize needs --sign (a Developer ID Application identity)"
+if [ "$store" = 1 ]; then
+    [ -n "$sign" ] && [ -n "$installer_sign" ] && [ -n "$profile" ] ||
+        die "--store needs --sign (\"Apple Distribution: ...\"), --installer-sign (\"3rd Party Mac Developer Installer: ...\") and --profile (a Mac App Store profile)"
+    [ -z "$notarize" ] && [ "$dmg" = 0 ] || die "--store makes the store's package: --notarize and --dmg are for an app handed out outside it"
+    [ "$debug" = 0 ] && [ "$run" = 0 ] || die "a --store build is not run or debugged here: its signature runs from TestFlight or the store"
+else
+    [ -z "$installer_sign$profile" ] && [ ${#store_args[@]} -eq 0 ] || die "--installer-sign, --profile, --sandbox, --no-encryption, --validate and --upload are for --store"
+fi
 [ -n "$pkg" ] && [ -d "$project" ] || die "--project and --package are needed"
 [ "$(uname -s)" = Darwin ] || die "a Mac app is built on a Mac"
 host_arch="$(uname -m)"
@@ -124,6 +151,15 @@ chmod 755 "$exe"
 # @executable_path), the rest -- data, a plugin's folder -- in Contents/Resources
 python3 -I "$rust/tools/ship.py" "$messages" "$app/Contents/MacOS" "$app/Contents/Resources"
 
+# --- the Mac App Store's build ------------------------------------------------------------
+# store-macos.sh signs the bundle for the sandbox and makes the package (and uploads it, when
+# asked). The profile it embeds is the store's, whatever the push feature staged.
+if [ "$store" = 1 ]; then
+    args=(--app "$app" --sign "$sign" --installer-sign "$installer_sign" --profile "$profile" --out "$out/$appfull-macos-store.pkg")
+    [ ! -f "$stage/entitlements.plist" ] || args+=(--entitlements "$stage/entitlements.plist")
+    exec bash "$rust/tools/macos/store-macos.sh" "${args[@]}" ${store_args[@]+"${store_args[@]}"}
+fi
+
 # --- the signature ---------------------------------------------------------------------
 # what is beside the program first (its libraries, a plugin's executable): --verify --deep
 # wants nested code signed
@@ -152,6 +188,21 @@ done
 printf '%-28s %10s bytes\n' '.app' "$(du -sk "$app" | awk '{print $1 * 1024}')"
 echo "-> $app"
 
+# Apple takes a zip to notarize: one is made for that alone, and the .app is stapled.
+if [ -n "$notarize" ]; then
+    z="$folder/notarize.zip"
+    rm -f "$z"
+    ditto -c -k --sequesterRsrc --keepParent "$app" "$z"
+    xcrun notarytool submit "$z" --keychain-profile "$notarize" --wait
+    xcrun stapler staple "$app"
+    rm -f "$z"
+fi
+if [ "$dmg" = 1 ]; then
+    args=(--app "$app" --out "$out/$appfull-macos.dmg")
+    [ -z "$sign" ] || args+=(--sign "$sign")
+    [ -z "$notarize" ] || args+=(--notarize "$notarize")
+    bash "$rust/tools/macos/make-dmg.sh" "${args[@]}"
+fi
 if [ "$zip" = 1 ]; then
     rm -f "$out/$appfull-macos.zip"
     ditto -c -k --keepParent "$app" "$out/$appfull-macos.zip"

@@ -2359,6 +2359,16 @@ fn edge_at(cx: &Cx, id: ItemId, c: &Ctx, horizontal: bool, at: Vec2) -> Option<i
     None
 }
 
+/// The resize arrows on a header's edge that can be dragged, and while one is.
+pub(crate) fn cursor_at(cx: &Cx, c: &Ctx, h: &Handler, hand: &TableHand, at: Vec2) -> i32 {
+    let (Some(id), &TableHand::Edge { horizontal, point, .. }) = (h.parent, hand) else { return -1 };
+    let resizable = cx.tree.tables.get(&id).is_some_and(|t| if horizontal { t.props.resizable_columns } else { t.props.resizable_rows });
+    if !resizable || (point < 0 && edge_at(cx, id, c, horizontal, cx.tree.to_local(id, at)).is_none()) {
+        return -1;
+    }
+    if horizontal { 12 } else { 11 } // Dil.SplitHCursor, Dil.SplitVCursor
+}
+
 fn hand(cx: &mut Cx, h: HandlerId) -> Option<&mut TableHand> {
     match &mut cx.tree.handler_mut(h)?.what {
         What::Table(x) => Some(x),

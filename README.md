@@ -172,7 +172,8 @@ reports what is left to do by hand.
 - Shapes, a canvas, layers, effects and shaders; animations, springs, states and gestures
 - Models and views that create only the rows on screen
 - Right-to-left text, shaping, emoji, hyphenation, translations and locale-aware dates
-- Screen readers: TalkBack on Android, UI Automation on Windows, VoiceOver on macOS
+- Screen readers: TalkBack on Android, UI Automation on Windows, VoiceOver on macOS,
+  AT-SPI (Orca) on Linux
 - Several windows, menus and a system tray icon on the desktop
 
 **Modules**, each a feature of the `rdil` crate unless noted

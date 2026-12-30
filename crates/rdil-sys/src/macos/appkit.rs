@@ -2623,15 +2623,31 @@ fn key_view() -> Id {
 
 /// The pointer's shape over the windows (Dil.CursorShape).
 pub fn set_cursor(dil_shape: i32) {
-    if with(|s| std::mem::replace(&mut s.cursor, dil_shape)) == dil_shape {
+    let was = with(|s| std::mem::replace(&mut s.cursor, dil_shape));
+    if was == dil_shape {
         return;
     }
     let c = objc::class(c"NSCursor");
+    if was == 10 {
+        msg!((); c, "unhide"); // Dil.BlankCursor hid it
+    }
     let cur: Id = match dil_shape {
         2 => msg!(Id; c, "crosshairCursor"),
         4 => msg!(Id; c, "IBeamCursor"),
         5 | 11 => msg!(Id; c, "resizeUpDownCursor"),
         6 | 12 => msg!(Id; c, "resizeLeftRightCursor"),
+        // SizeBDiagCursor, SizeFDiagCursor: the arrows a window's corners show are macOS
+        // 15's; before it AppKit has no public cursor for a diagonal, and the arrow stays.
+        7 | 8 => {
+            let diagonal = sel!("frameResizeCursorFromPosition:inDirections:");
+            if objc::is(msg!(Bool; c, "respondsToSelector:", diagonal => Sel)) {
+                // NSCursorFrameResizePosition: top 1, left 2, bottom 4, right 8; directions: all 3
+                let corner: usize = if dil_shape == 7 { 1 | 8 } else { 1 | 2 };
+                msg!(Id; c, "frameResizeCursorFromPosition:inDirections:", corner => usize, 3usize => usize)
+            } else {
+                msg!(Id; c, "arrowCursor")
+            }
+        }
         13 => msg!(Id; c, "pointingHandCursor"),
         14 => msg!(Id; c, "operationNotAllowedCursor"),
         17 => msg!(Id; c, "openHandCursor"),

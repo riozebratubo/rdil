@@ -84,8 +84,8 @@ Five facts shape everything else in this guide:
    platforms work them out always.
 5. **One tree, every platform.** The same `rdil_ui::a11y::tree()` feeds TalkBack
    (Android), UI Automation (Windows: Narrator, NVDA, JAWS), NSAccessibility
-   (macOS: VoiceOver), and the preview's inspector (DIL also feeds UIAccessibility on
-   iOS, where rdil has no host yet). Write `Accessible.*` once.
+   (macOS: VoiceOver) and AT-SPI (Linux: Orca), and the preview's inspector (DIL also
+   feeds UIAccessibility on iOS, where rdil has no host yet). Write `Accessible.*` once.
 
 What a node carries (`rdil_ui::a11y::Node`):
 
@@ -1527,7 +1527,7 @@ Accessibility → TalkBack, or hold both volume keys):
 | **Windows** | UI Automation provider (`crates/rdil-host-windows/src/uia.rs`) | control types, Name, HelpText, Invoke on clickable nodes, Toggle on check boxes and switches, SelectionItem on radio buttons, focus (a slider's moves the keyboard focus to it, for the arrows); every `Window` its own UIA root | UIA probes driven (DIL's `tests/controls-a11y/uia-*.ps1`); Narrator listening pass **owed** |
 | **macOS** | NSAccessibility (`crates/rdil-host-macos/src/a11y.rs`) | roles, labels, help, frames, focus, check state, press; increment/decrement and value on sliders; switch subrole | compile and VoiceOver pass **owed** |
 | **iOS** | DIL's UIAccessibility (`dil/support/ios/dil_a11y_uikit.mm`); rdil has no iOS host yet | roles to traits, labels, hints, frames, check state, activate, two-finger Z (Back), three-finger scroll; sliders adjustable (increment/decrement, their value); editors' values not in the tree yet | VoiceOver pass **owed** |
-| **Linux** | **none** — no AT-SPI bridge | Orca does not see a rdil app | — |
+| **Linux** | AT-SPI2 on the desktop's accessibility bus (`crates/rdil-dbus/src/atspi.rs` for the objects, `crates/rdil-host-linux/src/a11y.rs` for the connection), over rdil's own D-Bus client: no libatspi, no ATK | roles, names, descriptions, states (enabled, focused, checked, selected), frames and the node at a point; `click` on clickable nodes, `increment` and `decrement` on sliders, the keyboard's focus; events for focus, checks, names, children that come and go, the window activated, and announcements (a toast). Walked only once something reads: the desktop says a screen reader runs, or a client has asked. The main window only; no Text or Value interface (an editor's text and a slider's number are not in the tree, as elsewhere); an Orca before 46 on X11 does not hear its own key commands inside the window | the objects' unit tests pass (`cargo test -p rdil-dbus --features atspi`) and the host type-checks for Linux; **not run on Linux yet** (2026-12-29): DIL's `tools/linux/atspi-smoke.py --exe` and the Orca listening pass are **owed** |
 | **the preview** | its inspector reads `rdil_ui::a11y::tree()` directly | everything the tree carries | yes |
 
 Text size: Android `Configuration.fontScale`, Windows' *Text size*, iOS Dynamic

@@ -1407,7 +1407,27 @@ fn move_or_release(cx: &mut Cx, d: Dispatch<'_>, c: &Ctx, root: ItemId, e: &Inpu
     cx.tree.input.points[pi] = EventPoint::default();
 }
 
-fn hover(cx: &mut Cx, d: Dispatch<'_>, _c: &Ctx, root: ItemId, e: &InputEvent) {
+/// The shape a handler names where the pointer is, -1 for none: its own cursorShape, or
+/// what its kind works out from the place -- a field's I-beam, the hand over a link, a
+/// table header's resize arrows on an edge.
+fn cursor_at(cx: &Cx, c: &Ctx, h: HandlerId, at: Vec2) -> i32 {
+    let Some(hd) = cx.tree.handlers.get(h.0) else { return -1 };
+    if !hd.enabled {
+        return -1;
+    }
+    let own = hd.cursor();
+    if own >= 0 {
+        return own;
+    }
+    match &hd.what {
+        What::Edit(part) if made::<crate::textinput::EditPart>() => crate::textinput::cursor_at(&cx.tree, hd, *part, at),
+        What::Link(_) if made::<crate::textlink::TextLinkTap>() => crate::textlink::cursor_at(&cx.tree, hd, at),
+        What::Table(hand) if made::<crate::tableview::TableHand>() => crate::tableview::cursor_at(cx, c, hd, hand, at),
+        _ => -1,
+    }
+}
+
+fn hover(cx: &mut Cx, d: Dispatch<'_>, c: &Ctx, root: ItemId, e: &InputEvent) {
     let leaving = e.kind == InputKind::Leave;
     let at = Vec2::new(e.x, e.y);
     cx.tree.input.hover_at = at;
@@ -1427,11 +1447,9 @@ fn hover(cx: &mut Cx, d: Dispatch<'_>, _c: &Ctx, root: ItemId, e: &InputEvent) {
     cx.tree.input.cursor = 0;
     if !leaving {
         for &h in &hits {
-            if let Some(hd) = cx.tree.handlers.get(h.0)
-                && hd.enabled
-                && hd.cursor() >= 0
-            {
-                cx.tree.input.cursor = hd.cursor();
+            let shape = cursor_at(cx, c, h, at);
+            if shape >= 0 {
+                cx.tree.input.cursor = shape;
                 break;
             }
         }

@@ -33,7 +33,15 @@
 #   --mac-arch universal|arm64|x86_64   macOS slices (default universal)
 #   --no-metal                 macOS: OpenGL only (no Metal renderer)
 #   --sign IDENTITY            macOS: a Developer ID signature (default ad-hoc)
+#   --notarize PROFILE         macOS: notarized and stapled (xcrun notarytool's keychain profile)
 #   --no-zip                   macOS: no out/<app>-macos.zip
+#   --dmg                      macOS: also out/<app>-macos.dmg, signed and notarized as the app is
+#   --store                    macOS: the Mac App Store's package instead, out/<app>-macos-store.pkg.
+#                              --sign is then the distribution identity ("Apple Distribution: ..."),
+#                              with --installer-sign ID ("3rd Party Mac Developer Installer: ...") and
+#                              --profile FILE (the Mac App Store profile); --sandbox LIST,
+#                              --no-encryption, and --validate or --upload with --api-key ID
+#                              --api-issuer UUID. docs/RELEASE.md has the whole path.
 #   --abi arm64-v8a|armeabi-v7a|x86_64   Android ABI (default: the app's AndroidManifest.json "abis", else
 #                              arm64-v8a). Given, it replaces the manifest's list.
 #   --min-sdk N                Android minSdk (default 24)
@@ -59,6 +67,7 @@ common=()
 while [ $# -gt 0 ]; do
     case "$1" in
         --platform | --project | --rdil-root | --variant | --compiler | --stl | --features | --out-dir | --arch | --mac-arch | --sign | \
+        --notarize | --installer-sign | --profile | --sandbox | --api-key | --api-issuer | \
         --abi | --min-sdk | --target-sdk | --serial) [ $# -ge 2 ] || die "$1 needs a value (see --help)" ;;
     esac
     case "$1" in
@@ -75,8 +84,8 @@ while [ $# -gt 0 ]; do
         --no-appimage) linux+=("$1"); shift ;;
         --run) linux+=("$1"); mac+=("$1"); shift ;;
         --mac-arch) mac+=(--arch "$2"); shift 2 ;;
-        --sign) mac+=("$1" "$2"); shift 2 ;;
-        --no-metal | --no-zip) mac+=("$1"); shift ;;
+        --sign | --notarize | --installer-sign | --profile | --sandbox | --api-key | --api-issuer) mac+=("$1" "$2"); shift 2 ;;
+        --no-metal | --no-zip | --dmg | --store | --no-encryption | --encryption | --validate | --upload) mac+=("$1"); shift ;;
         --abi | --min-sdk | --target-sdk | --serial) android+=("$1" "$2"); shift 2 ;;
         --armv7 | --aab | --install) android+=("$1"); shift ;;
         -h | --help) usage; exit 0 ;;
@@ -170,7 +179,7 @@ var=()
 # the build below): said, rather than left to be wondered about.
 for a in ${all_args[@]+"${all_args[@]}"}; do
     case "$a" in
-        --mac-arch | --no-metal | --no-zip | --sign) [ "$platform" = macos ] || echo "warning: $a does nothing for --platform $platform (it is macOS's)" >&2 ;;
+        --mac-arch | --no-metal | --no-zip | --sign | --notarize | --dmg | --store | --installer-sign | --profile | --sandbox | --no-encryption | --encryption | --validate | --upload | --api-key | --api-issuer) [ "$platform" = macos ] || echo "warning: $a does nothing for --platform $platform (it is macOS's)" >&2 ;;
         --arch | --no-appimage) [ "$platform" != macos ] || echo "warning: $a does nothing for --platform macos (it is Linux's; --mac-arch picks a Mac's)" >&2 ;;
     esac
 done

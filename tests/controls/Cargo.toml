@@ -526,6 +526,11 @@ path = "outline_gap_test.rs"
 harness = false
 
 [[test]]
+name = "cursor_test"
+path = "cursor_test.rs"
+harness = false
+
+[[test]]
 name = "textarea_scroll_test"
 path = "textarea_scroll_test.rs"
 harness = false

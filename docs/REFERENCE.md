@@ -7622,7 +7622,11 @@ It takes `hoverEnabled`, `acceptedButtons`, `preventStealing`,
 default -- half the common 800), `doubleClickInterval` and `cursorShape` (`Dil.SizeHorCursor`
 and the rest of Dil.CursorShape: the pointer's shape over the area, hover-enabled or
 not, kept while a press it took is held; the topmost area or HoverHandler under the
-pointer that names one wins. Shown by the Windows host;
+pointer that names one wins. Shown by the desktop hosts: Windows, Linux and the Mac.
+A `TextInput` and a `TextEdit` name the I-beam themselves where a mouse edits or
+selects, a text's link the hand when the element has `onLinkActivated`, and a header
+view's edge the split arrows when it can be dragged; an area above them that names a
+shape still wins.
 `rdil_ui::input::cursor_shape()` says what a frame found); reports `pressed`, `containsMouse`, `containsPress`,
 `pressedButtons`, `mouseX` and `mouseY`, and -- rdil's own --
 `velocityX` and `velocityY`, how fast the pointer was moving in dp a second as
@@ -8490,7 +8494,7 @@ does: "4:05", "1:02:03".
 **Accessibility is opt-in** (the `accessibility` feature and option):
 
 ```toml
-# Cargo.toml: TalkBack, Narrator, VoiceOver read the screen
+# Cargo.toml: TalkBack, Narrator, VoiceOver, Orca read the screen
 [features]
 default = ["accessibility"]
 accessibility = ["rdil/accessibility"]
@@ -10556,6 +10560,17 @@ colour, text scale, followed live), the FileChooser and OpenURI portals, Inhibit
 Secret Service for `rdil_secret`, `org.freedesktop.Application` for single instance. Data goes to
 `$XDG_DATA_HOME/<id>`, caches to `$XDG_CACHE_HOME/<id>`, and `--log` writes `$XDG_STATE_HOME/<id>/logs`.
 
+**Screen readers** (an app with the `accessibility` feature). The tree TalkBack reads is put on the desktop's
+accessibility bus as AT-SPI2 objects (`rdil_dbus::atspi`, sent by `rdil-host-linux`'s `a11y.rs` over the same
+D-Bus client: no libatspi and no ATK are linked or loaded), which is what Orca, Accerciser and dogtail read: the
+application, its window as a frame, and an object for each node, with roles, names, descriptions, states, frames
+and the node at a point; `click` for what takes a press, `increment` and `decrement` for a slider; and events for
+focus, checks, names, children that come and go, the window activated, and announcements. Nothing is walked until
+something reads -- the desktop says a screen reader runs, or a client has asked past the application object --
+and with no accessibility bus there is one log line and no bridge. The main window only; an editor's text and a
+slider's number are not in the tree, as on the other systems. The objects are unit-tested on every system; on
+Linux itself this has only been type-checked so far.
+
 **Tests.** `tests/rdil-test.sh` is the Linux counterpart of `rdil-test.ps1`; `--arch aarch64` runs under
 `qemu-aarch64-static` against the aarch64 sysroot (what that shows and does not: real GPU drivers and
 speed are not checked).
@@ -10573,6 +10588,9 @@ rustup's Mac targets.
 ./build.sh --platform macos --mac-arch x86_64 samples/notes   # one slice, faster while developing
 ./build.sh --platform macos --no-zip --run samples/fetch      # stop at the .app, and start it
 ./build.sh --platform macos --sign "Developer ID Application: You (TEAMID)" --notarize myprofile ../myapp
+./build.sh --platform macos --sign "Developer ID Application: You (TEAMID)" --notarize myprofile --dmg ../myapp
+./build.sh --platform macos --store --sign "Apple Distribution: You (TEAMID)" \
+           --installer-sign "3rd Party Mac Developer Installer: You (TEAMID)" --profile MyApp.provisionprofile ../myapp
 tools/macos/build-all-macos.sh                        # every app with a MacManifest.json
 ```
 
@@ -10584,7 +10602,12 @@ run -- and zipped with `ditto`, so the signature survives. `--sign` signs with a
 runtime on and only the entitlements the manifest's usages need; `--notarize <profile>` submits the zip with
 `notarytool` (a keychain profile made with `xcrun notarytool store-credentials`) and staples the ticket. An app
 downloaded unsigned is quarantined by Gatekeeper: right-click > Open the first time, or `xattr -d
-com.apple.quarantine`.
+com.apple.quarantine`. `--dmg` also makes `out/<app>-macos.dmg`, the app beside a link to `/Applications`, signed
+and notarized as the app is (`tools/macos/make-dmg.sh`). `--store` makes the Mac App Store's package instead,
+`out/<app>-macos-store.pkg`: the bundle signed with a distribution identity inside the App Sandbox, with the
+store profile's identifiers, in a signed installer (`tools/macos/store-macos.sh`; `docs/RELEASE.md`, "The Mac App
+Store", says what the sandbox changes for an app). `--notarize`, `--dmg` and `--store` were written without a Mac
+and have not been run.
 
 **The window.** A real Mac window: resizable, Retina-sharp (`Screen.*` is the content in points, 1 dp is 1 point,
 and the backing scale is the density), and remembered (position, size, zoomed) in the app's data folder, put back

@@ -10,6 +10,11 @@ rust-version.workspace = true
 [lib]
 path = "src/lib.rs"
 
+[features]
+# AT-SPI2's objects (src/atspi.rs): what a Linux host with `accessibility` answers a screen
+# reader with
+atspi = []
+
 [target.'cfg(all(target_os = "linux", not(target_os = "android")))'.dependencies]
 rdil-sys = { path = "../rdil-sys" }
 

@@ -3699,6 +3699,24 @@ fn keeps_point_made(t: &Tree, h: &Handler) -> bool {
     matches!(h.what, What::Edit(EditPart::Press)) && e.point >= 0 && e.mouse && e.select_by_mouse
 }
 
+/// A desktop's own fields: the I-beam where a mouse edits or selects, the hand over a
+/// link that answers a click, and nothing of its own over text that can be neither
+/// edited nor selected.
+pub(crate) fn cursor_at(t: &Tree, h: &Handler, part: EditPart, at: Vec2) -> i32 {
+    if part != EditPart::Press || !<TextInput as rdil_core::used::Optional>::used().on() {
+        return -1;
+    }
+    let Some(id) = h.parent else { return -1 };
+    let Some(e) = t.text_input(id) else { return -1 };
+    if e.on_link_activated.is_some() && e.link_at_px(t.to_local(id, at)).is_some() {
+        return 13; // Dil.PointingHandCursor
+    }
+    if e.read_only && !e.select_by_mouse {
+        return -1;
+    }
+    4 // Dil.IBeamCursor
+}
+
 fn of(cx: &Cx, h: HandlerId) -> Option<(ItemId, EditPart)> {
     let hd = cx.tree.handler(h)?;
     match hd.what {

@@ -10,19 +10,34 @@
 //! is bounds-checked, and a message that is truncated, oversized, nested too deep,
 //! mis-aligned or of a bad signature ends the connection.
 
-#![cfg(all(target_os = "linux", not(target_os = "android")))]
+//!
+//! The values, the messages and [`atspi`] (the accessibility protocol's objects, which
+//! are messages in and messages out) build on every system, so their tests run wherever
+//! the workspace's do; the connection, and what rides on it, is Linux's.
+
 #![forbid(unsafe_code)]
 
 mod wire;
+/// ACCESSIBILITY's objects on the accessibility bus (a host's `accessibility` feature).
+#[cfg(feature = "atspi")]
+pub mod atspi;
+#[cfg(all(target_os = "linux", not(target_os = "android")))]
 pub mod systemd;
+#[cfg(all(target_os = "linux", not(target_os = "android")))]
 #[doc(hidden)]
 pub mod private_bus;
 
+#[cfg(all(target_os = "linux", not(target_os = "android")))]
 use std::collections::VecDeque;
+#[cfg(all(target_os = "linux", not(target_os = "android")))]
 use std::io::{Read, Write};
+#[cfg(all(target_os = "linux", not(target_os = "android")))]
 use std::os::fd::{AsRawFd, RawFd};
+#[cfg(all(target_os = "linux", not(target_os = "android")))]
 use std::os::linux::net::SocketAddrExt;
+#[cfg(all(target_os = "linux", not(target_os = "android")))]
 use std::os::unix::net::{SocketAddr, UnixStream};
+#[cfg(all(target_os = "linux", not(target_os = "android")))]
 use std::time::{Duration, Instant};
 
 pub use wire::{Value, decode, encode};
@@ -92,6 +107,7 @@ impl Message {
     }
 }
 
+#[cfg(all(target_os = "linux", not(target_os = "android")))]
 #[derive(Debug)]
 pub struct Connection {
     sock: UnixStream,
@@ -102,6 +118,7 @@ pub struct Connection {
     unique_name: String,
 }
 
+#[cfg(all(target_os = "linux", not(target_os = "android")))]
 fn address_of(entry: &str) -> Option<SocketAddr> {
     let rest = entry.strip_prefix("unix:")?;
     for pair in rest.split(',') {
@@ -117,6 +134,7 @@ fn address_of(entry: &str) -> Option<SocketAddr> {
 }
 
 /// %xx in an address's values.
+#[cfg(all(target_os = "linux", not(target_os = "android")))]
 fn unescape(v: &str) -> String {
     let b = v.as_bytes();
     let (mut out, mut i) = (Vec::new(), 0);
@@ -137,6 +155,7 @@ fn unescape(v: &str) -> String {
 }
 
 /// One line of the SASL handshake.
+#[cfg(all(target_os = "linux", not(target_os = "android")))]
 fn read_line(s: &mut UnixStream) -> Option<String> {
     let mut line = Vec::new();
     let mut c = [0u8];
@@ -151,11 +170,13 @@ fn read_line(s: &mut UnixStream) -> Option<String> {
 }
 
 /// The user's id, for AUTH EXTERNAL: the owner of /proc/self.
+#[cfg(all(target_os = "linux", not(target_os = "android")))]
 fn uid() -> u32 {
     use std::os::unix::fs::MetadataExt;
     std::fs::metadata("/proc/self").map_or(0, |m| m.uid())
 }
 
+#[cfg(all(target_os = "linux", not(target_os = "android")))]
 impl Connection {
     /// $DBUS_SESSION_BUS_ADDRESS, else /run/user/<uid>/bus.
     pub fn session() -> Result<Connection, String> {
@@ -329,7 +350,7 @@ impl Connection {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, target_os = "linux", not(target_os = "android")))]
 mod tests {
     use super::*;
 

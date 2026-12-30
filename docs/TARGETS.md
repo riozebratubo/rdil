@@ -1694,13 +1694,15 @@ and never stops the app**. The AppImage needs no `libfuse2`.
 ```sh
 ./build.sh --platform macos samples/targetsguide                       # universal .app + .zip, signed ad hoc
 ./build.sh --platform macos --mac-arch arm64 --run samples/targetsguide
-./build.sh --platform macos --sign "Developer ID Application: You (TEAMID)" samples/targetsguide
+./build.sh --platform macos --sign "Developer ID Application: You (TEAMID)" --notarize myprofile --dmg samples/targetsguide
 ```
 
 macOS 12 or later. An unsigned download is quarantined by Gatekeeper
 (right-click > Open the first time); `--sign` with a Developer ID turns on the
-hardened runtime with only the entitlements the `usage` keys need, and
-`--notarize` submits and staples.
+hardened runtime with only the entitlements the `usage` keys need,
+`--notarize` submits and staples, and `--dmg` also makes a disk image. `--store`
+makes the Mac App Store's package instead, signed inside the App Sandbox:
+[Release](RELEASE.md), section 11.4.
 
 ### 17.5 iOS and iPadOS
 

@@ -38,6 +38,15 @@ impl Tree {
     }
 }
 
+/// The hand over a link that answers a click; nothing of its own anywhere else.
+pub(crate) fn cursor_at(t: &Tree, h: &Handler, at: Vec2) -> i32 {
+    let Some(id) = h.parent else { return -1 };
+    if t.text(id).is_none_or(|x| x.on_link_activated.is_none()) || t.link_under(id, at).is_none() {
+        return -1;
+    }
+    13 // Dil.PointingHandCursor
+}
+
 fn of(cx: &mut Cx, h: HandlerId) -> Option<(ItemId, &mut TextLinkTap)> {
     let hd = cx.tree.handler_mut(h)?;
     let parent = hd.parent?;

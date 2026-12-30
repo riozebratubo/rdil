@@ -217,7 +217,7 @@ glyph_smoothing_unhinted = ["rdil-host-windows/glyph_smoothing_unhinted"]
 glyph_smoothing_gasp = ["rdil-host-windows/glyph_smoothing_gasp"]
 key_debounce = ["rdil-host-windows/key_debounce"]
 # accessibility, tooling
-accessibility = ["rdil-host-windows/accessibility", "rdil-host-android/accessibility", "rdil-host-macos/accessibility"]
+accessibility = ["rdil-host-windows/accessibility", "rdil-host-android/accessibility", "rdil-host-macos/accessibility", "rdil-host-linux/accessibility"]
 lint = []
 # DEMANGLER: release builds keep readable panic messages (D7)
 panic_messages = []

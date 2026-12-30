@@ -161,6 +161,9 @@ struct AppLoop {
     asked_factor: f32,
     seen_limits: ((i32, i32), (i32, i32)),
     seen_title: Option<String>,
+    /// the accessibility bus: what a screen reader reads the window by
+    #[cfg(feature = "accessibility")]
+    ax: crate::a11y::Ax,
     /// the editor the input method composes for
     ime_target: Option<ItemId>,
     /// the window last typed or pressed in: where a composition's text goes
@@ -508,6 +511,33 @@ impl AppLoop {
         let shape = self.cx.tree.cursor_shape();
         self.d(|d| d.show_cursor(WinId::MAIN, shape));
         self.ime();
+        // the screen reader's tree, and the presses it asked for, as clicks in the next frame
+        #[cfg(feature = "accessibility")]
+        if let (Some(root), Some(s)) = (self.screen.as_ref().map(|s| s.root()), self.screen.as_deref_mut()) {
+            // X11 says where the window is and answers in px; Wayland keeps the place to
+            // itself and counts in the output's logical px
+            let (active, origin, k) = self.display.borrow_mut().window(WinId::MAIN).map_or((false, None, 1.0), |w| (w.active, w.has_pos.then_some((w.x, w.y)), w.scale));
+            let window = rdil_dbus::atspi::Window {
+                title: self.seen_title.clone().filter(|t| !t.is_empty()).unwrap_or_else(|| self.info.name.to_string()),
+                active,
+                size: (fw as f32, fh as f32),
+                origin,
+                scale: if origin.is_some() { 1.0 } else { k },
+            };
+            let taps = self.ax.frame(&mut self.cx, s, &c, root, window);
+            if !taps.is_empty() {
+                let mut display = self.display.borrow_mut();
+                if let Some(w) = display.window(WinId::MAIN) {
+                    for (x, y) in taps {
+                        let down = rdil_ui::desktop::Change { down: true, x, y, button: rdil_ui::input::LEFT_BUTTON, mods: -1 };
+                        w.input.changes.push(down);
+                        w.input.changes.push(rdil_ui::desktop::Change { down: false, ..down });
+                    }
+                    w.wants_frame = true;
+                }
+                self.dirty = true;
+            }
+        }
         self.take_wants(now);
         self.fast_fb = (fw, fh);
 
@@ -1045,6 +1075,9 @@ impl AppLoop {
         // the desktop's services: their socket, and a call's own time limit
         let (bus, bus_timeout) = crate::portal::with(|s| (Some(s.fd()), s.timeout_ms())).unwrap_or_default();
         fds.extend(bus);
+        // ...and the accessibility bus: a screen reader's questions
+        #[cfg(feature = "accessibility")]
+        fds.extend(self.ax.fd());
         let repeat = self.d(|d| d.repeat_timeout_ms());
         let timeout = if ready_now { Some(0) } else { [self.sleep_ms(), repeat, bus_timeout].into_iter().flatten().min() };
         let mut ready = Vec::new();
@@ -1059,6 +1092,10 @@ impl AppLoop {
         if take_woken() {
             self.dirty = true;
             self.posted = true;
+        }
+        #[cfg(feature = "accessibility")]
+        if self.ax.dispatch() {
+            self.dirty = true;
         }
         self.notices();
     }
@@ -1500,6 +1537,8 @@ pub fn start(info: &'static AppInfo, init: fn(&mut Cx), main: impl FnOnce(&mut A
         asked_factor: -1.0,
         seen_limits: ((0, 0), (0, 0)),
         seen_title: None,
+        #[cfg(feature = "accessibility")]
+        ax: crate::a11y::Ax::connect(info.name),
         ime_target: None,
         typing: WinId::MAIN,
         keep_awake: false,

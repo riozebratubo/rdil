@@ -922,18 +922,80 @@ DIL's `tools/linux/make-manifests.py --mac` writes a starting point from the `Li
 | `--sign ... --notarize <profile>` | **opens with no warning**: submitted to Apple's notary service, and the ticket stapled into the `.app` |
 
 ```bash
-./build.sh --platform macos --sign "Developer ID Application: You (TEAMID)" --project ~/work/myapp
-# rdil's build.sh does not notarize yet: submit the zip with `xcrun notarytool submit` and
-# staple the ticket with `xcrun stapler staple` (DIL's --notarize does both).
+# once: store the notary credentials in the keychain under a profile name
+xcrun notarytool store-credentials myprofile --apple-id you@example.com --team-id TEAMID
+
+./build.sh --platform macos --sign "Developer ID Application: You (TEAMID)" \
+           --notarize myprofile --project ~/work/myapp
 ```
 
-The script signs the dylibs in `Frameworks` first, then the bundle; verifies with
-`codesign --verify --deep --strict`; zips; submits with `notarytool submit --wait`; staples; and
-zips again, so the zip you publish carries the stapled ticket. A `.dmg` is not made. Use
-`hdiutil create` on the stapled `.app` if you want one, and notarize the `.dmg` too.
+The script signs the libraries beside the program first, then the bundle; verifies with
+`codesign --verify --deep --strict`; submits a zip with `notarytool submit --wait`; staples; and
+then zips, so the zip you publish carries the stapled ticket. (`--notarize` is new on
+2026-12-29, written without a Mac: not run yet.)
 
-The Mac App Store is not supported (it needs an App Store signing identity, the App Sandbox
-entitlement and a provisioning profile).
+`--dmg` also makes `out/<app>-macos.dmg` (`tools/macos/make-dmg.sh`): the `.app` beside a link
+to `/Applications`, compressed. With `--sign` the image is signed, and with `--notarize` it is
+submitted and stapled too, after the `.app` inside it. It is made with `hdiutil` alone, so it
+has no window background and no icon layout.
+
+### 11.4 The Mac App Store
+
+> Written on 2026-12-29 from Apple's documentation, on a machine with no Mac. **Not run yet**:
+> treat the first build as a test of the script.
+
+```bash
+./build.sh --platform macos --store \
+           --sign "Apple Distribution: You (TEAMID)" \
+           --installer-sign "3rd Party Mac Developer Installer: You (TEAMID)" \
+           --profile ~/secure/MyApp_MacAppStore.provisionprofile \
+           --no-encryption --project ~/work/myapp
+# -> out/myapp-macos-store.pkg
+```
+
+`--store` replaces the Developer ID path (it refuses `--notarize` and `--dmg`: the store
+notarizes for itself). After the build, `tools/macos/store-macos.sh` does what Xcode's archive
+and export would:
+
+| step | what |
+| --- | --- |
+| Info.plist | adds the `DT*` keys that name the SDK and Xcode that built it, and `CFBundleSupportedPlatforms`; checks the version, category, minimum system and icon are there |
+| entitlements | the build's own, where it has any (push), plus `com.apple.security.app-sandbox`, the sandbox switches, and the profile's application and team identifiers |
+| profile | embedded as `Contents/embedded.provisionprofile` |
+| signature | every library and helper inside, then the bundle, with the distribution identity |
+| package | `productbuild --component <App>.app /Applications`, signed with the installer identity |
+
+You need, from the Apple Developer account: an **Apple Distribution** certificate, a **Mac
+Installer Distribution** certificate (it shows in the keychain as "3rd Party Mac Developer
+Installer"), an App ID for the `bundle_id`, and a **Mac App Store** provisioning profile for it.
+`security find-identity -v` lists the identities by the names `--sign` takes.
+
+**The sandbox is the part that changes your app.** A store app runs in the App Sandbox:
+
+- `files_dir()` and `cache_dir()` land in `~/Library/Containers/<bundle id>/`. A user moving
+  from your Developer ID build to the store build starts with empty data.
+- It reads and writes outside its container only what the person picked in a file dialog or
+  dropped on it. A path kept from an earlier run does not open again (that needs a
+  security-scoped bookmark, which rdil does not keep).
+- `--sandbox` lists what else it may do, as the end of each `com.apple.security.` name:
+  the default is `network.client,files.user-selected.read-write`. Add `network.server` for an
+  app that listens, `files.downloads.read-write` for the Downloads folder, `print`,
+  `device.camera`, `device.microphone`, `device.bluetooth` for the devices it uses; say
+  `--sandbox none` for an app that does none of it. App Review asks about switches an app does
+  not need.
+- An app that starts other programs, installs a login item or sends Apple Events to other apps
+  cannot do so from the sandbox as it does outside it. None of rdil's modules has been tried
+  in the sandbox: run the signed `.app` from `out/` and use every feature before you upload.
+
+`--no-encryption` writes `ITSAppUsesNonExemptEncryption` = false, which is right for an app
+whose only encryption is the system's (HTTPS, the Keychain); without it App Store Connect asks
+at every upload. An app doing its own encryption says `--encryption` and answers the export
+questions.
+
+`--validate --api-key <ID> --api-issuer <UUID>` has App Store Connect check the package, and
+`--upload` sends it (`xcrun altool`); the key's `AuthKey_<ID>.p8` goes in
+`~/.appstoreconnect/private_keys/`. Nothing is uploaded without `--upload`. Or drag the `.pkg`
+into Apple's Transporter app. The build then appears under TestFlight.
 
 ---
 
@@ -1387,6 +1449,15 @@ normal build instead.
       stapled one
 - [ ] opened on a second Mac after downloading it, with no Gatekeeper warning
 
+### macOS, the Mac App Store
+
+- [ ] `--store` with the Apple Distribution identity, the installer identity and the Mac App
+      Store profile; `--sandbox` lists only what the app does
+- [ ] the signed `.app` in `out/<app>-macos/` started and every feature used: file dialogs,
+      drops, networking, anything that starts a program or talks to another app
+- [ ] data from the Developer ID build is not expected to be there (the container is new)
+- [ ] `--validate` passes before `--upload`
+
 ### iOS (development distribution only)
 
 - [ ] `IosManifest.json` `usage` sentences present (the build enforces camera, microphone and
@@ -1399,8 +1470,9 @@ normal build instead.
 
 **Not in rdil's build today**
 
-- App Store / TestFlight builds (iOS), Mac App Store builds, `.dmg` creation.
+- App Store / TestFlight builds for iOS (rdil has no iOS host).
 - MSIX or any Windows installer.
+- A disk image with a background picture and an icon layout (`--dmg` makes a plain one).
 - `.deb`, `.rpm`, Flatpak, Snap.
 - Play Feature Delivery, asset packs, in-app updates; a language or density split.
 - APK Signature Scheme v3 (key rotation for side-loaded apps).
@@ -1413,6 +1485,7 @@ manifest merge (`aapt2 dump xmltree`), the version handed to the app's code
 (`RDIL_APP_VERSION`), and every Rust snippet above compiled.
 
 **Read from the scripts, not run here**: `-Armv7`, signing a Windows exe with a real
-certificate, Linux, AppImage, macOS signing, notarization (rdil's build.sh has no `--notarize`), Play
+certificate, Linux, AppImage, macOS signing, notarization, the disk image and the Mac App Store
+package (`--notarize`, `--dmg` and `--store` were written without a Mac), Play
 Console upload (so whether Play actually symbolises a crash with the build id is not observed),
 and installing on a device.

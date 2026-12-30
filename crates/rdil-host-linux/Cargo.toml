@@ -17,6 +17,8 @@ default = ["vulkan"]
 vulkan = ["rdil-render/vulkan"]
 # TASKBAR_PROGRESS: the bar on the app's icon in the dock (com.canonical.Unity.LauncherEntry)
 taskbar_progress = []
+# ACCESSIBILITY: the tree on the desktop's accessibility bus (AT-SPI2), for Orca
+accessibility = ["rdil-dbus/atspi"]
 # CAMERA: a picture from the first camera through V4L2, as a JPEG (or what the path says)
 camera = []
 
