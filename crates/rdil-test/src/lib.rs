@@ -35,16 +35,16 @@
 //!
 //! Output, options and exit code are DIL Test's: `-help` lists them.
 
-#[cfg(feature = "screen")]
+#[cfg(feature = "screen-any")]
 pub mod case;
-#[cfg(feature = "screen")]
+#[cfg(feature = "screen-any")]
 pub mod find;
-#[cfg(feature = "grab")]
+#[cfg(feature = "grab-any")]
 pub mod grab;
 pub mod host_loop;
 pub mod registry;
 pub mod runner;
-#[cfg(feature = "screen")]
+#[cfg(feature = "screen-any")]
 pub mod screen;
 pub mod show;
 mod spy;

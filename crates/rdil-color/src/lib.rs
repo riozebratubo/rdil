@@ -1,3 +1,6 @@
+// (a target with no operating system: the standard library is there, with a platform that
+// does nothing behind it, and has to be asked for by name)
+#![cfg_attr(target_os = "none", feature(restricted_std))]
 //! rdil's dynamic colour (D63): DIL's dil/color -- Material 3's colour schemes made from
 //! one seed colour, as Android makes one from the wallpaper. A Rust port of DIL's C++
 //! translation of Google's Material Color Utilities (the Java library's dynamiccolor and

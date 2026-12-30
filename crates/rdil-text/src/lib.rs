@@ -1,3 +1,6 @@
+// (a target with no operating system: the standard library is there, with a platform that
+// does nothing behind it, and has to be asked for by name)
+#![cfg_attr(target_os = "none", feature(restricted_std))]
 //! rdil-text: text without fonts (DIL's `dil_unicode`, `dil_normalize`, and later its line
 //! breaking, bidi, collation, locales and dates).
 //!

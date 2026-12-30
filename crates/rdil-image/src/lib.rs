@@ -1,3 +1,6 @@
+// (a target with no operating system: the standard library is there, with a platform that
+// does nothing behind it, and has to be asked for by name)
+#![cfg_attr(target_os = "none", feature(restricted_std))]
 //! Picture codecs (DIL's dil_image_kind, dil_inflate, dil_png, dil_jpeg, dil_gif, dil_webp,
 //! dil_heif; and the writers: dil_deflate, dil_encode), rewritten in Rust (D14, Q-R4.2).
 //!

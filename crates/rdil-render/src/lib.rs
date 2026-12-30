@@ -1,3 +1,6 @@
+// (a target with no operating system: the standard library is there, with a platform that
+// does nothing behind it, and has to be asked for by name)
+#![cfg_attr(target_os = "none", feature(restricted_std))]
 //! rdil's renderer, CPU side (DIL's dil/render).
 //!
 //! So far: `truetype` (stb_truetype, re-written: fonts, outlines, the anti-aliasing

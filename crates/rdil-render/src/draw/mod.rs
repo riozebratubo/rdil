@@ -650,6 +650,13 @@ pub struct DrawCmd {
     pub blend: BlendMode,
     pub tex1: LayerKey,
     pub stencil: StencilMode,
+    /// What the run is of: `idx_offset` and `elem_count` are then the first item and how
+    /// many, in the list's array of that kind (indices for Mesh, which is all a build
+    /// without the `soft` feature ever makes).
+    pub kind: ItemKind,
+    /// Items drawn through a variant that reads uv: the map from a device pixel to it
+    /// (`DrawList::item_uvmaps()`), -1 for none, -2 for one that is not numbers.
+    pub uvmap: i16,
 }
 
 impl Default for DrawCmd {
@@ -668,6 +675,8 @@ impl Default for DrawCmd {
             blend: BlendMode::Normal,
             tex1: LayerKey::NONE,
             stencil: StencilMode::None,
+            kind: ItemKind::Mesh,
+            uvmap: -1,
         }
     }
 }
@@ -808,6 +817,99 @@ pub fn run_before_render() {
     }
 }
 
+// Items (the software renderer's build, DIL's dil_draw.h "Items"). With the `soft`
+// feature the draw list keeps what it was asked for rather than the triangles a GPU
+// wants: a command is a run of one kind of item, in device pixels, the transform in force
+// applied and the colour premultiplied and faded. Only what is written a vertex at a time
+// (prim_vtx) is still a mesh. Without the feature every command is a Mesh and the arrays
+// below stay empty.
+
+/// What a command is a run of.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[repr(u8)]
+pub enum ItemKind {
+    /// indices into `vertices()`: triangles
+    #[default]
+    Mesh,
+    /// `ItemRect`: upright, hard-edged, one colour
+    Rects,
+    /// `ItemQuad`: an upright rectangle of the command's texture
+    Quads,
+    /// `ItemShape`: anti-aliased, by coverage
+    Shapes,
+}
+
+/// A pixel is drawn when its centre is inside, as a GPU fills a quad.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct ItemRect {
+    pub x0: f32,
+    pub y0: f32,
+    pub x1: f32,
+    pub y1: f32,
+    pub col: u32,
+}
+
+/// uv runs from (u0, v0) at the top-left corner to (u1, v1) at the bottom-right.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct ItemQuad {
+    pub x0: f32,
+    pub y0: f32,
+    pub x1: f32,
+    pub y1: f32,
+    pub u0: f32,
+    pub v0: f32,
+    pub u1: f32,
+    pub v1: f32,
+    pub col: u32,
+}
+
+/// A linear gradient as the renderer reads it: t = tx * x + ty * y + t0 at a pixel,
+/// between the premultiplied stops `first..first + count` of `DrawList::item_stops()`.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct ItemBrush {
+    pub tx: f32,
+    pub ty: f32,
+    pub t0: f32,
+    pub first: u32,
+    pub count: u32,
+}
+
+/// Which shape an `ItemShape` is.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[repr(u8)]
+pub enum ShapeKind {
+    /// the box x0..y1 with radii `r` (tl, tr, br, bl), and a border inside it
+    #[default]
+    RoundRect,
+    /// the closed outline `first..first + count` of `DrawList::item_points()`
+    Poly,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ItemShape {
+    pub kind: ShapeKind,
+    /// Poly: filled where the outline winds an odd number of times
+    pub even_odd: bool,
+    /// an `ItemBrush` for the fill, or -1: `col`
+    pub brush: i16,
+    pub col: u32,
+    pub x0: f32,
+    pub y0: f32,
+    pub x1: f32,
+    pub y1: f32,
+    pub r: [f32; 4],
+    pub border: f32,
+    pub border_col: u32,
+    pub first: u32,
+    pub count: u32,
+}
+
+impl Default for ItemShape {
+    fn default() -> ItemShape {
+        ItemShape { kind: ShapeKind::RoundRect, even_odd: false, brush: -1, col: 0, x0: 0.0, y0: 0.0, x1: 0.0, y1: 0.0, r: [0.0; 4], border: 0.0, border_col: 0, first: 0, count: 0 }
+    }
+}
+
 /// What a subtree painted, kept to be drawn again (DrawList::record_begin()).
 #[derive(Clone, Debug, Default)]
 pub struct DrawRecording {
@@ -815,6 +917,13 @@ pub struct DrawRecording {
     pub idx: Vec<DrawIdx>,
     pub runs: Vec<Run>,
     pub vps: Vec<VariantParams>,
+    // the items, as the list holds them, relative to the same corner
+    pub rects: Vec<ItemRect>,
+    pub quads: Vec<ItemQuad>,
+    pub shapes: Vec<ItemShape>,
+    pub points: Vec<Vec2>,
+    pub brushes: Vec<ItemBrush>,
+    pub stops: Vec<GradientStop>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -828,17 +937,28 @@ pub struct Run {
     pub variant: Variant,
     /// its variant's parameters in the recording's `vps`, or -1
     pub vp: i16,
+    /// what `count` is of
+    pub kind: ItemKind,
 }
 
 impl Default for Run {
     fn default() -> Run {
-        Run { clip: ClipRect::default(), own_clip: false, tex: 0, count: 0, sampler: Sampler::Linear, blend: BlendMode::Normal, variant: Variant::None, vp: -1 }
+        Run { clip: ClipRect::default(), own_clip: false, tex: 0, count: 0, sampler: Sampler::Linear, blend: BlendMode::Normal, variant: Variant::None, vp: -1, kind: ItemKind::Mesh }
     }
 }
 
 impl DrawRecording {
     pub fn bytes(&self) -> usize {
-        self.vtx.capacity() * std::mem::size_of::<DrawVert>() + self.idx.capacity() * 4 + self.runs.capacity() * std::mem::size_of::<Run>() + self.vps.capacity() * std::mem::size_of::<VariantParams>()
+        self.vtx.capacity() * std::mem::size_of::<DrawVert>()
+            + self.idx.capacity() * 4
+            + self.runs.capacity() * std::mem::size_of::<Run>()
+            + self.vps.capacity() * std::mem::size_of::<VariantParams>()
+            + self.rects.capacity() * std::mem::size_of::<ItemRect>()
+            + self.quads.capacity() * std::mem::size_of::<ItemQuad>()
+            + self.shapes.capacity() * std::mem::size_of::<ItemShape>()
+            + self.points.capacity() * std::mem::size_of::<Vec2>()
+            + self.brushes.capacity() * std::mem::size_of::<ItemBrush>()
+            + self.stops.capacity() * std::mem::size_of::<GradientStop>()
     }
 }
 
@@ -854,6 +974,13 @@ pub struct RecordMark {
     pub customs: usize,
     pub last: DrawCmd,
     pub sealed: bool,
+    pub rects: usize,
+    pub quads: usize,
+    pub shapes: usize,
+    pub points: usize,
+    pub brushes: usize,
+    pub stops: usize,
+    pub uvmaps: usize,
 }
 
 /// A texture was made or rewritten: its version moves.

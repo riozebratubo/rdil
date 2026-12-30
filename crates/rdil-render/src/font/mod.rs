@@ -27,6 +27,7 @@ mod textcolor;
 
 pub use atlas::{AtlasBlock, AtlasStats, atlas_epoch, atlas_stats, enable_sdf, flush_uploads, frame_begin, graphics_lost, pinned_block, pinned_block_at, reset_atlas};
 pub use atlas::{Raster, raster};
+pub use atlas::{adopt_baked, baked_pages, write_baked};
 pub use draw::*;
 pub use dwrite::{Smoothing, set_raster, set_smoothing, smoothing};
 pub use edit::*;

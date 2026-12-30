@@ -673,7 +673,20 @@ fn enqueue(work: Work) {
     if spawn && std::thread::Builder::new().name("rdil-decode".to_string()).spawn(decode_worker).is_err() {
         // no thread to be had: the next enqueue tries again, and the workers there are
         // take the queue meanwhile
-        lock(&POOL).workers -= 1;
+        let mut pool = lock(&POOL);
+        pool.workers -= 1;
+        // ...and where there are none at all and never will be -- a device with no threads --
+        // the work is done here and now, by whoever asked for it
+        while pool.workers == 0 {
+            let Some(work) = pool.queue.pop_front() else { break };
+            drop(pool);
+            match &work {
+                Work::Decode(job) => run_job(job),
+                Work::Frame(p) => run_frame(p),
+            }
+            drop(work);
+            pool = lock(&POOL);
+        }
     }
 }
 

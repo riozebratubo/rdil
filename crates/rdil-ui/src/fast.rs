@@ -169,7 +169,9 @@ impl Default for FastState {
             ready: false,
             in_frame: false,
             noting: false,
-            enabled: true,
+            // never with the software renderer: a fast frame rewrites the vertices of what
+            // moved, and its draw list holds items (rdil-render's `soft`)
+            enabled: !cfg!(feature = "soft"),
             counters: FastCounters::default(),
             display: Rect::default(),
             wants: false,
@@ -258,7 +260,7 @@ impl Tree {
 
     /// The kill switch (DIL_NO_FAST=1): off, every frame is a full one.
     pub fn set_fast_frames(&mut self, on: bool) {
-        self.fast.enabled = on;
+        self.fast.enabled = on && !cfg!(feature = "soft");
         self.fast.ready = false;
     }
     pub fn fast_frames_enabled(&self) -> bool {

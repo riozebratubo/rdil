@@ -565,7 +565,7 @@ pub fn now() -> Date {
     if set >= 0 {
         return from_epoch_ms(set);
     }
-    let ms = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0);
+    let ms = rdil_core::sysclock::unix_ms();
     from_epoch_ms(ms)
 }
 

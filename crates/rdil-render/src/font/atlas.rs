@@ -5,12 +5,16 @@
 use super::{FaceId, Fonts, embolden_by, with};
 use crate::draw::{TextureId, Vec2, f2i, f2u, quiet_texture_notes, set_draw_shared};
 use crate::gpu;
+mod baked;
+
 use crate::rect_pack::{Context, Rect};
 use crate::truetype;
 use rdil_core::hash::FxHashMap as HashMap;
 
-pub(crate) const PAGE_W: i32 = 1024;
-pub(crate) const PAGE_H: i32 = 1024;
+// (`small-atlas`: DIL's DIL_FONT_PAGE_SIZE at what dil_embedded_app() sets. A page is its
+// pixels in memory, a megabyte at 1024; 64 KB at 256, which a panel's few sizes of text fit.)
+pub(crate) const PAGE_W: i32 = if cfg!(feature = "small-atlas") { 256 } else { 1024 };
+pub(crate) const PAGE_H: i32 = PAGE_W;
 const MAX_PAGES: usize = 8;
 const MAX_COLOR_PAGES: usize = 4;
 /// horizontal; vertical oversampling is 1
@@ -62,6 +66,10 @@ pub(crate) struct Page {
     dirty_y1: i32,
     /// wiped since the texture last had its pixels: the upload moves its version
     wiped: bool,
+    /// adopt_baked(): the page's pixels where the program carries them, and `pix` empty.
+    /// Nothing is added to such a page (its packer is full); reset_atlas() makes it an
+    /// ordinary one.
+    baked: Option<&'static [u8]>,
 }
 
 impl Page {
@@ -73,6 +81,18 @@ impl Page {
         }
         self.dirty_y0 = self.dirty_y0.min(y0);
         self.dirty_y1 = self.dirty_y1.max(y1);
+    }
+    pub(crate) fn pixels(&self) -> &[u8] {
+        self.baked.unwrap_or(&self.pix)
+    }
+    /// The page's texture: a copy of its pixels, or -- a baked page under the software
+    /// renderer -- the pixels themselves.
+    fn make_texture(&self) -> TextureId {
+        #[cfg(feature = "soft")]
+        if let Some(b) = self.baked {
+            return gpu::soft::create_texture_view(PAGE_W, PAGE_H, self.format(), b);
+        }
+        gpu::create_texture(PAGE_W, PAGE_H, self.format(), Some(self.pixels()))
     }
     fn format(&self) -> gpu::Format {
         if self.color { gpu::Format::Rgba8 } else { gpu::Format::R8 }
@@ -240,13 +260,13 @@ impl Atlas {
         if have >= if color { MAX_COLOR_PAGES } else { MAX_PAGES } {
             return None;
         }
-        self.pages.push(Page { tex: 0, pix: vec![0; (PAGE_W * PAGE_H) as usize * if color { 4 } else { 1 }], rp: Context::new(PAGE_W, PAGE_H, PAGE_W as usize), last_used: 0, color, dirty_y0: 0, dirty_y1: 0, wiped: false });
+        self.pages.push(Page { tex: 0, pix: vec![0; (PAGE_W * PAGE_H) as usize * if color { 4 } else { 1 }], rp: Context::new(PAGE_W, PAGE_H, PAGE_W as usize), last_used: 0, color, dirty_y0: 0, dirty_y1: 0, wiped: false, baked: None });
         if self.pages.len() == 1 && !color {
             self.pack_white();
         }
         // straight away when there is a context; 0 if not, and sync_pages() picks it up
         let p = self.pages.last_mut().unwrap();
-        p.tex = gpu::create_texture(PAGE_W, PAGE_H, p.format(), Some(&p.pix));
+        p.tex = p.make_texture();
         Some(self.pages.len() - 1)
     }
 
@@ -294,7 +314,7 @@ impl Atlas {
         }
         for p in &mut self.pages {
             if p.tex == 0 {
-                p.tex = gpu::create_texture(PAGE_W, PAGE_H, p.format(), Some(&p.pix));
+                p.tex = p.make_texture();
                 if p.tex != 0 {
                     p.dirty_y0 = 0; // made from the pixels as they are now
                     p.dirty_y1 = 0;
@@ -799,6 +819,13 @@ impl Fonts {
         a.lglyphs.clear();
         for i in 0..a.pages.len() {
             let p = &mut a.pages[i];
+            if p.baked.take().is_some() {
+                // every glyph is to be made again, at another size perhaps: the page
+                // becomes an ordinary one, in memory
+                p.pix = vec![0; (PAGE_W * PAGE_H) as usize];
+                gpu::destroy_texture(p.tex);
+                p.tex = 0;
+            }
             p.pix.fill(0);
             p.rp = Context::new(PAGE_W, PAGE_H, PAGE_W as usize);
             p.dirty(0, PAGE_H);
@@ -846,7 +873,7 @@ impl Fonts {
 
     /// A page's texture and size, for the parity check and the inspector.
     pub fn atlas_page(&self, i: usize) -> Option<(TextureId, bool, &[u8])> {
-        self.atlas.pages.get(i).map(|p| (p.tex, p.color, &p.pix[..]))
+        self.atlas.pages.get(i).map(|p| (p.tex, p.color, p.pixels()))
     }
 }
 
@@ -876,6 +903,18 @@ pub fn pinned_block(w: i32, h: i32, pixels: &[u8]) -> Option<i32> {
 }
 pub fn pinned_block_at(id: i32) -> Option<AtlasBlock> {
     with(|s| s.pinned_block_at(id))
+}
+/// [`Fonts::write_baked`], for the calling thread's fonts.
+pub fn write_baked(whole_sets: bool) -> Option<Vec<u8>> {
+    with(|f| f.write_baked(whole_sets))
+}
+/// [`Fonts::adopt_baked`], for the calling thread's fonts.
+pub fn adopt_baked(data: &'static [u8]) -> bool {
+    with(|f| f.adopt_baked(data))
+}
+/// [`Fonts::baked_pages`], for the calling thread's fonts.
+pub fn baked_pages() -> i32 {
+    with(|f| f.baked_pages())
 }
 pub fn atlas_stats() -> AtlasStats {
     with(|s| s.atlas_stats())

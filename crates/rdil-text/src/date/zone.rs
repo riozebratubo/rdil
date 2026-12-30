@@ -563,6 +563,9 @@ pub(crate) fn machine_zone_name() -> String {
         }
         String::new()
     }
+    // (no operating system to say)
+    #[cfg(not(any(windows, unix)))]
+    String::new()
 }
 
 // ---- the interface ---------------------------------------------------------------------------

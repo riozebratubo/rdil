@@ -171,7 +171,13 @@ thread_local! {
     static FAILED_QUIET: Cell<bool> = const { Cell::new(false) };
 }
 
-#[cfg(windows)]
+// The software renderer draws into memory: there is no context to make, on any system.
+#[cfg(feature = "soft")]
+fn make_context() -> bool {
+    true
+}
+
+#[cfg(all(windows, not(feature = "soft")))]
 fn make_context() -> bool {
     // A window never shown and its context, current on this thread for the rest of the
     // process: a test program draws nothing else, so it is never let go of.
@@ -182,7 +188,7 @@ fn make_context() -> bool {
     true
 }
 
-#[cfg(target_os = "android")]
+#[cfg(all(target_os = "android", not(feature = "soft")))]
 fn make_context() -> bool {
     // an OpenGL ES context current on no window (or on a 1 x 1 pbuffer), for the rest of
     // the thread
@@ -196,7 +202,7 @@ fn make_context() -> bool {
     true
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(all(target_os = "linux", not(feature = "soft")))]
 fn make_context() -> bool {
     use rdil_sys::linux::egl::{Context, Platform};
     // Mesa's surfaceless platform: no window system needed (DIL's headless runs)
@@ -211,7 +217,7 @@ fn make_context() -> bool {
     true
 }
 
-#[cfg(not(any(windows, target_os = "android", target_os = "linux")))]
+#[cfg(all(not(any(windows, target_os = "android", target_os = "linux")), not(feature = "soft")))]
 fn make_context() -> bool {
     // (the CGL and EAGL contexts come with their hosts: R12, R13)
     false
@@ -221,7 +227,10 @@ fn make_context() -> bool {
 fn ensure_context(quiet: bool) -> bool {
     match CONTEXT.get() {
         None => {
+            #[cfg(not(feature = "soft"))]
             let ok = make_context() && rdil_render::gpu::gl::init();
+            #[cfg(feature = "soft")]
+            let ok = make_context() && rdil_render::gpu::init();
             CONTEXT.set(Some(ok));
             if !ok {
                 if quiet {
@@ -258,7 +267,11 @@ pub fn grab_draw_list(dl: &DrawList, w: i32, h: i32) -> Bitmap {
     if !ensure_context(false) {
         return bmp;
     }
-    if !rdil_render::gpu::gl::render_to_rgba(dl, w, h, &mut bmp.rgba) {
+    #[cfg(not(feature = "soft"))]
+    let drawn = rdil_render::gpu::gl::render_to_rgba(dl, w, h, &mut bmp.rgba);
+    #[cfg(feature = "soft")]
+    let drawn = rdil_render::gpu::render_to_rgba(dl, w, h, &mut bmp.rgba);
+    if !drawn {
         log::error("rdil::test", &format!("grab(): render_to_rgba({w}, {h}) failed"));
         bmp.rgba.clear();
         return bmp;

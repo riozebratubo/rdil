@@ -1017,7 +1017,7 @@ pub fn random01() -> f64 {
     S.with(|st| {
         let mut s = st.get();
         if s == 0 {
-            let t = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(1, |d| d.as_secs());
+            let t = (rdil_core::sysclock::unix_ms() / 1000).max(1) as u64;
             s = t.wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ (st as *const _ as usize as u64) ^ 1;
         }
         s ^= s << 13;

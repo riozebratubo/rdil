@@ -347,6 +347,20 @@ mod imp {
     }
 }
 
+// A device with no operating system has no time zone to ask for: its clock is UTC.
+#[cfg(not(any(windows, unix)))]
+mod imp {
+    use super::LocalTime;
+
+    pub fn local_time(utc_ms: i64) -> Option<LocalTime> {
+        Some(LocalTime { local_ms: utc_ms, dst: false, abbr: None })
+    }
+
+    pub fn utc_of_local(local_ms: i64, _y: i32, _m: i32, _d: i32, _ms_of_day: i32) -> i64 {
+        local_ms
+    }
+}
+
 /// The machine's wall clock at a UTC moment. None when the system cannot convert it
 /// (a 32-bit time_t past 2038).
 pub fn local_time(utc_ms: i64) -> Option<LocalTime> {

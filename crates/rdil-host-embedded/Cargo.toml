@@ -1,0 +1,43 @@
+[package]
+name = "rdil-host-embedded"
+description = "rdil on a device with a panel and no window system: one frame loop over a Board (DIL's dil_app_embedded.cpp and dil/embedded/dil_embedded.h), drawn by the software renderer"
+version = "1.0.0+7"
+edition = "2024"
+license = "MIT"
+publish = false
+rust-version = "1.102"
+
+# A workspace of its own, not a member of the one above it: this crate turns on
+# rdil-render's `soft` feature, which is the software renderer in place of every GPU
+# backend, and features are shared by everything built together. Beside the desktop hosts
+# in one build it would ask for `soft` and `gl` at once.
+[workspace]
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+rdil-core = { path = "../rdil-core" }
+rdil-render = { path = "../rdil-render", features = ["soft"] }
+rdil-ui = { path = "../rdil-ui", features = ["soft"] }
+
+[features]
+# glyph atlas pages of 64 KB in place of a megabyte, for a board short of memory
+small-atlas = ["rdil-render/small-atlas"]
+
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+missing_debug_implementations = "allow"
+
+[lints.clippy]
+undocumented_unsafe_blocks = "deny"
+
+[profile.dev]
+opt-level = 1
+
+[profile.release]
+opt-level = "z"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true

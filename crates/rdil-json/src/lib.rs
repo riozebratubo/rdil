@@ -1,3 +1,6 @@
+// (a target with no operating system: the standard library is there, with a platform that
+// does nothing behind it, and has to be asked for by name)
+#![cfg_attr(target_os = "none", feature(restricted_std))]
 //! JSON, for a DIL app (dil/json/dil_json.h / .cpp).
 //!
 //! One value type does everything: what [`parse`] gives is what [`Value::dump`] takes.

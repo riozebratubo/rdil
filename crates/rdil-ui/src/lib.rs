@@ -1,3 +1,6 @@
+// (a target with no operating system: the standard library is there, with a platform that
+// does nothing behind it, and has to be asked for by name)
+#![cfg_attr(target_os = "none", feature(restricted_std))]
 //! rdil's device runtime (DIL's dil/runtime): everything a generated screen needs while it
 //! runs -- the value types, the constraint-solving box model, the items, and what lays
 //! them out and paints them.

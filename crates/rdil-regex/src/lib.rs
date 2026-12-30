@@ -1,3 +1,6 @@
+// (a target with no operating system: the standard library is there, with a platform that
+// does nothing behind it, and has to be asked for by name)
+#![cfg_attr(target_os = "none", feature(restricted_std))]
 //! Regular expressions (DIL's `dil_regex`): JavaScript's syntax, one backtracking
 //! machine over code points.
 //!

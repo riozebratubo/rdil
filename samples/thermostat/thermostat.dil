@@ -1,0 +1,111 @@
+// A thermostat: the embedded sample. One screen for a 320 x 240 panel with a
+// touch layer, drawn by the software renderer (docs: dil/embedded/dil_embedded.h).
+//
+//   .\tools\embedded\thermostat-sim.ps1         the simulator, a window on the PC
+//
+// Nothing in it is special to a small device: the same controls, the same
+// bindings. What is chosen for one is what it leaves out -- no blur, no layer
+// the size of the screen -- so a frame needs a few rows of memory, not a
+// framebuffer.
+
+Thermostat : ApplicationWindow {
+    id: root
+    property real target: 21.5
+    property real room: 19.0
+    property bool heating: root.target > root.room
+    property bool away: false
+
+    VerticalLayout {
+        width: fill
+        height: fill
+        padding: 12
+        spacing: 8
+
+        HorizontalLayout {
+            width: fill
+            spacing: 8
+            Label {
+                stretch: 1
+                text: "Living room"
+                fontSize: Theme.titleFontSize
+                alignment: "center"
+            }
+            Label {
+                text: root.away ? "Away" : (root.heating ? "Heating" : "Idle")
+                color: root.heating && !root.away ? Theme.primary : Theme.onSurfaceVariant
+                font.weight: 600
+                alignment: "center"
+            }
+        }
+
+        HorizontalLayout {
+            width: fill
+            spacing: 12
+
+            RoundButton {
+                text: "-"
+                alignment: "center"
+                enabled: !root.away
+                onClicked: { root.target = Math.max(5, root.target - 0.5) }
+            }
+            VerticalLayout {
+                stretch: 1
+                spacing: 0
+                Label {
+                    width: fill
+                    horizontalAlignment: Text.AlignHCenter
+                    text: root.target.toFixed(1) + "°"
+                    fontSize: 44
+                    font.weight: 700
+                    color: root.away ? Theme.onSurfaceVariant : Theme.onSurface
+                }
+                Label {
+                    width: fill
+                    horizontalAlignment: Text.AlignHCenter
+                    text: "now " + root.room.toFixed(1) + "°"
+                    color: Theme.onSurfaceVariant
+                }
+            }
+            RoundButton {
+                text: "+"
+                alignment: "center"
+                enabled: !root.away
+                onClicked: { root.target = Math.min(30, root.target + 0.5) }
+            }
+        }
+
+        Slider {
+            width: fill
+            from: 5
+            to: 30
+            stepSize: 0.5
+            value: root.target
+            enabled: !root.away
+            onMoved: { root.target = value }
+        }
+
+        HorizontalLayout {
+            width: fill
+            spacing: 8
+            Switch {
+                text: "Away"
+                checked: root.away
+                onToggled: { root.away = checked }
+            }
+            Item { stretch: 1; height: 1 }
+            // A picture: decoded when the app is built and drawn from where
+            // the program holds it (dil_embedded_app()'s BAKE_IMAGES).
+            Image {
+                width: 20; height: 20
+                source: "images/leaf.png"
+                opacity: root.away ? 0.4 : 1.0
+            }
+            Button {
+                text: "Eco 18°"
+                flat: true
+                enabled: !root.away
+                onClicked: { root.target = 18 }
+            }
+        }
+    }
+}

@@ -1,0 +1,36 @@
+# The sample apps' pages drawn by rdil's software renderer and by its OpenGL backend, to be
+# compared (DIL's tests/soft-render, the same pages):
+#
+#     .\tests\soft-render\soft-shots.ps1
+#
+# A workspace of its own, built twice: `soft` is the software renderer in the place of
+# every GPU backend, and features are shared by everything built together.
+[package]
+name = "rdil-soft-shots"
+version = "1.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[workspace]
+
+[[bin]]
+name = "soft_shots"
+path = "main.rs"
+
+[features]
+soft = ["rdil-test/soft", "rdil-ui/soft", "rdil-render/soft"]
+gl = ["rdil-test/grab", "rdil-test/screen"]
+
+[dependencies]
+rdil-test = { path = "../../crates/rdil-test" }
+rdil-ui = { path = "../../crates/rdil-ui" }
+rdil-core = { path = "../../crates/rdil-core" }
+rdil-render = { path = "../../crates/rdil-render" }
+rdil-image = { path = "../../crates/rdil-image" }
+
+[build-dependencies]
+rdilc = { path = "../../rdilc" }
+
+[profile.dev]
+opt-level = 1

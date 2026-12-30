@@ -227,6 +227,127 @@ fn emit_round_cap(dl: &mut DrawList, s: &Station, p: Vec2, n: Vec2, away: Vec2, 
 }
 
 /// Strokes every contour of `p`.
+/// One piece of a stroke's outline into `pts`, wound the way every other piece is: the
+/// renderer fills where the pieces wind, and two that overlap wound opposite ways would
+/// cancel where they should cover.
+#[cfg(feature = "soft")]
+fn add_piece(pts: &mut Vec<Vec2>, sizes: &mut Vec<usize>, r: &[Vec2]) {
+    let a = area2(r);
+    if r.len() < 3 || a == 0.0 || !is_number(a) {
+        return;
+    }
+    if a > 0.0 {
+        pts.extend_from_slice(r);
+    } else {
+        pts.extend(r.iter().rev());
+    }
+    sizes.push(r.len());
+}
+
+#[cfg(feature = "soft")]
+fn add_disc(pts: &mut Vec<Vec2>, sizes: &mut Vec<usize>, c: Vec2, radius: f32, tol: f32) {
+    let n = round_steps(radius, PI * 2.0, tol).max(8) as usize;
+    let mut r = [Vec2::default(); 64];
+    for (i, p) in r.iter_mut().enumerate().take(n) {
+        let t = PI * 2.0 * i as f32 / n as f32;
+        *p = Vec2::new(c.x + t.cos() * radius, c.y + t.sin() * radius);
+    }
+    add_piece(pts, sizes, &r[..n]);
+}
+
+/// A stroke as what it covers, in pieces (DIL's stroke_outline()): a rectangle a segment,
+/// and at each corner what the join adds outside them -- a disc, a wedge to the bevel, or
+/// to the miter's point while that is within the limit. Pieces overlap freely; filled
+/// together, where any of them winds, the stroke is covered once, so a translucent one is
+/// even over its corners and where it crosses itself.
+#[cfg(feature = "soft")]
+fn stroke_outline(dl: &mut DrawList, p: &Path, col: u32, width: f32, style: &StrokeStyle) {
+    let (mut pts, mut sizes): (Vec<Vec2>, Vec<usize>) = (Vec::new(), Vec::new());
+    let mut line: Vec<Vec2> = Vec::new();
+    let hw = width * 0.5;
+    let tol = p.tolerance();
+    for ci in 0..p.contour_count() {
+        let src = p.contour(ci);
+        let n = src.len();
+        let closed = p.contour_closed(ci);
+        if n < 1 {
+            continue;
+        }
+        // points on top of the one before have no direction to give
+        line.clear();
+        for &q in src {
+            if line.last().is_none_or(|l| (q.x - l.x).abs() >= SAME_POINT || (q.y - l.y).abs() >= SAME_POINT) {
+                line.push(q);
+            }
+        }
+        if closed && line.len() > 2 && (line[0].x - line[line.len() - 1].x).abs() < SAME_POINT && (line[0].y - line[line.len() - 1].y).abs() < SAME_POINT {
+            line.pop();
+        }
+        let m = line.len();
+        if m < 2 {
+            // a dot: only a round cap shows it
+            if n == 1 && style.cap == Cap::Round && (closed || p.contour_dot(ci)) {
+                add_disc(&mut pts, &mut sizes, src[0], hw, tol);
+            }
+            continue;
+        }
+        let looped = closed && m > 2;
+        let segs = if looped { m } else { m - 1 };
+        let dir = |i: usize| -> Vec2 {
+            let (a, b) = (line[i], line[(i + 1) % m]);
+            let d = Vec2::new(b.x - a.x, b.y - a.y);
+            let l = (d.x * d.x + d.y * d.y).sqrt();
+            if l > 0.0 { Vec2::new(d.x / l, d.y / l) } else { Vec2::new(1.0, 0.0) }
+        };
+        for i in 0..segs {
+            let (mut a, mut b) = (line[i], line[(i + 1) % m]);
+            let d = dir(i);
+            let nr = Vec2::new(d.y * hw, -d.x * hw);
+            if !looped && style.cap == Cap::Square {
+                if i == 0 {
+                    a = Vec2::new(a.x - d.x * hw, a.y - d.y * hw);
+                }
+                if i == segs - 1 {
+                    b = Vec2::new(b.x + d.x * hw, b.y + d.y * hw);
+                }
+            }
+            add_piece(&mut pts, &mut sizes, &[Vec2::new(a.x + nr.x, a.y + nr.y), Vec2::new(b.x + nr.x, b.y + nr.y), Vec2::new(b.x - nr.x, b.y - nr.y), Vec2::new(a.x - nr.x, a.y - nr.y)]);
+        }
+        // the corners: every point of a loop, the inner ones of an open line
+        let (j0, j1) = if looped { (0, m) } else { (1, m - 1) };
+        for j in j0..j1 {
+            let c = line[j];
+            let (d0, d1) = (dir((j + m - 1) % m), dir(j));
+            let cross = d0.x * d1.y - d0.y * d1.x;
+            let dot = d0.x * d1.x + d0.y * d1.y;
+            if cross.abs() < 1e-5 && dot > 0.0 {
+                continue; // straight on
+            }
+            if style.join == Join::Round {
+                add_disc(&mut pts, &mut sizes, c, hw, tol);
+                continue;
+            }
+            // the side the corner opens on, and the two segments' rails' ends there
+            let s = if cross > 0.0 { 1.0 } else { -1.0 };
+            let (n0, n1) = (Vec2::new(d0.y * s, -d0.x * s), Vec2::new(d1.y * s, -d1.x * s));
+            let (a, b) = (Vec2::new(c.x + n0.x * hw, c.y + n0.y * hw), Vec2::new(c.x + n1.x * hw, c.y + n1.y * hw));
+            let k = 1.0 + n0.x * n1.x + n0.y * n1.y;
+            if style.join == Join::Miter && k > 1e-4 && (2.0 / k).sqrt() <= style.miter_limit {
+                let tip = Vec2::new(c.x + (n0.x + n1.x) * hw / k, c.y + (n0.y + n1.y) * hw / k);
+                add_piece(&mut pts, &mut sizes, &[c, a, tip, b]);
+            } else {
+                add_piece(&mut pts, &mut sizes, &[c, a, b]);
+            }
+        }
+        if !looped && style.cap == Cap::Round {
+            add_disc(&mut pts, &mut sizes, line[0], hw, tol);
+            add_disc(&mut pts, &mut sizes, line[m - 1], hw, tol);
+        }
+    }
+    dl.add_path_fill(&pts, &sizes, col, false);
+}
+
+#[cfg_attr(feature = "soft", allow(unreachable_code, unused_variables))]
 pub fn stroke_path(dl: &mut DrawList, p: &Path, mut col: u32, style: &StrokeStyle) {
     if invisible(col) || !(style.width > 0.0) || !is_number(style.width) || p.empty() {
         return;
@@ -242,6 +363,12 @@ pub fn stroke_path(dl: &mut DrawList, p: &Path, mut col: u32, style: &StrokeStyl
         if invisible(col) {
             return;
         }
+    }
+    // the software renderer: the stroke's outline, filled (stroke_outline())
+    #[cfg(feature = "soft")]
+    {
+        stroke_outline(dl, p, col, width, style);
+        return;
     }
     let half_in = (width - aa) * 0.5;
     let half_out = half_in + aa;

@@ -1,6 +1,15 @@
 //! DrawList (dil_draw.cpp): primitives, clips, transforms, layers and recordings.
+//!
+//! With the `soft` feature the functions that write a mesh for what was asked are
+//! `items.rs`'s instead (DIL's dil_draw_items.inc), which write the item down; the
+//! helpers only those meshes use are then dead here.
+#![cfg_attr(feature = "soft", allow(dead_code))]
 
 use super::*;
+
+#[cfg(feature = "soft")]
+#[path = "items.rs"]
+mod items;
 use std::cell::RefCell;
 
 #[inline]
@@ -317,6 +326,16 @@ pub struct DrawList {
     grad_band: Vec<Vec2>,
     grad_scratch: Vec<Vec2>,
     ring: Vec<DrawIdx>,
+    // Items (`soft`): the arrays commands are runs of, and whether a primitive of
+    // vertices was opened and has not written its first (items.rs, open_cmd()).
+    rects: Vec<ItemRect>,
+    quads: Vec<ItemQuad>,
+    shapes: Vec<ItemShape>,
+    points: Vec<Vec2>,
+    brushes: Vec<ItemBrush>,
+    stops: Vec<GradientStop>,
+    uvmaps: Vec<Mat2D>,
+    mesh_pending: bool,
 }
 
 impl Default for DrawList {
@@ -361,6 +380,14 @@ impl Default for DrawList {
             grad_band: Vec::new(),
             grad_scratch: Vec::new(),
             ring: Vec::new(),
+            rects: Vec::new(),
+            quads: Vec::new(),
+            shapes: Vec::new(),
+            points: Vec::new(),
+            brushes: Vec::new(),
+            stops: Vec::new(),
+            uvmaps: Vec::new(),
+            mesh_pending: false,
         }
     }
 }
@@ -401,6 +428,14 @@ impl DrawList {
         self.refresh_transform();
         self.alpha = 1.0;
         self.alpha_flat = true;
+        self.rects.clear();
+        self.quads.clear();
+        self.shapes.clear();
+        self.points.clear();
+        self.brushes.clear();
+        self.stops.clear();
+        self.uvmaps.clear();
+        self.mesh_pending = false;
         self.clip_stack.push(r);
         self.tex_stack.push(draw_shared().white_tex);
         // pass 0 is the screen
@@ -573,6 +608,27 @@ impl DrawList {
             }
         };
         let k = *m * inv;
+        // The items drawn with the variant since it was set have no uv to rewrite: their
+        // commands take the map itself, from a device pixel (-2: not numbers, drawn as nothing).
+        #[cfg(feature = "soft")]
+        {
+            let numbers = (k.a + k.b + k.c + k.d + k.tx + k.ty) * 0.0 == 0.0;
+            let mut at: i16 = -2;
+            for i in (0..self.cmds.len()).rev() {
+                let c = self.cmds[i];
+                if c.variant != self.cur_variant || c.vparams != self.cur_vparams || c.uvmap != -1 {
+                    break;
+                }
+                if c.kind == ItemKind::Mesh {
+                    continue;
+                }
+                if numbers && at == -2 && self.uvmaps.len() < 32767 {
+                    self.uvmaps.push(k);
+                    at = (self.uvmaps.len() - 1) as i16;
+                }
+                self.cmds[i].uvmap = at;
+            }
+        }
         // a map that is not numbers: what it would colour folds onto a point
         if !((k.a + k.b + k.c + k.d + k.tx + k.ty) * 0.0 == 0.0) {
             let from = from as usize;
@@ -592,6 +648,7 @@ impl DrawList {
 
     // ---- writing vertices directly ----
 
+    #[cfg(not(feature = "soft"))]
     pub fn prim_reserve(&mut self, idx_count: usize, vtx_count: usize) {
         self.idx.reserve(idx_count);
         self.vtx.reserve(vtx_count);
@@ -603,6 +660,10 @@ impl DrawList {
 
     /// `col` straight: premultiplied, and faded by the opacity in force.
     pub fn prim_vtx(&mut self, mut pos: Vec2, uv: Vec2, col: u32) {
+        #[cfg(feature = "soft")]
+        if self.mesh_pending {
+            self.mesh_open();
+        }
         if !self.xf_flat {
             pos = self.xf.map(pos);
         }
@@ -616,6 +677,10 @@ impl DrawList {
 
     /// `col` premultiplied already: only the opacity in force is applied.
     pub fn prim_vtx_pm(&mut self, mut pos: Vec2, uv: Vec2, mut col: u32) {
+        #[cfg(feature = "soft")]
+        if self.mesh_pending {
+            self.mesh_open();
+        }
         if !self.xf_flat {
             pos = self.xf.map(pos);
         }
@@ -627,9 +692,14 @@ impl DrawList {
     }
 
     pub fn prim_idx(&mut self, i: DrawIdx) {
+        #[cfg(feature = "soft")]
+        if self.mesh_pending {
+            self.mesh_open();
+        }
         self.idx.push(i);
     }
 
+    #[cfg(not(feature = "soft"))]
     pub fn prim_rect_uv(&mut self, a: Vec2, b: Vec2, uv_a: Vec2, uv_b: Vec2, col: u32) {
         let i = self.vtx_index();
         self.prim_vtx(Vec2::new(a.x, a.y), Vec2::new(uv_a.x, uv_a.y), col);
@@ -674,6 +744,7 @@ impl DrawList {
     }
 
     /// Makes the open command match the clip, texture and state in force.
+    #[cfg(not(feature = "soft"))]
     fn open_cmd(&mut self) {
         self.open_vtx = self.vtx.len();
         self.open_idx = self.idx.len();
@@ -709,6 +780,7 @@ impl DrawList {
     }
 
     /// Counts what the primitive wrote; one with a vertex not a number is left out whole.
+    #[cfg(not(feature = "soft"))]
     fn close_cmd(&mut self) {
         if self.open && !(self.bad == 0.0) && self.open_vtx <= self.vtx.len() && self.open_idx <= self.idx.len() {
             self.vtx.truncate(self.open_vtx);
@@ -912,6 +984,9 @@ impl DrawList {
             self.push_transform(o);
         }
         self.open_cmd();
+        // the command itself, now: it is written to before any vertex
+        #[cfg(feature = "soft")]
+        self.mesh_open();
         {
             let cmd = self.cmds.last_mut().expect("a command");
             cmd.tex_pass = pass;
@@ -1029,6 +1104,7 @@ impl DrawList {
 
     // ---- recording ----
 
+    #[cfg(not(feature = "soft"))]
     pub fn record_begin(&mut self) -> RecordMark {
         self.close_cmd();
         let m = RecordMark {
@@ -1041,12 +1117,14 @@ impl DrawList {
             customs: self.customs.len(),
             last: *self.cmds.last().expect("a command"),
             sealed: self.sealed,
+            ..RecordMark::default()
         };
         // straight onto the stack, not through push_clip()
         self.clip_stack.push(ClipRect::new(-OPEN, -OPEN, OPEN, OPEN));
         m
     }
 
+    #[cfg(not(feature = "soft"))]
     pub fn record_end(&mut self, m: &RecordMark, origin: Vec2, out: &mut DrawRecording) -> bool {
         self.pop_clip();
         self.close_cmd();
@@ -1117,6 +1195,7 @@ impl DrawList {
     }
 
     /// Nothing kept, at no copy: what was painted stays, under the clip in force.
+    #[cfg(not(feature = "soft"))]
     pub fn record_drop(&mut self, m: &RecordMark) {
         self.pop_clip();
         self.close_cmd();
@@ -1156,6 +1235,7 @@ impl DrawList {
         self.vtx.extend(from.iter().map(|v| DrawVert { pos: Vec2::new(v.pos.x + origin.x, v.pos.y + origin.y), uv: v.uv, col: v.col }));
     }
 
+    #[cfg(not(feature = "soft"))]
     pub fn replay(&mut self, r: &DrawRecording, origin: Vec2) {
         if r.runs.is_empty() {
             return;
@@ -1205,6 +1285,7 @@ impl DrawList {
         }
     }
 
+    #[cfg(not(feature = "soft"))]
     pub fn replay_fixed(&mut self, r: &DrawRecording, origin: Vec2) -> ReplaySpan {
         let mut s = ReplaySpan { around: self.clip(), ..ReplaySpan::default() };
         if !self.cmds.is_empty() {
@@ -1238,6 +1319,7 @@ impl DrawList {
         s
     }
 
+    #[cfg(not(feature = "soft"))]
     pub fn move_replayed(&mut self, r: &DrawRecording, s: &ReplaySpan, origin: Vec2) {
         if s.v0 + r.vtx.len() > self.vtx.len() || s.c0 + s.ncmd > self.cmds.len() || s.ncmd != r.runs.len() {
             return;
@@ -1264,6 +1346,29 @@ impl DrawList {
     pub fn passes(&self) -> &[DrawPass] {
         &self.passes
     }
+    // The items the commands are runs of (`DrawCmd::kind`), and what shapes point into.
+    pub fn item_rects(&self) -> &[ItemRect] {
+        &self.rects
+    }
+    pub fn item_quads(&self) -> &[ItemQuad] {
+        &self.quads
+    }
+    pub fn item_shapes(&self) -> &[ItemShape] {
+        &self.shapes
+    }
+    pub fn item_points(&self) -> &[Vec2] {
+        &self.points
+    }
+    pub fn item_brushes(&self) -> &[ItemBrush] {
+        &self.brushes
+    }
+    pub fn item_stops(&self) -> &[GradientStop] {
+        &self.stops
+    }
+    pub fn item_uvmaps(&self) -> &[Mat2D] {
+        &self.uvmaps
+    }
+
     pub fn vertex_count(&self) -> usize {
         self.vtx.len()
     }
@@ -1299,6 +1404,7 @@ impl DrawList {
         (dx * aa, dy * aa)
     }
 
+    #[cfg(not(feature = "soft"))]
     pub fn add_convex_poly_filled(&mut self, pts: &[Vec2], col: u32) {
         let n = pts.len();
         if n < 3 || invisible(col) {
@@ -1324,6 +1430,7 @@ impl DrawList {
     }
 
     /// Each vertex coloured by where it falls along `g`'s axis.
+    #[cfg(not(feature = "soft"))]
     pub fn add_convex_poly_gradient(&mut self, pts: &[Vec2], g: &Gradient, from: Vec2, to: Vec2) {
         let n = pts.len();
         if n < 3 || !g.any() {
@@ -1353,6 +1460,7 @@ impl DrawList {
     }
 
     /// ...with the gradient run over the box `ga`..`gb`.
+    #[cfg(not(feature = "soft"))]
     pub fn add_rect_gradient_over(&mut self, a: Vec2, b: Vec2, g: &Gradient, r: Corners, ga: Vec2, gb: Vec2) {
         if !g.any() || b.x <= a.x || b.y <= a.y {
             return;
@@ -1520,6 +1628,7 @@ impl DrawList {
         self.grad_scratch = scratch;
     }
 
+    #[cfg(not(feature = "soft"))]
     pub fn add_polyline(&mut self, pts: &[Vec2], mut col: u32, closed: bool, mut thickness: f32) {
         let n = pts.len();
         if n < 2 || invisible(col) {
@@ -1699,6 +1808,7 @@ impl DrawList {
 
     /// A plain rectangle has hard edges, and a thin one is drawn a whole number of pixels
     /// across (review 2026-11-15d); otherwise a rounded or turned one is a filled path.
+    #[cfg(not(feature = "soft"))]
     pub fn add_rect_filled(&mut self, a: Vec2, b: Vec2, col: u32, r: Corners, flush: Flush) {
         if invisible(col) || b.x <= a.x || b.y <= a.y {
             return;
@@ -1755,6 +1865,7 @@ impl DrawList {
 
     /// A rectangle and its border as one mesh (Rectangle); false, drawing nothing,
     /// for a border under one fringe wide.
+    #[cfg(not(feature = "soft"))]
     pub fn add_rect_bordered(&mut self, a: Vec2, b: Vec2, r: Corners, bw: f32, fill: u32, col: u32) -> bool {
         if b.x <= a.x || b.y <= a.y {
             return true;

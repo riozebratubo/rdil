@@ -28,6 +28,10 @@ rdil-regex = { path = "../rdil-regex" }
 rdil-image = { path = "../rdil-image" }
 
 [features]
+# The software renderer (rdil-render's `soft`, DIL's DIL_SOFT): the draw list holds items,
+# so what measures a recording measures those, and every frame is a full one (a fast frame
+# rewrites vertices).
+soft = ["rdil-render/soft"]
 # DIL's IMAGE_AVIF and IMAGE_HEIC: without the word the decoder is not compiled, and a file
 # of that kind fails saying which word it needs
 image-avif = ["rdil-image/image-avif"]

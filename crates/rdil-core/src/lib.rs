@@ -1,3 +1,6 @@
+// (a target with no operating system: the standard library is there, with a platform that
+// does nothing behind it, and has to be asked for by name)
+#![cfg_attr(target_os = "none", feature(restricted_std))]
 //! rdil-core: the pieces every rdil app runs on, with no platform and no drawing.
 //!
 //! - [`arena`]: `Arena<T>` and generational `Idx<T>` (DECISIONS.md D3, D13)
@@ -35,6 +38,7 @@ pub mod pod;
 pub mod post;
 pub mod signal;
 pub mod strtab;
+pub mod sysclock;
 pub mod text;
 pub mod timer;
 pub mod trace;

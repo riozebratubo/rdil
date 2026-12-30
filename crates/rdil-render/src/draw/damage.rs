@@ -34,6 +34,81 @@ impl KeyHash {
     fn q(&mut self, v: f32) {
         self.u(Self::q32(v) as i64 as u64);
     }
+    /// A point from (ox, oy), to a 64th of a pixel, as one word.
+    fn point(x: f32, y: f32, ox: f32, oy: f32) -> u64 {
+        Self::q32(x - ox) as u32 as u64 | ((Self::q32(y - oy) as u32 as u64) << 32)
+    }
+    /// Item `i` of a command of `kind` (the `soft` feature's list, DIL's item_key()):
+    /// where it is from (ox, oy) as a vertex's is, and the box it draws inside.
+    fn item(&mut self, dl: &DrawList, kind: ItemKind, i: usize, ox: f32, oy: f32) -> ClipRect {
+        match kind {
+            ItemKind::Rects => {
+                let r = &dl.item_rects()[i];
+                self.u(Self::point(r.x0, r.y0, ox, oy));
+                self.u(Self::point(r.x1, r.y1, ox, oy) ^ (r.col as u64).wrapping_mul(0xC2B2_AE3D_27D4_EB4F));
+                ClipRect::new(r.x0, r.y0, r.x1, r.y1)
+            }
+            ItemKind::Quads => {
+                let q = &dl.item_quads()[i];
+                let uv0 = q.u0.to_bits() as u64 | ((q.v0.to_bits() as u64) << 32);
+                let uv1 = q.u1.to_bits() as u64 | ((q.v1.to_bits() as u64) << 32);
+                self.u(Self::point(q.x0, q.y0, ox, oy) ^ uv0.wrapping_mul(MIX));
+                self.u(Self::point(q.x1, q.y1, ox, oy) ^ (uv1 ^ ((q.col as u64) << 21)).wrapping_mul(0xC2B2_AE3D_27D4_EB4F));
+                ClipRect::new(q.x0, q.y0, q.x1, q.y1)
+            }
+            ItemKind::Shapes => {
+                let s = &dl.item_shapes()[i];
+                self.u(s.kind as u64 | ((s.col as u64) << 8) | (((s.brush >= 0) as u64) << 40) | ((s.even_odd as u64) << 41));
+                self.q(s.x0 - ox);
+                self.q(s.y0 - oy);
+                self.q(s.x1 - ox);
+                self.q(s.y1 - oy);
+                if s.kind == ShapeKind::RoundRect {
+                    for r in s.r {
+                        self.f(r);
+                    }
+                    self.f(s.border);
+                    self.u(s.border_col as u64);
+                } else {
+                    self.u(s.count as u64);
+                    let pts = dl.item_points();
+                    let (first, n) = (s.first as usize, s.count as usize);
+                    if first + n <= pts.len() {
+                        for p in &pts[first..first + n] {
+                            self.u(Self::point(p.x, p.y, ox, oy));
+                        }
+                    }
+                }
+                if s.brush >= 0
+                    && let Some(br) = dl.item_brushes().get(s.brush as usize)
+                {
+                    self.f(br.tx);
+                    self.f(br.ty);
+                    self.f(br.t0 + br.tx * ox + br.ty * oy);
+                    let (first, n) = (br.first as usize, br.count as usize);
+                    if first + n <= dl.item_stops().len() {
+                        for st in &dl.item_stops()[first..first + n] {
+                            self.f(st.at);
+                            self.u(st.col as u64);
+                        }
+                    }
+                }
+                // a pixel each way: the edge's coverage reaches the pixels it crosses
+                ClipRect::new(s.x0 - 1.0, s.y0 - 1.0, s.x1 + 1.0, s.y1 + 1.0)
+            }
+            ItemKind::Mesh => ClipRect::default(),
+        }
+    }
+    fn uvmap(&mut self, dl: &DrawList, c: &DrawCmd) {
+        self.u(c.kind as u64 | ((c.uvmap as u16 as u64) << 8));
+        if c.uvmap >= 0
+            && let Some(m) = dl.item_uvmaps().get(c.uvmap as usize)
+        {
+            for v in [m.a, m.b, m.c, m.d, m.tx, m.ty] {
+                self.f(v);
+            }
+        }
+    }
     fn bytes(&mut self, d: &[u8]) {
         let mut s = d;
         while s.len() >= 8 {
@@ -256,6 +331,32 @@ impl DamageTracker {
             let (cx0, cy0) = (c.clip.x0.max(0.0), c.clip.y0.max(0.0));
             let (cx1, cy1) = (c.clip.x1.min(fb_w as f32), c.clip.y1.min(fb_h as f32));
             if cx1 <= cx0 || cy1 <= cy0 {
+                continue;
+            }
+            // an item for a triangle: hashed into the tiles its box covers
+            if cfg!(feature = "soft") && c.kind != ItemKind::Mesh {
+                s.uvmap(dl, c);
+                for i in c.idx_offset..c.idx_offset + c.elem_count {
+                    let mut t = s;
+                    let b = t.item(dl, c.kind, i as usize, 0.0, 0.0);
+                    let (x0, y0, x1, y1) = (hi(b.x0, cx0), hi(b.y0, cy0), lo(b.x1, cx1), lo(b.y1, cy1));
+                    if !(x1 > x0 && y1 > y0) {
+                        continue;
+                    }
+                    let (tx0, ty0) = (f2i(x0 / TILE as f32), f2i(y0 / TILE as f32));
+                    let (tx1, ty1) = (f2i((x1 - 0.001) / TILE as f32), f2i((y1 - 0.001) / TILE as f32));
+                    let mut ty = ty0;
+                    while ty <= ty1 && ty < th {
+                        let mut tx = tx0;
+                        while tx <= tx1 && tx < tw {
+                            let v = &mut self.cur[ty as usize * tw as usize + tx as usize];
+                            *v ^= t.h.wrapping_add(MIX).wrapping_add(*v << 6).wrapping_add(*v >> 2);
+                            *v = v.wrapping_mul(0xBF58_476D_1CE4_E5B9);
+                            tx += 1;
+                        }
+                        ty += 1;
+                    }
+                }
                 continue;
             }
             let mut k = c.idx_offset;
@@ -541,6 +642,14 @@ fn layer_keys_with(dl: &DrawList, of_pass: &[Vec<i32>], back_by: &[i32], key: &m
                             h.u(key[sp as usize]);
                         }
                     }
+                    if cfg!(feature = "soft") && c.kind != ItemKind::Mesh {
+                        h.u(((c.kind as u64) << 32) | c.elem_count as u64);
+                        h.uvmap(dl, c);
+                        for i in c.idx_offset..c.idx_offset + c.elem_count {
+                            h.item(dl, c.kind, i as usize, ox, oy);
+                        }
+                        continue;
+                    }
                     let (from, to) = (c.idx_offset as usize, (c.idx_offset + c.elem_count) as usize);
                     let (mut lo, mut hi) = (idx[from], idx[from]);
                     for &i in &idx[from..to] {
@@ -751,6 +860,24 @@ fn paint_at(dl: &DrawList, pass: i32, p: Vec2, depth: i32) -> Pm {
             continue;
         }
         if c.variant != Variant::None || c.blend != BlendMode::Normal || c.stencil != StencilMode::None {
+            continue;
+        }
+        // the solid fills as items (`soft`): plain rectangles, and the inside of a rounded
+        // one in one colour (its corners and its border passed over)
+        if cfg!(feature = "soft") && c.kind != ItemKind::Mesh {
+            let (from, to) = (c.idx_offset as usize, (c.idx_offset + c.elem_count) as usize);
+            if c.kind == ItemKind::Rects && c.tex == ds.white_tex {
+                for r in dl.item_rects()[from..to].iter().filter(|r| p.x >= r.x0 && p.x < r.x1 && p.y >= r.y0 && p.y < r.y1) {
+                    over(&mut out, &pm_of(r.col));
+                }
+            } else if c.kind == ItemKind::Shapes {
+                for s in dl.item_shapes()[from..to].iter().filter(|s| s.kind == ShapeKind::RoundRect && s.brush < 0) {
+                    let inn = s.border + s.r[0].max(s.r[1]).max(s.r[2]).max(s.r[3]);
+                    if p.x >= s.x0 + inn && p.x < s.x1 - inn && p.y >= s.y0 + inn && p.y < s.y1 - inn {
+                        over(&mut out, &pm_of(s.col));
+                    }
+                }
+            }
             continue;
         }
         let layer = c.tex_pass > 0 && (c.tex_pass as usize) < passes.len();

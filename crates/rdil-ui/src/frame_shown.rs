@@ -82,7 +82,7 @@ impl Cx {
         if !self.frames_shown.host_notes && self.frames_shown.shown != self.frames_shown.build {
             self.shown_now(0.0);
         }
-        self.frames_shown.began = Some(Instant::now());
+        self.frames_shown.began = rdil_core::sysclock::instant_now();
     }
 
     pub(crate) fn count_build(&mut self) {

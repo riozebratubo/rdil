@@ -1,0 +1,26 @@
+{
+  "abi": "eabi",
+  "arch": "arm",
+  "c-enum-min-bits": 8,
+  "crt-objects-fallback": "false",
+  "data-layout": "e-m:e-p:32:32-Fi8-i64:64-v128:64:128-a:0:32-n32-S64",
+  "emit-debug-gdb-scripts": false,
+  "features": "+fp-armv8d16sp,+dsp",
+  "frame-pointer": "non-leaf",
+  "linker": "rust-lld",
+  "linker-flavor": "gnu-lld",
+  "llvm-floatabi": "soft",
+  "llvm-target": "thumbv8m.main-none-eabi",
+  "max-atomic-width": 32,
+  "metadata": {
+    "description": "ARMv8-M Mainline with the standard library's thinnest platform under it (see README.md)",
+    "host_tools": false,
+    "std": true,
+    "tier": 3
+  },
+  "os": "zkvm",
+  "panic-strategy": "abort",
+  "relocation-model": "static",
+  "singlethread": true,
+  "target-pointer-width": 32
+}

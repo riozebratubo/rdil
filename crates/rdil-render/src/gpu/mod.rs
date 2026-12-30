@@ -11,12 +11,21 @@ mod dispatch;
 pub mod gl;
 #[cfg(all(any(target_os = "macos", target_os = "ios"), feature = "metal"))]
 pub mod metal;
-#[cfg(not(any(feature = "gl", all(windows, feature = "d3d11"), feature = "vulkan", all(any(target_os = "macos", target_os = "ios"), feature = "metal"))))]
+#[cfg(not(any(feature = "soft", feature = "gl", all(windows, feature = "d3d11"), feature = "vulkan", all(any(target_os = "macos", target_os = "ios"), feature = "metal"))))]
 mod null;
 #[cfg(any(feature = "gl", all(windows, feature = "d3d11"), feature = "vulkan"))]
 mod shared;
 #[cfg(feature = "vulkan")]
 pub mod vulkan;
+
+// The software renderer (DIL's DIL_SOFT): gpu's functions are its own, and it is the only
+// backend of the build.
+#[cfg(feature = "soft")]
+pub mod soft;
+#[cfg(feature = "soft")]
+pub use soft::{create_texture, destroy_texture, generation, init, last_stats, lost, make_mipmapped, ready, render, render_to_rgba, shutdown, update_texture};
+#[cfg(all(feature = "soft", any(feature = "gl", feature = "d3d11", feature = "vulkan", feature = "metal")))]
+compile_error!("rdil-render: the `soft` feature is the software renderer alone; a GPU backend's feature (gl, d3d11, vulkan, metal) cannot be built with it");
 
 // One backend: its functions are gpu's. More (a Windows host with the OpenGL fallback, a
 // Linux host with Vulkan, a Mac with Metal, the preview): gpu's forward to whichever
@@ -29,7 +38,7 @@ pub use dispatch::*;
 pub use gl::*;
 #[cfg(all(all(any(target_os = "macos", target_os = "ios"), feature = "metal"), not(any(feature = "gl", all(windows, feature = "d3d11"), feature = "vulkan"))))]
 pub use metal::{create_texture, destroy_texture, generation, init, last_stats, lost, make_mipmapped, ready, render, render_to_rgba, shutdown, update_texture};
-#[cfg(not(any(feature = "gl", all(windows, feature = "d3d11"), feature = "vulkan", all(any(target_os = "macos", target_os = "ios"), feature = "metal"))))]
+#[cfg(not(any(feature = "soft", feature = "gl", all(windows, feature = "d3d11"), feature = "vulkan", all(any(target_os = "macos", target_os = "ios"), feature = "metal"))))]
 pub use null::*;
 #[cfg(all(feature = "vulkan", not(any(feature = "gl", all(windows, feature = "d3d11"), all(any(target_os = "macos", target_os = "ios"), feature = "metal")))))]
 pub use vulkan::{create_texture, destroy_texture, generation, init, last_stats, lost, make_mipmapped, ready, render, render_to_rgba, shutdown, update_texture};

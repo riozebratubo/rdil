@@ -36,6 +36,13 @@ vulkan = []
 # The Metal backend (Apple targets; elsewhere the feature does nothing). Unverified until
 # the Mac stage (DECISIONS.md D23).
 metal = []
+# The software renderer (DIL's DIL_SOFT, dil/render/dil_soft.cpp): every frame drawn on the
+# CPU, for a target with no GPU and for a test with no graphics context. The draw list
+# then keeps items in place of triangles (draw/items.rs). Not with a GPU backend's feature.
+soft = []
+# Glyph atlas pages of 256 x 256 in place of 1024 x 1024 (DIL's DIL_FONT_PAGE_SIZE=256):
+# for a device where a megabyte a page is most of its memory.
+small-atlas = []
 # DIL_TEXT_HYPHEN (dil_app's HYPHENATION): a word broken with a hyphen where rdil-text's
 # patterns allow (its `hyph-<lang>` features pick the languages), and the soft hyphen
 # honoured -- invisible, and a break point that shows a hyphen
@@ -57,3 +64,10 @@ path = "examples/font_dump.rs"
 [[example]]
 name = "draw_run"
 path = "examples/draw_run.rs"
+
+# The software renderer's sheet (tools/soft-parity): the picture DIL's tools/soft/soft_probe.cpp
+# draws, by rdil's renderer, to be compared with it.
+[[example]]
+name = "soft_probe"
+path = "examples/soft_probe.rs"
+required-features = ["soft"]

@@ -1468,7 +1468,7 @@ pub mod notify {
     }
 
     pub fn schedule_in(cx: &mut Cx, title: &str, body: &str, delay_ms: f64, payload: &str) -> i32 {
-        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as i64);
+        let now = rdil_core::sysclock::unix_ms();
         // added as reals, so a huge delay saturates rather than wrapping the sum
         schedule_at(cx, title, body, now as f64 + delay_ms, payload)
     }

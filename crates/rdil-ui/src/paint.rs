@@ -270,6 +270,9 @@ fn z_of(z: f32) -> f32 {
 }
 
 pub(crate) fn extent(r: &DrawRecording) -> ClipRect {
+    if cfg!(feature = "soft") {
+        return extent_items(r);
+    }
     let Some(first) = r.vtx.first() else { return ClipRect::default() };
     let mut b = ClipRect { x0: first.pos.x, y0: first.pos.y, x1: first.pos.x, y1: first.pos.y };
     for v in &r.vtx {
@@ -279,6 +282,49 @@ pub(crate) fn extent(r: &DrawRecording) -> ClipRect {
         b.y1 = if v.pos.y > b.y1 { v.pos.y } else { b.y1 };
     }
     b
+}
+
+/// The software renderer's recording holds items, each with a box of its own, and
+/// vertices only for what is still a mesh: measured by its vertices alone it is empty,
+/// and what holds it is culled as off the screen.
+fn extent_items(r: &DrawRecording) -> ClipRect {
+    let mut b: Option<ClipRect> = None;
+    let mut add = |x0: f32, y0: f32, x1: f32, y1: f32| {
+        b = Some(match b {
+            None => ClipRect { x0, y0, x1, y1 },
+            Some(o) => ClipRect { x0: if x0 < o.x0 { x0 } else { o.x0 }, y0: if y0 < o.y0 { y0 } else { o.y0 }, x1: if x1 > o.x1 { x1 } else { o.x1 }, y1: if y1 > o.y1 { y1 } else { o.y1 } },
+        });
+    };
+    for v in &r.vtx {
+        add(v.pos.x, v.pos.y, v.pos.x, v.pos.y);
+    }
+    for s in &r.rects {
+        add(s.x0, s.y0, s.x1, s.y1);
+    }
+    for q in &r.quads {
+        add(q.x0, q.y0, q.x1, q.y1);
+    }
+    for s in &r.shapes {
+        add(s.x0, s.y0, s.x1, s.y1);
+    }
+    b.unwrap_or_default()
+}
+
+/// Item for item, positions to a 256th of a pixel as the vertices' are.
+fn same_items(a: &DrawRecording, b: &DrawRecording) -> bool {
+    let near = |x: f32, y: f32| (x - y).abs() <= 1.0 / 256.0;
+    a.rects.len() == b.rects.len()
+        && a.quads.len() == b.quads.len()
+        && a.shapes.len() == b.shapes.len()
+        && a.points.len() == b.points.len()
+        && a.brushes.len() == b.brushes.len()
+        && a.stops == b.stops
+        && a.rects.iter().zip(&b.rects).all(|(x, y)| near(x.x0, y.x0) && near(x.y0, y.y0) && near(x.x1, y.x1) && near(x.y1, y.y1) && x.col == y.col)
+        && a.quads.iter().zip(&b.quads).all(|(x, y)| near(x.x0, y.x0) && near(x.y0, y.y0) && near(x.x1, y.x1) && near(x.y1, y.y1) && x.u0 == y.u0 && x.v0 == y.v0 && x.u1 == y.u1 && x.v1 == y.v1 && x.col == y.col)
+        && a.shapes.iter().zip(&b.shapes).all(|(x, y)| {
+            x.kind == y.kind && x.even_odd == y.even_odd && x.col == y.col && (x.brush < 0) == (y.brush < 0) && near(x.x0, y.x0) && near(x.y0, y.y0) && near(x.x1, y.x1) && near(x.y1, y.y1) && x.r == y.r && x.border == y.border && x.border_col == y.border_col && x.count == y.count
+        })
+        && a.points.iter().zip(&b.points).all(|(x, y)| near(x.x, y.x) && near(x.y, y.y))
 }
 
 fn vert_differs(x: &DrawVert, y: &DrawVert) -> bool {
@@ -294,11 +340,14 @@ fn same_recording(a: &DrawRecording, b: &DrawRecording) -> bool {
     if a.vtx.iter().zip(&b.vtx).any(|(x, y)| vert_differs(x, y)) {
         return false;
     }
+    if cfg!(feature = "soft") && !same_items(a, b) {
+        return false;
+    }
     // Run by run, but one run cut in two with nothing changing between the halves is the
     // same drawing: a subtree replayed from its own recording starts a run where painting
     // it went on in the one before. Compared as the runs are once neighbours of one state
     // are joined.
-    let same_state = |x: &Run, y: &Run| x.own_clip == y.own_clip && x.tex == y.tex && x.sampler == y.sampler && x.blend == y.blend && (!x.own_clip || (x.clip.x0 == y.clip.x0 && x.clip.y0 == y.clip.y0 && x.clip.x1 == y.clip.x1 && x.clip.y1 == y.clip.y1));
+    let same_state = |x: &Run, y: &Run| x.kind == y.kind && x.own_clip == y.own_clip && x.tex == y.tex && x.sampler == y.sampler && x.blend == y.blend && (!x.own_clip || (x.clip.x0 == y.clip.x0 && x.clip.y0 == y.clip.y0 && x.clip.x1 == y.clip.x1 && x.clip.y1 == y.clip.y1));
     let joins = |x: &Run, y: &Run| x.variant == Variant::None && y.variant == Variant::None && same_state(x, y);
     // the next joined run of `runs` from `i`: its first run and its whole count
     let next = |runs: &[Run], i: &mut usize| -> Option<(Run, u32)> {

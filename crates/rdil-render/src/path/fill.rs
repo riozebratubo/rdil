@@ -358,8 +358,25 @@ fn offset_rings(rings: &[Ring], offs: &mut [Offset], aa: f32, sharp: bool) {
 /// Fills every contour of `p` as one shape, closing any open ones, `rule` where they
 /// overlap: holes bridged in, ear clipping or a fan, bands where rings touch or fold, and
 /// a fringe strip round every ring.
+#[cfg_attr(feature = "soft", allow(unreachable_code))]
 pub fn fill_path(dl: &mut DrawList, p: &Path, col: u32, rule: FillRule) {
     if invisible(col) || p.empty() {
+        return;
+    }
+    // The software renderer fills an outline as it is, by its fill rule
+    // (DrawList::add_path_fill()): nothing below, which cuts it into the triangles a GPU
+    // wants, is reached in such a build.
+    #[cfg(feature = "soft")]
+    {
+        let (mut pts, mut sizes): (Vec<Vec2>, Vec<usize>) = (Vec::new(), Vec::new());
+        for ci in 0..p.contour_count() {
+            let src = p.contour(ci);
+            if src.len() >= 3 {
+                pts.extend_from_slice(src);
+                sizes.push(src.len());
+            }
+        }
+        dl.add_path_fill(&pts, &sizes, col, rule == FillRule::OddEven);
         return;
     }
     // ---- the contours ----

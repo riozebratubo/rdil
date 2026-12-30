@@ -16,7 +16,7 @@ rdil-core = { path = "../rdil-core" }
 rdil-regex = { path = "../rdil-regex" }
 # picture checks (the `grab` feature): a draw list drawn by the OpenGL backend, as DIL's
 # goldens are, and PNG in and out
-rdil-render = { path = "../rdil-render", features = ["gl"], optional = true }
+rdil-render = { path = "../rdil-render", optional = true }
 rdil-image = { path = "../rdil-image", optional = true }
 rdil-sys = { path = "../rdil-sys", optional = true }
 # the screen part (the `screen` feature): generated screens driven headless, found by
@@ -26,10 +26,18 @@ rdil-ui = { path = "../rdil-ui", optional = true }
 [features]
 # grab_draw_list() and Bitmap::matches(): DIL Test's layer 4. A suite with no picture
 # checks links none of the renderer.
-grab = ["dep:rdil-render", "dep:rdil-image", "dep:rdil-sys"]
+grab = ["grab-any", "rdil-render/gl"]
 # Screen, find() and SignalSpy: DIL Test's layers 2 and 3. A suite of plain checks links
 # none of the UI.
-screen = ["dep:rdil-ui", "dep:rdil-render"]
+screen = ["screen-any", "rdil-render/gl"]
+# The same two with whichever renderer the build has: what `grab` and `screen` are with
+# OpenGL, and `soft` with the software renderer. A suite names one of those, not these.
+grab-any = ["dep:rdil-render", "dep:rdil-image", "dep:rdil-sys"]
+screen-any = ["dep:rdil-ui", "dep:rdil-render"]
+# Screens and picture checks drawn by the software renderer (rdil-render's `soft`): no
+# graphics context is made, so a suite runs on a machine that has none. In place of `grab`
+# and `screen`, not beside them: a build has one renderer.
+soft = ["grab-any", "screen-any", "rdil-render/soft", "rdil-ui/soft"]
 
 [dev-dependencies]
 rdil-host-headless = { path = "../rdil-host-headless" }
@@ -60,4 +68,4 @@ path = "tests/host_loop.rs"
 [[test]]
 name = "grab"
 path = "tests/grab.rs"
-required-features = ["grab"]
+required-features = ["grab-any"]

@@ -1,0 +1,45 @@
+# The thermostat: rdil on a device with a panel and no window system (DIL's
+# samples/thermostat, the same thermostat.dil).
+#
+#     cargo run --release -- shot.bmp          # one frame on a board in memory, as a picture
+#     ..\..\tools\embedded\thermostat-pico.ps1 # the RP2350 firmware
+#
+# A workspace of its own: an embedded app is drawn by the software renderer (rdil-render's
+# `soft`), which stands in the place of every GPU backend, and features are shared by
+# everything built together.
+[package]
+name = "thermostat"
+version = "1.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[workspace]
+
+# The program for a PC: the app on a board in memory.
+[[bin]]
+name = "thermostat"
+path = "main.rs"
+
+# The firmware's half: a static library a board's C links (pico/).
+[lib]
+name = "thermostat_fw"
+path = "firmware.rs"
+crate-type = ["staticlib"]
+
+[dependencies]
+# (small-atlas: a glyph page of 64 KB, where a desktop's megabyte is twice a Pico's memory)
+rdil-host-embedded = { path = "../../crates/rdil-host-embedded", features = ["small-atlas"] }
+rdil-ui = { path = "../../crates/rdil-ui", features = ["soft"] }
+rdil-core = { path = "../../crates/rdil-core" }
+rdil-render = { path = "../../crates/rdil-render", features = ["soft"] }
+
+[build-dependencies]
+rdilc = { path = "../../rdilc" }
+
+[profile.release]
+opt-level = "z"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true

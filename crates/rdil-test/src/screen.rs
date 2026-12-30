@@ -231,7 +231,7 @@ impl<T: Component> Screen<T> {
         // frame built before it exists records its text against atlas pages with no
         // texture, and the first picture of a process lost its text (found by
         // review_1123b's month title, 2026-12-09: nothing called it).
-        #[cfg(feature = "grab")]
+        #[cfg(feature = "grab-any")]
         crate::grab::prepare_grab_context();
         // the face a screen draws with unless the suite chose its own (DIL's prepare_screen)
         install_default_font(opts.scale);
@@ -790,14 +790,14 @@ impl<T: Component> Screen<T> {
     // ---- pictures ----
 
     /// The last frame, drawn.
-    #[cfg(feature = "grab")]
+    #[cfg(feature = "grab-any")]
     pub fn grab(&self) -> crate::grab::Bitmap {
         let (w, h) = ((self.opts.width * self.opts.scale + 0.5) as i32, (self.opts.height * self.opts.scale + 0.5) as i32);
         crate::grab::grab_draw_list(&self.dl, w, h)
     }
 
     /// ...and the part of it `selector`'s element covers.
-    #[cfg(feature = "grab")]
+    #[cfg(feature = "grab-any")]
     #[track_caller]
     pub fn grab_of(&mut self, selector: &str) -> crate::grab::Bitmap {
         let r = self.rect(selector);
