@@ -199,8 +199,15 @@ TextArea : ControlBase {
     // `topInset` is: by itself whenever the area is in one (dil_inView, found
     // as it is built), or written by a screen as a property.
     readonly property real labelOverhang: control.floatingLabel && control.placeholderText != ""
+                                          && !Theme.textFieldLabelAbove
                                           ? Math.round(label.implicitHeight / 2) : 0
-    property real topInset: control.dil_inView ? control.labelOverhang : 0
+    // Where the style floats the label above the box (Theme.textFieldLabelAbove;
+    // see TextField), the room it floats in is always the area's own.
+    readonly property real dil_aboveRoom: Theme.textFieldLabelAbove && control.floatingLabel
+                                          && control.placeholderText != ""
+                                          ? Math.round(label.implicitHeight * 0.8) + 2 : 0
+    property real topInset: Theme.textFieldLabelAbove ? control.dil_aboveRoom
+                          : control.dil_inView ? control.labelOverhang : 0
     property bool dil_inView: false
 
     // Whether its text, scrolling inside the box, is pulled past its ends by a
@@ -239,15 +246,19 @@ TextArea : ControlBase {
         anchors.topMargin: control.topInset
         clip: false
         TextFieldBox {
+            // Read only, the box is quieter and does not answer the pointer:
+            // it stood exactly as a field that takes typing does (controls
+            // audit 2026-12-31). The text keeps its ink: it is there to be read.
+            opacity: control.readOnly && control.enabled ? Theme.readOnlyBoxOpacity : 1
             focused: control.visualFocus || control.invalid
-            hovered: control.hovered
+            hovered: control.hovered && !control.readOnly
             active: control.enabled
             accent: control.dil_accent
             // Where the label floats: with the text's alignment (dil_labelAlign).
             gapStart: control.dil_labelAlign == 1 ? (control.width - control.dil_labelW * 0.8) * 0.5
                     : control.dil_labelAlign == 2 ? control.width - control.rightPadding - control.dil_labelW * 0.8
                     : control.leftPadding
-            gapWidth: control.floated && control.placeholderText != ""
+            gapWidth: control.floated && control.placeholderText != "" && !Theme.textFieldLabelAbove
                       ? control.dil_labelW * 0.8 : 0
         }
     }
@@ -284,7 +295,8 @@ TextArea : ControlBase {
             // room: (implicitBackgroundHeight - largestHeight) / 2).
             // By how far it has floated (dil_labelFloat), not a Behavior on
             // y, which also ran when the padding moved (see TextField).
-            y: control.topPadding * (1 - control.dil_labelFloat) - label.implicitHeight / 2 * control.dil_labelFloat
+            y: control.topPadding * (1 - control.dil_labelFloat)
+               - (label.implicitHeight + control.dil_aboveRoom) / 2 * control.dil_labelFloat
             // Shrunk about the middle of the edge it is aligned to (as
             // transformOrigin Left, Center or Right with the text's alignment).
             transform: Scale {

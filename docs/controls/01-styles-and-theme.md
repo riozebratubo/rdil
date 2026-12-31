@@ -111,7 +111,11 @@ each mode as `accentLight`, `accentDark`, `onAccentLight` and `onAccentDark`;
 `materialyou` and `material2` work them out from `Material.accent` /
 `Material.primary` (assigning one there is a compile error). `followSystemDark` says
 whether the window keeps `dark` in step with the system, and `desktopScale`
-how big a dp is on a Windows display.
+how big a dp is on a Windows display. `cupertino` also has `increaseContrast`:
+iOS's stock colours are kept by default (white on its blue is 4.0:1), and an
+app sets this for a person who asks for more -- the accent, the system reds
+and greens, the greys and the secondary label take iOS's "Increase Contrast"
+values.
 
 **Palette roles.** Material 3's names, in every style: `primary`, `onPrimary`,
 `primaryContainer`, `onPrimaryContainer`, `secondary`, `secondaryContainer`,

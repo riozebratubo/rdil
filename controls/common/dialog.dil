@@ -234,6 +234,11 @@ Dialog : ControlBase {
     // width it is given; a dialog that wants more says so. A desktop's is as
     // wide as what it holds (present()), and is left alone.
     property real maximumWidth: 560
+    // The least a desktop's dialog is wide (Material's 280): as wide as what
+    // it holds alone, a title over a field that fills its row was the width
+    // of its buttons, the field too narrow for its text (controls audit
+    // 2026-12-31). 0 for none. A phone's fills the screen's width as before.
+    property real minimumWidth: 280
     // (No most at all on a desktop -- 1e30 is the layout's "unbounded". A large
     // number instead is a most like any other: the dialog, which fills, then
     // took all of it when asked what it would take with nothing to fill, and
@@ -774,6 +779,7 @@ Dialog : ControlBase {
         let placed = self.dil_placed_();
         let (enter, exit, grow) = (self.enter_duration() as f32, self.exit_duration() as f32, self.enter_scale() as f32);
         let (margin, modal) = (self.margin() as f32, self.modal());
+        let least = self.minimum_width() as f32;
         let (scrim, opacity, dim) = (self.scrim_color(), self.scrim_opacity(), self.dim());
         let (on_press, on_escape, policy) = (self.close_on_press_outside(), self.close_on_escape(), self.close_policy());
         let dismissed = self.fire_dil_dismissed_();
@@ -792,6 +798,7 @@ Dialog : ControlBase {
         // desktop it is as wide as what it holds, up to the window.
         // (A preview showing a phone shows the phone's.)
         p.natural_width = desktop;
+        p.natural_min = least;
         if placed {
             p.place = rdil_ui::popup::Place::Point;
             p.x = x;

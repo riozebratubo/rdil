@@ -1,6 +1,6 @@
 //! Material's attached properties and ComboBox roles (dil_sema.cpp 15177..15500):
 //! material_name(), material_provider(), material_palette_colour(), material_pre_pass(),
-//! material_read(), roles_project().
+//! bar_ink(), material_read(), roles_project().
 //!
 //! `Material.accent`, `.foreground`, `.background`, `.primary`, `.theme` and
 //! `.elevation` are attached properties that inherit down the item tree. Here that is worked
@@ -19,8 +19,10 @@ use super::did_you_mean::did_you_mean;
 use super::elements::{find_assignment, instance_prop};
 use super::env::Env;
 use super::member::material_attached;
+use super::lower::declares_overlay;
 use super::models::model_rev_deps;
 use super::run::Sema;
+use super::slots::theme_read;
 use crate::ast::*;
 use crate::diag::Loc;
 use crate::parser::type_name;
@@ -154,10 +156,53 @@ impl Sema<'_> {
                 if let Some((up, ui)) = material_provider(f, f.elem(e).parent, &what) {
                     let w = &f.elem(up).material[ui];
                     add.push(Assignment { loc: w.loc, name: dotted, value: Some(Box::new(clone_expr(w.value.as_deref().expect("a write's value")))), ..Assignment::default() });
+                } else if what == "foreground"
+                    && let Some(token) = self.bar_ink(f, e)
+                {
+                    // Nobody above wrote one: a Label or a ToolButton on a tool bar is drawn
+                    // in the bar's own ink, where the style has one.
+                    let loc = f.elem(e).loc;
+                    add.push(Assignment { loc, name: dotted, value: Some(Box::new(theme_read(loc, token))), ..Assignment::default() });
                 }
             }
             f.elem_mut(e).props.extend(add);
         }
+    }
+
+    /// The Theme colour a Label or a ToolButton standing on a ToolBar (or a LargeTopAppBar)
+    /// is drawn in when no Material.foreground is written on it or above it:
+    /// Theme.toolBarLabelColor, Theme.toolBarButtonColor. A style whose bars are not the
+    /// page's colour (a primary-coloured bar) says there what reads on them; the bar's
+    /// children had the page's ink, dark on indigo (controls audit 2026-12-31). None for
+    /// anything else, for what stands in a popup written inside the bar (a Dialog under a
+    /// ToolButton is its own surface), and for a style whose Theme has no such colour.
+    fn bar_ink(&self, f: &File, e: ElemId) -> Option<&'static str> {
+        const POPUPS: &[&str] = &["Menu", "Dialog", "MessageDialog", "Popup", "Drawer", "FileDialog", "FolderDialog", "ColorDialog", "Window", "ToolTip", "BottomSheet"];
+        let of = f.elem(e).instance_of;
+        let token = if self.based_on(f, of, "Label") {
+            "toolBarLabelColor"
+        } else if self.based_on(f, of, "ToolButton") || self.based_on(f, of, "DelayToolButton") {
+            "toolBarButtonColor"
+        } else {
+            return None;
+        };
+        if !self.theme_has(f, token) {
+            return None;
+        }
+        let mut up = f.elem(e).parent;
+        while let Some(x) = up {
+            let c = self.decl.components.get(&f.elem(x).kind).copied();
+            if let Some(ci) = c {
+                if self.based_on(f, c, "ToolBar") || self.based_on(f, c, "LargeTopAppBar") {
+                    return Some(token);
+                }
+                if declares_overlay(f, &f.components[ci.idx()]) || POPUPS.iter().any(|p| self.based_on(f, c, p)) {
+                    return None;
+                }
+            }
+            up = f.elem(x).parent;
+        }
+        None
     }
 
     /// A read of `Material.<what>`, from `from` up.

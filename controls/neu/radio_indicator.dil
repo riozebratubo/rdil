@@ -28,11 +28,19 @@ RadioIndicator : Item {
     width: art.box
     height: art.box
     opacity: art.active ? 1 : 0.5
+    // Disabled, the accent's parts are the style's disabled grey: at half strength
+    // alone a checked box, a switch that is on or a slider's fill still read as
+    // the accent, as if they could be changed (controls audit 2026-12-31).
+    readonly property color lit: art.active ? Theme.checkedIndicatorColor : Theme.disabledIndicatorColor
 
     NeuWell {
         anchors.fill: parent
         cornerRadius: art.box * 0.5
         depth: 0.25
+        // The style's full edge, not a field's faint one: a box this small
+        // carved this shallow was all but lost on the dark surface (controls
+        // audit 2026-12-31).
+        edgeColor: Theme.edgeColor
     }
 
     NeuCap {
@@ -41,10 +49,10 @@ RadioIndicator : Item {
         width: art.dot
         height: art.dot
         rise: art.rise
-        top: Theme.checkedIndicatorColor
-        bottom: Dil.darker(Theme.checkedIndicatorColor, 1.08)
-        rimLight: Dil.lighter(Theme.checkedIndicatorColor, 1.15)
-        rimDark: Dil.darker(Theme.checkedIndicatorColor, 1.15)
+        top: art.lit
+        bottom: Dil.darker(art.lit, 1.08)
+        rimLight: Dil.lighter(art.lit, 1.15)
+        rimDark: Dil.darker(art.lit, 1.15)
     }
 
     StateLayer {

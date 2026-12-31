@@ -92,7 +92,6 @@ ColorInputs : Item {
             id: f0
             stretch: 1
             height: control.dil_fieldH
-            filledContainer: true
             // Hex takes a colour name too ("lightgoldenrodyellow" is 20).
             maximumLength: control.mode == 0 ? 24 : 4
             horizontalAlignment: control.mode == 0 ? "start" : "center"
@@ -108,7 +107,6 @@ ColorInputs : Item {
             visible: control.mode != 0
             stretch: 1
             height: control.dil_fieldH
-            filledContainer: true
             maximumLength: 4
             horizontalAlignment: "center"
             leftPadding: control.showAlpha ? 1 : 8
@@ -122,7 +120,6 @@ ColorInputs : Item {
             visible: control.mode != 0
             stretch: 1
             height: control.dil_fieldH
-            filledContainer: true
             maximumLength: 4
             horizontalAlignment: "center"
             leftPadding: control.showAlpha ? 1 : 8
@@ -136,7 +133,6 @@ ColorInputs : Item {
             visible: control.mode != 0 && control.showAlpha
             stretch: 1
             height: control.dil_fieldH
-            filledContainer: true
             maximumLength: 4
             horizontalAlignment: "center"
             leftPadding: 1

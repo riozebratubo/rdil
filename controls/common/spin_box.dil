@@ -147,6 +147,9 @@ SpinBox : ControlBase {
     readonly property real dil_stackH: Math.round(Theme.touchTarget * 0.75)
     // The side look's pieces are only there when not stacked.
     readonly property bool dil_rowLook: !control.outlined && !control.stacked
+    // The side look's + and - : the bars' length (even, so the 2 dp bars cross
+    // in the middle).
+    readonly property real dil_rowGlyph: Math.round(Theme.touchTarget / 6) * 2
     readonly property bool dil_sqLook: control.outlined && !control.stacked
 
     // As wide and tall as the row of buttons and the field, and at least a
@@ -291,8 +294,23 @@ SpinBox : ControlBase {
                 // Centred on the number: the button is shorter than the box
                 // (dil_boxHeight).
                 alignment: "center"
-                text: "−"   // a minus sign, as wide as the + beside it
+                // The same drawn bar the outlined and the stacked looks have
+                // (it was the "−" of the button's face: small, and in the
+                // flat button's accent, beside a DatePicker's drawn ones in
+                // the same style; controls audit 2026-12-31). A hidden copy
+                // of that glyph still gives the button its size.
                 Accessible.name: dTr("Decrease")
+                contentItem: Item {
+                    implicitWidth: downSize.implicitWidth
+                    implicitHeight: downSize.implicitHeight
+                    Text { id: downSize; visible: false; text: "−"; font.pixelSize: Theme.buttonFontSize }
+                    Rectangle {
+                        anchors.centerIn: parent
+                        width: control.dil_rowGlyph
+                        height: 2
+                        color: control.downEnabled ? control.indicatorColor : Theme.disabledText
+                    }
+                }
                 flat: true
                 hoverEnabled: control.hoverEnabled
                 activeFocusOnTab: false
@@ -377,8 +395,24 @@ SpinBox : ControlBase {
             Button {
                 id: rowUp
                 alignment: "center"
-                text: "+"
                 Accessible.name: dTr("Increase")
+                contentItem: Item {
+                    implicitWidth: upSize.implicitWidth
+                    implicitHeight: upSize.implicitHeight
+                    Text { id: upSize; visible: false; text: "+"; font.pixelSize: Theme.buttonFontSize }
+                    Rectangle {
+                        anchors.centerIn: parent
+                        width: control.dil_rowGlyph
+                        height: 2
+                        color: control.upEnabled ? control.indicatorColor : Theme.disabledText
+                    }
+                    Rectangle {
+                        anchors.centerIn: parent
+                        width: 2
+                        height: control.dil_rowGlyph
+                        color: control.upEnabled ? control.indicatorColor : Theme.disabledText
+                    }
+                }
                 flat: true
                 hoverEnabled: control.hoverEnabled
                 activeFocusOnTab: false

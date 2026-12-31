@@ -518,6 +518,10 @@ struct MenuItemEntry {
     /// The row the menu's currentIndex names (menu_current): a row that goes while it is
     /// takes the highlight with it (menu_item_leave).
     lit: bool,
+    /// menu_item_icon(): whether it draws an icon, and how it is told (`(on: bool)`) that
+    /// some row of its menu does
+    has_icon: bool,
+    set_column: Option<Fire>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -554,7 +558,28 @@ pub fn menu_item_join(cx: &mut Cx, me: ItemId, item: ItemId, set_highlighted: Fi
         return;
     }
     cx.nav.menu_item_at.insert(me, cx.nav.menu_items.len());
-    cx.nav.menu_items.push(MenuItemEntry { me, item, set_highlighted, click, submenu, text, lit: false });
+    cx.nav.menu_items.push(MenuItemEntry { me, item, set_highlighted, click, submenu, text, lit: false, has_icon: false, set_column: None });
+}
+
+/// The row says whether it draws an icon before its text, and every row of the same menu is
+/// told (`set_column`) whether any of them does: those with none then keep the icon's room,
+/// so the rows' texts start in one line -- "Copy" with an icon stood further in than "Paste"
+/// without (controls audit 2026-12-31). Said again whenever the row's icon comes or goes.
+pub fn menu_item_icon(cx: &mut Cx, d: Dispatch<'_>, me: ItemId, has: bool, set_column: Fire) {
+    let Some(&i) = cx.nav.menu_item_at.get(&me) else { return };
+    let e = &mut cx.nav.menu_items[i];
+    (e.has_icon, e.set_column) = (has, Some(set_column));
+    let item = e.item;
+    let Some(column) = parent_of(&cx.tree, item) else { return };
+    // The rows of one menu are the registered ones under its column. Told from a copy: a
+    // setter may lay rows out, never add or drop one.
+    let rows: Vec<MenuItemEntry> = cx.nav.menu_items.iter().filter(|o| parent_of(&cx.tree, o.item) == Some(column)).copied().collect();
+    let any = rows.iter().any(|o| o.has_icon);
+    for o in rows {
+        if o.set_column.is_some() {
+            call(cx, &mut *d, o.set_column, Call::new().flag(any));
+        }
+    }
 }
 
 pub fn menu_item_leave(cx: &mut Cx, d: Dispatch<'_>, me: ItemId) {

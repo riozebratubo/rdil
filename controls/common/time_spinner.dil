@@ -31,7 +31,13 @@ TimeSpinner : Row {
     property real boxWidth: control.stacked ? 64 : 144
     // The boxes' compact look: + above each number, - below it (SpinBox's
     // `stacked`), for a row that has to fit a phone (a DatePicker's time).
-    property bool stacked: false
+    // By itself when the row of full boxes is wider than the screen -- three
+    // of them and AM/PM are some 520 dp, and ran off a phone's edge (controls
+    // audit 2026-12-31); a screen that knows its room better writes it.
+    property bool stacked: control.dil_fullRow > Screen.width - 2 * Theme.padding
+    // The row with full boxes, as a DatePicker reckons it (dil_timeRowWidth).
+    readonly property real dil_fullRow: (control.showSeconds ? 3 : 2) * 144 + (control.showSeconds ? 2 : 1) * 16
+                                        + (control.is24Hour ? 0 : 64)
 
     callback edited()
 

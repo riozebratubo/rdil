@@ -24,7 +24,10 @@ CheckIndicator : Item {
     // How far the tick's shadow falls.
     readonly property real fall: Theme.depthDistance * 0.1
     readonly property real stroke: Math.max(2, art.box * 0.115)
-    readonly property color ink: Theme.indicatorTickColor
+    // Disabled, the accent's parts are the style's disabled grey: at half strength
+    // alone a checked box, a switch that is on or a slider's fill still read as
+    // the accent, as if they could be changed (controls audit 2026-12-31).
+    readonly property color ink: art.active ? Theme.indicatorTickColor : Theme.disabledIndicatorColor
 
     // 0 lying on the floor of the well, 1 risen: quicker down than up.
     property real rise: art.checked ? 1 : 0
@@ -38,6 +41,10 @@ CheckIndicator : Item {
         anchors.fill: parent
         cornerRadius: art.corner
         depth: 0.25
+        // The style's full edge, not a field's faint one: a box this small
+        // carved this shallow was all but lost on the dark surface (controls
+        // audit 2026-12-31).
+        edgeColor: Theme.edgeColor
     }
 
     // The tick's shadow, then the tick.

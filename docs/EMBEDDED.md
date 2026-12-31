@@ -62,4 +62,5 @@ cargo check --target aarch64-unknown-linux-gnu       # (in crates\rdil-host-embe
 
 A run on a Linux board and on a Pico: see DIL's `docs/EMBEDDED.md`, "What is owed", for
 what to look at first on each, and `crates/rdil-host-embedded/pico/README.md` for what is
-particular to rdil on a microcontroller.
+particular to rdil on a microcontroller. DIL's `docs/MCU_BRINGUP.md` is the full list of
+what is still to write and to try on a Pico, for both trees.

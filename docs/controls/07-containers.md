@@ -290,7 +290,16 @@ EditorBar : ToolBar {
 }
 ```
 
-On a coloured bar, write `Material.background` (its colour) and
+A **Label** and a **ToolButton** on a bar are drawn in the bar's own inks,
+`Theme.toolBarLabelColor` and `Theme.toolBarButtonColor`: the page's where the
+bar is the page's colour, what reads on the bar where it is not (white on
+materialp's indigo). A Label at either end keeps `Theme.toolBarLabelInset`
+clear of the bar's edge, and a **Button** stands at its own height in the
+middle of the bar instead of filling it; each of these gives way to what the
+element says itself (`Material.foreground`, a padding, `alignment` or a
+`height`).
+
+On a bar of a colour of your own, write `Material.background` (its colour) and
 `Material.foreground` (what everything on it is drawn in) on the bar:
 
 ```dil

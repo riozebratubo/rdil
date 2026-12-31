@@ -1,0 +1,69 @@
+// Controls audit 2026-12-31: what its fixes changed (fix_1231_test.rs).
+Fix1231 : Item {
+    id: root
+    width: 900
+    height: 700
+
+    property bool pasteIcon: false
+    property bool above: Theme.textFieldLabelAbove
+    property real inset: Theme.toolBarLabelInset
+    property bool labelInk: first.color == Theme.toolBarLabelColor
+    property bool toolInk: tool.Material.foreground == Theme.toolBarButtonColor
+    property bool ownInk: own.color == "#ff0000"
+    property bool pasteRoom: paste.dil_iconColumn
+    property bool copyRoom: copy.dil_iconColumn
+    property bool menuUp: more.opened
+
+    function openMenu() { more.open() }
+    function openAsk() { ask.open() }
+
+    ToolBar {
+        id: bar
+        x: 0
+        y: 0
+        width: 600
+        Label { id: first; text: "3 items" }
+        ToolButton { id: tool; text: "Tool" }
+        Button { id: save; text: "Save" }
+        Label { id: middle; text: "mid" }
+        Label { id: last; text: "end" }
+    }
+    ToolBar {
+        x: 0
+        y: 80
+        width: 600
+        Material.foreground: "#ff0000"
+        Label { id: own; text: "own"; leftPadding: 3 }
+    }
+
+    Button { id: alone; x: 640; y: 0; text: "Save" }
+
+    // A row given no width: the box in it is still as wide as what it shows.
+    HorizontalLayout {
+        x: 0
+        y: 160
+        ComboBox { id: combo; model: ["Alpha", "Beta"] }
+        Button { id: beside; text: "Beside" }
+    }
+
+    TextField { id: plain; x: 0; y: 240; width: 200; floatingLabel: false; placeholderText: "Name" }
+    TextField { id: labelled; x: 220; y: 240; width: 200; floatingLabel: true; placeholderText: "Name" }
+
+    Menu {
+        id: more
+        MenuItem { id: copy; text: "Copy"; icon.glyph: "*" }
+        MenuItem { id: paste; text: "Paste"; icon.glyph: root.pasteIcon ? "+" : "" }
+    }
+    Menu {
+        id: bare
+        MenuItem { id: lone; text: "Lone" }
+    }
+    property bool aloneRoom: lone.dil_iconColumn
+
+    Dialog {
+        id: ask
+        title: "Hi"
+        standardButtons: Dialog.Ok
+        TextField { id: inAsk; width: fill; text: "x" }
+    }
+}

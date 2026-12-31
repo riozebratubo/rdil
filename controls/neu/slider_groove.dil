@@ -28,7 +28,11 @@ SliderGroove : Item {
     readonly property real room: (art.vertical ? art.height : art.width) - art.handleSize
     readonly property real along: art.room * art.position
     readonly property real half: art.handleSize * 0.5
-    readonly property color fill: art.tinted ? art.tint : Theme.trackActiveColor
+    // Disabled, the accent's parts are the style's disabled grey: at half strength
+    // alone a checked box, a switch that is on or a slider's fill still read as
+    // the accent, as if they could be changed (controls audit 2026-12-31).
+    readonly property color fill: !art.active ? Theme.disabledIndicatorColor
+                                : art.tinted ? art.tint : Theme.trackActiveColor
 
     opacity: art.active ? 1 : 0.5
 

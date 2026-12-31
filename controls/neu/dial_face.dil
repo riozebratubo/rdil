@@ -44,6 +44,10 @@ DialFace : Item {
     readonly property real vm: (art.s0 + art.rad) * 0.5
 
     opacity: art.active ? 1 : 0.5
+    // Disabled, the accent's parts are the style's disabled grey: at half strength
+    // alone a checked box, a switch that is on or a slider's fill still read as
+    // the accent, as if they could be changed (controls audit 2026-12-31).
+    readonly property color lit: art.active ? Theme.trackActiveColor : Theme.disabledIndicatorColor
 
     // The whole track.
     Shape {
@@ -77,7 +81,7 @@ DialFace : Item {
         anchors.fill: parent
         visible: art.position > 0.01
         ShapePath {
-            strokeColor: Theme.trackActiveColor
+            strokeColor: art.lit
             strokeWidth: Theme.dialStroke
             fillColor: "#00000000"
             capStyle: ShapePath.RoundCap
@@ -128,7 +132,7 @@ DialFace : Item {
         width: art.pip
         height: art.pip
         radius: art.pip * 0.5
-        color: Theme.trackActiveColor
+        color: art.lit
     }
 
     // A ring while it has keyboard focus, round the dial's own circle (a box

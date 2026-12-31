@@ -81,6 +81,15 @@ global Theme {
     // (controls review 2026-12-25c: the styles had no such word at all).
     property bool  reduceMotion: false
 
+    // Set by an app for a person who asks for more contrast (its own setting,
+    // or the system's "Increase Contrast" read by the app): the accent, the
+    // system reds and greens, the greys and the secondary label take the
+    // darker (on dark: lighter) values iOS gives them under that setting.
+    // iOS's stock colours are its own and stay the default -- white on
+    // systemBlue is 4.0:1, the secondary label on the grouped background
+    // 3.1:1, under the 4.5:1 a text is asked for (controls audit 2026-12-31).
+    property bool  increaseContrast: false
+
     // How big a dp is on a Windows display, as a share of 1/96 in. No effect on
     // Android or in the preview.
     property real  desktopScale: 0.8
@@ -88,6 +97,7 @@ global Theme {
     // iOS's accent: systemBlue, unless the app chose its own.
     property color tint: customAccent ? accentColor
                        : customPrimary ? primaryColor
+                       : increaseContrast ? (dark ? "#409cff" : "#0040dd")
                        : dark ? "#0a84ff" : "#007aff"
     property color accentLight: "#007aff"
     property color accentDark:  "#0a84ff"
@@ -108,12 +118,12 @@ global Theme {
     // separators are translucent there and here, so a control looks right on a
     // grouped background and on a cell alike.
 
-    property color systemGreen:  dark ? "#30d158" : "#34c759"
-    property color systemRed:    dark ? "#ff453a" : "#ff3b30"
-    property color systemOrange: dark ? "#ff9f0a" : "#ff9500"
+    property color systemGreen:  increaseContrast ? (dark ? "#30db5b" : "#248a3d") : dark ? "#30d158" : "#34c759"
+    property color systemRed:    increaseContrast ? (dark ? "#ff6961" : "#d70015") : dark ? "#ff453a" : "#ff3b30"
+    property color systemOrange: increaseContrast ? (dark ? "#ffb340" : "#c93400") : dark ? "#ff9f0a" : "#ff9500"
 
     // systemGray .. systemGray6.
-    property color gray:   "#8e8e93"
+    property color gray:   increaseContrast ? (dark ? "#aeaeb2" : "#6c6c70") : "#8e8e93"
     property color gray2:  dark ? "#636366" : "#aeaeb2"
     property color gray3:  dark ? "#48484a" : "#c7c7cc"
     property color gray4:  dark ? "#3a3a3c" : "#d1d1d6"
@@ -134,12 +144,14 @@ global Theme {
 
     // label .. quaternaryLabel.
     property color label:           dark ? "#ffffff" : "#000000"
-    property color labelSecondary:  dark ? "#ebebf599" : "#3c3c4399"
+    property color labelSecondary:  increaseContrast ? (dark ? "#ebebf5b3" : "#3c3c43ad")
+                                  : dark ? "#ebebf599" : "#3c3c4399"
     property color labelTertiary:   dark ? "#ebebf54d" : "#3c3c434d"
     property color labelQuaternary: dark ? "#ebebf52e" : "#3c3c432e"
     // The secondary label as an opaque colour over the grouped background, for
     // where a translucent one will not do (Text.color is drawn as it is).
-    property color labelSecondaryOpaque: dark ? "#98989f" : "#8a8a8e"
+    property color labelSecondaryOpaque: increaseContrast ? (dark ? "#aeaeb2" : "#6c6c70")
+                                       : dark ? "#98989f" : "#8a8a8e"
 
     // systemFill .. quaternarySystemFill: the well of a text field, an off
     // switch's track, a slider's groove, a pressed row.
@@ -172,7 +184,8 @@ global Theme {
     // ---- palette roles, Material 3 names -------------------------------------
 
     property color primary:            tint
-    property color onPrimary:          "#ffffff"
+    // (On the lighter accent increaseContrast gives a dark screen, black reads; white is 2.8:1.)
+    property color onPrimary:          increaseContrast && dark && !customAccent && !customPrimary ? "#000000" : "#ffffff"
     property color primaryContainer:   tintedFill
     property color onPrimaryContainer: tint
     property color secondary:          labelSecondaryOpaque
@@ -675,8 +688,17 @@ global Theme {
     property color pageColor:            groupedBackground
     property color toolBarColor:         barFill
     property color toolBarTextColor:     tint
+    // What a Label and a ToolButton standing on a ToolBar (or a LargeTopAppBar)
+    // are drawn in, unless a Material.foreground is written on them or above
+    // them (dilc hands these down): the page's own inks where the bar is the
+    // page's colour, what reads on the bar where it is not.
+    property color toolBarLabelColor:    labelColor
+    property color toolBarButtonColor:   flatButtonTextColor
     property real  toolBarHeight:        44
     property real  toolBarPadding:       8
+    // What a Label at either end of a ToolBar keeps to its sides, on top of
+    // the bar's own padding (dilc gives it, unless the Label says its own).
+    property real  toolBarLabelInset:    8
     property color tabBarColor:          barFill
     property real  tabHeight:            49
     property color tabTextColor:         gray
@@ -722,6 +744,12 @@ global Theme {
 
     // A UITextField keeps its placeholder inside the well.
     property bool  textFieldFloatingLabel: false
+    // Where a floating label goes once it is up: above the box, in room of
+    // the field's own (true), or on the outline, which is broken for it
+    // (false: a style whose TextFieldBox draws that gap).
+    property bool  textFieldLabelAbove:    true
+    // How much of its box a read-only TextField or TextArea shows.
+    property real  readOnlyBoxOpacity:     0.55
     property real  textFieldPaddingX:      12
     property real  textFieldPaddingY:      10
     property real  textFieldMinHeight:     44
@@ -794,8 +822,11 @@ global Theme {
     property color timePickerOnBoxColor:         onSurface
     property color timePickerSelectedBoxColor:   primaryContainer
     property color timePickerOnSelectedBoxColor: onPrimaryContainer
-    property color timePickerPeriodColor:        secondaryContainer
-    property color timePickerOnPeriodColor:      onSecondaryContainer
+    // The half of the day that is on, as the box that is on: this style's
+    // secondaryContainer is the resting box's own colour, or next to it, and
+    // AM could not be told from PM (controls audit 2026-12-31).
+    property color timePickerPeriodColor:        timePickerSelectedBoxColor
+    property color timePickerOnPeriodColor:      timePickerOnSelectedBoxColor
     property real  timePickerBoxRadius:          12
     property real  timePickerDisplayFontSize:    52sp
     property real  timePickerNumberFontSize:     18sp

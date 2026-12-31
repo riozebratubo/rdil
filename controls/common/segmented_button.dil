@@ -97,8 +97,13 @@ SegmentedButton : Item {
     }
 
     // The whole row, as a button.
+    // As wide as the segments, not as the control: a layout that stretches
+    // the control across (a VerticalLayout does) grew the background past the
+    // last segment (controls audit 2026-12-31). With fillWidth the two are one.
     SegmentBackground {
-        anchors.fill: parent
+        x: row.x
+        width: row.width
+        height: parent.height
         fill: Theme.buttonColor
         cornerRadius: control.cornerRadius
     }
@@ -106,7 +111,9 @@ SegmentedButton : Item {
     // The keyboard's focus, round the outside (a chosen segment is often the
     // accent's own colour): the style's ring.
     FocusRing {
-        anchors.fill: parent
+        x: row.x
+        width: row.width
+        height: parent.height
         shown: control.visualFocus
         cornerRadius: control.cornerRadius
     }

@@ -115,7 +115,23 @@ MenuItem : Item {
     // padding: which side is which turns over with the language.
     readonly property real dil_leadPad: control.leading
                                       ? control.horizontalPadding * 2 + control.indicatorWidth
-                                      : control.horizontalPadding
+                                      : control.horizontalPadding + control.dil_iconGap
+
+    // A row with no icon in a menu where another row has one keeps the
+    // icon's room, so every row's text starts in one line (the menu tells
+    // its rows: dil_sayIcon, nav::menu_item_icon). A row whose check leads
+    // has that column already.
+    readonly property bool dil_hasIcon: (control.icon_source != "" || control.icon_glyph != "")
+                                        && control.display != Display.TextOnly
+    property bool dil_iconColumn: false
+    readonly property real dil_iconGap: control.dil_iconColumn && !control.dil_hasIcon
+                                        ? control.icon_width + control.spacing : 0
+    onDil_hasIconChanged: { control.dil_sayIcon() }
+    function dil_sayIcon() native {
+        let (me, has, set) = (self.dil_root_item(), self.dil_has_icon_(), self.fire_dil_set_icon_column_());
+        self.with_dispatch(|cx, d| rdil_ui::nav::menu_item_icon(cx, d, me, has, set));
+    }
+    function dil_setIconColumn(on: bool) { dil_iconColumn = on }
 
     // A submenu row's trailing side keeps the arrow's room besides: the 5 dp
     // arrow where it is drawn (Theme.menuItemPadding in from the edge) and a
@@ -459,7 +475,7 @@ MenuItem : Item {
         rdil_ui::menubar::join(self.cx(), rdil_ui::menubar::Kind::Item, me, hooks, None);
     }
 
-    Component.onCompleted:   { control.dil_joinMenu(); control.dil_joinBar(); control.dil_joinGroup(); control.dil_kind(); control.dil_focusSetup() }
+    Component.onCompleted:   { control.dil_joinMenu(); control.dil_sayIcon(); control.dil_joinBar(); control.dil_joinGroup(); control.dil_kind(); control.dil_focusSetup() }
     // Its focus is the row's inside it, as RoundButton's is its Button's:
     // forceActiveFocus() and `focus: true` land there (Space then picks it),
     // and `activeFocus` says so when Tab brought it.

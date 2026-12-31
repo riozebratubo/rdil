@@ -1,6 +1,7 @@
 //! Slots and the style's defaults (dil_sema.cpp 7930..7944 and 9412..9802):
 //! text_field_like(), slot_values(), footer_positions(), footer_bars(), based_on(),
-//! theme_scroll_bars(), theme_texts(), resolve_fed_blocks(), check_slots().
+//! theme_scroll_bars(), theme_texts(), resolve_fed_blocks(), check_slots(), bar_buttons(),
+//! bar_labels().
 
 use super::element_tables::find_spec;
 use super::elements::{is_container, kind_of, written_kind};
@@ -11,7 +12,7 @@ use crate::ast::*;
 use std::collections::BTreeSet;
 
 /// `Theme.<name>` at `loc`.
-fn theme_read(loc: crate::diag::Loc, name: &str) -> Expr {
+pub(super) fn theme_read(loc: crate::diag::Loc, name: &str) -> Expr {
     let mut v = Expr::new(ExprKind::Member, loc);
     v.text = name.into();
     let mut base = Expr::new(ExprKind::Ident, loc);
@@ -246,6 +247,71 @@ impl Sema<'_> {
             v.is_int = true;
             f.elem_mut(ch).props.push(Assignment { loc, name: "position".into(), value: Some(Box::new(v)), ..Assignment::default() });
         }
+    }
+
+    /// The ToolBar `e` is written straight into (not one of its slots), if it is.
+    fn bar_of(&self, f: &File, e: ElemId) -> Option<ElemId> {
+        let el = f.elem(e);
+        let p = el.parent.filter(|_| el.slot_name.is_empty())?;
+        self.based_on(f, self.decl.components.get(&f.elem(p).kind).copied(), "ToolBar").then_some(p)
+    }
+
+    /// A Button written straight into a ToolBar stands at its own height in the middle of the
+    /// bar, unless it says how it is placed: a row stretches what it holds across, which is
+    /// what a ToolButton and a Label are for and made a filled Button a slab as tall as the
+    /// bar -- a 64 dp disc of a "Save" in a footer (controls audit 2026-12-31).
+    pub fn bar_buttons(&mut self, f: &mut File) {
+        for e in self.info().elements.clone() {
+            let of = f.elem(e).instance_of;
+            if !self.based_on(f, of, "Button") || ["ToolButton", "DelayToolButton", "MenuBarItem"].iter().any(|n| self.based_on(f, of, n)) || self.bar_of(f, e).is_none() {
+                continue;
+            }
+            let said = f.elem(e).props.iter().any(|a| matches!(a.name.as_str(), "alignment" | "height" | "stretch") || a.name.starts_with("Layout.") || a.name.starts_with("anchors."));
+            if said {
+                continue;
+            }
+            let loc = f.elem(e).loc;
+            let mut v = Expr::new(ExprKind::StringLit, loc);
+            v.text = "center".into();
+            f.elem_mut(e).props.push(Assignment { loc, name: "alignment".into(), value: Some(Box::new(v)), ..Assignment::default() });
+        }
+    }
+
+    /// A Label at either end of a ToolBar keeps clear of the bar's edge
+    /// (Theme.toolBarLabelInset on its outer side, where the style has one): the bar's own
+    /// padding is the little a ToolButton needs round its disc, and a footer's "3 items" began
+    /// 4 dp from the screen's edge (controls audit 2026-12-31). Not one that says its own
+    /// padding or width.
+    pub fn bar_labels(&mut self, f: &mut File) {
+        if !self.theme_has(f, "toolBarLabelInset") {
+            return;
+        }
+        for e in self.info().elements.clone() {
+            if !self.based_on(f, f.elem(e).instance_of, "Label") {
+                continue;
+            }
+            let Some(bar) = self.bar_of(f, e) else { continue };
+            let row = || f.elem(bar).children.iter().copied().filter(|&ch| f.elem(ch).slot_name.is_empty() && !f.elem(ch).repeat);
+            let (first, last) = (row().next() == Some(e), row().last() == Some(e));
+            let said = f.elem(e).props.iter().any(|a| matches!(a.name.as_str(), "padding" | "horizontalPadding" | "leftPadding" | "rightPadding" | "width"));
+            if said {
+                continue;
+            }
+            // Its outer side only: a title after the navigation button stays where it was
+            // beside it. (Left and right as written: a bar laid out right to left keeps the
+            // inset on the inner side.)
+            let loc = f.elem(e).loc;
+            for (end, side) in [(first, "leftPadding"), (last, "rightPadding")] {
+                if end {
+                    f.elem_mut(e).props.push(Assignment { loc, name: side.into(), value: Some(Box::new(theme_read(loc, "toolBarLabelInset"))), ..Assignment::default() });
+                }
+            }
+        }
+    }
+
+    /// Whether the style's Theme has a property of that name.
+    pub(super) fn theme_has(&self, f: &File, name: &str) -> bool {
+        self.find_global("Theme").is_some_and(|t| f.globals[t.idx()].props.iter().any(|tp| tp.name == name))
     }
 
     /// What a scroll bar is drawn with, when the screen did not say and the style has a

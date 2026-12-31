@@ -172,6 +172,8 @@ impl Sema<'_> {
         self.resolve_fed_blocks(f);
         self.theme_scroll_bars(f, c);
         self.theme_texts(f, c);
+        self.bar_buttons(f);
+        self.bar_labels(f);
 
         // `overlay: true`, which takes the element out of its parent's layout. Written
         // literally, so what is in the overlay is known here rather than only while it runs.

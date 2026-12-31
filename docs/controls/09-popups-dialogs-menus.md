@@ -113,6 +113,11 @@ Functions `open()`, `close()`. Callbacks `aboutToShow`, `aboutToHide`,
 A Popup that asks something: a `title` over what it holds and the **buttons**
 under it.
 
+On a phone a Dialog fills the screen's width less its margins, up to
+`maximumWidth` (560). On a desktop it is as wide as what it holds, and at least
+`minimumWidth` (280), so a short title over a field that fills its row is not
+the width of its buttons; a `width` of its own overrides both.
+
 ```dil
 DeleteNote : Item {
     property string note: "Shopping list"

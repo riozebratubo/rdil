@@ -229,6 +229,16 @@ ComboBox : ControlBase {
     width: Theme.comboBoxFillsWidth ? 100% : Math.max(Theme.comboBoxMinWidth,
                                                        control.leftPadding + Math.max(shown.implicitWidth, widest.implicitWidth) +
                                                        (Theme.comboTriangle ? 40 : control.rightPadding + Theme.spacing + 14))
+    // Where the style fills the width, never narrower than what it shows:
+    // in a row as wide as its content (a HorizontalLayout given no width)
+    // 100% is of nothing, and the box collapsed to no width at all with its
+    // text drawn over the control beside it -- while the same screen stood
+    // right in the styles that size the box by its content (controls audit
+    // 2026-12-31).
+    minWidth: !Theme.comboBoxFillsWidth ? 0
+            : Math.max(Theme.comboBoxMinWidth,
+                       control.leftPadding + shown.implicitWidth +
+                       (Theme.comboTriangle ? 40 : control.rightPadding + Theme.spacing + 14))
     height: content
     // As tall as a TextField: the text boxes stand the same height -- and
     // taller when the face asks for it (its field's contentHeight

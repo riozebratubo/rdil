@@ -111,7 +111,8 @@ TextField : ControlBase {
     property bool floatingLabel: Theme.textFieldFloatingLabel
     // `Material.containerStyle: Material.Filled`: a tinted box with a line
     // under it instead of the outline, in the styles that draw the difference
-    // (material2; ColorDialog's input fields are the one place it is used).
+    // (material2). Nothing shipped sets it: ColorDialog's input fields did,
+    // and stood filled beside an outlined ComboBox (controls audit 2026-12-31).
     property bool filledContainer: false
     readonly property bool floated: control.floatingLabel &&
                                     (field.text != "" || field.activeFocus)
@@ -158,8 +159,19 @@ TextField : ControlBase {
     // a field first in a ScrollView wants, since a ScrollView always clips
     // (layouts clip nothing; see dil.h BoxLayout).
     readonly property real labelOverhang: control.floatingLabel && control.placeholderText != ""
+                                          && !Theme.textFieldLabelAbove
                                           ? Math.round(label.implicitHeight / 2) : 0
-    property real topInset: 0
+    // A style whose box has no outline to break for the label (a filled box,
+    // a neumorphic well, a rim the label would be struck through by) floats
+    // it above the box instead (Theme.textFieldLabelAbove), in room of the
+    // field's own: the box stands that much lower and the field is that much
+    // taller, whether the label is up or not, so nothing moves when it
+    // floats. The label was drawn across the box's top edge, half of it in
+    // the gap to whatever stood above (controls audit 2026-12-31).
+    readonly property real dil_aboveRoom: Theme.textFieldLabelAbove && control.floatingLabel
+                                          && control.placeholderText != ""
+                                          ? Math.round(label.implicitHeight * 0.8) + 2 : 0
+    property real topInset: control.dil_aboveRoom
 
     // As tall as a text box at least, and taller when its face asks for it:
     // TextField is max(textFieldHeight, contentHeight + paddings), so a
@@ -186,8 +198,12 @@ TextField : ControlBase {
         anchors.topMargin: control.topInset
         clip: false
         TextFieldBox {
+            // Read only, the box is quieter and does not answer the pointer:
+            // it stood exactly as a field that takes typing does (controls
+            // audit 2026-12-31). The text keeps its ink: it is there to be read.
+            opacity: control.readOnly && control.enabled ? Theme.readOnlyBoxOpacity : 1
             focused: control.visualFocus || control.invalid
-            hovered: control.hovered
+            hovered: control.hovered && !control.readOnly
             active: control.enabled
             filledContainer: control.filledContainer
             accent: control.dil_accent
@@ -195,7 +211,7 @@ TextField : ControlBase {
             gapStart: control.dil_labelAlign == 1 ? (control.width - control.dil_labelW * 0.8) * 0.5
                     : control.dil_labelAlign == 2 ? control.width - control.rightPadding - control.dil_labelW * 0.8
                     : control.leftPadding
-            gapWidth: control.floated && control.placeholderText != ""
+            gapWidth: control.floated && control.placeholderText != "" && !Theme.textFieldLabelAbove
                       ? control.dil_labelW * 0.8 : 0
         }
     }
@@ -225,7 +241,7 @@ TextField : ControlBase {
         // comes back). A Behavior on y also ran whenever the field's own
         // height changed, and the label drifted after a resize.
         y: control.topInset + (control.height - control.topInset - label.implicitHeight) / 2 * (1 - control.dil_labelFloat)
-           - label.implicitHeight / 2 * control.dil_labelFloat
+           - (label.implicitHeight + control.dil_aboveRoom) / 2 * control.dil_labelFloat
         // Shrunk about the middle of the edge it is aligned to (as
         // transformOrigin Left, Center or Right with the text's alignment),
         // which `transformOrigin` can only say as a literal.

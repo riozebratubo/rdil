@@ -53,7 +53,10 @@ Fix1225 : Item {
     }
     Slider { id: sl; x: 0; y: 150; width: 300; from: 0; to: 0.3; stepSize: 0.1; snapMode: Slider.SnapAlways }
     RangeSlider { id: rs; x: 0; y: 200; width: 300; from: 0; to: 0.7; stepSize: 0.1; snapMode: RangeSlider.SnapAlways }
-    TimeSpinner { id: ts; x: 0; y: 260 }
+    // Full boxes, said: by itself a TimeSpinner goes compact when the screen
+    // (Screen.width, a phone's here whatever the test's window) is narrower
+    // than its row (2026-12-31), and this checks the full box's width.
+    TimeSpinner { id: ts; x: 0; y: 260; stacked: false }
     SegmentedButton { id: seg; x: 0; y: 340; options: ["One", "Two", "Three"]; currentIndex: 2 }
     TabBar {
         id: manyTabs

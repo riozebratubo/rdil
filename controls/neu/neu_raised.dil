@@ -67,6 +67,19 @@ NeuRaised : Item {
         }
     }
 
+    // A flat one has no face at rest, but an outline it is given is its
+    // own: drawn alone until the face (which carries it too) comes up under
+    // a press. It was lost with the face (controls audit 2026-12-31).
+    Rectangle {
+        visible: art.flat && art.down < 1 && art.outlineWidth > 0 && art.outline.a > 0
+        opacity: 1 - art.down
+        anchors.fill: parent
+        radius: art.cornerRadius
+        color: "#00000000"
+        border.width: art.outlineWidth
+        border.color: art.outline
+    }
+
     // The inset pair while it is down.
     RectangularShadow {
         inset: true

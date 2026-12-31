@@ -954,6 +954,12 @@ impl Natives {
                 self.report(cx, k, main_scale, main_dpi);
             }
         }
+        // A docked bar's strip is its thickness in dp: docked again at the new scale, or it
+        // kept the old one's pixels.
+        let nw = &mut self.wins[k];
+        if st.docked() && nw.appbar.applied && (s - nw.appbar.scale).abs() > 0.0005 {
+            nw.pending |= WANT_DOCK;
+        }
         // its own width and height written again by the .dil: what the window is
         let main_s = if main_scale > 0.0 { main_scale } else { 1.0 };
         let (dw, dh) = written(cx, st.root);

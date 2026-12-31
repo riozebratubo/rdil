@@ -42,6 +42,8 @@ pub struct BarState {
     edge: i32,
     strip: w::Rect,
     monitor: isize,
+    /// px per dp when last docked: at another it docks again (prepare_window)
+    pub scale: f32,
     /// its strip is the shell's (ABM_SETPOS); an auto-hide bar's is not
     reserved: bool,
     backdrop: i32,
@@ -60,7 +62,7 @@ pub struct BarState {
 
 impl Default for BarState {
     fn default() -> BarState {
-        BarState { registered: false, shell_pid: 0, applied: false, hidden: false, shell_full: false, full_hwnd: Hwnd::NULL, edge: -1, strip: w::Rect::default(), monitor: 0, reserved: false, backdrop: -1, on: false, clipped: false, part: 1.0, from: 1.0, to: 1.0, t0: 0.0, waiting: false, sliding: false, drag: false }
+        BarState { registered: false, shell_pid: 0, applied: false, hidden: false, shell_full: false, full_hwnd: Hwnd::NULL, edge: -1, strip: w::Rect::default(), monitor: 0, scale: 0.0, reserved: false, backdrop: -1, on: false, clipped: false, part: 1.0, from: 1.0, to: 1.0, t0: 0.0, waiting: false, sliding: false, drag: false }
     }
 }
 
@@ -416,6 +418,7 @@ pub fn dock(n: &mut Natives, cx: &mut Cx, k: usize, force: bool) {
     let Some(mon) = monitor_named(&a.screen).or_else(|| w::monitor_of_window(h)) else { return };
     let s = scale_on(n, mon.handle);
     let t = ((a.thickness * s).round() as i32).max(1);
+    n.wins[k].appbar.scale = n.window_scale(k, n.main_scale, n.main_dpi);
     let mut strip = mon.rect;
     strip_for_edge(&mut strip, a.edge, t);
 

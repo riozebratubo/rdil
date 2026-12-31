@@ -94,7 +94,10 @@ ColorDialog : Item {
 
     Dialog {
         id: dlg
-        width: Math.min(307, Screen.width - 2 * Theme.popupMargin)
+        // 307 dp, or as wide as the row at its foot needs where the style's
+        // buttons are wider (material's ran "Cancel" off the edge; controls
+        // audit 2026-12-31) -- never more than the screen has.
+        width: Math.min(Math.max(307, footRow.implicitWidth), Screen.width - 2 * Theme.popupMargin)
         modal: control.modal
         padding: 0
         topPadding: 0
@@ -147,6 +150,7 @@ ColorDialog : Item {
 
         // What the colour is, and the two buttons.
         footer: HorizontalLayout {
+            id: footRow
             width: fill
             height: 56
             spacing: 20

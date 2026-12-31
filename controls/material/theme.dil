@@ -575,8 +575,17 @@ global Theme {
     property color pageColor:            surface
     property color toolBarColor:         surfaceContainer
     property color toolBarTextColor:     onSurface
+    // What a Label and a ToolButton standing on a ToolBar (or a LargeTopAppBar)
+    // are drawn in, unless a Material.foreground is written on them or above
+    // them (dilc hands these down): the page's own inks where the bar is the
+    // page's colour, what reads on the bar where it is not.
+    property color toolBarLabelColor:    labelColor
+    property color toolBarButtonColor:   flatButtonTextColor
     property real  toolBarHeight:        56
     property real  toolBarPadding:       4
+    // What a Label at either end of a ToolBar keeps to its sides, on top of
+    // the bar's own padding (dilc gives it, unless the Label says its own).
+    property real  toolBarLabelInset:    12
     property color tabBarColor:          surfaceContainer
     property real  tabHeight:            48
     property color tabTextColor:         onSurfaceVariant
@@ -628,6 +637,12 @@ global Theme {
     // A TextField's label floats into its outline (material2) or stays inside the
     // editor as a placeholder (DIL); its padding and height.
     property bool  textFieldFloatingLabel: false
+    // Where a floating label goes once it is up: above the box, in room of
+    // the field's own (true), or on the outline, which is broken for it
+    // (false: a style whose TextFieldBox draws that gap).
+    property bool  textFieldLabelAbove:    true
+    // How much of its box a read-only TextField or TextArea shows.
+    property real  readOnlyBoxOpacity:     0.55
     property real  textFieldPaddingX:      padding
     property real  textFieldPaddingY:      padding * 0.5
     property real  textFieldMinHeight:     touchTarget + spacing

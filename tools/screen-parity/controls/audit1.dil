@@ -1,0 +1,75 @@
+// What the controls audit of 2026-12-31 changed: a tool bar's Labels, ToolButton and
+// Button (inks, end insets, height), a menu where only some rows have an icon, a dialog
+// of a short title over a field that fills, floating labels and read-only boxes, a
+// ComboBox in a row given no width, a stretched SegmentedButton, the drawn - and +, and
+// disabled checkables. `go` drives it.
+Screen : VerticalLayout {
+    id: root
+    property int  go: 0
+    property bool locked: false
+    property bool pasteIcon: false
+    property string typed: ""
+    spacing: 6
+
+    onGoChanged: {
+        if go == 1 { more.open() }
+        if go == 2 { root.pasteIcon = !root.pasteIcon }
+        if go == 3 { more.close() }
+        if go == 4 { ask.open() }
+        if go == 5 { ask.close() }
+        if go == 6 { root.locked = !root.locked }
+        if go == 7 { root.typed = "Written" }
+        if go == 8 { root.typed = "" }
+        if go == 9 { Theme.dark = !Theme.dark }
+    }
+
+    ToolBar {
+        id: bar
+        width: fill
+        Label { id: first; text: "3 items" }
+        ToolButton { id: tool; text: "Tool" }
+        Button { id: save; text: "Save" }
+        Label { id: middle; text: "mid" }
+        Label { id: last; text: "end" }
+    }
+    ToolBar {
+        width: fill
+        Material.foreground: "#ff0000"
+        Label { text: "own ink"; leftPadding: 3 }
+        Button { text: "Tall"; height: 30 }
+    }
+
+    HorizontalLayout {
+        spacing: 8
+        ComboBox { id: combo; model: ["Alpha", "Beta"] }
+        Button {
+            text: "More"
+            onClicked: { more.open() }
+            Menu {
+                id: more
+                MenuItem { id: copy; text: "Copy"; icon.glyph: "*" }
+                MenuItem { id: paste; text: "Paste"; icon.glyph: root.pasteIcon ? "+" : "" }
+                MenuItem { id: wrap; text: "Wrap"; checkable: true }
+            }
+        }
+    }
+
+    SegmentedButton { id: seg; options: ["One", "Two"] }
+    SpinBox { id: spin; from: 0; to: 3; value: 3 }
+    TextField { id: field; width: 220; floatingLabel: true; placeholderText: "Name"; text: root.typed; readOnly: root.locked }
+    TextArea { id: area; width: 220; floatingLabel: true; placeholderText: "Notes"; text: root.typed; readOnly: root.locked }
+    HorizontalLayout {
+        spacing: 8
+        CheckBox { checked: true; enabled: !root.locked }
+        RadioButton { checked: true; enabled: !root.locked }
+        Switch { checked: true; enabled: !root.locked }
+    }
+    Slider { width: 200; value: 0.5; enabled: !root.locked }
+
+    Dialog {
+        id: ask
+        title: "Name"
+        standardButtons: Dialog.Ok
+        TextField { id: inAsk; width: fill; text: "x" }
+    }
+}

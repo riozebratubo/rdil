@@ -60,6 +60,9 @@ pub struct Popup {
     pub hug: bool,
     /// Center and Point: as wide as its content is with no room to fill
     pub natural_width: bool,
+    /// ...and the least that width is, in dp (0: none): a dialog of a short title over a
+    /// field that fills was as narrow as its buttons
+    pub natural_min: f32,
     /// exactly `width` wide; without it a given width is the least it takes
     pub fixed_width: bool,
     /// Anchor: its top on the anchor's top
@@ -160,6 +163,7 @@ impl Default for Popup {
             max_height: 0.0,
             hug: false,
             natural_width: false,
+            natural_min: 0.0,
             fixed_width: false,
             over_anchor: false,
             prefer_above: false,
@@ -286,7 +290,12 @@ impl Popup {
             con.max_w = con.max_w.min((view.w - 2.0 * margin * scale).max(1.0));
             let mut free = con;
             free.max_w = UNBOUNDED;
-            con.max_w = measure(free).w.min(con.max_w);
+            // A pixel over what it measured: a text laid out at exactly its own width
+            // wrapped when the sums on the way down came out a hair under it -- a dialog
+            // as wide as its title showed the title on two lines (controls audit
+            // 2026-12-31).
+            let own = measure(free).w.ceil() + 1.0;
+            con.max_w = own.max(self.natural_min * scale).min(con.max_w);
         } else if width > 0.0 && !self.fixed_width {
             // the least it takes: a menu grows to its widest row, up to the room
             let mut free = con;

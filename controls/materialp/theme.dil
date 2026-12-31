@@ -267,9 +267,12 @@ global Theme {
     property real  toolButtonVerticalPadding:   12
     property real  toolButtonRoundInset:        4 / 48
     property real  toolButtonSpacing:           8
-    // DelayButton: a bar along the foot.
+    // DelayButton: the hold sweeps across the button, which is the pill this
+    // style's other buttons are. (It had material2's bar along the foot of a
+    // 2 dp-cornered box: the one square button among pills; controls audit
+    // 2026-12-31.) delayButtonRadius is not read while delayBarHeight is 0.
     property real  delayButtonRadius:           2
-    property real  delayBarHeight:              4
+    property real  delayBarHeight:              0
     property real  delayButtonHPadding:         -1
     property color delayTrackColor:             dark ? "#c5c5c5" : "#636363"
     property color delayBarColor:               trackActiveColor
@@ -289,8 +292,12 @@ global Theme {
     property int   buttonFontWeight:            500
     property real  delegateFontSize:            smallFontSize
     property int   delegateFontWeight:          500
-    property real  listFontSize:                fontSize
-    property int   listFontWeight:              400
+    // A CheckDelegate's and a SwipeDelegate's face, as an ItemDelegate's: the
+    // toolkit this style follows sets them 16 regular beside its 14 medium,
+    // and a list of both kinds of row changed face from row to row (controls
+    // audit 2026-12-31).
+    property real  listFontSize:                delegateFontSize
+    property int   listFontWeight:              delegateFontWeight
     property real  delegateSpacing:             16
     property real  delegatePadding:             16
     // ---- CheckBox, RadioButton, Switch ---------------------------------------
@@ -481,7 +488,9 @@ global Theme {
     property color menuColor:            surfaceContainerHigh
     property real  menuRadius:           4
     property real  menuPadding:          8
-    property real  menuMargin:           0
+    // Clear of the screen's edges by the spec's 8: at 0 a menu opened near an
+    // edge lay flush against it (controls audit 2026-12-31).
+    property real  menuMargin:           8
     property real  menuItemRadius:       0
     property real  menuSidePadding:      0
     property real  menuFontSize:         largeFontSize - 2   // smaller than subtitle 1
@@ -491,7 +500,7 @@ global Theme {
     property bool  menuCheckLeading:     false
     property color drawerColor:          surfaceContainerHigh
     property real  drawerWidth:          256
-    property real  drawerPadding:        0
+    property real  drawerPadding:        8
     property real  drawerSpacing:        0
     property real  drawerRadius:         16
     property real  drawerDragMargin:     20
@@ -532,8 +541,17 @@ global Theme {
     // The top app bar: flat, in the primary colour.
     property color toolBarColor:         primary
     property color toolBarTextColor:     onPrimary
+    // What a Label and a ToolButton standing on a ToolBar (or a LargeTopAppBar)
+    // are drawn in, unless a Material.foreground is written on them or above
+    // them (dilc hands these down): the page's own inks where the bar is the
+    // page's colour, what reads on the bar where it is not.
+    property color toolBarLabelColor:    toolBarTextColor
+    property color toolBarButtonColor:   toolBarTextColor
     property real  toolBarHeight:        48
     property real  toolBarPadding:       4
+    // What a Label at either end of a ToolBar keeps to its sides, on top of
+    // the bar's own padding (dilc gives it, unless the Label says its own).
+    property real  toolBarLabelInset:    12
     property color tabBarColor:          surfaceContainer
     property real  tabHeight:            48
     property color tabTextColor:         onSurface
@@ -575,6 +593,12 @@ global Theme {
 
     // A TextField's label floats into its outline; 56 dp tall, 16 at the ends.
     property bool  textFieldFloatingLabel: true
+    // Where a floating label goes once it is up: above the box, in room of
+    // the field's own (true), or on the outline, which is broken for it
+    // (false: a style whose TextFieldBox draws that gap).
+    property bool  textFieldLabelAbove:    false
+    // How much of its box a read-only TextField or TextArea shows.
+    property real  readOnlyBoxOpacity:     0.55
     property real  textFieldPaddingX:      16
     property real  textFieldPaddingY:      16
     property real  textFieldMinHeight:     56

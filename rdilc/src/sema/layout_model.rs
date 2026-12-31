@@ -814,10 +814,18 @@ impl Sema<'_> {
                         b.g.slot(ry, ss);
                     }
                 } else if pk == "GridLayout" {
-                    // Column widths come from every child, so this is blunt on purpose.
+                    // Column widths come from every child, so this is blunt on purpose. Where
+                    // the grid is moves its children and sizes none of them: with the grid's
+                    // place behind a child's size too, a grid in a window's footer (a
+                    // NavigationBar) made the window's body margin, which reads the footer's
+                    // height, depend on itself through the footer's y -- a layout cycle that
+                    // was none (controls audit 2026-12-31).
                     for k in [Avw, Rx, Ry, Rw, Rh] {
                         let nk = n(&b, k);
                         for pk2 in [Avw, Rx, Ry, Rw] {
+                            if matches!(pk2, Rx | Ry) && !matches!(k, Rx | Ry) {
+                                continue;
+                            }
                             let t = pn(&b, pk2);
                             b.g.edge(nk, t);
                         }

@@ -234,10 +234,17 @@ label on or off in any style. `filledContainer: true` is
 `Material.containerStyle: Material.Filled` where the style draws it
 (material2).
 
-A floating label rides **above** the field's own bounds, so a
-field is the same height as a SpinBox or ComboBox beside it. A field that is
-first in a ScrollView -- which always clips -- writes `topInset:
-field.labelOverhang` to take that overhang into its bounds.
+In material2 and materialp a floating label rides up onto the outline, half
+of it **above** the field's own bounds, so a field is the same height as a
+SpinBox or ComboBox beside it. A field that is first in a ScrollView -- which
+always clips -- writes `topInset: field.labelOverhang` to take that overhang
+into its bounds. The other styles have no outline to break for the label
+(`Theme.textFieldLabelAbove`): there it floats above the box in room of the
+field's own, so a field with a floating label is that much taller, whether
+the label is up or not.
+
+A `readOnly` field shows a quieter box (`Theme.readOnlyBoxOpacity`) and does
+not answer the pointer's hover; its text keeps its ink.
 
 `background:` replaces the box, `contentItem:` the editor.
 
