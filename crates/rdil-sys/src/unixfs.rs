@@ -613,17 +613,81 @@ mod mac {
         const FSOPT_NOFOLLOW: u32 = 1;
         let p = c(path).ok()?;
         let want = AttrList { count: 5, reserved: 0, common: ATTR_CMN_NAME, volume: 0, dir: 0, file: 0, fork: 0 };
-        // the whole length; where the name is, from this very word, and its length with its NUL
         let mut buf = [0u32; 260];
         // SAFETY: a NUL-terminated path, one attribute asked, the buffer's own size.
         if unsafe { getattrlist(p.as_ptr(), &want, buf.as_mut_ptr(), size_of_val(&buf), FSOPT_NOFOLLOW) } != 0 {
             return None;
         }
+        name_in(&buf)
+    }
+
+    /// A volume's own name, as the Finder shows it, by where it is mounted. None: it has none,
+    /// or does not say. (A share that stopped answering can hold the call.)
+    pub fn volume_name(at: &OsStr) -> Option<OsString> {
+        unsafe extern "C" {
+            fn getattrlist(path: *const c_char, want: *const AttrList, buf: *mut u32, bytes: usize, options: u32) -> c_int;
+        }
+        const ATTR_VOL_INFO: u32 = 0x8000_0000;
+        const ATTR_VOL_NAME: u32 = 0x2000;
+        let p = c(at).ok()?;
+        let want = AttrList { count: 5, reserved: 0, common: 0, volume: ATTR_VOL_INFO | ATTR_VOL_NAME, dir: 0, file: 0, fork: 0 };
+        let mut buf = [0u32; 260];
+        // SAFETY: a NUL-terminated path, one attribute asked, the buffer's own size.
+        if unsafe { getattrlist(p.as_ptr(), &want, buf.as_mut_ptr(), size_of_val(&buf), 0) } != 0 {
+            return None;
+        }
+        name_in(&buf)
+    }
+
+    /// The one name an answer holds: after its whole length, where the name is, from that very
+    /// word, and its length with its NUL.
+    fn name_in(buf: &[u32]) -> Option<OsString> {
         let bytes: Vec<u8> = buf.iter().flat_map(|w| w.to_ne_bytes()).collect();
         let at = 4 + buf[1] as usize;
         let name = bytes.get(at..at.checked_add(buf[2] as usize)?)?;
         let name = &name[..name.iter().position(|&b| b == 0).unwrap_or(name.len())];
         (!name.is_empty()).then(|| OsStr::from_bytes(name).to_os_string())
+    }
+
+    /// A folder's items with what each is, many in one call (getattrlistbulk).
+    pub struct BulkDir {
+        dir: std::fs::File,
+        // (words: the system writes its records four bytes apart)
+        buf: Vec<u32>,
+    }
+
+    impl BulkDir {
+        pub fn open(dir: &OsStr) -> io::Result<BulkDir> {
+            use std::os::unix::fs::OpenOptionsExt;
+            let dir = std::fs::OpenOptions::new().read(true).custom_flags(O_DIRECTORY).open(dir)?;
+            Ok(BulkDir { dir, buf: vec![0; 64 * 1024] })
+        }
+
+        /// The next items, each handed to `each`. Ok(false) at the end. ENOTSUP or
+        /// EINVAL from the first call: the volume cannot be read so.
+        pub fn next(&mut self, each: &mut dyn FnMut(crate::bulkdir::Item)) -> io::Result<bool> {
+            use crate::bulkdir as b;
+            unsafe extern "C" {
+                fn getattrlistbulk(dir: c_int, want: *const AttrList, buf: *mut c_void, bytes: usize, options: u64) -> c_int;
+            }
+            const FSOPT_PACK_INVAL_ATTRS: u64 = 8;
+            let want = AttrList { count: 5, reserved: 0, common: b::COMMON, volume: 0, dir: b::DIR_MOUNTSTATUS, file: b::FILE_DATALENGTH, fork: 0 };
+            let n = loop {
+                // SAFETY: an open folder, and a buffer of the bytes said.
+                let n = unsafe { getattrlistbulk(self.dir.as_raw_fd(), &want, self.buf.as_mut_ptr().cast(), size_of_val(&self.buf[..]), FSOPT_PACK_INVAL_ATTRS) };
+                if n >= 0 {
+                    break n as usize;
+                }
+                let e = io::Error::last_os_error();
+                if e.kind() != io::ErrorKind::Interrupted {
+                    return Err(e);
+                }
+            };
+            // SAFETY: the buffer's own words as bytes; every one was written at its making.
+            let bytes = unsafe { std::slice::from_raw_parts(self.buf.as_ptr().cast::<u8>(), size_of_val(&self.buf[..])) };
+            b::items(bytes, n, each);
+            Ok(n > 0)
+        }
     }
 
     /// A folder followed until it goes: `changed(gone)` for each change of what it holds

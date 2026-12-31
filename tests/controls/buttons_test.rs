@@ -220,7 +220,7 @@ rdil_test!(Ctl1115Buttons, space_and_click_do_what_a_tap_does, {
         r.fresh();
         r.s.key(Key_Return, 0, "");
         r.s.frames(2);
-        let push = matches!(kind.id, "ab" | "bt" | "tb" | "rb" | "db" | "idl");
+        let push = matches!(kind.id, "ab" | "bt" | "tb" | "rb" | "db" | "idl" | "sd");
         expect_compare!(r.said(k), want(k, if push { kind.click } else { "" }));
         // click(): every one of them has it, and a disabled one's does nothing.
         r.fresh();

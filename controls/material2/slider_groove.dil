@@ -99,7 +99,9 @@ SliderGroove : Item {
         width: art.handleSize
         height: art.handleSize
         radius: art.handleSize * 0.5
-        color: art.active ? (art.tinted ? art.tint : Theme.handleColor) : Theme.disabledIndicatorColor
+        // Solid while disabled: the grey is a veil, and the groove showed
+        // through the handle (controls audit 2026-12-31).
+        color: art.active ? (art.tinted ? art.tint : Theme.handleColor) : Dil.tint(Theme.surface, Theme.disabledIndicatorColor)
 
         // The keyboard's ring, round the handle (not the halo).
         Rectangle {

@@ -288,7 +288,9 @@ fn walk(t: &Tree, id: ItemId, mut down: Down, out: &mut Vec<Node>) {
             parent: down.parent,
             role: a.role,
             name: a.name.clone(),
-            description: a.description.clone(),
+            // Said once: a box with no label is called by its value, which is its
+            // description too (ComboBox).
+            description: if a.description == a.name { String::new() } else { a.description.clone() },
             checkable: a.checkable,
             checked: a.checked,
             enabled: t.effective_enabled(id),

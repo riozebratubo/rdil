@@ -130,12 +130,17 @@ TextArea : ControlBase {
     // screen says when -- `invalid: !field.acceptableInput`, or its own rule
     // (DIL's own; a field had no way to show a mistake).
     property bool invalid: false
-    readonly property color dil_accent: control.invalid ? Theme.error : control.Material_accent
+    readonly property color dil_accent: control.invalid ? Theme.error : control.dil_ink
+    // The style's accent as the outline and the label draw it: the shade of
+    // it that reads on the surface (material2's teal is 1.8:1 on white;
+    // controls audit 2026-12-31). One a screen gives is drawn as given.
+    readonly property color dil_ink: Dil.colorEqual(control.Material_accent, Theme.accent) ? Theme.accentInk
+                                                                                          : control.Material_accent
 
     // The room between the box and the text: a TextField's (TextArea
     // pads textFieldHorizontalPadding at the sides and textFieldVerticalPadding
     // at the foot). `padding` is the horizontal one, `verticalPadding` the
-    // foot's; the top is where a TextField's one line sits -- the
+    // foot's too once written; the top is where a TextField's one line sits -- the
     // `(implicitBackgroundHeight - lineHeight) / 2` -- so a one-line area is
     // a field, text and all, and a taller one starts its text there too.
     // (ControlBase's family; the vertical pair is the style's while `padding`
@@ -145,6 +150,9 @@ TextArea : ControlBase {
     topPadding: control.verticalPadding != Theme.textFieldPaddingY ? control.verticalPadding
               : Math.max(control.verticalPadding,
                          (Theme.textFieldMinHeight - control.dil_lineHeight) * 0.5)
+    // The foot's is the top's: at the style's own, a third of it, the text of
+    // an area sized to it sat low in its box (controls audit 2026-12-31).
+    bottomPadding: control.topPadding
 
     // One line of the editor's face, which the top padding is worked out
     // from: a Text that is never shown, measured on demand -- as tall as
@@ -284,7 +292,7 @@ TextArea : ControlBase {
             elide: Text.ElideRight
             color: !control.enabled ? Theme.disabledText
                  : control.invalid ? Theme.error
-                 : control.floated && edit.activeFocus ? control.Material_accent : control.placeholderColor
+                 : control.floated && edit.activeFocus ? control.dil_ink : control.placeholderColor
             font.pixelSize: control.font_pixelSize
             font.family: control.font_family
             x: control.dil_labelAlign == 1 ? (control.width - control.dil_labelW) * 0.5
@@ -408,7 +416,8 @@ TextArea : ControlBase {
     // 2026-10-09). The smaller of the two paddings -- verticalPadding,
     // 8 in its Material -- so text at rest is never cut; the view is inset
     // by it and the page's paddings shrink by it, so the text stays put.
-    readonly property real dil_clipGap: Math.max(0, Math.min(control.topPadding, control.bottomPadding))
+    readonly property real dil_clipGap: Math.max(0, Math.min(control.verticalPadding,
+                                                                        Math.min(control.topPadding, control.bottomPadding)))
 
     // Whether the text is taller than the box it is given: then the view
     // scrolls it; otherwise it takes no gesture, and what is around the area

@@ -43,8 +43,8 @@ RangeGroove : Item {
     // Each thumb's dot, sized by its own state.
     property real dot1: art.handleSize * (!art.active ? 0.6 : art.firstPressed ? 0.5 : art.firstHovered ? 0.7 : 0.6)
     property real dot2: art.handleSize * (!art.active ? 0.6 : art.secondPressed ? 0.5 : art.secondHovered ? 0.7 : 0.6)
-    Behavior on dot1 { NumberAnimation { duration: 83; easing.type: Easing.OutQuad } }
-    Behavior on dot2 { NumberAnimation { duration: 83; easing.type: Easing.OutQuad } }
+    Behavior on dot1 { NumberAnimation { duration: Theme.reduceMotion ? 0 : 83; easing.type: Easing.OutQuad } }
+    Behavior on dot2 { NumberAnimation { duration: Theme.reduceMotion ? 0 : 83; easing.type: Easing.OutQuad } }
 
     Rectangle {
         x: art.vertical ? art.across : art.half

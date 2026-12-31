@@ -26,8 +26,8 @@ SwitchIndicator : Item {
 
     property real thumbH: Theme.switchThumbSize + (art.active && (art.hovered || art.pressed) ? 2 : 0)
     property real thumbW: art.thumbH + (art.active && art.pressed ? 3 : 0)
-    Behavior on thumbH { NumberAnimation { duration: 83; easing.type: Easing.OutQuad } }
-    Behavior on thumbW { NumberAnimation { duration: 83; easing.type: Easing.OutQuad } }
+    Behavior on thumbH { NumberAnimation { duration: Theme.reduceMotion ? 0 : 83; easing.type: Easing.OutQuad } }
+    Behavior on thumbW { NumberAnimation { duration: Theme.reduceMotion ? 0 : 83; easing.type: Easing.OutQuad } }
 
     readonly property real inset: (art.trackH - art.thumbH) * 0.5
     readonly property real thumbX: art.inset + art.position * (art.trackW - art.thumbW - art.inset * 2)

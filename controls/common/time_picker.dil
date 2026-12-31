@@ -46,7 +46,10 @@ TimePicker : Item {
     readonly property real dil_k: control.dialSize > 0 ? control.dialSize / 256 : 1
     readonly property real outerR: control.dialSize / 2 - 30 * control.dil_k
     readonly property real innerR: control.dialSize / 2 - 76 * control.dil_k
-    readonly property real dil_disc: 48 * control.dil_k
+    // Smaller on the 24-hour clock's inner ring, whose numbers stand closer:
+    // at 48 it lay over the two beside the one picked (controls audit
+    // 2026-12-31).
+    readonly property real dil_disc: (control.mode == "hour" && control.innerHour ? 32 : 48) * control.dil_k
     // The boxes over the dial shrink with a dial smaller than 256 dp (they
     // kept their size while the dial under them scaled), and grow with their
     // text, which follows the system's font size.
@@ -221,6 +224,15 @@ TimePicker : Item {
                     Accessible.description: control.shownHour()
                     Keys.onUpPressed:     { control.stepHour(1);  accepted = true }
                     Keys.onDownPressed:   { control.stepHour(-1); accepted = true }
+                    // This box's own, whatever the dial shows: they went on to
+                    // the picker's, which steps the dial's (controls audit
+                    // 2026-12-31).
+                    Keys.onPressed: {
+                        if key == Dil.Key_Plus || key == Dil.Key_Minus {
+                            control.stepHour(key == Dil.Key_Plus ? 1 : -1)
+                            accepted = true
+                        }
+                    }
                     Keys.onSpacePressed:  { control.mode = "hour"; accepted = true }
                     Keys.onReturnPressed: { control.mode = "hour"; accepted = true }
                     Keys.onEnterPressed:  { control.mode = "hour"; accepted = true }
@@ -268,6 +280,15 @@ TimePicker : Item {
                     Accessible.description: control.pad(control.minute)
                     Keys.onUpPressed:     { control.stepMinute(1);  accepted = true }
                     Keys.onDownPressed:   { control.stepMinute(-1); accepted = true }
+                    // This box's own, whatever the dial shows: they went on to
+                    // the picker's, which steps the dial's (controls audit
+                    // 2026-12-31).
+                    Keys.onPressed: {
+                        if key == Dil.Key_Plus || key == Dil.Key_Minus {
+                            control.stepMinute(key == Dil.Key_Plus ? 1 : -1)
+                            accepted = true
+                        }
+                    }
                     Keys.onSpacePressed:  { control.mode = "minute"; accepted = true }
                     Keys.onReturnPressed: { control.mode = "minute"; accepted = true }
                     Keys.onEnterPressed:  { control.mode = "minute"; accepted = true }

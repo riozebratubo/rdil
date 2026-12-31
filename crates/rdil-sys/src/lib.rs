@@ -136,6 +136,11 @@ pub mod fileops;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 pub mod unixfs;
 
+/// What macOS' getattrlistbulk writes (`unixfs::BulkDir`): the bytes alone, for every
+/// system's tests.
+#[cfg(any(target_os = "macos", test))]
+pub mod bulkdir;
+
 /// Following a folder's changes: ReadDirectoryChangesW overlapped, completion ports, the
 /// change journal, items by id (D95, an app's watch).
 #[cfg(windows)]

@@ -129,6 +129,9 @@ global Theme {
     // ---- palette roles, usual names ------------------------------------------
 
     property color accent:          customAccent ? accentColor : primary
+    // The accent where it is ink on the surface: an outline, a ring, a label
+    // (a style whose accent does not read there gives a deeper one).
+    property color accentInk:       accent
     // What is written on the accent: onPrimary until an app sets its own
     // accent (Material.accent), then black or white, whichever reads.
     property color onAccent:        !customAccent ? onPrimary
@@ -237,10 +240,16 @@ global Theme {
     // A checked flat Button or ToolButton -- a toolbar toggle (bold, mute) --
     // shows it: a tint of the primary behind the label (which is the primary already).
     property color flatCheckedButtonColor:      Dil.alpha(accent, 0.16)
-    property color flatCheckedButtonTextColor:  accent
+    // (controls audit 2026-12-31: 3.9:1 on its tint in the light)
+    property color flatCheckedButtonTextColor:  dark ? accent : Dil.darker(accent, 1.2)
     property color flatButtonTextColor:         primary
     property color checkedButtonColor:          onAccent.r + onAccent.g + onAccent.b < 1.5 ? Dil.lighter(accent, 1.3) : Dil.darker(accent, 1.3)
     property color checkedButtonTextColor:      onAccent
+    // A SegmentedButton's row and its chosen segment.
+    property color segmentColor:                buttonColor
+    property color segmentChosenColor:          checkedButtonColor
+    // Solid: it lies on the row.
+    property color segmentChosenDisabledColor:  Dil.tint(surface, checkedDisabledButtonColor)
     property color disabledButtonColor:         disabledContainer
     property color disabledButtonTextColor:     disabledText
     // A checked button that is also highlighted (a highlighted toggle): its
@@ -522,6 +531,8 @@ global Theme {
     function platformMenuCascade() -> bool reads() native { return rdil_ui::screen::platform::is_desktop(cx); }
     function platformMenuShowDelay() -> int reads() native { return rdil_ui::screen::platform::menu_show_delay_ms(cx); }
     property color menuColor:            surfaceContainer
+    // A MenuBar's strip.
+    property color menuBarColor:         menuColor
     property real  menuRadius:           8
     property real  menuPadding:          8
     // How close to the screen's edges a Menu may come (material2: 0).
@@ -729,7 +740,7 @@ global Theme {
     property color timePickerHandColor:          accent
     property color timePickerOnHandColor:        onAccent
     property color timePickerNumberColor:        onSurface
-    property color timePickerInnerNumberColor:   onSurfaceVariant
+    property color timePickerInnerNumberColor:   dark ? "#9696a2" : onSurfaceVariant
     property color timePickerBoxColor:           surfaceContainerHighest
     property color timePickerOnBoxColor:         onSurface
     property color timePickerSelectedBoxColor:   primaryContainer

@@ -671,7 +671,7 @@ own `Accessible.*` (all styles share them). From the sources:
 | `ToolTip` | `StaticText` | `text` | | |
 | `TextField` | `EditableText` | `placeholderText` | the text (empty with a password `echoMode`) | |
 | `TextArea` | `EditableText` | `placeholderText` | the text | |
-| `ComboBox` | `ComboBox` | `currentText` | | |
+| `ComboBox` | `ComboBox` | `placeholderText`, or `currentText` with none | `currentText`; "Invalid entry" before it while `invalid` | |
 | `Slider` | `Slider` | *(none)* | the value | |
 | `RangeSlider` | two `Slider`s, one a handle, adjusted each on its own | "Range start", "Range end" (translated) | each handle's value | |
 | `Dial` | `Slider` | *(none)* | the value | |

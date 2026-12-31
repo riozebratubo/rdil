@@ -74,6 +74,15 @@ RangeBase : Item {
         return control.from + Math.round((v - control.from) / control.stepSize) * control.stepSize
     }
 
+    // Where a key, a Page key or a notch lands, `along` from `v`: on a step
+    // when there are steps. One rule for the three controls and for every
+    // key -- from 0.25 on steps of 0.1 a Slider's arrow went to 0.3, a
+    // RangeSlider's to 0.35 and a Slider's Page Up to 0.45 (controls audit
+    // 2026-12-31).
+    function dil_landing(v: real, along: real) -> real {
+        return control.snapped(v + (control.to >= control.from ? along : -along))
+    }
+
     // A step: `stepSize`, or a tenth of the range with none (0.1 whatever the
     // range was nothing at all on one of 0 to 100).
     function dil_step() -> real {

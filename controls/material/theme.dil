@@ -124,6 +124,9 @@ global Theme {
     // ---- palette roles, usual names ------------------------------------------
 
     property color accent:          customAccent ? accentColor : primary
+    // The accent where it is ink on the surface: an outline, a ring, a label
+    // (a style whose accent does not read there gives a deeper one).
+    property color accentInk:       accent
     // What is written on the accent: onPrimary until an app sets its own
     // accent (Material.accent), then black or white, whichever reads.
     property color onAccent:        !customAccent ? onPrimary
@@ -238,6 +241,12 @@ global Theme {
     property color flatButtonTextColor:         primary
     property color checkedButtonColor:          secondaryContainer
     property color checkedButtonTextColor:      onSecondaryContainer
+    // A SegmentedButton's row and its chosen segment.
+    // (a button's fill is nearly the page's, and a row casts no shadow)
+    property color segmentColor:                surfaceContainerHigh
+    property color segmentChosenColor:          dark ? checkedButtonColor : Dil.tint(surface, Dil.alpha(primary, 0.26))
+    // Solid: it lies on the row.
+    property color segmentChosenDisabledColor:  Dil.tint(surface, checkedDisabledButtonColor)
     property color disabledButtonColor:         disabledContainer
     property color disabledButtonTextColor:     disabledText
     // A checked button that is also highlighted (a highlighted toggle): its
@@ -330,7 +339,8 @@ global Theme {
     property real  switchThumbOffSize:   16
     property color switchTrackColor:     surfaceVariant
     property color switchTrackOnColor:   accent
-    property color switchThumbColor:     outline
+    // (controls audit 2026-12-31: 2.95:1 on the dark track)
+    property color switchThumbColor:     dark ? "#9a96a0" : outline
     property color switchThumbOnColor:   onAccent
     property color switchTrackOutline:   outline
 
@@ -513,6 +523,8 @@ global Theme {
     function platformMenuCascade() -> bool reads() native { return rdil_ui::screen::platform::is_desktop(cx); }
     function platformMenuShowDelay() -> int reads() native { return rdil_ui::screen::platform::menu_show_delay_ms(cx); }
     property color menuColor:            surfaceContainer
+    // A MenuBar's strip.
+    property color menuBarColor:         menuColor
     property real  menuRadius:           4
     property real  menuPadding:          8
     // How close to the screen's edges a Menu may come (material2: 0).

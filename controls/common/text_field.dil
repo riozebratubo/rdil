@@ -96,7 +96,12 @@ TextField : ControlBase {
     // screen says when -- `invalid: !field.acceptableInput`, or its own rule
     // (DIL's own; a field had no way to show a mistake).
     property bool invalid: false
-    readonly property color dil_accent: control.invalid ? Theme.error : control.Material_accent
+    readonly property color dil_accent: control.invalid ? Theme.error : control.dil_ink
+    // The style's accent as the outline and the label draw it: the shade of
+    // it that reads on the surface (material2's teal is 1.8:1 on white;
+    // controls audit 2026-12-31). One a screen gives is drawn as given.
+    readonly property color dil_ink: Dil.colorEqual(control.Material_accent, Theme.accent) ? Theme.accentInk
+                                                                                          : control.Material_accent
 
     // The room between the box and the text: ControlBase's padding, each side
     // following its pair. The style's is not one number (more at the ends
@@ -230,7 +235,7 @@ TextField : ControlBase {
         elide: Text.ElideRight
         color: !control.enabled ? Theme.disabledText
              : control.invalid ? Theme.error
-             : control.floated && field.activeFocus ? control.Material_accent : control.placeholderColor
+             : control.floated && field.activeFocus ? control.dil_ink : control.placeholderColor
         font.pixelSize: control.font_pixelSize
         font.family: control.font_family
         x: control.dil_labelAlign == 1 ? (control.width - control.dil_labelW) * 0.5

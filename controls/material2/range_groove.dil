@@ -46,7 +46,8 @@ RangeGroove : Item {
 
     readonly property color track: art.active ? Theme.trackColor : Theme.disabledContainer
     readonly property color fill: art.active ? Theme.trackActiveColor : Theme.disabledIndicatorColor
-    readonly property color disc: art.active ? Theme.handleColor : Theme.disabledIndicatorColor
+    // Solid while disabled: the grey is a veil, and the groove showed through.
+    readonly property color disc: art.active ? Theme.handleColor : Dil.tint(Theme.surface, Theme.disabledIndicatorColor)
 
     // The groove, across the middle, 2 dp past the travel at each end while
     // the slider is discrete.

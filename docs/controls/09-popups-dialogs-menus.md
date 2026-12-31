@@ -744,6 +744,9 @@ sizes it to its widest row (`Theme.comboBoxFillsWidth`).
 | `textRole`, `valueRole`, `values` | | |
 | `displayText` | `currentText` | what the box shows; settable |
 | `editable`, `editText` | false, | |
+| `placeholderText` | `""` | what it asks for, while nothing is picked; its name to a screen reader, the pick being its value |
+| `floatingLabel` | `Theme.textFieldFloatingLabel` | the placeholder floats up as the box's label once something is picked, as a TextField's |
+| `invalid` | false | what is picked is wrong: the box and its label in the style's error colour |
 | `rowHeight` | `Theme.menuItemHeight` | |
 | `maxPopupHeight` | `Theme.comboPopupMaxRows` rows (5) | 0: every row the screen has room for |
 | `textColor`, `fontSize`, `padding` | the style's | |

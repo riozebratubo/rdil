@@ -40,7 +40,9 @@ ButtonBackground : Item {
     property real  elevation: 0
 
     readonly property bool tinted: !art.flat && art.fill.a > 0.5 && !Dil.colorEqual(art.fill, Theme.surface)
-    readonly property bool sunk: art.active && (art.pressed || art.checked)
+    // (a checked one stays down while it is disabled, or it read as off; controls
+    // audit 2026-12-31)
+    readonly property bool sunk: art.checked || (art.active && art.pressed)
 
     NeuRaised {
         anchors.fill: parent

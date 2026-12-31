@@ -63,6 +63,33 @@ ComboBox : ControlBase {
     // box was blank).
     property string placeholderText: ""
     readonly property bool dil_placeholderShown: control.displayText == "" && control.placeholderText != ""
+                                                 && !control.floatingLabel
+
+    // The placeholder floats as the box's label once it shows something, is
+    // typed in or is open, as a TextField's does and where that does (the
+    // style says; a screen may too). A box in a form of floating labels lost
+    // its name with the first pick (controls audit 2026-12-31).
+    property bool floatingLabel: Theme.textFieldFloatingLabel
+    readonly property bool floated: control.floatingLabel && control.placeholderText != ""
+                                    && (control.displayText != "" || control.opened
+                                        || (control.editable && (control.editText != "" || editor.activeFocus)))
+    property real dil_labelScale: control.floated ? 0.8 : 1
+    Behavior on dil_labelScale { NumberAnimation { duration: Theme.reduceMotion ? 0 : 300; easing.type: Easing.OutSine } }
+    readonly property real dil_labelFloat: (1 - control.dil_labelScale) / 0.2
+    readonly property real dil_labelRoom: Math.max(1, control.width - control.leftPadding
+                                                      - (Theme.comboTriangle ? 40 : control.rightPadding + Theme.spacing + 14))
+    readonly property real dil_labelW: Math.min(label.implicitWidth, control.dil_labelRoom)
+    // Where the style floats a label above its box, the room it does it in
+    // (TextField's topInset).
+    readonly property real dil_aboveRoom: Theme.textFieldLabelAbove && control.floatingLabel
+                                          && control.placeholderText != ""
+                                          ? Math.round(label.implicitHeight * 0.8) + 2 : 0
+    property real topInset: control.dil_aboveRoom
+
+    // What is picked is wrong (a form's required box left alone): the box and
+    // its label in the style's error colour, as a TextField's `invalid`. The
+    // screen says when.
+    property bool invalid: false
 
     // An editable combo box: the box is a text field. `editText` is what it
     // holds -- the current row's text until something is typed -- and Return
@@ -219,7 +246,8 @@ ComboBox : ControlBase {
     Text {
         id: widest
         visible: false
-        text: Theme.comboBoxFillsWidth ? "" : TextLines.widest(control.model)
+        text: Theme.comboBoxFillsWidth ? ""
+            : TextLines.widest(control.model) + (control.floatingLabel ? "\n" + control.placeholderText : "")
         font.pixelSize: control.font_pixelSize
         font.family: control.font_family
         font.weight: control.dil_shownWeight
@@ -244,22 +272,31 @@ ComboBox : ControlBase {
     // taller when the face asks for it (its field's contentHeight
     // plus textFieldVerticalPadding above and below).
     implicitHeight: (control.editable ? editor.implicitHeight : shown.implicitHeight)
-                    + control.topPadding + control.bottomPadding
-    minHeight: Theme.textFieldMinHeight
+                    + control.topPadding + control.bottomPadding + control.topInset
+    minHeight: Theme.textFieldMinHeight + control.topInset
     activeFocusOnTab: true
 
     Accessible.role: Accessible.ComboBox
-    // What it is set to; unset, what it asks for.
-    Accessible.name: control.currentText != "" ? control.currentText : control.placeholderText
+    // What it asks for, and what it is set to, as a TextField says them; with
+    // no placeholder what it is set to is all there is to call it by. (The
+    // name was the pick alone, and nothing said what it was a pick of;
+    // controls audit 2026-12-31.) Where the two are the same it is said once
+    // (dil::a11y), so a name the screen gives keeps the value beside it.
+    Accessible.name: control.placeholderText != "" ? control.placeholderText : control.currentText
+    Accessible.description: (control.invalid ? dTr("Invalid entry") + ". " : "") + control.currentText
 
     slot background: boxHolder
 
     StackLayout {
         id: boxHolder
         anchors.fill: parent
+        anchors.topMargin: control.topInset
         clip: false
         TextFieldBox {
-            focused: control.visualFocus || control.opened
+            focused: control.visualFocus || control.opened || control.invalid
+            accent: control.invalid ? Theme.error : Theme.accentInk
+            gapStart: control.mirrored ? control.width - control.leftPadding - control.dil_labelW * 0.8 : control.leftPadding
+            gapWidth: control.floated && !Theme.textFieldLabelAbove ? control.dil_labelW * 0.8 : 0
             hovered: control.hovered
             // Held, the box shows it (Material ripples, Fluent and
             // Cupertino deepen the fill; review 2026-11-24d #2). An editable
@@ -276,8 +313,33 @@ ComboBox : ControlBase {
         }
     }
 
+    // The floating label, as TextField's: at the text's place while there is
+    // none, and up at 0.8 once there is.
+    Text {
+        id: label
+        visible: control.floatingLabel && control.placeholderText != ""
+        text: control.placeholderText
+        maxWidth: control.dil_labelRoom
+        elide: Text.ElideRight
+        color: !control.enabled ? Theme.disabledText
+             : control.invalid ? Theme.error
+             : control.floated && (control.visualFocus || control.opened) ? Theme.accentInk : Theme.placeholderText
+        font.pixelSize: control.font_pixelSize
+        font.family: control.font_family
+        x: control.mirrored ? control.width - control.leftPadding - control.dil_labelW : control.leftPadding
+        y: control.topInset + (control.height - control.topInset - label.implicitHeight) / 2 * (1 - control.dil_labelFloat)
+           - (label.implicitHeight + control.dil_aboveRoom) / 2 * control.dil_labelFloat
+        transform: Scale {
+            xScale: control.dil_labelScale
+            yScale: control.dil_labelScale
+            origin.x: control.mirrored ? label.width : 0
+            origin.y: label.height * 0.5
+        }
+    }
+
     HorizontalLayout {
         anchors.fill: parent
+        anchors.topMargin: control.topInset
         anchors.leftMargin: control.leftPadding
         anchors.rightMargin: Theme.comboTriangle ? 0 : control.rightPadding
         spacing: Theme.comboTriangle ? 0 : Theme.spacing
@@ -312,7 +374,8 @@ ComboBox : ControlBase {
                 anchors.verticalCenter: parent.verticalCenter
                 text: control.editText
                 placeholderText: control.placeholderText
-                placeholderTextColor: control.enabled ? Theme.placeholderText : Theme.disabledText
+                placeholderTextColor: control.floatingLabel ? "#00000000"
+                                    : control.enabled ? Theme.placeholderText : Theme.disabledText
                 // From the start of the box -- its right-hand end right to left,
                 // as the plain box's text and a TextField's begin; the implicit
                 // alignment follows the text, so Latin stayed at the left
@@ -684,7 +747,7 @@ ComboBox : ControlBase {
                             rightPadding: Theme.comboCurrentCheck && control.mirrored
                                           ? comboRow.horizontalPadding + control.dil_checkRoom : comboRow.horizontalPadding
                             Material.foreground: Theme.comboRowsAccent
-                                                 ? (i == control.currentIndex ? Theme.accent : Theme.onSurface)
+                                                 ? (i == control.currentIndex ? Theme.accentInk : Theme.onSurface)
                                                  : (i == control.currentIndex ? Theme.comboRowHighlightText : Theme.onSurface)
                             fontSize: control.font_pixelSize
                             font.family: control.font_family

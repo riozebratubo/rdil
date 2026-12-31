@@ -22,6 +22,9 @@ SliderGroove : Item {
 
     readonly property real room: (art.vertical ? art.height : art.width) - art.handleSize
     readonly property real along: art.room * art.position
+    // With step marks the groove runs 2 dp past the handle's travel at either
+    // end, so the first and the last dot stand inside it.
+    readonly property real ext: art.ticks > 0 ? 2 : 0
     // A slider on a coloured bar (a toolbar's accent) gives its own ink: when
     // `tinted`, the track, fill and handle are `tint` (the track at a third of
     // it) instead of the theme's accent, which would vanish against the bar.
@@ -32,20 +35,20 @@ SliderGroove : Item {
 
     // The groove, across the middle.
     Rectangle {
-        x: art.vertical ? (art.width - art.groove) * 0.5 : art.handleSize * 0.5
-        y: art.vertical ? art.handleSize * 0.5 : (art.height - art.groove) * 0.5
-        width: art.vertical ? art.groove : art.width - art.handleSize
-        height: art.vertical ? art.height - art.handleSize : art.groove
+        x: art.vertical ? (art.width - art.groove) * 0.5 : art.handleSize * 0.5 - art.ext
+        y: art.vertical ? art.handleSize * 0.5 - art.ext : (art.height - art.groove) * 0.5
+        width: art.vertical ? art.groove : art.room + art.ext * 2
+        height: art.vertical ? art.room + art.ext * 2 : art.groove
         radius: art.groove * 0.5
         color: art.track
     }
 
     // ...and the part of it behind the handle.
     Rectangle {
-        x: art.vertical ? (art.width - art.groove) * 0.5 : art.handleSize * 0.5
+        x: art.vertical ? (art.width - art.groove) * 0.5 : art.handleSize * 0.5 - art.ext
         y: art.vertical ? art.handleSize * 0.5 + (art.room - art.along) : (art.height - art.groove) * 0.5
-        width: art.vertical ? art.groove : art.along
-        height: art.vertical ? art.along : art.groove
+        width: art.vertical ? art.groove : art.along + art.ext
+        height: art.vertical ? art.along + art.ext : art.groove
         radius: art.groove * 0.5
         color: art.fill
     }
@@ -71,7 +74,9 @@ SliderGroove : Item {
         width: art.handleSize
         height: art.handleSize
         radius: art.handleSize * 0.5
-        color: art.active ? (art.tinted ? art.tint : Theme.handleColor) : Theme.disabledIndicatorColor
+        // Solid while disabled: the grey is a veil, and the groove showed
+        // through the handle (controls audit 2026-12-31).
+        color: art.active ? (art.tinted ? art.tint : Theme.handleColor) : Dil.tint(Theme.surface, Theme.disabledIndicatorColor)
 
         StateLayer {
             anchors.fill: parent

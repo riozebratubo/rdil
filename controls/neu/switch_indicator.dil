@@ -39,7 +39,7 @@ SwitchIndicator : Item {
         // the accent, as if they could be changed (controls audit 2026-12-31).
         color: art.position > 0.5 ? (art.active ? Theme.switchTrackOnColor : Theme.disabledIndicatorColor)
                                   : Theme.switchTrackColor
-        Behavior on color { ColorAnimation { duration: 400; easing.type: Easing.OutQuint } }
+        Behavior on color { ColorAnimation { duration: Theme.reduceMotion ? 0 : 400; easing.type: Easing.OutQuint } }
     }
     RectangularShadow {
         inset: true

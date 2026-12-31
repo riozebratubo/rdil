@@ -249,6 +249,9 @@ global Theme {
     // ---- palette roles, usual names ------------------------------------------
 
     property color accent:          accentFill
+    // The accent where it is ink on the surface: an outline, a ring, a label
+    // (a style whose accent does not read there gives a deeper one).
+    property color accentInk:       accent
     property color onAccent:        textOnAccent   // what is written on the accent
     property color window:          windowFill
     property color windowText:      textPrimary
@@ -359,6 +362,11 @@ global Theme {
     property color flatButtonTextColor:         textPrimary
     property color checkedButtonColor:          accentFill
     property color checkedButtonTextColor:      textOnAccent
+    // A SegmentedButton's row and its chosen segment.
+    property color segmentColor:                buttonColor
+    property color segmentChosenColor:          checkedButtonColor
+    // Solid: it lies on the row.
+    property color segmentChosenDisabledColor:  Dil.tint(surface, checkedDisabledButtonColor)
     property color disabledButtonColor:         controlFillDisabled
     property color disabledButtonTextColor:     textDisabled
     // A checked button that is also highlighted (a highlighted toggle): its
@@ -652,6 +660,8 @@ global Theme {
             || fill == Theme::flat_highlighted_button_color(cx);
     }
     property color menuColor:            flyoutFill
+    // A MenuBar's strip.
+    property color menuBarColor:         menuColor
     property real  menuRadius:           overlayRadius
     property real  menuPadding:          4
     // How close to the screen's edges a Menu may come (material2: 0).

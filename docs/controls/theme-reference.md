@@ -12,7 +12,7 @@ is a plain value an app may set (`Theme.dark = true`, `Theme.accentLight =
 "#00897b"`), and an expression is worked out from the others, so it follows
 them. See [Styles and the Theme](01-styles-and-theme.md) for how to use them.
 
-## Shared by every style (440 properties)
+## Shared by every style (445 properties)
 
 | property | type | material | simple | material2 | fluent | cupertino | materialyou | neu |
 |---|---|---|---|---|---|---|---|---|
@@ -54,6 +54,7 @@ them. See [Styles and the Theme](01-styles-and-theme.md) for how to use them.
 | `scrim` | color | `"#000000"` | `"#000000"` | `"#000000"` | `"#000000"` | `"#000000"` | `"#000000"` | `"#000000"` |
 | `shadow` | color | `"#000000"` | `"#000000"` | `"#000000"` | `"#000000"` | `"#000000"` | `"#000000"` | `"#000000"` |
 | `accent` | color | `customAccent ? accentColor : primary` | `customAccent ? accentColor : primary` | `customAccent ? accentColor : secondary` | `accentFill` | `tint` | `primary` | `customAccent ? accentColor : primary` |
+| `accentInk` | color | `accent` | `accent` | `customAccent \|\| dark ? accent : tertiary` | `accent` | `accent` | `accent` | `customAccent ? accent : (dark ? "#3f97eb" :...` |
 | `onAccent` | color | `!customAccent ? onPrimary : (0.299 * accent...` | `!customAccent ? onPrimary : (0.299 * accent...` | `!customAccent ? onSecondary : (0.299 * acce...` | `textOnAccent` | `onPrimary` | `onPrimary` | `!customAccent ? onPrimary : (0.299 * accent...` |
 | `window` | color | `surface` | `surface` | `surface` | `windowFill` | `groupedBackground` | `surface` | `surface` |
 | `windowText` | color | `onSurface` | `onSurface` | `onSurface` | `textPrimary` | `label` | `onSurface` | `onSurface` |
@@ -119,14 +120,17 @@ them. See [Styles and the Theme](01-styles-and-theme.md) for how to use them.
 | `toolButtonHighlightedColor` | color | `flatHighlightedButtonColor` | `flatHighlightedButtonColor` | `flatHighlightedButtonColor` | `subtleFillSecondary` | `fillTertiary` | `flatHighlightedButtonColor` | `flatHighlightedButtonColor` |
 | `flatHighlightedButtonTextColor` | color | `accent` | `accent` | `customAccent ? accent : primary` | `accentText` | `tint` | `flatButtonTextColor` | `accentInk` |
 | `flatCheckedButtonColor` | color | `secondaryContainer` | `Dil.alpha(accent, 0.16)` | `Dil.alpha(accent, 0.24)` | `subtleFillSecondary` | `tintedFill` | `secondaryContainer` | `"#00000000"` |
-| `flatCheckedButtonTextColor` | color | `onSecondaryContainer` | `accent` | `flatButtonTextColor` | `accentText` | `tint` | `onSecondaryContainer` | `accentInk` |
+| `flatCheckedButtonTextColor` | color | `onSecondaryContainer` | `dark ? accent : Dil.darker(accent, 1.2)` | `flatButtonTextColor` | `accentText` | `tint` | `onSecondaryContainer` | `accentInk` |
 | `flatButtonTextColor` | color | `primary` | `primary` | `onSurface` | `textPrimary` | `tint` | `primary` | `onSurface` |
 | `checkedButtonColor` | color | `secondaryContainer` | `onAccent.r + onAccent.g + onAccent.b < 1.5 ...` | `secondaryContainer` | `accentFill` | `tint` | `primary` | `surface` |
 | `checkedButtonTextColor` | color | `onSecondaryContainer` | `onAccent` | `onSurface` | `textOnAccent` | `"#ffffff"` | `onPrimary` | `onSurface` |
+| `segmentColor` | color | `surfaceContainerHigh` | `buttonColor` | `dark ? buttonColor : "#eeeeee"` | `buttonColor` | `buttonColor` | `buttonColor` | `buttonColor` |
+| `segmentChosenColor` | color | `dark ? checkedButtonColor : Dil.tint(surfac...` | `checkedButtonColor` | `checkedButtonColor` | `checkedButtonColor` | `checkedButtonColor` | `checkedButtonColor` | `checkedButtonColor` |
+| `segmentChosenDisabledColor` | color | `Dil.tint(surface, checkedDisabledButtonColor)` | `Dil.tint(surface, checkedDisabledButtonColor)` | `Dil.tint(surface, checkedDisabledButtonColor)` | `Dil.tint(surface, checkedDisabledButtonColor)` | `Dil.tint(surface, checkedDisabledButtonColor)` | `Dil.tint(surface, checkedDisabledButtonColor)` | `Dil.tint(surface, checkedDisabledButtonColor)` |
 | `disabledButtonColor` | color | `disabledContainer` | `disabledContainer` | `disabledContainer` | `controlFillDisabled` | `fillQuaternary` | `disabledContainer` | `surface` |
 | `disabledButtonTextColor` | color | `disabledText` | `disabledText` | `disabledText` | `textDisabled` | `labelTertiary` | `disabledText` | `disabledText` |
 | `highlightedCheckedButtonColor` | color | `checkedButtonColor` | `onAccent.r + onAccent.g + onAccent.b < 1.5 ...` | `Dil.tint(accent, "#00000033")` | `Dil.darker(highlightedButtonColor, 1.25)` | `Dil.darker(highlightedButtonColor, 1.25)` | `Dil.darker(highlightedButtonColor, 1.25)` | `Dil.darker(accent, 1.12)` |
-| `checkedDisabledButtonColor` | color | `Dil.alpha(accent, 0.3)` | `Dil.alpha(checkedButtonColor, checkedButton...` | `Dil.alpha(accent, 0.3)` | `Dil.alpha(checkedButtonColor, checkedButton...` | `Dil.alpha(checkedButtonColor, checkedButton...` | `Dil.alpha(checkedButtonColor, checkedButton...` | `surface` |
+| `checkedDisabledButtonColor` | color | `Dil.alpha(accent, 0.3)` | `Dil.alpha(checkedButtonColor, checkedButton...` | `Dil.alpha(accent, dark ? 0.16 : 0.1)` | `Dil.alpha(checkedButtonColor, checkedButton...` | `Dil.alpha(checkedButtonColor, checkedButton...` | `Dil.alpha(checkedButtonColor, checkedButton...` | `surface` |
 | `checkedDisabledButtonTextColor` | color | `disabledButtonTextColor` | `Dil.alpha(onSurface, 0.6)` | `disabledButtonTextColor` | `disabledButtonTextColor` | `disabledButtonTextColor` | `disabledButtonTextColor` | `disabledButtonTextColor` |
 | `buttonOutline` | color | `"#00000000"` | `"#00000000"` | `"#00000000"` | `"#00000000"` | `"#00000000"` | `"#00000000"` | `"#00000000"` |
 | `buttonOutlineWidth` | real | `0` | `0` | `0` | `0` | `0` | `0` | `0` |
@@ -179,9 +183,9 @@ them. See [Styles and the Theme](01-styles-and-theme.md) for how to use them.
 | `switchMinHeight` | real | `touchTarget` | `touchTarget` | `touchTarget` | `touchTarget` | `touchTarget` | `touchTarget` | `touchTarget` |
 | `switchThumbSize` | real | `24` | `20` | `20` | `12` | `27` | `24` | `22` |
 | `switchThumbOffSize` | real | `16` | `switchThumbSize` | `20` | `switchThumbSize` | `switchThumbSize` | `16` | `switchThumbSize` |
-| `switchTrackColor` | color | `surfaceVariant` | `surfaceVariant` | `Dil.alpha(onSurface, 0.38)` | `controlAltFill` | `dark ? "#39393d" : "#e9e9ea"` | `surfaceContainerHighest` | `grooveColor` |
+| `switchTrackColor` | color | `surfaceVariant` | `surfaceVariant` | `Dil.alpha(onSurface, dark ? 0.38 : 0.52)` | `controlAltFill` | `dark ? "#39393d" : "#e9e9ea"` | `surfaceContainerHighest` | `grooveColor` |
 | `switchTrackOnColor` | color | `accent` | `accent` | `Dil.alpha(accentInk, 0.54)` | `accentFill` | `systemGreen` | `primary` | `accent` |
-| `switchThumbColor` | color | `outline` | `outline` | `dark ? "#bdbdbd" : "#fafafa"` | `textSecondary` | `"#ffffff"` | `outline` | `capTopColor` |
+| `switchThumbColor` | color | `dark ? "#9a96a0" : outline` | `outline` | `dark ? "#bdbdbd" : "#fafafa"` | `textSecondary` | `"#ffffff"` | `outline` | `capTopColor` |
 | `switchThumbOnColor` | color | `onAccent` | `onAccent` | `accentInk` | `textOnAccent` | `"#ffffff"` | `onPrimary` | `capTopColor` |
 | `switchTrackOutline` | color | `outline` | `outline` | `"#00000000"` | `controlStrongStroke` | `"#00000000"` | `outline` | `"#00000000"` |
 | `trackThickness` | real | `4` | `4` | `4` | `4` | `4` | `16` | `14` |
@@ -310,6 +314,7 @@ them. See [Styles and the Theme](01-styles-and-theme.md) for how to use them.
 | `menuOverlap` | real | `0` | `0` | `0` | `4` | `0` | `0` | `0` |
 | `menuShowDelay` | int | `platformMenuShowDelay()` | `platformMenuShowDelay()` | `platformMenuShowDelay()` | `platformMenuShowDelay()` | `platformMenuShowDelay()` | `platformMenuShowDelay()` | `platformMenuShowDelay()` |
 | `menuColor` | color | `surfaceContainer` | `surfaceContainer` | `surfaceContainerHigh` | `flyoutFill` | `sheetFill` | `surfaceContainerLow` | `surface` |
+| `menuBarColor` | color | `menuColor` | `menuColor` | `menuColor` | `menuColor` | `menuColor` | `menuColor` | `menuColor` |
 | `menuRadius` | real | `4` | `8` | `4` | `overlayRadius` | `sheetRadius` | `shapeLarge` | `12` |
 | `menuPadding` | real | `8` | `8` | `8` | `4` | `6` | `4` | `8` |
 | `menuMargin` | real | `popupMargin` | `popupMargin` | `8` | `popupMargin` | `popupMargin` | `popupMargin` | `popupMargin` |
@@ -376,7 +381,7 @@ them. See [Styles and the Theme](01-styles-and-theme.md) for how to use them.
 | `splitHandleWidth` | real | `8` | `6` | `8` | `compact ? 4 : 8` | `8` | `8` | `6` |
 | `splitHandleColor` | color | `outlineVariant` | `outlineVariant` | `outlineVariant` | `dividerStroke` | `separator` | `outlineVariant` | `outlineVariant` |
 | `splitHandleHoverColor` | color | `outline` | `outline` | `outline` | `controlStrongStroke` | `gray2` | `outline` | `outline` |
-| `splitHandlePressedColor` | color | `primary` | `primary` | `accent` | `accentFill` | `tint` | `primary` | `primary` |
+| `splitHandlePressedColor` | color | `primary` | `primary` | `accentInk` | `accentFill` | `tint` | `primary` | `primary` |
 | `splitGripColor` | color | `outline` | `outline` | `onSurfaceVariant` | `controlStrongStroke` | `labelSecondaryOpaque` | `outline` | `onSurfaceVariant` |
 | `splitGripLength` | real | `48` | `24` | `32` | `24` | `24` | `48` | `24` |
 | `splitGripThickness` | real | `4` | `2` | `2` | `2` | `2` | `4` | `2` |
@@ -430,7 +435,7 @@ them. See [Styles and the Theme](01-styles-and-theme.md) for how to use them.
 | `timePickerHandColor` | color | `accent` | `accent` | `primary` | `primary` | `primary` | `primary` | `accent` |
 | `timePickerOnHandColor` | color | `onAccent` | `onAccent` | `onPrimary` | `onPrimary` | `onPrimary` | `onPrimary` | `onAccent` |
 | `timePickerNumberColor` | color | `onSurface` | `onSurface` | `onSurface` | `onSurface` | `onSurface` | `onSurface` | `onSurface` |
-| `timePickerInnerNumberColor` | color | `onSurfaceVariant` | `onSurfaceVariant` | `onSurfaceVariant` | `onSurfaceVariant` | `onSurfaceVariant` | `onSurfaceVariant` | `onSurfaceVariant` |
+| `timePickerInnerNumberColor` | color | `onSurfaceVariant` | `dark ? "#9696a2" : onSurfaceVariant` | `dark ? "#a8a8a8" : onSurfaceVariant` | `onSurfaceVariant` | `onSurfaceVariant` | `onSurfaceVariant` | `onSurfaceVariant` |
 | `timePickerBoxColor` | color | `surfaceContainerHighest` | `surfaceContainerHighest` | `dark ? "#383838" : "#eeeeee"` | `surfaceContainerHighest` | `surfaceContainerHighest` | `surfaceContainerHighest` | `surfaceContainerHighest` |
 | `timePickerOnBoxColor` | color | `onSurface` | `onSurface` | `onSurface` | `onSurface` | `onSurface` | `onSurface` | `onSurface` |
 | `timePickerSelectedBoxColor` | color | `primaryContainer` | `primaryContainer` | `primaryContainer` | `primaryContainer` | `primaryContainer` | `primaryContainer` | `primaryContainer` |
@@ -455,7 +460,7 @@ them. See [Styles and the Theme](01-styles-and-theme.md) for how to use them.
 | `datePickerHeaderColor` | color | `onSurface` | `onSurface` | `onSurface` | `onSurface` | `onSurface` | `onSurface` | `onSurface` |
 | `datePickerRangeColor` | color | `Dil.alpha(accent, 0.18)` | `Dil.alpha(accent, 0.18)` | `Dil.alpha(primary, 0.12)` | `Dil.alpha(accent, 0.16)` | `Dil.alpha(accent, 0.16)` | `secondaryContainer` | `Dil.alpha(accent, 0.18)` |
 | `datePickerOnRangeColor` | color | `onSurface` | `onSurface` | `onSurface` | `onSurface` | `onSurface` | `onSurface` | `onSurface` |
-| `datePickerErrorColor` | color | `error` | `error` | `error` | `error` | `error` | `error` | `error` |
+| `datePickerErrorColor` | color | `error` | `error` | `dark ? "#e58b99" : error` | `error` | `error` | `error` | `error` |
 
 ## Only in some styles
 
@@ -464,11 +469,10 @@ declare it. They are mostly each design system's own token names --
 WinUI's for fluent, iOS's semantic colours for cupertino, Material 3's
 full role set and its shape and motion scales for materialyou.
 
-### material2 (6)
+### material2 (5)
 
 | property | type | value |
 |---|---|---|
-| `accentInk` | color | `customAccent \|\| dark ? accent : tertiary` |
 | `paneRaisedRadius` | real | `4` |
 | `scrollBarLinger` | real | `300` |
 | `scrollBarFade` | real | `250` |
@@ -637,7 +641,7 @@ full role set and its shape and motion scales for materialyou.
 | `trackStopColor` | color | `primary` |
 | `progressGap` | real | `4` |
 
-### neu (40)
+### neu (39)
 
 | property | type | value |
 |---|---|---|
@@ -680,7 +684,6 @@ full role set and its shape and motion scales for materialyou.
 | `knobDarkColor` | color | `Dil.oklch(surfaceL - 0.03, surfaceC, surfaceH)` |
 | `knobRimDarkColor` | color | `Dil.oklch(surfaceL - 0.09, surfaceC, surfaceH)` |
 | `knobRimLightColor` | color | `Dil.oklch(surfaceL - 0.02, surfaceC, surfaceH)` |
-| `accentInk` | color | `customAccent ? accent : (dark ? "#3f97eb" :...` |
 
 ## Functions
 

@@ -353,9 +353,11 @@ AutocompleteField : ControlBase {
     onDil_hyChanged: { control.dil_pointerMoved() }
     function dil_pointerMoved() {
         if !control.opened || !listHover.hovered { return }
-        let y: real = control.dil_hy - Theme.comboPopupPadding + rowsView.contentY
-        if y < 0 { return }
-        let i: int = Math.floor(y / control.rowHeight)
+        // On the card's margins the pointer is on no row, though one scrolled
+        // out of sight would be there (as ComboBox's; controls audit 2026-12-31).
+        let y: real = control.dil_hy - Theme.comboPopupPadding
+        if y < 0 || y >= rowsView.height || control.rowHeight <= 0 { return }
+        let i: int = Math.floor((y + rowsView.contentY) / control.rowHeight)
         if i < control.suggestions.length { control.highlightedIndex = i }
     }
 

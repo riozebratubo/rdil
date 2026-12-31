@@ -315,7 +315,22 @@ Dial : ValueBase {
         WheelSteps {
             anchors.fill: parent
             // (not under a finger: the release would only put the value back)
-            onTurned: { if !area.pressed { control.dil_wheel(notches, whole) } }
+            onTurned: { if !area.pressed { control.dil_wheelTurn(notches, whole) } }
+        }
+    }
+    // With `wrap` the wheel goes on round the gap, as a finger and the keys
+    // do; it stopped at the ends (controls audit 2026-12-31).
+    function dil_wheelTurn(notches: real, whole: int) {
+        if !control.enabled || notches == 0 { return }
+        let by: int = notches > 0 ? 1 : -1
+        if !control.wrap {
+            control.dil_wheel(notches, whole)
+        } else if control.stepSize > 0 {
+            for i in 0..Math.abs(whole) { control.dil_keyTurn(by) }
+        } else if control.value == (by > 0 ? control.to : control.from) {
+            control.dil_keyTurn(by)
+        } else {
+            control.dil_wheel(notches, whole)
         }
     }
 }

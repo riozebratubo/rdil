@@ -55,14 +55,18 @@ LoadingIndicator : Item {
         property: "dil_morph"
         from: 0
         to: 1
-        duration: 390
+        duration: Theme.reduceMotion ? 0 : 390
         easing.type: Easing.Linear
     }
 
     Rectangle {
         visible: control.contained && control.running
-        anchors.fill: parent
-        radius: Math.min(width, height) * 0.5
+        // Round in the middle of whatever box it is given: filling one a
+        // layout stretched, it was a pill (controls audit 2026-12-31).
+        anchors.centerIn: parent
+        width: Math.min(control.width, control.height)
+        height: Math.min(control.width, control.height)
+        radius: Math.min(control.width, control.height) * 0.5
         color: control.containerColor
     }
 
@@ -71,7 +75,9 @@ LoadingIndicator : Item {
         visible: control.running
         // 0.35 rad every 650 ms, as the turn was beside the morph's own.
         RotationAnimator on rotation {
-            running: control.dil_spinning
+            // Reduced motion: it changes shape, which says it is busy, and
+            // neither turns nor morphs.
+            running: control.dil_spinning && !Theme.reduceMotion
             loops: Animation.Infinite
             from: 0
             to: 360

@@ -17,12 +17,12 @@ TumblerBackground : Item {
         visible: art.focused
         width: art.width; height: 2
         y: (art.height - art.rowHeight) * 0.5 - 1
-        color: Theme.accent
+        color: Theme.accentInk
     }
     Rectangle {
         visible: art.focused
         width: art.width; height: 2
         y: (art.height + art.rowHeight) * 0.5 - 1
-        color: Theme.accent
+        color: Theme.accentInk
     }
 }

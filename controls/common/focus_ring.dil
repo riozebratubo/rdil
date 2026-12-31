@@ -26,6 +26,6 @@ FocusRing : Item {
         radius: ring.cornerRadius + 3
         color: "#00000000"
         border.width: 2
-        border.color: Theme.accent
+        border.color: Theme.accentInk
     }
 }

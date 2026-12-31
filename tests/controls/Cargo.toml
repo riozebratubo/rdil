@@ -238,6 +238,11 @@ path = "fix_1225c_test.rs"
 harness = false
 
 [[test]]
+name = "fix_1231b_test"
+path = "fix_1231b_test.rs"
+harness = false
+
+[[test]]
 name = "fix_1231_test"
 path = "fix_1231_test.rs"
 harness = false

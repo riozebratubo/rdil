@@ -165,11 +165,13 @@ pub fn update(cx: &mut Cx, h: Hwnd, root: ItemId) {
                 let combo = n.role == Role::ComboBox;
                 let toggle = n.checkable && matches!(n.role, Role::CheckBox | Role::Switch);
                 let radio = n.role == Role::RadioButton;
-                let value = if combo { n.name.clone() } else { n.description.clone() };
-                // what UIA names it: the name, or the description -- except where the
-                // description (a combo box's name) is the value
-                let name = if combo {
-                    n.description.clone()
+                // a combo box with no label is called by its value: the name is the value
+                let unlabelled = combo && n.description.is_empty();
+                let value = if unlabelled { n.name.clone() } else { n.description.clone() };
+                // what UIA names it: the name, or the description -- except where either
+                // is the value
+                let name = if unlabelled {
+                    String::new()
                 } else if n.name.is_empty() && !has_value(n.role) {
                     n.description.clone()
                 } else {

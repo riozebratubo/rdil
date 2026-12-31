@@ -35,7 +35,7 @@ RadioIndicator : Item {
     // The dot: on, it sizes with the state; off, only a press shows one.
     property real dot: art.checked ? (art.pressed ? 10 : art.hovered && art.active ? 14 : 12)
                                    : (art.pressed && art.active ? 10 : 0)
-    Behavior on dot { NumberAnimation { duration: 83; easing.type: Easing.OutQuad } }
+    Behavior on dot { NumberAnimation { duration: Theme.reduceMotion ? 0 : 83; easing.type: Easing.OutQuad } }
 
     width: art.box
     height: art.box

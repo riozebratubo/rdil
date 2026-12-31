@@ -200,7 +200,6 @@ ColorDialog : Item {
                     readonly property bool yes: dlg.dil_acceptFirst
                     text: yes ? control.okText : control.cancelText
                     flat: true
-                    highlighted: yes
                     Material.foreground: Theme.dialogButtonColor
                     onClicked: { if yes { dlg.accept() } else { dlg.reject() } }
                     // OK has the keyboard as the dialog opens, where a
@@ -213,7 +212,6 @@ ColorDialog : Item {
                     readonly property bool yes: !dlg.dil_acceptFirst
                     text: yes ? control.okText : control.cancelText
                     flat: true
-                    highlighted: yes
                     Material.foreground: Theme.dialogButtonColor
                     onClicked: { if yes { dlg.accept() } else { dlg.reject() } }
                     readonly property bool dil_isDefault: yes && !control.noButtons

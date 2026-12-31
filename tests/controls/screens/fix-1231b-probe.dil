@@ -1,0 +1,66 @@
+// Controls audit 2026-12-31b: what it fixed in keys, wheel, focus and sizes
+// (fix_1231b_test.rs).
+Fix1231b : Item {
+    id: root
+    width: 900
+    height: 900
+
+    property int  itemClicks: 0
+    property int  swipeClicks: 0
+    property int  hour: tp.hour
+    property int  minute: tp.minute
+    property real sliderValue: sl.value
+    property real rangeFirst: rs.first.value
+    property real rangeSecond: rs.second.value
+    property real pageValue: pageSl.value
+    property real dialValue: dl.value
+    property bool plainRing: plainSpin.visualFocus
+    property bool plainFocus: plainSpin.activeFocus
+    property bool editRing: editSpin.visualFocus
+    property bool keysInUse: Dil.application.keyboardNavigation
+    property real areaTop: ta.topPadding
+    property real areaBottom: ta.bottomPadding
+    property real loadW: load.width
+    property real loadH: load.height
+    property bool pickedFloats: labelled.floated
+    property bool unpickedFloats: unpicked.floated
+
+    function focusItem() { idel.forceActiveFocus() }
+    function focusSwipe() { sdel.forceActiveFocus() }
+    function focusSlider() { sl.forceActiveFocus() }
+    function focusRange() { rs.forceActiveFocus() }
+    function focusPage() { pageSl.forceActiveFocus() }
+    function focusDial() { dl.forceActiveFocus() }
+
+    Rectangle { anchors.fill: parent; color: Theme.window }
+
+    ItemDelegate { id: idel; x: 10; y: 10; width: 300; text: "Item"; onClicked: { root.itemClicks = root.itemClicks + 1 } }
+    SwipeDelegate { id: sdel; x: 10; y: 80; width: 300; text: "Swipe"; onClicked: { root.swipeClicks = root.swipeClicks + 1 } }
+
+    Slider { id: sl; x: 10; y: 160; width: 300; from: 0; to: 1; stepSize: 0.1; value: 0.25 }
+    RangeSlider { id: rs; x: 10; y: 220; width: 300; from: 0; to: 1; stepSize: 0.1; first.value: 0.25; second.value: 0.75 }
+    Slider { id: pageSl; x: 10; y: 280; width: 300; from: 0; to: 1; stepSize: 0.1; value: 0.25 }
+    Dial { id: dl; x: 10; y: 340; from: 0; to: 10; stepSize: 1; value: 10; wrap: true; wheelEnabled: true }
+
+    SpinBox { id: plainSpin; x: 10; y: 520; value: 3 }
+    SpinBox { id: editSpin; x: 10; y: 600; value: 3; editable: true }
+
+    TextArea { id: ta; x: 10; y: 680; width: 300; text: "One line" }
+
+    Column {
+        x: 340
+        y: 640
+        width: 200
+        LoadingIndicator { id: load; contained: true; width: 48; height: 56 }
+    }
+
+    // A box's label and value, and a wrong one; a disabled row of segments.
+    ComboBox { id: labelled; x: 560; y: 420; width: 300; model: ["Red", "Green"]; placeholderText: "Colour"; floatingLabel: true }
+    ComboBox { id: unpicked; x: 560; y: 500; width: 300; model: ["Red", "Green"]; placeholderText: "Colour"; floatingLabel: true; currentIndex: -1 }
+    ComboBox { id: wrong; x: 560; y: 580; width: 300; model: ["Red", "Green"]; placeholderText: "Colour"; floatingLabel: true; invalid: true }
+    TextField { x: 560; y: 660; width: 300; placeholderText: "Name"; floatingLabel: true; text: "Ann" }
+    SegmentedButton { x: 560; y: 740; options: ["One", "Two", "Three"]; currentIndex: 1 }
+    SegmentedButton { x: 560; y: 800; options: ["One", "Two", "Three"]; currentIndex: 1; enabled: false }
+
+    TimePicker { id: tp; x: 340; y: 10; hour: 9; minute: 20; is24Hour: true }
+}

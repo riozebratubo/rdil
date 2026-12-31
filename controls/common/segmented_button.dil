@@ -18,9 +18,11 @@
 // reader each segment is a radio button.
 //
 // Drawn from the style's own button colours (every style's Theme has them):
-// the row as a button (buttonColor, buttonTextColor), the chosen segment as a
-// checked one (checkedButtonColor, checkedButtonTextColor), the round of the
-// style's buttons on the row's outer corners only.
+// the row as a button (segmentColor, which is buttonColor where that shows on
+// the page, and buttonTextColor), the chosen segment as a checked one
+// (segmentChosenColor, checkedButtonTextColor), the round of the style's
+// buttons on the row's outer corners only. Disabled, it takes the disabled
+// buttons' colours.
 
 SegmentedButton : Item {
     id: control
@@ -50,7 +52,6 @@ SegmentedButton : Item {
     height: implicitHeight
     width: control.fillWidth ? 100% : row.width
     readonly property real dil_share: control.options.length > 0 ? control.width / control.options.length : 0
-    opacity: control.enabled ? 1.0 : 0.5
     activeFocusOnTab: true
     // visualFocus: it has the keyboard's focus and the keyboard is what is in
     // use (Dil.application.keyboardNavigation): a ring is for someone walking
@@ -104,7 +105,11 @@ SegmentedButton : Item {
         x: row.x
         width: row.width
         height: parent.height
-        fill: Theme.buttonColor
+        // (its colours, not an opacity over the lot: that greyed each part on
+        // its own, and the row showed through the chosen segment; controls
+        // audit 2026-12-31)
+        fill: control.enabled ? Theme.segmentColor : Theme.disabledButtonColor
+        active: control.enabled
         cornerRadius: control.cornerRadius
     }
 
@@ -141,26 +146,23 @@ SegmentedButton : Item {
                                                 : label.implicitWidth + 2 * control.segmentPadding
                 height: row.height
 
-                // Hovered (not the chosen one).
-                Rectangle {
+                // Hovered or held down (not the chosen one: a press there does
+                // nothing), in the shape it has once chosen: square inside the
+                // row, round at its ends (a rounded box of its own on every
+                // segment; controls audit 2026-12-31).
+                SegmentBackground {
                     visible: segArea.containsMouse && !seg.chosen && control.enabled
                     anchors.fill: parent
-                    anchors.margins: 2
-                    radius: Math.max(0, control.cornerRadius - 2)
+                    veil: true
+                    cornerRadius: control.cornerRadius
+                    leftEnd: seg.leftEnd
+                    rightEnd: seg.rightEnd
                     // The label's ink at the style's hover strength: the
                     // flat checked fill it used to borrow is clear in some
                     // styles (materialp), and nothing showed (controls
-                    // review 2026-12-25).
-                    color: Dil.alpha(Theme.buttonTextColor, Theme.hoveredOpacity)
-                }
-
-                // Held down (not the chosen one: a press there does nothing).
-                Rectangle {
-                    visible: segArea.pressed && segArea.containsMouse && !seg.chosen
-                    anchors.fill: parent
-                    anchors.margins: 2
-                    radius: Math.max(0, control.cornerRadius - 2)
-                    color: Dil.alpha(Theme.buttonTextColor, 0.12)
+                    // review 2026-12-25). Held, that and the style's press.
+                    fill: Dil.alpha(Theme.buttonTextColor, segArea.pressed
+                                    ? Theme.hoveredOpacity + Theme.pressedOpacity : Theme.hoveredOpacity)
                 }
 
                 // The chosen one: rounded on the row's outer corners only, one
@@ -173,7 +175,8 @@ SegmentedButton : Item {
                     cornerRadius: control.cornerRadius
                     leftEnd: seg.leftEnd
                     rightEnd: seg.rightEnd
-                    fill: Theme.checkedButtonColor
+                    fill: control.enabled ? Theme.segmentChosenColor : Theme.segmentChosenDisabledColor
+                    active: control.enabled
                 }
 
                 // Between two segments neither of which is chosen: a hairline.
@@ -184,7 +187,7 @@ SegmentedButton : Item {
                     y: parent.height * 0.25
                     width: 1
                     height: parent.height * 0.5
-                    color: Theme.buttonTextColor
+                    color: control.enabled ? Theme.buttonTextColor : Theme.disabledButtonTextColor
                     opacity: 0.25
                 }
 
@@ -199,7 +202,9 @@ SegmentedButton : Item {
                     text: index < control.options.length ? control.options[index] : ""
                     font.pixelSize: control.fontSize
                     font.weight: Theme.buttonFontWeight
-                    color: seg.chosen ? Theme.checkedButtonTextColor : Theme.buttonTextColor
+                    color: !control.enabled ? (seg.chosen ? Theme.checkedDisabledButtonTextColor
+                                                          : Theme.disabledButtonTextColor)
+                         : seg.chosen ? Theme.checkedButtonTextColor : Theme.buttonTextColor
                 }
 
                 MouseArea {

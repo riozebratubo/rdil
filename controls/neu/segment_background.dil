@@ -12,20 +12,33 @@ SegmentBackground : Item {
     property color fill: "#00000000"
     property real  cornerRadius: Theme.buttonRadius
     property bool  chosen: false
+    // The veil of a segment under the pointer or held: where its key would be.
+    property bool  veil: false
+    property bool  active: true
     property bool  leftEnd: true
     property bool  rightEnd: true
 
 
     NeuWell {
-        visible: !art.chosen
+        visible: !art.chosen && !art.veil
+        opacity: art.active ? 1 : 0.5
         anchors.fill: parent
         cornerRadius: art.cornerRadius
         depth: 0.25
         edge: false
     }
 
+    Rectangle {
+        visible: art.veil
+        anchors.fill: parent
+        anchors.margins: 3
+        radius: Math.max(0, art.cornerRadius - 3)
+        color: art.fill
+    }
+
     NeuRaised {
         visible: art.chosen
+        opacity: art.active ? 1 : 0.5
         anchors.fill: parent
         anchors.margins: 3
         cornerRadius: Math.max(0, art.cornerRadius - 3)

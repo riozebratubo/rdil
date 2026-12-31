@@ -60,10 +60,12 @@ TextFieldBox : Item {
         height: art.lit ? 2 : 1
         color: art.lit ? art.accent : art.key ? Theme.controlStrokeSecondary : Theme.controlStrongStroke
     }
-    readonly property bool lit: art.focused && !art.key
+    // (a box pressed like a button too, when what is in it is wrong: its ring
+    // is the focus's and has no error colour)
+    readonly property bool lit: art.focused && (!art.key || Dil.colorEqual(art.accent, Theme.error))
     FocusRing {
         anchors.fill: parent
-        shown: art.key && art.focused && art.active
+        shown: art.key && art.focused && art.active && !art.lit
         cornerRadius: art.r
     }
 }

@@ -41,6 +41,7 @@ pub mod deskctl;
 pub mod launchd;
 pub mod instance;
 pub mod dates;
+pub mod disks;
 pub mod files;
 pub mod fsevents;
 pub mod apns;

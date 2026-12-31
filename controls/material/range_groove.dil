@@ -36,17 +36,21 @@ RangeGroove : Item {
     readonly property real c1: art.half + art.room * art.first
     readonly property real c2: art.half + art.room * art.second
     readonly property real across: (art.thick - art.groove) * 0.5
+    // With step marks the groove runs 2 dp past the handle's travel at either
+    // end, so the first and the last dot stand inside it.
+    readonly property real ext: art.ticks > 0 ? 2 : 0
     readonly property real halo: Theme.touchTarget
 
     readonly property color track: art.active ? Theme.trackColor : Theme.disabledContainer
     readonly property color fill: art.active ? Theme.trackActiveColor : Theme.disabledIndicatorColor
-    readonly property color disc: art.active ? Theme.handleColor : Theme.disabledIndicatorColor
+    // Solid while disabled: the grey is a veil, and the groove showed through.
+    readonly property color disc: art.active ? Theme.handleColor : Dil.tint(Theme.surface, Theme.disabledIndicatorColor)
 
     Rectangle {
-        x: art.vertical ? art.across : art.half
-        y: art.vertical ? art.half : art.across
-        width: art.vertical ? art.groove : art.room
-        height: art.vertical ? art.room : art.groove
+        x: art.vertical ? art.across : art.half - art.ext
+        y: art.vertical ? art.half - art.ext : art.across
+        width: art.vertical ? art.groove : art.room + art.ext * 2
+        height: art.vertical ? art.room + art.ext * 2 : art.groove
         radius: art.groove * 0.5
         color: art.track
     }

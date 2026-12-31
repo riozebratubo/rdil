@@ -97,10 +97,11 @@ Refresh : HorizontalLayout {
 ```
 
 48 dp, the shape 38 dp across; `contained: true` puts it in a round
-container. `color` and `containerColor` default to the Theme's
+container, centred in whatever box it is given. `color` and `containerColor` default to the Theme's
 `loadingColor`, `loadingContainedColor` and `loadingContainerColor`
 (Material You's primary, on-primary-container in a primary-container circle;
-the other styles' accent). Stopped, it draws nothing and asks for no frames.
+the other styles' accent). Stopped, it draws nothing and asks for no frames. With `Theme.reduceMotion` it
+changes shape without turning or morphing.
 
 ## PageIndicator
 

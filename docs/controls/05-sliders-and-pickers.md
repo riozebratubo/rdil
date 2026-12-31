@@ -233,8 +233,8 @@ How a finger turns it is `inputMode`:
 | `Dial.Horizontal` | the value follows how far the finger has **dragged** across from where it pressed -- what most audio apps do, since a finger covers a small dial |
 | `Dial.Vertical` | the same, dragged up |
 
-`wrap: true` lets a circular drag go round the ends, through the gap at the
-bottom, and says `wrapped(direction)` -- `Dial.Clockwise` past the maximum to
+`wrap: true` lets a circular drag, the arrow keys and the wheel (with
+`wheelEnabled`) go round the ends, through the gap at the bottom, and says `wrapped(direction)` -- `Dial.Clockwise` past the maximum to
 the minimum, `Dial.CounterClockwise` the other way -- an endless knob:
 
 ```dil

@@ -32,7 +32,7 @@ DelegateBackground : Item {
     readonly property real soft: Theme.depthBlur * 0.33
 
     property real down: art.pressed && art.active ? 1 : 0
-    Behavior on down { NumberAnimation { duration: art.pressed ? 100 : 250; easing.type: Easing.OutCubic } }
+    Behavior on down { NumberAnimation { duration: Theme.reduceMotion ? 0 : art.pressed ? 100 : 250; easing.type: Easing.OutCubic } }
 
     Rectangle {
         anchors.fill: parent

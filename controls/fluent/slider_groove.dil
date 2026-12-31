@@ -34,7 +34,7 @@ SliderGroove : Item {
                                              : Theme.accentFillDisabled
 
     property real dot: art.handleSize * (!art.active ? 0.6 : art.pressed ? 0.5 : art.hovered ? 0.7 : 0.6)
-    Behavior on dot { NumberAnimation { duration: 83; easing.type: Easing.OutQuad } }
+    Behavior on dot { NumberAnimation { duration: Theme.reduceMotion ? 0 : 83; easing.type: Easing.OutQuad } }
 
     // The groove, across the middle.
     Rectangle {

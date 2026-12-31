@@ -114,7 +114,7 @@ ColorPickerSwatches : Item {
                 radius: r + 4
                 color: "#00000000"
                 border.width: 2
-                border.color: keyed ? Theme.accent : Theme.onSurface
+                border.color: keyed ? Theme.accentInk : Theme.onSurface
             }
             // Hovered or pressed: a veil over the colour (the state layer's
             // weights, in the ink the tick would have).

@@ -82,7 +82,8 @@ ButtonBackground : Item {
                 width: art.width
                 height: Theme.delayBarHeight + art.cornerRadius
                 radius: art.cornerRadius
-                color: art.checked && art.active ? Theme.delayBarColor : Theme.delayTrackColor
+                color: !art.active ? Theme.disabledContainer
+                     : art.checked ? Theme.delayBarColor : Theme.delayTrackColor
             }
             Item {
                 width: art.width * Math.min(1, Math.max(0, art.progress))
@@ -93,7 +94,7 @@ ButtonBackground : Item {
                     width: art.width
                     height: Theme.delayBarHeight + art.cornerRadius
                     radius: art.cornerRadius
-                    color: Theme.delayBarColor
+                    color: art.active ? Theme.delayBarColor : Theme.disabledIndicatorColor
                 }
             }
         }

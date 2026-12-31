@@ -277,17 +277,17 @@ RangeSlider : RangeBase {
     }
     // The keys' handle moved by `along`, toward `to` when it is above 0: held
     // inside the range and never past the other handle.
+    // On a step when there are steps, as a Slider's keys land (dil_landing).
     function dil_moveKeyed(along: real) {
-        let d: real = control.to >= control.from ? along : -along
         if control.dil_keyHandle == 1 {
-            let n: real = Math.max(control.dil_lo, Math.min(control.dil_hi, control.first_value + d))
+            let n: real = Math.max(control.dil_lo, Math.min(control.dil_hi, control.dil_landing(control.first_value, along)))
             n = control.to >= control.from ? Math.min(n, control.second_value) : Math.max(n, control.second_value)
             if n != control.first_value {
                 control.first_value = n
                 control.moved()
             }
         } else {
-            let n: real = Math.max(control.dil_lo, Math.min(control.dil_hi, control.second_value + d))
+            let n: real = Math.max(control.dil_lo, Math.min(control.dil_hi, control.dil_landing(control.second_value, along)))
             n = control.to >= control.from ? Math.max(n, control.first_value) : Math.min(n, control.first_value)
             if n != control.second_value {
                 control.second_value = n

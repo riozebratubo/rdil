@@ -40,16 +40,14 @@ ValueBase : RangeBase {
     // step after step, the value drifted off its steps by what each sum
     // rounds away (controls review 2026-12-25e).
     function nudge(by: int) {
-        let step: real = control.dil_step()
-        let want: real = control.value + (control.to >= control.from ? by : -by) * step
-        control.set(control.stepSize > 0 ? control.snapped(want) : want)
+        control.set(control.dil_landing(control.value, by * control.dil_step()))
     }
     // A Page key's: a fifth of the range in whole steps, one at least.
     function dil_pageBy(by: int) {
         let step: real = control.dil_step()
         if step <= 0 { return }
         let page: real = Math.max(1, Math.round(Math.abs(control.to - control.from) * 0.2 / step)) * step
-        control.set(control.value + (control.to >= control.from ? by : -by) * page)
+        control.set(control.dil_landing(control.value, by * page))
     }
 
     // increase() and decrease(): a step (see dil_step()), bounded, and no

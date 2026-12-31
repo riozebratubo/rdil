@@ -114,8 +114,9 @@ SpinBox : ControlBase {
 
     property color background: Theme.spinBoxColor
     property color textColor: control.enabled ? Theme.labelColor : Theme.disabledText
-    // Outlined, it is a text field's text, as large as a TextField's.
-    property real  fontSize: Theme.spinBoxOutlined ? Theme.inputFontSize : Theme.fontSize
+    // It is a text field's text, as large as a TextField's, in every style
+    // (it was smaller in the filled ones; controls audit 2026-12-31).
+    property real  fontSize: Theme.inputFontSize
     // The long spellings of the number's face -- Label's whole set: the size
     // follows `fontSize` until a screen sets it.
     property real   font.pixelSize: control.fontSize
@@ -161,9 +162,12 @@ SpinBox : ControlBase {
     // Tab of their own; an editable one hands its focus to the field
     // (dil_focusSetup), so typing works from this stop.
     activeFocusOnTab: true
-    // The field's focus shows however it came, as a text field's; the box's own
-    // only while the keyboard is in use (ButtonBase's visualFocus).
-    readonly property bool visualFocus: field.activeFocus || (control.activeFocus && Dil.application.keyboardNavigation)
+    // An editable box's focus shows however it came, as a text field's; any
+    // other's only while the keyboard is in use (ButtonBase's visualFocus) --
+    // a click on its number gives the read-only field the focus, and that
+    // drew the ring (controls audit 2026-12-31).
+    readonly property bool visualFocus: (control.editable && field.activeFocus)
+                                        || (control.activeFocus && Dil.application.keyboardNavigation)
     // Taken only while the step can be made: at the end of a range
     // that does not wrap, the key goes on to what is around (a list scrolls,
     // focus moves).
@@ -233,14 +237,26 @@ SpinBox : ControlBase {
 
     slot contentItem: fieldHolder
 
-    // The look's own background: only the one the style draws is built.
+    // A box of its own, where a screen gives `background` or `cornerRadius`
+    // (not in the outlined look, which has no fill to give).
+    readonly property bool dil_ownBox: !control.outlined
+        && (!Dil.colorEqual(control.background, Theme.spinBoxColor) || control.cornerRadius != Theme.smallRadius)
+    // Hovered anywhere on it, its two buttons included.
+    readonly property bool hovered: control.hoverEnabled && boxHover.hovered
+    HoverHandler { id: boxHover }
+
+    // The background: the style's text field box, the one a TextField and a
+    // ComboBox beside it have, with its fill, its line, its hover, its focus
+    // and its disabled look; only the one that is drawn is built. (The filled
+    // looks had a box of their own that matched neither, and none showed a
+    // hover; controls audit 2026-12-31.)
     // Stacked, it is the number's box between the two buttons.
     Item {
         x: 0
         y: control.stacked ? control.dil_stackH : 0
         width: control.width
         height: control.stacked ? control.height - 2 * control.dil_stackH : control.height
-        if !control.outlined {
+        if control.dil_ownBox {
             Rectangle {
                 anchors.fill: parent
                 color: control.enabled ? control.background : Theme.disabledContainer
@@ -250,20 +266,20 @@ SpinBox : ControlBase {
         // The keyboard's focus shows, as on every other control: a box
         // that is not editable has no caret to show it, and Tab landed
         // here with nothing on the screen to say so. The style's ring.
-        if !control.outlined {
+        if control.dil_ownBox {
             FocusRing {
                 anchors.fill: parent
                 shown: control.visualFocus
                 cornerRadius: control.cornerRadius
             }
         }
-        if control.outlined {
+        if !control.dil_ownBox {
             TextFieldBox {
                 anchors.fill: parent
                 // The box's focus, not only the field's: not editable, the focus
                 // is the box itself (the container reads control.activeFocus).
                 focused: control.visualFocus
-                hovered: false
+                hovered: control.hovered
                 active: control.enabled
             }
         }

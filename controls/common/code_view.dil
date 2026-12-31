@@ -72,7 +72,7 @@ CodeView : Item {
     property color  gutterTextColor: Theme.placeholderText
     property color  markerColor: Theme.error
     property color  currentColor: Dil.alpha(Theme.accent, 0.22)
-    property color  arrowColor: Theme.accent
+    property color  arrowColor: Theme.accentInk
     // A neutral veil, where the current line's is the accent's: both were a
     // tint of the accent (the highlight is one in every style), and the line
     // a debugger stopped on could not be told from the one picked (controls
@@ -418,16 +418,22 @@ CodeView : Item {
                 font.pixelSize: control.fontSize
                 color: line == control.currentLine ? control.arrowColor : control.gutterTextColor
             }
-            Text {
+            // Drawn: as the glyph it was, a font without it showed a box
+            // (controls audit 2026-12-31).
+            Shape {
                 visible: line == control.currentLine
-                x: control.gutterWidth - control.arrowWidth
-                width: control.arrowWidth
-                height: control.lineHeight
-                horizontalAlignment: Text.AlignHCenter
-                verticalAlignment: Text.AlignVCenter
-                text: "▶"
-                font.pixelSize: control.fontSize * 0.8
-                color: control.arrowColor
+                width: control.fontSize * 0.6
+                height: control.fontSize * 0.7
+                x: control.gutterWidth - control.arrowWidth + (control.arrowWidth - width) * 0.5
+                y: (control.lineHeight - height) * 0.5
+                ShapePath {
+                    strokeColor: "#00000000"
+                    fillColor: control.arrowColor
+                    startX: 0
+                    startY: 0
+                    PathLine { x: control.fontSize * 0.6; y: control.fontSize * 0.35 }
+                    PathLine { x: 0; y: control.fontSize * 0.7 }
+                }
             }
             MouseArea {
                 anchors.fill: parent

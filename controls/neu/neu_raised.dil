@@ -31,7 +31,7 @@ NeuRaised : Item {
 
     // 0 up, 1 down.
     property real down: art.sunk ? 1 : 0
-    Behavior on down { NumberAnimation { duration: art.sunk ? 100 : 250; easing.type: Easing.OutCubic } }
+    Behavior on down { NumberAnimation { duration: Theme.reduceMotion ? 0 : art.sunk ? 100 : 250; easing.type: Easing.OutCubic } }
     readonly property real up: art.flat ? 0 : 1 - art.down
 
     RectangularShadow {

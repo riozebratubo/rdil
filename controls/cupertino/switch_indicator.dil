@@ -25,7 +25,7 @@ SwitchIndicator : Item {
     readonly property bool on: art.position > 0.5
 
     property real thumbW: Theme.switchThumbSize + (art.active && art.pressed ? 5 : 0)
-    Behavior on thumbW { NumberAnimation { duration: 120; easing.type: Easing.OutQuad } }
+    Behavior on thumbW { NumberAnimation { duration: Theme.reduceMotion ? 0 : 120; easing.type: Easing.OutQuad } }
 
     readonly property real thumbH: Theme.switchThumbSize
     readonly property real inset: (art.trackH - art.thumbH) * 0.5

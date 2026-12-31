@@ -383,6 +383,12 @@ SwipeDelegate : ControlBase {
             control.dil_pressY = control.height * 0.5
             control.pressed()
             accepted = true
+        } else if (key == Dil.Key_Return || key == Dil.Key_Enter) && !isAutoRepeat && control.enabled
+                  && (modifiers == Dil.NoModifier || modifiers == Dil.KeypadModifier) {
+            // Return and Enter are the tap too, as on an ItemDelegate beside
+            // it (controls audit 2026-12-31).
+            if control.swipe_position == 0 { control.clicked() } else { control.swipeClose() }
+            accepted = true
         } else if (key == Dil.Key_Left || key == Dil.Key_Right) &&
                   (modifiers == Dil.NoModifier || modifiers == Dil.KeypadModifier) {
             accepted = control.dil_swipeKey(key == Dil.Key_Right)

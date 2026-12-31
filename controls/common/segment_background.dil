@@ -14,6 +14,10 @@ SegmentBackground : Rectangle {
     property real  cornerRadius: Theme.buttonRadius
     // The chosen segment's fill rather than the whole row's.
     property bool  chosen: false
+    // The veil of a segment under the pointer or held, in the chosen one's shape.
+    property bool  veil: false
+    // Off, `fill` is the greyed one already.
+    property bool  active: true
     // Whether the shape reaches the row's left-hand and right-hand end, as
     // it is seen: the whole row reaches both.
     property bool  leftEnd: true

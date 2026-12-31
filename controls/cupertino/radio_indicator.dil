@@ -27,7 +27,7 @@ RadioIndicator : Item {
                                : Theme.indicatorColor
 
     property real dot: art.checked ? (art.pressed ? 8 : 12) : (art.pressed && art.active ? 6 : 0)
-    Behavior on dot { NumberAnimation { duration: 100; easing.type: Easing.OutQuad } }
+    Behavior on dot { NumberAnimation { duration: Theme.reduceMotion ? 0 : 100; easing.type: Easing.OutQuad } }
 
     width: art.box
     height: art.box

@@ -44,6 +44,6 @@ PickerHandle : Item {
         radius: 12
         color: "transparent"
         border.width: 2
-        border.color: Theme.accent
+        border.color: Theme.accentInk
     }
 }

@@ -73,13 +73,12 @@ SliderGroove : Item {
         y: art.vertical ? (art.room - art.along) : (art.height - art.handleSize) * 0.5
         width: art.handleSize
         height: art.handleSize
-        opacity: art.active ? 1 : 0.5
 
         RectangularGlow {
             glowRadius: 4
             cornerRadius: art.handleSize * 0.5 + 4
             spread: 0
-            color: Dil.rgba(0, 0, 0, art.pressed ? 0.28 : 0.2)
+            color: Dil.rgba(0, 0, 0, !art.active ? 0.1 : art.pressed ? 0.28 : 0.2)
             x: 0
             y: 2
             width: art.handleSize
@@ -88,7 +87,9 @@ SliderGroove : Item {
         Rectangle {
             anchors.fill: parent
             radius: art.handleSize * 0.5
-            color: Theme.handleColor
+            // Half-way to the page while disabled, and solid: at half opacity
+            // the groove showed through it (controls audit 2026-12-31).
+            color: art.active ? Theme.handleColor : Dil.tint(Theme.surface, Dil.alpha(Theme.handleColor, 0.5))
             border.width: Theme.dark ? 0 : 0.5
             border.color: "#0000000f"
         }

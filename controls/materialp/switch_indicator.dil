@@ -43,7 +43,7 @@ SwitchIndicator : Item {
                            : Theme.switchTrackColor
         border.width: art.checked ? 0 : 2
         border.color: art.active ? Theme.switchTrackOutline : Dil.alpha(Theme.onSurface, 0.12)
-        animate color { duration: 150ms }
+        Behavior on color { ColorAnimation { duration: Theme.reduceMotion ? 0 : 150 } }
     }
 
     StateLayer {
@@ -72,7 +72,7 @@ SwitchIndicator : Item {
         color: !art.active ? (art.checked ? Theme.surface : Dil.alpha(Theme.onSurface, Theme.dark ? 0.1 : 0.38))
              : art.checked ? Theme.switchThumbOnColor
                            : Theme.switchThumbColor
-        animate color { duration: 150ms }
+        Behavior on color { ColorAnimation { duration: Theme.reduceMotion ? 0 : 150 } }
     }
 
     // The keyboard's ring, round the switch itself: 2 dp of Theme.onSurface,

@@ -37,7 +37,7 @@ SwitchIndicator : Item {
         color: !art.active ? Theme.disabledContainer
              : art.checked ? Theme.switchTrackOnColor
                            : Theme.switchTrackColor
-        animate color { duration: 150ms }
+        Behavior on color { ColorAnimation { duration: Theme.reduceMotion ? 0 : 150 } }
     }
 
     StateLayer {
@@ -74,7 +74,7 @@ SwitchIndicator : Item {
             color: !art.active ? Dil.tint(Theme.surface, Theme.disabledText)
                  : art.checked ? Theme.switchThumbOnColor
                                : Theme.switchThumbColor
-            animate color { duration: 150ms }
+            Behavior on color { ColorAnimation { duration: Theme.reduceMotion ? 0 : 150 } }
         }
     }
 

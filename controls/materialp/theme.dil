@@ -123,7 +123,7 @@ global Theme {
     property color surface:            dark ? "#1c1b1f" : "#fffbfe"
     property color onSurface:          dark ? "#e6e1e5" : "#1c1b1f"
     property color surfaceVariant:     dark ? "#333333" : "#e0e0e0"
-    property color onSurfaceVariant:   dark ? "#959296" : "#767476"
+    property color onSurfaceVariant:   dark ? "#a3a0a4" : "#767476"
     // Cards, tab and nav bars are the surface itself; menus, dialogs, drawers
     // and lists are white. In the dark theme a raised surface is lighter:
     // white over it by its elevation (1, 4, 8 and 24 dp).
@@ -250,11 +250,19 @@ global Theme {
     property color flatButtonTextColor:         onSurface
     property color checkedButtonColor:          buttonColor
     property color checkedButtonTextColor:      accentInk
+    // A SegmentedButton's row and its chosen segment.
+    property color segmentColor:                buttonColor
+    property color segmentChosenColor:          Dil.tint(surface, Dil.alpha(accent, dark ? 0.3 : 0.2))
+    // Solid: it lies on the row.
+    property color segmentChosenDisabledColor:  Dil.tint(surface, Dil.alpha(accent, 0.12))
     property color disabledButtonColor:         disabledContainer
     property color disabledButtonTextColor:     disabledText
     property color highlightedCheckedButtonColor:  Dil.tint(accent, "#00000033")
-    property color checkedDisabledButtonColor:     Dil.alpha(accent, 0.3)
-    property color checkedDisabledButtonTextColor: disabledButtonTextColor
+    // As the checked one is: the fill an unchecked one has and the label in the
+    // accent. (An accent fill, faded, was more than it showed while enabled;
+    // controls audit 2026-12-31.)
+    property color checkedDisabledButtonColor:     disabledButtonColor
+    property color checkedDisabledButtonTextColor: Dil.alpha(accentInk, 0.6)
     property color buttonOutline:               "#00000000"
     property real  buttonOutlineWidth:          0
     property real  buttonRadius:                20
@@ -486,6 +494,8 @@ global Theme {
     function platformMenuCascade() -> bool reads() native { return rdil_ui::screen::platform::is_desktop(cx); }
     function platformMenuShowDelay() -> int reads() native { return rdil_ui::screen::platform::menu_show_delay_ms(cx); }
     property color menuColor:            surfaceContainerHigh
+    // A MenuBar's strip.
+    property color menuBarColor:         dark ? menuColor : "#f3edf7"
     property real  menuRadius:           4
     property real  menuPadding:          8
     // Clear of the screen's edges by the spec's 8: at 0 a menu opened near an
@@ -654,16 +664,17 @@ global Theme {
 
     // ---- TimePicker ----------------------------------------------------------
     //
-    // The clock: a 256 dp white dial, the hand and its mark in the accent,
+    // The clock: a 256 dp dial, the hand and its mark in the accent,
     // the chosen box tinted with it.
 
     property real  timePickerDialSize:           256
-    property color timePickerDialColor:          dark ? "#2b2930" : "#ffffff"
+    // (controls audit 2026-12-31: white, it did not show on the dialog)
+    property color timePickerDialColor:          dark ? "#2b2930" : "#ece6f0"
     property color timePickerHandColor:          accent
     property color timePickerOnHandColor:        onAccent
     property color timePickerNumberColor:        onSurface
-    property color timePickerInnerNumberColor:   onSurfaceVariant
-    property color timePickerBoxColor:           dark ? "#2b2930" : "#ffffff"
+    property color timePickerInnerNumberColor:   dark ? onSurfaceVariant : "#635f66"
+    property color timePickerBoxColor:           dark ? "#2b2930" : "#ece6f0"
     property color timePickerOnBoxColor:         onSurface
     property color timePickerSelectedBoxColor:   Dil.tint(surface, Dil.alpha(accent, 0.24))
     property color timePickerOnSelectedBoxColor: accentInk

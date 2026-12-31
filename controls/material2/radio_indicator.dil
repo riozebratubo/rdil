@@ -34,7 +34,7 @@ RadioIndicator : Item {
 
     // The dot: 10 dp when the ring is lit, none otherwise, over 100 ms.
     property real dot: art.lit ? 10 : 0
-    Behavior on dot { NumberAnimation { duration: 100 } }
+    Behavior on dot { NumberAnimation { duration: Theme.reduceMotion ? 0 : 100 } }
 
     width: art.box
     height: art.box

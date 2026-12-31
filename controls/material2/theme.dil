@@ -238,10 +238,16 @@ global Theme {
     property color flatButtonTextColor:         onSurface
     property color checkedButtonColor:          secondaryContainer
     property color checkedButtonTextColor:      onSurface
+    // A SegmentedButton's row and its chosen segment.
+    property color segmentColor:                dark ? buttonColor : "#eeeeee"
+    property color segmentChosenColor:          checkedButtonColor
+    // Solid: it lies on the row.
+    property color segmentChosenDisabledColor:  Dil.tint(surface, checkedDisabledButtonColor)
     property color disabledButtonColor:         disabledContainer
     property color disabledButtonTextColor:     disabledText
     property color highlightedCheckedButtonColor:  Dil.tint(accent, "#00000033")
-    property color checkedDisabledButtonColor:     Dil.alpha(accent, 0.3)
+    // Fainter than the checked fill, an accent at 0.12 or 0.24 of the surface.
+    property color checkedDisabledButtonColor:     Dil.alpha(accent, dark ? 0.16 : 0.1)
     property color checkedDisabledButtonTextColor: disabledButtonTextColor
     property color buttonOutline:               "#00000000"
     property real  buttonOutlineWidth:          0
@@ -303,7 +309,8 @@ global Theme {
     property real  switchMinHeight:      touchTarget
     property real  switchThumbSize:      20
     property real  switchThumbOffSize:   20
-    property color switchTrackColor:     Dil.alpha(onSurface, 0.38)
+    // (controls audit 2026-12-31: the thumb was 2.2:1 on it in the light)
+    property color switchTrackColor:     Dil.alpha(onSurface, dark ? 0.38 : 0.52)
     property color switchTrackOnColor:   Dil.alpha(accentInk, 0.54)
     property color switchThumbColor:     dark ? "#bdbdbd" : "#fafafa"
     property color switchThumbOnColor:   accentInk
@@ -465,6 +472,8 @@ global Theme {
     function platformMenuCascade() -> bool reads() native { return rdil_ui::screen::platform::is_desktop(cx); }
     function platformMenuShowDelay() -> int reads() native { return rdil_ui::screen::platform::menu_show_delay_ms(cx); }
     property color menuColor:            surfaceContainerHigh
+    // A MenuBar's strip.
+    property color menuBarColor:         menuColor
     property real  menuRadius:           4
     property real  menuPadding:          8
     // Clear of the screen's edges by the spec's 8: at 0 a menu opened near an
@@ -549,7 +558,7 @@ global Theme {
     property real  splitHandleWidth:     8
     property color splitHandleColor:     outlineVariant
     property color splitHandleHoverColor:   outline
-    property color splitHandlePressedColor: accent
+    property color splitHandlePressedColor: accentInk
     // The grip across the middle of the handle: what says it can be taken
     // hold of. The line itself is a divider, 1.1 to 1.4:1 from the surface;
     // the grip is 3:1 or better (controls review 2026-12-25e).
@@ -643,7 +652,8 @@ global Theme {
     property color timePickerHandColor:          primary
     property color timePickerOnHandColor:        onPrimary
     property color timePickerNumberColor:        onSurface
-    property color timePickerInnerNumberColor:   onSurfaceVariant
+    // (controls audit 2026-12-31: a shade under 4.5:1 on the dark dial)
+    property color timePickerInnerNumberColor:   dark ? "#a8a8a8" : onSurfaceVariant
     property color timePickerBoxColor:           dark ? "#383838" : "#eeeeee"
     property color timePickerOnBoxColor:         onSurface
     property color timePickerSelectedBoxColor:   primaryContainer
@@ -673,5 +683,6 @@ global Theme {
     property color datePickerHeaderColor:       onSurface
     property color datePickerRangeColor:        Dil.alpha(primary, 0.12)
     property color datePickerOnRangeColor:      onSurface
-    property color datePickerErrorColor:        error
+    // (controls audit 2026-12-31: 3.8:1 on the dark dialog)
+    property color datePickerErrorColor:        dark ? "#e58b99" : error
 }
