@@ -86,7 +86,11 @@ Button : ButtonBase {
     textColor: control.flat ? (control.checked ? Theme.flatCheckedButtonTextColor
                                             : control.highlighted ? Theme.flatHighlightedButtonTextColor
                                                                   : control.Material_foreground)
-                            : control.checked ? Theme.checkedButtonTextColor
+                            // Highlighted and checked, the ink of that fill: it kept the
+                            // checked label's, the accent's own on an accent fill
+                            // (materialp, neu; controls audit 2027-01-01).
+                            : control.checked ? (control.highlighted ? Theme.highlightedCheckedButtonTextColor
+                                                                     : Theme.checkedButtonTextColor)
                             : control.highlighted ? Theme.highlightedButtonTextColor
                             : control.Material_foreground
     // A disabled flat button that is checked -- a toolbar toggle that is on

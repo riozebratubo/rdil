@@ -41,8 +41,29 @@ ToolButton : Button {
                                                                         : Theme.checkedButtonColor)
                                  : control.highlighted ? Theme.highlightedButtonColor
                                  : control.Material_background)
+              : control.dil_barInk ? (control.checked ? Dil.alpha(control.Material_foreground, 0.24)
+                                      : control.highlighted ? Dil.alpha(control.Material_foreground, 0.12)
+                                      : Theme.flatButtonColor)
               : control.checked ? Theme.flatCheckedButtonColor
               : control.highlighted ? Theme.toolButtonHighlightedColor : Theme.flatButtonColor
+    // On a bar whose ink is not the page's (a primary-coloured bar: dilc
+    // hands Theme.toolBarButtonColor down as Material.foreground), checked,
+    // highlighted and disabled keep the bar's ink and say their state with a
+    // wash of it: the page's accent label was pink on indigo, and the page's
+    // disabled grey all but gone there (controls audit 2027-01-01).
+    readonly property bool dil_barInk: control.flat && Theme.toolBarButtonColor != Theme.flatButtonTextColor
+                                       && control.Material_foreground == Theme.toolBarButtonColor
+    textColor: control.dil_barInk ? control.Material_foreground
+             : control.flat ? (control.checked ? Theme.flatCheckedButtonTextColor
+                               : control.highlighted ? Theme.flatHighlightedButtonTextColor
+                               : control.Material_foreground)
+             : control.checked ? (control.highlighted ? Theme.highlightedCheckedButtonTextColor
+                                                      : Theme.checkedButtonTextColor)
+             : control.highlighted ? Theme.highlightedButtonTextColor
+             : control.Material_foreground
+    disabledTextColor: control.dil_barInk ? Dil.alpha(control.Material_foreground, 0.38)
+                     : control.checked && !control.flat ? Theme.checkedDisabledButtonTextColor
+                     : Theme.disabledButtonTextColor
     minWidth: Theme.toolButtonMinWidth
     minHeight: Theme.toolButtonMinHeight
     // On a touch screen it is pressed as a touch target, however small the

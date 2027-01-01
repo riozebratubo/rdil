@@ -128,6 +128,7 @@ TimePickerDialog : Item {
                 is24Hour: control.is24Hour
                 showModeToggle: control.showModeToggle
                 dialSize: control.dil_dial
+                toggleColor: Theme.dialogButtonsFilled ? Theme.flatButtonTextColor : Theme.dialogButtonColor
                 onEdited: {
                     control.hour = picker.hour
                     control.minute = picker.minute

@@ -205,9 +205,12 @@ NavigationItem : ButtonBase {
             Rectangle {
                 id: bigBadge
                 visible: control.badge != ""
-                height: Theme.navBadgeSize
-                width: Math.max(Theme.navBadgeSize, badgeText.implicitWidth + 8)
-                radius: Theme.navBadgeSize * 0.5
+                // As tall as its number asks at a large text size: the pill
+                // kept navBadgeSize and the digits were cut at its foot
+                // (controls audit 2027-01-01).
+                height: Math.max(Theme.navBadgeSize, badgeText.implicitHeight + 2)
+                width: Math.max(bigBadge.height, badgeText.implicitWidth + 8)
+                radius: bigBadge.height * 0.5
                 color: Theme.navBadgeColor
                 x: Math.round(control.dil_mirrored ? control.dil_iconCX - 4 - width : control.dil_iconCX + 4)
                 y: Math.round(control.dil_iconCY - control.icon_width * 0.5 - Theme.navBadgeSize * 0.4)

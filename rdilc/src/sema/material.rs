@@ -193,7 +193,9 @@ impl Sema<'_> {
         while let Some(x) = up {
             let c = self.decl.components.get(&f.elem(x).kind).copied();
             if let Some(ci) = c {
-                if self.based_on(f, c, "ToolBar") || self.based_on(f, c, "LargeTopAppBar") {
+                // An EditableToolBar too: its pieces had the page's ink, black on a
+                // primary-coloured bar (controls audit 2027-01-01).
+                if self.based_on(f, c, "ToolBar") || self.based_on(f, c, "LargeTopAppBar") || self.based_on(f, c, "EditableToolBar") {
                     return Some(token);
                 }
                 if declares_overlay(f, &f.components[ci.idx()]) || POPUPS.iter().any(|p| self.based_on(f, c, p)) {

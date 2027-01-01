@@ -85,6 +85,8 @@ EditableToolBar : ControlBase {
     property real  outlineRadius: 4
     property color ghostColor: Theme.base
     property color ghostBorderColor: Theme.accent
+    // What the dragged piece's glyph or name is written in, on ghostColor.
+    property color ghostTextColor: Theme.onSurface
     property color dividerColor: Theme.outlineVariant
     property real  dividerHeight: 18
     // A divider's handle while arranged; below 0, the row's height.
@@ -94,7 +96,10 @@ EditableToolBar : ControlBase {
     // Empty: ⋯ and ☰ are drawn, the rows have none.
     property string iconFamily: ""
     property real   glyphSize: 16
-    property color  glyphColor: Theme.onSurface
+    // The bar's own button ink, as the ToolButtons beside them are drawn in
+    // (it was the page's text colour: black dots beside accent buttons, and
+    // on a coloured bar whatever the page had; controls audit 2027-01-01).
+    property color  glyphColor: Theme.toolBarButtonColor
     property string moreGlyph: ""
     property string menuGlyph: ""
     property string editGlyph: ""
@@ -715,7 +720,7 @@ EditableToolBar : ControlBase {
             text: ghost.glyph
             font.family: control.dil_familyOf(ghost.key, control.dil_version)
             font.pixelSize: control.glyphSize
-            color: control.glyphColor
+            color: control.ghostTextColor
         }
         Image {
             visible: ghost.glyph == "" && ghost.icon != ""
@@ -739,7 +744,7 @@ EditableToolBar : ControlBase {
             elide: Text.ElideRight
             text: control.pieceText(ghost.key)
             font.pixelSize: Theme.fontSize
-            color: control.glyphColor
+            color: control.ghostTextColor
         }
     }
 

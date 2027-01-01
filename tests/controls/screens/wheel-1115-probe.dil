@@ -16,7 +16,7 @@ Ctl1115Wheel : Item {
         TabBar { id: tabs; width: 500; currentIndex: 3; wheelEnabled: true
             TabButton { text: "a" } TabButton { text: "b" } TabButton { text: "c" } TabButton { text: "d" }
             TabButton { text: "e" } TabButton { text: "f" } TabButton { text: "g" } }
-        TimePicker { id: clock; hour: 11; minute: 59; is24Hour: false; inputMode: "keyboard"; onEdited: { root.log += "e" } }
+        TimePicker { id: clock; hour: 11; minute: 59; is24Hour: false; inputMode: "keyboard"; stackedInput: false; onEdited: { root.log += "e" } }
     }
 
     CodeView {

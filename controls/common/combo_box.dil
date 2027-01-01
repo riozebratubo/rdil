@@ -286,7 +286,10 @@ ComboBox : ControlBase {
     // no width a screen wrote -- 462 dp in a column of 180, and off the edge
     // of a phone (controls audit 2027-01-01). Past the floor the text is cut
     // with an ellipsis, as a TextField's box is as wide as it is told.
-    readonly property real dil_floor: 112
+    // The floor grows with the system's text size, as what it holds does: at
+    // 1.5 a word that fits at 1 was cut to three letters (controls audit
+    // 2027-01-01, the second).
+    readonly property real dil_floor: 112 * Math.max(1, Screen.fontScale)
     minWidth: !Theme.comboBoxFillsWidth ? 0
             : Math.max(Theme.comboBoxMinWidth,
                        Math.min(control.dil_floor,

@@ -861,8 +861,11 @@ impl Flickable {
             return (false, want);
         }
         if l.mode == 1 {
-            // the content rests with the gap open while refreshing
-            if holding && self.v.pos < 0.0 && !self.v.flinging {
+            // the content rests with the gap open while refreshing -- also when the app
+            // began the refresh with the list at its top and no pull: the gap stayed shut
+            // and the spinner was drawn half above the list's edge (controls audit
+            // 2027-01-01). Scrolled down, the list is left where it is.
+            if holding && (self.v.pos < 0.0 || (self.refreshing && self.v.pos == 0.0)) && !self.v.flinging {
                 self.v.vel = 0.0;
                 self.v.pos = -hold + (self.v.pos + hold) * (-12.0 * dt).exp();
                 if (self.v.pos + hold).abs() < 0.5 {
@@ -1626,6 +1629,11 @@ impl Tree {
         };
         let frame = self.frame(id);
         let l = f.pull_look;
+        // In the gap there is nothing to draw in while it is shut (a refreshing list
+        // scrolled down): the spinner stood half over the first row.
+        if l.mode == 1 && f.pull < 0.5 {
+            return;
+        }
         let dp = if c.scale > 0.0 { c.scale } else { 1.0 };
         let thr = (l.threshold * dp).max(1.0);
         let k = (f.pull / thr).min(1.0);

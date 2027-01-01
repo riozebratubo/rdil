@@ -81,7 +81,10 @@ PullToRefresh : Item {
         x: (control.width - width) * 0.5
         y: Theme.pullMode == 1 ? (control.pullDistance - height) * 0.5
                                : control.pullDistance - height
-        visible: control.pullDistance > 0.5 || control.refreshing
+        // In the gap (pullMode 1) only while the gap is open: a refreshing
+        // list scrolled down has none, and the indicator stood half over its
+        // first row.
+        visible: control.pullDistance > 0.5 || (control.refreshing && Theme.pullMode != 1)
     }
 
     readonly property int dil_count: control.dil_target.refreshCount

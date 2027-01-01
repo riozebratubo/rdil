@@ -153,7 +153,7 @@ controls that only show it and ask to change it.
 A checked button is drawn with the style's checked colours
 (`Theme.checkedButtonColor`, and `flatCheckedButtonColor` for a flat one -- a
 toolbar toggle). A highlighted one takes `Theme.highlightedCheckedButtonColor`
-when checked, so it reads differently on and off, and a disabled one stays
+when checked (its label `Theme.highlightedCheckedButtonTextColor`), so it reads differently on and off, and a disabled one stays
 readable as on with `Theme.checkedDisabledButtonColor` (and
 `checkedDisabledButtonTextColor`). Several checkable buttons can be made one-of-a-set with
 `autoExclusive: true` (siblings) or a `ButtonGroup` -- see

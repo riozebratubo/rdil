@@ -62,7 +62,8 @@ DelayButton : Button {
     // fill while it is neither checked nor highlighted.
     Material.foreground: Theme.buttonTextColor
     Material.background: Theme.buttonColor
-    textColor: control.checked ? Theme.checkedButtonTextColor
+    textColor: control.checked ? (control.highlighted ? Theme.highlightedCheckedButtonTextColor
+                                                      : Theme.checkedButtonTextColor)
              : control.highlighted ? Theme.highlightedButtonTextColor
              : control.Material_foreground
     background: control.checked ? (control.highlighted ? Theme.highlightedCheckedButtonColor

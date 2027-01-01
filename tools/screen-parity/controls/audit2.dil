@@ -1,0 +1,76 @@
+// What the controls audit of 2027-01-01 (the fifth) changed: a highlighted button that
+// is checked, tool buttons in every state on a bar and on an EditableToolBar with its own
+// two buttons, a badge, a time picker's typed boxes (compact and full), a list whose
+// refresh the app begins, and a date dialog with the time under the calendar. `go`
+// drives it.
+Screen : VerticalLayout {
+    id: root
+    property int  go: 0
+    property bool on: true
+    property bool busy: false
+    property bool compact: true
+    spacing: 6
+
+    onGoChanged: {
+        if go == 1 { root.on = !root.on }
+        if go == 2 { root.busy = !root.busy }
+        if go == 3 { root.compact = !root.compact }
+        if go == 4 { due.open() }
+        if go == 5 { due.close() }
+        if go == 6 { alarm.open() }
+        if go == 7 { alarm.close() }
+        if go == 8 { edit.startEdit() }
+        if go == 9 { Theme.dark = !Theme.dark }
+    }
+
+    ToolBar {
+        width: fill
+        ToolButton { text: "Plain" }
+        ToolButton { text: "On"; checkable: true; checked: root.on }
+        ToolButton { text: "High"; highlighted: true }
+        ToolButton { text: "Off"; enabled: false }
+        DelayToolButton { text: "Hold"; checked: root.on }
+    }
+    EditableToolBar {
+        id: edit
+        width: fill
+        menuButton: true
+        ToolButton { EditableToolBar.key: "a"; text: "Back" }
+        ToolButton { EditableToolBar.key: "b"; text: "Find" }
+        EditableToolBarDivider {}
+        ToolButton { EditableToolBar.key: "c"; text: "Share" }
+        ToolButton { EditableToolBar.key: "d"; text: "Words that are long" }
+        ToolButton { EditableToolBar.key: "e"; text: "More words here" }
+    }
+
+    HorizontalLayout {
+        spacing: 8
+        Button { text: "High"; highlighted: true; checkable: true; checked: root.on }
+        Button { text: "Checked"; checkable: true; checked: root.on }
+        DelayButton { text: "Held"; highlighted: true; checked: root.on }
+        ComboBox { model: ["Disabled"]; enabled: false }
+    }
+
+    NavigationBar {
+        width: fill
+        NavigationItem { text: "Home"; icon.glyph: "*" }
+        NavigationItem { text: "Mail"; icon.glyph: "+"; badge: root.on ? "12" : "3" }
+    }
+
+    TimePicker { id: clock; hour: 19; minute: 5; is24Hour: false; inputMode: "keyboard"; stackedInput: root.compact; showModeToggle: true }
+
+    PullToRefresh {
+        width: fill
+        height: 150
+        refreshing: root.busy
+        ListView {
+            width: fill
+            height: fill
+            model: ["One", "Two", "Three"]
+            delegate: ItemDelegate { text: modelData; width: fill }
+        }
+    }
+
+    DatePickerDialog { id: due; selectedDate: Date.ymd(2026, 8, 21); showTime: true }
+    TimePickerDialog { id: alarm; hour: 7; minute: 30; inputMode: "keyboard" }
+}

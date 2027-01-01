@@ -154,6 +154,12 @@ DatePickerDialog : Item {
         width: Math.min(picker.implicitWidth + dlg.leftPadding + dlg.rightPadding + 8, Screen.width - 2 * Theme.popupMargin)
         standardButtons: Dialog.Ok | Dialog.Cancel
         disabledButtons: picker.valid ? Dialog.NoButton : Dialog.Ok
+        // It opens in a field only where the date is typed. With the
+        // calendar up the time's hour box was the "first field": it took the
+        // focus, and a dialog taller than its window opened scrolled down to
+        // it -- the month's row gone or cut through (controls audit
+        // 2027-01-01).
+        fieldFocus: picker.inputMode == "keyboard"
         okText: control.okText
         cancelText: control.cancelText
         // Escape (or Back) on the page of years or of months goes back to
@@ -245,6 +251,10 @@ DatePickerDialog : Item {
             Button {
                 visible: control.showToday
                 flat: true
+                // In the ink of the dialog's own text buttons: it was black
+                // beside an accent Cancel and OK where the two inks differ
+                // (material2, materialp; controls audit 2027-01-01).
+                Material.foreground: Theme.dialogButtonsFilled ? Theme.flatButtonTextColor : Theme.dialogButtonColor
                 text: control.todayText
                 enabled: picker.todayAllowed
                 onClicked: { control.dil_today() }

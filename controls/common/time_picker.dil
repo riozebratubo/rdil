@@ -32,6 +32,17 @@ TimePicker : Item {
     // a DatePicker's mode button does. Off unless asked: a screen that has
     // its own stays as it is.
     property bool   showModeToggle: false
+    // The typed boxes' compact look: + above each number, - below it
+    // (SpinBox's `stacked`). By itself where two full boxes and the colon
+    // are wider than a dialog on this screen leaves them: on a 360 dp phone
+    // the minutes' + was cut off at the dialog's edge in every style but
+    // simple (controls audit 2027-01-01). A screen that knows its room
+    // better writes it.
+    property bool   stackedInput: control.dil_typedRow > Screen.width - 2 * Theme.popupMargin - 2 * Theme.dialogPadding - 8
+    readonly property real dil_typedRow: 2 * 144 + 32
+    // The mode button's ink: a flat button's; a TimePickerDialog gives it
+    // its own text buttons'.
+    property color  toggleColor: Theme.flatButtonTextColor
     property string typeText: dTr("Type the time")
     property string dialText: dTr("Use the clock")
 
@@ -54,6 +65,7 @@ TimePicker : Item {
     // kept their size while the dial under them scaled), and grow with their
     // text, which follows the system's font size.
     readonly property real dil_hk: Math.min(1, control.dil_k)
+    readonly property real dil_tk: Math.max(1, Screen.fontScale)
     readonly property real dil_cell: 40 * control.dil_k
     readonly property bool pm: control.hour >= 12
     readonly property int  hour12: control.hour % 12 == 0 ? 12 : control.hour % 12
@@ -197,8 +209,11 @@ TimePicker : Item {
                 spacing: 6
                 Rectangle {
                     id: hourBox
-                    width: Math.max(96 * control.dil_hk, hourText.implicitWidth + 16)
-                    height: Math.max(80 * control.dil_hk, hourText.implicitHeight + 8)
+                    // The box grows with the system's text size as its digits
+                    // do: at 1.5 they reached its edges (controls audit
+                    // 2027-01-01).
+                    width: Math.max(96 * control.dil_hk * control.dil_tk, hourText.implicitWidth + 16)
+                    height: Math.max(80 * control.dil_hk * control.dil_tk, hourText.implicitHeight + 8)
                     radius: Theme.timePickerBoxRadius
                     color: control.mode == "hour" ? Theme.timePickerSelectedBoxColor : Theme.timePickerBoxColor
                     activeFocusOnTab: true
@@ -253,8 +268,8 @@ TimePicker : Item {
                 }
                 Rectangle {
                     id: minuteBox
-                    width: Math.max(96 * control.dil_hk, minuteText.implicitWidth + 16)
-                    height: Math.max(80 * control.dil_hk, minuteText.implicitHeight + 8)
+                    width: Math.max(96 * control.dil_hk * control.dil_tk, minuteText.implicitWidth + 16)
+                    height: Math.max(80 * control.dil_hk * control.dil_tk, minuteText.implicitHeight + 8)
                     radius: Theme.timePickerBoxRadius
                     color: control.mode == "minute" ? Theme.timePickerSelectedBoxColor : Theme.timePickerBoxColor
                     activeFocusOnTab: true
@@ -562,6 +577,7 @@ TimePicker : Item {
                 to: control.is24Hour ? 23 : 12
                 value: control.is24Hour ? control.hour : control.hour12
                 editable: true
+                stacked: control.stackedInput
                 // Round the clock, as Up and Down on the boxes above go: 12 up
                 // is 1, and 59 minutes up is 00 (it stopped at either end).
                 wrap: true
@@ -586,6 +602,7 @@ TimePicker : Item {
                 to: 59
                 value: control.minute
                 editable: true
+                stacked: control.stackedInput
                 wrap: true
                 textFromValue: function(value, locale) { return control.pad(value) }
                 onValueModified: { control.dil_set(control.hour, value) }
@@ -597,6 +614,7 @@ TimePicker : Item {
             visible: control.showModeToggle
             anchors.horizontalCenter: parent.horizontalCenter
             flat: true
+            Material.foreground: control.toggleColor
             text: control.inputMode == "dial" ? control.typeText : control.dialText
             onClicked: { control.inputMode = control.inputMode == "dial" ? "keyboard" : "dial" }
         }

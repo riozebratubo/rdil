@@ -145,12 +145,13 @@ So saving only the order would be wrong: without `known`, the bar cannot tell
 | `outlineColor` | `Theme.outline` | the box round each piece while arranging |
 | `outlineRadius` | 4 | |
 | `ghostColor`, `ghostBorderColor` | `Theme.base`, `Theme.accent` | the piece under the pointer while it is dragged |
+| `ghostTextColor` | `Theme.onSurface` | its glyph or name |
 | `dividerColor` | `Theme.outlineVariant` | |
 | `dividerHeight` | 18 | |
 | `dividerEditWidth` | 10 | a divider's handle while arranging |
 | `dividerEditHeight` | -1 | the handle's height; below 0, the row's |
 | `iconFamily` | `""` | the font of every glyph below and of the pieces' `EditableToolBar.glyph` |
-| `glyphSize`, `glyphColor` | 16, `Theme.onSurface` | |
+| `glyphSize`, `glyphColor` | 16, `Theme.toolBarButtonColor` | the ⋯ and ☰ buttons: the bar's button ink |
 | `moreGlyph`, `menuGlyph` | `""` | the ⋯ and ☰ buttons; empty: three dots / three bars, drawn |
 | `editGlyph`, `saveGlyph`, `discardGlyph`, `resetGlyph`, `deleteGlyph`, `insertGlyph`, `dividerGlyph` | `""` | the built-in menu rows; empty: no glyph |
 | `menuWidth` | 260 | every built-in menu |

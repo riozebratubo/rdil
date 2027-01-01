@@ -373,6 +373,10 @@ global Theme {
     // own fill, where the checked one is the highlighted one already, or the
     // two looked the same on and off (review 2026-11-24d #11).
     property color highlightedCheckedButtonColor: Dil.darker(highlightedButtonColor, 1.25)
+    // ...and its label: what reads on that fill. It was the checked label
+    // colour whatever the fill, the accent's own ink on the accent in the
+    // styles whose checked button is not filled (controls audit 2027-01-01).
+    property color highlightedCheckedButtonTextColor: highlightedButtonTextColor
     // A checked button that is disabled: a faded trace of the checked fill
     // (and, where that fill is the unchecked one, a faded checked label), so
     // a toggle that is on but may not change now reads as on beside an off
