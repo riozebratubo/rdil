@@ -76,6 +76,9 @@ GalleryButtons : ApplicationWindow {
             Button {
                 id: own
                 text: "Own background"
+                // Its own fill, so its own ink: the style's label colour is
+                // for the style's fill (white on the accent, in Simple).
+                textColor: Theme.onSurface
                 background: Rectangle {
                     color: own.down ? Theme.tertiary : Theme.surfaceContainerHighest
                     radius: 4
@@ -184,13 +187,7 @@ GalleryChecks : ApplicationWindow {
             width: fill
             checked: true
             text: "Download over mobile data as well as Wi-Fi, which may cost money"
-            contentItem: Text {
-                text: wrapping.text
-                color: Theme.onSurface
-                font.pixelSize: wrapping.font.pixelSize
-                leftPadding: wrapping.indicator.width + wrapping.spacing
-                wrapMode: Text.WordWrap
-            }
+            wrapMode: "WordWrap"
         }
     }
 }
@@ -578,6 +575,8 @@ GalleryNavigation : ApplicationWindow {
 
     Drawer {
         id: side
+        // The side the language reads from: the menu button's, right to left too.
+        edge: "start"
         drawerWidth: 280
         VerticalLayout {
             width: fill

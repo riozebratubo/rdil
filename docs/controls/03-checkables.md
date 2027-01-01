@@ -59,8 +59,16 @@ one in a right-to-left language -- and a CheckBox with no text centres its box
 in its own width, so the halo and the area a finger presses agree.
 
 A long label is cut with an ellipsis when the box is given less room than it
-asks for. To wrap it instead, give it a `contentItem:` that wraps, keeping
-clear of the box the way the default label does:
+asks for. To wrap it instead, write `wrapMode: "WordWrap"` (a CheckBox, a
+RadioButton and a Switch have it): the label wraps in the width the control is
+given and the control is as tall as its lines.
+
+```dil
+CheckBox { width: fill; text: "I have read the terms, and I agree to them"; wrapMode: "WordWrap" }
+```
+
+A label of your own is a `contentItem:`, keeping clear of the box the way the
+default label does:
 
 ```dil
 Consent : VerticalLayout {

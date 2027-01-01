@@ -256,3 +256,35 @@ IconLabel : Item {
         }
     }
 }
+
+// WrapLabel -- a checkable's label when it is to wrap (`wrapMode` on a
+// CheckBox, a RadioButton, a Switch): the text alone, in as many lines as the
+// width the control is given makes of it, padded clear of the indicator. A
+// Text placed by the content holder rather than worked out as IconLabel's one
+// line is: a wrapped text's height is only known once its width is. (A picture
+// is not drawn beside a wrapped label.)
+WrapLabel : Text {
+    id: label
+
+    property string words: ""
+    property string wrapping: "WordWrap"
+    property color  ink: Theme.onSurface
+    property real   fontSize: Theme.fontSize
+    property string fontFamily: ""
+    property int    fontWeight: 0
+    property bool   fontItalic: false
+    // The room kept clear at either end: the indicator's.
+    property real   padLeft: 0
+    property real   padRight: 0
+
+    text: label.words
+    wrapMode: label.wrapping
+    color: label.ink
+    font.pixelSize: label.fontSize
+    font.family: label.fontFamily
+    font.weight: label.fontWeight
+    font.italic: label.fontItalic
+    leftPadding: label.padLeft
+    rightPadding: label.padRight
+    verticalAlignment: Text.AlignVCenter
+}

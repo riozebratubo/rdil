@@ -121,10 +121,14 @@ BottomSheet : ControlBase {
 
         // The card reaches below the screen by its radius, so only the top
         // corners are round.
+        // As wide as the screen, it reaches a dp past either side as well:
+        // the rim a style's background has (simple, fluent) ran down the
+        // screen's own edges, and fluent's see-through one let a line of
+        // the page show there (controls audit 2026-12-31b).
         PopupBackground {
-            x: 0
+            x: panel.width >= control.width ? -1 : 0
             y: 0
-            width: panel.width
+            width: panel.width + (panel.width >= control.width ? 2 : 0)
             height: panel.height + Theme.sheetRadius
             fill: control.color
             cornerRadius: Theme.sheetRadius

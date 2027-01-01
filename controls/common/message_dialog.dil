@@ -225,6 +225,7 @@ MessageDialog : Item {
                 Layout.fillWidth: true
                 text: control.text
                 wrapMode: Text.WordWrap
+                horizontalAlignment: Theme.dialogAlignment
                 color: Theme.onSurfaceVariant
                 visible: control.text != ""
             }
@@ -232,6 +233,7 @@ MessageDialog : Item {
                 Layout.fillWidth: true
                 text: control.informativeText
                 wrapMode: Text.WordWrap
+                horizontalAlignment: Theme.dialogAlignment
                 color: Theme.onSurfaceVariant
                 visible: control.informativeText != ""
             }

@@ -51,6 +51,22 @@ PageIndicator : Item {
 
     callback tapped(int index)
 
+    // The current page is one there is: an index written past the last dot
+    // (or before the first), and one left past the end when `count` went
+    // down, is the nearest end's -- it was kept, and no dot was the current
+    // one (controls audit 2026-12-31b). Once the handler that wrote it is
+    // done: a screen may write the index and then the count it belongs to.
+    onCurrentIndexChanged: { Dil.callLater(dil_boundIndex) }
+    onCountChanged: { Dil.callLater(dil_boundIndex) }
+    function dil_boundIndex() {
+        if control.count <= 0 { return }
+        if control.currentIndex < 0 {
+            control.currentIndex = 0
+        } else if control.currentIndex > control.count - 1 {
+            control.currentIndex = control.count - 1
+        }
+    }
+
     width: content
     height: content
 

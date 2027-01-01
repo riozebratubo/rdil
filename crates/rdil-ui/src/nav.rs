@@ -1632,6 +1632,8 @@ struct SplitEntry {
     handle_px: f32,
     /// the display scale `size` is in the pixels of
     scale: f32,
+    /// right to left: the first pane at the right (split_mirror)
+    mirrored: bool,
     /// `()`
     replace: Option<Fire>,
 }
@@ -1640,7 +1642,7 @@ fn split_entry(cx: &mut Cx, owner: ItemId) -> usize {
     if let Some(i) = cx.nav.splits.iter().position(|s| s.owner == owner) {
         return i;
     }
-    cx.nav.splits.push(SplitEntry { owner, size: Vec::new(), ready: false, grab_i: -1, grab_j: -1, grab_a: 0.0, grab_b: 0.0, asked: Vec::new(), panes: None, handles: None, horizontal: true, handle_px: 0.0, scale: 0.0, replace: None });
+    cx.nav.splits.push(SplitEntry { owner, size: Vec::new(), ready: false, grab_i: -1, grab_j: -1, grab_a: 0.0, grab_b: 0.0, asked: Vec::new(), panes: None, handles: None, horizontal: true, handle_px: 0.0, scale: 0.0, mirrored: false, replace: None });
     cx.nav.splits.len() - 1
 }
 
@@ -1775,6 +1777,14 @@ fn split_poll(cx: &mut Cx, d: Dispatch<'_>) {
 pub fn split_hook(cx: &mut Cx, owner: ItemId, replace: Fire) {
     let i = split_entry(cx, owner);
     cx.nav.splits[i].replace = Some(replace);
+}
+
+/// Right to left: a row's first pane is at the right-hand end of the box, the handles
+/// between as before. Takes effect at the next split_place(); a drag's distance is the
+/// control's to turn over (split_drag() counts toward the end).
+pub fn split_mirror(cx: &mut Cx, owner: ItemId, mirrored: bool) {
+    let i = split_entry(cx, owner);
+    cx.nav.splits[i].mirrored = mirrored;
 }
 
 /// A new axis: the room is shared out again from scratch at the next split_place(), as on
@@ -1977,10 +1987,14 @@ pub fn split_place(cx: &mut Cx, owner: ItemId, pane_box: ItemId, handles: Option
             p.w_mode = SizeMode::Fill;
         }
     };
+    // Right to left the panes of a row run from the box's right-hand edge (split_mirror):
+    // each is placed as far from that edge as it would be from the left one.
+    let flip = horizontal && s.mirrored;
+    let box_w = frame.w;
     let mut at = 0.0f32;
     for i in 0..n {
         if is_shown[i] {
-            put(t, panes[i], at, s.size[i]);
+            put(t, panes[i], if flip { box_w - at - s.size[i] } else { at }, s.size[i]);
             at += s.size[i];
             // written here, not by a binding
             t.relayout(panes[i]);
@@ -1991,7 +2005,7 @@ pub fn split_place(cx: &mut Cx, owner: ItemId, pane_box: ItemId, handles: Option
             let seen = is_shown[i] && later[i];
             t.n(h).visible = seen;
             if seen {
-                put(t, h, at, handle_px);
+                put(t, h, if flip { box_w - at - handle_px } else { at }, handle_px);
                 at += handle_px;
             }
             t.relayout(h);

@@ -128,7 +128,8 @@ ButtonsPage : Flickable {
                 id: star
                 text: "Starred"
                 contentItem: Text {
-                    leftPadding: star.indicator.width + star.spacing
+                    leftPadding: star.mirrored ? 0 : star.indicator.width + star.spacing
+                    rightPadding: star.mirrored ? star.indicator.width + star.spacing : 0
                     text: star.checked ? "★ " + star.text : "☆ " + star.text
                     color: Theme.onSurface
                     font.pixelSize: Theme.fontSize

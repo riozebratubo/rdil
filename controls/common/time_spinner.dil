@@ -64,6 +64,12 @@ TimeSpinner : Row {
     // written and as TimePicker's boxes go (review 2026-12-22: right to left
     // they read second, minute, hour).
     LayoutMirroring.enabled: false
+    // ...and as wide as its boxes, at the end of the column it is in that the
+    // language starts from: stretched across, as a layout stretches what
+    // says nothing, its boxes stood at the left of a right-to-left screen
+    // (controls audit 2026-12-31b). A screen that wants it elsewhere writes
+    // its own `alignment:`.
+    alignment: "start"
 
     function dil_set(h: int, m: int, s: int) {
         if h != control.hour || m != control.minute || s != control.second {
@@ -140,6 +146,11 @@ TimeSpinner : Row {
         visible: !control.is24Hour
         anchors.verticalCenter: parent.verticalCenter
         flat: true
+        // In the accent's ink, as a style writes a flat button that acts:
+        // plain flat it was the page's own text colour in four styles, a
+        // word beside the boxes that nothing said could be pressed (controls
+        // audit 2026-12-31b).
+        highlighted: true
         text: control.pm ? dTr("PM") : dTr("AM")
         width: halfDay.implicitWidth + Math.max(amWord.advanceWidth, pmWord.advanceWidth)
                - (control.pm ? pmWord.advanceWidth : amWord.advanceWidth)

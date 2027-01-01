@@ -373,7 +373,11 @@ global Theme {
     // (and, where that fill is the unchecked one, a faded checked label), so
     // a toggle that is on but may not change now reads as on beside an off
     // one (review 2026-11-24d #11).
-    property color checkedDisabledButtonColor:  Dil.alpha(checkedButtonColor, checkedButtonColor.a * 0.38)
+    // Grey, as a disabled highlighted button is, and a step deeper than the
+    // plain disabled fill so that it still reads as on: it kept a wash of the
+    // accent where every other disabled button gave its colour up (controls
+    // audit 2026-12-31b).
+    property color checkedDisabledButtonColor:  Dil.alpha(onSurface, 0.24)
     property color checkedDisabledButtonTextColor: disabledButtonTextColor
     property color buttonOutline:               "#00000000"
     property real  buttonOutlineWidth:          0
@@ -642,6 +646,12 @@ global Theme {
     property real  dialogTitleFontSize:  headlineFontSize
     property bool  dialogModal:          true
     property color dialogButtonColor:    flatButtonTextColor
+    // A dialog's buttons as the style's own boxes, the accepting one the
+    // highlighted one (Fluent's ContentDialog), rather than words in
+    // dialogButtonColor; and where its title and a MessageDialog's words
+    // stand: "start", or "center" (an iOS alert).
+    property bool   dialogButtonsFilled:  false
+    property string dialogAlignment:      "start"
     // Expressive's menus: a rounder card, rows with their own rounded
     // highlight inset from its sides.
     property real  menuWidth:            200
@@ -732,6 +742,9 @@ global Theme {
     // What a Label at either end of a ToolBar keeps to its sides, on top of
     // the bar's own padding (dilc gives it, unless the Label says its own).
     property real  toolBarLabelInset:    12
+    // Where a bar's title stands in the room it is given (a Label with
+    // `stretch` after the bar's leading button): "start", or "center" (iOS).
+    property string toolBarTitleAlignment: "start"
     property color tabBarColor:          surface
     property real  tabHeight:            48
     property color tabTextColor:         onSurfaceVariant
@@ -780,6 +793,10 @@ global Theme {
     // the field's own (true), or on the outline, which is broken for it
     // (false: a style whose TextFieldBox draws that gap).
     property bool  textFieldLabelAbove:    true
+    // With the label above: the box takes that room in, so the label stands
+    // inside it, over the text -- a Material 3 filled field -- and the field
+    // is no taller for it.
+    property bool  textFieldLabelInside:   true
     // How much of its box a read-only TextField or TextArea shows.
     property real  readOnlyBoxOpacity:     0.55
     property real  textFieldPaddingX:      16

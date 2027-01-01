@@ -5,7 +5,9 @@ Fix1231 : Item {
     height: 700
 
     property bool pasteIcon: false
-    property bool above: Theme.textFieldLabelAbove
+    // (above the box and outside it: a style that takes the label's room into the box --
+    // Theme.textFieldLabelInside -- is no taller for it)
+    property bool above: Theme.textFieldLabelAbove && !Theme.textFieldLabelInside
     property real inset: Theme.toolBarLabelInset
     property bool labelInk: first.color == Theme.toolBarLabelColor
     property bool toolInk: tool.Material.foreground == Theme.toolBarButtonColor

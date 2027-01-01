@@ -8,10 +8,16 @@
 // drag along the track: let go past halfway it checks, short
 // of it it unchecks, and a drag that only wiggles springs back.
 //
+// A label too long for one line wraps with `wrapMode`, in the width the
+// switch is given, and the switch is as tall as its lines:
+//
+//     Switch { width: fill; text: "Download over mobile data as well"; wrapMode: "WordWrap" }
+//
 // Laid out : the content item spans the whole box less the padding,
 // and the indicator sits over it at the leading edge; the default label pads
-// itself clear of the indicator (`indicator.width + spacing`), so a
-// replacement does the same, as SettingsSwitch-style labels do:
+// itself clear of the indicator (`indicator.width + spacing`, on the right
+// when `mirrored`), so a replacement does the same on whichever side the
+// indicator is:
 //
 //     Switch {
 //         id: control
@@ -19,13 +25,13 @@
 //         contentItem: Text {
 //             text: control.text
 //             font: control.font
-//             leftPadding: !control.mirrored ? control.indicator.width + control.spacing : 0
+//             leftPadding: control.mirrored ? 0 : control.indicator.width + control.spacing
+//             rightPadding: control.mirrored ? control.indicator.width + control.spacing : 0
 //             wrapMode: Text.WordWrap
 //         }
 //     }
 //
-// Given a width, the content item wraps in it and the switch is as tall as its
-// lines; left to itself it is as wide as its content.
+// Left to itself it is as wide as its content.
 
 import "button_base.dil"
 import "icon_label.dil"
@@ -114,6 +120,17 @@ Switch : ButtonBase {
     Accessible.checkable: true
     Accessible.checked: control.checked
 
+    // The label on more than one line: "NoWrap" (one line, cut with an
+    // ellipsis where the control is given less room than it asks), or
+    // "WordWrap", "WrapAnywhere" or "Wrap", a Text's -- the label then wraps in
+    // the width the control is given (`width: fill`, a number, its share of a
+    // row) and the control is as tall as its lines; a wrapped label is its
+    // words alone, with no picture beside them. Until the controls audit
+    // of 2026-12-31b a label that wrapped had to be a `contentItem:` written
+    // by hand, with the padding that keeps it clear of the indicator written
+    // for both directions.
+    property string wrapMode: "NoWrap"
+
     slot indicator: indicatorHolder
     slot contentItem: labelHolder
 
@@ -137,7 +154,23 @@ Switch : ButtonBase {
         anchors.topMargin: control.topPadding
         anchors.bottomMargin: control.bottomPadding
         clip: false
+        // `wrapMode`: the label in as many lines as the control's width
+        // makes of it (WrapLabel, icon_label.dil), in place of the one line.
+        if control.wrapMode != "NoWrap" {
+            WrapLabel {
+                padLeft: control.mirrored ? 0 : control.indicator_width + (control.dil_bare ? 0 : control.spacing)
+                padRight: control.mirrored ? control.indicator_width + (control.dil_bare ? 0 : control.spacing) : 0
+                words: control.dil_plain(control.text)
+                wrapping: control.wrapMode
+                ink: control.textColor
+                fontSize: control.font_pixelSize
+                fontFamily: control.font_family
+                fontWeight: control.dil_shownWeight
+                fontItalic: control.font_italic
+            }
+        }
         Row {
+            visible: control.wrapMode == "NoWrap"
             leftPadding: control.mirrored ? 0 : control.indicator_width + (control.dil_bare ? 0 : control.spacing)
             rightPadding: control.mirrored ? control.indicator_width + (control.dil_bare ? 0 : control.spacing) : 0
             IconLabel {

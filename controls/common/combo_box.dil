@@ -85,6 +85,12 @@ ComboBox : ControlBase {
                                           && control.placeholderText != ""
                                           ? Math.round(label.implicitHeight * 0.8) + 2 : 0
     property real topInset: control.dil_aboveRoom
+    // Where the style's box takes the label's room in (TextField's
+    // dil_labelInside, Theme.textFieldLabelInside): the box is the whole field, the
+    // floated label stands inside its top and the text under it, and the
+    // field is as tall as one with no label. Above the box it read as a
+    // caption of the field, not its label (controls audit 2026-12-31b).
+    readonly property bool dil_labelInside: Theme.textFieldLabelInside && control.dil_aboveRoom > 0
 
     // What is picked is wrong (a form's required box left alone): the box and
     // its label in the style's error colour, as a TextField's `invalid`. The
@@ -193,6 +199,19 @@ ComboBox : ControlBase {
     // not overridden).
     property bool dil_wasEmpty: false
     onModelChanged: { control.dil_fitIndex() }
+    // An index written out of the list -- 9 of four rows, or -5 -- is the
+    // last row's, or none's (-1): it was kept as written, a box showing
+    // nothing whose arrows counted on from 9 (controls audit 2026-12-31b).
+    // Once the handler that wrote it is done, so one that writes the index
+    // and then the longer model it names is not cut short.
+    onCurrentIndexChanged: { Dil.callLater(dil_boundIndex) }
+    function dil_boundIndex() {
+        if control.currentIndex < -1 {
+            control.currentIndex = -1
+        } else if control.count > 0 && control.currentIndex > control.count - 1 {
+            control.currentIndex = control.count - 1
+        }
+    }
     function dil_fitIndex() {
         // The highlight names a row of the list as it now is.
         if highlightedIndex >= count { highlightedIndex = count - 1 }
@@ -273,7 +292,7 @@ ComboBox : ControlBase {
     // plus textFieldVerticalPadding above and below).
     implicitHeight: (control.editable ? editor.implicitHeight : shown.implicitHeight)
                     + control.topPadding + control.bottomPadding + control.topInset
-    minHeight: Theme.textFieldMinHeight + control.topInset
+    minHeight: Theme.textFieldMinHeight + (control.dil_labelInside ? 0 : control.topInset)
     activeFocusOnTab: true
 
     Accessible.role: Accessible.ComboBox
@@ -290,10 +309,14 @@ ComboBox : ControlBase {
     StackLayout {
         id: boxHolder
         anchors.fill: parent
-        anchors.topMargin: control.topInset
+        anchors.topMargin: control.dil_labelInside ? 0 : control.topInset
         clip: false
         TextFieldBox {
-            focused: control.visualFocus || control.opened || control.invalid
+            // (not while the list is up over the box itself, where the
+            // style opens it so: the box's focus line showed round the top of
+            // the list lying on it -- fluent; controls audit 2026-12-31b)
+            focused: ((control.visualFocus || control.opened) && !(control.opened && Theme.comboPopupOverBox))
+                     || control.invalid
             accent: control.invalid ? Theme.error : Theme.accentInk
             gapStart: control.mirrored ? control.width - control.leftPadding - control.dil_labelW * 0.8 : control.leftPadding
             gapWidth: control.floated && !Theme.textFieldLabelAbove ? control.dil_labelW * 0.8 : 0
@@ -327,8 +350,9 @@ ComboBox : ControlBase {
         font.pixelSize: control.font_pixelSize
         font.family: control.font_family
         x: control.mirrored ? control.width - control.leftPadding - control.dil_labelW : control.leftPadding
-        y: control.topInset + (control.height - control.topInset - label.implicitHeight) / 2 * (1 - control.dil_labelFloat)
-           - (label.implicitHeight + control.dil_aboveRoom) / 2 * control.dil_labelFloat
+        y: (control.dil_labelInside ? 0 : control.topInset) * (1 - control.dil_labelFloat)
+           + (control.height - (control.dil_labelInside ? 0 : control.topInset) - label.implicitHeight) / 2 * (1 - control.dil_labelFloat)
+           + (control.topInset - (label.implicitHeight + control.dil_aboveRoom) / 2 + (control.dil_labelInside ? 3 : 0)) * control.dil_labelFloat
         transform: Scale {
             xScale: control.dil_labelScale
             yScale: control.dil_labelScale

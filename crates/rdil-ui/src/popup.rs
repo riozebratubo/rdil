@@ -58,6 +58,9 @@ pub struct Popup {
     pub max_height: f32,
     /// anchored, but as wide as what is in it
     pub hug: bool,
+    /// anchored (and hugging): its middle over the anchor's middle rather than its leading
+    /// edge on the anchor's -- where every style puts a tooltip
+    pub center_on_anchor: bool,
     /// Center and Point: as wide as its content is with no room to fill
     pub natural_width: bool,
     /// ...and the least that width is, in dp (0: none): a dialog of a short title over a
@@ -162,6 +165,7 @@ impl Default for Popup {
             width: 0.0,
             max_height: 0.0,
             hug: false,
+            center_on_anchor: false,
             natural_width: false,
             natural_min: 0.0,
             fixed_width: false,
@@ -376,7 +380,16 @@ impl Popup {
                         py = if above >= h { anchor.y - g - h } else { inside.y + inside.h - h };
                     }
                 }
-                px = anchor.x;
+                // Its leading edge on the anchor's -- the right-hand ones right to left for
+                // one narrower or wider than its anchor (hug) -- or its middle over the
+                // anchor's (center_on_anchor).
+                px = if self.center_on_anchor {
+                    anchor.x + (anchor.w - w) * 0.5
+                } else if self.hug && rdil_text::i18n::is_rtl(&rdil_text::i18n::current_language()) {
+                    anchor.x + anchor.w - w
+                } else {
+                    anchor.x
+                };
             }
         }
 

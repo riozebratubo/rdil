@@ -844,12 +844,19 @@ DatePicker : Item {
             width: 7 * control.dil_cellW
             height: Math.max(40, control.fontSize + 24)
             spacing: 0
+            // The arrows and the mode button: squares of the row's height, or
+            // as narrow as 32 dp each where the month's name would otherwise
+            // be cut -- on a 300 dp phone "September 2026" was "September 2..."
+            // beside three buttons with room to spare (controls audit
+            // 2026-12-31b).
+            readonly property real dil_button: Math.min(head.height,
+                Math.max(32, (head.width - monthLabel.implicitWidth - 32) / (control.showModeToggle ? 3 : 2)))
 
             ToolButton {
                 id: monthTitle
                 visible: control.inputMode == "calendar"
                 anchors.verticalCenter: parent.verticalCenter
-                width: head.width - (control.showModeToggle ? head.height : 0) - 2 * head.height
+                width: head.width - (control.showModeToggle ? head.dil_button : 0) - 2 * head.dil_button
                 height: head.height
                 flat: true
                 // Little room at the sides: more for a long month's name
@@ -896,7 +903,7 @@ DatePicker : Item {
             Label {
                 visible: control.inputMode == "keyboard"
                 anchors.verticalCenter: parent.verticalCenter
-                width: head.width - (control.showModeToggle ? head.height : 0)
+                width: head.width - (control.showModeToggle ? head.dil_button : 0)
                 leftPadding: 8
                 text: control.range ? dTr("Type the dates") : dTr("Type the date")
                 fontSize: control.headerFontSize
@@ -908,7 +915,7 @@ DatePicker : Item {
                 id: prevButton
                 visible: control.inputMode == "calendar"
                 anchors.verticalCenter: parent.verticalCenter
-                width: head.height
+                width: head.dil_button
                 height: head.height
                 flat: true
                 enabled: control.dil_years ? control.dil_yearAllowed(control.dil_yearBase - 1)
@@ -944,7 +951,7 @@ DatePicker : Item {
                 id: nextButton
                 visible: control.inputMode == "calendar"
                 anchors.verticalCenter: parent.verticalCenter
-                width: head.height
+                width: head.dil_button
                 height: head.height
                 flat: true
                 enabled: control.dil_years ? control.dil_yearAllowed(control.dil_yearBase + 16)
@@ -981,7 +988,7 @@ DatePicker : Item {
                 id: modeButton
                 visible: control.showModeToggle
                 anchors.verticalCenter: parent.verticalCenter
-                width: head.height
+                width: head.dil_button
                 height: head.height
                 flat: true
                 Accessible.name: control.inputMode == "calendar" ? control.typeText : control.calendarText
@@ -1353,26 +1360,36 @@ DatePicker : Item {
         }
 
         // ---- the time of day ---------------------------------------------------------------
-        Column {
+        // In a row as wide as the grid, so that it stands at the end the
+        // language starts from: right to left the time stood at the left,
+        // under a month read from the right (controls audit 2026-12-31b).
+        Row {
             visible: control.showTime && !control.range && control.inputMode == "calendar"
-            spacing: 2
-            Label {
-                text: dTr("Time")
-                fontSize: Math.max(8, control.fontSize - 2)
-                color: control.dil_smallInk
-            }
-            TimeSpinner {
-                id: spin
-                showSeconds: control.showSeconds
-                is24Hour: control.is24Hour
-                boxWidth: control.timeBoxWidth
-                stacked: control.dil_timeStacked
-                onEdited: {
-                    // No day yet: today, or the nearest day the limits allow
-                    // (review 2026-12-22: a time picked a day they grey out).
-                    let d = control.selectedDate.isValid() ? control.selectedDate : control.dil_clamp(Date.today())
-                    control.selectedDate = Date.ymd(d.getFullYear(), d.getMonth(), d.getDate(), spin.hour, spin.minute, spin.second)
-                    control.edited()
+            width: 7 * control.dil_cellW
+            Column {
+                spacing: 2
+                Label {
+                    width: spin.width
+                    text: dTr("Time")
+                    fontSize: Math.max(8, control.fontSize - 2)
+                    color: control.dil_smallInk
+                }
+                TimeSpinner {
+                    id: spin
+                    // (no wider than the grid: its compact boxes are shared out of
+                    // that width, and the row is held to it)
+                    maxWidth: 7 * control.dil_cellW
+                    showSeconds: control.showSeconds
+                    is24Hour: control.is24Hour
+                    boxWidth: control.timeBoxWidth
+                    stacked: control.dil_timeStacked
+                    onEdited: {
+                        // No day yet: today, or the nearest day the limits allow
+                        // (review 2026-12-22: a time picked a day they grey out).
+                        let d = control.selectedDate.isValid() ? control.selectedDate : control.dil_clamp(Date.today())
+                        control.selectedDate = Date.ymd(d.getFullYear(), d.getMonth(), d.getDate(), spin.hour, spin.minute, spin.second)
+                        control.edited()
+                    }
                 }
             }
         }

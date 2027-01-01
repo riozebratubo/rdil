@@ -177,6 +177,12 @@ TextField : ControlBase {
                                           && control.placeholderText != ""
                                           ? Math.round(label.implicitHeight * 0.8) + 2 : 0
     property real topInset: control.dil_aboveRoom
+    // Where the style's box takes the label's room in (a Material 3 filled
+    // field, Theme.textFieldLabelInside): the box is the whole field, the
+    // floated label stands inside its top and the text under it, and the
+    // field is as tall as one with no label. Above the box it read as a
+    // caption of the field, not its label (controls audit 2026-12-31b).
+    readonly property bool dil_labelInside: Theme.textFieldLabelInside && control.dil_aboveRoom > 0
 
     // As tall as a text box at least, and taller when its face asks for it:
     // TextField is max(textFieldHeight, contentHeight + paddings), so a
@@ -185,7 +191,7 @@ TextField : ControlBase {
     width: fill
     height: content
     implicitHeight: field.implicitHeight + control.topPadding + control.bottomPadding + control.topInset
-    minHeight: Theme.textFieldMinHeight + control.topInset
+    minHeight: Theme.textFieldMinHeight + (control.dil_labelInside ? 0 : control.topInset)
 
     Accessible.role: Accessible.EditableText
     Accessible.name: control.placeholderText
@@ -200,7 +206,7 @@ TextField : ControlBase {
     StackLayout {
         id: boxHolder
         anchors.fill: parent
-        anchors.topMargin: control.topInset
+        anchors.topMargin: control.dil_labelInside ? 0 : control.topInset
         clip: false
         TextFieldBox {
             // Read only, the box is quieter and does not answer the pointer:
@@ -245,8 +251,11 @@ TextField : ControlBase {
         // it has floated (dil_labelFloat, which moves only as it floats or
         // comes back). A Behavior on y also ran whenever the field's own
         // height changed, and the label drifted after a resize.
-        y: control.topInset + (control.height - control.topInset - label.implicitHeight) / 2 * (1 - control.dil_labelFloat)
-           - (label.implicitHeight + control.dil_aboveRoom) / 2 * control.dil_labelFloat
+        // (inside the box: at rest in the middle of the whole of it, and
+        // floated 3 dp clear of its top edge)
+        y: (control.dil_labelInside ? 0 : control.topInset) * (1 - control.dil_labelFloat)
+           + (control.height - (control.dil_labelInside ? 0 : control.topInset) - label.implicitHeight) / 2 * (1 - control.dil_labelFloat)
+           + (control.topInset - (label.implicitHeight + control.dil_aboveRoom) / 2 + (control.dil_labelInside ? 3 : 0)) * control.dil_labelFloat
         // Shrunk about the middle of the edge it is aligned to (as
         // transformOrigin Left, Center or Right with the text's alignment),
         // which `transformOrigin` can only say as a literal.

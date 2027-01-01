@@ -77,7 +77,7 @@ rdil_test!(Fix1231, a_combo_box_in_a_loose_row_keeps_its_width, {
 });
 
 // Where the style floats the label above the box, the field is taller by its room; where it
-// rides on the outline, no taller.
+// rides on the outline, or stands inside the box (Material 3), no taller.
 rdil_test!(Fix1231, a_floating_label_has_room_of_its_own, {
     let mut s = screen();
     let (plain, labelled) = (s.rect("#plain").h, s.rect("#labelled").h);

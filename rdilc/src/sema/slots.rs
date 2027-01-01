@@ -282,8 +282,15 @@ impl Sema<'_> {
     /// padding is the little a ToolButton needs round its disc, and a footer's "3 items" began
     /// 4 dp from the screen's edge (controls audit 2026-12-31). Not one that says its own
     /// padding or width.
+    ///
+    /// And a bar's title -- a Label that takes the room the buttons leave (`stretch`) and is
+    /// not the bar's first thing -- stands in that room where the style's titles do
+    /// (Theme.toolBarTitleAlignment: the middle, in the iOS style), unless it says its own
+    /// horizontalAlignment (controls audit 2026-12-31b).
     pub fn bar_labels(&mut self, f: &mut File) {
-        if !self.theme_has(f, "toolBarLabelInset") {
+        let known = self.theme_has(f, "toolBarLabelInset");
+        let titled = self.theme_has(f, "toolBarTitleAlignment");
+        if !known && !titled {
             return;
         }
         for e in self.info().elements.clone() {
@@ -293,6 +300,17 @@ impl Sema<'_> {
             let Some(bar) = self.bar_of(f, e) else { continue };
             let row = || f.elem(bar).children.iter().copied().filter(|&ch| f.elem(ch).slot_name.is_empty() && !f.elem(ch).repeat);
             let (first, last) = (row().next() == Some(e), row().last() == Some(e));
+            if titled && !first {
+                let stretches = f.elem(e).props.iter().any(|a| a.name == "stretch");
+                let aligned = f.elem(e).props.iter().any(|a| a.name == "horizontalAlignment");
+                if stretches && !aligned {
+                    let loc = f.elem(e).loc;
+                    f.elem_mut(e).props.push(Assignment { loc, name: "horizontalAlignment".into(), value: Some(Box::new(theme_read(loc, "toolBarTitleAlignment"))), ..Assignment::default() });
+                }
+            }
+            if !known {
+                continue;
+            }
             let said = f.elem(e).props.iter().any(|a| matches!(a.name.as_str(), "padding" | "horizontalPadding" | "leftPadding" | "rightPadding" | "width"));
             if said {
                 continue;

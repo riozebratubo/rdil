@@ -204,7 +204,10 @@ global Theme {
     property color surfaceVariant:     grooveColor
     property color onSurfaceVariant:   Dil.contrasting(surface, 4.6)
     property color surfaceContainerLow:     surface
-    property color surfaceContainer:        surface
+    // A shade under the surface, as a key's lower face is: it was the
+    // surface itself, and a card a screen filled with it could not be seen
+    // (controls audit 2026-12-31b).
+    property color surfaceContainer:        faceDarkColor
     property color surfaceContainerHigh:    faceLightColor
     property color surfaceContainerHighest: grooveColor
     property color inverseSurface:     Dil.oklch(dark ? 0.9 : 0.27, surfaceC, surfaceH)
@@ -224,7 +227,7 @@ global Theme {
                                        ? "#1d1b20" : "#ffffff")
     property color window:          surface
     property color windowText:      onSurface
-    property color base:            surfaceContainer
+    property color base:            surface
     property color alternateBase:   surfaceContainerHigh
     property color text:            onSurface
     property color button:          primary
@@ -326,7 +329,10 @@ global Theme {
     property color flatCheckedButtonTextColor:  accentInk
     property color flatButtonTextColor:         onSurface
     property color checkedButtonColor:          surface
-    property color checkedButtonTextColor:      onSurface
+    // The accent's ink, as a checked ToolButton's label (flatChecked...): by
+    // its depth alone a checked Button, and a SegmentedButton's chosen
+    // segment, was all but the one beside it (controls audit 2026-12-31b).
+    property color checkedButtonTextColor:      accentInk
     // A SegmentedButton's row and its chosen segment.
     property color segmentColor:                buttonColor
     property color segmentChosenColor:          checkedButtonColor
@@ -597,6 +603,12 @@ global Theme {
     property real  dialogTitleFontSize:  titleFontSize
     property bool  dialogModal:          true
     property color dialogButtonColor:    flatButtonTextColor
+    // A dialog's buttons as the style's own boxes, the accepting one the
+    // highlighted one (Fluent's ContentDialog), rather than words in
+    // dialogButtonColor; and where its title and a MessageDialog's words
+    // stand: "start", or "center" (an iOS alert).
+    property bool   dialogButtonsFilled:  false
+    property string dialogAlignment:      "start"
     property real  menuWidth:            200
     property bool  menuFixedWidth:       false   // at least menuWidth, growing to the items
     // Menu.cascade for every Menu that does not say: submenus open beside
@@ -686,6 +698,9 @@ global Theme {
     // What a Label at either end of a ToolBar keeps to its sides, on top of
     // the bar's own padding (dilc gives it, unless the Label says its own).
     property real  toolBarLabelInset:    12
+    // Where a bar's title stands in the room it is given (a Label with
+    // `stretch` after the bar's leading button): "start", or "center" (iOS).
+    property string toolBarTitleAlignment: "start"
     property color tabBarColor:          surface
     property real  tabHeight:            44
     property color tabTextColor:         onSurfaceVariant
@@ -741,6 +756,10 @@ global Theme {
     // the field's own (true), or on the outline, which is broken for it
     // (false: a style whose TextFieldBox draws that gap).
     property bool  textFieldLabelAbove:    true
+    // With the label above: the box takes that room in, so the label stands
+    // inside it, over the text -- a Material 3 filled field -- and the field
+    // is no taller for it.
+    property bool  textFieldLabelInside:   false
     // How much of its box a read-only TextField or TextArea shows.
     property real  readOnlyBoxOpacity:     0.55
     property real  textFieldPaddingX:      14

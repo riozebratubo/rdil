@@ -34,10 +34,11 @@ SegmentedButton : Item {
     property real         segmentPadding: 14
     // The style's button type, as the buttons beside it are set in.
     property real         fontSize: Theme.buttonFontSize
-    // The row as wide as it is given -- `fillWidth: true; width: 300`, or in
-    // a layout its share -- with every segment an equal part of it. Off, the
-    // row is as wide as its segments (controls review 2026-12-24: given a
-    // width, only the background grew).
+    // The row as wide as it is given -- `fillWidth: true; width: 300`, or
+    // `width: fill`, or in a layout its share -- with every segment an equal
+    // part of it. Off, the row is as wide as its segments (controls review
+    // 2026-12-24: given a width, only the background grew). The width is the
+    // screen's to write: by itself the row is as wide as its segments ask.
     property bool         fillWidth: false
     // The row's corners: the style's buttons', and half the row's height
     // where its buttons are pills whatever their height
@@ -50,7 +51,32 @@ SegmentedButton : Item {
 
     implicitHeight: Theme.textFieldMinHeight
     height: implicitHeight
-    width: control.fillWidth ? 100% : row.width
+    // As wide as its segments ask, and no wider than it is given: in a row
+    // with less room than that every segment gives up its share of what is
+    // missing and cuts its label, where the row used to run off the screen's
+    // edge (three segments on a 300 dp phone; controls audit 2026-12-31b).
+    width: content
+    implicitWidth: control.dil_natural
+    // What the segments ask together: every label (measured in one hidden
+    // line, since a cut label says no more than it was left) and its padding.
+    Text {
+        id: allWords
+        visible: false
+        text: control.dil_joined(control.options)
+        font.pixelSize: control.fontSize
+        font.weight: Theme.buttonFontWeight
+    }
+    function dil_joined(texts: list<string>) -> string {
+        var all: string = ""
+        for t in texts { all = all + t }
+        return all
+    }
+    readonly property real dil_natural: control.segmentWidth > 0 ? control.options.length * control.segmentWidth
+                                      : allWords.implicitWidth + control.options.length * 2 * control.segmentPadding
+    // How much of what it asks a segment gets: all of it unless the row was
+    // given less.
+    readonly property real dil_fit: control.fillWidth || control.dil_natural <= 0 || control.width <= 0 ? 1
+                                  : Math.min(1, control.width / control.dil_natural)
     readonly property real dil_share: control.options.length > 0 ? control.width / control.options.length : 0
     activeFocusOnTab: true
     // visualFocus: it has the keyboard's focus and the keyboard is what is in
@@ -66,9 +92,20 @@ SegmentedButton : Item {
 
     // Fewer options than before: a choice past the end comes back to the
     // last one (it named no segment, and none looked chosen).
-    onOptionsChanged: {
-        if control.options.length > 0 && control.currentIndex > control.options.length - 1 {
+    onOptionsChanged: { control.dil_bound() }
+    // ...and one written out of the row -- 9 of four, or -5 -- is the nearest
+    // end's, as a Tumbler and a SwipeView hold theirs: it was kept as written,
+    // and no segment looked chosen (controls audit 2026-12-31b). Once the
+    // handler that wrote it is done: a screen may write the index and then
+    // the options it names.
+    onCurrentIndexChanged: { Dil.callLater(dil_bound) }
+    Component.onCompleted: { control.dil_bound() }
+    function dil_bound() {
+        if control.options.length <= 0 { return }
+        if control.currentIndex > control.options.length - 1 {
             control.currentIndex = control.options.length - 1
+        } else if control.currentIndex < 0 {
+            control.currentIndex = 0
         }
     }
 
@@ -126,6 +163,11 @@ SegmentedButton : Item {
     Row {
         id: row
         height: parent.height
+        // Stretched by a layout past what its segments take, the row keeps to
+        // the end the language starts from: right to left it stayed at the
+        // left, a screen's width from its heading (controls audit
+        // 2026-12-31b).
+        x: control.mirrored ? Math.max(0, control.width - row.width) : 0
 
         Repeater {
             model: control.options.length
@@ -141,9 +183,18 @@ SegmentedButton : Item {
                 Accessible.name: label.text
                 Accessible.checkable: true
                 Accessible.checked: seg.chosen
+                // What its label asks uncut, which the drawn one no longer
+                // says once it is.
+                Text {
+                    id: word
+                    visible: false
+                    text: label.text
+                    font.pixelSize: control.fontSize
+                    font.weight: Theme.buttonFontWeight
+                }
                 width: control.fillWidth ? control.dil_share
-                     : control.segmentWidth > 0 ? control.segmentWidth
-                                                : label.implicitWidth + 2 * control.segmentPadding
+                     : (control.segmentWidth > 0 ? control.segmentWidth
+                                                 : word.implicitWidth + 2 * control.segmentPadding) * control.dil_fit
                 height: row.height
 
                 // Hovered or held down (not the chosen one: a press there does
@@ -197,7 +248,7 @@ SegmentedButton : Item {
                     // A segment given its width cuts a label too long for it,
                     // which ran over its neighbours (review 2026-12-22).
                     maxWidth: control.fillWidth ? Math.max(1, control.dil_share - 8)
-                            : control.segmentWidth > 0 ? Math.max(1, control.segmentWidth - 8) : 1000000
+                            : control.segmentWidth > 0 || control.dil_fit < 1 ? Math.max(1, seg.width - 8) : 1000000
                     elide: Text.ElideRight
                     text: index < control.options.length ? control.options[index] : ""
                     font.pixelSize: control.fontSize

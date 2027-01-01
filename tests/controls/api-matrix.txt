@@ -64,7 +64,7 @@ read pressed: AbstractButton Button ToolButton RoundButton DelayButton CheckBox 
 read down: AbstractButton Button ToolButton RoundButton DelayButton CheckBox RadioButton Switch CheckDelegate ItemDelegate SwipeDelegate MenuItem MenuBarItem TabButton
 read hovered: AbstractButton Button ToolButton RoundButton DelayButton CheckBox RadioButton Switch CheckDelegate ItemDelegate SwipeDelegate MenuItem MenuBarItem TabButton ComboBox SpinBox Slider RangeSlider Dial TextField TextArea
 read visualFocus: AbstractButton Button ToolButton RoundButton DelayButton CheckBox RadioButton Switch CheckDelegate ItemDelegate SwipeDelegate MenuItem MenuBarItem TabButton ComboBox SpinBox Slider RangeSlider Dial Tumbler TextField TextArea
-read mirrored: DelayButton CheckBox RadioButton Switch MenuItem ComboBox SpinBox Slider RangeSlider Dial TextField TextArea ProgressBar PageIndicator TabBar SwipeView
+read mirrored: DelayButton CheckBox RadioButton Switch MenuItem ComboBox SpinBox Slider RangeSlider Dial TextField TextArea ProgressBar PageIndicator TabBar SwipeView SplitView
 read pressX: AbstractButton Button ToolButton RoundButton DelayButton CheckBox RadioButton Switch CheckDelegate ItemDelegate MenuBarItem TabButton
 read pressY: AbstractButton Button ToolButton RoundButton DelayButton CheckBox RadioButton Switch CheckDelegate ItemDelegate MenuBarItem TabButton
 read position: Switch Slider Dial ProgressBar ToolBar TabBar Drawer SwipeView

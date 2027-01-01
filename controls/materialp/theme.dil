@@ -127,10 +127,18 @@ global Theme {
     // Cards, tab and nav bars are the surface itself; menus, dialogs, drawers
     // and lists are white. In the dark theme a raised surface is lighter:
     // white over it by its elevation (1, 4, 8 and 24 dp).
-    property color surfaceContainerLow:     dark ? "#27262a" : surface
-    property color surfaceContainer:        dark ? "#302f33" : surface
-    property color surfaceContainerHigh:    dark ? "#353438" : "#ffffff"
-    property color surfaceContainerHighest: dark ? "#403f43" : "#ffffff"
+    // (Those are the raised* colours under. The roles a screen tints its own
+    // cards and boxes with step away from the page in the light too: they
+    // were the page's colour or white there, and a card filled with one
+    // could not be seen; controls audit 2026-12-31b.)
+    property color surfaceContainerLow:     dark ? "#27262a" : "#f8f3f7"
+    property color surfaceContainer:        dark ? "#302f33" : "#f2edf1"
+    property color surfaceContainerHigh:    dark ? "#353438" : "#ece7eb"
+    property color surfaceContainerHighest: dark ? "#403f43" : "#e6e1e5"
+    property color raisedLow:               dark ? "#27262a" : surface
+    property color raisedMid:               dark ? "#302f33" : surface
+    property color raisedHigh:              dark ? "#353438" : "#ffffff"
+    property color raisedTop:               dark ? "#403f43" : "#ffffff"
     property color inverseSurface:     dark ? "#e6e1e5" : "#464646"
     property color inverseOnSurface:   dark ? "#1c1b1f" : "#ffffff"
     // The text field's outline (38%) and the divider (12%).
@@ -153,9 +161,9 @@ global Theme {
     property color window:          surface
     property color windowText:      onSurface
     property color base:            surface
-    property color alternateBase:   surfaceContainerHighest
+    property color alternateBase:   raisedTop
     property color text:            onSurface
-    property color button:          surfaceContainerLow
+    property color button:          raisedLow
     property color buttonText:      onSurface
     property color brightText:      inverseOnSurface
     property color highlight:       accent
@@ -191,7 +199,7 @@ global Theme {
     property color frameColor:                  outline
     property color iconColor:                   onSurfaceVariant
     property color iconDisabledColor:           disabledText
-    property color dialogColor:                 surfaceContainerHighest
+    property color dialogColor:                 raisedTop
     property color tooltipColor:                toolTipBase
     property color toolTextColor:               toolBarTextColor
     property color rippleColor:                 Dil.alpha(onSurface, pressedOpacity)
@@ -375,7 +383,7 @@ global Theme {
     // Bottom navigation (56 dp) and the navigation rail (72 dp): no pill, the
     // selected item in the primary colour.
     property real   navBarHeight:              56
-    property color  navBarColor:               surfaceContainer
+    property color  navBarColor:               raisedMid
     property color  navBarDivider:             outlineVariant
     property real   navRailWidth:              72
     property color  navRailColor:              surface
@@ -434,11 +442,11 @@ global Theme {
     property real   pullSize:                  40
     property real   pullStroke:                3
     property real   pullSpinner:               24
-    property color  pullDiscColor:             surfaceContainerHigh
+    property color  pullDiscColor:             raisedHigh
     property color  pullArcColor:              accent
 
     // BottomSheet.
-    property color  sheetColor:                surfaceContainerHighest
+    property color  sheetColor:                raisedTop
     property real   sheetRadius:               4
     property real   sheetElevation:            16
     property real   sheetMaxWidth:             640
@@ -468,7 +476,7 @@ global Theme {
 
     // ---- Popup, Dialog, Drawer, Menu, ToolTip --------------------------------
 
-    property color popupColor:           surfaceContainerHigh
+    property color popupColor:           raisedHigh
     property real  popupRadius:          4
     property real  popupPadding:         12
     property real  popupMargin:          12
@@ -486,6 +494,12 @@ global Theme {
     property real  dialogTitleFontSize:  titleFontSize
     property bool  dialogModal:          true
     property color dialogButtonColor:    flatHighlightedButtonTextColor
+    // A dialog's buttons as the style's own boxes, the accepting one the
+    // highlighted one (Fluent's ContentDialog), rather than words in
+    // dialogButtonColor; and where its title and a MessageDialog's words
+    // stand: "start", or "center" (an iOS alert).
+    property bool   dialogButtonsFilled:  false
+    property string dialogAlignment:      "start"
     property real  menuWidth:            200
     property bool  menuFixedWidth:       false
     property bool  menuCascade:          platformMenuCascade()
@@ -493,7 +507,7 @@ global Theme {
     property int   menuShowDelay:        platformMenuShowDelay()
     function platformMenuCascade() -> bool reads() native { return rdil_ui::screen::platform::is_desktop(cx); }
     function platformMenuShowDelay() -> int reads() native { return rdil_ui::screen::platform::menu_show_delay_ms(cx); }
-    property color menuColor:            surfaceContainerHigh
+    property color menuColor:            raisedHigh
     // A MenuBar's strip.
     property color menuBarColor:         dark ? menuColor : "#f3edf7"
     property real  menuRadius:           4
@@ -508,7 +522,7 @@ global Theme {
     property real  menuItemHeight:       48
     property real  menuItemVerticalPadding: 12
     property bool  menuCheckLeading:     false
-    property color drawerColor:          surfaceContainerHigh
+    property color drawerColor:          raisedHigh
     property real  drawerWidth:          256
     property real  drawerPadding:        8
     property real  drawerSpacing:        0
@@ -562,7 +576,10 @@ global Theme {
     // What a Label at either end of a ToolBar keeps to its sides, on top of
     // the bar's own padding (dilc gives it, unless the Label says its own).
     property real  toolBarLabelInset:    12
-    property color tabBarColor:          surfaceContainer
+    // Where a bar's title stands in the room it is given (a Label with
+    // `stretch` after the bar's leading button): "start", or "center" (iOS).
+    property string toolBarTitleAlignment: "start"
+    property color tabBarColor:          raisedMid
     property real  tabHeight:            48
     property color tabTextColor:         onSurface
     property color tabSelectedTextColor: accentInk
@@ -578,7 +595,7 @@ global Theme {
     property real  pageIndicatorPadding:      8
     property real  splitHandleWidth:     6
     // (light, it was white on the near-white surface: no line at all -- controls review 2026-12-25e)
-    property color splitHandleColor:     dark ? surfaceContainerHigh : outlineVariant
+    property color splitHandleColor:     dark ? raisedHigh : outlineVariant
     property color splitHandleHoverColor:   outline
     property color splitHandlePressedColor: accent
     property color splitGripColor:            onSurfaceVariant
@@ -607,6 +624,10 @@ global Theme {
     // the field's own (true), or on the outline, which is broken for it
     // (false: a style whose TextFieldBox draws that gap).
     property bool  textFieldLabelAbove:    false
+    // With the label above: the box takes that room in, so the label stands
+    // inside it, over the text -- a Material 3 filled field -- and the field
+    // is no taller for it.
+    property bool  textFieldLabelInside:   false
     // How much of its box a read-only TextField or TextArea shows.
     property real  readOnlyBoxOpacity:     0.55
     property real  textFieldPaddingX:      16
@@ -633,7 +654,7 @@ global Theme {
     property color delegateHighlightText: onSurface
     property bool  comboPopupOverBox:  true
     property real  comboPopupElevation: 8
-    property color comboPopupColor:    surfaceContainerHigh
+    property color comboPopupColor:    raisedHigh
     property real  comboPopupRadius:   4
     property real  comboPopupPadding:  8
     property real  comboRowInset:      0

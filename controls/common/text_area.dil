@@ -217,6 +217,10 @@ TextArea : ControlBase {
     property real topInset: Theme.textFieldLabelAbove ? control.dil_aboveRoom
                           : control.dil_inView ? control.labelOverhang : 0
     property bool dil_inView: false
+    // Where the style's box takes the label's room in (TextField's
+    // dil_labelInside, Theme.textFieldLabelInside): the box is the whole
+    // area and the floated label stands inside its top.
+    readonly property bool dil_labelInside: Theme.textFieldLabelInside && control.dil_aboveRoom > 0
 
     // Whether its text, scrolling inside the box, is pulled past its ends by a
     // finger and thrown past them, springing back, as every view's content is
@@ -229,7 +233,7 @@ TextArea : ControlBase {
     width: fill
     height: content
     // As tall as a TextField at least: the text boxes stand the same height.
-    minHeight: Theme.textFieldMinHeight + control.topInset
+    minHeight: Theme.textFieldMinHeight + (control.dil_labelInside ? 0 : control.topInset)
     // Its box and its editor both fill it, and an element whose children all
     // fill it has no content size of its own: the height is the text's, as
     // Label works it out and as TextArea is (contentHeight + paddings).
@@ -251,7 +255,7 @@ TextArea : ControlBase {
     StackLayout {
         id: boxHolder
         anchors.fill: parent
-        anchors.topMargin: control.topInset
+        anchors.topMargin: control.dil_labelInside ? 0 : control.topInset
         clip: false
         TextFieldBox {
             // Read only, the box is quieter and does not answer the pointer:
@@ -304,7 +308,7 @@ TextArea : ControlBase {
             // By how far it has floated (dil_labelFloat), not a Behavior on
             // y, which also ran when the padding moved (see TextField).
             y: control.topPadding * (1 - control.dil_labelFloat)
-               - (label.implicitHeight + control.dil_aboveRoom) / 2 * control.dil_labelFloat
+               - ((label.implicitHeight + control.dil_aboveRoom) / 2 - (control.dil_labelInside ? 3 : 0)) * control.dil_labelFloat
             // Shrunk about the middle of the edge it is aligned to (as
             // transformOrigin Left, Center or Right with the text's alignment).
             transform: Scale {

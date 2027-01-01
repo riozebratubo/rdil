@@ -16,7 +16,9 @@
 // is given an element. `contentItem:` replaces the label the same way. A
 // replacement fills the button (the label, the button less its padding) and
 // belongs to the screen that wrote it: it reads that screen's state, and the
-// button's through its id.
+// button's through its id. An artwork of the screen's own brings its label's
+// colour with it (`textColor:`): the label keeps the style's, which is the
+// ink for the style's own fill -- white, where that is the accent.
 //
 // A .dil that writes `Button { }` gets this file without importing anything;
 // one that never mentions a Button never opens it. An app that declares its own

@@ -195,22 +195,44 @@ SplitView : Item {
         rdil_ui::nav::split_grab(self.cx(), me, panes, i);
     }
 
+    // `dx` and `dy` are as the finger went. Right to left a row's panes run
+    // from the right, so a move to the right takes room from pane `i`.
     function moveBy(i: int, dx: real, dy: real) {
-        dil_drag(i, horizontal ? dx : dy)
+        dil_drag(i, horizontal ? (control.dil_flip ? -dx : dx) : dy)
         dil_place()
     }
 
+    // Laid out right to left with the language, as a row is: the first pane
+    // of a horizontal view is then its right-hand one. (They ran left to
+    // right in every language until the controls audit of 2026-12-31b: a
+    // folder list written first stayed on the left of an Arabic screen.)
+    readonly property bool mirrored: control.LayoutMirroring.enabled
+    readonly property bool dil_flip: control.mirrored && control.horizontal
+    onDil_flipChanged: {
+        control.dil_mirror()
+        control.dil_place()
+    }
+    function dil_mirror() native {
+        let me = self.dil_root_item();
+        let flip = self.dil_flip_();
+        rdil_ui::nav::split_mirror(self.cx(), me, flip);
+    }
+
     // A key on handle `i`: the boundary moved 16 dp, or all the way (the
-    // panes' own limits stop it). The panes run left to right in every
-    // language, so Right is always toward the right. Whether it took the key.
+    // panes' own limits stop it). An arrow moves it the way it points; Home
+    // is the end the panes start from, the right-hand one right to left.
+    // Whether it took the key.
     function dil_key(i: int, key: int) -> bool {
         if !control.interactive { return false }
         let far: real = control.horizontal ? panes.width : panes.height
         var by: real = 0
-        if key == Dil.Key_Home { by = -far }
-        else if key == Dil.Key_End { by = far }
-        else if key == (control.horizontal ? Dil.Key_Left : Dil.Key_Up) || key == Dil.Key_Minus { by = -16 }
-        else if key == (control.horizontal ? Dil.Key_Right : Dil.Key_Down) || key == Dil.Key_Plus { by = 16 }
+        if key == Dil.Key_Home { by = control.dil_flip ? far : -far }
+        else if key == Dil.Key_End { by = control.dil_flip ? -far : far }
+        else if key == (control.horizontal ? Dil.Key_Left : Dil.Key_Up) { by = -16 }
+        else if key == (control.horizontal ? Dil.Key_Right : Dil.Key_Down) { by = 16 }
+        // (- and + take room from the pane before the handle and give it some)
+        else if key == Dil.Key_Minus { by = control.dil_flip ? 16 : -16 }
+        else if key == Dil.Key_Plus { by = control.dil_flip ? -16 : 16 }
         else { return false }
         control.dil_grab(i)
         control.moveBy(i, by, by)
@@ -278,6 +300,7 @@ SplitView : Item {
 
     Component.onCompleted: {
         control.dil_hook()
+        control.dil_mirror()
         control.dil_place()
     }
 

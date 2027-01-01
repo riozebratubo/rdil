@@ -282,6 +282,8 @@ Dialog : ControlBase {
                 color: Theme.onSurface
                 visible: control.title != ""
                 width: fill
+                // (in the middle where the style's dialogs have it so: an iOS alert)
+                horizontalAlignment: Theme.dialogAlignment
                 // Wrapped at the card's edge, up to three lines, and only
                 // then cut with an ellipsis: on one line a phone's dialog
                 // showed half a question (controls review 2026-12-25). A
@@ -339,9 +341,10 @@ Dialog : ControlBase {
                 Button {
                     visible: !control.dil_stacked
                     text: control.standardText(control.standardAt(true, i))
-                    flat: true
+                    flat: !Theme.dialogButtonsFilled
                     alignment: "center"
-                    Material.foreground: Theme.dialogButtonColor
+                    Material.foreground: Theme.dialogButtonsFilled ? Theme.buttonTextColor : Theme.dialogButtonColor
+                    highlighted: Theme.dialogButtonsFilled && dil_isDefault
                     enabled: (control.disabledButtons & control.standardAt(true, i)) == 0
                     onClicked: { control.clickStandard(control.standardAt(true, i)) }
                     dil_showMnemonic: control.dil_altHeld
@@ -359,9 +362,10 @@ Dialog : ControlBase {
                 Button {
                     visible: !control.dil_stacked
                     text: control.standardText(control.standardAt(false, i))
-                    flat: true
+                    flat: !Theme.dialogButtonsFilled
                     alignment: "center"
-                    Material.foreground: Theme.dialogButtonColor
+                    Material.foreground: Theme.dialogButtonsFilled ? Theme.buttonTextColor : Theme.dialogButtonColor
+                    highlighted: Theme.dialogButtonsFilled && dil_isDefault
                     enabled: (control.disabledButtons & control.standardAt(false, i)) == 0
                     onClicked: { control.clickStandard(control.standardAt(false, i)) }
                     dil_showMnemonic: control.dil_altHeld
@@ -378,9 +382,10 @@ Dialog : ControlBase {
             Button {
                 readonly property bool yes: control.dil_acceptFirst
                 text: yes ? control.acceptText : control.rejectText
-                flat: true
+                flat: !Theme.dialogButtonsFilled
                 alignment: "center"
-                Material.foreground: Theme.dialogButtonColor
+                Material.foreground: Theme.dialogButtonsFilled ? Theme.buttonTextColor : Theme.dialogButtonColor
+                highlighted: Theme.dialogButtonsFilled && dil_isDefault
                 visible: text != "" && !control.dil_stacked
                 onClicked: { if yes { control.accept() } else { control.reject() } }
                 dil_showMnemonic: control.dil_altHeld
@@ -391,9 +396,10 @@ Dialog : ControlBase {
             Button {
                 readonly property bool yes: !control.dil_acceptFirst
                 text: yes ? control.acceptText : control.rejectText
-                flat: true
+                flat: !Theme.dialogButtonsFilled
                 alignment: "center"
-                Material.foreground: Theme.dialogButtonColor
+                Material.foreground: Theme.dialogButtonsFilled ? Theme.buttonTextColor : Theme.dialogButtonColor
+                highlighted: Theme.dialogButtonsFilled && dil_isDefault
                 visible: text != "" && !control.dil_stacked
                 onClicked: { if yes { control.accept() } else { control.reject() } }
                 dil_showMnemonic: control.dil_altHeld
@@ -416,8 +422,9 @@ Dialog : ControlBase {
                         visible: control.acceptText != ""
                         width: fill
                         text: control.acceptText
-                        flat: true
-                        Material.foreground: Theme.dialogButtonColor
+                        flat: !Theme.dialogButtonsFilled
+                        Material.foreground: Theme.dialogButtonsFilled ? Theme.buttonTextColor : Theme.dialogButtonColor
+                        highlighted: Theme.dialogButtonsFilled && dil_isDefault
                         onClicked: { control.accept() }
                         dil_showMnemonic: control.dil_altHeld
                         readonly property bool dil_isDefault: control.dil_textDefault
@@ -428,8 +435,8 @@ Dialog : ControlBase {
                         visible: control.rejectText != ""
                         width: fill
                         text: control.rejectText
-                        flat: true
-                        Material.foreground: Theme.dialogButtonColor
+                        flat: !Theme.dialogButtonsFilled
+                        Material.foreground: Theme.dialogButtonsFilled ? Theme.buttonTextColor : Theme.dialogButtonColor
                         onClicked: { control.reject() }
                         dil_showMnemonic: control.dil_altHeld
                     }
@@ -438,8 +445,9 @@ Dialog : ControlBase {
                             readonly property int flag: control.dil_stackFlag(i)
                             width: fill
                             text: control.standardText(flag)
-                            flat: true
-                            Material.foreground: Theme.dialogButtonColor
+                            flat: !Theme.dialogButtonsFilled
+                            Material.foreground: Theme.dialogButtonsFilled ? Theme.buttonTextColor : Theme.dialogButtonColor
+                            highlighted: Theme.dialogButtonsFilled && dil_isDefault
                             enabled: (control.disabledButtons & flag) == 0
                             onClicked: { control.clickStandard(flag) }
                             dil_showMnemonic: control.dil_altHeld

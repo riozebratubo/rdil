@@ -11,8 +11,8 @@
 // With a mouse -- the desktop preview -- `showDelayed()` waits `delay` ms
 // first, which is what `ToolTip.delay` does.
 //
-// It is written inside the control it is about, and appears above it, `gap`
-// dp up -- where every style puts a tip, and where a finger on the control
+// It is written inside the control it is about, and appears above it, centred
+// on it and `gap` dp up -- where every style puts a tip, and where a finger on the control
 // does not cover it -- or under it when there is no room above.
 //
 // The attached form -- `ToolTip.visible`, `ToolTip.text`, `ToolTip.delay` and
@@ -252,6 +252,7 @@ ToolTip : ControlBase {
         p.gap = gap;
         p.prefer_above = true; // over the control, as tips go; under it only with no room above
         p.hug = true; // as wide as what it says, not as wide as the control
+        p.center_on_anchor = true; // ...and centred over it
         p.margin = margin;
         p.modal = false;
         p.scrim = Color::new(0);

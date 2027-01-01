@@ -117,10 +117,20 @@ global Theme {
     property color onSurfaceVariant:   dark ? "#a0a0a0" : "#666666"
     // In the dark theme a raised surface is lighter: white over it by its
     // elevation (1, 4, 8 and 24 dp). In the light one the shadow says it.
-    property color surfaceContainerLow:     dark ? "#1e1e1e" : "#ffffff"
-    property color surfaceContainer:        dark ? "#272727" : "#ffffff"
-    property color surfaceContainerHigh:    dark ? "#2e2e2e" : "#ffffff"
-    property color surfaceContainerHighest: dark ? "#383838" : "#f5f5f5"
+    // The roles a screen tints its own cards and boxes with step away from
+    // the page in the light too (the spec's greys 50 to 300): three of the
+    // four were the page's own white there, and a card filled with one could
+    // not be seen (controls audit 2026-12-31b). What the style itself raises
+    // -- a bar, a button, a menu, a dialog -- is white in the light, told
+    // from the page by its shadow: those read the raised* colours under.
+    property color surfaceContainerLow:     dark ? "#1e1e1e" : "#fafafa"
+    property color surfaceContainer:        dark ? "#272727" : "#f5f5f5"
+    property color surfaceContainerHigh:    dark ? "#2e2e2e" : "#eeeeee"
+    property color surfaceContainerHighest: dark ? "#383838" : "#e0e0e0"
+    property color raisedLow:               dark ? "#1e1e1e" : "#ffffff"
+    property color raisedMid:               dark ? "#272727" : "#ffffff"
+    property color raisedHigh:              dark ? "#2e2e2e" : "#ffffff"
+    property color raisedTop:               dark ? "#383838" : "#f5f5f5"
     property color inverseSurface:     dark ? "#e0e0e0" : "#323232"
     property color inverseOnSurface:   dark ? "#121212" : "#ffffff"
     // The text field's outline (38%) and the divider (12%).
@@ -141,12 +151,22 @@ global Theme {
     // 1.8:1 there and was not read (controls review 2026-12-25d). On dark, and
     // for an app's own accent, the accent itself.
     property color accentInk:       customAccent || dark ? accent : tertiary
+    // What acts and what is chosen outside the controls the accent already
+    // has -- a dialog's buttons, a picker's hand and chosen day, the current
+    // navigation item: the accent's ink too, so the style speaks in one
+    // colour. They were the primary, a purple beside teal buttons, sliders
+    // and tabs (controls audit 2026-12-31b). An app that gives its own
+    // primary and no accent keeps them in that primary, as it had them.
+    property bool  dil_primaryActs: customPrimary && !customAccent
+    property color actionInk:       dil_primaryActs ? primary : accentInk
+    property color onActionInk:     dil_primaryActs ? onPrimary : customAccent || dark ? onAccent : "#ffffff"
+    property color actionContainer: dil_primaryActs ? primaryContainer : secondaryContainer
     property color window:          surface
     property color windowText:      onSurface
     property color base:            surface
-    property color alternateBase:   surfaceContainerHighest
+    property color alternateBase:   raisedTop
     property color text:            onSurface
-    property color button:          surfaceContainerLow
+    property color button:          raisedLow
     property color buttonText:      onSurface
     property color brightText:      inverseOnSurface
     property color highlight:       accent
@@ -182,7 +202,7 @@ global Theme {
     property color frameColor:                  outline
     property color iconColor:                   onSurfaceVariant
     property color iconDisabledColor:           disabledText
-    property color dialogColor:                 surfaceContainerHighest
+    property color dialogColor:                 raisedTop
     property color tooltipColor:                toolTipBase
     property color toolTextColor:               toolBarTextColor
     property color rippleColor:                 Dil.alpha(onSurface, pressedOpacity)
@@ -224,14 +244,14 @@ global Theme {
     // A Button is a raised button in the surface colour, filled with the accent
     // when highlighted, and text-only when flat. Labels are drawn as written.
 
-    property color buttonColor:                 surfaceContainerLow
+    property color buttonColor:                 raisedLow
     property color buttonTextColor:             onSurface
     property color highlightedButtonColor:      accent
     property color highlightedButtonTextColor:  onAccent
     property color flatButtonColor:             "#00000000"
     property color flatHighlightedButtonColor:     flatButtonColor
     property color toolButtonHighlightedColor:     flatHighlightedButtonColor
-    property color flatHighlightedButtonTextColor: customAccent ? accent : primary
+    property color flatHighlightedButtonTextColor: actionInk
     // A checked flat Button or ToolButton (a toolbar toggle) is tinted.
     property color flatCheckedButtonColor:      Dil.alpha(accent, 0.24)
     property color flatCheckedButtonTextColor:  flatButtonTextColor
@@ -353,7 +373,7 @@ global Theme {
     // Bottom navigation (56 dp) and the navigation rail (72 dp): no pill, the
     // selected item in the primary colour.
     property real   navBarHeight:              56
-    property color  navBarColor:               surfaceContainer
+    property color  navBarColor:               raisedMid
     property color  navBarDivider:             outlineVariant
     property real   navRailWidth:              72
     property color  navRailColor:              surface
@@ -366,9 +386,9 @@ global Theme {
     property real   navIndicatorRadius:        16
     property color  navIndicatorColor:         secondaryContainer
     property color  navIconColor:              onSurfaceVariant
-    property color  navIconSelectedColor:      primary
+    property color  navIconSelectedColor:      actionInk
     property color  navLabelColor:             onSurfaceVariant
-    property color  navLabelSelectedColor:     primary
+    property color  navLabelSelectedColor:     actionInk
     property real   navLabelFontSize:          12sp
     property real   navLabelSelectedFontSize:  14sp
     property int    navLabelWeight:            400
@@ -412,11 +432,11 @@ global Theme {
     property real   pullSize:                  40
     property real   pullStroke:                3
     property real   pullSpinner:               24
-    property color  pullDiscColor:             surfaceContainerHigh
+    property color  pullDiscColor:             raisedHigh
     property color  pullArcColor:              accentInk
 
     // BottomSheet.
-    property color  sheetColor:                surfaceContainerHighest
+    property color  sheetColor:                raisedTop
     property real   sheetRadius:               4
     property real   sheetElevation:            16
     property real   sheetMaxWidth:             640
@@ -447,7 +467,7 @@ global Theme {
 
     // ---- Popup, Dialog, Drawer, Menu, ToolTip --------------------------------
 
-    property color popupColor:           surfaceContainerHigh
+    property color popupColor:           raisedHigh
     property real  popupRadius:          4
     property real  popupPadding:         16
     property real  popupMargin:          12
@@ -464,6 +484,12 @@ global Theme {
     property real  dialogTitleFontSize:  titleFontSize
     property bool  dialogModal:          true
     property color dialogButtonColor:    flatHighlightedButtonTextColor
+    // A dialog's buttons as the style's own boxes, the accepting one the
+    // highlighted one (Fluent's ContentDialog), rather than words in
+    // dialogButtonColor; and where its title and a MessageDialog's words
+    // stand: "start", or "center" (an iOS alert).
+    property bool   dialogButtonsFilled:  false
+    property string dialogAlignment:      "start"
     property real  menuWidth:            200
     property bool  menuFixedWidth:       false
     property bool  menuCascade:          platformMenuCascade()
@@ -471,7 +497,7 @@ global Theme {
     property int   menuShowDelay:        platformMenuShowDelay()
     function platformMenuCascade() -> bool reads() native { return rdil_ui::screen::platform::is_desktop(cx); }
     function platformMenuShowDelay() -> int reads() native { return rdil_ui::screen::platform::menu_show_delay_ms(cx); }
-    property color menuColor:            surfaceContainerHigh
+    property color menuColor:            raisedHigh
     // A MenuBar's strip.
     property color menuBarColor:         menuColor
     property real  menuRadius:           4
@@ -486,7 +512,7 @@ global Theme {
     property real  menuItemHeight:       48
     property real  menuItemVerticalPadding: 12
     property bool  menuCheckLeading:     false
-    property color drawerColor:          surfaceContainerHighest
+    property color drawerColor:          raisedTop
     property real  drawerWidth:          256
     property real  drawerPadding:        8
     property real  drawerSpacing:        0
@@ -528,7 +554,7 @@ global Theme {
     property color pageColor:            surface
     // The top app bar: a raised surface, or the primary colour once an app sets
     // one (Material.primary).
-    property color toolBarColor:         customPrimary ? primary : surfaceContainer
+    property color toolBarColor:         customPrimary ? primary : raisedMid
     property color toolBarTextColor:     customPrimary ? onPrimary : onSurface
     // What a Label and a ToolButton standing on a ToolBar (or a LargeTopAppBar)
     // are drawn in, unless a Material.foreground is written on them or above
@@ -541,7 +567,10 @@ global Theme {
     // What a Label at either end of a ToolBar keeps to its sides, on top of
     // the bar's own padding (dilc gives it, unless the Label says its own).
     property real  toolBarLabelInset:    12
-    property color tabBarColor:          surfaceContainer
+    // Where a bar's title stands in the room it is given (a Label with
+    // `stretch` after the bar's leading button): "start", or "center" (iOS).
+    property string toolBarTitleAlignment: "start"
+    property color tabBarColor:          raisedMid
     property real  tabHeight:            48
     property color tabTextColor:         onSurfaceVariant
     property color tabSelectedTextColor: accentInk
@@ -588,6 +617,10 @@ global Theme {
     // the field's own (true), or on the outline, which is broken for it
     // (false: a style whose TextFieldBox draws that gap).
     property bool  textFieldLabelAbove:    false
+    // With the label above: the box takes that room in, so the label stands
+    // inside it, over the text -- a Material 3 filled field -- and the field
+    // is no taller for it.
+    property bool  textFieldLabelInside:   false
     // How much of its box a read-only TextField or TextArea shows.
     property real  readOnlyBoxOpacity:     0.55
     property real  textFieldPaddingX:      16
@@ -614,7 +647,7 @@ global Theme {
     property color delegateHighlightText: onSurface
     property bool  comboPopupOverBox:  false
     property real  comboPopupElevation: 8
-    property color comboPopupColor:    surfaceContainerHigh
+    property color comboPopupColor:    raisedHigh
     property real  comboPopupRadius:   4
     property real  comboPopupPadding:  8
     property real  comboRowInset:      0
@@ -644,22 +677,22 @@ global Theme {
 
     // ---- TimePicker ----------------------------------------------------------
     //
-    // The spec's clock: a 256 dp dial, the hand and its mark in the primary
-    // colour, the chosen box tinted with it.
+    // The spec's clock: a 256 dp dial, the hand and its mark in the colour
+    // that acts (actionInk), the chosen box tinted with it.
 
     property real  timePickerDialSize:           256
     property color timePickerDialColor:          dark ? "#383838" : "#eeeeee"
-    property color timePickerHandColor:          primary
-    property color timePickerOnHandColor:        onPrimary
+    property color timePickerHandColor:          actionInk
+    property color timePickerOnHandColor:        onActionInk
     property color timePickerNumberColor:        onSurface
     // (controls audit 2026-12-31: a shade under 4.5:1 on the dark dial)
     property color timePickerInnerNumberColor:   dark ? "#a8a8a8" : onSurfaceVariant
     property color timePickerBoxColor:           dark ? "#383838" : "#eeeeee"
     property color timePickerOnBoxColor:         onSurface
-    property color timePickerSelectedBoxColor:   primaryContainer
-    property color timePickerOnSelectedBoxColor: onPrimaryContainer
-    property color timePickerPeriodColor:        primaryContainer
-    property color timePickerOnPeriodColor:      onPrimaryContainer
+    property color timePickerSelectedBoxColor:   actionContainer
+    property color timePickerOnSelectedBoxColor: actionInk
+    property color timePickerPeriodColor:        actionContainer
+    property color timePickerOnPeriodColor:      actionInk
     property real  timePickerBoxRadius:          4
     property real  timePickerDisplayFontSize:    56sp
     property real  timePickerNumberFontSize:     16sp
@@ -670,9 +703,9 @@ global Theme {
     property real  datePickerHeadlineFontSize:  32sp
     property bool  datePickerCircle:            true
     property real  datePickerCellRadius:        20
-    property color datePickerSelectedColor:     primary
-    property color datePickerOnSelectedColor:   onPrimary
-    property color datePickerTodayColor:        primary
+    property color datePickerSelectedColor:     actionInk
+    property color datePickerOnSelectedColor:   onActionInk
+    property color datePickerTodayColor:        actionInk
     property color datePickerDayColor:          onSurface
     // The days of the months beside: quieter than this month's, and clear
     // of the days the limits grey out -- at 0.7 the two were one grey in
@@ -681,7 +714,7 @@ global Theme {
     property color datePickerDisabledColor:     Dil.alpha(onSurface, 0.38)
     property color datePickerWeekdayColor:      onSurfaceVariant
     property color datePickerHeaderColor:       onSurface
-    property color datePickerRangeColor:        Dil.alpha(primary, 0.12)
+    property color datePickerRangeColor:        Dil.alpha(actionInk, 0.12)
     property color datePickerOnRangeColor:      onSurface
     // (controls audit 2026-12-31: 3.8:1 on the dark dialog)
     property color datePickerErrorColor:        dark ? "#e58b99" : error

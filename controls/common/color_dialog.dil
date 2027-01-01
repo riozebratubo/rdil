@@ -73,6 +73,38 @@ ColorDialog : Item {
     // cancelled pick (review 2026-11-21).
     property color dil_atOpen: "#ffffff"
 
+    // Whether the row at the dialog's foot is too wide for the screen as it
+    // is written: reckoned from its parts as they are with room to spare
+    // (the word measured apart, so hiding it changes nothing here).
+    TextMetrics {
+        id: colorWord
+        text: dTr("Color")
+        font.pixelSize: Theme.fontSize
+    }
+    readonly property real dil_footNeed: colorWord.advanceWidth + 20 + 32 + 3 * 20
+                                         + (control.noButtons ? 0 : footButtons.implicitWidth)
+    // Short of room, the gaps close up (44 dp of them); still short, the
+    // word goes too. By the width the row was really given, which is the
+    // dialog's: that asks for what the whole row needs (dil_footNeed, not
+    // the row as it now is, or a row once tightened would keep the dialog
+    // narrow and stay so) and gets less only where the screen has less.
+    // (Set as the row's width is heard, as a Dialog stacks its buttons: a
+    // binding that read the row's width to lay the row out is a cycle.)
+    property bool dil_tightFoot: false
+    property bool dil_tighterFoot: false
+    // (the Dialog's own measure of its foot: the row in it is laid out at
+    // what it asks, and ran past a dialog narrower than that)
+    readonly property real dil_footHas: dlg.dil_rowHas
+    onDil_footHasChanged: { control.dil_fitFoot() }
+    onDil_footNeedChanged: { control.dil_fitFoot() }
+    function dil_fitFoot() {
+        if control.dil_footHas <= 0 { return }
+        let tight: bool = control.dil_footHas < control.dil_footNeed - 0.5
+        let tighter: bool = control.dil_footHas < control.dil_footNeed - 44.5
+        if tight != control.dil_tightFoot { control.dil_tightFoot = tight }
+        if tighter != control.dil_tighterFoot { control.dil_tighterFoot = tighter }
+    }
+
     function open() {
         if !dlg.opened {
             control.dil_atOpen = control.selectedColor
@@ -97,7 +129,7 @@ ColorDialog : Item {
         // 307 dp, or as wide as the row at its foot needs where the style's
         // buttons are wider (material's ran "Cancel" off the edge; controls
         // audit 2026-12-31) -- never more than the screen has.
-        width: Math.min(Math.max(307, footRow.implicitWidth), Screen.width - 2 * Theme.popupMargin)
+        width: Math.min(Math.max(307, control.dil_footNeed), Screen.width - 2 * Theme.popupMargin)
         modal: control.modal
         padding: 0
         topPadding: 0
@@ -153,12 +185,19 @@ ColorDialog : Item {
             id: footRow
             width: fill
             height: 56
-            spacing: 20
+            // On a screen too narrow for the whole row -- the word, the
+            // swatch and both buttons came to more than a 300 dp phone's
+            // dialog, and "Cancel" was cut at its edge (controls audit
+            // 2026-12-31b) -- the gaps close up, and then the word goes: the
+            // swatch says what it is by itself.
+            spacing: control.dil_tightFoot ? 8 : 20
+            leftPadding: control.dil_tighterFoot ? 12 : 0
 
             Label {
                 text: dTr("Color")
-                leftPadding: 20
+                leftPadding: control.dil_tightFoot ? 12 : 20
                 alignment: "center"
+                visible: !control.dil_tighterFoot
             }
 
             Item {
@@ -189,6 +228,7 @@ ColorDialog : Item {
             Item { stretch: 1 }
 
             HorizontalLayout {
+                id: footButtons
                 height: content
                 spacing: 12
                 rightPadding: 20
@@ -199,8 +239,9 @@ ColorDialog : Item {
                 Button {
                     readonly property bool yes: dlg.dil_acceptFirst
                     text: yes ? control.okText : control.cancelText
-                    flat: true
-                    Material.foreground: Theme.dialogButtonColor
+                    flat: !Theme.dialogButtonsFilled
+                    Material.foreground: Theme.dialogButtonsFilled ? Theme.buttonTextColor : Theme.dialogButtonColor
+                    highlighted: Theme.dialogButtonsFilled && dil_isDefault
                     onClicked: { if yes { dlg.accept() } else { dlg.reject() } }
                     // OK has the keyboard as the dialog opens, where a
                     // Dialog's own accepting button does.
@@ -211,8 +252,9 @@ ColorDialog : Item {
                 Button {
                     readonly property bool yes: !dlg.dil_acceptFirst
                     text: yes ? control.okText : control.cancelText
-                    flat: true
-                    Material.foreground: Theme.dialogButtonColor
+                    flat: !Theme.dialogButtonsFilled
+                    Material.foreground: Theme.dialogButtonsFilled ? Theme.buttonTextColor : Theme.dialogButtonColor
+                    highlighted: Theme.dialogButtonsFilled && dil_isDefault
                     onClicked: { if yes { dlg.accept() } else { dlg.reject() } }
                     readonly property bool dil_isDefault: yes && !control.noButtons
                     readonly property int dil_focusTick: dlg.dil_defaultTick

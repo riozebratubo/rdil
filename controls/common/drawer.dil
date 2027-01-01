@@ -241,6 +241,8 @@ Drawer : ControlBase {
 
     // The panel. The style's background reaches past the edge it comes from by
     // its corner radius, so only the corners facing the screen are rounded.
+    readonly property real dil_past: Math.max(Theme.drawerRadius, 2)
+    readonly property real dil_pastAcross: Theme.drawerRadius > 0 ? 0 : 2
     Item {
         id: panel
         x: control.horizontal ? control.panelPos : 0
@@ -287,10 +289,16 @@ Drawer : ControlBase {
         StackLayout {
             id: backgroundHolder
             anchors.fill: parent
-            anchors.leftMargin:   control.dil_edge == "left"   ? -Theme.drawerRadius : 0
-            anchors.rightMargin:  control.dil_edge == "right"  ? -Theme.drawerRadius : 0
-            anchors.topMargin:    control.dil_edge == "top"    ? -Theme.drawerRadius : 0
-            anchors.bottomMargin: control.dil_edge == "bottom" ? -Theme.drawerRadius : 0
+            // ...and by 2 dp at least, and as far past the two screen edges
+            // it runs along when its corners are square: a style whose
+            // background has a rim (simple, fluent, neu; radius 0) drew that
+            // rim down the screen's own edge, and fluent's, which is
+            // see-through, let a line of the page show beside the open
+            // drawer (controls audit 2026-12-31b).
+            anchors.leftMargin:   control.dil_edge == "left"   ? -control.dil_past : control.horizontal ? 0 : -control.dil_pastAcross
+            anchors.rightMargin:  control.dil_edge == "right"  ? -control.dil_past : control.horizontal ? 0 : -control.dil_pastAcross
+            anchors.topMargin:    control.dil_edge == "top"    ? -control.dil_past : control.horizontal ? -control.dil_pastAcross : 0
+            anchors.bottomMargin: control.dil_edge == "bottom" ? -control.dil_past : control.horizontal ? -control.dil_pastAcross : 0
             clip: false
             // Shut, the panel is just off the screen, and its shadow was not:
             // a dark line down the edge of every screen with a drawer.

@@ -404,7 +404,24 @@ TabBar : Item {
         control.dil_watch()
         control.dil_slots()
     }
-    onCurrentIndexChanged:    { control.dil_slideTo() }
+    onCurrentIndexChanged:    {
+        control.dil_slideTo()
+        Dil.callLater(dil_boundIndex)
+    }
+    // An index written out of the bar -- 9 of four tabs, or -5 -- is the
+    // nearest end's, as it is when the tabs change under it (dil_tabRev) and
+    // as a SwipeView holds its own: it was kept as written, with no tab
+    // current and no line under any (controls audit 2026-12-31b). Once the
+    // handler that wrote it is done, so one that writes the index and then
+    // adds the tabs it names is not cut short.
+    function dil_boundIndex() {
+        if control.count <= 0 { return }
+        if control.currentIndex < 0 {
+            control.currentIndex = 0
+        } else if control.currentIndex > control.count - 1 {
+            control.currentIndex = control.count - 1
+        }
+    }
     Component.onDestruction:  native {
         let me = self.dil_root_item();
         rdil_ui::nav::tab_bar_unwatch(self.cx(), me);
