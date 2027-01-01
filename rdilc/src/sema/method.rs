@@ -568,6 +568,14 @@ impl Sema<'_> {
             if e.text == "push" && e.a.len() == 1 {
                 e.text = "append".into();
             }
+            // ...and with none or several it is still the list's own, called wrongly: it was
+            // "a list has no method 'push'; it has append (push)" (dilc review 2027-01-01).
+            if e.text == "push" {
+                self.d.error(e.loc, "'push' takes one value, as in xs.push(v) -- it is append; add several one by one");
+                self.check_args(f, e, env, None);
+                e.callee = Callee::None;
+                return unknown(e);
+            }
             match e.text.as_str() {
                 "append" => params.push(param("value", el)),
                 "removeAt" => params.push(param("index", Type::of(TypeKind::Int))),

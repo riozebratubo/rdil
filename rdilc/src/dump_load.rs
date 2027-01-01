@@ -129,6 +129,10 @@ impl Dump<'_> {
             if s.is_const {
                 self.w(" const");
             }
+            if s.handler_part {
+                let params = s.handler_params.clone();
+                self.names("part", &params);
+            }
             if s.is_native {
                 self.w(" native=");
                 self.str(&s.native);
@@ -365,6 +369,9 @@ impl Dump<'_> {
         if e.loader_choice {
             self.w(" loader_choice");
         }
+        if e.in_menu {
+            self.w(" in_menu");
+        }
         if e.repeat_var_made {
             self.w(" var_made");
         }
@@ -486,6 +493,9 @@ impl Dump<'_> {
             if h.link_watch {
                 self.w(" link_watch");
             }
+            if h.merged {
+                self.w(" merged");
+            }
             if !h.watch_prop.is_empty() {
                 self.w(&format!(" watch={}", h.watch_prop));
             }
@@ -605,7 +615,12 @@ impl Dump<'_> {
             self.w("\n");
         }
         for g in &f.globals {
-            self.w(&format!("global {}{}\n", g.name, if g.imported { " imported" } else { "" }));
+            self.w(&format!("global {}{}", g.name, if g.imported { " imported" } else { "" }));
+            if let Some(to) = &g.native_to {
+                self.w(" native_to=");
+                self.str(to);
+            }
+            self.w("\n");
             for p in &g.props {
                 self.prop(1, p);
             }

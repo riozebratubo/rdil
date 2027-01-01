@@ -211,10 +211,32 @@ pub fn snake_plain(name: &str) -> String {
             out.push(c);
         }
     }
-    if is_rust_keyword(&out) {
+    if is_path_keyword(&out) {
+        out.push('_');
+    } else if is_rust_keyword(&out) {
         out.insert_str(0, "r#");
     }
     out
+}
+
+/// The keywords Rust takes no raw identifier of: `r#self`, `r#crate`, `r#super` and `r#Self`
+/// are errors, so a property called `crate` (or `Self`, which is `self` in snake case) is
+/// written `crate_` instead -- a name no .dil can write, since one ending in '_' is refused
+/// (dilc review 2027-01-01: `pub fn r#crate(&self)` did not compile).
+pub fn is_path_keyword(s: &str) -> bool {
+    matches!(s, "self" | "Self" | "crate" | "super")
+}
+
+/// A name as Rust takes it where it is written as it is: a keyword raw, or with a '_' after
+/// it when Rust has no raw form of it.
+pub fn rust_ident(name: &str) -> String {
+    if is_path_keyword(name) {
+        format!("{name}_")
+    } else if is_rust_keyword(name) {
+        format!("r#{name}")
+    } else {
+        name.to_string()
+    }
 }
 
 pub fn is_rust_keyword(s: &str) -> bool {
@@ -1505,7 +1527,8 @@ impl<'a> Emitter<'a> {
             ExprKind::StructLit if e.ty.kind == TypeKind::Map => {
                 let elem = e.ty.elem.as_deref().cloned().unwrap_or_default();
                 let items: Vec<String> = e.a.iter().zip(&e.fields).map(|(v, key)| format!("({}.to_string(), {})", rust_str(key), self.as_type(v, &elem, k.plain()))).collect();
-                format!("BTreeMap::from([{}])", items.join(", "))
+                // (`{}`, which any map takes: nothing for from() to work its types out of)
+                if items.is_empty() { "BTreeMap::new()".to_string() } else { format!("BTreeMap::from([{}])", items.join(", ")) }
             }
             // a field left out keeps its default, and the fields can be written in any order
             ExprKind::StructLit => match e.ty.st.map(|id| crate::sema::declare::struct_decl(self.f, id)) {
@@ -4609,7 +4632,7 @@ rdil_test::rdil_test_rows!({name}, {}, {row}, [{}], |dil_row| {{
 
     /// An enumerator as Rust spells it: the .dil's own word.
     fn enum_item(name: &str) -> String {
-        if is_rust_keyword(name) { format!("r#{name}") } else { name.to_string() }
+        rust_ident(name)
     }
 
     /// An `enum` of the .dil, or a component's states: the type, what interpolation prints

@@ -418,7 +418,12 @@ impl Sema<'_> {
                 // call() directly.
                 let t = self.call(f, e, env);
                 if t.kind == TypeKind::Void {
-                    self.d.error(e.loc, format!("'{}' returns nothing, so there is no value to use here", e.text));
+                    // (A list's push() is its append by now: both are named.)
+                    if e.callee == Callee::ListMethod && e.text == "append" {
+                        self.d.error(e.loc, "a list's append (push) returns nothing, so there is no value to use here; its length is xs.length");
+                    } else {
+                        self.d.error(e.loc, format!("'{}' returns nothing, so there is no value to use here", e.text));
+                    }
                     return set(e, Type::default());
                 }
                 t
@@ -552,6 +557,21 @@ impl Sema<'_> {
             }
             e.ty = want.clone();
             return want.clone();
+        }
+        // `{}` where any other map goes is that map, empty: only map<string, T> took it, and
+        // a map<int, string> was told about struct literals (dilc review 2027-01-01). With
+        // keys, they are strings: said as that.
+        if e.text.is_empty() && want.kind == TypeKind::Map && want.key.is_some() && want.elem.is_some() {
+            if e.a.is_empty() {
+                e.ty = want.clone();
+                return want.clone();
+            }
+            self.d.error(e.loc, format!("a map written out, as in {{ \"a\": 1 }}, has strings for keys; a {} starts empty, {{}}, and takes its values one by one, as in m[key] = value", type_name(want)));
+            for a in &mut e.a {
+                self.check(f, a, env, Type::default());
+            }
+            e.ty = Type::default();
+            return e.ty.clone();
         }
         // `{ name: "Fig" }`: the struct is whatever is wanted here.
         if e.text.is_empty() {

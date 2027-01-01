@@ -6,7 +6,7 @@
 
 use crate::ast::*;
 use crate::diag::Diags;
-use crate::sema::element_tables::element_spec;
+use crate::sema::element_tables::{element_spec, runtime_class};
 use crate::sema::same_field;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -89,6 +89,15 @@ fn fill_slot(a: &mut Arena, holder: ElemId, fill: ElemId) {
     let mut kept = Vec::new();
     for ch in a[holder.idx()].children.clone() {
         if !has_id_below(a, ch) {
+            continue;
+        }
+        // What draws nothing -- a HoverHandler on the holder, a Timer -- has no `visible` to
+        // take, and goes on working for the holder as it did: ComboBox's rowHover made
+        // `delegate:` on a component based on one "'HoverHandler' has no property 'visible'"
+        // (dilc review 2027-01-01).
+        let kind = a[ch.idx()].kind.clone();
+        if runtime_class(&kind).is_some() && element_spec(&kind, "visible").is_none() {
+            kept.push(ch);
             continue;
         }
         let loc = a[ch.idx()].loc;
@@ -682,7 +691,17 @@ pub fn inherit(d: &mut Component, b: &mut Component, structs: &BTreeSet<String>,
                         g.handlers.len() - 1
                     }
                 };
-                g.handlers[on].body.stmts.push(st);
+                // After what the handler does, whatever that is: its statements are a part
+                // of their own, so a `return` in them leaves them and the row is still
+                // picked -- as an instance's delegate, whose pick is connected apart, always
+                // was (dilc review 2027-01-01: `if (...) return` left the row unpicked).
+                let h = &mut g.handlers[on];
+                if !h.merged && !h.body.stmts.is_empty() {
+                    let sees = if h.has_param_list { h.param_names.clone() } else { Vec::new() };
+                    h.body.stmts = take_parts(h, sees);
+                    h.merged = true;
+                }
+                h.body.stmts.push(st);
             }
         }
         fill_slot(a, holder, given[i]);

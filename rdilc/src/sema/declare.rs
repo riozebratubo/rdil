@@ -550,6 +550,11 @@ impl Sema<'_> {
                 let pnames: Vec<String> = f.globals[gi].funcs[fi].params.iter().map(|p| p.name.clone()).collect();
                 for p in &pnames {
                     self.native_name(p, floc, "a parameter of a global's function");
+                    // As a component's native function says it (`function put(delete: int)
+                    // native` went through: dilc review 2027-01-01).
+                    if let Some(why) = crate::cxx_names::why_reserved(p) {
+                        self.d.error(floc, format!("a native function's parameter cannot be called '{p}': it is {why}, and the body sees it by that name"));
+                    }
                 }
                 let n = f.globals[gi].funcs[fi].params.len();
                 f.globals[gi].funcs[fi].param_used = vec![true; n];

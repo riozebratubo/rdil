@@ -395,7 +395,7 @@ impl<'a> NavParser<'a> {
                 return false;
             }
             p.def_dil = format!("{en}.{v}");
-            p.def_rs = format!("{en}::{}", if crate::emit::is_rust_keyword(&v) { format!("r#{v}") } else { v.clone() });
+            p.def_rs = format!("{en}::{}", crate::emit::rust_ident(&v));
             p.def_member = v; // checked against the enum by nav_check_types()
             return true;
         }
@@ -579,7 +579,7 @@ pub fn nav_check(f: &mut NavFile, d: &mut Diags) -> bool {
     if f.name.is_empty() {
         return false;
     }
-    if crate::cxx_names::is_keyword(&f.name) || f.name.starts_with("dil_") || f.name.starts_with("dilnav") {
+    if crate::cxx_names::why_reserved(&f.name).is_some() || f.name.starts_with("dil_") || f.name.starts_with("dilnav") {
         d.error(f.loc, format!("'{}' cannot be a table's name", f.name));
     }
     let mut names = BTreeSet::new();
@@ -590,7 +590,7 @@ pub fn nav_check(f: &mut NavFile, d: &mut Diags) -> bool {
         const TAKEN: &[&str] = &["current", "depth", "canGoBack", "back", "open", "Route", "none", "in", "replay"];
         if TAKEN.contains(&r.name.as_str()) {
             d.error(r.loc, format!("'{}' is what the table itself has ({table}.current, .depth, .canGoBack, .back(), .open(url), .in(window), .Route, Route.none); call the route something else", r.name));
-        } else if crate::cxx_names::is_keyword(&r.name) || r.name.starts_with("dil_") || r.name.starts_with("dilnav") {
+        } else if crate::cxx_names::why_reserved(&r.name).is_some() || r.name.starts_with("dil_") || r.name.starts_with("dilnav") {
             d.error(r.loc, format!("'{}' cannot be a route's name", r.name));
         } else if r.name.len() > 3 && r.name.ends_with("Url") {
             d.error(r.loc, format!("'{}' ends in Url, which is what the link builder of a route with a path is called ({table}.bookUrl(42)); call it something else", r.name));
@@ -607,7 +607,7 @@ pub fn nav_check(f: &mut NavFile, d: &mut Diags) -> bool {
             if !pnames.insert(p.name.clone()) {
                 d.error(p.loc, format!("route '{}' has two parameters called '{}'", r.name, p.name));
             }
-            if crate::cxx_names::is_keyword(&p.name) || matches!(p.name.as_str(), "mode" | "url" | "line" | "c" | "self" | "target" | "win") || p.name.starts_with("dil_") || p.name.ends_with('_') {
+            if crate::cxx_names::why_reserved(&p.name).is_some() || matches!(p.name.as_str(), "mode" | "url" | "line" | "c" | "self" | "target" | "win") || p.name.starts_with("dil_") || p.name.ends_with('_') {
                 d.error(p.loc, format!("'{}' cannot be a parameter's name", p.name));
             }
         }

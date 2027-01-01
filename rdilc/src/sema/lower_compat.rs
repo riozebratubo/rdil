@@ -263,6 +263,7 @@ fn closing_visit(f: &mut File, ci: usize, e: ElemId) {
             // too, as a phone closes one
             lower_closing(h, true);
             h.name = "onAppClosing".into();
+            h.app_closing = true;
         }
     }
     for ch in f.elem(e).children.clone() {

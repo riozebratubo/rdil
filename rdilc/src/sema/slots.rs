@@ -3,10 +3,10 @@
 //! theme_scroll_bars(), theme_texts(), resolve_fed_blocks(), check_slots(), bar_buttons(),
 //! bar_labels().
 
-use super::element_tables::find_spec;
+use super::element_tables::{find_spec, runtime_class, takes_transform};
 use super::elements::{is_container, kind_of, written_kind};
 use super::lookup::find_id;
-use super::lower::{bump_id_generation, file_component};
+use super::lower::{bump_id_generation, declares_overlay, file_component};
 use super::run::Sema;
 use crate::ast::*;
 use std::collections::BTreeSet;
@@ -256,6 +256,41 @@ impl Sema<'_> {
         self.based_on(f, self.decl.components.get(&f.elem(p).kind).copied(), "ToolBar").then_some(p)
     }
 
+    /// The first and the last of what stands in a bar's row. Not what takes no place there: a
+    /// Timer or a pointer handler, which draw nothing, and a Menu, a Dialog or anything else
+    /// shown over the window. Written after the last Label, a Menu was the bar's last thing,
+    /// and the Label kept no clear of the bar's edge (dilc review 2027-01-01).
+    fn bar_ends(&self, f: &File, bar: ElemId) -> (Option<ElemId>, Option<ElemId>) {
+        const POPUPS: &[&str] = &["Menu", "Dialog", "MessageDialog", "Popup", "Drawer", "FileDialog", "FolderDialog", "ColorDialog", "Window", "ToolTip", "BottomSheet"];
+        const NO_PLACE: &[&str] = &["Timer", "Connections", "Binding", "Shortcut", "Behavior", "Transition", "Component", "ListModel", "DelegateModel", "Request", "Query"];
+        let (mut first, mut last) = (None, None);
+        for &ch in &f.elem(bar).children {
+            let el = f.elem(ch);
+            if !el.slot_name.is_empty() || !el.attached_as.is_empty() || el.repeat {
+                continue;
+            }
+            if NO_PLACE.contains(&el.kind.as_str()) || (el.kind.len() > 9 && el.kind.ends_with("Animation")) {
+                continue;
+            }
+            if runtime_class(&el.kind).is_some() {
+                if !takes_transform(&el.kind) {
+                    continue; // a handler, a validator: not in the picture
+                }
+            } else {
+                let c = self.decl.components.get(&el.kind).copied();
+                if c.is_some_and(|ci| declares_overlay(f, &f.components[ci.idx()])) || POPUPS.iter().any(|p| self.based_on(f, c, p)) {
+                    continue;
+                }
+            }
+            if el.props.iter().any(|a| a.name == "overlay" && a.value.as_ref().is_some_and(|v| v.kind == ExprKind::BoolLit && v.bval)) {
+                continue;
+            }
+            first = first.or(Some(ch));
+            last = Some(ch);
+        }
+        (first, last)
+    }
+
     /// A Button written straight into a ToolBar stands at its own height in the middle of the
     /// bar, unless it says how it is placed: a row stretches what it holds across, which is
     /// what a ToolButton and a Label are for and made a filled Button a slab as tall as the
@@ -278,8 +313,8 @@ impl Sema<'_> {
             let said = f.elem(e).props.iter().any(|a| matches!(a.name.as_str(), "alignment" | "height" | "stretch"));
             let loc = f.elem(e).loc;
             if inset && !placed {
-                let row = || f.elem(bar).children.iter().copied().filter(|&ch| f.elem(ch).slot_name.is_empty() && !f.elem(ch).repeat);
-                let (first, last) = (row().next() == Some(e), row().last() == Some(e));
+                let (head, tail) = self.bar_ends(f, bar);
+                let (first, last) = (head == Some(e), tail == Some(e));
                 for (end, side) in [(first, "Layout.leftMargin"), (last, "Layout.rightMargin")] {
                     if end {
                         f.elem_mut(e).props.push(Assignment { loc, name: side.into(), value: Some(Box::new(theme_read(loc, "toolBarLabelInset"))), ..Assignment::default() });
@@ -340,8 +375,8 @@ impl Sema<'_> {
             if !known && !titled {
                 continue;
             }
-            let row = || f.elem(bar).children.iter().copied().filter(|&ch| f.elem(ch).slot_name.is_empty() && !f.elem(ch).repeat);
-            let (first, last) = (row().next() == Some(e), row().last() == Some(e));
+            let (head, tail) = self.bar_ends(f, bar);
+            let (first, last) = (head == Some(e), tail == Some(e));
             if titled && !first {
                 let stretches = f.elem(e).props.iter().any(|a| a.name == "stretch");
                 let aligned = f.elem(e).props.iter().any(|a| a.name == "horizontalAlignment");

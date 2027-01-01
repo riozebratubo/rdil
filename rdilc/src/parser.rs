@@ -918,7 +918,20 @@ impl<'t, 'd> Parser<'t, 'd> {
         }
         // what a callee is made of: names, ::, ., the () of a call that answers the
         // object, a turbofish. Anything else is Rust of its own: a `native { }` body.
-        let ok = !callee.is_empty() && callee.chars().all(|c| c.is_ascii_alphanumeric() || "_:.()<>, #&".contains(c));
+        let mut ok = !callee.is_empty() && callee.chars().all(|c| c.is_ascii_alphanumeric() || "_:.()<>, #&".contains(c));
+        // (A space is for what is inside < > and ( ), not between two names: "crate::put f"
+        // is no callee.)
+        let word = |c: char| c.is_ascii_alphanumeric() || c == '_';
+        let cs: Vec<char> = callee.chars().collect();
+        for i in 1..cs.len().saturating_sub(1) {
+            if cs[i] == ' ' {
+                let before = cs[..i].iter().rev().find(|c| **c != ' ');
+                let after = cs[i..].iter().find(|c| **c != ' ');
+                if before.is_some_and(|c| word(*c)) && after.is_some_and(|c| word(*c)) {
+                    ok = false;
+                }
+            }
+        }
         if !ok {
             self.err(
                 at,
@@ -939,6 +952,10 @@ impl<'t, 'd> Parser<'t, 'd> {
     /// called with the context and the value when a .dil assigns the property; without it
     /// nothing in a .dil may.
     fn native_prop(&mut self, g: &GlobalDecl, p: &mut PropDecl) {
+        // `readonly` says no .dil assigns it, `write` how one does.
+        if p.readonly && p.has_write {
+            self.err(p.loc, format!("'{}' is readonly and has 'write': leave one of them out (a 'read' property with no 'write' is readonly already)", p.name));
+        }
         if !p.has_read {
             self.err(p.loc, format!("'write' goes with 'read': a property the app's Rust holds is read from it too, as in property int {} read write", p.name));
             return;
@@ -965,7 +982,8 @@ impl<'t, 'd> Parser<'t, 'd> {
         };
         if p.has_write {
             p.native_set = if p.write_whole {
-                p.write_word.clone()
+                let w = p.write_word.clone();
+                self.native_callee(&w, &w, p.read_loc, true)
             } else {
                 let mut setter = p.write_word.clone();
                 if setter.is_empty() {
@@ -1002,7 +1020,8 @@ impl<'t, 'd> Parser<'t, 'd> {
                     self.err(t.loc, "'native' is written twice");
                 }
                 native_at = t.loc;
-                g.native_to = Some(self.next().text.clone());
+                let text = self.next().text.clone();
+                g.native_to = Some(unescape(&text, false));
                 continue;
             }
             let flag = if t.text == "reflect" { &mut g.reflect } else { &mut g.controller };
@@ -1061,16 +1080,8 @@ impl<'t, 'd> Parser<'t, 'd> {
     /// A controller global's body-less functions become methods of the interface named
     /// as the .dil names them: names the generated code cannot take are said here.
     fn check_controller(&mut self, g: &GlobalDecl) {
-        const CXX: &[&str] = &[
-            "alignas", "alignof", "and", "and_eq", "asm", "auto", "bitand", "bitor", "bool", "break", "case", "catch", "char", "class", "compl", "concept",
-            "const", "consteval", "constexpr", "constinit", "const_cast", "continue", "co_await", "co_return", "co_yield", "decltype", "default", "delete",
-            "do", "double", "dynamic_cast", "else", "enum", "explicit", "export", "extern", "false", "float", "for", "friend", "goto", "if", "inline", "int",
-            "long", "mutable", "namespace", "new", "noexcept", "not", "not_eq", "nullptr", "operator", "or", "or_eq", "private", "protected", "public",
-            "register", "reinterpret_cast", "requires", "return", "short", "signed", "sizeof", "static", "static_assert", "static_cast", "struct", "switch",
-            "template", "this", "thread_local", "throw", "true", "try", "typedef", "typeid", "typename", "union", "unsigned", "using", "virtual", "void",
-            "volatile", "wchar_t", "while", "xor", "xor_eq",
-        ];
-        let keyword = |n: &str| CXX.contains(&n);
+        // (the one list every front end shares, cxx_names.rs: this had a copy of its own)
+        let keyword = |n: &str| crate::cxx_names::is_keyword(n);
         for p in &g.props {
             if p.name == "controller" {
                 self.err(p.loc, format!("a controller global's property cannot be named 'controller': {}::controller() is its controller", g.name));
@@ -2973,11 +2984,58 @@ impl<'t, 'd> Parser<'t, 'd> {
             let e = self.expr();
             // `(a, b)`: JavaScript's comma operator, said once and read past
             if self.is_punct(",", 0) {
+                // `(a, b = 5) => ...`, `(f, ...xs) => ...`: an arrow whose parameters are
+                // more than names is no arrow DIL reads, and was told about the comma
+                // operator (dilc review 2027-01-01).
+                let arrow = {
+                    let (mut depth, mut k) = (1, 0usize);
+                    while self.peek(k).kind != Tok::End && depth > 0 {
+                        if self.is_punct("(", k) || self.is_punct("[", k) || self.is_punct("{", k) {
+                            depth += 1;
+                        } else if self.is_punct(")", k) || self.is_punct("]", k) || self.is_punct("}", k) {
+                            depth -= 1;
+                        }
+                        k += 1;
+                    }
+                    depth == 0 && self.is_punct("=>", k)
+                };
                 let l = self.peek(0).loc;
-                self.err(l, "DIL has no comma operator; write each expression as a statement of its own");
-                while self.accept_punct(",") {
-                    let _skipped = self.expr();
+                if arrow {
+                    self.err(l, "an arrow's parameters are names, as in (a, b) => a + b: DIL has no default values and no rest parameters there");
+                } else {
+                    self.err(l, "DIL has no comma operator; write each expression as a statement of its own");
                 }
+                while self.accept_punct(",") {
+                    while self.is_punct(".", 0) || self.is_punct("..", 0) {
+                        self.next(); // a rest parameter's dots
+                    }
+                    let _skipped = self.expr();
+                    if arrow && self.accept_punct("=") {
+                        let _value = self.expr(); // ...and a default's value
+                    }
+                }
+                self.no_struct = saved;
+                self.expect_punct(")");
+                // ...and its body is read past, so the one mistake is said once.
+                if arrow && self.accept_punct("=>") {
+                    if self.is_punct("{", 0) {
+                        let mut depth = 0;
+                        loop {
+                            if self.is_punct("{", 0) {
+                                depth += 1;
+                            } else if self.is_punct("}", 0) {
+                                depth -= 1;
+                            }
+                            self.next();
+                            if self.at_end() || depth <= 0 {
+                                break;
+                            }
+                        }
+                    } else {
+                        let _skipped = self.expr();
+                    }
+                }
+                return e;
             }
             self.no_struct = saved;
             self.expect_punct(")");
@@ -3641,6 +3699,9 @@ impl<'t, 'd> Parser<'t, 'd> {
         while self.in_global && (self.is_ident("read", 0) || self.is_ident("write", 0)) && self.peek(0).loc.line == line {
             let at = self.peek(0).loc;
             let rd = self.next().text == "read";
+            if if rd { p.has_read } else { p.has_write } {
+                self.err(at, format!("'{}' is written twice", if rd { "read" } else { "write" }));
+            }
             let same = self.peek(0).loc.line == line;
             let mut word = String::new();
             let mut whole = false;
@@ -3860,6 +3921,29 @@ impl<'t, 'd> Parser<'t, 'd> {
             return f;
         }
 
+        // `function f(a: int): int { }`, as TypeScript writes a result: said, and read as
+        // the `-> int` it stands for.
+        if self.is_punct(":", 0) && self.peek(1).kind == Tok::Ident {
+            let l = self.peek(0).loc;
+            let ty = self.peek(1).text.clone();
+            self.err(l, format!("a function's result is written with ->, as in function {}(...) -> {ty} {{ ... }}", f.name));
+            self.next();
+            f.ret = self.parse_type("a return type", false);
+            f.ret_declared = true;
+        }
+        // No body where one is owed: said as that, once. "expected '{'" went on to read
+        // the next declaration as the body, and to two more errors (dilc review 2027-01-01).
+        if !self.is_punct("{", 0) {
+            let l = self.peek(0).loc;
+            if global.is_some() {
+                self.err(l, format!("function '{}' has no body: a global's function with none belongs to a global that is 'controller' or 'native \"...\"'; here write native {{ ... }} after it", f.name));
+                f.is_native = true; // what it was meant to be: sema says nothing more of it
+            } else {
+                self.err(l, format!("function '{}' has no body: write {{ ... }} after it", f.name));
+            }
+            self.accept_punct(";");
+            return f;
+        }
         self.expect_punct("{");
         self.block_items(&mut f.body.stmts);
         self.expect_punct("}");

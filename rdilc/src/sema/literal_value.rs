@@ -69,15 +69,12 @@ impl Sema<'_> {
                 same(v, &["Text"], &["Normal", "Outline", "Raised", "Sunken"]),
                 "'style' takes Text.Normal, Text.Outline, Text.Raised or Text.Sunken; the name as a string does as well".into(),
             )),
-            Sink::RoleEnum => Some((
-                same(
-                    v,
-                    &["Accessible"],
-                    &["None", "Button", "CheckBox", "RadioButton", "Switch", "StaticText", "EditableText", "Image", "Slider", "ProgressBar", "ComboBox", "Link", "Header", "ListItem", "AlertMessage", "PageTab", "MenuItem", "Dialog", "List"],
-                ),
-                "'Accessible.role' takes Accessible.Button, Accessible.CheckBox, Accessible.RadioButton, Accessible.Switch, Accessible.StaticText, Accessible.EditableText, Accessible.Image, Accessible.Slider, Accessible.ProgressBar, Accessible.ComboBox, Accessible.Link, Accessible.Header, Accessible.ListItem, Accessible.AlertMessage, Accessible.PageTab, Accessible.MenuItem, Accessible.Dialog or Accessible.List, written literally; the name as a string does as well"
-                    .into(),
-            )),
+            // (The one list, ROLE_WORDS: the message names every role but None from it.)
+            Sink::RoleEnum => Some((same(v, &["Accessible"], super::tail::ROLE_WORDS), {
+                let n = super::tail::ROLE_WORDS.len();
+                let all: String = (1..n).map(|i| format!("{}Accessible.{}", if i == 1 { "" } else if i + 1 == n { " or " } else { ", " }, super::tail::ROLE_WORDS[i])).collect();
+                format!("'Accessible.role' takes {all}, written literally; the name as a string does as well")
+            })),
             Sink::NotationEnum => Some((
                 mapped(v, &["DoubleValidator"], &[("StandardNotation", "Standard"), ("ScientificNotation", "Scientific")]),
                 "'notation' takes DoubleValidator.StandardNotation or DoubleValidator.ScientificNotation, written literally".into(),

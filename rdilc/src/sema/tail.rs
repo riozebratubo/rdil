@@ -78,7 +78,7 @@ const ELIDE_WORDS: &[&str] = &["ElideNone", "ElideLeft", "ElideMiddle", "ElideRi
 const ALIGN_WORDS: &[&str] = &["start", "center", "end", "stretch"];
 const FILL_WORDS: &[&str] = &["Stretch", "PreserveAspectFit", "PreserveAspectCrop", "Tile", "TileVertically", "TileHorizontally", "Pad"];
 // Accessible.role's words, as dil_a11y.h's AccessibleRole spells them.
-const ROLE_WORDS: &[&str] = &[
+pub(super) const ROLE_WORDS: &[&str] = &[
     "None",
     "Button",
     "CheckBox",

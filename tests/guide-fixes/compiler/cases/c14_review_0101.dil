@@ -1,0 +1,53 @@
+// expect: ok
+// The compiler review of 2027-01-01, as rdilc compiles it (DIL's own cases are
+// tests/lang-logic-types/dilc-1028-cases/*_0101_*.dil):
+//   - a component based on ComboBox that gives `delegate:` (the slot's holder keeps a
+//     HoverHandler, which has no `visible` to take);
+//   - `slot ... clicked pick` on a component based on the control: the pick runs after the
+//     delegate's own statements, whatever they return from;
+//   - `{}` is an empty map whatever its keys are;
+//   - properties called `crate`, `Self` and `type`: Rust has no raw identifier of the
+//     first two (`r#crate` is an error);
+//   - the bar's last Label keeps clear of its edge with a Menu and a Timer written after it.
+C14Combo : ComboBox {
+    model: ["a", "b"]
+    delegate: ItemDelegate { text: "row"; onClicked: { if (index == 0) return; console.log("picked") } }
+}
+
+C14Pick : Item {
+    id: control
+    width: 10; height: 10
+    property int count: 2
+    property int picked: -1
+    function pick(i: int) { picked = i }
+    Column { for i in 0..control.count { StackLayout { id: rowHolder; Text { text: "d" } } } }
+    slot delegate: rowHolder clicked pick
+}
+
+C14PickDerived : C14Pick {
+    delegate: MouseArea { width: 5; height: 5; onClicked: { if (index == 0) return; console.log("early") } }
+}
+
+C14Names : Item {
+    width: 1; height: 1
+    property int crate: 1
+    property int Self: 2
+    property int type: 3
+    property bool linux: false
+    property map<int, string> byId: {}
+    function fill() -> int {
+        let seen: map<bool, int> = {}
+        seen[true] = crate + Self + type
+        byId[3] = "c"
+        return seen[true] + byId.keys().length
+    }
+}
+
+C14Bar : Page {
+    header: ToolBar {
+        Label { text: "first" }
+        Label { text: "last" }
+        Menu { id: more; MenuItem { text: "x" } }
+        Timer { interval: 100 }
+    }
+}

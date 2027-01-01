@@ -35,7 +35,8 @@ impl Sema<'_> {
         let mut out = Vec::new();
         if let Some(c) = env.comp {
             let c = &f.components[c.idx()];
-            out.extend(c.funcs.iter().map(|x| x.name.clone()));
+            // (not dil_arrow..., the compiler's own name for an arrow)
+            out.extend(c.funcs.iter().filter(|x| !x.name.starts_with("dil_arrow")).map(|x| x.name.clone()));
             out.extend(c.callbacks.iter().map(|k| k.name.clone()));
         }
         out
@@ -68,7 +69,8 @@ impl Sema<'_> {
         if let Some(c) = env.comp {
             let c = &f.components[c.idx()];
             out.extend(c.props.iter().map(|p| if p.dotted.is_empty() { p.name.clone() } else { p.dotted.clone() }));
-            out.extend(c.funcs.iter().map(|x| x.name.clone()));
+            // (not dil_arrow..., the compiler's own name for an arrow)
+            out.extend(c.funcs.iter().filter(|x| !x.name.starts_with("dil_arrow")).map(|x| x.name.clone()));
             if !c.state_enum.is_empty()
                 && let Some(&en) = self.decl.enums.get(&c.state_enum)
             {
@@ -441,6 +443,14 @@ impl Sema<'_> {
         // An arrow given as a value is a function of the component: what the handler that
         // wrote it has in scope is not there (no closures).
         let in_arrow = env.func.is_some_and(|fr| self.func_decl(f, fr).name.starts_with("dil_arrow"));
+        // The arrow itself, where no function is taken (`const sq = x => x * x`, a replace()'s
+        // callback): it was "unknown name 'dil_arrow0_5_38'", the name the compiler gives it
+        // (dilc review 2027-01-01).
+        if e.text.starts_with("dil_arrow") {
+            self.d.error(e.loc, "a function cannot be a value here: DIL passes no functions around. An arrow is taken by Dil.callLater(), a signal's connect() and a property function; anywhere else write a function of the component and call it by its name");
+            e.ty = Type::default();
+            return e.ty.clone();
+        }
         let tail = if in_arrow {
             let cn = env.comp.map_or_else(|| "the component".to_string(), |c| f.components[c.idx()].name.clone());
             format!(

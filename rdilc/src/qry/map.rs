@@ -9,7 +9,7 @@
 
 use super::ast::*;
 use super::parser::{qreturns_is_rows, qreturns_is_scalar, qreturns_is_values, qreturns_name, qreturns_text};
-use crate::cxx_names::is_keyword;
+use crate::cxx_names::why_reserved;
 use crate::emit::is_rust_keyword;
 use crate::diag::Diags;
 use crate::sema::did_you_mean::did_you_mean;
@@ -24,7 +24,7 @@ fn upper_of(s: &str) -> String {
 }
 
 fn usable_member(s: &str) -> bool {
-    qry_is_identifier(s) && !is_keyword(s) && !is_rust_keyword(s)
+    qry_is_identifier(s) && why_reserved(s).is_none() && !is_rust_keyword(s)
 }
 
 /// What a literal is, in the words a message uses.
@@ -371,12 +371,12 @@ pub fn qry_resolve_mapping(q: &mut QryQuery, ctx: &QryMapContext, d: &mut Diags)
             continue;
         }
         if !usable_member(&mp.member) {
-            let why = if is_keyword(&mp.member) {
-                "it is a C++ keyword"
+            let why = if let Some(what) = why_reserved(&mp.member) {
+                format!("it is {what}")
             } else if is_rust_keyword(&mp.member) {
-                "it is a Rust keyword"
+                "it is a Rust keyword".to_string()
             } else {
-                "it is not an identifier"
+                "it is not an identifier".to_string()
             };
             d.error(mp.loc, format!("`{}` cannot be a member's name: {why}", mp.member));
             bad = true;
@@ -490,12 +490,12 @@ pub fn qry_resolve_mapping(q: &mut QryQuery, ctx: &QryMapContext, d: &mut Diags)
                 if usable_member(&c.name) || explicit_cols.contains(&upper_of(&c.name)) {
                     continue;
                 }
-                let why = if is_keyword(&c.name) {
-                    "it is a C++ keyword"
+                let why = if let Some(what) = why_reserved(&c.name) {
+                    format!("it is {what}")
                 } else if is_rust_keyword(&c.name) {
-                    "it is a Rust keyword"
+                    "it is a Rust keyword".to_string()
                 } else {
-                    "it is not an identifier"
+                    "it is not an identifier".to_string()
                 };
                 d.error(
                     at,

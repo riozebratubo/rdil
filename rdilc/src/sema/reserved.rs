@@ -20,6 +20,15 @@ pub fn reserved_reason(n: &str, kind: u8) -> Option<&'static str> {
     if is_keyword(n) {
         return Some("a C++ keyword");
     }
+    // NULL, errno, assert: the preprocessor's before they are C++'s. uint32_t, size_t: types
+    // the generated code writes bare, which a member or a type of the name would hide (dilc
+    // review 2027-01-01).
+    if crate::cxx_names::is_c_macro(n) {
+        return Some("a macro of the C headers every generated file includes");
+    }
+    if crate::cxx_names::is_std_typedef(n) {
+        return Some("the name of a type the generated C++ uses, which it would hide");
+    }
     if kind == b'r' {
         // `up` is free: the copy pointer is dil_up_ (dilc review 2026-10-21b)
         return matches!(n, "dirty" | "self").then_some("a member every generated class already has");

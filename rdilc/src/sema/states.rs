@@ -12,7 +12,7 @@ pub fn state_name_ok(n: &str) -> bool {
     if b.is_empty() || !(b[0].is_ascii_alphabetic() || b[0] == b'_') {
         return false;
     }
-    b.iter().all(|&c| c.is_ascii_alphanumeric() || c == b'_') && !is_keyword(n)
+    b.iter().all(|&c| c.is_ascii_alphanumeric() || c == b'_') && !is_keyword(n) && !crate::cxx_names::is_c_macro(n) && !crate::cxx_names::is_std_typedef(n)
 }
 
 /// A StateGroup's name among the component's members: its id, or `group<n>` for the n-th

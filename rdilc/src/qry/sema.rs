@@ -13,7 +13,7 @@ use super::ast::*;
 use super::expr::{qry_condition_ok, qry_expr_text, qry_hole_alts, qry_reads_instance, qry_type_of, qtype_name};
 use super::parser::{qkind_name, qreturns_is_rows, qreturns_text};
 use super::qry_sqlite_is_android;
-use crate::cxx_names::is_keyword;
+use crate::cxx_names::why_reserved;
 use crate::emit::is_rust_keyword;
 use crate::diag::{Diags, Loc};
 use crate::infer_id::infer_id;
@@ -32,8 +32,8 @@ pub fn qry_infer_id(name: &str) -> String {
 /// Why `n` cannot be a name the generated C++ declares at namespace scope, or "" when it
 /// can. `in_class`: it is also spelled inside every query's class (dilc review 2026-10-19).
 fn cxx_name_problem(n: &str, in_class: bool) -> String {
-    if is_keyword(n) {
-        return "it is a C++ keyword".into();
+    if let Some(why) = why_reserved(n) {
+        return format!("it is {why}");
     }
     // (rdil: the Rust it writes declares the name too; DIL's words above stay as dilc's)
     if is_rust_keyword(n) {
@@ -419,8 +419,8 @@ impl Sema<'_> {
                 continue;
             }
             for v in &e.values {
-                if is_keyword(&v.name) {
-                    self.dp().error(v.loc, format!("\"{}\" cannot be a value of enum {}: it is a C++ keyword, and the value is an enumerator of the C++ enum; rename it", v.name, e.name));
+                if let Some(what) = why_reserved(&v.name) {
+                    self.dp().error(v.loc, format!("\"{}\" cannot be a value of enum {}: it is {what}, and the value is an enumerator of the C++ enum; rename it", v.name, e.name));
                 } else if is_rust_keyword(&v.name) {
                     self.dp().error(v.loc, format!("\"{}\" cannot be a value of enum {}: it is a Rust keyword, and the value is a variant of the Rust enum; rename it", v.name, e.name));
                 }

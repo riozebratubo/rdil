@@ -946,6 +946,10 @@ pub struct Handler {
     pub native_line: i32,
     /// its body is several handlers' (`Stmt::handler_part`), a base's and its derived's
     pub merged: bool,
+    /// The app window's onClosing, which sema calls onAppClosing: that name is the
+    /// compiler's, and written in a .dil it is no handler (dilc review 2027-01-01: any
+    /// component's root took it, and became the app's close query).
+    pub app_closing: bool,
     pub index: i32,
 }
 

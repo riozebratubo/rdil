@@ -8,7 +8,7 @@
 //! block needs to look at another.
 
 use super::ast::*;
-use crate::cxx_names::is_keyword as is_cxx_keyword;
+use crate::cxx_names::why_reserved;
 use crate::emit::is_rust_keyword;
 use crate::diag::{Diags, Loc};
 use crate::infer_id::infer_id;
@@ -241,8 +241,8 @@ impl Sema<'_> {
         for (i, b) in self.f.blocks.iter_mut().enumerate() {
             if !is_identifier(&b.name) {
                 self.d.error(b.loc, format!("\"{}\" is a C++ class name, so it has to be an identifier", b.name));
-            } else if is_cxx_keyword(&b.name) {
-                self.d.error(b.loc, format!("\"{}\" is a C++ class name, and a C++ keyword cannot be one; call the block something else", b.name));
+            } else if let Some(why) = why_reserved(&b.name) {
+                self.d.error(b.loc, format!("\"{}\" is a C++ class name, and {why} cannot be one; call the block something else", b.name));
             } else if is_rust_keyword(&b.name) {
                 self.d.error(b.loc, format!("\"{}\" is a Rust struct's name, and a Rust keyword cannot be one; call the block something else", b.name));
             } else if let Some(r) = reserved_block_name(&b.name) {
@@ -464,8 +464,8 @@ impl Sema<'_> {
             // may not share it.
             if !is_identifier(cxx) {
                 self.d.error(loc, format!("\"{cxx}\" is a struct dilc writes, so it has to be an identifier; `type native \"{cxx}\"` is how a class the app already has is named"));
-            } else if is_cxx_keyword(cxx) {
-                self.d.error(loc, format!("\"{cxx}\" is a struct dilc writes, and a C++ keyword cannot name one"));
+            } else if let Some(why) = why_reserved(cxx) {
+                self.d.error(loc, format!("\"{cxx}\" is a struct dilc writes, and {why} cannot name one"));
             } else if is_rust_keyword(cxx) {
                 self.d.error(loc, format!("\"{cxx}\" is a struct rdilc writes, and a Rust keyword cannot name one"));
             } else if cxx == "std" || cxx == "dil" {
@@ -493,10 +493,10 @@ impl Sema<'_> {
             }
             if !is_identifier(&m.name) {
                 self.d.error(m.loc, format!("\"{}\" is the member it is written to, so it has to be an identifier; `path` is where it comes from", m.name));
-            } else if is_cxx_keyword(&m.name) {
+            } else if let Some(why) = why_reserved(&m.name) {
                 self.d.error(
                     m.loc,
-                    format!("\"{}\" is the member it is written to, and a C++ keyword cannot name one; call the member something else and say `path` for where it comes from", m.name),
+                    format!("\"{}\" is the member it is written to, and {why} cannot name one; call the member something else and say `path` for where it comes from", m.name),
                 );
             } else if is_rust_keyword(&m.name) {
                 self.d.error(

@@ -170,8 +170,8 @@ impl Sema<'_> {
                     self.d.error(loc, format!("a native function's parameters need their types, as in {}: int; C++ cannot work them out", p.name));
                 }
                 // Its body is C++ against the names as written: no renaming.
-                if crate::cxx_names::is_keyword(&p.name) {
-                    self.d.error(loc, format!("a native function's parameter cannot be called '{}': it is a C++ keyword, and the body sees it by that name", p.name));
+                if let Some(why) = crate::cxx_names::why_reserved(&p.name) {
+                    self.d.error(loc, format!("a native function's parameter cannot be called '{}': it is {why}, and the body sees it by that name", p.name));
                 }
             }
         }

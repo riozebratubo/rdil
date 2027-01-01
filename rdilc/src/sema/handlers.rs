@@ -709,7 +709,8 @@ impl Sema<'_> {
         }
 
         // The platform's own three, on the root.
-        if matches!(hname.as_str(), "onActivated" | "onSuspended" | "onBackPressed" | "onAppClosing") {
+        let app_closing = hname == "onAppClosing" && f.elem(el).handlers[k].app_closing;
+        if matches!(hname.as_str(), "onActivated" | "onSuspended" | "onBackPressed") || app_closing {
             if !is_root {
                 self.d.error(hloc, format!("'{hname}' belongs to the component, so write it on its root element"));
                 return false;

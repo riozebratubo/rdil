@@ -9,7 +9,7 @@ use super::read_element::in_binding;
 use super::run::Sema;
 use crate::ast::*;
 use crate::diag::Loc;
-use crate::parser::type_is_number;
+use crate::parser::{type_is_number, type_name};
 
 /// A block's range or model calling a component function before the functions have been
 /// analysed (see call()).
@@ -384,10 +384,13 @@ impl Sema<'_> {
                 *e = w;
                 return set(e, Type::of(TypeKind::Real));
             }
-            e.object = Some(Box::new(e.a.remove(0)));
-            e.a.clear();
-            e.text = "toFloat".into();
-            return self.method(f, e, env);
+            // Anything else has no number to be: said of Number(), not of the toFloat() it
+            // used to be turned into ("a bool has no method 'toFloat'": dilc review 2027-01-01).
+            if t.kind != TypeKind::Unknown {
+                let tail = if t.kind == TypeKind::Bool { "; write the two numbers, as in b ? 1 : 0" } else { "" };
+                self.d.error(e.loc, format!("Number() takes a number or a string, not {}{tail}", type_name(&t)));
+            }
+            return set(e, Type::default());
         }
 
         // JavaScript's parseInt(s, radix) and parseFloat(s): the number a string starts
