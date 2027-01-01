@@ -59,6 +59,18 @@ SwitchIndicator : Item {
         radius: art.thumbH * 0.5
         color: art.on ? Theme.switchThumbOnColor : Theme.switchThumbColor
     }
+    // Under a mouse the thumb is a shade deeper, as the style's Slider thumb
+    // is: `hovered` was handed in and nothing was drawn for it (controls
+    // audit 2027-01-01).
+    Rectangle {
+        x: art.thumbX
+        y: art.inset
+        width: art.thumbW
+        height: art.thumbH
+        radius: art.thumbH * 0.5
+        visible: art.hovered && art.active && !art.pressed
+        color: Dil.alpha(Theme.onSurface, Theme.dark ? 0.16 : 0.06)
+    }
 
     FocusRing {
         anchors.fill: parent

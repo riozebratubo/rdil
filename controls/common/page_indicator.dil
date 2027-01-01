@@ -33,9 +33,14 @@ PageIndicator : Item {
     // more pages than dots. A `delegate`'s `index` counts the dots, so its
     // page is `index + pi.firstIndex`.
     property int  maximumDots: 64
-    // ...and no more than the screen is wide: sixty-four dots are some
-    // 770 dp, twice a phone (controls review 2026-12-25c).
-    readonly property int dil_fit: Math.max(1, Math.floor((Screen.width - 2 * control.padding - 32 + control.spacing)
+    // ...and no more than fit `maximumWidth`, which is the screen's width
+    // less a margin until a screen says: sixty-four dots are some 770 dp,
+    // twice a phone (controls review 2026-12-25c). A row of dots in a card
+    // or a column narrower than the screen is told the room it has --
+    // `maximumWidth: card.width` -- or it ran past its edge, thirty dots
+    // 330 dp wide in a column of 180 (controls audit 2027-01-01).
+    property real maximumWidth: Screen.width - 32
+    readonly property int dil_fit: Math.max(1, Math.floor((control.maximumWidth - 2 * control.padding + control.spacing)
                                                           / Math.max(1, control.dotSize + control.spacing)))
     readonly property int dil_shown: Math.max(0, Math.min(control.count, Math.min(Math.max(1, control.maximumDots), control.dil_fit)))
     readonly property int firstIndex: Math.max(0, Math.min(control.currentIndex - Math.floor(control.dil_shown / 2),

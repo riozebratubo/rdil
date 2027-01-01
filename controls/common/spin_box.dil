@@ -234,6 +234,12 @@ SpinBox : ControlBase {
     implicitHeight: control.stacked ? control.dil_boxHeight + 2 * control.dil_stackH
                   : control.outlined ? control.dil_boxHeight : row.implicitHeight
     minHeight: Theme.textFieldMinHeight
+    // Never narrower than its two buttons and its number: told a width less
+    // than that it drew its + over its -, and both over what stood beside it
+    // (controls audit 2027-01-01).
+    minWidth: control.stacked ? Theme.touchTarget
+            : control.outlined ? control.dil_numberW + Theme.textFieldMinHeight * 2
+            : row.implicitWidth
 
     slot contentItem: fieldHolder
 

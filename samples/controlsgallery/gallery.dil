@@ -510,7 +510,9 @@ GallerySplit : ApplicationWindow {
         spacing: 12
         Heading { text: "SplitView, horizontal" }
         Frame {
-            padding: 0
+            // The rim's own width, so the panes lie inside it: at 0 they lay
+            // over the rim, which showed only as ticks at the handles' ends.
+            padding: Theme.frameOutlineWidth
             height: 200
             SplitView {
                 width: fill
@@ -521,7 +523,7 @@ GallerySplit : ApplicationWindow {
         }
         Heading { text: "SplitView, vertical, three panes" }
         Frame {
-            padding: 0
+            padding: Theme.frameOutlineWidth
             height: 300
             SplitView {
                 orientation: Dil.Vertical

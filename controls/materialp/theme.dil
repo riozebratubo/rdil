@@ -262,15 +262,19 @@ global Theme {
     property color segmentColor:                buttonColor
     property color segmentChosenColor:          Dil.tint(surface, Dil.alpha(accent, dark ? 0.3 : 0.2))
     // Solid: it lies on the row.
-    property color segmentChosenDisabledColor:  Dil.tint(surface, Dil.alpha(accent, 0.12))
+    // (a grey, as every style's: it was the accent, faint; controls audit 2027-01-01)
+    property color segmentChosenDisabledColor:  Dil.tint(surface, Dil.alpha(onSurface, 0.24))
     property color disabledButtonColor:         disabledContainer
     property color disabledButtonTextColor:     disabledText
     property color highlightedCheckedButtonColor:  Dil.tint(accent, "#00000033")
     // As the checked one is: the fill an unchecked one has and the label in the
     // accent. (An accent fill, faded, was more than it showed while enabled;
     // controls audit 2026-12-31.)
+    // ...and the label a stronger grey than an unchecked disabled one's, not
+    // the accent: disabled, nothing on it is in colour (controls audit
+    // 2027-01-01).
     property color checkedDisabledButtonColor:     disabledButtonColor
-    property color checkedDisabledButtonTextColor: Dil.alpha(accentInk, 0.6)
+    property color checkedDisabledButtonTextColor: Dil.alpha(onSurface, 0.6)
     property color buttonOutline:               "#00000000"
     property real  buttonOutlineWidth:          0
     property real  buttonRadius:                20

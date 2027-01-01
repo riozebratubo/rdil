@@ -93,6 +93,16 @@ SaturationLightnessPicker : Item {
         }
     }
 
+    // A hairline round the square: its light edge is white, and on a white
+    // dialog there was no telling where the square ended (controls audit
+    // 2027-01-01).
+    Rectangle {
+        anchors.fill: parent
+        color: "#00000000"
+        border.width: 1
+        border.color: Dil.alpha(Theme.onSurface, 0.2)
+    }
+
     PickerHandle {
         x: control.lightness * control.width - 9
         y: (1 - control.saturation) * control.height - 9

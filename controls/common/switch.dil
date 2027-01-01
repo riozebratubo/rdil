@@ -99,10 +99,18 @@ Switch : ButtonBase {
     // (ControlBase's family: left alone, `padding` is -1 and the room is
     // the style's; written, or a pair written, every side follows it.)
     padding: -1
+    // After the label, where the style gives a switch no room of its own
+    // beside it (switchPad 0), as much as there is between the indicator and
+    // the label: in a row of switches a label stood 8 dp from the next
+    // switch and 12 from its own, and read as the next one's (a CheckBox
+    // there keeps 22 clear; controls audit 2027-01-01).
+    readonly property real dil_endGap: !control.dil_bare && Theme.switchPad <= 0 ? control.spacing : 0
     leftPadding:  control.horizontalPadding >= 0 ? control.horizontalPadding
                 : Theme.switchPad + (control.dil_bare ? Theme.switchBareGap * 0.5 : 0)
+                  + (control.mirrored ? control.dil_endGap : 0)
     rightPadding: control.horizontalPadding >= 0 ? control.horizontalPadding
                 : Theme.switchPad + (control.dil_bare ? Theme.switchBareGap * 0.5 : 0)
+                  + (control.mirrored ? 0 : control.dil_endGap)
     topPadding:    control.verticalPadding >= 0 ? control.verticalPadding
                  : (Theme.switchMinHeight - Theme.switchHeight) * 0.5
     bottomPadding: control.verticalPadding >= 0 ? control.verticalPadding

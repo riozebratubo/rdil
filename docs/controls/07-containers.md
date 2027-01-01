@@ -295,9 +295,13 @@ A **Label** and a **ToolButton** on a bar are drawn in the bar's own inks,
 bar is the page's colour, what reads on the bar where it is not (white on
 materialp's indigo). A Label at either end keeps `Theme.toolBarLabelInset`
 clear of the bar's edge, and a **Button** stands at its own height in the
-middle of the bar instead of filling it; each of these gives way to what the
-element says itself (`Material.foreground`, a padding, `alignment` or a
-`height`).
+middle of the bar instead of filling it, and as clear of the bar's edge as a
+Label when it is the first or the last thing on it. A Label that takes the
+room the buttons leave (`stretch`) is cut with an ellipsis where that room
+ends, so a long title never pushes the buttons after it off the bar. Each of
+these gives way to what the element says itself (`Material.foreground`, a
+padding, `alignment` or a `height`, a `Layout.*` margin, an `elide` or a
+`wrapMode`).
 
 On a bar of a colour of your own, write `Material.background` (its colour) and
 `Material.foreground` (what everything on it is drawn in) on the bar:

@@ -126,7 +126,10 @@ SliderGroove : Item {
         width: art.vertical ? art.barLength : art.barWidth
         height: art.vertical ? art.barWidth : art.barLength
         radius: art.barWidth * 0.5
-        color: art.bar
+        // Under a mouse, a state layer over the bar, as the style's buttons
+        // show one: `hovered` was handed in and nothing was drawn for it
+        // (controls audit 2027-01-01).
+        color: art.hovered && art.active && !art.pressed ? Dil.tint(art.bar, Dil.alpha(Theme.surface, 0.24)) : art.bar
     }
 
     FocusRing {

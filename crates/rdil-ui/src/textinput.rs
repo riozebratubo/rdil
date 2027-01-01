@@ -2476,6 +2476,14 @@ impl TextInput {
             self.scroll = 0.0;
             return;
         }
+        // without the keyboard there is no caret to keep in view, and the line is shown
+        // from where it starts (its right-hand end, a line that runs right to left): a
+        // field set to a text longer than itself showed the text's end, the caret being
+        // there (controls audit 2027-01-01). Not while a selection that persists is shown.
+        if self.auto_scroll && !self.focused && !(self.persistent_selection && self.buf.has_selection()) {
+            self.scroll = if self.view().line_rtl(0) { cw - room } else { 0.0 };
+            return;
+        }
         if self.auto_scroll {
             if cx - self.scroll > room {
                 self.scroll = cx - room;

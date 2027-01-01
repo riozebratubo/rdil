@@ -210,9 +210,21 @@ Dialog : ControlBase {
         } else {
             control.dil_altHeld = false   // Alt let go in another window
             control.dil_defaultOn = false
+            // The field this opening put the keyboard in gives it back to the
+            // dialog: closed, it still read as having the focus.
+            if control.dil_fieldOn {
+                control.dil_fieldOn = false
+                control.forceActiveFocus()
+            }
             control.closed()
         }
     }
+    // A dialog that holds a field opens with the keyboard in the first one
+    // (present()); `fieldFocus: false` leaves it on the accepting button, for
+    // a dialog whose field is a side way in (a ColorDialog's hex box).
+    property bool fieldFocus: true
+    // Whether this opening put the keyboard in a field.
+    property bool dil_fieldOn: false
 
     // How many standard buttons are at the left end and how many at the right.
     readonly property int leftButtons: control.countStandard(true)
@@ -407,6 +419,12 @@ Dialog : ControlBase {
                 readonly property int dil_focusTick: control.dil_defaultTick
                 onDil_focusTickChanged: { if dil_isDefault && !control.dil_stacked { forceActiveFocus() } }
             }
+
+            // Where the style's dialogs stand in the middle (an iOS alert:
+            // Theme.dialogAlignment), so do the buttons: as much room after
+            // them as before. The title was in the middle over buttons at the
+            // right-hand end (controls audit 2027-01-01).
+            Item { stretch: 1; visible: !control.dil_stacked && Theme.dialogAlignment == "center" }
 
             // Stacked: the same buttons one under the other, each as wide
             // as the dialog, the accepting ones on top -- what the row turns
@@ -778,6 +796,7 @@ Dialog : ControlBase {
     function present() native {
         let (me, at, footer) = (self.dil_root_item(), self.overlay_parent(), self.footer_holder_item());
         self.column().popup_content = true;
+        let (column, field_focus) = (self.column_item(), self.field_focus());
         let c = *self.c();
         let s = if c.scale > 0.0 { c.scale } else { 1.0 };
         // From the element it is written in, or the screen's corner.
@@ -842,7 +861,42 @@ Dialog : ControlBase {
             // ...and on Windows and Linux, onto the accepting button
             // (dil_isDefault), as their dialogs open; a phone and the Mac show
             // no focus until the keyboard is used.
-            if desktop && kind != 0 {
+            // A dialog that is a form starts in its first field instead --
+            // a "Rename" is opened to type the new name, and Enter from the
+            // field still presses the accepting button (it opened on "Save",
+            // a Shift+Tab away from the name; controls audit 2027-01-01). The
+            // first field in the content that is shown, enabled and can be
+            // typed in; on a desktop only, as the button is: on a phone the
+            // focus would raise the keyboard over the dialog just opened.
+            let mut field = None;
+            if desktop && field_focus {
+                let mut stack = vec![column];
+                while let Some(it) = stack.pop() {
+                    let (open, edit, kids) = match t.get(it) {
+                        Some(n) => (
+                            n.visible && n.enabled && n.parent.is_none_or(|p| t.shows(p, it)),
+                            matches!(n.kind, rdil_ui::Kind::TextInput(_)),
+                            n.kids().to_vec(),
+                        ),
+                        None => (false, false, Vec::new()),
+                    };
+                    if !open {
+                        continue;
+                    }
+                    if edit {
+                        if !t.edit(it).read_only {
+                            field = Some(it);
+                            break;
+                        }
+                        continue;
+                    }
+                    stack.extend(kids.into_iter().rev());
+                }
+            }
+            if let Some(f) = field {
+                t.force_active_focus(f);
+                self.set_dil_field_on_(true);
+            } else if desktop && kind != 0 {
                 self.set_dil_default_on_(true);
                 let tick = self.dil_default_tick_() + 1;
                 self.set_dil_default_tick_(tick);

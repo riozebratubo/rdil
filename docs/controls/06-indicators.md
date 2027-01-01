@@ -152,6 +152,7 @@ and [a TabBar and a SwipeView together](08-navigation.md#tabbar-and-swipeview-to
 |---|---|---|
 | `count`, `currentIndex` | 0 | |
 | `interactive` | false | |
+| `maximumDots`, `maximumWidth` | 64, the screen's width less 32 | the most dots it draws: with more pages it shows a run of them round the current one. Tell a row in a card or a narrow column the room it has (`maximumWidth: card.width`) |
 | `dotSize`, `spacing`, `padding` | `Theme.pageIndicatorSize`, `pageIndicatorSpacing`, `pageIndicatorPadding` | |
 | `color`, `currentColor` | `Theme.pageIndicatorColor`, `pageIndicatorCurrentColor` | |
 

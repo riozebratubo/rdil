@@ -260,17 +260,35 @@ impl Sema<'_> {
     /// bar, unless it says how it is placed: a row stretches what it holds across, which is
     /// what a ToolButton and a Label are for and made a filled Button a slab as tall as the
     /// bar -- a 64 dp disc of a "Save" in a footer (controls audit 2026-12-31).
+    ///
+    /// And one at either end of the bar keeps as clear of the bar's edge as a Label there does
+    /// (Theme.toolBarLabelInset on its outer side, as bar_labels() gives a Label): the bar's
+    /// own padding is the little a ToolButton needs round its disc, and a footer's "Save"
+    /// stood 4 dp from the screen's edge across from a label 16 dp in (controls audit
+    /// 2027-01-01). Not one that says a Layout.* or an anchor of its own.
     pub fn bar_buttons(&mut self, f: &mut File) {
+        let inset = self.theme_has(f, "toolBarLabelInset");
         for e in self.info().elements.clone() {
             let of = f.elem(e).instance_of;
-            if !self.based_on(f, of, "Button") || ["ToolButton", "DelayToolButton", "MenuBarItem"].iter().any(|n| self.based_on(f, of, n)) || self.bar_of(f, e).is_none() {
+            if !self.based_on(f, of, "Button") || ["ToolButton", "DelayToolButton", "MenuBarItem"].iter().any(|n| self.based_on(f, of, n)) {
                 continue;
             }
-            let said = f.elem(e).props.iter().any(|a| matches!(a.name.as_str(), "alignment" | "height" | "stretch") || a.name.starts_with("Layout.") || a.name.starts_with("anchors."));
-            if said {
-                continue;
-            }
+            let Some(bar) = self.bar_of(f, e) else { continue };
+            let placed = f.elem(e).props.iter().any(|a| a.name.starts_with("Layout.") || a.name.starts_with("anchors."));
+            let said = f.elem(e).props.iter().any(|a| matches!(a.name.as_str(), "alignment" | "height" | "stretch"));
             let loc = f.elem(e).loc;
+            if inset && !placed {
+                let row = || f.elem(bar).children.iter().copied().filter(|&ch| f.elem(ch).slot_name.is_empty() && !f.elem(ch).repeat);
+                let (first, last) = (row().next() == Some(e), row().last() == Some(e));
+                for (end, side) in [(first, "Layout.leftMargin"), (last, "Layout.rightMargin")] {
+                    if end {
+                        f.elem_mut(e).props.push(Assignment { loc, name: side.into(), value: Some(Box::new(theme_read(loc, "toolBarLabelInset"))), ..Assignment::default() });
+                    }
+                }
+            }
+            if said || placed {
+                continue;
+            }
             let mut v = Expr::new(ExprKind::StringLit, loc);
             v.text = "center".into();
             f.elem_mut(e).props.push(Assignment { loc, name: "alignment".into(), value: Some(Box::new(v)), ..Assignment::default() });
@@ -287,17 +305,41 @@ impl Sema<'_> {
     /// not the bar's first thing -- stands in that room where the style's titles do
     /// (Theme.toolBarTitleAlignment: the middle, in the iOS style), unless it says its own
     /// horizontalAlignment (controls audit 2026-12-31b).
+    ///
+    /// And a Label that takes the room the buttons leave is cut with an ellipsis where that
+    /// room ends, unless it says its own `elide` or `wrapMode`: a Label is painted as wide as
+    /// its words, so a title longer than its room ran on under the buttons after it, or
+    /// pushed them off the bar (controls audit 2027-01-01). It gives room back too, which a
+    /// row asks only of a child that fills (Layout.fillWidth): `stretch` alone takes room to
+    /// spare and never gives any up.
     pub fn bar_labels(&mut self, f: &mut File) {
         let known = self.theme_has(f, "toolBarLabelInset");
         let titled = self.theme_has(f, "toolBarTitleAlignment");
-        if !known && !titled {
-            return;
-        }
         for e in self.info().elements.clone() {
             if !self.based_on(f, f.elem(e).instance_of, "Label") {
                 continue;
             }
             let Some(bar) = self.bar_of(f, e) else { continue };
+            {
+                let props = &f.elem(e).props;
+                let stretches = props.iter().any(|a| a.name == "stretch");
+                let cut = props.iter().any(|a| matches!(a.name.as_str(), "elide" | "wrapMode"));
+                let fills = props.iter().any(|a| a.name.starts_with("Layout.") || matches!(a.name.as_str(), "width" | "minWidth"));
+                if stretches && !cut {
+                    let loc = f.elem(e).loc;
+                    let mut v = Expr::new(ExprKind::StringLit, loc);
+                    v.text = "ElideRight".into();
+                    f.elem_mut(e).props.push(Assignment { loc, name: "elide".into(), value: Some(Box::new(v)), ..Assignment::default() });
+                    if !fills {
+                        let mut b = Expr::new(ExprKind::BoolLit, loc);
+                        b.bval = true;
+                        f.elem_mut(e).props.push(Assignment { loc, name: "Layout.fillWidth".into(), value: Some(Box::new(b)), ..Assignment::default() });
+                    }
+                }
+            }
+            if !known && !titled {
+                continue;
+            }
             let row = || f.elem(bar).children.iter().copied().filter(|&ch| f.elem(ch).slot_name.is_empty() && !f.elem(ch).repeat);
             let (first, last) = (row().next() == Some(e), row().last() == Some(e));
             if titled && !first {

@@ -78,7 +78,7 @@ SliderGroove : Item {
             glowRadius: 4
             cornerRadius: art.handleSize * 0.5 + 4
             spread: 0
-            color: Dil.rgba(0, 0, 0, !art.active ? 0.1 : art.pressed ? 0.28 : 0.2)
+            color: Dil.rgba(0, 0, 0, !art.active ? 0.1 : art.pressed ? 0.28 : art.hovered ? 0.26 : 0.2)
             x: 0
             y: 2
             width: art.handleSize
@@ -92,6 +92,15 @@ SliderGroove : Item {
             color: art.active ? Theme.handleColor : Dil.tint(Theme.surface, Dil.alpha(Theme.handleColor, 0.5))
             border.width: Theme.dark ? 0 : 0.5
             border.color: "#0000000f"
+        }
+        // Under a mouse the thumb is a shade deeper, as the style's buttons
+        // and boxes deepen: `hovered` was handed in and nothing was drawn
+        // for it (controls audit 2027-01-01).
+        Rectangle {
+            anchors.fill: parent
+            radius: art.handleSize * 0.5
+            visible: art.hovered && art.active && !art.pressed
+            color: Dil.alpha(Theme.onSurface, Theme.dark ? 0.16 : 0.06)
         }
         FocusRing {
             anchors.fill: parent

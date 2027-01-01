@@ -266,8 +266,10 @@ global Theme {
     property color disabledButtonColor:         disabledContainer
     property color disabledButtonTextColor:     disabledText
     property color highlightedCheckedButtonColor:  Dil.tint(accent, "#00000033")
-    // Fainter than the checked fill, an accent at 0.12 or 0.24 of the surface.
-    property color checkedDisabledButtonColor:     Dil.alpha(accent, dark ? 0.16 : 0.1)
+    // A grey deeper than the disabled fill, as the other styles': it was the
+    // accent, faint, and a disabled "on" button or segment still stood in
+    // colour beside its greyed neighbours (controls audit 2027-01-01).
+    property color checkedDisabledButtonColor:     Dil.alpha(onSurface, 0.24)
     property color checkedDisabledButtonTextColor: disabledButtonTextColor
     property color buttonOutline:               "#00000000"
     property real  buttonOutlineWidth:          0

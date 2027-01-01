@@ -242,7 +242,11 @@ global Theme {
     property color mid:             outline
     property color midlight:        outlineVariant
 
-    property color disabledText:      Dil.oklch(surfaceL + (edgeL - surfaceL) * 0.6, surfaceC, surfaceH)
+    // 2.6:1 on the surface, about what the other styles' disabled ink has:
+    // it was six tenths of the way to the edge colour, 1.6:1 in light and
+    // 1.9:1 in dark, and a disabled button's label could hardly be read at
+    // all (controls audit 2027-01-01).
+    property color disabledText:      Dil.contrasting(surface, 2.6)
     property color disabledContainer: faceDarkColor
 
     property real hoveredOpacity: 0.06

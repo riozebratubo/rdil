@@ -126,6 +126,9 @@ ColorDialog : Item {
 
     Dialog {
         id: dlg
+        // Opened to pick with the square and the sliders: the hex box is a
+        // side way in, and the keyboard starts on OK as it did.
+        fieldFocus: false
         // 307 dp, or as wide as the row at its foot needs where the style's
         // buttons are wider (material's ran "Cancel" off the edge; controls
         // audit 2026-12-31) -- never more than the screen has.

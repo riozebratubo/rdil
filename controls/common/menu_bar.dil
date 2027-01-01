@@ -91,14 +91,23 @@ MenuBar : ControlBase {
         Rectangle { color: control.color }
     }
 
-    HorizontalLayout {
-        id: row
+    // The names, on as many lines as the bar's width makes of them, as a
+    // desktop's menu bar wraps in a narrow window: in one row, the names
+    // past the bar's edge were cut off and could not be reached (controls
+    // audit 2027-01-01).
+    VerticalLayout {
         width: fill
         leftPadding: control.leftPadding + control.safeLeft
         rightPadding: control.rightPadding + control.safeRight
         topPadding: control.topPadding + control.safeTop
         bottomPadding: control.bottomPadding
-        spacing: control.spacing
+        spacing: 0
         clip: false
+        Flow {
+            id: row
+            width: fill
+            spacing: control.spacing
+            clip: false
+        }
     }
 }

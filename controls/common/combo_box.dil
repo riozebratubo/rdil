@@ -276,16 +276,22 @@ ComboBox : ControlBase {
     width: Theme.comboBoxFillsWidth ? 100% : Math.max(Theme.comboBoxMinWidth,
                                                        control.leftPadding + Math.max(shown.implicitWidth, widest.implicitWidth) +
                                                        (Theme.comboTriangle ? 40 : control.rightPadding + Theme.spacing + 14))
-    // Where the style fills the width, never narrower than what it shows:
-    // in a row as wide as its content (a HorizontalLayout given no width)
-    // 100% is of nothing, and the box collapsed to no width at all with its
-    // text drawn over the control beside it -- while the same screen stood
-    // right in the styles that size the box by its content (controls audit
-    // 2026-12-31).
+    // Where the style fills the width, never narrower than what it shows
+    // up to a small box's width (dil_floor): in a row as wide as its content
+    // (a HorizontalLayout given no width) 100% is of nothing, and the box
+    // collapsed to no width at all with its text drawn over the control
+    // beside it -- while the same screen stood right in the styles that size
+    // the box by its content (controls audit 2026-12-31). Not the whole of
+    // what it shows, as it was for a day: a box with a long choice then took
+    // no width a screen wrote -- 462 dp in a column of 180, and off the edge
+    // of a phone (controls audit 2027-01-01). Past the floor the text is cut
+    // with an ellipsis, as a TextField's box is as wide as it is told.
+    readonly property real dil_floor: 112
     minWidth: !Theme.comboBoxFillsWidth ? 0
             : Math.max(Theme.comboBoxMinWidth,
-                       control.leftPadding + shown.implicitWidth +
-                       (Theme.comboTriangle ? 40 : control.rightPadding + Theme.spacing + 14))
+                       Math.min(control.dil_floor,
+                                control.leftPadding + shown.implicitWidth +
+                                (Theme.comboTriangle ? 40 : control.rightPadding + Theme.spacing + 14)))
     height: content
     // As tall as a TextField: the text boxes stand the same height -- and
     // taller when the face asks for it (its field's contentHeight
@@ -371,6 +377,11 @@ ComboBox : ControlBase {
         Text {
             id: shown
             stretch: 1
+            // No wider than the room the box has for it: a Text in a row is
+            // as wide as its words, whatever `stretch` and `elide` say, so a
+            // choice longer than the box ran through its edge and pushed the
+            // arrow out of it (controls audit 2027-01-01).
+            maxWidth: control.dil_labelRoom
             visible: !control.editable
             text: control.dil_placeholderShown ? control.placeholderText : control.displayText
             color: control.dil_placeholderShown && control.enabled ? Theme.placeholderText : control.textColor

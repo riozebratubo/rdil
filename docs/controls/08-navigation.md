@@ -402,6 +402,9 @@ and Space open the item's menu with its first row highlighted, Escape -- or
 Alt again -- gives the keyboard back to what had it, as does a bar menu
 closing. The item whose menu is open is drawn pressed until it closes.
 
+In a window too narrow for them on one line the names **wrap** onto a second,
+as a desktop's menu bar does, and the bar is as tall as its lines.
+
 On the Mac, where the system has the menu bar, the menus go **there** and
 nothing is drawn in the window. MenuBar takes `color`, `padding` and `spacing`;
 A MenuBarItem is a flat Button with a menu's look (`MenuBarItem : Button`):

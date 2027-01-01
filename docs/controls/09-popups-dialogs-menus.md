@@ -168,6 +168,14 @@ pressed. **Back, Escape and a press outside reject** the dialog, as
 closeOrReject does -- so `onRejected` is where "the person said no" goes,
 whichever way they said it. `accept()` and `reject()` do the same from code.
 
+**Where the keyboard starts.** On a desktop a dialog opens with the keyboard
+on its accepting button -- unless it is a form: one with a field that can be
+typed in opens with the keyboard in its **first field** (a "Rename" is opened
+to type the name), and Enter from the field still presses the accepting
+button. A field that asks for the focus itself (`focus: true`) keeps it, and
+`fieldFocus: false` leaves the keyboard on the button whatever the dialog
+holds. A phone shows no focus until something is tapped.
+
 **Greying a button out.** `standardButton(Dialog.Save).enabled = ...`
 is `disabledButtons`, a flag set of the buttons to grey out -- and, being a
 property, it can be a binding:
@@ -735,7 +743,10 @@ highlight and nothing is picked until Return; Escape closes it. The style
 decides the list: rdil's styles put a tinted card of inset rounded rows under
 the box, the current one tinted; `material2` a raised card of full-width rows under it.
 A ComboBox fills the width it is given in every style but `material2`, which
-sizes it to its widest row (`Theme.comboBoxFillsWidth`).
+sizes it to its widest row (`Theme.comboBoxFillsWidth`). Given less room than
+the choice it shows, it cuts the choice with an ellipsis and keeps its arrow;
+in a row that is only as wide as what it holds, the box is as wide as its
+choice up to 112 dp.
 
 | property | default | |
 |---|---|---|
