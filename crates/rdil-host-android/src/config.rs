@@ -18,6 +18,8 @@ struct Config {
     density_dpi: i32,
     font_scale: f32,
     dark: bool,
+    /// "Remove animations": the animator duration scale at 0
+    reduce_motion: bool,
 }
 
 /// The frame thread's own.
@@ -39,7 +41,7 @@ struct State {
 
 impl Default for State {
     fn default() -> State {
-        State { c: Config { density_dpi: 160, font_scale: 1.0, dark: false }, sig: -1, next_full: 0.0, locale: String::new(), locales: Vec::new(), locale_hook: None, color_ids: VecMap::new(), colors_read: None }
+        State { c: Config { density_dpi: 160, font_scale: 1.0, dark: false, reduce_motion: false }, sig: -1, next_full: 0.0, locale: String::new(), locales: Vec::new(), locale_hook: None, color_ids: VecMap::new(), colors_read: None }
     }
 }
 
@@ -95,6 +97,7 @@ pub(crate) fn push_screen(cx: &mut Cx, display: Rect) {
     screen::set_density(cx, s, c.density_dpi as f32 / 25.4);
     screen::set_font_scale(cx, c.font_scale);
     screen::set_dark(cx, c.dark);
+    screen::set_reduce_motion(cx, c.reduce_motion);
 }
 
 fn resources(env: Env, a: &Activity) -> Option<Obj> {
@@ -241,6 +244,19 @@ fn read_displays(env: Env, a: &Activity) -> Option<(Vec<Info>, usize)> {
     (!list.is_empty()).then_some((list, index))
 }
 
+/// Settings.Global's animator_duration_scale is 0 (a string: "0" or "0.0"). False where it
+/// is not set or cannot be read.
+fn read_reduce_motion(env: Env, a: &Activity) -> bool {
+    let scale = (|| {
+        let cr = env.obj(&a.object, c"getContentResolver", c"()Landroid/content/ContentResolver;", &[])?;
+        let global = env.class(c"android/provider/Settings$Global")?;
+        let key = env.jstring("animator_duration_scale")?;
+        let v = env.s_obj(&global, c"getString", c"(Landroid/content/ContentResolver;Ljava/lang/String;)Ljava/lang/String;", &[Val::L(&cr), Val::L(&key)])?;
+        env.text(&v).trim().parse::<f32>().ok()
+    })();
+    scale == Some(0.0)
+}
+
 // ---- reading it all ----------------------------------------------------------------------------------
 
 /// What one look at the platform found; applied once the JNI is done.
@@ -288,8 +304,13 @@ fn look(env: Env, a: &Activity, mut full: bool, want_colors: bool) -> Option<Rea
             s.sig = sig;
             s.next_full = now + 5.0;
         }
-        s.c = c;
     });
+    // Settings > Accessibility > Remove animations (or the developer options' animator
+    // scale at "off"): not in the Configuration, so read with the displays.
+    if full {
+        c.reduce_motion = read_reduce_motion(env, a);
+    }
+    STATE.with(|s| s.borrow_mut().c = c);
 
     // Material You's colours, read again only when they may have moved: the first time,
     // dark mode switched, or the wallpaper's (one colour that follows it, through its

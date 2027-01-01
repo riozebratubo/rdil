@@ -80,6 +80,11 @@ global Theme {
     // ripple, and a Skeleton stands still. Nothing here reads the system's own switch
     // (controls review 2026-12-25c: the styles had no such word at all).
     property bool  reduceMotion: false
+    // reduceMotion follows the system's own setting (Screen.reduceMotion):
+    // the root ApplicationWindow turns it on at start when the system says
+    // so, and writes it at every change. A screen that keeps its own says
+    // followSystemMotion = false (controls audit 2027-01-01g).
+    property bool  followSystemMotion: true
 
     // Set by an app for a person who asks for more contrast (its own setting,
     // or the system's "Increase Contrast" read by the app): the accent, the

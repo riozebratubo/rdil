@@ -32,6 +32,8 @@ const REPLY: Duration = Duration::from_secs(25);
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Theme {
     pub dark: bool,
+    /// GNOME's enable-animations off
+    pub reduce_motion: bool,
     /// GNOME's text-scaling-factor, 1.0 elsewhere
     pub text_scale: f32,
     /// packed 0xAABBGGRR, 0 when the desktop has none
@@ -245,7 +247,7 @@ impl Services {
             }
         };
         let mut s = Services { bus, app_id: app_id.to_string(), desktop_id: app_id.to_string(), parent: String::new(), theme: Theme { text_scale: 1.0, ..Theme::default() }, next_token: 1, pending: Vec::new(), inhibit: String::new(), inhibit_wanted: false, object: String::new(), #[cfg(feature = "taskbar_progress")] launcher: None };
-        for (ns, key) in [("org.freedesktop.appearance", "color-scheme"), ("org.freedesktop.appearance", "accent-color"), ("org.gnome.desktop.interface", "text-scaling-factor")] {
+        for (ns, key) in [("org.freedesktop.appearance", "color-scheme"), ("org.freedesktop.appearance", "accent-color"), ("org.gnome.desktop.interface", "text-scaling-factor"), ("org.gnome.desktop.interface", "enable-animations")] {
             if let Some(v) = s.read_setting(ns, key) {
                 s.apply_setting(ns, key, &v);
             }
@@ -287,6 +289,7 @@ impl Services {
                 t.accent = if rgb.iter().all(|x| (0.0..=1.0).contains(x)) { 0xFF00_0000 | c(rgb[0]) | (c(rgb[1]) << 8) | (c(rgb[2]) << 16) } else { 0 };
                 t.palette = shades(t.accent);
             }
+            ("org.gnome.desktop.interface", "enable-animations") => t.reduce_motion = v.bool() == Some(false),
             ("org.gnome.desktop.interface", "text-scaling-factor") => {
                 let f = v.real().unwrap_or(1.0);
                 t.text_scale = if (0.5..=3.0).contains(&f) { f as f32 } else { 1.0 };

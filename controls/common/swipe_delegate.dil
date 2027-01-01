@@ -240,6 +240,10 @@ SwipeDelegate : ControlBase {
         ItemDelegate {
             id: defaultRow
             text: control.text
+            // The SwipeDelegate is the button a screen reader is told of:
+            // this row in it said the same name a second time (controls
+            // audit 2027-01-01g).
+            Accessible.ignored: true
             icon.source: control.icon_source
             icon.glyph: control.icon_glyph
             icon.family: control.icon_family

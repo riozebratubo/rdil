@@ -593,6 +593,7 @@ impl AppLoop {
         self.theme = now;
         rdil_core::log::info("rdilapp", &format!("system theme: {}, text {}, accent #{:06x}", if now.dark { "dark" } else { "light" }, rdil_core::text::fixed(f64::from(now.text_scale), 2), now.accent & 0xFF_FFFF));
         self.desktop.dark = now.dark;
+        self.desktop.reduce_motion = now.reduce_motion;
         self.desktop.font_scale = now.text_scale;
         self.desktop.accent = now.accent;
         self.desktop.accent_palette = now.accent_palette;

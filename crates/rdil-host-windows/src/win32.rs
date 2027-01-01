@@ -21,6 +21,8 @@ use rdil_ui::desktop::push;
 pub struct SystemTheme {
     pub dark: bool,
     pub text_scale: f32,
+    /// "Animation effects" off
+    pub reduce_motion: bool,
     /// 0xAABBGGRR, 0 for none
     pub accent: u32,
     pub accent_palette: [u32; 7],
@@ -28,7 +30,7 @@ pub struct SystemTheme {
 
 impl Default for SystemTheme {
     fn default() -> SystemTheme {
-        SystemTheme { dark: false, text_scale: 1.0, accent: 0, accent_palette: [0; 7] }
+        SystemTheme { dark: false, text_scale: 1.0, reduce_motion: false, accent: 0, accent_palette: [0; 7] }
     }
 }
 
@@ -44,6 +46,7 @@ pub fn read_system_theme() -> SystemTheme {
     {
         t.text_scale = v as f32 / 100.0;
     }
+    t.reduce_motion = !w::client_area_animation();
     // AccentColor is 0xAABBGGRR, the packing rdil's colours use.
     if let Some(v) = w::reg_dword("Software\\Microsoft\\Windows\\DWM", "AccentColor") {
         t.accent = v | 0xFF00_0000;

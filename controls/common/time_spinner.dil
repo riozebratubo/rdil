@@ -169,6 +169,9 @@ TimeSpinner : Row {
             font.weight: halfDay.dil_shownWeight
         }
         Accessible.name: dTr("AM or PM")
+        // Which of the two it is now: the name alone never said (controls
+        // audit 2027-01-01g).
+        Accessible.description: control.pm ? dTr("PM") : dTr("AM")
         onClicked: { control.dil_set((control.dil_h + 12) % 24, control.dil_m, control.dil_s) }
     }
 }

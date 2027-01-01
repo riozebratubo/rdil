@@ -1035,6 +1035,7 @@ fn accent_shades(accent: u32) -> [u32; 7] {
 fn apply_appearance(d: &mut Desktop, cx: &mut Cx) {
     let a = mac_app::appearance();
     d.dark = a.dark;
+    d.reduce_motion = a.reduce_motion;
     if a.accent != 0 {
         d.accent = a.accent;
         d.accent_palette = accent_shades(a.accent);

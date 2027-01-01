@@ -32,13 +32,15 @@ pub struct Desktop {
     pub screen: Rect,
     pub font_scale: f32,
     pub dark: bool,
+    /// the system's "reduce motion"
+    pub reduce_motion: bool,
     pub accent: u32,
     pub accent_palette: [u32; 7],
 }
 
 impl Default for Desktop {
     fn default() -> Desktop {
-        Desktop { factor: 0.8, insets: Insets::default(), density: 160, px_per_inch: 160.0, zoom: 1.0, screen: Rect::default(), font_scale: 1.0, dark: false, accent: 0, accent_palette: [0; 7] }
+        Desktop { factor: 0.8, insets: Insets::default(), density: 160, px_per_inch: 160.0, zoom: 1.0, screen: Rect::default(), font_scale: 1.0, dark: false, reduce_motion: false, accent: 0, accent_palette: [0; 7] }
     }
 }
 
@@ -102,6 +104,7 @@ impl Desktop {
         crate::screen::set_density(cx, dens, self.px_per_inch / 25.4);
         crate::screen::set_font_scale(cx, self.font_scale);
         crate::screen::set_dark(cx, self.dark);
+        crate::screen::set_reduce_motion(cx, self.reduce_motion);
         crate::screen::set_accent(cx, self.accent);
         crate::screen::set_accent_palette(cx, self.accent_palette);
     }

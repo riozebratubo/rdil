@@ -6,7 +6,7 @@
 
 use rdil_test::screen::{Screen, ScreenOptions};
 use rdil_test::{compare, expect2, rdil_test, rdil_test_main, verify, verify2};
-use rdil_test_controls::style::overlay_a11y::{ClippedA11y, OverlayA11y, ScaledA11y};
+use rdil_test_controls::style::overlay_a11y::{AuditA11y, ClippedA11y, OverlayA11y, ScaledA11y};
 use rdil_ui::a11y::{self, A11yTree, Change, Node};
 use rdil_ui::generated::NoUp;
 use rdil_ui::popup::overlay::a11y_layers;
@@ -226,6 +226,44 @@ rdil_test!(OverlayA11y, a_node_in_a_scaled_or_turned_holder_is_where_it_is_drawn
         let b = n[i].bounds;
         expect2!(b.x == 40.0 && b.y == 40.0 && b.w == 120.0 && b.h >= 60.0, "the scaled button's bounds are the scaled button");
     }
+});
+
+// Controls audit 2027-01-01g.
+fn named(nodes: &[Node], name: &str) -> usize {
+    nodes.iter().filter(|n| n.name == name).count()
+}
+
+fn audit_screen() -> Screen<AuditA11y> {
+    let mut s: Screen<AuditA11y> = Screen::with(ScreenOptions { width: 400.0, height: 700.0, scale: 1.0, ..Default::default() });
+    s.set_size(400.0, 700.0);
+    s.frames(5);
+    s
+}
+
+rdil_test!(OverlayA11y, a_shut_drawer_is_not_read_and_a_swipe_row_is_read_once, {
+    let mut s = audit_screen();
+    let shut = nodes(&mut s);
+    compare!(named(&shut, "Inbox"), 0);
+    compare!(named(&shut, "Swipe"), 1);
+    call(&mut s, |k, cx, c, up| k.fn_open_drawer(cx, c, up));
+    s.advance(900);
+    s.frames(5);
+    compare!(named(&nodes(&mut s), "Inbox"), 1);
+});
+
+rdil_test!(OverlayA11y, a_date_dialog_is_named_and_says_nothing_twice, {
+    let mut s = audit_screen();
+    call(&mut s, |k, cx, c, up| k.fn_open_date(cx, c, up));
+    s.advance(900);
+    s.frames(5);
+    let open = nodes(&mut s);
+    let dlg = index_of(&open, "Select date");
+    expect2!(dlg.is_some_and(|i| open[i].role == a11y::Role::Dialog), "the dialog is named by its title");
+    compare!(named(&open, "Select date"), 1);
+    // A day is its date in full, once: its number is not a node of its own.
+    compare!(named(&open, "21"), 0);
+    // The page under a modal dialog is not there.
+    compare!(named(&open, "Swipe"), 0);
 });
 
 rdil_test_main!();

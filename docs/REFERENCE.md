@@ -8603,6 +8603,7 @@ dp, the unit a bare number is written in, so it composes with everything else.
 | `pixelDensity` | real | dots per millimetre, as elsewhere |
 | `fontScale` | real | the system font-size setting, 1 by default |
 | `darkMode` | bool | the system dark-mode setting |
+| `reduceMotion` | bool | the system's "reduce motion" setting (Windows' animation effects off, Android's "Remove animations", reduce motion on macOS, GNOME's animations off); the controls follow it while `Theme.followSystemMotion` is true |
 | `safeLeft`, `safeTop`, `safeRight`, `safeBottom` | real | what the system bars and cutout cover, in dp |
 | `keyboardHeight` | real | how much of the display's bottom the soft keyboard covers, in dp; 0 when it is away |
 | `visibleHeight` | real | what is left to lay out in vertically: `height` less `safeTop` and the larger of `safeBottom` and `keyboardHeight` |

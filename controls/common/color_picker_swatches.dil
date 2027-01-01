@@ -23,7 +23,9 @@ ColorPickerSwatches : Item {
     property int perRow: 1
     property string shape: "circle"
     property real swatchSize: 32
-    property real spacing: 8
+    // (16 on a phone: with the press area that reaches half way to the next
+    // swatch, each has a finger's room; controls audit 2027-01-01g.)
+    property real spacing: Dil.platform.isMobile ? 16 : 8
     // A swatch under the mouse is veiled, as a button is (review 2026-11-21).
     property bool hoverEnabled: true
 

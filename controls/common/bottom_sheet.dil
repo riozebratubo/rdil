@@ -165,40 +165,13 @@ BottomSheet : ControlBase {
             onTranslationChanged: { control.dil_dragBy(wholeDrag.activeTranslation.y) }
         }
 
-        Item {
-            id: contentHolder
-            x: control.leftPadding
-            y: control.dil_handleRoom
-            width: panel.width - control.leftPadding - control.rightPadding
-            // As tall as the highest detent leaves it, not the sheet's live
-            // height: a drag moves it rather than laying it out each frame.
-            height: Math.max(0, control.dil_highest - control.dil_handleRoom - control.bottomPadding - control.dil_safeBottom)
-            clip: true
-        }
-
-        // ...and, with a list, on what is above the list: a sheet with a
-        // title over its rows moved by its handle alone (controls review
-        // 2026-12-25). It watches the press and takes it only once it has
-        // gone up or down past the threshold, so a button there still taps.
-        Item {
-            id: headArea
-            x: 0
-            y: 0
-            width: panel.width
-            height: control.dil_hasList ? Math.max(0, control.dil_listTop) : 0
-            DragHandler {
-                id: headDrag
-                target: null
-                enabled: control.dil_hasList && control.dil_listTop > 0
-                xAxis.enabled: false
-                onActiveChanged: { control.dil_dragActive(headDrag.active, centroid.velocity.y) }
-                onTranslationChanged: { control.dil_dragBy(headDrag.activeTranslation.y) }
-            }
-        }
-
-        // The handle's strip, over the top of the content.
+        // The handle's strip, over the top of the content: written before
+        // it and raised, so that a screen reader and Tab come to the handle
+        // first, as the eye does -- it was read after the sheet's last row
+        // (controls audit 2027-01-01g).
         Item {
             id: handleArea
+            z: 1
             visible: control.dragHandle
             x: 0
             y: 0
@@ -244,6 +217,37 @@ BottomSheet : ControlBase {
             }
             // A tap on the handle cycles the detents, as Material's does.
             TapHandler { onTapped: { control.dil_cycle() } }
+        }
+
+        Item {
+            id: contentHolder
+            x: control.leftPadding
+            y: control.dil_handleRoom
+            width: panel.width - control.leftPadding - control.rightPadding
+            // As tall as the highest detent leaves it, not the sheet's live
+            // height: a drag moves it rather than laying it out each frame.
+            height: Math.max(0, control.dil_highest - control.dil_handleRoom - control.bottomPadding - control.dil_safeBottom)
+            clip: true
+        }
+
+        // ...and, with a list, on what is above the list: a sheet with a
+        // title over its rows moved by its handle alone (controls review
+        // 2026-12-25). It watches the press and takes it only once it has
+        // gone up or down past the threshold, so a button there still taps.
+        Item {
+            id: headArea
+            x: 0
+            y: 0
+            width: panel.width
+            height: control.dil_hasList ? Math.max(0, control.dil_listTop) : 0
+            DragHandler {
+                id: headDrag
+                target: null
+                enabled: control.dil_hasList && control.dil_listTop > 0
+                xAxis.enabled: false
+                onActiveChanged: { control.dil_dragActive(headDrag.active, centroid.velocity.y) }
+                onTranslationChanged: { control.dil_dragBy(headDrag.activeTranslation.y) }
+            }
         }
     }
 

@@ -139,6 +139,9 @@ ColorDialog : Item {
 
     Dialog {
         id: dlg
+        // Named to a screen reader, with or without a title shown (controls
+        // audit 2027-01-01g).
+        Accessible.name: control.title != "" ? control.title : dTr("Select color")
         onOpened: { control.opened() }
         onClosed: { control.closed() }
         // Opened to pick with the square and the sliders: the hex box is a
@@ -179,6 +182,8 @@ ColorDialog : Item {
                 id: titleLabel
                 width: fill
                 text: control.title
+                // The dialog is named by it: not read a second time.
+                Accessible.ignored: true
                 visible: control.title != ""
                 elide: "ElideRight"
                 fontSize: Theme.dialogTitleFontSize

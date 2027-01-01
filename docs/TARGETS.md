@@ -510,6 +510,7 @@ What "the screen" is differs:
 | `safeTop` ... | the bars and the cutout | 0 | the notch, the home indicator |
 | `keyboardHeight` | the soft keyboard | 0 | the soft keyboard |
 | `darkMode`, `fontScale` | the system's, followed live | the system's, followed live | the system's (Dynamic Type) |
+| `reduceMotion` | "Remove animations", read every few seconds | "Animation effects" off (Windows), reduce motion (macOS), `enable-animations` off (GNOME) | not read |
 | `accent` | 0 | the person's accent colour | 0 |
 
 `Screen.name`, `manufacturer`, `model`, `virtualX`, `desktopAvailableWidth` and

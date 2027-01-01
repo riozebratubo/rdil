@@ -487,6 +487,8 @@ TimePicker : Item {
                         id: amLabel
                         anchors.centerIn: parent
                         text: dTr("AM")
+                        // Not read again after the box that holds it (controls audit 2027-01-01g).
+                        Accessible.ignored: true
                         color: !control.pm ? Theme.timePickerOnPeriodColor : Theme.timePickerOnBoxColor
                     }
                     Accessible.role: "RadioButton"
@@ -528,6 +530,7 @@ TimePicker : Item {
                         id: pmLabel
                         anchors.centerIn: parent
                         text: dTr("PM")
+                        Accessible.ignored: true
                         color: control.pm ? Theme.timePickerOnPeriodColor : Theme.timePickerOnBoxColor
                     }
                     Accessible.role: "RadioButton"

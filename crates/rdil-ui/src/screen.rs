@@ -40,6 +40,9 @@ pub struct Metrics {
     /// the system's font-size setting; [`font_scale`] has the app's on top
     pub font_scale: f32,
     pub dark: bool,
+    /// the system's "reduce motion": Windows' "Animation effects" off, Android's "Remove
+    /// animations", reduce motion on macOS, GNOME's enable-animations off
+    pub reduce_motion: bool,
     /// 0xAABBGGRR, 0 when the platform has none
     pub accent: u32,
     /// Windows' shades of it: Light3, Light2, Light1, the accent, Dark1..Dark3
@@ -62,6 +65,7 @@ impl Default for Metrics {
             pixel_density: 11.81,
             font_scale: 1.0,
             dark: false,
+            reduce_motion: false,
             accent: 0,
             accent_palette: [0; 7],
             safe_left: 0.0,
@@ -524,6 +528,7 @@ pub fn set_metrics(cx: &mut Cx, m: &Metrics) {
     set_density(cx, m.device_pixel_ratio, m.pixel_density);
     set_font_scale(cx, m.font_scale);
     set_dark(cx, m.dark);
+    set_reduce_motion(cx, m.reduce_motion);
     set_accent(cx, m.accent);
     set_accent_palette(cx, m.accent_palette);
 }
@@ -591,6 +596,14 @@ pub fn set_dark(cx: &mut Cx, dark: bool) {
     let f = &mut cx.facts;
     if f.metrics.dark != dark {
         f.metrics.dark = dark;
+        f.bump();
+    }
+}
+
+pub fn set_reduce_motion(cx: &mut Cx, reduce: bool) {
+    let f = &mut cx.facts;
+    if f.metrics.reduce_motion != reduce {
+        f.metrics.reduce_motion = reduce;
         f.bump();
     }
 }

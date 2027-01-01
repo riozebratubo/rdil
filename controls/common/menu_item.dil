@@ -168,12 +168,16 @@ MenuItem : Item {
     // menuItemHeight row at least, and taller with its face, its icon or its
     // check. The rows fill this box, so their own sizes never reach it (see
     // DelayButton); the face is measured here, on a Text that is never shown.
+    // The check stands in the paddings' room, down to 4 dp over and under
+    // it: on the text's whole paddings a checkable row was taller than the
+    // rows beside it wherever the box is taller than a line (fluent: 40 dp
+    // among rows of 36; controls audit 2027-01-01g).
     implicitHeight: Math.max(Theme.menuItemHeight,
-                             Math.max(lineMeasure.implicitHeight,
-                                      Math.max((control.icon_source != "" || control.icon_glyph != "") && control.display != Display.TextOnly
-                                               ? control.icon_height : 0,
-                                               control.checkable ? control.indicatorHeight : 0))
-                             + control.topPadding + control.bottomPadding)
+                             Math.max(Math.max(lineMeasure.implicitHeight,
+                                               (control.icon_source != "" || control.icon_glyph != "") && control.display != Display.TextOnly
+                                               ? control.icon_height : 0)
+                                      + control.topPadding + control.bottomPadding,
+                                      control.checkable ? control.indicatorHeight + Math.min(8, control.topPadding + control.bottomPadding) : 0))
     Text {
         id: lineMeasure
         visible: false

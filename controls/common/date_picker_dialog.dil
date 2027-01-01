@@ -177,6 +177,10 @@ DatePickerDialog : Item {
 
     Dialog {
         id: dlg
+        // The line over the date is this dialog's own, not the Dialog's
+        // title: a screen reader was told "dialog" and no more (controls
+        // audit 2027-01-01g).
+        Accessible.name: control.title != "" ? control.title : control.range ? dTr("Select dates") : dTr("Select date")
         onOpened: { control.opened() }
         onClosed: { control.closed() }
         modal: control.modal
@@ -220,6 +224,8 @@ DatePickerDialog : Item {
             Label {
                 visible: control.title != ""
                 text: control.title
+                // The dialog is named by it: not read a second time.
+                Accessible.ignored: true
                 fontSize: Math.max(8, control.fontSize - 2)
                 color: Theme.datePickerWeekdayColor
             }

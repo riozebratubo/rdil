@@ -137,6 +137,8 @@ pub struct ToolBarState {
     fixed: Vec<String>,
     cut: Vec<String>,
     edit_right: f32,
+    /// the pieces whose middle is under the pinned end items: not a screen reader's
+    covered: Vec<ItemId>,
     rtl: bool,
     /// the piece of the order drawn faint
     dragged: i32,
@@ -151,7 +153,7 @@ pub struct ToolBarState {
 
 impl ToolBarState {
     fn new(owner: ItemId) -> ToolBarState {
-        ToolBarState { owner, row: None, changed: None, pending: false, keys: Vec::new(), editing: false, overflow: true, look: ToolBarLook::default(), sized_scale: 0.0, sized_edit: false, look_due: true, divs: Vec::new(), outlines: Vec::new(), backdrop: None, written: Vec::new(), last: Vec::new(), cls: Classed::default(), placed: Vec::new(), content: Rect::default(), defaults: Vec::new(), fixed: Vec::new(), cut: Vec::new(), edit_right: -1.0, rtl: false, dragged: -1, faded: Vec::new(), order_due: false, aside: Vec::new() }
+        ToolBarState { owner, row: None, changed: None, pending: false, keys: Vec::new(), editing: false, overflow: true, look: ToolBarLook::default(), sized_scale: 0.0, sized_edit: false, look_due: true, divs: Vec::new(), outlines: Vec::new(), backdrop: None, written: Vec::new(), last: Vec::new(), cls: Classed::default(), placed: Vec::new(), content: Rect::default(), defaults: Vec::new(), fixed: Vec::new(), cut: Vec::new(), edit_right: -1.0, covered: Vec::new(), rtl: false, dragged: -1, faded: Vec::new(), order_due: false, aside: Vec::new() }
     }
 
     fn own(&self, it: ItemId) -> bool {
@@ -320,6 +322,11 @@ pub fn count_divs(keys: &[String]) -> i32 {
 // ---- EditableToolBar.* --------------------------------------------------------------------
 
 impl Tree {
+    /// Whether `it` is a bar's piece drawn under its pinned end items (the a11y walk's).
+    pub(crate) fn toolbar_covers(&self, it: ItemId) -> bool {
+        self.toolbars.bars.iter().any(|s| s.covered.contains(&it))
+    }
+
     /// An element that writes EditableToolBar.*: it has its attached part from now on (DIL's
     /// ToolPieceAttached::attach, in the component's constructor).
     pub fn toolbar_piece_attach(&mut self, it: ItemId) {
@@ -1098,6 +1105,25 @@ pub(crate) fn fit_end(cx: &mut Cx, row: ItemId, c: &Ctx, content: Rect, d: Dispa
         let f = cx.tree.frame(row);
         let r = if s.rtl { Rect::new(f.x, f.y, (edge + gap - f.x).max(0.0), f.h) } else { Rect::new(edge - gap, f.y, (f.x + f.w - (edge - gap)).max(0.0), f.h) };
         place(cx, bd, r, &mut *d);
+    }
+    // A piece whose middle is under the end items is not a screen reader's: its box was told
+    // whole, and the tap a reader makes in the middle of it pressed the end item drawn over
+    // it (controls audit 2027-01-01g).
+    {
+        let over = s.backdrop.is_some_and(|bd| s.aside_of(bd) == Some(true));
+        let mut covered = Vec::new();
+        if over {
+            for &it in s.placed.iter().flatten() {
+                let f = cx.tree.frame(it);
+                let mid = f.x + f.w * 0.5;
+                if if s.rtl { mid < edge + gap } else { mid > edge - gap } {
+                    covered.push(it);
+                }
+            }
+        }
+        if covered != s.covered {
+            cx.tree.toolbars.bars[b].covered = covered;
+        }
     }
     let mut wake = TreeWake(false);
     if !s.editing {

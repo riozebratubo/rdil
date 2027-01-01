@@ -82,7 +82,9 @@ PickerSlider : Item {
     // How far over and under the strip a press is still its own: the strip
     // is 20 dp tall, which a finger misses (controls review 2026-12-25).
     // Half the 12 dp a picker leaves between two strips, so no two overlap.
-    property real reach: 6
+    // On a phone the strip has a finger's 48 dp, and the pickers set their
+    // strips 28 dp apart for it (controls audit 2027-01-01g).
+    property real reach: Dil.platform.isMobile ? Math.max(6, (Theme.touchTarget - 20) * 0.5) : 6
     MouseArea {
         id: area
         anchors.fill: parent

@@ -116,6 +116,9 @@ TimePickerDialog : Item {
 
     Dialog {
         id: dlg
+        // Named to a screen reader by the line over the picker, which is this
+        // dialog's own and not the Dialog's title (controls audit 2027-01-01g).
+        Accessible.name: control.title != "" ? control.title : dTr("Select time")
         onOpened: { control.opened() }
         onClosed: { control.closed() }
         modal: control.modal
@@ -140,6 +143,8 @@ TimePickerDialog : Item {
             Label {
                 visible: control.title != ""
                 text: control.title
+                // The dialog is named by it: not read a second time.
+                Accessible.ignored: true
                 fontSize: Theme.smallFontSize
                 color: Theme.onSurfaceVariant
             }

@@ -794,6 +794,13 @@ ComboBox : ControlBase {
                         ItemDelegate {
                             id: comboRow
                             text: control.model[i]
+                            // A row of a list to pick from, and which one is
+                            // picked now: they were plain buttons, nothing
+                            // said which was current (controls audit
+                            // 2027-01-01g).
+                            Accessible.role: Accessible.MenuItem
+                            Accessible.checkable: true
+                            Accessible.checked: i == control.currentIndex
                             highlighted: Theme.comboCurrentFill ? i == control.currentIndex : i == control.dil_litRow
                             background: (Theme.comboCurrentFill ? i == control.currentIndex : i == control.dil_litRow)
                                         ? Theme.comboRowHighlight : "#00000000"

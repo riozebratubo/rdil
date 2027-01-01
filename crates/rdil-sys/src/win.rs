@@ -1167,6 +1167,18 @@ pub fn top_level_windows() -> Vec<Hwnd> {
     out
 }
 
+/// SPI_GETCLIENTAREAANIMATION: Settings > Accessibility > Visual effects > "Animation
+/// effects". Off is the system's reduce motion; on where it cannot be read.
+pub fn client_area_animation() -> bool {
+    const SPI_GETCLIENTAREAANIMATION: u32 = 0x1042;
+    let mut on: BOOL = 1;
+    // SAFETY: a BOOL to write.
+    if unsafe { SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &mut on as *mut BOOL as *mut c_void, 0) } == 0 {
+        return true;
+    }
+    on != 0
+}
+
 /// SPI_GETWHEELSCROLLLINES: lines a notch; -1 for "a screen at a time".
 pub fn wheel_lines() -> f32 {
     let mut n: u32 = 3;

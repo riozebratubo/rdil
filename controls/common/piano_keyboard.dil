@@ -143,6 +143,14 @@ PianoKeyboard : Item {
             width: root.whiteX(index + 1) - root.whiteX(index)
             height: root.height
             color: !drawn ? "#00000000" : root.isPressed(midi) ? Theme.accent : "white"
+            // A key a screen reader can find and name: the keyboard was
+            // nothing at all to one (controls audit 2027-01-01g). Its tap
+            // lands in the key's middle, on the touch area the app put over
+            // the keyboard, as a finger's does.
+            Accessible.role: Accessible.Button
+            Accessible.name: root.noteName(midi, true)
+            Accessible.description: root.isPressed(midi) ? dTr("Pressed") : ""
+            Accessible.ignored: !drawn
 
             Rectangle {
                 visible: drawn && index > 0
@@ -203,6 +211,9 @@ PianoKeyboard : Item {
             radius: 2
             color: root.isPressed(midi) ? Theme.accent : "#111111"
             border.color: "#000000"
+            Accessible.role: Accessible.Button
+            Accessible.name: root.noteName(midi, true)
+            Accessible.description: root.isPressed(midi) ? dTr("Pressed") : ""
 
             Text {
                 visible: root.showNoteNames

@@ -1328,6 +1328,16 @@ impl<'a> Linter<'a> {
                         );
                     }
                 }
+                // A control that says its value and nothing of what the value is (controls
+                // audit 2027-01-01g): "60", not "Volume, 60".
+                const VALUED: [&str; 4] = ["Slider", "Dial", "Tumbler", "SpinBox"];
+                if VALUED.contains(&iname.as_str()) && !named {
+                    self.say(
+                        "a11y-no-name",
+                        el.loc,
+                        format!("this {iname} tells a screen reader its value and not what the value is of; give it `Accessible.name`"),
+                    );
+                }
             }
             if (el.kind == "MouseArea" || el.kind == "TapHandler")
                 && let Some(pid) = parent {

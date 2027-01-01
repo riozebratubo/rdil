@@ -45,7 +45,10 @@ RoundButton : Button {
     // word and material2's icon button a 60 circle (24 + 24 + 12). `size`
     // is the floor; a Button's own (material2's 64 wide) would clamp it --
     // a "+" button came out 76 x 64 rather than 52 square.
-    width: Math.max(control.size, control.implicitWidth + Theme.buttonInset * 2)
+    // Never narrower than it is tall: a short label on paddings that push
+    // the height past `size` (materialp's 12 round a "+") made a 52 x 55
+    // oval, not a circle (controls audit 2027-01-01g).
+    width: Math.max(control.size, Math.max(control.implicitWidth, control.implicitHeight) + Theme.buttonInset * 2)
     height: Math.max(control.size, control.implicitHeight + Theme.buttonInset * 2)
     minWidth: 0
     minHeight: 0

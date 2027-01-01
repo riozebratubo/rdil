@@ -127,7 +127,8 @@ ColorPicker : VerticalLayout {
     VerticalLayout {
         width: fill
         height: content
-        spacing: 12
+        // Twice a strip's reach: further apart on a phone (PickerSlider).
+        spacing: Dil.platform.isMobile ? Math.max(12, Theme.touchTarget - 20) : 12
         topPadding: 12
         leftPadding: 12
         rightPadding: 12

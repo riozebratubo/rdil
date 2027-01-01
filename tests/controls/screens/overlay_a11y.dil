@@ -89,3 +89,24 @@ ScaledA11y : Item {
         Button { x: 60; width: 40; height: 40; text: "Turned"; onClicked: root.said = root.said + "turned " }
     }
 }
+
+// Controls audit 2027-01-01g: what is outside the window is not in the tree (a
+// shut Drawer's rows), a picker's dialog is named, and nothing is read twice (a
+// SwipeDelegate's row, a day's number, the dialog's own title line).
+AuditA11y : ApplicationWindow {
+    id: root
+    function openDrawer() { drawer.open() }
+    function openDate() { dateDlg.open() }
+    VerticalLayout {
+        width: fill
+        SwipeDelegate { text: "Swipe"; width: fill }
+    }
+    Drawer {
+        id: drawer
+        VerticalLayout {
+            width: fill
+            ItemDelegate { text: "Inbox"; width: fill }
+        }
+    }
+    DatePickerDialog { id: dateDlg; selectedDate: Date.ymd(2026, 8, 21) }
+}

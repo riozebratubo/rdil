@@ -665,13 +665,13 @@ own `Accessible.*` (all styles share them). From the sources:
 | `Switch` | `Switch` | `text` | | checked |
 | `TabButton` | `Button` | `text` | | checkable, checked |
 | `ItemDelegate` | `Button` | `text` | | `checkable`, `checked` |
-| `SwipeDelegate` | `Button` | `text` | | |
+| `SwipeDelegate` | `Button` (one node: the row drawn inside it is not read again) | `text` | | |
 | `MenuItem` | `Button`, or `CheckBox` when `checkable` | `text` | | `checkable`, `checked` |
 | `Label` | `StaticText` | `text` | | |
 | `ToolTip` | `StaticText` | `text` | | |
-| `TextField` | `EditableText` | `placeholderText` | the text (empty with a password `echoMode`) | |
-| `TextArea` | `EditableText` | `placeholderText` | the text | |
-| `ComboBox` | `ComboBox` | `placeholderText`, or `currentText` with none | `currentText`; "Invalid entry" before it while `invalid` | |
+| `TextField` | `EditableText` | `placeholderText`; "Password" (translated) for a masked field with none | the text (empty with a password `echoMode`); "Read only" before it while `readOnly` | |
+| `TextArea` | `EditableText` | `placeholderText` | the text; "Read only" before it while `readOnly` | |
+| `ComboBox` | `ComboBox`; the rows of its open list are `MenuItem`s | `placeholderText`, or `currentText` with none | `currentText`; "Invalid entry" before it while `invalid` | a row: checkable, checked on the current one |
 | `Slider` | `Slider` | *(none)* | the value | |
 | `RangeSlider` | two `Slider`s, one a handle, adjusted each on its own | "Range start", "Range end" (translated) | each handle's value | |
 | `Dial` | `Slider` | *(none)* | the value | |
@@ -682,7 +682,12 @@ own `Accessible.*` (all styles share them). From the sources:
 | `LoadingIndicator` | `ProgressBar` | "Loading" (translated); not in the tree while stopped | | |
 | `BusyIndicator` | `ProgressBar` | "Loading" (translated); not in the tree while stopped | | |
 | `PageIndicator` | `StaticText` | *(none)* | "2 / 5" | |
-| `ColorDialog` | its pickers are Sliders named "Hue", "Alpha", and in the square "Saturation" and "Lightness" (one slider each); the typed fields are named for what they hold ("Hex", "Red", "Hue", "Alpha"…) | | | |
+| `ColorDialog` | a `Dialog` named by its `title`, or "Select color"; its pickers are Sliders named "Hue", "Alpha", and in the square "Saturation" and "Lightness" (one slider each); the typed fields are named for what they hold ("Hex", "Red", "Hue", "Alpha"…) | | | |
+| `DatePickerDialog`, `DateRangePickerDialog`, `TimePickerDialog` | `Dialog` | `title` ("Select date", "Select dates", "Select time") | | |
+| `DatePicker` | each day a `Button` | the date in full ("Friday, September 11, 2026") | | checkable, checked on the day picked |
+| `TimeSpinner` | Hour, Minute and Second `Slider`s, and a `Button` "AM or PM" | | the button's: "AM" or "PM", whichever is set | |
+| `BottomSheet` | its handle a `Button`, read before the sheet's content | "Sheet handle" (translated) | | |
+| `PianoKeyboard` | each key a `Button` | the note ("C4", "C#4") | "Pressed" while the key is | |
 
 So with controls, what is left to the screen is:
 
@@ -1163,9 +1168,15 @@ Animation helps many people follow what changed, and makes some people ill
 (vestibular disorders), distracts others, and costs battery. Every animation
 should be optional, and none should be the only way information is shown.
 
-rdil does **not** read a system "reduce motion" or "remove animations" setting
-into a property a screen can bind to (see [Known gaps](#15-known-gaps)). Until
-it does, make it an app setting. A `Behavior` has an `enabled`:
+`Screen.reduceMotion` is the system's own setting (since 2027-01-01): Windows'
+"Animation effects" off, Android's "Remove animations" (the animator duration
+scale at 0), reduce motion on macOS, GNOME's `enable-animations` off.
+The controls follow it by themselves: `Theme.followSystemMotion` is true in
+every style, and the root `ApplicationWindow` turns `Theme.reduceMotion` on
+when the system says so and keeps the two in step at every change (on
+macOS the setting is read with the rest of the system's look: a change shows
+when the app next reads that). A screen's own animations read
+`Screen.reduceMotion`, an app setting, or both. A `Behavior` has an `enabled`:
 
 ```dil fragment
 persist property bool reduceMotion: false      // kept across runs
@@ -1354,7 +1365,7 @@ two accessibility rules on by default:
 
 | rule | finds |
 |---|---|
-| `a11y-no-name` | a `Button` with no text and no `Accessible.name`; a `MouseArea` or `TapHandler` that taps in an element no screen reader can name |
+| `a11y-no-name` | a `Button` with no text and no `Accessible.name`; a `Slider`, `Dial`, `Tumbler` or `SpinBox` with no `Accessible.name` (it says its value, not what the value is of); a `MouseArea` or `TapHandler` that taps in an element no screen reader can name |
 | `font-size-dp` | a font size in dp, which ignores the text-size setting |
 
 and `i18n-untranslated` (off by default) for text not passed through `dTr`. A
@@ -1599,12 +1610,10 @@ and not clickable (probe: DIL's `tests/regress/controls-1021b/`).
   or its name changing -- and rdil's toasts are said that way. There is no
   `Accessible.announce()` call and no polite/assertive distinction: every
   announcement interrupts as an assertive one would.
-- **No reduce-motion or high-contrast property.** The macOS host reads
-  `accessibilityDisplayShouldReduceMotion` and `...IncreaseContrast`, the iOS host
-  `UIAccessibilityIsReduceMotionEnabled`, the Linux host the portal's
-  high-contrast flag — but none of it reaches a property a `.dil` can bind to,
-  and Android's animator duration scale and Windows' animation setting are not
-  read at all. Use an app setting (step 6).
+- **No high-contrast property.** The macOS host reads
+  `...IncreaseContrast` and the Linux host the portal's high-contrast flag —
+  but neither reaches a property a `.dil` can bind to. (Reduce motion does,
+  since 2027-01-01: `Screen.reduceMotion`, step 6.)
 - **Description vs. name on Android.** See [Naming well](#naming-well): a node with
   both sets text *and* content description, which TalkBack may read as the
   description alone. To be confirmed in the TalkBack pass.

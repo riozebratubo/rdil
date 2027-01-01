@@ -61,6 +61,19 @@ CheckDelegate : CheckBase {
     height: content
     minHeight: Theme.touchTarget
 
+    // How much taller the box is than the label's line (or its icon).
+    readonly property real dil_boxOver: Math.max(0, Theme.indicatorSize
+                                                 - Math.max(lineMeasure.implicitHeight,
+                                                            (control.icon_source != "" || control.icon_glyph != "") && control.display != Display.TextOnly
+                                                            ? control.icon_height : 0))
+    Text {
+        id: lineMeasure
+        visible: false
+        text: "Ag"
+        font.pixelSize: control.font_pixelSize
+        font.family: control.font_family
+    }
+
     slot background: backgroundHolder
     slot indicator: indicatorHolder
 
@@ -90,8 +103,11 @@ CheckDelegate : CheckBase {
         anchors.verticalCenter: parent.verticalCenter
         leftPadding: control.leftPadding
         rightPadding: control.rightPadding
-        topPadding: control.topPadding
-        bottomPadding: control.bottomPadding
+        // A box taller than the line takes what it is taller by from the
+        // paddings (down to 4 dp): the row is then as tall as an ItemDelegate
+        // beside it (fluent's was 40 dp to its 36; controls audit 2027-01-01g).
+        topPadding: Math.max(Math.min(4, control.topPadding), control.topPadding - control.dil_boxOver * 0.5)
+        bottomPadding: Math.max(Math.min(4, control.bottomPadding), control.bottomPadding - control.dil_boxOver * 0.5)
         spacing: Theme.indicatorSpacing
         clip: false
 

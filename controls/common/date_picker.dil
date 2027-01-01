@@ -1202,6 +1202,8 @@ DatePicker : Item {
                         Label {
                             anchors.centerIn: parent
                             text: "{model.day}"
+                            // Not read again after the day that holds it (controls audit 2027-01-01g).
+                            Accessible.ignored: true
                             fontSize: control.fontSize
                             font.weight: model.today ? 600 : 400
                             color: cell.picked ? Theme.datePickerOnSelectedColor

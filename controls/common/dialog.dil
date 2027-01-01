@@ -311,6 +311,10 @@ Dialog : ControlBase {
                 // Said as a heading: what the dialog is, to a screen reader
                 // that lands in it.
                 Accessible.role: Accessible.Header
+                // ...once: the Dialog is named by its title, and the heading
+                // said the same words again straight after (controls audit
+                // 2027-01-01g).
+                Accessible.ignored: true
                 fontSize: Theme.dialogTitleFontSize
                 color: Theme.onSurface
                 visible: control.title != ""

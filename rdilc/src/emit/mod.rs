@@ -8654,6 +8654,7 @@ rdil_test::rdil_test_rows!({name}, {}, {row}, [{}], |dil_row| {{
             ("Screen", "orientation") => ("screen::orientation_name(cx).to_string()".to_string(), screen_v),
             ("Screen", "fontScale") => ("(screen::font_scale(cx) as f64)".to_string(), screen_v),
             ("Screen", "darkMode") => ("screen::metrics(cx).dark".to_string(), screen_v),
+            ("Screen", "reduceMotion") => ("screen::metrics(cx).reduce_motion".to_string(), screen_v),
             ("Screen", "accent") => ("Color::new(screen::metrics(cx).accent)".to_string(), screen_v),
             ("Screen", "edgeToEdge") => ("screen::platform::edge_to_edge(cx)".to_string(), screen_v),
             ("Screen", "hideNavigationBar") => ("screen::platform::hide_navigation(cx)".to_string(), screen_v),

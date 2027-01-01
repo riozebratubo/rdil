@@ -179,6 +179,11 @@ ApplicationWindow : Item {
         } else if Material_theme == 2 || (Material_theme < 0 && Theme.followSystemDark) {
             Theme.dark = Screen.darkMode
         }
+        // The system asks for less motion: so do the controls (never turned
+        // off here at start: an app may have set it from its own setting).
+        if Theme.followSystemMotion && Screen.reduceMotion {
+            Theme.reduceMotion = true
+        }
         if Material_primary.a > 0 {
             Theme.primaryColor  = Material_primary
             Theme.customPrimary = true
@@ -195,6 +200,15 @@ ApplicationWindow : Item {
     onDil_systemDarkChanged: {
         if Material_theme == 2 || (Material_theme < 0 && Theme.followSystemDark) {
             Theme.dark = Screen.darkMode
+        }
+    }
+
+    // The system's reduce motion, for a Theme that follows it
+    // (Theme.followSystemMotion): kept in step live.
+    property bool dil_systemMotion: Screen.reduceMotion
+    onDil_systemMotionChanged: {
+        if Theme.followSystemMotion {
+            Theme.reduceMotion = Screen.reduceMotion
         }
     }
 

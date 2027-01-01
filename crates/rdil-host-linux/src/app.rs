@@ -1326,6 +1326,7 @@ fn load_assets() {
 
 fn apply_theme(d: &mut Desktop, t: crate::portal::Theme) {
     d.dark = t.dark;
+    d.reduce_motion = t.reduce_motion;
     d.accent = t.accent;
     d.accent_palette = t.palette;
     d.font_scale = t.text_scale;

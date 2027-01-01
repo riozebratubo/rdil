@@ -88,6 +88,11 @@ global Theme {
     // ripple, and a Skeleton stands still. Nothing here reads the system's own switch
     // (controls review 2026-12-25c: the styles had no such word at all).
     property bool  reduceMotion: false
+    // reduceMotion follows the system's own setting (Screen.reduceMotion):
+    // the root ApplicationWindow turns it on at start when the system says
+    // so, and writes it at every change. A screen that keeps its own says
+    // followSystemMotion = false (controls audit 2027-01-01g).
+    property bool  followSystemMotion: true
 
     // How big a dp is on a Windows display, as a share of 1/96 in; the Windows
     // scale factor multiplies it (and the text-size setting multiplies text on
@@ -400,7 +405,9 @@ global Theme {
     property bool  buttonFullRound:             false
     // A ToolButton's corners.
     property real  toolButtonRadius:            smallRadius
-    property real  toolButtonMinHeight:         0       // hugs what it holds
+    // As tall as a Button: hugging its label it was 26 dp beside buttons of
+    // 32 (controls audit 2027-01-01g).
+    property real  toolButtonMinHeight:         buttonHeight
     property real  toolButtonMinWidth:          0
     // A ToolButton's room round its label, across and down (material2: 6).
     property real  toolButtonPadding:           padding

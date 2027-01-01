@@ -142,6 +142,7 @@ pub static kPlatform: &[PlatformProp] = &[
     PlatformProp { ns: "Screen", name: "devicePixelRatio", ty: TypeKind::Real, geometry: true, read: "dil::screen::metrics().device_pixel_ratio", version: "dil::screen::version()", elem: TypeKind::Unknown, value_type: None },
     PlatformProp { ns: "Screen", name: "fontScale", ty: TypeKind::Real, geometry: true, read: "dil::screen::font_scale()", version: "dil::screen::version()", elem: TypeKind::Unknown, value_type: None },
     PlatformProp { ns: "Screen", name: "darkMode", ty: TypeKind::Bool, geometry: false, read: "dil::screen::metrics().dark", version: "dil::screen::version()", elem: TypeKind::Unknown, value_type: None },
+    PlatformProp { ns: "Screen", name: "reduceMotion", ty: TypeKind::Bool, geometry: false, read: "dil::screen::metrics().reduce_motion", version: "dil::screen::version()", elem: TypeKind::Unknown, value_type: None },
     PlatformProp { ns: "Screen", name: "accent", ty: TypeKind::Color, geometry: false, read: "dil::Color(dil::screen::metrics().accent)", version: "dil::screen::version()", elem: TypeKind::Unknown, value_type: None },
     PlatformProp { ns: "Screen", name: "safeLeft", ty: TypeKind::Real, geometry: true, read: "dil::screen::metrics().safe_left", version: "dil::screen::version()", elem: TypeKind::Unknown, value_type: None },
     PlatformProp { ns: "Screen", name: "safeTop", ty: TypeKind::Real, geometry: true, read: "dil::screen::metrics().safe_top", version: "dil::screen::version()", elem: TypeKind::Unknown, value_type: None },

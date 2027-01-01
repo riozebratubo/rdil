@@ -246,7 +246,10 @@ TextArea : ControlBase {
     // The start of a long text, not all of it: a document was handed over
     // whole at every key.
     // `invalid` is said, not only drawn.
-    Accessible.description: (control.invalid ? dTr("Invalid entry") + ". " : "")
+    // Read only is said too: nothing told a screen reader the field could
+    // not be typed in (controls audit 2027-01-01g).
+    Accessible.description: (control.readOnly ? dTr("Read only") + ". " : "")
+                            + (control.invalid ? dTr("Invalid entry") + ". " : "")
                             + (edit.length > 2000 ? control.text.slice(0, 2000) : control.text)
 
     slot background: boxHolder

@@ -334,6 +334,9 @@ SpinBox : ControlBase {
                     }
                 }
                 flat: true
+                // Pressed anywhere in the box's height, not only on its own
+                // (controls audit 2027-01-01g).
+                dil_reachY: Math.max(0, (control.dil_boxHeight - Theme.buttonHeight) * 0.5 - Theme.buttonInset)
                 hoverEnabled: control.hoverEnabled
                 activeFocusOnTab: false
                 autoRepeat: true
@@ -436,6 +439,9 @@ SpinBox : ControlBase {
                     }
                 }
                 flat: true
+                // Pressed anywhere in the box's height, not only on its own
+                // (controls audit 2027-01-01g).
+                dil_reachY: Math.max(0, (control.dil_boxHeight - Theme.buttonHeight) * 0.5 - Theme.buttonInset)
                 hoverEnabled: control.hoverEnabled
                 activeFocusOnTab: false
                 autoRepeat: true

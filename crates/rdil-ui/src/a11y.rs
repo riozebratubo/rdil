@@ -273,7 +273,9 @@ fn walk(t: &Tree, id: ItemId, mut down: Down, out: &mut Vec<Node>) {
     down.turned = down.turned || t.transformed(id);
 
     if let Some(a) = t.accessible(id) {
-        if a.ignored {
+        // (covered: an EditableToolBar's piece under its pinned end items, which a tap in
+        // the middle of its box would press instead; controls audit 2027-01-01g)
+        if a.ignored || t.toolbar_covers(id) {
             return;
         }
         // what of it shows: a host activates a node by a tap in the middle of its bounds
@@ -319,13 +321,20 @@ fn walk(t: &Tree, id: ItemId, mut down: Down, out: &mut Vec<Node>) {
 /// modal layer is up, the page and every layer under it are left out.
 pub fn tree(t: &Tree, root: ItemId, layers: &[Layer]) -> Vec<Node> {
     let mut out = Vec::new();
-    let top = Down { parent: None, layer: None, shift: Vec2::default(), clip: EVERYWHERE, turned: false };
+    // Nothing outside the window: a shut Drawer keeps its panel laid out just past the
+    // edge, and a BottomSheet taller than a short window runs off its bottom. Their rows
+    // were nodes no one could see, and a tap in the middle of one lands outside the window
+    // (controls audit 2027-01-01g).
+    let window = t.get(root).map(|n| n.frame).filter(|f| f.w > 0.0 && f.h > 0.0).unwrap_or(EVERYWHERE);
+    let top = Down { parent: None, layer: None, shift: Vec2::default(), clip: window, turned: false };
     let modal = layers.iter().rposition(|l| l.modal);
     if modal.is_none() {
         walk(t, root, top, &mut out);
     }
     for l in &layers[modal.unwrap_or(0)..] {
-        walk(t, l.tree, Down { layer: Some(l.layer), shift: l.shift, ..top }, &mut out);
+        // A layer's frames are its own; `shift` takes them to the screen.
+        let clip = Rect { x: window.x - l.shift.x, y: window.y - l.shift.y, ..window };
+        walk(t, l.tree, Down { layer: Some(l.layer), shift: l.shift, clip, ..top }, &mut out);
     }
     out
 }
