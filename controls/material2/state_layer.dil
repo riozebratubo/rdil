@@ -38,6 +38,18 @@ StateLayer : Item {
     // Whether the keyboard's ring is drawn here, just inside the shape. Off
     // for a halo round an indicator, which draws its own ring round itself.
     property bool  focusRing: true
+    // The fill this layer lies over, when its control has one (a button's):
+    // where the ring's colour would not show on it -- a highlighted button's
+    // light fill in the dark, its dark fill in the light -- the ring is drawn
+    // in the other end of the scheme, a ring's width in from the edge, so the
+    // fill shows either side of it (controls audit 2027-01-01f: 1.3:1 to
+    // 2.5:1 against the fill).
+    property color ground: "#00000000"
+    readonly property real groundLum: Dil.luminance(layer.ground)
+    readonly property real ringLum: Dil.luminance(Theme.onSurface)
+    readonly property bool ringOnFill: layer.ground.a > 0.5
+        && (Math.max(layer.groundLum, layer.ringLum) + 0.05) / (Math.min(layer.groundLum, layer.ringLum) + 0.05) < 3
+    readonly property real ringInset: layer.ringOnFill ? 2 : 0
 
     // The veil. The ripple is `active` while its control is down, focused
     // or hovered, and shows its whole clip shape then (its background node,
@@ -77,11 +89,14 @@ StateLayer : Item {
     // is a tenth of that colour, which is not seen on every fill.
     Rectangle {
         visible: layer.focused && layer.active && layer.focusRing
-        anchors.fill: parent
-        radius: layer.cornerRadius
+        x: layer.ringInset
+        y: layer.ringInset
+        width: layer.width - 2 * layer.ringInset
+        height: layer.height - 2 * layer.ringInset
+        radius: Math.max(0, layer.cornerRadius - layer.ringInset)
         color: "#00000000"
         border.width: 2
-        border.color: Theme.onSurface
+        border.color: layer.ringOnFill ? Theme.surface : Theme.onSurface
     }
 
     // The press: Material's ripple (common/ripple.dil), in the style's ripple

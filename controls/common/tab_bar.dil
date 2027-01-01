@@ -18,6 +18,10 @@ TabBar : Item {
     default property alias content: row.children
 
     property int  currentIndex: 0
+    // activated(index): the user chose it -- a tap on a tab, the arrows, Home and End, or the wheel -- as a
+    // ComboBox's and a SegmentedButton's: not said for a `currentIndex` the
+    // app writes (controls audit 2027-01-01f).
+    callback activated(int index)
 
     // Which end of a page it is for. A footer's line runs along its
     // top, as Material TabBar draws it. Given to an ApplicationWindow's
@@ -285,7 +289,12 @@ TabBar : Item {
 
     // What the registry calls (D59: DIL's hands it lambdas): a clicked tab sets
     // the current one, and the watched row says its tabs changed.
-    function dil_setCurrent(index: int) { currentIndex = index }
+    // (a tab tapped, or picked with the arrows: the user's, so `activated`)
+    function dil_setCurrent(index: int) {
+        let moved: bool = currentIndex != index
+        currentIndex = index
+        if moved { activated(index) }
+    }
     function dil_recounted(n: int) { dil_tabRev = dil_tabRev + 1 }
 
     function dil_join() native {
@@ -383,7 +392,9 @@ TabBar : Item {
             var to: int = key == Dil.Key_Home ? 0 : control.count - 1
             while to >= 0 && to < control.count && !control.dil_usable(to) { to = to + by }
             if to >= 0 && to < control.count {
+                let moved: bool = control.currentIndex != to
                 control.currentIndex = to
+                if moved { control.activated(to) }
                 control.dil_focusTab(to)
                 accepted = true
             }
@@ -460,7 +471,10 @@ TabBar : Item {
         let by: int = n > 0 ? -1 : 1
         var to: int = control.currentIndex + by
         while to >= 0 && to < control.count && !control.dil_usable(to) { to = to + by }
-        if to >= 0 && to < control.count { control.currentIndex = to }
+        if to >= 0 && to < control.count {
+            control.currentIndex = to
+            control.activated(to)
+        }
     }
     // Whether tab `i` can be gone to: it is there, shown and enabled.
     function dil_usable(i: int) -> bool native {

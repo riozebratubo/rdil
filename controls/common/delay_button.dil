@@ -33,7 +33,8 @@ DelayButton : Button {
     id: control
 
     // How long it has to be held, in ms.
-    property int  delay: 1000
+    // (a real, as a ToolTip's delay is: it was an int here)
+    property real delay: 1000
 
     // Where the progress is shown instead of on the button (see the top).
     property ProgressBar progressBar

@@ -25,7 +25,11 @@ Page : ControlBase {
     // Page.title: nothing draws it; a header reads it
     // (`text: stack.currentItem.title`).
     property string title: ""
-    property color background: Theme.pageColor
+    // `color`: the fill by the name a Dialog, a ToolBar and a Drawer have it
+    // under; `background` follows it until it is written itself (controls
+    // audit 2027-01-01f: the boxes had one name each for the same thing).
+    property color color: Theme.pageColor
+    property color background: control.color
     // `padding` and its family are ControlBase's: none, unless a screen gives
     // some. So is `spacing` -- the room between a shown header and
     // the content, and between the content and a shown footer

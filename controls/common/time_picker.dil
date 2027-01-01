@@ -24,8 +24,27 @@ TimePicker : Item {
 
     property int    hour: 7
     property int    minute: 0
+    // The seconds, picked as the minute is once `showSeconds` is on (a third
+    // box, a third turn of the dial, a third box to type in): a TimeSpinner
+    // and a DatePicker's time had them, this had not (controls audit
+    // 2027-01-01f).
+    property int    second: 0
+    property bool   showSeconds: false
+    // The earliest and the latest time a person can pick, to the minute: a
+    // pick outside is brought to the nearer of the two, and the dial's numbers
+    // outside are greyed. The latest before the earliest is a span over
+    // midnight (22:00 to 06:00). Written from code, `hour` and `minute` are
+    // left as they are.
+    property int    minimumHour: 0
+    property int    minimumMinute: 0
+    property int    maximumHour: 23
+    property int    maximumMinute: 59
+    // The boxes beside the dial, not over it: for a window too short for the
+    // two one over the other (a TimePickerDialog turns it on by itself on a
+    // phone on its side, where half the dial was out of sight).
+    property bool   sideBySide: false
     property bool   is24Hour: !Dil.locale().timeFormat(Locale.ShortFormat).includes("AP")
-    property string mode: "hour"          // "hour" | "minute"
+    property string mode: "hour"          // "hour" | "minute" | "second"
     property string inputMode: "dial"     // "dial" | "keyboard"
     property real   dialSize: Theme.timePickerDialSize
     // A button under the picker that changes between the dial and typing, as
@@ -39,7 +58,7 @@ TimePicker : Item {
     // simple (controls audit 2027-01-01). A screen that knows its room
     // better writes it.
     property bool   stackedInput: control.dil_typedRow > Screen.width - 2 * Theme.popupMargin - 2 * Theme.dialogPadding - 8
-    readonly property real dil_typedRow: 2 * 144 + 32
+    readonly property real dil_typedRow: control.showSeconds ? 3 * 144 + 64 : 2 * 144 + 32
     // The mode button's ink: a flat button's; a TimePickerDialog gives it
     // its own text buttons'.
     property color  toggleColor: Theme.flatButtonTextColor
@@ -64,7 +83,8 @@ TimePicker : Item {
     // The boxes over the dial shrink with a dial smaller than 256 dp (they
     // kept their size while the dial under them scaled), and grow with their
     // text, which follows the system's font size.
-    readonly property real dil_hk: Math.min(1, control.dil_k)
+    // (three boxes, with the seconds: each three quarters the size)
+    readonly property real dil_hk: Math.min(1, control.dil_k) * (control.showSeconds ? 0.72 : 1)
     readonly property real dil_tk: Math.max(1, Screen.fontScale)
     readonly property real dil_cell: 40 * control.dil_k
     readonly property bool pm: control.hour >= 12
@@ -72,11 +92,12 @@ TimePicker : Item {
     readonly property bool innerHour: control.is24Hour && (control.hour == 0 || control.hour > 12)
 
     // Where the hand points.
-    readonly property real selAngle: control.mode == "hour" ? (control.hour % 12) * 30 : control.minute * 6
+    readonly property int  dil_sixty: control.mode == "second" ? control.second : control.minute
+    readonly property real selAngle: control.mode == "hour" ? (control.hour % 12) * 30 : control.dil_sixty * 6
     readonly property real selR: control.mode == "hour" && control.innerHour ? control.innerR : control.outerR
     readonly property real selX: control.dil_cx + control.selR * Math.sin(control.selAngle * Math.PI / 180)
     readonly property real selY: control.dil_cy - control.selR * Math.cos(control.selAngle * Math.PI / 180)
-    readonly property bool onLabel: control.mode == "hour" || control.minute % 5 == 0
+    readonly property bool onLabel: control.mode == "hour" || control.dil_sixty % 5 == 0
 
     readonly property list<int> twelve: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
 
@@ -97,6 +118,7 @@ TimePicker : Item {
     Accessible.role: Accessible.Slider
     // (with the half of the day, in 12-hour mode: "07:30" was two times)
     Accessible.description: control.shownHour() + ":" + control.pad(control.minute)
+                            + (control.showSeconds ? ":" + control.pad(control.second) : "")
                             + (control.is24Hour ? "" : " " + (control.pm ? dTr("PM") : dTr("AM")))
     // A screen reader's adjust on the picker as a whole (it offers Plus and
     // Minus first, dil::a11y::adjust_item) steps what the dial shows: the hour
@@ -104,7 +126,9 @@ TimePicker : Item {
     Keys.onPressed: {
         if key == Dil.Key_Plus || key == Dil.Key_Minus {
             let by: int = key == Dil.Key_Plus ? 1 : -1
-            if control.mode == "hour" { control.stepHour(by) } else { control.stepMinute(by) }
+            if control.mode == "hour" { control.stepHour(by) }
+            else if control.mode == "second" { control.stepSecond(by) }
+            else { control.stepMinute(by) }
             accepted = true
         }
     }
@@ -138,17 +162,59 @@ TimePicker : Item {
             } else {
                 control.dil_set(h + (control.pm ? 12 : 0), control.minute)
             }
+        } else if control.mode == "second" {
+            control.dil_setSecond(Math.round(ang / 6) % 60)
         } else {
             control.dil_set(control.hour, Math.round(ang / 6) % 60)
         }
     }
 
+    // The span a person may pick in, in minutes of the day.
+    readonly property int dil_lo: Math.max(0, Math.min(1439, control.minimumHour * 60 + control.minimumMinute))
+    readonly property int dil_hi: Math.max(0, Math.min(1439, control.maximumHour * 60 + control.maximumMinute))
+    readonly property bool dil_bounded: control.dil_lo > 0 || control.dil_hi < 1439
+    function dil_timeAllowed(t: int) -> bool {
+        if control.dil_lo <= control.dil_hi { return t >= control.dil_lo && t <= control.dil_hi }
+        return t >= control.dil_lo || t <= control.dil_hi
+    }
+    // Any minute of hour `h`.
+    function dil_hourAllowed(h: int) -> bool {
+        if !control.dil_bounded { return true }
+        if control.dil_timeAllowed(h * 60) || control.dil_timeAllowed(h * 60 + 59) { return true }
+        // ...or a span that begins and ends inside the hour.
+        return Math.floor(control.dil_lo / 60) == h || Math.floor(control.dil_hi / 60) == h
+    }
+    // What the dial's outer number `i` (0 to 11) stands for, as it is now.
+    function dil_labelAllowed(i: int) -> bool {
+        if !control.dil_bounded || control.mode == "second" { return true }
+        if control.mode == "hour" {
+            return control.dil_hourAllowed(control.is24Hour ? (i == 0 ? 12 : i) : i + (control.pm ? 12 : 0))
+        }
+        return control.dil_timeAllowed(control.hour * 60 + i * 5)
+    }
+    // `t` brought into the span: the nearer end, round the clock.
+    function dil_bound(t: int) -> int {
+        if control.dil_timeAllowed(t) { return t }
+        let toLo: int = ((control.dil_lo - t) % 1440 + 1440) % 1440
+        let toHi: int = ((t - control.dil_hi) % 1440 + 1440) % 1440
+        return toLo <= toHi ? control.dil_lo : control.dil_hi
+    }
+
     // The time a person picked: `edited` only when it changed, so a finger
     // resting on one minute (every move re-picks it) says nothing more.
     function dil_set(h: int, m: int) {
-        if h != control.hour || m != control.minute {
-            control.hour = h
-            control.minute = m
+        let t: int = control.dil_bound(h * 60 + m)
+        let hh: int = Math.floor(t / 60)
+        let mm: int = t % 60
+        if hh != control.hour || mm != control.minute {
+            control.hour = hh
+            control.minute = mm
+            control.edited()
+        }
+    }
+    function dil_setSecond(s: int) {
+        if s != control.second {
+            control.second = s
             control.edited()
         }
     }
@@ -175,12 +241,19 @@ TimePicker : Item {
     function stepMinute(by: int) {
         control.dil_set(control.hour, ((control.minute + by) % 60 + 60) % 60)
     }
+    function stepSecond(by: int) {
+        control.dil_setSecond(((control.second + by) % 60 + 60) % 60)
+    }
 
     // Written from outside out of range: brought back into it, as a Slider's
     // value is (an hour of 25 drew no hand and an empty box).
     onHourChanged:   { if control.hour < 0 { control.hour = 0 } else if control.hour > 23 { control.hour = 23 } }
     onMinuteChanged: { if control.minute < 0 { control.minute = 0 } else if control.minute > 59 { control.minute = 59 } }
+    onSecondChanged: { if control.second < 0 { control.second = 0 } else if control.second > 59 { control.second = 59 } }
+    // The seconds switched off with the dial on them: back to the minute.
+    onShowSecondsChanged: { if !control.showSeconds && control.mode == "second" { control.mode = "minute" } }
     Component.onCompleted: {
+        if control.second < 0 { control.second = 0 } else if control.second > 59 { control.second = 59 }
         if control.hour < 0 { control.hour = 0 } else if control.hour > 23 { control.hour = 23 }
         if control.minute < 0 { control.minute = 0 } else if control.minute > 59 { control.minute = 59 }
     }
@@ -189,11 +262,20 @@ TimePicker : Item {
         id: body
         spacing: 20
 
+        // The boxes over the dial, or beside it (`sideBySide`): a grid of one
+        // column or of two, each part in the middle of its cell. (Its parts
+        // are not indented a step further, to keep their history readable.)
+        Grid {
+            anchors.horizontalCenter: parent.horizontalCenter
+            columns: control.sideBySide ? 2 : 1
+            spacing: 20
+            horizontalItemAlignment: Grid.AlignHCenter
+            verticalItemAlignment: Grid.AlignVCenter
+
         // ---- the time, as the two buttons ----------------------------------------
         // Dimmed while disabled, as the dial is; the keyboard's spin boxes
         // grey themselves (review 2026-12-22).
         Row {
-            anchors.horizontalCenter: parent.horizontalCenter
             spacing: 6
             opacity: control.enabled ? 1.0 : 0.5
 
@@ -316,6 +398,67 @@ TimePicker : Item {
                         onClicked: { control.mode = "minute"; if !Dil.platform.isMobile { minuteBox.forceActiveFocus() } }
                     }
                 }
+                if control.showSeconds {
+                Row {
+                    spacing: 6
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: ":"
+                        pixelSize: Theme.timePickerDisplayFontSize * control.dil_hk
+                        color: Theme.timePickerOnBoxColor
+                    }
+                    Rectangle {
+                        id: secondBox
+                        width: Math.max(96 * control.dil_hk * control.dil_tk, secondText.implicitWidth + 16)
+                        height: Math.max(80 * control.dil_hk * control.dil_tk, secondText.implicitHeight + 8)
+                        radius: Theme.timePickerBoxRadius
+                        color: control.mode == "second" ? Theme.timePickerSelectedBoxColor : Theme.timePickerBoxColor
+                        activeFocusOnTab: true
+                        StateLayer {
+                            anchors.fill: parent
+                            cornerRadius: Theme.timePickerBoxRadius
+                            ink: control.mode == "second" ? Theme.timePickerOnSelectedBoxColor : Theme.timePickerOnBoxColor
+                            focused: secondBox.activeFocus && Dil.application.keyboardNavigation
+                            hovered: secondArea.hovered
+                            pressed: secondArea.pressed
+                            pressX: secondArea.mouseX
+                            pressY: secondArea.mouseY
+                        }
+                        Text {
+                            id: secondText
+                            anchors.centerIn: parent
+                            text: control.pad(control.second)
+                            pixelSize: Theme.timePickerDisplayFontSize * control.dil_hk
+                            color: control.mode == "second" ? Theme.timePickerOnSelectedBoxColor : Theme.timePickerOnBoxColor
+                        }
+                        Accessible.role: "Slider"
+                        Accessible.name: dTr("Second")
+                        Accessible.description: control.pad(control.second)
+                        Keys.onUpPressed:     { control.stepSecond(1);  accepted = true }
+                        Keys.onDownPressed:   { control.stepSecond(-1); accepted = true }
+                        // This box's own, whatever the dial shows: they went on to
+                        // the picker's, which steps the dial's (controls audit
+                        // 2026-12-31).
+                        Keys.onPressed: {
+                            if key == Dil.Key_Plus || key == Dil.Key_Minus {
+                                control.stepSecond(key == Dil.Key_Plus ? 1 : -1)
+                                accepted = true
+                            }
+                        }
+                        Keys.onSpacePressed:  { control.mode = "second"; accepted = true }
+                        Keys.onReturnPressed: { control.mode = "second"; accepted = true }
+                        Keys.onEnterPressed:  { control.mode = "second"; accepted = true }
+                        // Its own press area, for the pointer's and the press's look
+                        // (a plain tap handler showed neither).
+                        MouseArea {
+                            id: secondArea
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            onClicked: { control.mode = "second"; if !Dil.platform.isMobile { secondBox.forceActiveFocus() } }
+                        }
+                    }
+                }
+                }
             }
             Column {
                 visible: !control.is24Hour
@@ -413,7 +556,6 @@ TimePicker : Item {
         if control.inputMode == "dial" {
         Item {
             id: dial
-            anchors.horizontalCenter: parent.horizontalCenter
             width: control.dialSize
             height: control.dialSize
             opacity: control.enabled ? 1.0 : 0.5
@@ -471,7 +613,7 @@ TimePicker : Item {
                     readonly property real a: modelData * 30 * Math.PI / 180
                     readonly property bool picked: control.onLabel &&
                         (control.mode == "hour" ? (!control.innerHour && control.hour % 12 == modelData)
-                                                : control.minute == modelData * 5)
+                                                : control.dil_sixty == modelData * 5)
                     x: control.dil_cx + control.outerR * Math.sin(a) - control.dil_cell * 0.5
                     y: control.dil_cy - control.outerR * Math.cos(a) - control.dil_cell * 0.5
                     width: control.dil_cell
@@ -480,7 +622,8 @@ TimePicker : Item {
                     verticalAlignment: Text.AlignVCenter
                     text: control.mode == "hour" ? (modelData == 0 ? "12" : "{modelData}") : control.pad(modelData * 5)
                     pixelSize: Theme.timePickerNumberFontSize * control.dil_k
-                    color: picked ? Theme.timePickerOnHandColor : Theme.timePickerNumberColor
+                    color: picked ? Theme.timePickerOnHandColor
+                         : control.dil_labelAllowed(modelData) ? Theme.timePickerNumberColor : Theme.disabledText
                 }
             }
             // 24-hour: the inner ring, 00, 13 .. 23.
@@ -499,7 +642,8 @@ TimePicker : Item {
                     verticalAlignment: Text.AlignVCenter
                     text: control.pad(h)
                     pixelSize: Theme.timePickerNumberFontSize * 0.85 * control.dil_k
-                    color: picked ? Theme.timePickerOnHandColor : Theme.timePickerInnerNumberColor
+                    color: picked ? Theme.timePickerOnHandColor
+                         : control.dil_hourAllowed(h) ? Theme.timePickerInnerNumberColor : Theme.disabledText
                 }
             }
 
@@ -552,6 +696,8 @@ TimePicker : Item {
                         control.pick(x, y)
                         if control.mode == "hour" {
                             control.mode = "minute"
+                        } else if control.mode == "minute" && control.showSeconds {
+                            control.mode = "second"
                         }
                     }
                     control.dil_dialDown = false
@@ -567,7 +713,6 @@ TimePicker : Item {
         // ---- the keyboard ---------------------------------------------------------
         if control.inputMode == "keyboard" {
         Row {
-            anchors.horizontalCenter: parent.horizontalCenter
             spacing: 12
             // The hour first in every language, as the boxes above.
             LayoutMirroring.enabled: false
@@ -607,6 +752,28 @@ TimePicker : Item {
                 textFromValue: function(value, locale) { return control.pad(value) }
                 onValueModified: { control.dil_set(control.hour, value) }
             }
+            if control.showSeconds {
+            Row {
+                spacing: 12
+                Label {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: ":"
+                    fontSize: Theme.titleFontSize
+                }
+                SpinBox {
+                    Accessible.name: dTr("Second")
+                    from: 0
+                    to: 59
+                    value: control.second
+                    editable: true
+                    stacked: control.stackedInput
+                    wrap: true
+                    textFromValue: function(value, locale) { return control.pad(value) }
+                    onValueModified: { control.dil_setSecond(value) }
+                }
+            }
+            }
+        }
         }
         }
 

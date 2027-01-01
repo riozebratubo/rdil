@@ -18,6 +18,10 @@ Tumbler : Item {
 
     property list<string> model: []
     property int  currentIndex: 0
+    // activated(index): the user chose it -- a flick, a tap on a row, a key or the wheel -- as a
+    // ComboBox's and a SegmentedButton's: not said for a `currentIndex` the
+    // app writes (controls audit 2027-01-01f).
+    callback activated(int index)
     // The default (visibleItemCount = 5); it must be
     // odd, as the current row is always in the middle.
     property int  visibleItemCount: 5
@@ -130,7 +134,10 @@ Tumbler : Item {
             // where the tumbler is -- taken, the tumbler went to its first
             // value whenever it stopped wrapping.
             onCurrentIndexChanged: {
-                if !control.wrap && view.count > 0 && control.dil_listOn { control.currentIndex = view.currentIndex }
+                if !control.wrap && view.count > 0 && control.dil_listOn && control.currentIndex != view.currentIndex {
+                    control.currentIndex = view.currentIndex
+                    control.activated(control.currentIndex)
+                }
             }
             onCountChanged: {
                 if !control.wrap && view.count > 0 {
@@ -155,7 +162,7 @@ Tumbler : Item {
                     // A tap on a row brings it to the middle (it did nothing).
                     MouseArea {
                         anchors.fill: parent
-                        onClicked: { control.currentIndex = index; control.dil_clickFocus() }
+                        onClicked: { control.dil_tapRow(index); control.dil_clickFocus() }
                     }
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
@@ -212,7 +219,10 @@ Tumbler : Item {
                 PathAttribute { name: "dilAway"; value: 1 }
             }
             onCurrentIndexChanged: {
-                if control.wrap && ring.count > 0 { control.currentIndex = ring.currentIndex }
+                if control.wrap && ring.count > 0 && control.currentIndex != ring.currentIndex {
+                    control.currentIndex = ring.currentIndex
+                    control.activated(control.currentIndex)
+                }
             }
             delegate: Item {
                 width: ring.width
@@ -226,7 +236,7 @@ Tumbler : Item {
                 // A tap on a row brings it to the middle (it did nothing).
                 MouseArea {
                     anchors.fill: parent
-                    onClicked: { control.currentIndex = index; control.dil_clickFocus() }
+                    onClicked: { control.dil_tapRow(index); control.dil_clickFocus() }
                 }
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
@@ -314,6 +324,11 @@ Tumbler : Item {
         if !Dil.platform.isMobile { control.forceActiveFocus() }
     }
 
+    function dil_tapRow(i: int) {
+        if i == control.currentIndex { return }
+        control.currentIndex = i
+        control.activated(i)
+    }
     // Whether it moved.
     function dil_step(by: int) -> bool {
         if count <= 0 { return false }
@@ -326,6 +341,7 @@ Tumbler : Item {
         }
         if n == currentIndex { return false }
         currentIndex = n
+        activated(n)
         return true
     }
 

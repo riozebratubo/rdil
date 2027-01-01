@@ -20,7 +20,11 @@ GroupBox : ControlBase {
     property string title: ""
     property color  titleColor: control.enabled ? Theme.titleColor : Theme.disabledText
     property real   titleFontSize: Theme.labelFontSize
-    property color  background: "#00000000"
+    // `color`: the fill by the name a Dialog, a ToolBar and a Drawer have it
+    // under; `background` follows it until it is written itself (controls
+    // audit 2027-01-01f: the boxes had one name each for the same thing).
+    property color color: "#00000000"
+    property color background: control.color
     property color  outline: Theme.frameOutline
     property real   outlineWidth: Theme.frameOutlineWidth
     property real   cornerRadius: Theme.radius

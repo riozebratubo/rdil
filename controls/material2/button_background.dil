@@ -106,6 +106,7 @@ ButtonBackground : Item {
             pressed: art.pressed
             hovered: art.hovered
             focused: art.focused
+            ground: art.fill
             active: art.active
             pressX: art.pressX
             pressY: art.pressY

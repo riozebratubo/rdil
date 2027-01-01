@@ -20,7 +20,11 @@ Pane : ControlBase {
 
     default property alias content: column.children
 
-    property color background: Theme.paneColor
+    // `color`: the fill by the name a Dialog, a ToolBar and a Drawer have it
+    // under; `background` follows it until it is written itself (controls
+    // audit 2027-01-01f: the boxes had one name each for the same thing).
+    property color color: Theme.paneColor
+    property color background: control.color
     property color outline: "#00000000"
     property real  outlineWidth: 0
     property real  cornerRadius: Theme.radius

@@ -11,6 +11,9 @@ ProgressTrack : Item {
     property bool indeterminate: false
     property bool active: true
     property bool wavy: false   // drawn wavy by the Material You style only
+    // The filled part in a colour of the screen's own (ProgressBar.color);
+    // clear, the style's.
+    property color tint: "#00000000"
 
     // Where the stripe is while it is indeterminate, and only while it shows:
     // an idle app asks for no frames.
@@ -72,7 +75,7 @@ ProgressTrack : Item {
             width: Math.max(art.rodW, art.bar)
             height: art.bar
             radius: art.bar * 0.5
-            color: Theme.trackActiveColor
+            color: art.tint.a > 0 ? art.tint : Theme.trackActiveColor
         }
     }
 }

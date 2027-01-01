@@ -31,6 +31,10 @@ SwipeView : Item {
     default property alias content: row.children
 
     property int  currentIndex: 0
+    // activated(index): the user chose it -- a swipe, the wheel, or Ctrl+PageUp and PageDown -- as a
+    // ComboBox's and a SegmentedButton's: not said for a `currentIndex` the
+    // app writes (controls audit 2027-01-01f).
+    callback activated(int index)
     property bool interactive: true
     property int  orientation: Dil.Horizontal
     // `horizontal` and `vertical`.
@@ -92,6 +96,7 @@ SwipeView : Item {
             let to: int = control.currentIndex + (key == Dil.Key_PageDown ? 1 : -1)
             if to >= 0 && to < control.count {
                 control.setCurrentIndex(to)
+                control.activated(to)
                 accepted = true
             }
         }
@@ -304,8 +309,10 @@ SwipeView : Item {
         if to < 0 { to = 0 }
         if to > count - 1 { to = count - 1 }
         dil_put(dil_cx(here))
+        let moved: bool = currentIndex != to
         currentIndex = to
         position = to
+        if moved { activated(to) }
     }
 
     function setCurrentIndex(i: int) {
@@ -325,7 +332,9 @@ SwipeView : Item {
         let to: int = control.currentIndex + n
         if to < 0 { to = 0 }
         if to > control.count - 1 { to = control.count - 1 }
+        let moved: bool = control.currentIndex != to
         control.setCurrentIndex(to)
+        if moved { control.activated(to) }
     }
 
 

@@ -108,6 +108,8 @@ Hint : Item {
 Functions `open()`, `close()`. Callbacks `aboutToShow`, `aboutToHide`,
 `opened`, `closed`. Slots `background`, `contentItem`.
 
+`opened` may be written, or bound -- `opened: model.busy` -- on everything that opens: a Popup, a Dialog and the dialogs built on it (MessageDialog, ColorDialog, DatePickerDialog, TimePickerDialog), a Menu, a ComboBox, a ToolTip, a Drawer and a BottomSheet. True opens it and false closes it, as `open()` and `close()` do; closed by the person, it is false again (and a binding on it is replaced, as a choice replaces one on `currentIndex`). All of them say `opened()` and `closed()`; a BottomSheet says `aboutToShow()` and `aboutToHide()` too. A modal Popup or Dialog that opens while a finger or the mouse is down ends that press: the button under it says `canceled`, not `clicked`. A menu or a list that hangs from an element closes when that element is hidden (its page turned), and a ComboBox's list when the box is disabled.
+
 ## Dialog
 
 A Popup that asks something: a `title` over what it holds and the **buttons**
@@ -247,6 +249,8 @@ Functions `open()`, `close()`, `accept()`, `reject()`. Callbacks `accepted`,
 `closed`. Slots `background`, `header`, `footer`, `contentItem` (a `footer:`
 of your own replaces the button row; a layout that should fill it says
 `stretch: 1`).
+
+What a Dialog holds scrolls, between the title and the buttons, once it is taller than the window leaves for it; the buttons stay in sight. A content that fits is not moved, and one that scrolls itself (a ScrollView given a height) still does.
 
 ## MessageDialog
 
@@ -410,6 +414,8 @@ folder in, not writing out to it (save a file at a time with FileDialog's
 | `errorString` | why the last answer was `rejected` when it was not a cancel, as FileDialog's |
 
 Callbacks `accepted`, `rejected`.
+
+`acceptText` and `rejectText` are `acceptLabel` and `rejectLabel` by the names a Dialog has them under; either may be written.
 
 ## ColorDialog
 

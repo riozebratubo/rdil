@@ -39,7 +39,11 @@ Label : ControlBase {
     // what holds it: a ToolBar written with a Material.foreground
     // of its own colours the Labels inside it.
     property color Material.foreground: Theme.labelColor
-    property color color: control.enabled ? control.Material_foreground : Theme.disabledText
+    // `textColor`: the ink by the name the buttons, the boxes and the fields
+    // have it under; `color` follows it until it is written itself (controls
+    // audit 2027-01-01f).
+    property color textColor: control.enabled ? control.Material_foreground : Theme.disabledText
+    property color color: control.textColor
     property real  fontSize: Theme.fontSize
 
     // The long spelling of the size. It follows `fontSize` until a screen sets it.

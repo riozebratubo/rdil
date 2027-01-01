@@ -21,3 +21,4 @@ rdil/tools/screen-parity/controls/time1.dil
 rdil/tools/screen-parity/controls/toolbar1.dil
 rdil/tools/screen-parity/controls/audit1.dil
 rdil/tools/screen-parity/controls/audit2.dil
+rdil/tools/screen-parity/controls/audit3.dil

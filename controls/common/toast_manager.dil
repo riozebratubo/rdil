@@ -3,6 +3,9 @@
 //     ToastManager { id: toasts; anchors.fill: parent }
 //     Button { text: "Save"; onClicked: { save(); toasts.show("Saved", Toast.Short) } }
 //
+// A third word is something to do on it -- toasts.show("Deleted", Toast.Long,
+// "Undo") -- and `onActionTriggered` hears the tap.
+//
 // Most screens need none of this: `Toast.show("Saved")` from any handler, or
 // dil::toast::show() from C++, shows one over the whole screen with no element
 // at all (dil/runtime/dil_toast.h). A ToastManager is for toasts that belong to
@@ -41,11 +44,19 @@ ToastManager : Item {
     // A tap on the toast puts it away, and the next one comes. Off, as a
     // toast takes no touches: on, the bubble takes the taps that land on it.
     property bool  dismissOnTap: false
+    // A toast may carry one thing to do -- show("Deleted", Toast.Long, "Undo")
+    // -- drawn as a word at its end; a tap on it says actionTriggered(action)
+    // and puts the toast away (Material's snackbar; controls audit
+    // 2027-01-01f). Its colour, the text's unless given.
+    property color actionColor: manager.textColor
+    callback actionTriggered(string action)
 
     // What is waiting, oldest first, and for how long each is to show.
     property list<string> dil_texts: []
     property list<int>    dil_durations: []
+    property list<string> dil_actions: []
     property string       dil_current: ""
+    property string       dil_currentAction: ""
     property bool         dil_shown: false
 
     // How wide a toast may be: the box less 24 dp either side, and no wider
@@ -72,11 +83,12 @@ ToastManager : Item {
     // is fading comes back); the same as the last waiting are not queued
     // twice; and no more than five wait (review 2026-11-21: a loop of
     // show() queued toasts for minutes).
-    function show(text: string, duration: int = 0) {
+    function show(text: string, duration: int = 0, action: string = "") {
         if text == "" {
             return
         }
         if manager.dil_current == text && manager.dil_texts.length == 0 {
+            manager.dil_currentAction = action
             if duration == 1 {
                 holdTimer.interval = manager.dil_holdMs(text, 1)
             }
@@ -93,13 +105,16 @@ ToastManager : Item {
             if duration == 1 {
                 manager.dil_durations[n - 1] = 1
             }
+            manager.dil_actions[n - 1] = action
             return
         }
         manager.dil_texts.append(text)
         manager.dil_durations.append(duration)
+        manager.dil_actions.append(action)
         if manager.dil_texts.length > manager.dil_maxWaiting && manager.dil_current != "" {
             manager.dil_texts.removeAt(0)
             manager.dil_durations.removeAt(0)
+            manager.dil_actions.removeAt(0)
         }
         // dil_current itself rather than `busy`, which is worked out from it
         // after the handler: two shows in one handler would both see it idle.
@@ -112,6 +127,8 @@ ToastManager : Item {
     function clear() {
         manager.dil_texts.clear()
         manager.dil_durations.clear()
+        manager.dil_actions.clear()
+        manager.dil_currentAction = ""
         holdTimer.stop()
         fadeTimer.stop()
         manager.dil_shown = false
@@ -130,12 +147,15 @@ ToastManager : Item {
     function dil_next() {
         if manager.dil_texts.length == 0 {
             manager.dil_current = ""
+            manager.dil_currentAction = ""
             return
         }
         manager.dil_current = manager.dil_texts[0]
+        manager.dil_currentAction = manager.dil_actions[0]
         holdTimer.interval = manager.dil_holdMs(manager.dil_current, manager.dil_durations[0])
         manager.dil_texts.removeAt(0)
         manager.dil_durations.removeAt(0)
+        manager.dil_actions.removeAt(0)
         manager.dil_shown = true
         holdTimer.restart()
     }
@@ -151,7 +171,10 @@ ToastManager : Item {
         // in a page is (dil_screen.h inset_clear): there it added the
         // navigation bar's height a second time.
         anchors.bottomMargin: manager.bottomMargin + (Screen.edgeToEdge && !manager.dil_insetClear ? Screen.safeBottom : 0)
-        width: Math.min(label.implicitWidth + Theme.toastPaddingX * 2, manager.dil_cap)
+        // The action's word and the gap before it, when there is one.
+        readonly property real actionRoom: manager.dil_currentAction != ""
+                                           ? actionLabel.implicitWidth + Theme.toastPaddingX : 0
+        width: Math.min(label.implicitWidth + bubble.actionRoom + Theme.toastPaddingX * 2, manager.dil_cap)
         height: Math.max(Theme.toastMinHeight, label.implicitHeight + Theme.toastPaddingY * 2)
         radius: Math.min(manager.cornerRadius, height / 2)
         color: manager.color
@@ -169,13 +192,32 @@ ToastManager : Item {
 
         Text {
             id: label
+            // In the middle of what the action leaves.
             anchors.centerIn: parent
-            width: Math.min(implicitWidth, manager.dil_cap - Theme.toastPaddingX * 2)
+            anchors.horizontalCenterOffset: -bubble.actionRoom * 0.5
+            width: Math.min(implicitWidth, manager.dil_cap - Theme.toastPaddingX * 2 - bubble.actionRoom)
             text: manager.dil_current
             color: manager.textColor
             font.pixelSize: manager.fontSize
             wrapMode: Text.WordWrap
             horizontalAlignment: Text.AlignHCenter
+        }
+
+        // The action: a word at the end, a button to a screen reader. It
+        // is written after the dismissing area below would be, so it is over
+        // it; its own area reaches a finger's width round the word.
+        Text {
+            id: actionLabel
+            visible: manager.dil_currentAction != ""
+            anchors.right: parent.right
+            anchors.rightMargin: Theme.toastPaddingX
+            anchors.verticalCenter: parent.verticalCenter
+            text: manager.dil_currentAction
+            color: manager.actionColor
+            font.pixelSize: manager.fontSize
+            font.weight: 700
+            Accessible.role: "Button"
+            Accessible.name: manager.dil_currentAction
         }
 
         // Only there while asked for: a toast takes no touches otherwise.
@@ -187,6 +229,27 @@ ToastManager : Item {
                         holdTimer.stop()
                         manager.dil_shown = false
                         fadeTimer.restart()
+                    }
+                }
+            }
+        }
+
+        // The action's own area, over the bubble's end and over the
+        // dismissing one above (made only while a toast with an action is up:
+        // a toast takes no touches otherwise).
+        if manager.dil_currentAction != "" {
+            MouseArea {
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.bottom: parent.bottom
+                width: bubble.actionRoom + Theme.toastPaddingX
+                onClicked: {
+                    if manager.dil_shown {
+                        let what: string = manager.dil_currentAction
+                        holdTimer.stop()
+                        manager.dil_shown = false
+                        fadeTimer.restart()
+                        manager.actionTriggered(what)
                     }
                 }
             }

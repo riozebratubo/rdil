@@ -1089,8 +1089,29 @@ pub mod overlay {
         }
     }
 
+    /// A popup placed beside an element that is no longer shown -- its page turned under
+    /// it by a timer or a reply, its box hidden -- goes, as a press outside would have
+    /// sent it: it stayed up over nothing (controls audit 2027-01-01f; DIL's
+    /// close_orphans(), which its frame tasks run).
+    fn close_orphans(cx: &mut Cx, d: Dispatch<'_>) {
+        let gone: Vec<PopupId> = cx
+            .popups
+            .stack
+            .iter()
+            .copied()
+            .filter(|&id| cx.popups.get(id).is_some_and(|p| p.open && p.anchor.is_some_and(|a| !cx.tree.effective_visible(a))))
+            .collect();
+        for id in gone {
+            // Still up: one before it may have taken it along (a submenu with its menu).
+            if cx.popups.get(id).is_some_and(|p| p.open) {
+                dismiss(cx, &mut *d, id);
+            }
+        }
+    }
+
     /// A component's own layout, done: every popup places what it shows.
     pub fn layout(cx: &mut Cx, c: &Ctx, d: Dispatch<'_>) {
+        close_orphans(cx, &mut *d);
         for id in cx.popups.stack.clone() {
             let Some(p) = cx.popups.get(id).filter(|p| p.open) else { continue };
             let Some(content) = p.content else { continue };

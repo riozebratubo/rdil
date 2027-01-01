@@ -2,7 +2,8 @@
 //
 // iOS has no focus ring on a touch screen; with a hardware keyboard (or a
 // desktop's Tab) UIKit draws a soft rounded outline. This is that: one 2 dp
-// rim in the tint at half strength, just outside the control and following its
+// rim in the tint (at half strength it was under 2:1 on the window: controls
+// audit 2027-01-01f), just outside the control and following its
 // corners. It is the size of the control it rings and paints past its edges, so
 // it is put as the last child of a part, over what the part draws:
 //

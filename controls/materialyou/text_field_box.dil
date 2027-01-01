@@ -41,7 +41,11 @@ TextFieldBox : Item {
         anchors.fill: parent
         topLeftRadius: Theme.smallRadius
         topRightRadius: Theme.smallRadius
-        color: art.active ? Theme.surfaceContainerHighest : Dil.alpha(Theme.onSurface, 0.04)
+        // The container as a veil of the content colour, not the tone it
+        // makes on the window: on a dialog that tone was the dialog's own
+        // (1.03:1), and the disabled box darker than the enabled one
+        // (controls audit 2027-01-01f). Disabled, M3's 4%.
+        color: Dil.alpha(Theme.onSurface, !art.active ? 0.04 : Theme.dark ? 0.16 : 0.10)
     }
 
     // Square at the foot, as the box: a radius taller, clipped there

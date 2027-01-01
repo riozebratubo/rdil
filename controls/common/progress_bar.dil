@@ -17,6 +17,10 @@ ProgressBar : Item {
     // Material 3 Expressive's wavy indicator: drawn by the
     // Material You style, a plain bar in the others.
     property bool wavy: Theme.progressWavy
+    // The filled part's colour; clear (the default), the style's. As a
+    // Slider's `tint` and a BusyIndicator's `color`: a bar could not be told
+    // "this one is the warning's" (controls audit 2027-01-01f).
+    property color color: "#00000000"
 
     readonly property real span: control.to - control.from
     readonly property real position: control.span == 0 ? 0
@@ -49,6 +53,7 @@ ProgressBar : Item {
                 indeterminate: control.indeterminate
                 active: control.enabled
                 wavy: control.wavy
+                tint: control.color
             }
         }
     }

@@ -71,7 +71,20 @@ BottomSheet : ControlBase {
 
     // How tall it shows, in dp: 0 shut.
     property real sheetHeight: 0
-    readonly property bool opened: control.sheetHeight > 0.5
+    // Whether any of it shows (what the sheet itself goes by).
+    readonly property bool dil_up: control.sheetHeight > 0.5
+    // The same, for a screen -- which may write it (or bind it): true opens
+    // it at its detent, false shuts it (it was read only; controls audit
+    // 2027-01-01f).
+    property bool opened: false
+    onDil_upChanged: { control.opened = control.dil_up }
+    onOpenedChanged: {
+        if control.opened {
+            if !control.dil_up { control.open() }
+        } else if control.dil_up {
+            control.close()
+        }
+    }
     readonly property real maxSheetHeight: Math.max(0, control.height - Theme.sheetTopInset - control.dil_safeTop)
     // The system's bars, in an edge-to-edge window.
     readonly property real dil_safeTop: Screen.edgeToEdge ? Screen.safeTop : 0
@@ -79,6 +92,10 @@ BottomSheet : ControlBase {
 
     callback opened()
     callback closed()
+    // Before open() starts it up and before close() starts it down, as a
+    // Drawer's and a Dialog's (a drag that shuts it says closed() alone).
+    callback aboutToShow()
+    callback aboutToHide()
 
     width: fill
     height: fill
@@ -97,7 +114,7 @@ BottomSheet : ControlBase {
 
     Rectangle {
         anchors.fill: parent
-        visible: control.opened && control.modal
+        visible: control.dil_up && control.modal
         color: Dil.alpha(Theme.scrim, control.scrimOpacity *
                         Math.min(1, control.dil_lowest > 0 ? control.sheetHeight / control.dil_lowest : 1))
         MouseArea {
@@ -112,7 +129,7 @@ BottomSheet : ControlBase {
         x: (control.width - width) * 0.5
         y: control.height - control.sheetHeight
         height: control.sheetHeight
-        visible: control.opened
+        visible: control.dil_up
         clip: false
 
         // Solid to a press, as a popup is: a tap on its padding is not the
@@ -201,7 +218,7 @@ BottomSheet : ControlBase {
             // to the next detent and back -- Down from the lowest shuts a
             // sheet that may be dismissed -- and Space or Return goes round
             // them as a tap does.
-            activeFocusOnTab: control.dragHandle && control.opened
+            activeFocusOnTab: control.dragHandle && control.dil_up
             Accessible.role: Accessible.Button
             Accessible.name: dTr("Sheet handle")
             Keys.onUpPressed: {
@@ -271,8 +288,14 @@ BottomSheet : ControlBase {
         if n >= 0 || control.sheetHeight > 0.5 { control.dil_hold() }
         control.dil_slideTo(n < 0 ? 0 : control.detentHeight(n))
     }
-    function open() { control.snapTo(control.currentDetent >= 0 ? control.currentDetent : 0) }
-    function close() { control.snapTo(-1) }
+    function open() {
+        if !control.dil_up { control.aboutToShow() }
+        control.snapTo(control.currentDetent >= 0 ? control.currentDetent : 0)
+    }
+    function close() {
+        if control.dil_up { control.aboutToHide() }
+        control.snapTo(-1)
+    }
 
     onCurrentDetentChanged: { if control.currentDetent != control.dil_at { control.snapTo(control.currentDetent) } }
     // The room changing (a turn of the phone) moves the sheet with its detent.
@@ -372,7 +395,7 @@ BottomSheet : ControlBase {
     // tree -- not polled (review 2026-11-23b: a sheet with no list woke the
     // app 4 times a second for as long as it was up).
     property int dil_born: 0
-    onDil_bornChanged: { if control.opened && !control.dil_hasList { Dil.callLater(dil_findList) } }
+    onDil_bornChanged: { if control.dil_up && !control.dil_hasList { Dil.callLater(dil_findList) } }
     readonly property real dil_ly: control.dil_list.contentY
     readonly property bool dil_lmoving: control.dil_list.moving
     property real dil_lastY: 0
@@ -382,7 +405,7 @@ BottomSheet : ControlBase {
         let y: real = control.dil_ly
         let d: real = y - control.dil_lastY
         control.dil_lastY = y
-        if !control.dil_hasList || !control.opened || d == 0 { return }
+        if !control.dil_hasList || !control.dil_up || d == 0 { return }
         // Bit 0: a finger or a fling moves it; bit 1: a finger; bit 2: it
         // stops at its bounds. Not moving, the app scrolled it: not the sheet's.
         let info: int = control.dil_listInfo()
@@ -531,8 +554,8 @@ BottomSheet : ControlBase {
         }
         self.dil_hold_();
     }
-    onModalChanged: { if control.opened { control.dil_holdAsNeeded() } }
-    onDismissibleChanged: { if control.opened { control.dil_holdAsNeeded() } }
+    onModalChanged: { if control.dil_up { control.dil_holdAsNeeded() } }
+    onDismissibleChanged: { if control.dil_up { control.dil_holdAsNeeded() } }
 
     // The keyboard is a modal sheet's while it is up, as a Popup's, a
     // Dialog's and a Drawer's is: its layer takes the keys only once
@@ -570,7 +593,7 @@ BottomSheet : ControlBase {
     Timer {
         id: listLook
         interval: 120
-        onTriggered: { if control.opened && !control.dil_dragging { control.dil_findList() } }
+        onTriggered: { if control.dil_up && !control.dil_dragging { control.dil_findList() } }
     }
     property bool dil_wasOpen: false
     onSheetHeightChanged: {

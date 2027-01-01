@@ -31,6 +31,13 @@ TimePickerDialog : Item {
 
     property int    hour: 7
     property int    minute: 0
+    // The picker's seconds, and its earliest and latest time.
+    property int    second: 0
+    property bool   showSeconds: false
+    property int    minimumHour: 0
+    property int    minimumMinute: 0
+    property int    maximumHour: 23
+    property int    maximumMinute: 59
     property bool   is24Hour: !Dil.locale().timeFormat(Locale.ShortFormat).includes("AP")
     property string inputMode: "dial"
     property bool   showModeToggle: true
@@ -40,21 +47,37 @@ TimePickerDialog : Item {
     property string cancelText: dTr("Cancel")
     property bool   modal: true
 
-    readonly property bool opened: dlg.opened
+    // Whether it is up; written (or bound), it opens and closes, as a
+    // Dialog's does (it was read only here; controls audit 2027-01-01f).
+    property bool opened: false
+    readonly property bool dil_dlgUp: dlg.opened
+    onDil_dlgUpChanged: { control.opened = control.dil_dlgUp }
+    onOpenedChanged: {
+        if control.opened != dlg.opened {
+            if control.opened { control.open() } else { control.close() }
+            if control.opened != dlg.opened { control.opened = dlg.opened }
+        }
+    }
 
     callback accepted()
     callback rejected()
+    // opened() and closed(), as a Dialog and a MessageDialog say them.
+    callback opened()
+    callback closed()
 
     // The time as it was when the dialog opened, put back on rejection.
     property int dil_hourAtOpen: 0
     property int dil_minuteAtOpen: 0
+    property int dil_secondAtOpen: 0
 
     function open() {
         if !dlg.opened {
             control.dil_hourAtOpen = control.hour
             control.dil_minuteAtOpen = control.minute
+            control.dil_secondAtOpen = control.second
             picker.hour = control.hour
             picker.minute = control.minute
+            picker.second = control.second
             picker.mode = "hour"
             picker.inputMode = control.inputMode
         }
@@ -68,6 +91,7 @@ TimePickerDialog : Item {
     // it on each change rather than bound (a write would cut the binding).
     onHourChanged: { if picker.hour != control.hour { picker.hour = control.hour } }
     onMinuteChanged: { if picker.minute != control.minute { picker.minute = control.minute } }
+    onSecondChanged: { if picker.second != control.second { picker.second = control.second } }
     onInputModeChanged: { picker.inputMode = control.inputMode }
     Component.onCompleted: {
         picker.hour = control.hour
@@ -78,12 +102,22 @@ TimePickerDialog : Item {
     // The dial, no bigger than the screen leaves it: the dialog's width less
     // its paddings, and its height less the boxes over the dial, the title
     // and the buttons (some 300 dp of them).
-    readonly property real dil_dial: Math.max(152, Math.min(control.dialSize,
-        Math.min(Screen.width - 2 * Theme.popupMargin - dlg.leftPadding - dlg.rightPadding - 8,
-                 Screen.height - 2 * Theme.popupMargin - 300)))
+    // A window too short for the boxes over the dial and wide enough for
+    // the two side by side -- a phone on its side -- has them so: the dial
+    // was half out of sight there, and scrolled for its lower numbers
+    // (controls audit 2027-01-01f). The dial is then as tall as the window
+    // leaves between the title and the buttons (some 170 dp of them).
+    readonly property bool dil_wide: Screen.height < 560 && Screen.width >= 600
+    readonly property real dil_dial: control.dil_wide
+        ? Math.max(152, Math.min(control.dialSize, Screen.height - 2 * Theme.popupMargin - 170))
+        : Math.max(152, Math.min(control.dialSize,
+            Math.min(Screen.width - 2 * Theme.popupMargin - dlg.leftPadding - dlg.rightPadding - 8,
+                     Screen.height - 2 * Theme.popupMargin - 300)))
 
     Dialog {
         id: dlg
+        onOpened: { control.opened() }
+        onClosed: { control.closed() }
         modal: control.modal
         width: Math.min(picker.implicitWidth + dlg.leftPadding + dlg.rightPadding + 8, Screen.width - 2 * Theme.popupMargin)
         standardButtons: Dialog.Ok | Dialog.Cancel
@@ -93,6 +127,7 @@ TimePickerDialog : Item {
         onRejected: {
             control.hour = control.dil_hourAtOpen
             control.minute = control.dil_minuteAtOpen
+            control.second = control.dil_secondAtOpen
             control.rejected()
         }
 
@@ -128,10 +163,17 @@ TimePickerDialog : Item {
                 is24Hour: control.is24Hour
                 showModeToggle: control.showModeToggle
                 dialSize: control.dil_dial
+                sideBySide: control.dil_wide
+                showSeconds: control.showSeconds
+                minimumHour: control.minimumHour
+                minimumMinute: control.minimumMinute
+                maximumHour: control.maximumHour
+                maximumMinute: control.maximumMinute
                 toggleColor: Theme.dialogButtonsFilled ? Theme.flatButtonTextColor : Theme.dialogButtonColor
                 onEdited: {
                     control.hour = picker.hour
                     control.minute = picker.minute
+                    control.second = picker.second
                 }
             }
         }

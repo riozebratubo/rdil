@@ -59,6 +59,8 @@ plain bar. The `contentItem:` slot replaces the bar.
 | material2 | the accent over the accent at 24% |
 | fluent, cupertino, simple | each design system's thin bar |
 
+`color` is the filled part's colour for one bar (a warning's red, say); left alone, it is the style's.
+
 ## BusyIndicator
 
 Something is happening, and how long it will take is not known: a ring with a
@@ -323,3 +325,5 @@ For a message that must outlive the screen, or reach the person when the app
 is not in front, see *Notifications and background work* in the reference.
 
 Next: [Containers and windows](07-containers.md).
+
+A ToastManager's toast may carry one thing to do: `toasts.show("Deleted", Toast.Long, "Undo")` draws the word at the toast's end, and `onActionTriggered` (with `action`) hears the tap, which also puts the toast away. `actionColor` is the word's colour.

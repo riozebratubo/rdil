@@ -15,6 +15,10 @@ NavigationBarBase : Item {
     default property alias items: grid.children
 
     property int currentIndex: 0
+    // activated(index): the user chose it -- a tap on an item, or the arrows -- as a
+    // ComboBox's and a SegmentedButton's: not said for a `currentIndex` the
+    // app writes (controls audit 2027-01-01f).
+    callback activated(int index)
     // How many items there are, counted once the bar is built.
     property int count: 0
 
@@ -164,7 +168,12 @@ NavigationBarBase : Item {
         return rdil_ui::nav::tab_bar_count(self.cx(), me);
     }
     // What the registry calls (D59: DIL's hands it lambdas).
-    function dil_setCurrent(index: int) { currentIndex = index }
+    // (a tab tapped, or picked with the arrows: the user's, so `activated`)
+    function dil_setCurrent(index: int) {
+        let moved: bool = currentIndex != index
+        currentIndex = index
+        if moved { activated(index) }
+    }
     function dil_recounted(n: int) { dil_rev = dil_rev + 1 }
 
     function dil_join() native {

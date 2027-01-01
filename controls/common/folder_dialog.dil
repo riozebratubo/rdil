@@ -42,8 +42,12 @@ FolderDialog : Item {
     property string selectedFolder: ""
     // acceptLabel: the button that takes the folder, where the platform's
     // picker lets it be said. rejectLabel: none of them does.
-    property string acceptLabel: ""
-    property string rejectLabel: ""
+    // acceptText and rejectText: the same by the names a Dialog has them
+    // under; acceptLabel and rejectLabel follow them until they are written themselves.
+    property string acceptText: ""
+    property string rejectText: ""
+    property string acceptLabel: control.acceptText
+    property string rejectLabel: control.rejectText
     readonly property string errorString: control.dil_error
 
     callback accepted()

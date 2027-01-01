@@ -64,11 +64,24 @@ DatePickerDialog : Item {
     property string previousMonthText: dTr("Previous month")
     property string nextMonthText: dTr("Next month")
 
-    readonly property bool opened: dlg.opened
+    // Whether it is up; written (or bound), it opens and closes, as a
+    // Dialog's does (it was read only here; controls audit 2027-01-01f).
+    property bool opened: false
+    readonly property bool dil_dlgUp: dlg.opened
+    onDil_dlgUpChanged: { control.opened = control.dil_dlgUp }
+    onOpenedChanged: {
+        if control.opened != dlg.opened {
+            if control.opened { control.open() } else { control.close() }
+            if control.opened != dlg.opened { control.opened = dlg.opened }
+        }
+    }
     readonly property bool valid: picker.valid
 
     callback accepted()
     callback rejected()
+    // opened() and closed(), as a Dialog and a MessageDialog say them.
+    callback opened()
+    callback closed()
 
     // The answer as it was when the dialog opened, put back on rejection.
     property date dil_selAtOpen: Date.invalid()
@@ -148,10 +161,26 @@ DatePickerDialog : Item {
         picker.inputMode = control.inputMode
     }
 
+    // A window too short for the date over the calendar and wide enough for
+    // the two side by side -- a phone on its side -- has them so, and days
+    // as small as 30 dp: a week and a half of the month showed there
+    // (controls audit 2027-01-01f). What still does not fit scrolls.
+    readonly property bool dil_wide: Screen.height < 560 && Screen.width >= 600
+    readonly property real dil_sideW: control.dil_wide && control.showHeadline ? 176 : 0
+    readonly property real dil_cell: !control.dil_wide ? control.cellSize
+        : Math.max(30, Math.min(control.cellSize, (Screen.height - 2 * Theme.popupMargin - 200) / 7))
+
+    // The days lower there, not narrower: the calendar keeps the width its
+    // own cell size gives it (narrower, the month's name lost its year).
+    readonly property real dil_pickW: control.dil_wide ? Math.max(picker.implicitWidth, 7 * control.cellSize)
+                                                       : picker.implicitWidth
+
     Dialog {
         id: dlg
+        onOpened: { control.opened() }
+        onClosed: { control.closed() }
         modal: control.modal
-        width: Math.min(picker.implicitWidth + dlg.leftPadding + dlg.rightPadding + 8, Screen.width - 2 * Theme.popupMargin)
+        width: Math.min(control.dil_pickW + control.dil_sideW + dlg.leftPadding + dlg.rightPadding + 8, Screen.width - 2 * Theme.popupMargin)
         standardButtons: Dialog.Ok | Dialog.Cancel
         disabledButtons: picker.valid ? Dialog.NoButton : Dialog.Ok
         // It opens in a field only where the date is typed. With the
@@ -197,7 +226,7 @@ DatePickerDialog : Item {
             // Wrapped rather than cut: a long date with its time runs past
             // the calendar's width.
             Label {
-                visible: control.showHeadline
+                visible: control.showHeadline && !control.dil_wide
                 width: picker.width
                 text: control.dil_headline()
                 fontSize: Theme.datePickerHeadlineFontSize
@@ -213,10 +242,24 @@ DatePickerDialog : Item {
         ScrollView {
             id: scroller
             width: parent.width
-            height: Math.min(body.height, Math.max(48, Screen.height - 2 * Theme.popupMargin
+            height: Math.min(sides.height, Math.max(48, Screen.height - 2 * Theme.popupMargin
                              - dlg.implicitHeaderHeight - dlg.implicitFooterHeight
                              - dlg.topPadding - dlg.bottomPadding))
 
+        // The date beside the calendar in a short window (dil_wide), over it
+        // (in the header above) otherwise.
+        Grid {
+            id: sides
+            columns: control.dil_wide ? 2 : 1
+            spacing: 16
+            Label {
+                visible: control.dil_sideW > 0
+                width: control.dil_sideW - 16
+                text: control.dil_headline()
+                fontSize: Theme.datePickerHeadlineFontSize
+                color: Theme.datePickerHeaderColor
+                wrapMode: "WordWrap"
+            }
         Column {
             id: body
             spacing: 4
@@ -224,7 +267,7 @@ DatePickerDialog : Item {
                 id: picker
                 // No wider than the dialog leaves (a phone): the days shrink
                 // and the time's boxes go compact rather than spill past it.
-                width: Math.min(picker.implicitWidth, dlg.width - dlg.leftPadding - dlg.rightPadding - 8)
+                width: Math.min(control.dil_pickW, dlg.width - control.dil_sideW - dlg.leftPadding - dlg.rightPadding - 8)
                 range: control.range
                 minimumDate: control.minimumDate
                 maximumDate: control.maximumDate
@@ -235,13 +278,13 @@ DatePickerDialog : Item {
                 adjacentDaysSelectable: control.adjacentDaysSelectable
                 dateFormat: control.dateFormat != "" ? control.dateFormat : picker.dil_dateFormat
                 inputFormat: control.inputFormat != "" ? control.inputFormat : picker.dil_defaultFormat
-                cellSize: control.cellSize
+                cellSize: control.dil_cell
                 fontSize: control.fontSize
                 previousMonthText: control.previousMonthText
                 nextMonthText: control.nextMonthText
                 // Nothing under a dialog scrolls: the wheel turns the month --
                 // unless the dialog itself has to scroll.
-                wheelEnabled: body.height <= scroller.height + 0.5
+                wheelEnabled: sides.height <= scroller.height + 0.5
                 onEdited: {
                     control.selectedDate = picker.selectedDate
                     control.startDate = picker.startDate
@@ -259,6 +302,7 @@ DatePickerDialog : Item {
                 enabled: picker.todayAllowed
                 onClicked: { control.dil_today() }
             }
+        }
         }
         }
     }

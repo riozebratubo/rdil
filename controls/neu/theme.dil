@@ -339,6 +339,9 @@ global Theme {
     property color checkedButtonTextColor:      accentInk
     // A SegmentedButton's row and its chosen segment.
     property color segmentColor:                buttonColor
+    // A line round the row, for a style whose row is the colour of a card
+    // (Fluent's, white on white; controls audit 2027-01-01f). Clear: none.
+    property color segmentOutline:              "#00000000"
     property color segmentChosenColor:          checkedButtonColor
     // Solid: it lies on the row.
     property color segmentChosenDisabledColor:  Dil.tint(surface, checkedDisabledButtonColor)
@@ -461,6 +464,10 @@ global Theme {
     property real  progressHeight:       14
     // A ProgressBar's track behind its fill (material2: the accent at 0.25).
     property color progressTrackColor:   trackColor
+    // A Dial's and a ProgressBar's track, disabled (the style's art has a
+    // slider's): Fluent's disabled container is all but white, and on a white
+    // card the dial had no track (controls audit 2027-01-01f).
+    property color disabledTrackColor:   disabledContainer
     property real  busySize:             32
     property real  busyPad:              0
     property real  busyStroke:           4

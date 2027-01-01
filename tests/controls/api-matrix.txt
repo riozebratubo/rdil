@@ -21,8 +21,8 @@ font.underline: AbstractButton Button ToolButton RoundButton DelayButton CheckBo
 font.strikeout: AbstractButton Button ToolButton RoundButton DelayButton CheckBox RadioButton Switch CheckDelegate ItemDelegate SwipeDelegate MenuItem MenuBarItem TabButton ComboBox SpinBox TextField TextArea Label
 font.capitalization: AbstractButton Button ToolButton RoundButton DelayButton CheckBox RadioButton Switch CheckDelegate ItemDelegate SwipeDelegate MenuItem MenuBarItem TabButton ComboBox SpinBox TextField TextArea Label
 fontSize: AbstractButton Button ToolButton RoundButton DelayButton CheckBox RadioButton Switch CheckDelegate ItemDelegate SwipeDelegate MenuItem MenuBarItem TabButton ComboBox SpinBox Tumbler TextField TextArea Label ToolTip
-textColor: AbstractButton Button ToolButton RoundButton DelayButton CheckBox RadioButton Switch CheckDelegate ItemDelegate SwipeDelegate MenuItem MenuBarItem TabButton ComboBox SpinBox Tumbler TextField TextArea ToolTip
-color: TextField TextArea Label BusyIndicator PageIndicator ToolBar TabBar MenuBar Popup Dialog Menu Drawer ToolTip MenuSeparator
+textColor: AbstractButton Button ToolButton RoundButton DelayButton CheckBox RadioButton Switch CheckDelegate ItemDelegate SwipeDelegate MenuItem MenuBarItem TabButton ComboBox SpinBox Tumbler TextField TextArea Label ToolTip
+color: TextField TextArea Label ProgressBar BusyIndicator PageIndicator Pane Frame GroupBox Page ToolBar TabBar MenuBar Popup Dialog Menu Drawer ToolTip MenuSeparator
 hoverEnabled: AbstractButton Button ToolButton RoundButton DelayButton CheckBox RadioButton Switch CheckDelegate ItemDelegate SwipeDelegate MenuItem MenuBarItem TabButton ComboBox SpinBox Slider RangeSlider Dial TextField TextArea PageIndicator
 text: AbstractButton Button ToolButton RoundButton DelayButton CheckBox RadioButton Switch CheckDelegate ItemDelegate SwipeDelegate MenuItem MenuBarItem TabButton TextField TextArea Label ToolTip MessageDialog
 icon.source: AbstractButton Button ToolButton RoundButton DelayButton CheckBox RadioButton Switch CheckDelegate ItemDelegate SwipeDelegate MenuItem MenuBarItem TabButton
@@ -79,11 +79,11 @@ onDoubleClicked: AbstractButton Button ToolButton RoundButton DelayButton CheckB
 onMoved: Slider RangeSlider Dial
 onAccepted: ComboBox TextField Dialog ColorDialog MessageDialog FileDialog FolderDialog
 onRejected: Dialog ColorDialog MessageDialog FileDialog FolderDialog
-onOpened: SwipeDelegate Popup Dialog Menu Drawer MessageDialog
-onClosed: SwipeDelegate Popup Dialog Menu Drawer MessageDialog
+onOpened: SwipeDelegate Popup Dialog Menu Drawer ColorDialog MessageDialog
+onClosed: SwipeDelegate Popup Dialog Menu Drawer ColorDialog MessageDialog
 onAboutToShow: Popup Dialog Menu Drawer
 onAboutToHide: Popup Dialog Menu Drawer
-onActivated: DelayButton ComboBox
+onActivated: DelayButton ComboBox Tumbler TabBar SwipeView
 onTriggered: MenuItem
 click(): AbstractButton Button ToolButton RoundButton DelayButton CheckBox RadioButton Switch CheckDelegate ItemDelegate SwipeDelegate MenuItem MenuBarItem TabButton
 toggle(): AbstractButton Button ToolButton RoundButton DelayButton CheckBox RadioButton Switch CheckDelegate ItemDelegate MenuItem MenuBarItem TabButton

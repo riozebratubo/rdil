@@ -424,6 +424,8 @@ scrolled by the view. A TextField with a floating label first in one writes
 `topInset: field.labelOverhang` so the label is not clipped. See *ScrollView*
 and *ScrollBar and ScrollIndicator* in the reference.
 
+A Pane, a Frame, a GroupBox and a Page take their fill as `color` as well as `background`, the name a Dialog, a ToolBar and a Drawer have it under; a Label takes its ink as `textColor` as well as `color`, the name the buttons and the fields have it under. The older name follows the newer until it is written itself.
+
 ## Window
 
 A second window. On a desktop it is a real window of its own -- titled, sized,

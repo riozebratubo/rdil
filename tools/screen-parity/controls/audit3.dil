@@ -1,0 +1,89 @@
+// What the controls audit of 2027-01-01 (the sixth) changed: a Dialog taller than the
+// window, `opened` written, a list that goes with its box, activated() from a tab bar and a
+// tumbler, a TimePicker with seconds and an earliest and latest time, a ProgressBar's own
+// colour, a toast with an action, `color` on a Pane and `textColor` on a Label, a row of
+// segments, and the tracks and fields whose colours changed. `go` drives it.
+Screen : VerticalLayout {
+    id: root
+    property int  go: 0
+    property bool shown: true
+    property bool wanted: false
+    property int  said: 0
+    spacing: 6
+
+    onGoChanged: {
+        if go == 1 { tall.open() }
+        if go == 2 { tall.close() }
+        if go == 3 { root.wanted = !root.wanted }
+        if go == 4 { box.open() }
+        if go == 5 { root.shown = !root.shown }
+        if go == 6 { toasts.show("Deleted", 1, "Undo") }
+        if go == 7 { clock.mode = clock.mode == "hour" ? "minute" : clock.mode == "minute" ? "second" : "hour" }
+        if go == 8 { more.opened = !more.opened }
+        if go == 9 { Theme.dark = !Theme.dark }
+    }
+
+    HorizontalLayout {
+        spacing: 8
+        Button { text: "High"; highlighted: true }
+        Button { text: "Plain" }
+        ComboBox { id: box; visible: root.shown; model: ["One", "Two", "Three"] }
+        Button {
+            text: "Menu"
+            onClicked: { more.open() }
+            Menu {
+                id: more
+                MenuItem { text: "Copy" }
+                MenuItem { text: "Paste" }
+            }
+        }
+    }
+    TabBar {
+        width: fill
+        onActivated: { root.said = root.said + 1 }
+        TabButton { text: "One" }
+        TabButton { text: "Two" }
+        TabButton { text: "Three" }
+    }
+    HorizontalLayout {
+        spacing: 12
+        Tumbler { model: ["1", "2", "3", "4"]; visibleItemCount: 3; onActivated: { root.said = root.said + 10 } }
+        TimePicker { id: clock; hour: 10; minute: 20; second: 15; showSeconds: true; is24Hour: true; dialSize: 180; minimumHour: 9; maximumHour: 17; maximumMinute: 30 }
+        TimePicker { hour: 7; minute: 30; is24Hour: false; dialSize: 152; sideBySide: true }
+    }
+    Label { text: "said {root.said}"; textColor: Theme.primary }
+    Slider { width: fill; from: 0; to: 10; value: 4 }
+    ProgressBar { width: fill; value: 0.4; color: "#C62828" }
+    SegmentedButton { options: ["One", "Two", "Three"]; currentIndex: 1 }
+    Pane {
+        width: fill
+        color: Theme.surfaceContainerHigh
+        padding: 8
+        VerticalLayout {
+            width: fill
+            spacing: 6
+            TextField { width: fill; placeholderText: "Name"; floatingLabel: true; text: "Ada" }
+            TextField { width: fill; placeholderText: "Name"; floatingLabel: true; text: "Ada"; enabled: false }
+            HorizontalLayout {
+                spacing: 12
+                Dial { from: 0; to: 100; value: 30; size: 64; enabled: false }
+                Switch { }
+                Switch { checked: true; enabled: false }
+            }
+        }
+    }
+
+    Dialog {
+        id: tall
+        opened: root.wanted
+        title: "A tall dialog"
+        standardButtons: Dialog.Ok | Dialog.Cancel
+        VerticalLayout {
+            spacing: 8
+            Label { text: "The first line" }
+            Rectangle { width: 40; height: 900; color: Theme.primary }
+            Label { text: "The last line" }
+        }
+    }
+    ToastManager { id: toasts; width: fill; height: 80 }
+}

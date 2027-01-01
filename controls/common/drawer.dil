@@ -134,8 +134,19 @@ Drawer : ControlBase {
     // whole way in until it has gone the whole way out, and the signals mark
     // those two moments -- nothing fires on the way, or for a drag that only
     // wiggles an open drawer and lets it settle back.
-    readonly property bool opened: control.dil_shown
+    // Written (or bound), it opens and closes (it was read only; controls
+    // audit 2027-01-01f): true while it is not the whole way in starts it in,
+    // false while any of it shows starts it out.
+    property bool opened: false
     property bool dil_shown: false
+    onDil_shownChanged: { control.opened = control.dil_shown }
+    onOpenedChanged: {
+        if control.opened {
+            if !control.dil_shown { control.open() }
+        } else if control.dil_shown {
+            control.close()
+        }
+    }
 
     // opened() and closed(): `onOpened` and `onClosed` on an instance.
     // closed() is said whenever the panel has gone the whole way out, even

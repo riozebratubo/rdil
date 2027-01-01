@@ -24,6 +24,9 @@ SegmentBackground : Rectangle {
     property bool  rightEnd: true
 
     color: art.fill
+    // The whole row's outline, where the style has one (Theme.segmentOutline).
+    border.width: !art.chosen && !art.veil && Theme.segmentOutline.a > 0 ? 1 : 0
+    border.color: Theme.segmentOutline
     topLeftRadius: art.leftEnd ? art.cornerRadius : 0
     bottomLeftRadius: art.leftEnd ? art.cornerRadius : 0
     topRightRadius: art.rightEnd ? art.cornerRadius : 0

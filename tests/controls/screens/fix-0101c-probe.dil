@@ -1,0 +1,125 @@
+// Controls audit 2027-01-01f (the sixth): `opened` written, a list and a menu
+// that go with what they hang from, a press ended by a modal dialog,
+// activated() from the controls that choose by index, and a TimePicker's
+// seconds and span (fix_0101c_test.rs).
+Fix0101c : Item {
+    id: root
+    width: 900
+    height: 900
+
+    property list<string> names: ["Ada", "Grace", "Linus", "Margaret"]
+    property bool boxShown: true
+
+    property int  clicks: 0
+    property int  cancels: 0
+    property bool bPressed: b1.pressed
+    property real slValue: sl.value
+    property bool slPressed: sl.pressed
+    property bool comboOpen: combo.opened
+    property bool menuOpen: menu.opened
+    property bool dlgOpen: dlg.opened
+    property real dlgH: dlg.height
+    property int  dlgOpens: 0
+    property int  dlgCloses: 0
+    property bool sheetOpen: sheet.opened
+    property int  sheetShows: 0
+    property bool drawerOpen: drawer.opened
+    property int  tabIndex: tabs.currentIndex
+    property int  tabActs: 0
+    property int  tumblerIndex: tum.currentIndex
+    property int  tumActs: 0
+    property int  hour: tp.hour
+    property int  minute: tp.minute
+    property int  second: tp.second
+    property string mode: tp.mode
+    property int  toastActs: 0
+    property bool toastBusy: toasts.busy
+
+    function dlgSet(on: bool) { dlg.opened = on }
+    function dlgOpenIt() { dlg.open() }
+    function comboSet(on: bool) { combo.opened = on }
+    function comboOpenIt() { combo.open() }
+    function comboVisible(on: bool) { combo.visible = on }
+    function comboEnabled(on: bool) { combo.enabled = on }
+    function menuSet(on: bool) { menu.opened = on }
+    function menuHostVisible(on: bool) { menuHost.visible = on }
+    function sheetSet(on: bool) { sheet.opened = on }
+    function drawerSet(on: bool) { drawer.opened = on }
+    function box(shown: bool) { root.boxShown = shown }
+    function tabTo(i: int) { tabs.currentIndex = i }
+    function tumTo(i: int) { tum.currentIndex = i }
+    function focusTum() { tum.forceActiveFocus() }
+    function focusClock() { tp.forceActiveFocus() }
+    function clockMode(m: string) { tp.mode = m }
+    function toast() { toasts.show("Deleted", 1, "Undo") }
+
+    Rectangle { anchors.fill: parent; color: Theme.window }
+
+    Item {
+        id: holder
+        width: 900
+        height: 900
+        visible: root.boxShown
+
+        Button {
+            id: b1; x: 10; y: 10; width: 120; text: "One"
+            onClicked: { root.clicks = root.clicks + 1 }
+            onCanceled: { root.cancels = root.cancels + 1 }
+        }
+        Slider { id: sl; x: 10; y: 80; width: 300; from: 0; to: 100; value: 20 }
+        ComboBox { id: combo; x: 10; y: 380; width: 220; model: root.names; currentIndex: 2 }
+        TabBar {
+            id: tabs
+            x: 10
+            y: 640
+            width: 400
+            onActivated: { root.tabActs = root.tabActs + 1 }
+            TabButton { text: "One" }
+            TabButton { text: "Two" }
+            TabButton { text: "Three" }
+        }
+        Tumbler { id: tum; x: 520; y: 80; model: root.names; currentIndex: 1; onActivated: { root.tumActs = root.tumActs + 1 } }
+        TimePicker {
+            id: tp; x: 600; y: 300
+            hour: 10; minute: 20; second: 15; is24Hour: true; showSeconds: true
+            minimumHour: 9; maximumHour: 17; maximumMinute: 30
+        }
+        Item {
+            id: menuHost
+            x: 340
+            y: 380
+            width: 200
+            height: 50
+            Button { id: menuB; text: "Menu"; onClicked: { menu.open() } }
+            Menu {
+                id: menu
+                MenuItem { text: "Copy" }
+                MenuItem { text: "Paste" }
+            }
+        }
+    }
+
+    Dialog {
+        id: dlg
+        title: "A dialog"
+        onOpened: { root.dlgOpens = root.dlgOpens + 1 }
+        onClosed: { root.dlgCloses = root.dlgCloses + 1 }
+        standardButtons: Dialog.Ok | Dialog.Cancel
+        VerticalLayout {
+            spacing: 8
+            Label { text: "The first line" }
+            Rectangle { width: 40; height: 1400; color: Theme.primary }
+            Label { text: "The last line" }
+        }
+    }
+    BottomSheet {
+        id: sheet
+        onAboutToShow: { root.sheetShows = root.sheetShows + 1 }
+        Label { text: "A sheet"; height: 200 }
+    }
+    Drawer {
+        id: drawer
+        Label { text: "A drawer" }
+    }
+    ToastManager { id: toasts; anchors.fill: parent; onActionTriggered: { root.toastActs = root.toastActs + 1 } }
+}

@@ -311,6 +311,8 @@ It has no `delegate:` of its own (the rows are always text).
 > painted. Probes: `ProbeTumblerNoWrap` in `samples/controlsgallery/gallery.dil`
 > and DIL's `tests/guide-fixes/runtime/tumbler/`.
 
+`onActivated` (with `index`) is said when a person moves it -- a flick, a tap on a row, a key, the wheel -- and not when the app writes `currentIndex`, which `onCurrentIndexChanged` hears too.
+
 ## TimePicker
 
 Material's time picker: a clock face the hour is pointed at, then the minute;
@@ -369,6 +371,8 @@ AlarmEditor : VerticalLayout {
 - Every colour and size is the style's (`Theme.timePicker*`:
   `timePickerDialSize` -- 256 dp -- the dial, hand, number and box colours).
   `dialSize` sets one picker's.
+
+`showSeconds: true` adds the seconds: a third box, a third turn of the dial (`mode` is then `"hour"`, `"minute"` or `"second"`) and a third box to type in; `second` holds them. `minimumHour`, `minimumMinute`, `maximumHour` and `maximumMinute` are the earliest and the latest time a person can pick: a pick outside is brought to the nearer of the two, and the dial's numbers outside are greyed (a latest before the earliest is a span over midnight). `sideBySide: true` puts the boxes beside the dial instead of over it; a TimePickerDialog and a DatePickerDialog do the like by themselves in a window under 560 dp high and at least 600 wide (a phone on its side). A TimePickerDialog has the same `second`, `showSeconds` and the four limits.
 
 ## PianoKeyboard
 

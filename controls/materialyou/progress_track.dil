@@ -19,6 +19,9 @@ ProgressTrack : Item {
     property bool indeterminate: false
     property bool active: true
     property bool wavy: false
+    // The filled part in a colour of the screen's own (ProgressBar.color);
+    // clear, the style's.
+    property color tint: "#00000000"
 
     implicitHeight: art.wavy ? art.bar + Theme.progressAmplitude * 2 : art.bar
 
@@ -46,7 +49,8 @@ ProgressTrack : Item {
     readonly property real gap: Theme.progressGap
     readonly property real top: (art.height - art.bar) * 0.5
     readonly property color track: art.active ? Theme.progressTrackColor : Dil.alpha(Theme.onSurface, 0.12)
-    readonly property color fill: art.active ? Theme.trackActiveColor : Dil.alpha(Theme.onSurface, 0.38)
+    readonly property color fill: !art.active ? Dil.alpha(Theme.onSurface, 0.38)
+                                : art.tint.a > 0 ? art.tint : Theme.trackActiveColor
 
     // The indicator, from `from` to `to` along the width.
     readonly property real segW: art.width * 0.35

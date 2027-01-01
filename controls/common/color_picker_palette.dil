@@ -75,6 +75,27 @@ ColorPickerPalette : Item {
 
     // The menu is up.
     property bool opened: false
+    // Written -- `opened: true`, or a binding -- it opens or closes: it used
+    // to say opened() with nothing on the screen (controls audit
+    // 2027-01-01f). Whether the popup itself is up is the runtime's to say;
+    // what would not open (a list with no rows) is put back.
+    function dil_isUp() -> bool native {
+        let me = self.dil_root_item();
+        return rdil_ui::popup::popup_open_of(self.cx(), me);
+    }
+    readonly property bool dil_openedNow: control.opened
+    onDil_openedNowChanged: {
+        if control.opened != control.dil_isUp() {
+            if control.opened { control.open() } else { control.close() }
+            if control.opened != control.dil_isUp() { control.opened = control.dil_isUp() }
+        }
+    }
+    // Hidden or disabled with its list up -- a page turned under it by a
+    // timer, a form greyed while it loads -- the list goes too: it stayed,
+    // over nothing, and a disabled box's list took no keys and could only be
+    // pressed away (controls audit 2027-01-01f).
+    readonly property bool dil_usable: control.visible && control.enabled
+    onDil_usableChanged: { if !control.dil_usable && control.opened { control.close() } }
 
     callback edited()
 
@@ -477,7 +498,7 @@ ColorPickerPalette : Item {
 
     // The menu up, under the button; the keyboard starts on the colour picked.
     function open() {
-        if control.inlineMode || control.opened || !control.enabled { return }
+        if control.inlineMode || control.dil_isUp() || !control.enabled { return }
         control.dil_key = control.currentIndex >= 0 ? control.currentIndex : 0
         control.dil_keyUsed = false
         control.dil_present()
