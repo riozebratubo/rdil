@@ -3639,8 +3639,11 @@ fn tick_made(cx: &mut Cx, d: Dispatch<'_>, id: ItemId, c: &Ctx) {
     let Some(t) = tree.text_input_mut(id) else { return };
     t.now = c.time;
     // while it has focus the caret blinks, and the clipboard is looked at now and then
-    let wake = t.focused.then(|| if t.read_only { t.pasted_look + PASTE_LOOK } else { t.blink_from + (((c.time - t.blink_from) / BLINK_HALF).floor() + 1.0) * BLINK_HALF });
-    if focused && c.time - t.pasted_look >= PASTE_LOOK {
+    // (one that is read only has no caret and can paste nothing, can_paste(): it asks for
+    // no frame. It asked for the look at the clipboard, once a second for as long as it had
+    // the focus -- a SpinBox's number after a click on it; controls audit 2027-01-01g.)
+    let wake = (t.focused && !t.read_only).then(|| t.blink_from + (((c.time - t.blink_from) / BLINK_HALF).floor() + 1.0) * BLINK_HALF);
+    if focused && !t.read_only && c.time - t.pasted_look >= PASTE_LOOK {
         t.pasted_look = c.time;
         t.can_paste = clip_has_text(clip);
     }

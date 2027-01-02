@@ -38,12 +38,16 @@ ButtonBackground : Item {
     property real  elevation: 0
 
     // The corners now: round at rest, tighter while pressed.
-    property real shownRadius: art.pressed && art.active
-                               ? Math.min(art.cornerRadius, Math.min(art.width, art.height) * 0.5) * Theme.buttonPressedShape
-                               : art.cornerRadius
-    Behavior on shownRadius {
+    // The press is what moves, not the radius: with the Behavior on the
+    // radius, one that arrived after the art was made (a DelayButton's, a
+    // ToolButton's that follows its height) was animated to, and the button
+    // started square and grew round on every screen (controls audit
+    // 2027-01-01g).
+    property real squeeze: art.pressed && art.active ? Theme.buttonPressedShape : 1
+    Behavior on squeeze {
         NumberAnimation { duration: Theme.motionFastSpatial; easing.type: Easing.OutBack; easing.overshoot: 0.8 }
     }
+    readonly property real shownRadius: Math.min(art.cornerRadius, Math.min(art.width, art.height) * 0.5) * art.squeeze
     // Never past a pill, and never below square, whatever the overshoot does.
     readonly property real r: Math.max(0, Math.min(art.shownRadius, Math.min(art.width, art.height) * 0.5))
 

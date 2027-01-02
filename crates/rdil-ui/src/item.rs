@@ -781,6 +781,9 @@ pub struct Tree {
     /// Controls that look for a view inside them hear when any Flickable is made (D62):
     /// each control's root and what it runs.
     pub(crate) flick_born: Vec<(ItemId, crate::input::Fire)>,
+    /// Items watched for whether any of them can be seen (sight.rs): the item, what is
+    /// run when the answer changes, and the answer at the last look.
+    pub(crate) sight_watch: Vec<(ItemId, crate::input::Fire, bool)>,
     /// Pull to refresh's look as the style last gave it (flick.rs `pull::look`): every
     /// Flickable holds a copy, handed on when it changes ([`Tree::set_pull_look`]).
     pub(crate) pull_look: crate::flick::PullLook,
@@ -984,6 +987,7 @@ impl Tree {
             flicks: Default::default(),
             flick_trace: None,
             flick_born: Vec::new(),
+            sight_watch: Vec::new(),
             pull_look: Default::default(),
             toolbars: Default::default(),
             row_orders: Vec::new(),

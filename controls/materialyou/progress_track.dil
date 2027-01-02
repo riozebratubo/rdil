@@ -27,7 +27,7 @@ ProgressTrack : Item {
 
     property real sweep: 0
     NumberAnimation on sweep {
-        running: art.indeterminate && art.visible
+        running: art.indeterminate && art.visible && sight.seen
         loops: Animation.Infinite
         from: 0
         to: 1
@@ -38,7 +38,7 @@ ProgressTrack : Item {
     // The wave's travel: a wavelength a second, while it is drawn and moving.
     property real phase: 0
     NumberAnimation on phase {
-        running: art.wavy && art.visible && !Theme.reduceMotion && (art.indeterminate || (art.position > 0 && art.position < 1))
+        running: art.wavy && art.visible && sight.seen && !Theme.reduceMotion && (art.indeterminate || (art.position > 0 && art.position < 1))
         loops: Animation.Infinite
         from: 0
         to: 1
@@ -173,4 +173,8 @@ ProgressTrack : Item {
         let amp = Theme::progress_amplitude(self.cx()) as f32;
         return rdil_ui::expressive::wave_line(x0 as f32, x1 as f32, y as f32, amp, wavelength as f32, phase as f32, ramp);
         }
+
+    // Moving only where it can be seen (sight.seen; sight_probe.dil). Last,
+    // so that what is drawn keeps its place among the children.
+    SightProbe { id: sight }
 }

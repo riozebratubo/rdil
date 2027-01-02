@@ -130,8 +130,9 @@ Mixer : HorizontalLayout {
 ```
 
 `vertical: true` (or `orientation: Dil.Vertical`) stands it up, its start
-at the bottom. `tinted: true` with a `tint` colour draws it in ink of its own,
-for a slider on a coloured bar.
+at the bottom. A `tint` colour draws it in ink of its own, for a slider on a
+coloured bar (`tinted` follows a `tint` that is written; white itself needs
+`tinted: true`).
 
 ### Slider reference
 

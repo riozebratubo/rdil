@@ -130,16 +130,36 @@ Dial : ValueBase {
     // from it (more than half the range) has not until its first move, which
     // is where the finger points and not a crossing of the gap (turnTo).
     property bool dil_tracked: false
+    // A finger on a dial that is pointed at turns it by going round, not by
+    // going in or out along the radius -- and along the radius is how a page
+    // around the dial is scrolled from its top, its foot or its middle: up
+    // from the middle moved neither the dial nor the page (controls audit
+    // 2027-01-01g). So the axis kept from a list around it is the one
+    // across the radius where the finger landed: sideways at the top, the
+    // foot and the middle, up and down at the sides, and both on the
+    // diagonals, where going round is both. Only what a list may take
+    // changes: with none around, or one that does not move that way, the
+    // drag is the dial's past the slop in any direction, as it always was.
+    property int  dil_axis: Drag.XAndYAxis
     MouseArea {
         id: area
         anchors.fill: parent
         hoverEnabled: control.hoverEnabled
-        // Either way past the slop, the dial keeps the finger: kept from a list
-        // around it on the move that gets there, which the list hears first.
-        keepAxis: Drag.XAndYAxis
+        // Past the slop, the dial keeps the finger: kept from a list around
+        // it on the move that gets there, which the list hears first. Either
+        // way for a mouse and the modes that are dragged; see dil_axis.
+        keepAxis: control.dil_axis
         onPressed: {
             control.dil_taken = false
             area.preventStealing = false
+            control.dil_axis = Drag.XAndYAxis
+            if !area.pressedByMouse && control.inputMode == Dial.Circular {
+                let dx: real = Math.abs(x - control.width * 0.5)
+                let dy: real = Math.abs(y - control.height * 0.5)
+                let near: bool = Math.sqrt(dx * dx + dy * dy) <= Math.min(control.width, control.height) * 0.125
+                control.dil_axis = near || dx * 2 <= dy ? Drag.XAxis
+                                 : dy * 2 <= dx ? Drag.YAxis : Drag.XAndYAxis
+            }
             control.dil_grabX = x
             control.dil_grabY = y
             control.dil_grabPos = control.dil_valuePos

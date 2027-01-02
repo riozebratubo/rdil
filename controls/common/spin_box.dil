@@ -243,10 +243,14 @@ SpinBox : ControlBase {
 
     slot contentItem: fieldHolder
 
-    // A box of its own, where a screen gives `background` or `cornerRadius`
-    // (not in the outlined look, which has no fill to give).
-    readonly property bool dil_ownBox: !control.outlined
-        && (!Dil.colorEqual(control.background, Theme.spinBoxColor) || control.cornerRadius != Theme.smallRadius)
+    // A box of its own, where a screen gives `background` or `cornerRadius`.
+    // A `background` in the outlined look too: that look has no fill of its
+    // own to replace, and the colour was dropped in the five styles that
+    // have it (controls audit 2027-01-01g; under the style's box it showed
+    // only at the corners of one that is not see-through, neu's). A
+    // `cornerRadius` alone is not the outlined look's to take.
+    readonly property bool dil_ownBox: !Dil.colorEqual(control.background, Theme.spinBoxColor)
+        || (!control.outlined && control.cornerRadius != Theme.smallRadius)
     // Hovered anywhere on it, its two buttons included.
     readonly property bool hovered: control.hoverEnabled && boxHover.hovered
     HoverHandler { id: boxHover }

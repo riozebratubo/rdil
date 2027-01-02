@@ -56,19 +56,26 @@ RadioButton : ButtonBase {
     // (ControlBase's family: left alone, `padding` is -1 and the room is
     // the style's; written, or a pair written, every side follows it.)
     padding: -1
-    leftPadding:   control.horizontalPadding >= 0 ? control.horizontalPadding : Theme.indicatorPadding
+    // Half of what the ring is wider than a CheckBox's box: taken off the
+    // room before it and off the gap after it, so the two indicators share a
+    // middle and the two labels a start (controls audit 2027-01-01g).
+    readonly property real dil_ringOver: Math.max(0, (Theme.radioIndicatorSize - Theme.indicatorSize) * 0.5)
+    readonly property real dil_gap: Math.max(0, control.spacing - control.dil_ringOver)
+    leftPadding:   control.horizontalPadding >= 0 ? control.horizontalPadding
+                 : Math.max(0, Theme.indicatorPadding - control.dil_ringOver)
     // A bare ring is centred in its own width, as a textless
     // indicator (see CheckBox): the halo and the press area agree.
     rightPadding:  control.horizontalPadding >= 0 ? control.horizontalPadding
-                 : control.dil_bare ? Theme.indicatorPadding : Theme.indicatorEndPadding
-    topPadding:    control.verticalPadding >= 0 ? control.verticalPadding : (Theme.touchTarget - Theme.radioIndicatorSize) * 0.5
-    bottomPadding: control.verticalPadding >= 0 ? control.verticalPadding : (Theme.touchTarget - Theme.radioIndicatorSize) * 0.5
+                 : control.dil_bare ? Math.max(0, Theme.indicatorPadding - control.dil_ringOver) : Theme.indicatorEndPadding
+    readonly property real dil_tall: Math.max(Theme.radioIndicatorSize, lineMeasure.implicitHeight)
+    topPadding:    control.verticalPadding >= 0 ? control.verticalPadding : Math.max(0, (Theme.touchTarget - control.dil_tall) * 0.5)
+    bottomPadding: control.verticalPadding >= 0 ? control.verticalPadding : Math.max(0, (Theme.touchTarget - control.dil_tall) * 0.5)
 
     width: content
     height: content
     implicitWidth: control.leftPadding + labelHolder.implicitWidth + control.rightPadding
-    implicitHeight: Math.max(labelHolder.implicitHeight, Theme.radioIndicatorSize) +
-                    control.topPadding + control.bottomPadding
+    implicitHeight: Math.ceil(Math.max(labelHolder.implicitHeight, Theme.radioIndicatorSize) +
+                              control.topPadding + control.bottomPadding - 0.01)
     minHeight: Theme.touchTarget
 
     Accessible.role: Accessible.RadioButton
@@ -103,8 +110,8 @@ RadioButton : ButtonBase {
         // makes of it (WrapLabel, icon_label.dil), in place of the one line.
         if control.wrapMode != "NoWrap" {
             WrapLabel {
-                padLeft: control.mirrored ? 0 : control.indicator_width + (control.dil_bare ? 0 : control.spacing)
-                padRight: control.mirrored ? control.indicator_width + (control.dil_bare ? 0 : control.spacing) : 0
+                padLeft: control.mirrored ? 0 : control.indicator_width + (control.dil_bare ? 0 : control.dil_gap)
+                padRight: control.mirrored ? control.indicator_width + (control.dil_bare ? 0 : control.dil_gap) : 0
                 words: control.dil_plain(control.text)
                 wrapping: control.wrapMode
                 ink: control.textColor
@@ -116,8 +123,8 @@ RadioButton : ButtonBase {
         }
         Row {
             visible: control.wrapMode == "NoWrap"
-            leftPadding: control.mirrored ? 0 : control.indicator_width + (control.dil_bare ? 0 : control.spacing)
-            rightPadding: control.mirrored ? control.indicator_width + (control.dil_bare ? 0 : control.spacing) : 0
+            leftPadding: control.mirrored ? 0 : control.indicator_width + (control.dil_bare ? 0 : control.dil_gap)
+            rightPadding: control.mirrored ? control.indicator_width + (control.dil_bare ? 0 : control.dil_gap) : 0
             IconLabel {
                 anchors.verticalCenter: parent.verticalCenter
                 text: control.text
@@ -143,7 +150,7 @@ RadioButton : ButtonBase {
                 // size asked for is still the whole label's.
                 elideWidth: control.width <= 0 ? 0
                           : Math.max(1, control.width - control.leftPadding - control.rightPadding
-                                        - control.indicator_width - (control.dil_bare ? 0 : control.spacing)
+                                        - control.indicator_width - (control.dil_bare ? 0 : control.dil_gap)
                                         - ((control.icon_source != "" || control.icon_glyph != "") && control.display == Display.TextBesideIcon
                                            ? control.icon_width + control.spacing : 0))
                 startAligned: true
@@ -185,5 +192,18 @@ RadioButton : ButtonBase {
     override function dil_keyPressPoint() {
         control.dil_pressX = control.indicatorX + Theme.radioIndicatorSize * 0.5
         control.dil_pressY = control.indicatorY + Theme.radioIndicatorSize * 0.5
+    }
+
+    // One line of the label, for the room above and below (dil_tall): where
+    // the line is taller than the indicator (Material's 18.75 on an 18 dp
+    // box) the control came out a fraction over its touch target, 48.8, and
+    // a RadioButton beside it 48 (controls audit 2027-01-01g). Last, so that
+    // the holders keep their places among the children.
+    Text {
+        id: lineMeasure
+        visible: false
+        text: "Ag"
+        font.pixelSize: control.font_pixelSize
+        font.family: control.font_family
     }
 }

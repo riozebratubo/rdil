@@ -1279,7 +1279,7 @@ coasting stops it and taps nothing.
 | `Drawer` | follows the finger, settles in 180 ms | opens past halfway or on a 300 dp/s throw |
 | `StackView` | slide, `Theme.transitionDuration` | `pushEnter` / `pushExit` / `popEnter` / `popExit`, `transition: "none"` |
 | `SwipeView` | `position` eased OutCubic over `Theme.transitionDuration` | `interactive` |
-| `BusyIndicator`, `LoadingIndicator`, indeterminate `ProgressBar` | endless spin or sweep | stop when not visible |
+| `BusyIndicator`, `LoadingIndicator`, indeterminate `ProgressBar` | endless spin or sweep | stop when not visible, and when nothing of them can be seen: scrolled out of a view that clips, on a `SwipeView` page that is not the one up, faded to `opacity: 0` |
 | `ScrollBar` (`AsNeeded`) | shows while moving, fades shortly after | `policy` |
 | `Switch`, `CheckBox`, `RadioButton`, buttons | per-style state changes and ripples | via the style; see `docs/controls/` |
 

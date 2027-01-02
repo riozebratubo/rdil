@@ -201,19 +201,38 @@ SegmentedButton : Item {
                 // nothing), in the shape it has once chosen: square inside the
                 // row, round at its ends (a rounded box of its own on every
                 // segment; controls audit 2026-12-31).
-                SegmentBackground {
-                    visible: segArea.containsMouse && !seg.chosen && control.enabled
+                //
+                // The style's StateLayer, as every other button's: it was a
+                // veil of this control's own that neither rippled nor faded
+                // where the style's buttons do (controls audit 2027-01-01g).
+                // A layer is round on every corner, so one at the row's end
+                // is made twice the segment's width, toward the row's middle,
+                // and cut there by the box (a corner's width more would do,
+                // but a width worked out from the row's height is a layout
+                // cycle); where the
+                // style's chosen segment is a key standing clear of the rim
+                // (Theme.segmentKeyInset, neu) it is that key's shape.
+                readonly property bool dil_whole: Theme.segmentKeyInset > 0 || (seg.leftEnd && seg.rightEnd)
+                readonly property real dil_over: seg.dil_whole || !(seg.leftEnd || seg.rightEnd) ? 0 : seg.width
+                property real dil_px: 0
+                property real dil_py: 0
+                Item {
+                    visible: !seg.chosen && control.enabled
                     anchors.fill: parent
-                    veil: true
-                    cornerRadius: control.cornerRadius
-                    leftEnd: seg.leftEnd
-                    rightEnd: seg.rightEnd
-                    // The label's ink at the style's hover strength: the
-                    // flat checked fill it used to borrow is clear in some
-                    // styles (materialp), and nothing showed (controls
-                    // review 2026-12-25). Held, that and the style's press.
-                    fill: Dil.alpha(Theme.buttonTextColor, segArea.pressed
-                                    ? Theme.hoveredOpacity + Theme.pressedOpacity : Theme.hoveredOpacity)
+                    anchors.margins: Theme.segmentKeyInset
+                    clip: true
+                    StateLayer {
+                        anchors.fill: parent
+                        anchors.leftMargin: seg.rightEnd && seg.dil_over > 0 ? -seg.dil_over : 0
+                        anchors.rightMargin: seg.leftEnd && seg.dil_over > 0 ? -seg.dil_over : 0
+                        ink: Theme.buttonTextColor
+                        cornerRadius: Theme.segmentKeyInset > 0 ? Math.max(0, control.cornerRadius - Theme.segmentKeyInset)
+                                    : seg.leftEnd || seg.rightEnd ? control.cornerRadius : 0
+                        pressed: segArea.pressed
+                        hovered: segArea.containsMouse
+                        pressX: seg.dil_px - Theme.segmentKeyInset + (seg.rightEnd ? seg.dil_over : 0)
+                        pressY: seg.dil_py - Theme.segmentKeyInset
+                    }
                 }
 
                 // The chosen one: rounded on the row's outer corners only, one
@@ -265,6 +284,10 @@ SegmentedButton : Item {
                     enabled: control.enabled
                     // (the keyboard comes with a mouse's click: Left and Right
                     // then go on from the segment clicked)
+                    onPressed: {
+                        seg.dil_px = x
+                        seg.dil_py = y
+                    }
                     onClicked: {
                         if !Dil.platform.isMobile { control.forceActiveFocus() }
                         control.dil_choose(index)

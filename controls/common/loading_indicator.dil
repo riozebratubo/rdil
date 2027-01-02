@@ -36,8 +36,7 @@ LoadingIndicator : Item {
     // 2026-11-22e).
     property int  dil_shape: 0
     property real dil_morph: 0
-    readonly property bool dil_spinning: control.running && control.visible
-
+    readonly property bool dil_spinning: control.running && control.visible && sight.seen
     Timer {
         interval: 650
         repeat: true
@@ -93,4 +92,8 @@ LoadingIndicator : Item {
     function dil_points(shape: int, morph: real, w: real, h: real) -> list<point> reads() native {
         return rdil_ui::expressive::loading_morph_points(shape, morph as f32, w as f32, h as f32, 38.0 / 48.0);
     }
+
+    // Moving only where it can be seen (sight.seen; sight_probe.dil). Last,
+    // so that what is drawn keeps its place among the children.
+    SightProbe { id: sight }
 }

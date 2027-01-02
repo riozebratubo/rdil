@@ -849,7 +849,8 @@ context of the test's own (step 3) runs when that context's loop is pumped.
 A control that never goes idle, such as a running `BusyIndicator` or an
 indeterminate `ProgressBar`, makes `settle()` spin to its cap and fail. Use
 `s.frames(n)` there. It's still deterministic, because the animation runs on
-the virtual clock.
+the virtual clock. (One that is running where nothing of it can be seen --
+scrolled out of a clipping view, on a `SwipeView` page not shown -- is idle.)
 
 **A host draws fewer frames than a test.** The actions above run a few frames
 each, and `advance()` one every 60th of a second. A real host draws one frame

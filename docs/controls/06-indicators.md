@@ -75,7 +75,11 @@ Loading : Item {
 ```
 
 Stopped (`running: false`), it is not drawn and **asks for no frames**: an
-idle screen with a stopped indicator costs nothing. `size` is the ring's
+idle screen with a stopped indicator costs nothing. The same goes for one
+nobody can see: hidden, scrolled out of a view that clips, on a `SwipeView`
+page that is not the one up, or in something faded to `opacity: 0`. It
+starts again when it comes into sight (so do `LoadingIndicator`, an
+indeterminate `ProgressBar` and a `Skeleton`). `size` is the ring's
 diameter (`Theme.busySize`), `color` its ink (`Material.accent`, on it or
 on anything it is written inside), `wavy` the Material You wave. Given a box
 smaller than its size -- a tool bar's height -- the ring is centred and scaled

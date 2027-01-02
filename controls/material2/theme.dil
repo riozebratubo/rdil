@@ -268,6 +268,9 @@ global Theme {
     // A line round the row, for a style whose row is the colour of a card
     // (Fluent's, white on white; controls audit 2027-01-01f). Clear: none.
     property color segmentOutline:              "#00000000"
+    // How far the chosen segment (and the hover over another) stands in
+    // from the row's rim: 0 where it is part of the row.
+    property real   segmentKeyInset:            0
     property color segmentChosenColor:          checkedButtonColor
     // Solid: it lies on the row.
     property color segmentChosenDisabledColor:  Dil.tint(surface, checkedDisabledButtonColor)

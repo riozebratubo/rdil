@@ -48,9 +48,15 @@ ButtonBackground : Item {
     // A checked one keeps the faded checked fill it is handed
     // (Theme.checkedDisabledButtonColor), so it still reads as on (review
     // 2026-11-24d #11).
+    // A fill that is not the one a disabled button is handed by the style
+    // is the screen's own (Button.disabledBackground), and is drawn: it was
+    // replaced by the style's here (controls audit 2027-01-01g).
+    readonly property bool ownDisabled: !art.active && !art.checked
+        && !Dil.colorEqual(art.fill, art.flat ? Theme.flatButtonColor : Theme.disabledButtonColor)
     readonly property color shownFill:
         art.subtle ? "#00000000"
-        : !art.active ? (art.checked && !art.flat ? art.fill : art.solid ? Theme.fillPrimary : Theme.tintedFillDisabled)
+        : !art.active ? ((art.checked && !art.flat) || art.ownDisabled ? art.fill
+                         : art.solid ? Theme.fillPrimary : Theme.tintedFillDisabled)
         : art.solid && art.pressed ? Dil.alpha(art.fill, 0.7)
         : art.fill
 

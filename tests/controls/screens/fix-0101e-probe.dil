@@ -1,0 +1,110 @@
+// The eighth controls audit (2027-01-01) fixed, driven by the test beside it:
+// a BottomSheet's first opening slides; CheckBox, RadioButton and ToolButton
+// are a whole number of dp high and the first two the same; a control that
+// moves by itself stops where it cannot be seen and starts again in sight; a
+// focused read-only field asks for no frames; a tint and an outline written
+// alone are used; a finger going up from a Dial's middle scrolls the page.
+Fix0101eProbe : Item {
+    id: root
+    width: 900
+    height: 900
+
+    // Written from the test between frames: the next frame is the slide's first.
+    property int cmd: 0
+    onCmdChanged: {
+        if root.cmd == 1 { sheet.open() }
+        else if root.cmd == 2 { sheet.close() }
+    }
+    property real sheetH: sheet.sheetHeight
+
+    property real checkH: chk.height
+    property real radioH: radio.height
+    property real toolH: tool.height
+    property real checkLabel: chk.leftPadding + chk.indicator.width + chk.spacing
+    property real radioLabel: radio.leftPadding + radio.indicator.width + radio.dil_gap
+
+    property bool farBusy: false
+    property bool pageBusy: false
+    property bool clearBusy: false
+    property bool barBusy: false
+    function farTo(y: real) { far.contentY = y }
+    function pageTo(i: int) { pages.currentIndex = i }
+    function clearTo(o: real) { clearBox.opacity = o }
+    function focusReadOnly() { ro.forceActiveFocus() }
+    function focusNothing() { plain.forceActiveFocus() }
+
+    property bool tinted: tintSl.tinted
+    property bool plainTinted: plainSl.tinted
+    property real rimWidth: rimB.outlineWidth
+    property real plainRim: plain.outlineWidth
+
+    property real pageY: page.contentY
+    property real dialValue: dl.value
+
+    Rectangle { anchors.fill: parent; color: Theme.window }
+
+    CheckBox { id: chk; x: 20; y: 20; text: "Check" }
+    RadioButton { id: radio; x: 160; y: 20; text: "Radio" }
+    ToolButton { id: tool; x: 300; y: 20; text: "Tool" }
+    Button { id: plain; x: 400; y: 20; text: "Plain" }
+    Button { id: rimB; x: 520; y: 20; text: "Rim"; flat: true; outline: "#ff0000" }
+    Slider { id: plainSl; x: 20; y: 90; width: 200; value: 0.5 }
+    Slider { id: tintSl; x: 260; y: 90; width: 200; value: 0.5; tint: "#00c853" }
+    TextField { id: ro; x: 500; y: 90; width: 200; text: "Read only"; readOnly: true }
+
+    // Out of sight three ways.
+    Flickable {
+        id: far
+        x: 20
+        y: 160
+        width: 200
+        height: 100
+        contentHeight: 1000
+        clip: true
+        Item {
+            width: 200
+            height: 1000
+            BusyIndicator { y: 800; running: root.farBusy }
+            ProgressBar { y: 900; width: 180; indeterminate: root.barBusy }
+        }
+    }
+    SwipeView {
+        id: pages
+        x: 260
+        y: 160
+        width: 200
+        height: 100
+        Item { Label { text: "first" } }
+        Item { BusyIndicator { running: root.pageBusy } }
+    }
+    Item {
+        id: clearBox
+        x: 500
+        y: 160
+        width: 100
+        height: 100
+        opacity: 0
+        BusyIndicator { running: root.clearBusy }
+    }
+
+    // A dial in a page that scrolls.
+    Flickable {
+        id: page
+        x: 20
+        y: 300
+        width: 300
+        height: 400
+        contentHeight: 1200
+        clip: true
+        Item {
+            width: 300
+            height: 1200
+            Dial { id: dl; x: 50; y: 100; width: 200; height: 200; from: 0; to: 100; value: 50 }
+        }
+    }
+
+    BottomSheet {
+        id: sheet
+        Label { text: "A sheet"; height: 200 }
+    }
+}

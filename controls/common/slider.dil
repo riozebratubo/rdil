@@ -65,7 +65,9 @@ Slider : ValueBase {
     readonly property real visualPosition: control.dil_flip ? 1 - control.position : control.position
 
     // Ink of its own, for a slider on a coloured bar (see SliderGroove.tint).
-    property bool  tinted: false
+    // (`tinted` follows a `tint` that is written: alone, the colour did
+    // nothing; controls audit 2027-01-01g. White itself needs `tinted: true`.)
+    property bool  tinted: !Dil.colorEqual(control.tint, "#FFFFFFFF")
     property color tint: "#FFFFFFFF"
     property real handleSize: Theme.handleSize
     property real groove: Theme.trackThickness

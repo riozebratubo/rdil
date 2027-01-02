@@ -60,6 +60,7 @@ pub mod fontelems;
 mod perspective;
 pub mod globals;
 pub mod side;
+pub mod sight;
 pub mod toast;
 pub mod me;
 pub mod call;

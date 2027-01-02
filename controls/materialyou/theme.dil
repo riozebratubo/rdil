@@ -328,6 +328,16 @@ global Theme {
         return rdil_render::font::style_em_px(px as f32) as f64;
     }
 
+    // A size written as the height of its line, which is how the sizes below
+    // that are not of the type scale were measured (the navigation bar's, a
+    // badge's, the pickers', the app bar's titles): itself, or with an app
+    // built with FONT_SIZES em the em that draws the same glyphs
+    // (rdil_render::font::style_px). Written bare they changed with the app's
+    // setting while the rest of the style did not (controls audit 2027-01-01g).
+    function lineSize(px: real) -> real reads() native {
+        return rdil_render::font::style_px(px as f32) as f64;
+    }
+
     // ---- type, in sp: Material 3's type scale ---------------------------------
 
     // Every size here is the style's own ramp times 16/14 (one step up, as
@@ -368,6 +378,9 @@ global Theme {
     // A line round the row, for a style whose row is the colour of a card
     // (Fluent's, white on white; controls audit 2027-01-01f). Clear: none.
     property color segmentOutline:              "#00000000"
+    // How far the chosen segment (and the hover over another) stands in
+    // from the row's rim: 0 where it is part of the row.
+    property real   segmentKeyInset:            0
     property color segmentChosenColor:          checkedButtonColor
     // Solid: it lies on the row.
     property color segmentChosenDisabledColor:  Dil.tint(surface, checkedDisabledButtonColor)
@@ -562,8 +575,8 @@ global Theme {
     property color  navIconSelectedColor:      onSecondaryContainer
     property color  navLabelColor:             onSurfaceVariant
     property color  navLabelSelectedColor:     secondary
-    property real   navLabelFontSize:          12sp
-    property real   navLabelSelectedFontSize:  12sp
+    property real   navLabelFontSize:          lineSize(12sp)
+    property real   navLabelSelectedFontSize:  lineSize(12sp)
     property int    navLabelWeight:            500
     property int    navLabelSelectedWeight:    700
     property real   navLabelGap:               4
@@ -576,7 +589,7 @@ global Theme {
     property color  navBadgeTextColor:         onError
     property real   navBadgeSize:              16
     property real   navBadgeDotSize:           6
-    property real   navBadgeFontSize:          11sp
+    property real   navBadgeFontSize:          lineSize(11sp)
     property real   navSuiteBreakpoint:        600
 
     // LargeTopAppBar: the bar collapses from appBarLargeHeight
@@ -593,10 +606,10 @@ global Theme {
     property color  appBarDivider:             "#00000000"
     property color  appBarScrolledDivider:     "#00000000"
     property color  appBarTitleColor:          onSurface
-    property real   appBarSmallTitleSize:      22sp
+    property real   appBarSmallTitleSize:      lineSize(22sp)
     property int    appBarSmallTitleWeight:    400
-    property real   appBarMediumTitleSize:     26sp
-    property real   appBarLargeTitleSize:      32sp
+    property real   appBarMediumTitleSize:     lineSize(26sp)
+    property real   appBarLargeTitleSize:      lineSize(32sp)
     property int    appBarLargeTitleWeight:    400
     property bool   appBarTitleCentered:       false
     property bool   appBarLargeTitleFades:     true
@@ -892,15 +905,15 @@ global Theme {
     property color timePickerPeriodColor:        tertiaryContainer
     property color timePickerOnPeriodColor:      onTertiaryContainer
     property real  timePickerBoxRadius:          12
-    property real  timePickerDisplayFontSize:    52sp
-    property real  timePickerNumberFontSize:     18sp
+    property real  timePickerDisplayFontSize:    lineSize(52sp)
+    property real  timePickerNumberFontSize:     lineSize(18sp)
 
     // DatePicker / DatePickerDialog (date_picker.dil): a day's square, the
     // day's text, the large date over the dialog; `datePickerCircle` marks a
     // day with a disc (else a rounded box `datePickerCellRadius` round).
     property real  datePickerCellSize:          40
-    property real  datePickerFontSize:          14sp
-    property real  datePickerHeadlineFontSize:  32sp
+    property real  datePickerFontSize:          lineSize(14sp)
+    property real  datePickerHeadlineFontSize:  lineSize(32sp)
     property bool  datePickerCircle:            true
     property real  datePickerCellRadius:        20
     property color datePickerSelectedColor:     accent

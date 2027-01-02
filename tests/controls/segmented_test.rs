@@ -23,7 +23,9 @@ fn click_segment(s: &mut S, i: i32) {
     let (x, y) = (r.x + 80.0 * i as f32 + 40.0, r.y + r.h * 0.5);
     s.press(1, x, y);
     s.release(1, x, y);
-    s.settle(10);
+    // (a segment has the style's StateLayer from the controls audit of 2027-01-01g: its
+    // press ripples for a third of a second, as a Button's)
+    s.settle(60);
 }
 
 rdil_test!(Segmented, a_click_chooses_a_segment, {

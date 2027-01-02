@@ -69,6 +69,9 @@ thread_local! {
 /// once one was ever asked for.
 #[inline]
 pub fn end_of_frame(cx: &mut Cx, frame: &Ctx, d: Dispatch<'_>) {
+    // Who can be seen, with the places this frame gave them (sight.rs; DIL's dil::end()
+    // looks there too).
+    cx.tree.sight_look();
     if let Some(run) = HOOK.with(std::cell::Cell::get) {
         run(cx, frame, d);
     }

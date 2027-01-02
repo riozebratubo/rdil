@@ -1,0 +1,40 @@
+// SightProbe -- whether any of what it is written in can be seen: shown, not
+// faded to nothing, and not wholly outside what clips it or outside its
+// window (Tree::sight_seen, crates/rdil-ui/src/sight.rs).
+//
+//     SightProbe { id: sight }
+//     NumberAnimation on sweep { running: art.indeterminate && art.visible && sight.seen }
+//
+// `visible` says the first of those only. A control that moves by itself
+// -- BusyIndicator, LoadingIndicator, an indeterminate ProgressBar, a
+// Skeleton -- went on asking for sixty frames a second on a SwipeView's page
+// that was not the one up, scrolled out of a list, or in a box of opacity 0
+// (controls audit 2027-01-01g). It fills what holds it, draws nothing and
+// takes no press.
+
+SightProbe : Item {
+    id: probe
+
+    property bool seen: true
+
+    anchors.fill: parent
+    Accessible.ignored: true
+
+    // The tree says when the answer changed (Tree::sight_look, as a frame
+    // ends); what it is now is asked then.
+    function dil_told() { probe.dil_ask() }
+    function dil_ask() native {
+        let me = self.dil_root_item();
+        let seen = self.cx().tree.sight_known(me);
+        self.set_seen(seen);
+    }
+    function dil_watch() native {
+        let (me, told) = (self.dil_root_item(), self.fire_dil_told_());
+        self.cx().tree.sight_watch(me, told);
+    }
+    Component.onCompleted: { probe.dil_watch() }
+    Component.onDestruction: native {
+        let me = self.dil_root_item();
+        self.cx().tree.sight_forget(me);
+    }
+}

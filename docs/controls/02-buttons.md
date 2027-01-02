@@ -236,7 +236,7 @@ The look properties are:
 | `background` | the style's, by state | the fill (a colour) -- or the slot (an element), see below |
 | `textColor` | the style's, by state | the label and, unless `icon.color` is set, the icon |
 | `disabledBackground`, `disabledTextColor` | the style's | what replaces the two above while `enabled` is false |
-| `outline`, `outlineWidth` | `Theme.buttonOutline`, `buttonOutlineWidth` | a rim |
+| `outline`, `outlineWidth` | `Theme.buttonOutline`, `buttonOutlineWidth` | a rim; an `outline` colour written alone is 1 dp wide |
 | `cornerRadius` | `Theme.buttonFullRound` | in pill styles a pill of any height; elsewhere `Theme.buttonRadius` |
 | `fontSize`, `font.*` | `Theme.buttonFontSize`, `buttonFontWeight` | the label's type |
 | `horizontalPadding`, `verticalPadding`, `leftPadding`... | the style's | room round the label; `horizontalPadding: -1` (the default) is the style's own, which is less for a flat button or one with an icon |

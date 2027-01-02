@@ -43,7 +43,9 @@ AbstractButton : ButtonBase {
     width: content
     height: content
     implicitWidth: control.leftPadding + contentHolder.implicitWidth + control.rightPadding
-    implicitHeight: control.topPadding + contentHolder.implicitHeight + control.bottomPadding
+    // Whole dp (controls audit 2027-01-01g: a line of 18.75 made a
+    // ToolButton 38.75 high, and what stood under it sat off the pixel).
+    implicitHeight: Math.ceil(control.topPadding + contentHolder.implicitHeight + control.bottomPadding - 0.01)
 
     Accessible.role: control.checkable ? "CheckBox" : "Button"
     Accessible.name: control.dil_plain(control.text)

@@ -19,7 +19,7 @@ ProgressTrack : Item {
     // an idle app asks for no frames.
     property real sweep: 0
     NumberAnimation on sweep {
-        running: art.indeterminate && art.visible
+        running: art.indeterminate && art.visible && sight.seen
         loops: Animation.Infinite
         from: 0
         to: 1
@@ -78,4 +78,8 @@ ProgressTrack : Item {
             color: art.tint.a > 0 ? art.tint : Theme.trackActiveColor
         }
     }
+
+    // Moving only where it can be seen (sight.seen; sight_probe.dil). Last,
+    // so that what is drawn keeps its place among the children.
+    SightProbe { id: sight }
 }

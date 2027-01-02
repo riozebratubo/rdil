@@ -372,6 +372,9 @@ global Theme {
     // A line round the row, for a style whose row is the colour of a card
     // (Fluent's, white on white; controls audit 2027-01-01f). Clear: none.
     property color segmentOutline:              frameOutline
+    // How far the chosen segment (and the hover over another) stands in
+    // from the row's rim: 0 where it is part of the row.
+    property real   segmentKeyInset:            0
     property color segmentChosenColor:          checkedButtonColor
     // Solid: it lies on the row.
     property color segmentChosenDisabledColor:  Dil.tint(surface, checkedDisabledButtonColor)
@@ -549,8 +552,8 @@ global Theme {
     property color  navIconSelectedColor:      onSurface
     property color  navLabelColor:             onSurfaceVariant
     property color  navLabelSelectedColor:     onSurface
-    property real   navLabelFontSize:          12sp
-    property real   navLabelSelectedFontSize:  12sp
+    property real   navLabelFontSize:          textSize(12sp)
+    property real   navLabelSelectedFontSize:  textSize(12sp)
     property int    navLabelWeight:            400
     property int    navLabelSelectedWeight:    600
     property real   navLabelGap:               2
@@ -563,7 +566,7 @@ global Theme {
     property color  navBadgeTextColor:         "#ffffff"
     property real   navBadgeSize:              16
     property real   navBadgeDotSize:           6
-    property real   navBadgeFontSize:          11sp
+    property real   navBadgeFontSize:          textSize(11sp)
     property real   navSuiteBreakpoint:        600
 
     // LargeTopAppBar: the bar collapses from appBarLargeHeight
@@ -580,10 +583,10 @@ global Theme {
     property color  appBarDivider:             "#00000000"
     property color  appBarScrolledDivider:     outlineVariant
     property color  appBarTitleColor:          onSurface
-    property real   appBarSmallTitleSize:      20sp
+    property real   appBarSmallTitleSize:      textSize(20sp)
     property int    appBarSmallTitleWeight:    600
-    property real   appBarMediumTitleSize:     24sp
-    property real   appBarLargeTitleSize:      28sp
+    property real   appBarMediumTitleSize:     textSize(24sp)
+    property real   appBarLargeTitleSize:      textSize(28sp)
     property int    appBarLargeTitleWeight:    600
     property bool   appBarTitleCentered:       false
     property bool   appBarLargeTitleFades:     true
@@ -911,15 +914,15 @@ global Theme {
     property color timePickerPeriodColor:        timePickerSelectedBoxColor
     property color timePickerOnPeriodColor:      timePickerOnSelectedBoxColor
     property real  timePickerBoxRadius:          12
-    property real  timePickerDisplayFontSize:    52sp
-    property real  timePickerNumberFontSize:     18sp
+    property real  timePickerDisplayFontSize:    textSize(52sp)
+    property real  timePickerNumberFontSize:     textSize(18sp)
 
     // DatePicker / DatePickerDialog (date_picker.dil): a day's square, the
     // day's text, the large date over the dialog; `datePickerCircle` marks a
     // day with a disc (else a rounded box `datePickerCellRadius` round).
     property real  datePickerCellSize:          40
-    property real  datePickerFontSize:          14sp
-    property real  datePickerHeadlineFontSize:  24sp
+    property real  datePickerFontSize:          textSize(14sp)
+    property real  datePickerHeadlineFontSize:  textSize(24sp)
     property bool  datePickerCircle:            false
     property real  datePickerCellRadius:        4
     property color datePickerSelectedColor:     accent

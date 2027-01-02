@@ -109,7 +109,11 @@ Button : ButtonBase {
     property color disabledTextColor:  control.checked && !control.flat ? Theme.checkedDisabledButtonTextColor
                                                                         : Theme.disabledButtonTextColor
     property color outline:            Theme.buttonOutline
-    property real  outlineWidth:       Theme.buttonOutlineWidth
+    // A colour given and no width: 1 dp, where the style has none of its
+    // own (every style's is 0, so `outline: "red"` alone drew nothing;
+    // controls audit 2027-01-01g).
+    property real  outlineWidth:       Theme.buttonOutlineWidth > 0 || Dil.colorEqual(control.outline, Theme.buttonOutline)
+                                       ? Theme.buttonOutlineWidth : 1
     // A pill-style button (Theme.buttonFullRound: material2's full scale,
     // M3's filled button) rounds to half its background's height whatever
     // height it is given; the others take the style's radius as it is.
@@ -173,7 +177,10 @@ Button : ButtonBase {
     width: content
     height: content
     implicitWidth:  labelHolder.implicitWidth
-    implicitHeight: labelHolder.implicitHeight
+    // Whole dp: material's and cupertino's ToolButton, which hug what they
+    // hold, were 38.75 and 37.4 high on a line of 18.75 and 21.4, and what
+    // stood under one sat off the pixel (controls audit 2027-01-01g).
+    implicitHeight: Math.ceil(labelHolder.implicitHeight - 0.01)
     minWidth:  Theme.buttonMinWidth
     minHeight: Theme.buttonHeight + control.topInset + control.bottomInset
 

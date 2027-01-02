@@ -37,9 +37,13 @@ BusyIndicator : Item {
         anchors.margins: Theme.busyPad
         clip: false
         BusySpinner {
-            running: control.running && control.visible
+            running: control.running && control.visible && sight.seen
             wavy: control.wavy
             color: control.enabled ? control.color : Theme.disabledIndicatorColor
         }
     }
+
+    // Moving only where it can be seen (sight.seen; sight_probe.dil). Last,
+    // so that what is drawn keeps its place among the children.
+    SightProbe { id: sight }
 }
