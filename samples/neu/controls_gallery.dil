@@ -1,0 +1,569 @@
+// The DIL controls gallery: every control, on one page.
+//
+// Every control DIL ships with, in the style the app is built with (Material,
+// unless dil_add_ui() says STYLE simple), on the Theme that style declares.
+//
+// Stage 5 adds the navigation containers: a StackView of two pages, a
+// TabBar-driven SwipeView with a PageIndicator, and a SplitView with a
+// draggable handle -- each on its own screen-within-the-screen, since the
+// gallery is itself one page and every one of these wants the room a page
+// gets.
+//
+// Stage 4 adds a Popup, a Dialog, the Drawer (drawn over the whole screen,
+// opened from the button below or by dragging from the left edge), and a
+// Menu and a ToolTip on the ToolButton beside them.
+//
+// Stage 3 adds the text controls, a combo box whose list is drawn by the
+// overlay, a tumbler and the list delegates.
+//
+// Stage 2 adds every basic control under the palette: the checkables, the
+// ones with a value, the button family and the containers, each in its states.
+//
+// Stage 1: the theme. A switch between light and dark -- a handler writing
+// Theme.dark; the device checks also flip it from C++ with
+// `adb shell setprop debug.dil.theme dark|light` -- a row of swatches, one
+// per palette role, each a plain 64 x 40 dp block so a screenshot can be
+// probed, and Button in each of its looks, including a colour given to one
+// and artwork put in another's `background:` slot.
+
+// One palette role: a block of its colour over its name.
+Swatch : VerticalLayout {
+    property color tint: "#000000"
+    property string label: ""
+    spacing: 2
+    width: 64
+    Rectangle {
+        width: 64
+        height: 40
+        color: tint
+        border.color: Theme.outlineVariant
+        border.width: 1
+    }
+    Text {
+        text: label
+        color: Theme.onSurfaceVariant
+        font.pixelSize: 10
+        horizontalAlignment: "center"
+    }
+}
+
+ControlsGallery : ScrollView {
+    id: gallery
+
+    property int taps: 0
+    property string mode: Theme.dark ? "dark" : "light"
+    property int    groupState: sizes.checkState
+
+    VerticalLayout {
+        spacing: 12
+
+        Rectangle {
+            id: panel
+            color: Theme.window
+            radius: Theme.radius
+            border.color: Theme.outlineVariant
+            border.width: 1
+
+            VerticalLayout {
+                width: fill
+                padding: 16
+                spacing: 12
+
+                HorizontalLayout {
+                    spacing: 12
+                    Text {
+                        stretch: 1
+                        text: "Theme: {gallery.mode}"
+                        color: Theme.onSurface
+                        font.pixelSize: Theme.titleFontSize
+                        alignment: "center"
+                    }
+                    Button {
+                        id: modeButton
+                        text: Theme.dark ? "Light" : "Dark"
+                        highlighted: true
+                        onClicked: { Theme.dark = !Theme.dark }
+                    }
+                }
+
+                // ---- the palette ----------------------------------------------
+                Text {
+                    text: "Palette"
+                    color: Theme.onSurfaceVariant
+                    font.pixelSize: Theme.smallFontSize
+                }
+                Flow {
+                    spacing: 8
+                    Swatch { tint: Theme.primary;            label: "primary" }
+                    Swatch { tint: Theme.onPrimary;          label: "onPrimary" }
+                    Swatch { tint: Theme.primaryContainer;   label: "primaryC" }
+                    Swatch { tint: Theme.secondaryContainer; label: "secondC" }
+                    Swatch { tint: Theme.surface;            label: "surface" }
+                    Swatch { tint: Theme.surfaceContainer;   label: "surfaceC" }
+                    Swatch { tint: Theme.onSurface;          label: "onSurface" }
+                    Swatch { tint: Theme.outline;            label: "outline" }
+                    Swatch { tint: Theme.error;              label: "error" }
+                    Swatch { tint: Theme.tertiary;           label: "tertiary" }
+                }
+
+                // ---- Button -------------------------------------------------
+                Text {
+                    text: "Button   taps {gallery.taps}"
+                    color: Theme.onSurfaceVariant
+                    font.pixelSize: Theme.smallFontSize
+                }
+                Flow {
+                    spacing: 8
+                    Button { text: "Default"; onClicked: { gallery.taps += 1 } }
+                    Button { text: "Highlighted"; highlighted: true; onClicked: { gallery.taps += 1 } }
+                    Button { text: "Flat"; flat: true; onClicked: { gallery.taps += 1 } }
+                    Button {
+                        id: toggle
+                        text: toggle.checked ? "Checked" : "Checkable"
+                        checkable: true
+                    }
+                    Button { text: "Disabled"; enabled: false }
+                    Button { text: "Disabled flat"; flat: true; enabled: false }
+                }
+
+                // ---- the checkables -------------------------------------------
+                Text {
+                    text: "CheckBox, RadioButton, Switch"
+                    color: Theme.onSurfaceVariant
+                    font.pixelSize: Theme.smallFontSize
+                }
+                Flow {
+                    spacing: 8
+                    CheckBox { id: wrapBox; text: "Wrap"; checked: true }
+                    CheckBox { text: "Off"; enabled: false }
+                    Switch { id: wifi; text: "Wi-Fi"; checked: true }
+                    Switch { text: "Off"; enabled: false }
+                }
+                Flow {
+                    spacing: 8
+                    RadioButton { text: "Small"; checked: true }
+                    RadioButton { text: "Medium" }
+                    RadioButton { text: "Large" }
+                }
+                ButtonGroup { id: sizes }
+                Flow {
+                    spacing: 8
+                    CheckBox { text: "One"; ButtonGroup.group: sizes }
+                    CheckBox { text: "Two"; ButtonGroup.group: sizes }
+                    CheckBox { text: "Three"; ButtonGroup.group: sizes }
+                }
+                Text {
+                    text: "group: {gallery.groupState}"
+                    color: Theme.onSurfaceVariant
+                    font.pixelSize: Theme.smallFontSize
+                }
+
+                // ---- the ones with a value ------------------------------------
+                Text {
+                    text: "Slider, RangeSlider, Dial, SpinBox"
+                    color: Theme.onSurfaceVariant
+                    font.pixelSize: Theme.smallFontSize
+                }
+                Slider {
+                    id: volume
+                    from: 0
+                    to: 100
+                    value: 40
+                    height: 48
+                }
+                RangeSlider {
+                    id: band
+                    from: 0
+                    to: 100
+                    first.value: 20
+                    second.value: 70
+                    height: 48
+                }
+                HorizontalLayout {
+                    spacing: 12
+                    height: 96
+                    Dial { id: gain; from: 0; to: 100; value: 30; alignment: "center" }
+                    SpinBox { id: copies; from: 0; to: 20; value: 2; alignment: "center" }
+                    BusyIndicator { id: spinner; running: true; alignment: "center" }
+                }
+                Text {
+                    text: "volume {Math.round(volume.value)}   band {Math.round(band.first.value)} to {Math.round(band.second.value)}   gain {Math.round(gain.value)}   copies {copies.value}"
+                    color: Theme.onSurfaceVariant
+                    font.pixelSize: Theme.smallFontSize
+                }
+                ProgressBar { id: loading; from: 0; to: 100; value: volume.value }
+                ProgressBar { indeterminate: true }
+
+                // ---- the rest of the button family ----------------------------
+                Text {
+                    text: "ToolButton, RoundButton, DelayButton"
+                    color: Theme.onSurfaceVariant
+                    font.pixelSize: Theme.smallFontSize
+                }
+                Flow {
+                    spacing: 8
+                    ToolButton { text: "Tool"; onClicked: { gallery.taps += 1 } }
+                    ToolButton { text: "Checked"; checkable: true; checked: true }
+                    RoundButton { text: "+"; onClicked: { gallery.taps += 1 } }
+                    RoundButton { text: "x"; highlighted: true; onClicked: { gallery.taps += 1 } }
+                    DelayButton { text: "Hold"; delay: 1200; onActivated: { gallery.taps += 10 } }
+                }
+
+                // ---- Label, Pane, Frame, GroupBox -----------------------------
+                Label { text: "A Label, on the theme's colours" }
+                Pane {
+                    VerticalLayout {
+                        width: fill
+                        height: fill
+                        spacing: Theme.spacing
+                        clip: false
+
+                        Label { text: "A Pane holds what is written in it" }
+                        CheckBox { text: "...controls included" }
+                    }
+                }
+                Frame {
+                    Label { text: "A Frame is a Pane with a rim" }
+                }
+                GroupBox {
+                    title: "A GroupBox"
+                    Switch { text: "...with a title over it" }
+                }
+
+
+                // ---- text, lists and what opens over the screen ---------------
+                Text {
+                    text: "TextField, TextArea, ComboBox, Tumbler"
+                    color: Theme.onSurfaceVariant
+                    font.pixelSize: Theme.smallFontSize
+                }
+                TextField {
+                    id: nameField
+                    placeholderText: "Name"
+                    onAccepted: { gallery.taps += 1 }
+                }
+                TextArea {
+                    id: notesField
+                    height: 96
+                    placeholderText: "Notes"
+                }
+                HorizontalLayout {
+                    spacing: 12
+                    height: 180
+                    VerticalLayout {
+                        stretch: 1
+                        spacing: 8
+                        ComboBox {
+                            id: sizeBox
+                            model: ["Small", "Medium", "Large", "Enormous", "Gigantic"]
+                            onActivated: { gallery.taps += 1 }
+                        }
+                        Text {
+                            text: "picked {sizeBox.currentText}"
+                            color: Theme.onSurfaceVariant
+                            font.pixelSize: Theme.smallFontSize
+                        }
+                    }
+                    Tumbler {
+                        id: hourTumbler
+                        width: 96
+                        model: ["09", "10", "11", "12", "13"]
+                        currentIndex: 2
+                    }
+                }
+
+                Text {
+                    text: "ItemDelegate, CheckDelegate, SwipeDelegate"
+                    color: Theme.onSurfaceVariant
+                    font.pixelSize: Theme.smallFontSize
+                }
+                Frame {
+                    // Just enough not to be drawn over: a SwipeDelegate's row
+                    // is opaque, since it hides what it slides aside to show,
+                    // so a row at the very edge would cover the rim.
+                    padding: Theme.frameOutlineWidth
+                    VerticalLayout {
+                        width: fill
+                        height: fill
+                        spacing: Theme.spacing
+                        clip: false
+
+                        ItemDelegate { text: "A row"; onClicked: { gallery.taps += 1 } }
+                        ItemDelegate { text: "The current row"; highlighted: true }
+                        CheckDelegate { text: "A checkable row"; checked: true }
+                        SwipeDelegate {
+                            text: "Swipe this row aside"
+                            swipe.right: Rectangle {
+                                color: Theme.error
+                                HorizontalLayout {
+                                    anchors.fill: parent
+                                    anchors.rightMargin: Theme.padding
+                                    Text {
+                                        stretch: 1
+                                        text: "Delete"
+                                        color: Theme.onError
+                                        font.pixelSize: Theme.fontSize
+                                        horizontalAlignment: "end"
+                                        verticalAlignment: "center"
+                                    }
+                                }
+                            }
+                        }
+                        SwipeDelegate {
+                            text: "...or this one, either way"
+                            swipe.left: Rectangle {
+                                color: Theme.delegateHighlight
+                                HorizontalLayout {
+                                    anchors.fill: parent
+                                    anchors.leftMargin: Theme.padding
+                                    Text {
+                                        text: "Keep"
+                                        color: Theme.delegateHighlightText
+                                        font.pixelSize: Theme.fontSize
+                                        verticalAlignment: "center"
+                                    }
+                                }
+                            }
+                            swipe.right: Rectangle {
+                                color: Theme.error
+                                HorizontalLayout {
+                                    anchors.fill: parent
+                                    anchors.rightMargin: Theme.padding
+                                    Text {
+                                        stretch: 1
+                                        text: "Delete"
+                                        color: Theme.onError
+                                        font.pixelSize: Theme.fontSize
+                                        horizontalAlignment: "end"
+                                        verticalAlignment: "center"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                // ---- what opens over the screen -------------------------------
+                Text {
+                    text: "Popup, Dialog, Drawer, Menu, ToolTip"
+                    color: Theme.onSurfaceVariant
+                    font.pixelSize: Theme.smallFontSize
+                }
+                Flow {
+                    spacing: 8
+
+                    Button {
+                        text: "Popup"
+                        onClicked: { sheet.open() }
+
+                        Popup {
+                            id: sheet
+                            modal: true
+                            width: 260
+
+                            VerticalLayout {
+                                width: fill
+                                height: fill
+                                spacing: Theme.spacing
+                                clip: false
+
+                                Label { text: "Over the screen, and modal." }
+                                Button { text: "Close"; onClicked: { sheet.close() } }
+                            }
+                        }
+                    }
+
+                    Button {
+                        text: "Dialog"
+                        onClicked: { ask.open() }
+
+                        Dialog {
+                            id: ask
+                            title: "Delete this?"
+                            acceptText: "Delete"
+                            rejectText: "Cancel"
+                            modal: true
+                            onAccepted: { gallery.taps += 1 }
+                            onRejected: { gallery.taps += 1 }
+
+                            Label { text: "It cannot be brought back." }
+                        }
+                    }
+
+                    Button {
+                        text: "Drawer"
+                        onClicked: { side.open() }
+                    }
+
+                    ToolButton {
+                        text: "Menu"
+                        onClicked: { more.open() }
+                        onPressAndHold: { tip.show() }
+
+                        Menu {
+                            id: more
+                            MenuItem { text: "Copy"; onTriggered: { gallery.taps += 1 } }
+                            MenuItem { text: "Paste"; onTriggered: { gallery.taps += 1 } }
+                            MenuSeparator { }
+                            MenuItem {
+                                id: wrapItem
+                                text: "Wrap lines"
+                                checkable: true
+                                onToggled: { gallery.taps += 1 }
+                            }
+                        }
+
+                        ToolTip { id: tip; text: "Hold for a tooltip" }
+                    }
+                }
+
+                // The drawer, written here and drawn over the whole screen. A
+                // drag from the left edge brings it in as well.
+                Drawer {
+                    id: side
+                    drawerWidth: 260
+
+                    VerticalLayout {
+                        width: fill
+                        height: fill
+                        spacing: Theme.spacing
+                        clip: false
+
+                        Label { text: "Drawer"; fontSize: Theme.titleFontSize }
+                        ItemDelegate { text: "Inbox"; onClicked: { side.close() } }
+                        ItemDelegate { text: "Sent"; onClicked: { side.close() } }
+                        ItemDelegate { text: "Drafts"; onClicked: { side.close() } }
+                    }
+                }
+
+                // ---- Button's own customizing --------------------------------
+                Flow {
+                    spacing: 8
+                    Button {
+                        text: "A colour"
+                        background: Theme.error
+                        textColor: Theme.onError
+                        onClicked: { gallery.taps += 1 }
+                    }
+                    Button {
+                        id: own
+                        text: "Own background"
+                        background: Rectangle {
+                            color: own.down ? Theme.tertiary : Theme.surfaceContainerHighest
+                            radius: 4
+                            border.color: Theme.tertiary
+                            border.width: 2
+                        }
+                        onClicked: { gallery.taps += 1 }
+                    }
+                    Button {
+                        id: big
+                        text: "Own label"
+                        contentItem: Text {
+                            text: "{big.text} {gallery.taps}"
+                            color: Theme.tertiary
+                            font.pixelSize: 20
+                            horizontalAlignment: "center"
+                            verticalAlignment: "center"
+                        }
+                        onClicked: { gallery.taps += 1 }
+                    }
+                }
+
+                // ---- navigation containers ------------------------------------
+
+                Text {
+                    text: "Navigation"
+                    color: Theme.onSurfaceVariant
+                    font.pixelSize: Theme.smallFontSize
+                }
+
+                // A TabBar and a SwipeView, kept in step: each writes the
+                // other's currentIndex when its own changes, rather than one
+                // binding to the other, which would leave nothing free for a
+                // swipe (or a tap) to move on its own account. A
+                // PageIndicator just reads the view, which is never in
+                // question.
+                Frame {
+                    padding: 0
+                    VerticalLayout {
+                        width: fill
+                        spacing: 0
+
+                        TabBar {
+                            id: navBar
+                            width: fill
+                            onCurrentIndexChanged: { navPager.setCurrentIndex(navBar.currentIndex) }
+                            TabButton { text: "Inbox" }
+                            TabButton { text: "Sent" }
+                            TabButton { text: "Trash" }
+                        }
+
+                        SwipeView {
+                            id: navPager
+                            width: fill
+                            height: 96
+                            onCurrentIndexChanged: { navBar.currentIndex = navPager.currentIndex }
+
+                            Label { text: "3 unread"; alignment: "center" }
+                            Label { text: "Sent an hour ago"; alignment: "center" }
+                            Label { text: "Nothing here"; alignment: "center" }
+                        }
+
+                        PageIndicator {
+                            alignment: "center"
+                            count: navPager.count
+                            currentIndex: navPager.currentIndex
+                        }
+                    }
+                }
+
+                // A StackView: two pages written inside it, pushed and popped
+                // by id, with the built-in slide.
+                Frame {
+                    padding: 0
+                    StackView {
+                        id: stack
+                        width: fill
+                        height: 120
+                        initialItem: navHome
+
+                        Page {
+                            id: navHome
+                            Button {
+                                text: "Open detail"
+                                onClicked: { stack.push(navDetail) }
+                            }
+                        }
+                        Page {
+                            id: navDetail
+                            HorizontalLayout {
+                                spacing: 8
+                                Label { text: "Detail page"; stretch: 1; alignment: "center" }
+                                Button { text: "Back"; onClicked: { stack.pop() } }
+                            }
+                        }
+                    }
+                }
+
+                // A SplitView: two panes, and the handle between them dragged
+                // to give one room and take it from the other.
+                Frame {
+                    padding: 0
+                    SplitView {
+                        width: fill
+                        height: 100
+
+                        Pane {
+                            implicitWidth: 140
+                            minWidth: 80
+                            Label { text: "Folders" }
+                        }
+                        Pane {
+                            Label { text: "Messages" }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

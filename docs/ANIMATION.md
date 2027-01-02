@@ -1558,7 +1558,7 @@ verify!(s.offset().abs() < 0.5);          // sprang back
 Build and run the suite like any other rdil Test project:
 
 ```powershell
-cargo test --manifest-path samples\animationguide\tests\Cargo.toml --target-dir target
+.\tools\test-app.ps1 samples\animationguide
 ```
 
 All nine cases pass: fade timing, frame-rate independence, the hide fade,
@@ -1697,5 +1697,5 @@ opacity, scale, rotation, transformOrigin, transform: [Translate, Rotation, Scal
 # deterministic pictures
 .\tools\preview.ps1 -App samples\animationguide -NoBuild --frame-time 16ms --tap-delay 0 --frames 30 --shot x.bmp
 # deterministic assertions
-cargo test --manifest-path samples\animationguide\tests\Cargo.toml --target-dir target
+.\tools\test-app.ps1 samples\animationguide
 ```

@@ -1,17 +1,18 @@
 # Blank -- the rdil app template (DIL's samples/blank).
 #
-#     cargo build -p blank --release        # -> target/release/blank.exe
+#     build.ps1 -Project samples\blank -Platform windows      # -> out\blank-win64\
 #
 # To start an app of your own, copy this directory, rename blank.dil and the component
 # inside it, change the name and id in WindowsManifest.json, and point build.rs and
 # main.rs at your files.
 [package]
 name = "blank"
-version.workspace = true
-edition.workspace = true
-license.workspace = true
-publish.workspace = true
-rust-version.workspace = true
+version = "1.0.0"
+edition = "2024"
+publish = false
+
+# its own workspace: rdil's crates are reached through rdil-install's patches (D76)
+[workspace]
 
 [[bin]]
 name = "blank"
@@ -34,16 +35,13 @@ hybrid_crt = ["rdil/hybrid_crt"]
 accessibility = ["rdil/accessibility"]
 
 [dependencies]
-rdil = { path = "../../crates/rdil" }
-rdil-ui = { path = "../../crates/rdil-ui" }
-rdil-core = { path = "../../crates/rdil-core" }
-rdil-render = { path = "../../crates/rdil-render" }
+rdil = "1"
+rdil-ui = "1"
+rdil-core = "1"
+rdil-render = "1"
 
 [build-dependencies]
-rdilc = { path = "../../rdilc" }
-
-[lints]
-workspace = true
+rdilc = "1"
 
 [package.metadata.rdil]
 version_name = "1.0"

@@ -1,0 +1,33 @@
+# @TITLE@
+
+An app made with rdil, for Android, Windows, Linux and macOS.
+
+## Build
+
+| | everything that machine can build | one platform |
+| --- | --- | --- |
+| Windows | `.\build.ps1` (or `build.bat`) | `.\build.ps1 -Platform windows -Run`, `.\build.ps1 -Install` (Android) |
+| Linux | `bash build.sh` | `bash build.sh --platform linux --run` |
+| macOS | `bash build.sh` | `bash build.sh --platform macos --run` |
+
+The scripts hand the work to rdil's own `build.ps1` / `build.sh`, whose options they take; the
+results are in the rdil checkout's `out/`. An Android build signs with the checkout's
+`keys/debug.keystore`; `RDIL_MAKE_DEBUG_KEY=1` has the first build make one.
+
+rdil is looked for from this folder up to the root of the drive: an rdil checkout, or a folder named
+`rdil` that is one. When it is somewhere else, set `RDIL_ROOT`, or name its folder in an `rdil-root.txt`
+here (`.gitignore` leaves it out: it is about one machine).
+
+**Plain cargo and IDEs.** rdil's crates are not on crates.io; the build scripts tell cargo where they
+are. For `cargo check` or rust-analyzer in this folder, run rdil's `tools\cargo-config.ps1 <this folder>`
+(or `tools/cargo-config.sh`) once.
+
+## What is where
+
+| | |
+| --- | --- |
+| `Manifest.json` | the name, the id, the version, the platforms, and `"rdil"`: the rdil it builds with, `"local"` (the checkout's own files) or a version like `"1.0.0"` |
+| `*Manifest.json`, `AndroidManifest.xml` | what one platform needs besides |
+| `Cargo.toml`, `build.rs` | the rdil modules the app uses, and the screens it is made of |
+| `main.rs`, `android.rs` | where the Rust starts |
+| `ui/` | the screens |

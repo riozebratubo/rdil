@@ -15,7 +15,7 @@
     is not) or "local" (the working tree; -LocalRdil forces it).
 
     Both files say where rdil is on this machine: keep them out of the app's git. Run this again
-    after changing "rdil" or the checkout. A member of this repository's workspace (samples\*)
+    after changing "rdil" or the checkout. A member of this repository's workspace (a suite)
     needs neither.
 
 .EXAMPLE

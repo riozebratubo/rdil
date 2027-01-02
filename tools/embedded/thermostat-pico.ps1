@@ -54,6 +54,9 @@ $ninja   = Join-Path $vs 'Common7\IDE\CommonExtensions\Microsoft\CMake\Ninja\nin
 $work    = Join-Path $root 'build\thermostat-pico'
 $pico    = Join-Path $root 'crates\rdil-host-embedded\pico'
 $app     = Join-Path $root 'samples\thermostat'
+# The app names rdil's crates by version: this tree's, as build.ps1 patches them in.
+. (Join-Path $root 'tools\rdil-install\use.ps1')
+$config  = (Get-RdilUse -App $app -Local).Config
 
 $ErrorActionPreference = 'Continue'
 Push-Location $app
@@ -64,13 +67,13 @@ try {
         $glyphs = Join-Path $root 'build\thermostat\glyphs.bin'
         New-Item -ItemType Directory -Force (Split-Path -Parent $glyphs) | Out-Null
         $env:THERMOSTAT_GLYPHS = ''
-        $out = & cargo build --release --bin thermostat 2>&1
+        $out = & cargo build --config $config --release --bin thermostat 2>&1
         if ($LASTEXITCODE -ne 0) { $out | Select-Object -Last 40 | ForEach-Object { "$_" }; throw 'thermostat-pico.ps1: the PC build failed' }
         & (Join-Path $app 'target\release\thermostat.exe') --tap 290,90 --tap 40,205 --bake-glyphs $glyphs (Join-Path $root 'build\thermostat\bake.bmp') | Out-Null
         if (-not (Test-Path $glyphs)) { throw 'thermostat-pico.ps1: the glyphs were not written' }
         $env:THERMOSTAT_GLYPHS = $glyphs
     } else { $env:THERMOSTAT_GLYPHS = '' }
-    $out = & cargo build --release --lib '-Zbuild-std=std,panic_abort' -Zjson-target-spec --target (Join-Path $pico 'thumbv8m.main-rdil-eabi.json') 2>&1
+    $out = & cargo build --config $config --release --lib '-Zbuild-std=std,panic_abort' -Zjson-target-spec --target (Join-Path $pico 'thumbv8m.main-rdil-eabi.json') 2>&1
     if ($LASTEXITCODE -ne 0) { $out | Select-Object -Last 40 | ForEach-Object { "$_" }; throw 'thermostat-pico.ps1: the Rust build failed' }
 } finally { Pop-Location }
 $lib = Join-Path $app 'target\thumbv8m.main-rdil-eabi\release\libthermostat_fw.a'

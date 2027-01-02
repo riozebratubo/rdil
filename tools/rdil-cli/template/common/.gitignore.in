@@ -1,0 +1,10 @@
+# where rdil is on this machine: rdil-root.txt, and what rdil's tools/cargo-config writes for plain cargo
+rdil-root.txt
+.cargo/
+rust-toolchain.toml
+
+target/
+build/
+out/
+*.keystore
+*.jks

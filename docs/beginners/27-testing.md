@@ -134,8 +134,7 @@ include!(concat!(env!("OUT_DIR"), "/dil_app.rs"));   // the screen, as module he
 rdil_test::rdil_test_main!();
 ```
 
-Run it with `cargo test --manifest-path tests\Cargo.toml` (in this repository, add
-`--target-dir target` to share the build). `.\tests\rdil-test.ps1` runs rdil's own suites.
+Run it from rdil's folder with `.\tools\test-app.ps1 <app>` (`tools/test-app.sh` on Linux and macOS). `.\tests\rdil-test.ps1` runs rdil's own suites.
 
 ## Going further
 

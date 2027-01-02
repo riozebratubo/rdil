@@ -240,7 +240,7 @@ prints both values when they differ and stops the test.
 ### Building and running it
 
 ```powershell
-cargo test --manifest-path samples/testingguide/tests/Cargo.toml --target-dir target --test split_test
+.\tools\test-app.ps1 samples\testingguide -Test split_test
 ```
 
 …or, for every suite of rdil's workspace at once (or some), `tests/rdil-test.ps1`
@@ -1500,7 +1500,7 @@ walks through using it.
 `tests/rdil-test.ps1` finds every test program of rdil's workspace that runs on rdil-test
 (a `[[test]]` with `harness = false`), builds them all in one cargo build, runs each as its
 own process, side by side, and prints one table. A sample's test crate (a workspace of its
-own, as `samples/testingguide/tests`) runs with `cargo test --manifest-path` instead.
+own, as `samples/testingguide/tests`) runs with `tools\test-app.ps1 <app>` instead.
 
 ```powershell
 .\tests\rdil-test.ps1                                     # every suite of the workspace
@@ -1578,13 +1578,13 @@ What a CI job runs is what you run locally, minus the window:
 # build + run, results as JUnit for the CI's test tab
 $failed = $false
 foreach ($t in 'split_test','rates_test','history_test','screen_test','splitter_dil_test') {
-    cargo test --manifest-path samples/testingguide/tests/Cargo.toml --target-dir target --test $t -- -silent -o "target\ci\$t.xml,junit" -o "-,txt"
+    .\tools\test-app.ps1 samples\testingguide -Test $t -TestArgs '-silent','-o',"target\ci\$t.xml,junit",'-o',"-,txt"
     if ($LASTEXITCODE) { $failed = $true }
 }
 if ($failed) { exit 1 }
 ```
 
-or simply `cargo test --manifest-path samples/testingguide/tests/Cargo.toml`.
+or simply `.\tools\test-app.ps1 samples\testingguide`.
 
 - **The exit code is the verdict**: each executable returns how many tests
   failed.
@@ -1703,7 +1703,7 @@ rdilc::build::app(&["../ui/x.dil", "x.test.dil"], &rdilc::build::Options { hooks
 ```
 
 ```powershell
-cargo test --manifest-path myapp\tests\Cargo.toml                 # build + run, one table each
+.\tools\test-app.ps1 myapp                                         # build + run, one table each
 cargo test ... --test logic_test -- "Suite/*" -v2 | -functions | -shuffle -repeat 3 | -update-goldens | -layout-check | -o r.xml,junit
 .\tests\rdil-test-device.ps1 -Package <crate> -Tests logic_test   # on the phone, no install
 .\tools\preview.ps1 -NoBuild --set p=1 --tap '100,200' --frame-time 16ms --frames 60 --shot s.bmp

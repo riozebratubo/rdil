@@ -2352,7 +2352,7 @@ why tests are worth writing even for a row of a list:
 ### Running them
 
 ```powershell
-cargo test --manifest-path samples\habits\tests\Cargo.toml --target-dir target   # build and run; one table
+.\tools\test-app.ps1 samples\habits   # build and run; one table
 ```
 
 or with the workspace's runner:

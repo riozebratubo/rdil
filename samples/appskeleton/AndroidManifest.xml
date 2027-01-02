@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  configChanges: a rotation, a fold, a font or display-size change is taken in place by
+  rdil instead of restarting the activity. launchMode singleTop: starting the app again
+  brings back the one that runs.
+
+  android.app.lib_name must stay "main": that is the library the app's `main` example
+  builds, and NativeActivity loads it by that name.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="org.dil.appskeleton">
+
+    <!-- GLES 3.0 is what rdil draws with. -->
+    <uses-feature android:glEsVersion="0x00030000" android:required="true" />
+
+    <supports-screens
+        android:anyDensity="true"
+        android:largeScreens="true"
+        android:normalScreens="true"
+        android:smallScreens="true" />
+
+    <application
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
+        android:hasCode="false"
+        android:extractNativeLibs="true"
+        android:allowBackup="true"
+        android:fullBackupOnly="false">
+
+        <activity
+            android:name="android.app.NativeActivity"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:screenOrientation="unspecified"
+            android:theme="@android:style/Theme.NoTitleBar"
+            android:configChanges="orientation|uiMode|screenLayout|screenSize|smallestScreenSize|layoutDirection|locale|fontScale|keyboard|keyboardHidden|navigation|mcc|mnc|density">
+
+            <!-- loads lib/<abi>/libmain.so, calls ANativeActivity_onCreate -->
+            <meta-data android:name="android.app.lib_name" android:value="main" />
+
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

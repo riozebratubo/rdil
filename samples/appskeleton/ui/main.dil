@@ -1,0 +1,68 @@
+// The window: the page with the top bar, the settings pushed over it, and the toasts
+// over both.
+//
+// Fullscreen is the `visibility` binding and nothing more: rdil applies it before the
+// first frame and keeps it on resume and after the keyboard. The settings page is a
+// route (app.nav): the toolbar's menu calls Nav.settings(), and the page goes back with
+// Nav.back() or the back key.
+
+import "globals.dil"
+import "toolbar.dil"
+import "toast.dil"
+import "settings_screen.dil"
+
+Main : ApplicationWindow
+{
+    id: mainWindow
+
+    visible: true
+    title: "App Skeleton"
+
+    visibility: App.isAndroid() && App.settingIsTrue("android_immersive")
+                ? Window.FullScreen : Window.AutomaticVisibility
+
+    Material.theme: App.theme.type === "dark" ? Material.Dark : Material.Light
+    Material.accent: App.theme.materialAccent
+
+    ToastManager {
+        id: toast
+        anchors.centerIn: parent
+        width: parent.width
+    }
+
+    StackView {
+        id: mainStackView
+        anchors.fill: parent
+
+        initialItem: mainPage
+
+        Page {
+            id: mainPage
+            header: Toolbar {}
+
+            ColumnLayout {
+                anchors.centerIn: parent
+                spacing: 12
+
+                Label {
+                    Layout.alignment: Dil.AlignHCenter
+                    text: "App Skeleton"
+                    font.pointSize: UI.fontSize * 2.2
+                    font.bold: true
+                    color: Material.foreground
+                }
+
+                Label {
+                    Layout.alignment: Dil.AlignHCenter
+                    text: "A minimal application skeleton."
+                    color: Material.foreground
+                    opacity: 0.7
+                }
+            }
+        }
+
+        SettingsScreen { id: settingsScreen }
+    }
+
+    Navigator { routes: Nav; stack: mainStackView }
+}

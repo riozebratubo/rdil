@@ -1,8 +1,8 @@
 # testingguide's tests (DIL's samples/testingguide/tests, ported): the app's business layer,
 # its database layer and its screen, headless. A workspace of its own, as the app is.
 #
-#     cargo test --manifest-path samples/testingguide/tests/Cargo.toml --target-dir target
-#     (or one suite: ... --test split_test)
+#     tools\test-app.ps1 samples\testingguide        (tools/test-app.sh samples/testingguide)
+#     (or one suite: ... -Test split_test)
 [package]
 name = "testingguide-tests"
 version = "0.0.0"
@@ -15,24 +15,19 @@ publish = false
 path = "lib.rs"
 
 [dependencies]
-rdil-ui = { path = "../../../crates/rdil-ui" }
-rdil-core = { path = "../../../crates/rdil-core" }
-rdil-render = { path = "../../../crates/rdil-render" }
-rdil-sql = { path = "../../../crates/rdil-sql" }
+rdil-ui = "1"
+rdil-core = "1"
+rdil-render = "1"
+rdil-sql = "1"
 # (the TestCase in splitter.test.dil is compiled into the library with the screen)
-rdil-test = { path = "../../../crates/rdil-test", features = ["screen"] }
+rdil-test = { version = "1", features = ["screen"] }
 
 [build-dependencies]
-rdilc = { path = "../../../rdilc" }
+rdilc = "1"
 
 [features]
 # the picture checks (screen_test's step 6): frames drawn through OpenGL
 grab = ["rdil-test/grab"]
-
-[patch.crates-io]
-cc = { path = "../../../third_party/cc" }
-find-msvc-tools = { path = "../../../third_party/find-msvc-tools" }
-shlex = { path = "../../../third_party/shlex" }
 
 [[test]]
 name = "split_test"

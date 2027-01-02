@@ -1,0 +1,45 @@
+// The app's screen.
+
+Main : Item {
+    id: app
+
+    property int taps: 0
+
+    Component.onCompleted: { Theme.dark = Screen.darkMode }
+    onActivated: { Theme.dark = Screen.darkMode }
+
+    ApplicationWindow {
+        anchors.fill: parent
+
+        header: ToolBar {
+            Label {
+                stretch: 1
+                leftPadding: 16
+                text: dTr("@TITLE@")
+                fontSize: Theme.titleFontSize
+            }
+        }
+
+        Item {
+            width: fill
+            height: fill
+
+            Label {
+                id: greeting
+                anchors.centerIn: parent
+                text: dTr("Hello from rdil")
+                fontSize: Theme.titleFontSize
+            }
+
+            Button {
+                anchors.horizontalCenter: greeting.horizontalCenter
+                anchors.top: greeting.bottom
+                anchors.topMargin: 24
+                highlighted: true
+                text: app.taps == 0 ? dTr("Tap me")
+                                    : dTr("Tapped %n time(s)", "", app.taps)
+                onClicked: { app.taps += 1 }
+            }
+        }
+    }
+}

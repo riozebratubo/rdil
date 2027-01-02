@@ -1,0 +1,4 @@
+// The app's one route, reached from the toolbar's menu.
+routes Nav
+
+route settings() -> SettingsScreen

@@ -10,7 +10,7 @@ fn main() {
     // every character the app shows is written in thermostat.dil: a face is 96 KB whole
     // and 45 KB cut to those
     let out = PathBuf::from(std::env::var_os("OUT_DIR").expect("OUT_DIR"));
-    let fonts = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../from-dil/dil/fonts/roboto-flex");
+    let fonts = rdilc::build::rdil_dir().join("from-dil/dil/fonts/roboto-flex");
     let sources = [Path::new(env!("CARGO_MANIFEST_DIR")).join("thermostat.dil")];
     for face in ["RobotoFlex-Regular.ttf", "RobotoFlex-Medium.ttf", "RobotoFlex-Bold.ttf"] {
         println!("cargo:rerun-if-changed={}", fonts.join(face).display());

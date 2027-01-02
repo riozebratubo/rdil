@@ -30,6 +30,7 @@ differs.
 ## Running it
 
 ```powershell
+.\tools\cargo-config.ps1 samples\thermostat            # once: where rdil is, for plain cargo
 cd samples\thermostat
 cargo run --release -- shot.bmp                      # a frame on a board in memory, as a picture
 cargo run --release -- --tap 290,90 shot.bmp         # ...after a tap

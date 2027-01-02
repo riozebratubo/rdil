@@ -273,7 +273,7 @@ try {
     $r = Use-Rdil '{ "rdil": "7.7.7.7.7" }'
     Check 'error: a five-part "rdil"' ((-not $r.Ok) -and (Flat $r.Log) -match 'a version is major\.minor\.patch\[\.build\]') $r.Log
     # A member of this repository's workspace is the working tree, whatever its manifest says.
-    $o = Tool use (Join-Path $rust 'samples\blank')
+    $o = Tool use (Join-Path $rust 'tests\proof')
     Check "a workspace member: the working tree, no config" ($script:code -eq 0 -and $o -match 'member=1' -and $o -match '(?m)^config=$' -and $o -match '(?m)^version=local') $o
     $o = Tool variants (Join-Path $rust 'samples\blank')
     Check 'variants: none listed, said' ($script:code -ne 0 -and (Flat $o) -match 'lists no variants') $o

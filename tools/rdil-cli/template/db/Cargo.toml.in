@@ -1,0 +1,40 @@
+# @TITLE@
+#
+# rdil's crates are named by version; the build scripts point cargo at the rdil that Manifest.json's
+# "rdil" picks.
+[package]
+name = "@SLUG@"
+version = "1.0.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[[bin]]
+name = "@SLUG@"
+path = "main.rs"
+
+# the same app on Android: libmain.so, which the build scripts make
+[[example]]
+name = "main"
+path = "android.rs"
+crate-type = ["cdylib"]
+required-features = ["android"]
+
+[features]
+default = ["sql"]
+sql = ["rdil/sql"]
+android = []
+# what build.ps1's -HybridCrt and -Accessibility turn on
+hybrid_crt = ["rdil/hybrid_crt"]
+accessibility = ["rdil/accessibility"]
+
+[dependencies]
+rdil = "1"
+rdil-ui = "1"
+rdil-core = "1"
+rdil-render = "1"
+rdil-sql = "1"
+
+[build-dependencies]
+rdilc = "1"

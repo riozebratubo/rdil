@@ -1,0 +1,91 @@
+// The app's screen: notes, kept in the database (Store, in globals.dil).
+
+import "globals.dil"
+
+Main : Item {
+    id: app
+
+    function addNote() {
+        if field.text != "" {
+            Store.add(field.text)
+            field.text = ""
+        }
+    }
+
+    // main.rs has opened the store by now; the desktop preview, which does not run it, does it here.
+    Component.onCompleted: { Theme.dark = Screen.darkMode; Store.open() }
+    onActivated: { Theme.dark = Screen.darkMode }
+
+    ApplicationWindow {
+        anchors.fill: parent
+
+        header: ToolBar {
+            Label {
+                stretch: 1
+                leftPadding: 16
+                text: dTr("@TITLE@")
+                fontSize: Theme.titleFontSize
+            }
+        }
+
+        VerticalLayout {
+            width: fill
+            height: fill
+
+            HorizontalLayout {
+                width: fill
+                height: content
+                padding: 16
+                spacing: 8
+
+                TextField {
+                    id: field
+                    stretch: 1
+                    placeholderText: dTr("A note")
+                    onAccepted: { app.addNote() }
+                }
+                Button {
+                    text: dTr("Add")
+                    highlighted: true
+                    enabled: field.text != ""
+                    onClicked: { app.addNote() }
+                }
+            }
+
+            Label {
+                visible: Store.problem != ""
+                width: fill
+                leftPadding: 16
+                rightPadding: 16
+                wrapMode: "Wrap"
+                color: Theme.error
+                text: Store.problem
+            }
+
+            ListView {
+                width: fill
+                stretch: 1
+                clip: true
+                model: Store.notes
+                delegate: HorizontalLayout {
+                    width: ListView.view.width
+                    height: content
+                    leftPadding: 16
+                    rightPadding: 8
+
+                    Label {
+                        stretch: 1
+                        alignment: "center"
+                        wrapMode: "Wrap"
+                        text: modelData.text
+                    }
+                    Button {
+                        flat: true
+                        text: dTr("Delete")
+                        onClicked: { Store.remove(modelData.id) }
+                    }
+                }
+            }
+        }
+    }
+}

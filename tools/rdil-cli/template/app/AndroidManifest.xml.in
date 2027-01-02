@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  What Android needs beside Manifest.json, which has the name and the version.
+
+  android.app.lib_name must stay "main": that is the library the build makes, and
+  NativeActivity loads it by that name.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="@ID@">
+
+    <!-- GLES 3.0 is what rdil draws with. -->
+    <uses-feature android:glEsVersion="0x00030000" android:required="true" />
+
+    <!-- An app that uses the network (rdil_net) asks for it here:
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    -->
+
+    <!-- hasCode=false: NativeActivity is the system's, so the APK has no Java. -->
+    <application
+        android:hasCode="false"
+        android:extractNativeLibs="true"
+        android:allowBackup="false">
+
+        <activity
+            android:name="android.app.NativeActivity"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:theme="@android:style/Theme.NoTitleBar"
+            android:configChanges="orientation|uiMode|screenLayout|screenSize|smallestScreenSize|layoutDirection|locale|fontScale|keyboard|keyboardHidden|navigation|mcc|mnc|density">
+
+            <meta-data android:name="android.app.lib_name" android:value="main" />
+
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

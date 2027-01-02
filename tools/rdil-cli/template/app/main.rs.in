@@ -1,0 +1,7 @@
+include!(concat!(env!("OUT_DIR"), "/dil_app.rs"));
+include!(concat!(env!("OUT_DIR"), "/dil_host_app.rs"));
+
+// The same on every platform: run() builds the screen and returns when the app closes.
+fn main() -> std::process::ExitCode {
+    dil_start(|app| app.run::<main::Main>())
+}

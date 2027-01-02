@@ -1,0 +1,49 @@
+//! The app's data: notes in a SQLite file. The screen reaches it through the Store global
+//! (ui/globals.dil), which this keeps up to date. The statements are in store.qry.
+
+use crate::globals::{Note, Store};
+use crate::qry;
+use rdil_sql::qry::Outcome;
+use rdil_ui::Cx;
+use std::cell::Cell;
+
+/// Says what went wrong on the screen, or clears what was said; true when it went well.
+fn ok(cx: &mut Cx, o: &Outcome) -> bool {
+    Store::set_problem(cx, if o.success { String::new() } else { o.summary() });
+    o.success
+}
+
+fn show(cx: &mut Cx) {
+    let all = qry::Notes::AllNotes::new().run_here();
+    if ok(cx, &all) {
+        let notes = all.rows.iter().map(|r| Note { id: r.id as i32, text: r.text.clone() }).collect();
+        Store::set_notes(cx, notes);
+    }
+}
+
+/// Opens the file in the app's own folder, making or upgrading its tables, and shows what is in
+/// it. Once: later calls do nothing.
+pub fn open(cx: &mut Cx) {
+    thread_local! {
+        static OPENED: Cell<bool> = const { Cell::new(false) };
+    }
+    if OPENED.replace(true) {
+        return;
+    }
+    let path = format!("{}/@SLUG@.db", rdil_ui::screen::platform::files_dir(cx));
+    if ok(cx, &qry::storedb::open(&path, rdil_sql::Options::default())) && ok(cx, &qry::storedb::migrate_here()) {
+        show(cx);
+    }
+}
+
+pub fn add(cx: &mut Cx, text: &str) {
+    if ok(cx, &qry::Notes::AddNote::new().set_text(text).run_here()) {
+        show(cx);
+    }
+}
+
+pub fn remove(cx: &mut Cx, id: i32) {
+    if ok(cx, &qry::Notes::RemoveNote::new().set_id(id.into()).run_here()) {
+        show(cx);
+    }
+}

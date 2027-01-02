@@ -1,0 +1,61 @@
+// What every screen reaches: `App`, the settings and the theme, and `UI`, the layout.
+// The Rust behind App is src/app_bridge.rs.
+
+// The theme the screens read as App.theme.<prop>.
+struct ThemeValue
+{
+    type: string
+    primaryColor: color
+    primaryBgColor: color
+    materialAccent: color
+}
+
+// ---- App ----------------------------------------------------------------------
+//
+// Settings are strings, "true" meaning true;
+// settingsRevision moves on every save, which is what a binding reading one
+// through setting() depends on.
+
+global App
+{
+    readonly property ThemeValue theme: { type: "dark", primaryColor: "#FFFFFF",
+                                          primaryBgColor: "#673AB7", materialAccent: "#673AB7" }
+    readonly property int themePresetIndex: 1
+    readonly property int settingsRevision: 0
+
+    // settings helpers
+    function setting(name: string) -> string reads(settingsRevision) native { return crate::app_bridge::setting(cx, &name); }
+    function settingIsTrue(name: string) -> bool reads(settingsRevision) native { return crate::app_bridge::setting_is_true(cx, &name); }
+    // setting(), read as a number.
+    function settingInt(name: string) -> int reads(settingsRevision) native { return crate::app_bridge::setting_int(cx, &name); }
+    function saveSetting(name: string, value: string) -> bool native { return crate::app_bridge::save_setting(cx, &name, &value); }
+
+    function getVersionNumber() -> string reads() native { return env!("RDIL_APP_VERSION").to_string(); }
+    function getVersionFull() -> string reads() native { return format!("{}{}", env!("RDIL_APP_VERSION"), option_env!("APP_REVISION").unwrap_or_default()); }
+
+    // rdil's own platform facts (rdil_ui::screen::platform).
+    function getOsName() -> string reads() native { return rdil_ui::screen::platform::system_info(cx).product_type.clone(); }
+    function isDesktop() -> bool reads() native { return rdil_ui::screen::platform::is_desktop(cx); }
+    function isMobile() -> bool reads() native { return rdil_ui::screen::platform::is_mobile(cx); }
+    function isAndroid() -> bool reads() native { return rdil_ui::screen::platform::os_name(cx) == "android"; }
+    function isWindows() -> bool reads() native { return rdil_ui::screen::platform::os_name(cx) == "windows"; }
+    function isLinux() -> bool reads() native { return rdil_ui::screen::platform::os_name(cx) == "linux"; }
+
+    function getWritablePath() -> string reads() native { return rdil_ui::screen::platform::files_dir(cx).to_string(); }
+    function copyFileTo(from: string, to: string) -> bool native { return crate::app_bridge::copy_file_to(&from, &to); }
+
+    function setThemeType(type: string) native { crate::app_bridge::set_theme_type(cx, &r#type); }
+    function applyThemePreset(index: int) native { crate::app_bridge::apply_theme_preset(cx, index); }
+}
+
+// ---- UI -----------------------------------------------------------------------
+//
+// fontSize starts from the stored setting (app_bridge.rs) and the settings screen writes it.
+
+global UI
+{
+    readonly property bool portrait: Screen.width < Screen.height
+
+    property int  fontSize: 17
+    property bool desktopLayout: !portrait
+}

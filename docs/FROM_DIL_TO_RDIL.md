@@ -473,7 +473,7 @@ rdil_test!(Store, starts_empty, {
 rdil_test_main!();
 ```
 
-Run them with `cargo test --manifest-path <app>/tests/Cargo.toml`. The samples
+Run them with `.\tools\test-app.ps1 <app>`. The samples
 `testingguide`, `btguide`, `habits` and `animationguide` have suites to copy.
 [TESTING.md](TESTING.md) is the whole guide.
 

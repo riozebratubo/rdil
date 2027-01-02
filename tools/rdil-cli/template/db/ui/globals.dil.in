@@ -1,0 +1,15 @@
+// What the screens and the Rust share. src/store.rs sets the properties and does the work.
+
+struct Note {
+    id: int
+    text: string
+}
+
+global Store {
+    readonly property list<Note> notes: []      // newest first
+    readonly property string problem: ""        // what the last call ran into; "" when it went well
+
+    function open() native { crate::store::open(cx); }
+    function add(text: string) native { crate::store::add(cx, &text); }
+    function remove(id: int) native { crate::store::remove(cx, id); }
+}

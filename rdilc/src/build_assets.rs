@@ -38,6 +38,7 @@ pub fn app_metadata() -> rdil_json::Value {
             }
             let mut list = rdil_json::array();
             for it in items {
+                let it = in_rdil(&it);
                 let p = Path::new(&it);
                 let full = if p.is_absolute() { it.clone() } else { Path::new(&app).join(&it).to_string_lossy().replace('\\', "/") };
                 list.push(full.into());
@@ -175,7 +176,8 @@ pub fn cut_words(item: &str) -> (&str, Option<bool>) {
 pub fn fonts(meta: &rdil_json::Value, more: &[String]) -> Vec<Font> {
     let mut out: Vec<Font> = Vec::new();
     for item in meta.get("fonts").elements().iter().map(|v| v.to_str("")).chain(more.iter().map(String::as_str)) {
-        let (item, cut) = cut_words(item);
+        let item = in_rdil(item);
+        let (item, cut) = cut_words(&item);
         // The family is after the last '=' and holds no slash, so a folder with '=' in it
         // stays whole.
         let (path, family) = match item.rsplit_once('=') {
@@ -209,6 +211,11 @@ pub fn fonts(meta: &rdil_json::Value, more: &[String]) -> Vec<Font> {
         }
     }
     out
+}
+
+/// A path with `${RDIL_DIR}` in it: rdil's own tree, wherever the app is.
+fn in_rdil(path: &str) -> String {
+    path.replace("${RDIL_DIR}", &crate::build::rdil_dir().to_string_lossy().replace('\\', "/"))
 }
 
 fn collect_fonts(dir: &Path, out: &mut Vec<std::path::PathBuf>) {

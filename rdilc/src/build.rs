@@ -276,6 +276,13 @@ fn tailorings(locales: &[String]) -> Vec<&'static str> {
     out
 }
 
+/// The rdil tree this rdilc is part of (`controls`, `from-dil`...): what an app that may be
+/// anywhere reaches rdil's own files by. `${RDIL_DIR}` in `[package.metadata.rdil]`'s paths.
+pub fn rdil_dir() -> PathBuf {
+    let here = Path::new(env!("CARGO_MANIFEST_DIR"));
+    here.parent().unwrap_or(here).to_path_buf()
+}
+
 /// rdil's own controls library: beside rdilc in the source tree. (An installed rdil
 /// finds it under its home; R16.)
 pub fn default_controls() -> String {

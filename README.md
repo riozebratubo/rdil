@@ -140,13 +140,19 @@ tools/preview.sh --app samples/demo                 # Linux and macOS
 
 ## Your own app
 
-Copy [`templates/app`](templates/app) to any folder, then rename `blank.dil`, the component
-inside it, and the name and id in each platform's manifest. Build it with this repository's
-script:
+The `rdil` command-line tool writes one, with a build script of its own for each platform. Build
+the tool once, then create the app in any folder:
 
 ```powershell
-.\build.ps1 ..\myapp -Platform windows -Run
+.\update-rdil-cli.ps1                                # Windows; ./update-rdil-cli.sh on Linux and macOS
+.\rdil.exe --create ..\myapp                         # --add-db for one with a database
+..\myapp\build.ps1 -Platform windows -Run
 ```
+
+`--from-skeleton` starts from a fuller app, [`samples/appskeleton`](samples/appskeleton), or from a
+copy of one of yours. The tool also lists and installs rdil versions; [its page](tools/rdil-cli/README.md)
+has the rest. By hand, copy [`templates/app`](templates/app), rename `blank.dil`, the component inside
+it, and the name and id in each platform's manifest, and build it with this repository's `build.ps1`.
 
 [Creating an app](docs/CREATING_AN_APP.md) goes from there to a finished app, one step at a
 time. Two things to know about an app outside this repository:
@@ -228,6 +234,7 @@ main gaps.
 | [`blank`](samples/blank) | the smallest app |
 | [`demo`](samples/demo) | a tour of the language and the controls |
 | [`notes`](samples/notes) | a small notes app |
+| [`appskeleton`](samples/appskeleton) | what `rdil --create --from-skeleton` copies: settings, themes, a database |
 | [`habits`](samples/habits) | the app that Creating an app builds |
 | [`controlsgallery`](samples/controlsgallery) | every control, in every style |
 | [`fetch`](samples/fetch), [`api`](samples/api) | networking from Rust, and with `.req` files |

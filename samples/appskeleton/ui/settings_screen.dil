@@ -1,0 +1,146 @@
+// Display, theme and font size, in one scrolling column. A route (app.nav): it goes
+// back with Nav.back(). Every control saves its setting as it changes. A control's
+// shown value is bound to the stored setting; the save moves App.settingsRevision, so
+// the binding comes back to the value just picked.
+
+import "globals.dil"
+import "settings_switch.dil"
+
+SettingsScreen : Pane
+{
+    id: settingsScreen
+
+    ColumnLayout {
+        anchors.fill: parent
+        spacing: 0
+
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.bottomMargin: 4
+
+            RoundButton {
+                // A drawn icon, not a "‹": the glyph sits low in the circle.
+                icon.source: "icons/arrow_back.svg"
+                highlighted: true
+                onClicked: Nav.back()
+            }
+
+            Column {
+                Layout.leftMargin: 8
+                Layout.alignment: Dil.AlignVCenter
+                Text {
+                    text: "App Skeleton — Settings"
+                    font.bold: true
+                    color: Material.foreground
+                }
+                Text {
+                    text: "Version: " + App.getVersionFull()
+                    color: Material.foreground
+                    opacity: 0.7
+                }
+            }
+        }
+
+        Flickable {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            contentWidth: width
+            contentHeight: generalCol.height
+            clip: true
+
+            Column {
+                id: generalCol
+                width: parent.width
+                spacing: 10
+                padding: 10
+
+                // Android only: immersive fullscreen.
+                Text {
+                    visible: App.isAndroid()
+                    text: "Display"
+                    font.bold: true
+                    color: Material.foreground
+                }
+
+                SettingsSwitch {
+                    visible: App.isAndroid()
+                    width: generalCol.width - 20
+                    text: "Fullscreen (immersive)"
+                    checked: App.settingIsTrue("android_immersive")
+                    onToggled: {
+                        App.saveSetting("android_immersive", checked ? "true" : "false")
+                        Platform.setFullScreen(checked)
+                    }
+                }
+
+                Text {
+                    visible: App.isAndroid()
+                    width: parent.width - 20
+                    wrapMode: Text.WordWrap
+                    text: "Hides the status and navigation bars."
+                    color: Material.foreground
+                    opacity: 0.6
+                    font.pointSize: Math.max(8, UI.fontSize * 0.7)
+                }
+
+                Text { text: "App theme"; font.bold: true; color: Material.foreground }
+
+                SettingsSwitch {
+                    width: generalCol.width - 20
+                    text: "Use dark theme"
+                    checked: App.theme.type === "dark"
+                    onToggled: App.setThemeType(checked ? "dark" : "light")
+                }
+
+                Row {
+                    spacing: 8
+                    Repeater {
+                        model: 8
+                        delegate: AbstractButton {
+                            id: swatchButton
+                            required property int index
+                            readonly property list<color> swatchColors: [
+                                "#FF607D8B", "#FF673AB7", "#FF009688", "#FFFF5722",
+                                "#FFE91E63", "#FFFF8F00", "#FF795548", "#FF388E3C"
+                            ]
+                            readonly property bool isSelected: App.themePresetIndex === index
+                            width: 36
+                            height: 36
+                            onClicked: App.applyThemePreset(index)
+                            contentItem: Rectangle {
+                                anchors.fill: parent
+                                radius: width / 2
+                                color: swatchButton.swatchColors[swatchButton.index]
+                                border.color: swatchButton.isSelected ? "white" : "transparent"
+                                border.width: 2
+                            }
+                            background: Item {}
+                        }
+                    }
+                }
+
+                Text { text: "App font size"; font.bold: true; color: Material.foreground }
+                Row {
+                    spacing: 12
+                    SpinBox {
+                        id: fontSizeSpinBox
+                        from: 6
+                        to: 22
+                        value: App.settingInt("app_font_size")
+                        onValueModified: {
+                            App.saveSetting("app_font_size", "{value}")
+                            UI.fontSize = value
+                        }
+                    }
+                    Text {
+                        anchors.verticalCenter: fontSizeSpinBox.verticalCenter
+                        text: "Sample text"
+                        font.pointSize: fontSizeSpinBox.value
+                        color: Material.foreground
+                    }
+                }
+            }
+            ScrollBar.vertical: ScrollBar {}
+        }
+    }
+}

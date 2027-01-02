@@ -14,9 +14,10 @@ dependencies = [
 
 [[package]]
 name = "rdil-bt"
-version = "1.0.0+6"
+version = "1.0.0+7"
 dependencies = [
  "rdil-core",
+ "rdil-dbus",
  "rdil-host-android",
  "rdil-sys",
  "rdil-ui",
@@ -24,15 +25,22 @@ dependencies = [
 
 [[package]]
 name = "rdil-color"
-version = "1.0.0+6"
+version = "1.0.0+7"
 
 [[package]]
 name = "rdil-core"
-version = "1.0.0+6"
+version = "1.0.0+7"
+
+[[package]]
+name = "rdil-dbus"
+version = "1.0.0+7"
+dependencies = [
+ "rdil-sys",
+]
 
 [[package]]
 name = "rdil-host-android"
-version = "1.0.0+6"
+version = "1.0.0+7"
 dependencies = [
  "rdil-core",
  "rdil-render",
@@ -43,25 +51,25 @@ dependencies = [
 
 [[package]]
 name = "rdil-image"
-version = "1.0.0+6"
+version = "1.0.0+7"
 
 [[package]]
 name = "rdil-json"
-version = "1.0.0+6"
+version = "1.0.0+7"
 dependencies = [
  "rdil-sys",
 ]
 
 [[package]]
 name = "rdil-regex"
-version = "1.0.0+6"
+version = "1.0.0+7"
 dependencies = [
  "rdil-text",
 ]
 
 [[package]]
 name = "rdil-render"
-version = "1.0.0+6"
+version = "1.0.0+7"
 dependencies = [
  "rdil-core",
  "rdil-shaders",
@@ -71,15 +79,15 @@ dependencies = [
 
 [[package]]
 name = "rdil-shaders"
-version = "1.0.0+6"
+version = "1.0.0+7"
 
 [[package]]
 name = "rdil-sys"
-version = "1.0.0+6"
+version = "1.0.0+7"
 
 [[package]]
 name = "rdil-test"
-version = "1.0.0+6"
+version = "1.0.0+7"
 dependencies = [
  "rdil-core",
  "rdil-regex",
@@ -87,7 +95,7 @@ dependencies = [
 
 [[package]]
 name = "rdil-text"
-version = "1.0.0+6"
+version = "1.0.0+7"
 dependencies = [
  "rdil-core",
  "rdil-sys",
@@ -95,7 +103,7 @@ dependencies = [
 
 [[package]]
 name = "rdil-ui"
-version = "1.0.0+6"
+version = "1.0.0+7"
 dependencies = [
  "rdil-color",
  "rdil-core",
@@ -106,3 +114,15 @@ dependencies = [
  "rdil-sys",
  "rdil-text",
 ]
+
+[[patch.unused]]
+name = "cc"
+version = "1.13.0"
+
+[[patch.unused]]
+name = "find-msvc-tools"
+version = "0.1.17"
+
+[[patch.unused]]
+name = "shlex"
+version = "2.0.1"

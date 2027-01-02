@@ -1,11 +1,13 @@
 //! rdil-install: rdil's versions from the command line (lib.rs has the layout).
 
-use rdil_install::{Place, ensure, list, resolve, slash, use_app, variants, version};
+use rdil_install::{Place, ensure, install_github, install_local, list, resolve, slash, use_app, variants, version};
 use std::path::PathBuf;
 use std::process::ExitCode;
 
 const USAGE: &str = "usage: rdil-install [--home <dir>] [--tree <rust dir>] <command>
   install <version or selector> [--force]   install a version (the one a selector picks)
+  install <version or selector> --github [--force]   ...from rdil's GitHub repository (RDIL_GITHUB_REPO)
+  install <version> --local [--force]       this working tree's files, as they are, as that version
   list                                      the installed versions
   resolve <selector>                        the version a selector picks
   use <app folder> [--local] [--config-out <file>]
@@ -53,6 +55,7 @@ fn real() -> Result<(), String> {
     };
     let force = flag(&mut args, "--force");
     let local = flag(&mut args, "--local");
+    let github = flag(&mut args, "--github");
     if args.is_empty() || flag(&mut args, "--help") || flag(&mut args, "-h") {
         println!("{USAGE}");
         return Ok(());
@@ -112,11 +115,22 @@ fn real() -> Result<(), String> {
         "install" => {
             let p = Place::new(home.as_deref(), tree.as_deref())?;
             let sel = one(&args)?;
-            let v = resolve(&p, &sel)?;
-            if v != sel {
-                eprintln!("-- rdil \"{sel}\" is {v}");
+            if local && github {
+                return Err("--local and --github: one of them".into());
             }
-            let root = ensure(&p, &v, force)?;
+            let (v, root) = if local {
+                let root = install_local(&p, &sel, force)?;
+                (sel, root)
+            } else if github {
+                install_github(&p, &sel, force)?
+            } else {
+                let v = resolve(&p, &sel)?;
+                if v != sel {
+                    eprintln!("-- rdil \"{sel}\" is {v}");
+                }
+                let root = ensure(&p, &v, force)?;
+                (v, root)
+            };
             println!("rdil {v}: {}", slash(&root));
         }
         "use" => {

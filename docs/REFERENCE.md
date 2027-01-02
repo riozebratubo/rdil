@@ -2926,7 +2926,7 @@ folder with the app's fonts (about 290 KB; see `crates/rdil-test/fonts/roboto-fl
 ```toml
 # Cargo.toml
 [package.metadata.rdil]
-fonts = ["../../controls/fonts/roboto-flex"]
+fonts = ["${RDIL_DIR}/from-dil/dil/fonts/roboto-flex"]   # ${RDIL_DIR}: rdil's own tree
 ```
 
 ```rust
@@ -14266,7 +14266,7 @@ scripts then take the build over -- is in RDIL_VERSIONS.md, "Which rdil checkout
 app".
 
 Always the working tree, whatever the manifest says: an app that is a member of
-this repository's workspace (`samples/*`, the suites), whose `Cargo.toml` names rdil's crates by
+this repository's workspace (the suites), whose `Cargo.toml` names rdil's crates by
 path; and `build.ps1 -LocalRdil`, `build.sh --local-rdil` or `RDIL_LOCAL=1`, for changing
 rdil and an app together before the change has a version. The build says what it chose:
 
@@ -15320,8 +15320,7 @@ harness = false                     # rdil-test's runner, not cargo's
 rdilc::build::app(&["../counter.dil", "counter.test.dil"], &rdilc::build::Options { hooks: true, ..Default::default() });
 ```
 
-`cargo test -p counter-tests` (or `--manifest-path tests/Cargo.toml` for an app outside
-the workspace) builds and runs it. `tests\rdil-test.ps1` goes further: it finds every
+`tools\test-app.ps1 <app>` (`tools/test-app.sh`) builds and runs it, wherever the app is. `tests\rdil-test.ps1` goes further: it finds every
 test program on rdil-test in the workspace (a `[[test]]` with `harness = false`),
 builds them all once, runs each as its own process, side by side, and prints one
 summary table; `-Filter` picks suites by name and `-Test` tests inside them.

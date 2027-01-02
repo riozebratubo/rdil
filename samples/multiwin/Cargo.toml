@@ -1,11 +1,12 @@
 # multiwin -- DIL's samples/multiwin, on rdil (made by tools/r9/new_sample.py).
 [package]
 name = "multiwin"
-version.workspace = true
-edition.workspace = true
-license.workspace = true
-publish.workspace = true
-rust-version.workspace = true
+version = "1.0.0"
+edition = "2024"
+publish = false
+
+# its own workspace: rdil's crates are reached through rdil-install's patches (D76)
+[workspace]
 
 [[bin]]
 name = "multiwin"
@@ -27,16 +28,13 @@ accessibility = ["rdil/accessibility"]
 opengl_fallback = ["rdil/opengl_fallback"]
 
 [dependencies]
-rdil = { path = "../../crates/rdil" }
-rdil-ui = { path = "../../crates/rdil-ui" }
-rdil-core = { path = "../../crates/rdil-core" }
-rdil-render = { path = "../../crates/rdil-render" }
+rdil = "1"
+rdil-ui = "1"
+rdil-core = "1"
+rdil-render = "1"
 
 [build-dependencies]
-rdilc = { path = "../../rdilc" }
-
-[lints]
-workspace = true
+rdilc = "1"
 
 [package.metadata.rdil]
 version_name = "1.0"

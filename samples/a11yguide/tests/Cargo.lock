@@ -27,33 +27,33 @@ version = "0.1.17"
 
 [[package]]
 name = "rdil-color"
-version = "1.0.0+6"
+version = "1.0.0+7"
 
 [[package]]
 name = "rdil-core"
-version = "1.0.0+6"
+version = "1.0.0+7"
 
 [[package]]
 name = "rdil-image"
-version = "1.0.0+6"
+version = "1.0.0+7"
 
 [[package]]
 name = "rdil-json"
-version = "1.0.0+6"
+version = "1.0.0+7"
 dependencies = [
  "rdil-sys",
 ]
 
 [[package]]
 name = "rdil-regex"
-version = "1.0.0+6"
+version = "1.0.0+7"
 dependencies = [
  "rdil-text",
 ]
 
 [[package]]
 name = "rdil-render"
-version = "1.0.0+6"
+version = "1.0.0+7"
 dependencies = [
  "rdil-core",
  "rdil-shaders",
@@ -63,22 +63,22 @@ dependencies = [
 
 [[package]]
 name = "rdil-shaders"
-version = "1.0.0+6"
+version = "1.0.0+7"
 
 [[package]]
 name = "rdil-sqlite"
-version = "1.0.0+6"
+version = "1.0.0+7"
 dependencies = [
  "cc",
 ]
 
 [[package]]
 name = "rdil-sys"
-version = "1.0.0+6"
+version = "1.0.0+7"
 
 [[package]]
 name = "rdil-test"
-version = "1.0.0+6"
+version = "1.0.0+7"
 dependencies = [
  "rdil-core",
  "rdil-regex",
@@ -88,7 +88,7 @@ dependencies = [
 
 [[package]]
 name = "rdil-text"
-version = "1.0.0+6"
+version = "1.0.0+7"
 dependencies = [
  "rdil-core",
  "rdil-sys",
@@ -96,7 +96,7 @@ dependencies = [
 
 [[package]]
 name = "rdil-ui"
-version = "1.0.0+6"
+version = "1.0.0+7"
 dependencies = [
  "rdil-color",
  "rdil-core",
@@ -110,7 +110,7 @@ dependencies = [
 
 [[package]]
 name = "rdilc"
-version = "1.0.0+6"
+version = "1.0.0+7"
 dependencies = [
  "rdil-core",
  "rdil-image",

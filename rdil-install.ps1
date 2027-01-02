@@ -23,6 +23,8 @@
     .\rdil-install.ps1 1.0.0.7
     .\rdil-install.ps1 1.0.0.7 -Force
     .\rdil-install.ps1 1.*          # a selector: the newest 1.x.x.x
+    .\rdil-install.ps1 1.0.0.7 -GitHub   # the tag of rdil's GitHub repository, not this one's
+    .\rdil-install.ps1 1.0.0.8 -Local    # this checkout's files, as they are, as 1.0.0.8
     .\rdil-install.ps1 -List
 #>
 [CmdletBinding()]
@@ -30,6 +32,10 @@ param(
     [Parameter(Position = 0)] [string] $Version,
     [switch] $Force,
     [switch] $List,
+    # From rdil's GitHub repository (RDIL_GITHUB_REPO names another), whatever tags are here.
+    [switch] $GitHub,
+    # The working tree, uncommitted changes and new files included; no tag is needed.
+    [switch] $Local,
     # Where versions go; the default is $env:RDIL_HOME, else C:\RDIL.
     [string] $RdilHome
 )
@@ -42,8 +48,10 @@ try {
     if ($List) {
         Invoke-RdilInstall @a list | ForEach-Object { Write-Host $_ }
     } else {
-        if (-not $Version) { throw 'usage: .\rdil-install.ps1 <version> [-Force] [-RdilHome <dir>]   or   .\rdil-install.ps1 -List' }
+        if (-not $Version) { throw 'usage: .\rdil-install.ps1 <version> [-GitHub | -Local] [-Force] [-RdilHome <dir>]   or   .\rdil-install.ps1 -List' }
         if ($Force) { $a += '--force' }
+        if ($GitHub) { $a += '--github' }
+        if ($Local) { $a += '--local' }
         Invoke-RdilInstall @a install $Version | ForEach-Object { Write-Host $_ }
     }
 } catch {

@@ -41,3 +41,15 @@ samples/*/Cargo.lock
 /keys/
 *.keystore
 *.jks
+
+# what tools/cargo-config writes into a sample for plain cargo: where rdil is on this machine
+samples/**/.cargo/
+samples/**/rust-toolchain.toml
+samples/*/tests/Cargo.lock
+
+# the rdil command-line tool update-rdil-cli.ps1 / .sh build, and the app `rdil --create --from-skeleton`
+# copies on this machine when it is not samples/appskeleton
+/rdil.exe
+/rdil-linux-*
+/rdil-macos
+/rdil-skeleton.txt

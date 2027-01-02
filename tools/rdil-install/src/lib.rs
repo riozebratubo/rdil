@@ -17,7 +17,8 @@
 //!
 //! A version is the git tag of the same name in this repository (`RDIL_INSTALL_REPO` names
 //! another), and its `rdil_version.txt` (`rdil_version.txt` at an older tag) must say the
-//! same version.
+//! same version. Two more sources, when asked for by name: a tag of rdil's GitHub repository
+//! ([`install_github`]) and the working tree as it is ([`install_local`]).
 
 pub mod json;
 pub mod toml;
@@ -62,6 +63,8 @@ impl Place {
         };
         let repo = match env("RDIL_INSTALL_REPO") {
             Some(r) => PathBuf::from(r),
+            // rdil's own repository; the one above it for a tree that is a folder of another
+            None if tree.join(".git").exists() => tree.clone(),
             None => tree.parent().map(Path::to_path_buf).unwrap_or_else(|| tree.clone()),
         };
         Ok(Place { home, repo, tree })
@@ -170,7 +173,8 @@ fn now() -> String {
     format!("{y:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}", rem / 3600, rem / 60 % 60, rem % 60)
 }
 
-fn mark_line(root: &Path, key: &str) -> Option<String> {
+/// What a version's installed.txt says after `key` ("commit ", "from "...).
+pub fn mark_line(root: &Path, key: &str) -> Option<String> {
     let t = std::fs::read_to_string(root.join("installed.txt")).ok()?;
     t.lines().find_map(|l| l.strip_prefix(key).map(|r| r.trim().to_string()))
 }
@@ -199,10 +203,24 @@ fn tar() -> Command {
     Command::new("tar")
 }
 
+/// Where a version's files come from.
+enum Source<'a> {
+    /// the tag of its name in [`Place::repo`]
+    Tag,
+    /// the same, `Place::repo` being a clone of this repository
+    GitHub(&'a str),
+    /// [`Place::tree`]'s files as they are, given the version
+    Local,
+}
+
 /// `<RDIL_HOME>/<version>`, installed: as it was, or made now (DIL's dil_install_ensure).
 /// One install at a time per version (a lock beside the folder); one that waited finds it
 /// done.
 pub fn ensure(p: &Place, v: &str, force: bool) -> Res<PathBuf> {
+    install(p, v, force, &Source::Tag)
+}
+
+fn install(p: &Place, v: &str, force: bool, source: &Source) -> Res<PathBuf> {
     if !version::is_version(v) {
         return Err(version::not_a_version(v));
     }
@@ -225,13 +243,18 @@ pub fn ensure(p: &Place, v: &str, force: bool) -> Res<PathBuf> {
     if mark.is_file() && !force {
         return Ok(root); // another install made it while this one waited
     }
-    let Some(commit) = tag_commit(p, v) else {
+    let local = matches!(source, Source::Local);
+    let found = if local { git(&p.tree, &["rev-parse", "HEAD"]) } else { tag_commit(p, v) };
+    let Some(commit) = found else {
+        if local {
+            return Err(format!("rdil install: {} is not a git checkout with a commit in it: which of its files are rdil's is asked of git", slash(&p.tree)));
+        }
         return Err(format!("rdil install: there is no tag \"{v}\" in {}. An rdil version is installed from the tag of the same name (`git tag {v} <commit>`, no \"v\"); `git fetch --tags` brings ones made elsewhere.", slash(&p.repo)));
     };
-    say(&format!("{v} ({commit}) into {}", slash(&root)));
+    say(&format!("{v} ({}{commit}) into {}", if local { "this checkout's files, on " } else { "" }, slash(&root)));
     // rdil at the tag's root (its own repository), or under rust/ (an older tag); an rdil from
     // before installable versions has neither.
-    let at_root = git(&p.repo, &["cat-file", "-e", &format!("{commit}:rdil_version.txt")]).is_some();
+    let at_root = local || git(&p.repo, &["cat-file", "-e", &format!("{commit}:rdil_version.txt")]).is_some();
     if !at_root && git(&p.repo, &["cat-file", "-e", &format!("{commit}:rust/rdil_version.txt")]).is_none() {
         return Err(format!("rdil install: tag {v} ({commit}) has no rdil_version.txt: it predates installable rdil versions"));
     }
@@ -243,27 +266,33 @@ pub fn ensure(p: &Place, v: &str, force: bool) -> Res<PathBuf> {
         let _ = std::fs::remove_dir_all(&root);
         e
     };
-    // rust/ and dil/ at the tag, through a tar file in the folder itself (a relative name:
-    // no drive letter for tar to misread)
-    let tar_name = ".archive.tar";
-    let tar_path = root.join(tar_name);
-    // The whole tree into rust/ (rdil's repository: its third_party/ is its own); an older tag's
-    // rust/, with dil/ when it has one (rust/'s crates found DIL's fetched libraries there).
-    let mut archive = Command::new("git");
-    archive.arg("-C").arg(&p.repo).args(["archive", "--format=tar", "-o"]).arg(&tar_path);
-    if at_root {
-        archive.arg("--prefix=rust/").arg(&commit);
-    } else {
-        archive.arg(&commit).arg("rust");
-        if git(&p.repo, &["cat-file", "-e", &format!("{commit}:dil")]).is_some() {
-            archive.arg("dil");
-        }
-    }
-    run(&format!("git archive {v}"), &mut archive).map_err(fail)?;
-    let unpacked = run("unpacking rust/ and dil/", tar().current_dir(&root).args(["-xf", tar_name]));
-    let _ = std::fs::remove_file(&tar_path);
-    unpacked.map_err(fail)?;
     let tree = root.join("rust");
+    let mut changed = false;
+    if local {
+        changed = git(&p.tree, &["status", "--porcelain"]).is_some_and(|s| !s.is_empty());
+        copy_working_tree(&p.tree, &tree).and_then(|()| stamp(&tree, v)).map_err(fail)?;
+    } else {
+        // rust/ and dil/ at the tag, through a tar file in the folder itself (a relative name:
+        // no drive letter for tar to misread)
+        let tar_name = ".archive.tar";
+        let tar_path = root.join(tar_name);
+        // The whole tree into rust/ (rdil's repository: its third_party/ is its own); an older tag's
+        // rust/, with dil/ when it has one (rust/'s crates found DIL's fetched libraries there).
+        let mut archive = Command::new("git");
+        archive.arg("-C").arg(&p.repo).args(["archive", "--format=tar", "-o"]).arg(&tar_path);
+        if at_root {
+            archive.arg("--prefix=rust/").arg(&commit);
+        } else {
+            archive.arg(&commit).arg("rust");
+            if git(&p.repo, &["cat-file", "-e", &format!("{commit}:dil")]).is_some() {
+                archive.arg("dil");
+            }
+        }
+        run(&format!("git archive {v}"), &mut archive).map_err(fail)?;
+        let unpacked = run("unpacking rust/ and dil/", tar().current_dir(&root).args(["-xf", tar_name]));
+        let _ = std::fs::remove_file(&tar_path);
+        unpacked.map_err(fail)?;
+    }
     let says = tree_version(&tree).unwrap_or_default();
     if !version::same(&says, v) {
         return Err(fail(format!("rdil install: tag {v} ({commit}) is rdil \"{says}\" by its rust/rdil_version.txt. Tag the commit whose rdil_version.txt says {v}.")));
@@ -278,14 +307,117 @@ pub fn ensure(p: &Place, v: &str, force: bool) -> Res<PathBuf> {
     if !said.strip_prefix("rdilc ").is_some_and(|s| version::same(s, v)) {
         return Err(format!("rdil install: {} says \"{said}\", not \"rdilc {v}\"", slash(&rdilc)));
     }
-    std::fs::write(&mark, format!("version {v}\ncommit {commit}\ninstalled {}\nfrom {}\n", now(), slash(&p.repo))).map_err(|e| format!("rdil install: cannot write {}: {e}", slash(&mark)))?;
+    let from = match source {
+        Source::Tag => slash(&p.repo),
+        Source::GitHub(url) => format!("{url}\nsource github"),
+        Source::Local => format!("{}\nsource local\nchanged {}", slash(&p.tree), if changed { "yes" } else { "no" }),
+    };
+    std::fs::write(&mark, format!("version {v}\ncommit {commit}\ninstalled {}\nfrom {from}\n", now())).map_err(|e| format!("rdil install: cannot write {}: {e}", slash(&mark)))?;
     say(&format!("{v} done ({})", slash(&root)));
     drop(lock);
     Ok(root)
 }
 
+/// The files git knows of in `from` or would take (new ones included, ignored ones not), as they
+/// are now, into `to`. Reads the checkout only: its index stays as it was.
+fn copy_working_tree(from: &Path, to: &Path) -> Res<()> {
+    let list = git(from, &["ls-files", "-co", "--exclude-standard", "-z"]).ok_or_else(|| format!("rdil install: git could not list the files of {}", slash(from)))?;
+    for f in list.split('\0').filter(|f| !f.is_empty()) {
+        let src = from.join(f);
+        if !src.is_file() {
+            continue; // deleted, and not committed yet
+        }
+        let dst = to.join(f);
+        if let Some(d) = dst.parent() {
+            std::fs::create_dir_all(d).map_err(|e| format!("rdil install: cannot make {}: {e}", slash(d)))?;
+        }
+        std::fs::copy(&src, &dst).map_err(|e| format!("rdil install: cannot copy {}: {e}", slash(&src)))?;
+    }
+    Ok(())
+}
+
+/// Has the copy in `tree` say it is version `v`: rdil_version.txt (rdilc's too) and
+/// rdil::VERSION. Not Cargo.toml's: an app names the crates as "1", which a 9.8.7 is not.
+fn stamp(tree: &Path, v: &str) -> Res<()> {
+    let put = |p: &Path, text: String| std::fs::write(p, text).map_err(|e| format!("rdil install: cannot write {}: {e}", slash(p)));
+    put(&tree.join("rdil_version.txt"), format!("{v}\n"))?;
+    let lib = tree.join("crates/rdil/src/lib.rs");
+    let mut text = std::fs::read_to_string(&lib).map_err(|e| format!("rdil install: cannot read {}: {e}", slash(&lib)))?;
+    let n: Vec<&str> = v.split('.').chain(["0"]).take(4).collect();
+    let spelt = if n[3] == "0" { n[..3].join(".") } else { n.join(".") };
+    for (key, value) in [
+        ("pub const VERSION: Version = ", format!("Version {{ major: {}, minor: {}, patch: {}, build: {} }}", n[0], n[1], n[2], n[3])),
+        ("pub const VERSION_STRING: &str = ", format!("\"{spelt}\"")),
+    ] {
+        let at = text.find(key).map(|i| i + key.len()).ok_or_else(|| format!("rdil install: no \"{key}\" in {}", slash(&lib)))?;
+        let end = text[at..].find(';').map_or(text.len(), |i| at + i);
+        text.replace_range(at..end, &value);
+    }
+    put(&lib, text)
+}
+
+/// The working tree as it is now, uncommitted changes and new files included, installed as
+/// version `v`. One that is there already is an error, unless `force`.
+pub fn install_local(p: &Place, v: &str, force: bool) -> Res<PathBuf> {
+    if !version::is_version(v) {
+        return Err(version::not_a_version(v));
+    }
+    if v.split('.').any(|n| n.len() > 2) {
+        return Err(format!("rdil install: {v}: each part of rdil's version is under 100 (rdil::Version::hex)"));
+    }
+    p.checked_home()?;
+    if !force && p.root(v).join("installed.txt").is_file() {
+        return Err(format!("rdil install: {v} is installed already ({}); --force (rdil-install.ps1 -Force) replaces it", slash(&p.root(v))));
+    }
+    install(p, v, force, &Source::Local)
+}
+
+/// rdil's repository on GitHub, or the one `RDIL_GITHUB_REPO` names.
+pub fn github_repo() -> String {
+    std::env::var("RDIL_GITHUB_REPO").ok().filter(|v| !v.is_empty()).unwrap_or_else(|| "https://github.com/riozebratubo/rdil.git".into())
+}
+
+/// The version `sel` picks among the GitHub repository's tags, installed from there: that tag
+/// alone is fetched, into a temporary folder.
+pub fn install_github(p: &Place, sel: &str, force: bool) -> Res<(String, PathBuf)> {
+    version::selector(sel)?;
+    p.checked_home()?;
+    let url = github_repo();
+    say(&format!("looking for \"{sel}\" in {url}"));
+    // (GIT_TERMINAL_PROMPT: an address that is wrong fails, rather than asks for a password)
+    let listed = Command::new("git").args(["ls-remote", "--tags", "--refs", &url]).env("GIT_TERMINAL_PROMPT", "0").output().map_err(|e| format!("rdil install: git could not start: {e}"))?;
+    if !listed.status.success() {
+        return Err(format!("rdil install: could not read the versions of {url}:\n{}", String::from_utf8_lossy(&listed.stderr).trim()));
+    }
+    let text = String::from_utf8_lossy(&listed.stdout);
+    let mut has: Vec<&str> = text.lines().filter_map(|l| l.split("refs/tags/").nth(1)).map(str::trim).filter(|t| version::is_version(t)).collect();
+    has.sort_by(|a, b| version::compare(a, b));
+    let Some(v) = version::pick(sel, has.iter().copied())? else {
+        let what = if has.is_empty() { "It has no versions at all yet (no tag like 1.0.0).".to_string() } else { format!("It has: {}.", has.join(", ")) };
+        return Err(format!("rdil \"{sel}\": no such version in {url}. {what}"));
+    };
+    let root = p.root(v);
+    if !force && root.join("installed.txt").is_file() && rdilc_of(&root).is_file() {
+        say(&format!("{v} is installed already ({})", slash(&root)));
+        return Ok((v.to_string(), root));
+    }
+    let tmp = std::env::temp_dir().join(format!("rdil-install-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&tmp);
+    let mut clone = Command::new("git");
+    clone.args(["clone", "-q", "--no-checkout", "--depth", "1", "--branch", v, &url]).arg(&tmp).env("GIT_TERMINAL_PROMPT", "0");
+    let made = run(&format!("fetching {v}"), &mut clone).and_then(|_| {
+        let there = Place { repo: tmp.clone(), ..p.clone() };
+        install(&there, v, force, &Source::GitHub(&url))
+    });
+    let _ = std::fs::remove_dir_all(&tmp);
+    made.map(|root| (v.to_string(), root))
+}
+
 /// An installed version whose tag has moved since: said, not acted on.
 fn check_tag(p: &Place, v: &str, root: &Path) {
+    if mark_line(root, "source ").as_deref() == Some("local") {
+        return; // no tag's
+    }
     let (Some(now), Some(had)) = (tag_commit(p, v), mark_line(root, "commit ")) else { return };
     if now != had {
         eprintln!("rdil: warning: {v} is installed from {had}, but the tag {v} is now {now}. The install is kept; `rdil-install.ps1 {v} -Force` (or --force) makes it again.");
@@ -456,8 +588,13 @@ pub fn config_text(tree: &Path, app: &toml::Table, label: &str) -> Res<String> {
     let mut o = format!("# Written by rdil-install for {label}: rdil from {}. Rewritten at every build.\n\n[net]\noffline = true\n\n[patch.crates-io]\n", slash(tree));
     let mut patched: Vec<String> = Vec::new();
     for d in version_deps_deep(app, Path::new(label)) {
-        if let Some((_, dir)) = pkgs.iter().find(|(n, _)| *n == d) {
-            o.push_str(&format!("{} = {{ path = {} }}\n", toml::key(&d), toml::quote(&slash(dir))));
+        // (a crate under crates/ that is a workspace of its own is no member: rdil-host-embedded)
+        let dir = pkgs.iter().find(|(n, _)| *n == d).map(|(_, dir)| dir.clone()).or_else(|| {
+            let own = tree.join("crates").join(&d);
+            own.join("Cargo.toml").is_file().then_some(own)
+        });
+        if let Some(dir) = dir {
+            o.push_str(&format!("{} = {{ path = {} }}\n", toml::key(&d), toml::quote(&slash(&dir))));
             patched.push(d);
         }
     }

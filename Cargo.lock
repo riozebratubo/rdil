@@ -14,17 +14,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "blank"
-version = "1.0.0+7"
-dependencies = [
- "rdil",
- "rdil-core",
- "rdil-render",
- "rdil-ui",
- "rdilc",
-]
-
-[[package]]
 name = "cc"
 version = "1.13.0"
 dependencies = [
@@ -102,28 +91,6 @@ dependencies = [
 
 [[package]]
 name = "menuprobe"
-version = "1.0.0+7"
-dependencies = [
- "rdil",
- "rdil-core",
- "rdil-render",
- "rdil-ui",
- "rdilc",
-]
-
-[[package]]
-name = "multiwin"
-version = "1.0.0+7"
-dependencies = [
- "rdil",
- "rdil-core",
- "rdil-render",
- "rdil-ui",
- "rdilc",
-]
-
-[[package]]
-name = "openprobe"
 version = "1.0.0+7"
 dependencies = [
  "rdil",
@@ -231,6 +198,13 @@ dependencies = [
  "rdil-host-android",
  "rdil-sys",
  "rdil-ui",
+]
+
+[[package]]
+name = "rdil-cli"
+version = "1.0.0+7"
+dependencies = [
+ "rdil-install",
 ]
 
 [[package]]

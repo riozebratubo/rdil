@@ -1,0 +1,17 @@
+// Compiles the screens, and gives the app its name, id and icon on each platform from the manifests.
+fn main() {
+    println!("cargo:rerun-if-changed=build.rs");
+    rdilc::build::app(
+        // the first .dil is the app's screen: the one main.rs runs and the preview opens
+        &["ui/main.dil", "ui/globals.dil"],
+        &rdilc::build::Options {
+            // rdilc checks each statement against the schema and writes its Rust
+            queries: vec!["src/store.qry".to_string()],
+            ..Default::default()
+        },
+    );
+    rdilc::build::windows_app();
+    rdilc::build::android_app();
+    rdilc::build::linux_app();
+    rdilc::build::macos_app();
+}

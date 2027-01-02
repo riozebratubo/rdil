@@ -4,7 +4,7 @@
 fn main() {
     println!("cargo:rerun-if-changed=build.rs");
     rdilc::build::app(
-        &["neu.dil", "../demo/controls_gallery.dil"],
+        &["neu.dil", "controls_gallery.dil"],
         &rdilc::build::Options {
             style: "neu".to_string(),
             ..Default::default()

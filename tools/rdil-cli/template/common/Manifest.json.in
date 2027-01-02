@@ -1,0 +1,10 @@
+{
+  "version": "1.0.0",
+  "rdil": "@RDIL@",
+  "platforms": ["android", "windows", "linux", "macos"],
+  "name": "@TITLE@",
+  "id": "@ID@",
+  "description": "@TITLE@",
+  "min_size": [320, 400],
+  "default_size": [480, 720]
+}

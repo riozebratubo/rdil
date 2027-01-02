@@ -59,7 +59,7 @@ repository and the `RDIL_HOME` looked in.
 
 Over the manifest, always the working tree:
 
-- **an app that is a member of this repository's workspace** (`samples/*`, the suites): its
+- **a member of this repository's workspace** (the suites; no sample is one): its
   `Cargo.toml` names rdil's crates by path;
 - `build.ps1 -LocalRdil`, `build.sh --local-rdil`, or `RDIL_LOCAL=1` in the environment: for
   changing rdil and an app together, before the change has a version.
@@ -141,7 +141,13 @@ It takes the tree the build would (the search above, then `"rdil"`), writes the 
 `.cargo\config.toml` with the patches and, when the app has no `rust-toolchain.toml`, a copy of
 the tree's -- the nightly rdil is built with. Both files say where rdil is on this machine: keep
 them out of the app's git, and run it again after changing `"rdil"` or the checkout. A member of
-this repository's workspace (`samples\*`) needs neither.
+this repository's workspace (a suite) needs neither; the samples are apps like any other.
+
+**Moving an app.** An app's folder can be moved anywhere, the samples' included: nothing in it says
+where rdil is. Its `.cargo\config.toml`, when it has one, names rdil by its full path and still
+holds. A file of rdil's own is reached as `${RDIL_DIR}/...` in `[package.metadata.rdil]`, and as
+`rdilc::build::rdil_dir()` in a `build.rs`. An app's tests (`<app>\tests`, a crate of its own) run
+with `tools\test-app.ps1 <app>`, `tools/test-app.sh <app>`.
 
 ## Installing
 
@@ -151,11 +157,21 @@ this repository's workspace (`samples\*`) needs neither.
 .\rdil-install.ps1 -List            ./rdil-install.sh --list
 ```
 
+That installs a tag this repository has. Two other sources, by name:
+
+| | |
+|---|---|
+| `-GitHub`, `--github` | the tag of rdil's GitHub repository (`RDIL_GITHUB_REPO` names another), fetched by itself; nothing changes in this repository |
+| `-Local`, `--local` | the working tree as it is, uncommitted changes and new files included, under the version given. No tag is needed. The installed copy's `rdil_version.txt` and `rdil::VERSION` say that version; the checkout's stay. One that is there already is replaced only with `-Force` |
+
+`installed.txt` says which (`source github`, `source local`). The
+[`rdil` command-line tool](tools/rdil-cli/README.md) has both, as `--install` and `--install-local`.
+
 `RDIL_HOME` is the environment's, else `C:\RDIL` on Windows and `~/.rdil` elsewhere, and must be
 a full path. A version's folder:
 
 ```
-<RDIL_HOME>/<version>/rust/          rust/ as `git archive <tag>` has it (never the working tree)
+<RDIL_HOME>/<version>/rust/          rust/ as `git archive <tag>` has it (the working tree only with -Local)
 <RDIL_HOME>/<version>/dil/           dil/ at the tag, when it has one (DIL's fetched libraries)
 <RDIL_HOME>/<version>/bin/rdilc      that version's rdilc, built at install (its --version checked)
 <RDIL_HOME>/<version>/target/        the cargo target folder every app on the version shares,
@@ -178,4 +194,5 @@ Things to know, as DIL's:
 `tests/rdil-versions/versions-test.ps1` (DIL's `tests/dil-versions`): the rules, the
 installer's refusals, a real install from a throwaway repository's tag, resolution against tags
 and installed folders, every way an app chooses, and an app built on the version, again, on the
-working tree and back. `cargo test -p rdil-install` has the rules' tables.
+working tree and back. `cargo test -p rdil-install` has the rules' tables. `tests/rdil-cli/cli-test.ps1 -Part installs` has
+the GitHub and local sources.

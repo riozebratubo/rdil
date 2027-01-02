@@ -1415,7 +1415,7 @@ keep a screen accessible. And `rdil_ui::a11y::tree(..)` returns the very nodes
 the platform bridges get, so a test can check reading order, names, states and
 what is clickable.
 [`samples/a11yguide/tests/a11yguide_test.rs`](../samples/a11yguide/tests/a11yguide_test.rs)
-tests the sample this way (`cargo test --manifest-path samples/a11yguide/tests/Cargo.toml`
+tests the sample this way (`.\tools\test-app.ps1 samples\a11yguide`
 builds and runs it):
 
 ```rust

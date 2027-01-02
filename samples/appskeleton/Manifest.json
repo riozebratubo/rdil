@@ -1,0 +1,11 @@
+{
+  "version": "1.0.0",
+  "rdil": "local",
+  "platforms": ["android", "windows", "linux", "macos"],
+  "name": "App Skeleton",
+  "id": "org.dil.appskeleton",
+  "description": "App Skeleton",
+  "icon": "res/mipmap-xxxhdpi/ic_launcher.png",
+  "min_size": [320, 400],
+  "default_size": [480, 820]
+}

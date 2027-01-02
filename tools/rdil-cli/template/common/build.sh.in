@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# Builds @TITLE@ on Linux and macOS, with rdil's own build.sh.
+#
+#     ./build.sh                           everything this machine can build: the APK, and the Linux
+#                                          program or the Mac app
+#     ./build.sh --platform linux --run    one platform; any arguments go to rdil's build.sh as they are
+#     ./build.sh --install                 (its default platform is Android: this is the APK, on the phone)
+#
+# The results are in the rdil checkout's out/. Which checkout: RDIL_ROOT, else rdil-root.txt here or above,
+# else a folder named rdil beside this one or one above it (rdil's RDIL_VERSIONS.md).
+set -euo pipefail
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+is_rdil() { [ -f "$1/rdilc/Cargo.toml" ] && [ -f "$1/build.sh" ]; }
+
+rdil="${RDIL_ROOT:-}" from=RDIL_ROOT
+d="$here"
+while [ -z "$rdil" ]; do
+    if [ -f "$d/rdil-root.txt" ]; then
+        from="$d/rdil-root.txt"
+        line="$(sed -e 's/\r$//' -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' "$from" | grep -v -e '^#' -e '^$' | head -n 1 || true)"
+        [ -n "$line" ] || { echo "$from names no folder" >&2; exit 1; }
+        case "$line" in /*) rdil="$line" ;; *) rdil="$d/$line" ;; esac
+    fi
+    [ "$d" = / ] && break
+    d="$(dirname "$d")"
+done
+d="$here"
+while [ -z "$rdil" ]; do
+    if is_rdil "$d"; then rdil="$d"; elif is_rdil "$d/rdil"; then rdil="$d/rdil"; fi
+    [ "$d" = / ] && break
+    d="$(dirname "$d")"
+done
+[ -n "$rdil" ] || { echo "no rdil checkout found: name its folder in RDIL_ROOT, or in an rdil-root.txt beside this script" >&2; exit 1; }
+is_rdil "$rdil" || { echo "$from names $rdil, which is not an rdil checkout" >&2; exit 1; }
+
+if [ $# -gt 0 ]; then
+    exec "$rdil/build.sh" --project "$here" "$@"
+fi
+
+case "$(uname -s)" in
+    Darwin) can="macos android" ;;
+    *)      can="linux android" ;;
+esac
+wanted="$(tr -d '\r\n' < "$here/Manifest.json" | sed -n 's/.*"platforms"[[:space:]]*:[[:space:]]*\[\([^]]*\)\].*/\1/p')"
+failed=""
+for p in $can; do
+    case "$wanted" in *"\"$p\""*) ;; *) continue ;; esac
+    echo "== $p"
+    "$rdil/build.sh" --project "$here" --platform "$p" || failed="$failed $p"
+done
+[ -z "$failed" ] || { echo "failed:$failed" >&2; exit 1; }

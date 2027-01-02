@@ -16,7 +16,7 @@ it builds:
 .\build.ps1 samples\btguide -Install             # ...and onto the phone
 .\build.ps1 samples\btguide -Platform windows    # a Windows build (WinRT BLE)
 .\tools\preview.ps1 -App samples\btguide Pulse   # the desktop preview, on the desktop's radio
-cargo test --manifest-path samples\btguide\tests\Cargo.toml --target-dir target   # the suites, against rdil_bt::fake
+.\tools\test-app.ps1 samples\btguide   # the suites, against rdil_bt::fake
 ```
 
 If you have never written a rdil app, read

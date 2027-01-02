@@ -1,0 +1,52 @@
+// The app's SQLite file: the `setting` table and the `schema_version` table. Every
+// statement the app runs is here, checked against this migration when rdilc builds;
+// src/database.rs is left with opening the file and turning a Failure into a log line.
+//
+// run() is handed a connection (no `connection:`): the app owns one
+// rdil_sql::Database and uses it on the frame thread only.
+
+Database {
+    id: skeleton
+
+    // IF NOT EXISTS: it creates what a fresh install lacks and leaves an existing
+    // file's rows alone. The version is one row, stamped at the end so an
+    // interrupted pass is retried.
+    Migration {
+        version: 1
+        sql: "CREATE TABLE IF NOT EXISTS setting(
+                  name TEXT PRIMARY KEY,
+                  value TEXT,
+                  timestamp DATETIME DEFAULT CURRENT_TIMESTAMP);
+              CREATE TABLE IF NOT EXISTS schema_version(
+                  version INTEGER PRIMARY KEY,
+                  applied_on DATETIME DEFAULT CURRENT_TIMESTAMP);
+              DELETE FROM schema_version;
+              INSERT INTO schema_version(version) VALUES (1)"
+    }
+}
+
+Settings {
+    table: "setting"
+
+    SaveSetting {
+        property string name
+        property string value
+        query: "REPLACE INTO {{table}}(name, value) VALUES ({name}, {value})"
+        returns: changes
+    }
+
+    // A NULL value reads as "".
+    GetSetting {
+        property string name
+        query: "SELECT value FROM {{table}} WHERE name = {name} LIMIT 1"
+        map natural
+        map value -> value on null ""
+        returns: one
+    }
+
+    // name -> value; a NULL value reads as "".
+    AllSettings {
+        query: "SELECT name, value FROM {{table}}"
+        returns: map string -> string
+    }
+}

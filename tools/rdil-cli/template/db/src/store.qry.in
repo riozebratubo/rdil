@@ -1,0 +1,39 @@
+// The app's database, and every statement it runs. rdilc builds this schema while the app is built and
+// checks each statement against it: a misspelt column is a build error. store.rs runs them.
+//
+// A released schema changes by a new Migration { version: 2 ... } after this one, never by editing it:
+// each file runs the ones it has not had yet.
+
+Database {
+    id: storedb
+    connection: per_thread
+
+    Migration {
+        version: 1
+        sql: "CREATE TABLE note(
+                  id   INTEGER PRIMARY KEY,
+                  text TEXT NOT NULL)"
+    }
+}
+
+Notes {
+    database: storedb
+    table:    "note"
+
+    AllNotes {
+        query: "SELECT id, text FROM {{table}} ORDER BY id DESC"
+        returns: list
+    }
+
+    AddNote {
+        property string text
+        require text != "" "a note needs some text"
+        query: "INSERT INTO {{table}}(text) VALUES ({text})"
+    }
+
+    RemoveNote {
+        property int id
+        query: "DELETE FROM {{table}} WHERE id = {id}"
+        returns: changes
+    }
+}

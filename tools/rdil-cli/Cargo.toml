@@ -1,0 +1,23 @@
+# rdil, the command-line tool (README.md): DIL's dil/cli for rdil. update-rdil-cli.ps1 / .sh at the
+# repository root build it and put it there, as rdil.exe, rdil-linux-<arch> or rdil-macos.
+#
+# std and rdil-install only: it runs on the build machine and ships nothing to an app. The program
+# is rdil-cli here, so that cargo's output has no second "rdil" beside the framework crate's.
+[package]
+name = "rdil-cli"
+description = "rdil's command-line tool: starts an app, lists and installs rdil versions"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "rdil-cli"
+path = "src/main.rs"
+
+[dependencies]
+rdil-install = { path = "../rdil-install" }
+
+[lints]
+workspace = true

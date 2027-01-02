@@ -36,8 +36,6 @@ if (-not $NoBuild) {
     (Get-Content $src -Raw) -replace '(?m)^Bench :', 'Blank :' | Set-Content (Join-Path $dil 'blank.dil') -NoNewline
     $mf = Join-Path $dil 'AndroidManifest.xml'
     (Get-Content $mf -Raw) -replace 'package="[^"]+"', 'package="com.example.rdil.dilblank"' | Set-Content $mf -NoNewline
-    $cm = Join-Path $dil 'CMakeLists.txt'
-    (Get-Content $cm -Raw) -replace 'include\([^)]*dil/CMakeLists\.txt\)', "include($($repo -replace '\\', '/')/dil/CMakeLists.txt)" | Set-Content $cm -NoNewline
     & (Join-Path $repo 'build.ps1') -Project $dil -LocalDil -OutDir ([IO.Path]::GetRelativePath($repo, $out)) | Out-Null
     if ($Screen -eq 'bench') { & (Join-Path $rust 'build.ps1') -Project $PSScriptRoot -OutDir "target\compare-$Screen" | Out-Null }
     else { & (Join-Path $rust 'build.ps1') -Project (Join-Path $rust 'samples\blank') -OutDir "target\compare-$Screen" | Out-Null }

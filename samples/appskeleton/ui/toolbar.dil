@@ -1,0 +1,65 @@
+// The top bar: the title, and the hamburger menu at the end.
+
+import "globals.dil"
+
+Toolbar : ToolBar
+{
+    id: t1
+
+    property string title: "App Skeleton"
+
+    Material.foreground: App.theme.primaryColor
+    Material.background: App.theme.primaryBgColor
+
+    RowLayout {
+        anchors.fill: parent
+
+        Item { width: 8 }
+
+        Label {
+            text: t1.title
+            font.family: "Open Sans"
+            font.pointSize: UI.fontSize * 1.4
+            color: App.theme.primaryColor
+            elide: Label.ElideRight
+            Layout.fillWidth: true
+        }
+
+        ToolButton {
+            id: menuButton
+            onClicked: mainMenu.open()
+
+            // Draw the hamburger as three bars rather than the "☰" glyph, which
+            // is missing from the app font (Open Sans) on Android and renders as
+            // a tofu box. This is font-independent and looks the same everywhere.
+            contentItem: Item {
+                implicitWidth: Math.round(UI.fontSize * 1.5)
+                implicitHeight: bars.implicitHeight
+                Column {
+                    id: bars
+                    anchors.centerIn: parent
+                    spacing: Math.max(2, Math.round(UI.fontSize * 0.35))
+                    Repeater {
+                        model: 3
+                        delegate: Rectangle {
+                            width: Math.round(UI.fontSize * 1.5)
+                            height: Math.max(2, Math.round(UI.fontSize * 0.18))
+                            radius: height / 2
+                            color: App.theme.primaryColor
+                        }
+                    }
+                }
+            }
+
+            Menu {
+                id: mainMenu
+                y: menuButton.height
+
+                MenuItem {
+                    text: "Settings"
+                    onTriggered: Nav.settings()
+                }
+            }
+        }
+    }
+}

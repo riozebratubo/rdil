@@ -1,0 +1,46 @@
+# App Skeleton
+#
+# rdil's crates are named by version; the build scripts point cargo at the rdil that Manifest.json's
+# "rdil" picks.
+[package]
+name = "appskeleton"
+version = "1.0.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[[bin]]
+name = "appskeleton"
+path = "main.rs"
+
+# the same app on Android: libmain.so, which the build scripts make
+[[example]]
+name = "main"
+path = "android.rs"
+crate-type = ["cdylib"]
+required-features = ["android"]
+
+[features]
+default = ["sql"]
+sql = ["rdil/sql"]
+android = []
+# what build.ps1's -HybridCrt and -Accessibility turn on
+hybrid_crt = ["rdil/hybrid_crt"]
+accessibility = ["rdil/accessibility"]
+
+[dependencies]
+rdil = "1"
+rdil-ui = "1"
+rdil-core = "1"
+rdil-render = "1"
+rdil-sql = "1"
+
+[build-dependencies]
+rdilc = "1"
+
+[package.metadata.rdil]
+# the settings screen's back arrow: an icon.source is a name the button works out while running
+icons = ["ui/icons"]
+# registered before the first frame under the family the file gives ("Open Sans")
+fonts = ["ui/fonts/opensans.ttf"]

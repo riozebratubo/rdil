@@ -529,7 +529,7 @@ Not the full sweep, only what the change can reach:
 ```powershell
 cargo test -p rdilc                              # the compiler's own cases
 cargo test -p rdil-test-controls                 # every control, with the probes of step 9
-cargo test --manifest-path <app>\tests\Cargo.toml --target-dir target   # the app's suites
+.\tools\test-app.ps1 <app>   # the app's suites
 ```
 
 and the probes written in step 9.

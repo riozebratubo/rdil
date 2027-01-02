@@ -1,0 +1,6 @@
+@echo off
+:: build.ps1, from cmd. Options are passed through:
+::   build.bat
+::   build.bat -Platform windows -Run
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0build.ps1" %*
+exit /b %ERRORLEVEL%

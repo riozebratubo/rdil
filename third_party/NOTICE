@@ -292,6 +292,15 @@ the font itself stays under the OFL, and OFL.txt goes with it.
 
 -------------------------------------------------------------------------------
 
+Open Sans
+---------
+
+samples/appskeleton/ui/fonts/opensans.ttf is Open Sans, under the Apache License 2.0
+(LICENSE-Apache-2.0.txt beside it), packed into that sample and into an app
+`rdil --create --from-skeleton` makes from it, which gets the licence text too.
+
+-------------------------------------------------------------------------------
+
 Sample sounds
 -------------
 

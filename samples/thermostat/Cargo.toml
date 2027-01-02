@@ -1,6 +1,7 @@
 # The thermostat: rdil on a device with a panel and no window system (DIL's
 # samples/thermostat, the same thermostat.dil).
 #
+#     ..\..\tools\cargo-config.ps1 .           # once: where rdil is, for plain cargo
 #     cargo run --release -- shot.bmp          # one frame on a board in memory, as a picture
 #     ..\..\tools\embedded\thermostat-pico.ps1 # the RP2350 firmware
 #
@@ -29,13 +30,13 @@ crate-type = ["staticlib"]
 
 [dependencies]
 # (small-atlas: a glyph page of 64 KB, where a desktop's megabyte is twice a Pico's memory)
-rdil-host-embedded = { path = "../../crates/rdil-host-embedded", features = ["small-atlas"] }
-rdil-ui = { path = "../../crates/rdil-ui", features = ["soft"] }
-rdil-core = { path = "../../crates/rdil-core" }
-rdil-render = { path = "../../crates/rdil-render", features = ["soft"] }
+rdil-host-embedded = { version = "1", features = ["small-atlas"] }
+rdil-ui = { version = "1", features = ["soft"] }
+rdil-core = "1"
+rdil-render = { version = "1", features = ["soft"] }
 
 [build-dependencies]
-rdilc = { path = "../../rdilc" }
+rdilc = "1"
 
 [profile.release]
 opt-level = "z"

@@ -515,6 +515,11 @@ impl Reading {
         let mut vars: BTreeMap<String, String> = BTreeMap::new();
         vars.insert("CMAKE_CURRENT_SOURCE_DIR".into(), dir.to_string_lossy().into_owned());
         vars.insert("CMAKE_CURRENT_LIST_DIR".into(), dir.to_string_lossy().into_owned());
+        // what find-dil.cmake sets: the checkout at or above the app, or a dil/ beside one of those
+        let found = dir.ancestors().flat_map(|d| [d.to_path_buf(), d.join("dil")]).find(|d| d.join("dil-use.cmake").is_file());
+        if let Some(root) = std::env::var_os("DIL_ROOT").map(PathBuf::from).or(found) {
+            vars.insert("DIL_DIR".into(), format!("{}/dil", root.to_string_lossy().replace('\\', "/")));
+        }
         vars.insert("DIL_DEFAULT_STYLE".into(), "material".into());
         vars.insert("DIL_STYLES".into(), "material;materialyou;cupertino;fluent;simple;material2;materialp".into());
         vars.insert("DIL_APP_VARIANT".into(), String::new());
@@ -596,6 +601,8 @@ impl Reading {
                 }
                 "get_filename_component" => self.ev.filename_component(&w),
                 "message" | "option" | "cmake_minimum_required" | "include" => {}
+                // where DIL is (find-dil.cmake): nothing of the app's
+                "find_file" if w.first().is_some_and(|v| v == "FIND_DIL") => {}
                 // DIL's apps are one folder each: what another holds is not read (and a
                 // folder that adds itself cannot loop)
                 "add_subdirectory" => self.app.other_cmake.push(format!("{name}({})", w.join(" "))),
