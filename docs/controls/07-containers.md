@@ -154,6 +154,9 @@ footer, as a Page puts it. Slots `background`, `header`, `footer`.
 ## Pane
 
 A surface to put things on: the Theme's surface colour, rounded, with padding.
+It is solid to a press, as a Frame, a GroupBox, a Page, a ToolBar, a MenuBar
+and a TabBar are: a click on an empty part of one is not passed to what lies
+under it. (A Label is not: it is text.)
 
 ```dil
 Summary : Pane {

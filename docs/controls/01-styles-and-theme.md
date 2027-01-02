@@ -354,6 +354,24 @@ screen ported from elsewhere keeps them:
 | `Material.elevation` | how raised it is: the shadow `material2` draws (the other styles draw none) |
 | `Material.roundedScale` | accepted, and changes nothing  |
 
+`Material.accent` on a control, or on anything it is written inside, is what
+that control draws its accent in: a highlighted Button, a CheckBox, a
+RadioButton, a Switch, a Slider, a RangeSlider, a Dial, a ProgressBar, a
+BusyIndicator, a TextField and a TextArea, a TabBar's line and its tab's label,
+a SegmentedButton's chosen segment, a PageIndicator's dot, a NavigationItem's
+mark, a checkable MenuItem's box, and the chosen day and the clock's hand of
+the date and time pickers and their dialogs. What is written on it is black or
+white, whichever reads. The style's softer colours made from its own accent --
+a tonal button, a row's highlight -- stay the style's.
+
+```dil
+Pane {
+    Material.accent: "#d81b60"
+    CheckBox { text: "In the pane's colour"; checked: true }
+    Slider { value: 0.5 }
+}
+```
+
 They are worked out **when the screen is compiled**, in the file that writes
 them: a write passes to the elements written inside it (except `elevation`,
 which is one element's), and a read gives the nearest write above it in the

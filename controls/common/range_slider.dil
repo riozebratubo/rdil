@@ -158,6 +158,7 @@ RangeSlider : RangeBase {
                 firstFocused: control.first_focused
                 secondFocused: control.second_focused
                 active: control.enabled
+                accent: control.dil_accent
                 handleSize: control.handleSize
                 groove: control.groove
                 ticks: control.ticks

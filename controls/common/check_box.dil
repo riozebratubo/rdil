@@ -167,6 +167,7 @@ CheckBox : CheckBase {
             hovered: control.hovered
             focused: control.visualFocus
             active: control.enabled
+            accent: control.dil_accent
             pressX: control.dil_pressX - control.indicatorX
             pressY: control.dil_pressY - control.indicatorY
         }

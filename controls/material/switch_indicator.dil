@@ -14,6 +14,12 @@ SwitchIndicator : Item {
     property bool hovered: false
     property bool focused: false
     property bool active: true
+    // An accent of the control's own -- `Material.accent` written on it or on
+    // what it is written in -- drawn in place of the style's, with an ink
+    // worked out for what lies on it. Transparent: the style's.
+    property color accent: "#00000000"
+    readonly property bool  accented: art.accent.a > 0
+    readonly property color accentInk: Dil.luminance(art.accent) > 0.3 ? "#000000" : "#ffffff"
     // Laid out right to left (the Switch turns this art over): what must
     // read the same either way turns itself back. Nothing here does.
     property bool mirrored: false
@@ -40,7 +46,7 @@ SwitchIndicator : Item {
         anchors.fill: parent
         radius: art.trackH * 0.5
         color: !art.active ? Theme.disabledContainer
-             : art.dil_mix(Theme.switchTrackColor, Theme.switchTrackOnColor)
+             : art.dil_mix(Theme.switchTrackColor, (art.accented ? art.accent : Theme.switchTrackOnColor))
         border.width: 2 * (1 - art.position)
         border.color: art.active ? Theme.switchTrackOutline : Theme.disabledIndicatorColor
     }
@@ -51,7 +57,7 @@ SwitchIndicator : Item {
         width: Theme.touchTarget
         height: Theme.touchTarget
         cornerRadius: Theme.touchTarget * 0.5
-        ink: art.dil_mix(Theme.onSurface, Theme.switchTrackOnColor)
+        ink: art.dil_mix(Theme.onSurface, (art.accented ? art.accent : Theme.switchTrackOnColor))
         pressed: art.pressed
         hovered: art.hovered
         focused: art.focused
@@ -68,7 +74,7 @@ SwitchIndicator : Item {
         height: art.thumb
         radius: art.thumb * 0.5
         color: !art.active ? Theme.disabledIndicatorColor
-             : art.dil_mix(Theme.switchThumbColor, Theme.switchThumbOnColor)
+             : art.dil_mix(Theme.switchThumbColor, (art.accented ? art.accentInk : Theme.switchThumbOnColor))
     }
 
     // The keyboard's ring, round the switch itself: 2 dp of Theme.onSurface,

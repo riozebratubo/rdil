@@ -17,13 +17,19 @@ CheckIndicator : Item {
     property bool hovered: false
     property bool focused: false
     property bool active: true
+    // An accent of the control's own -- `Material.accent` written on it or on
+    // what it is written in -- drawn in place of the style's, with an ink
+    // worked out for what lies on it. Transparent: the style's.
+    property color accent: "#00000000"
+    readonly property bool  accented: art.accent.a > 0
+    readonly property color accentInk: Dil.luminance(art.accent) > 0.3 ? "#000000" : "#ffffff"
     property real pressX: 0
     property real pressY: 0
 
     readonly property real box: Theme.indicatorSize
     readonly property real halo: Theme.touchTarget
     readonly property color line: !art.active ? Theme.disabledIndicatorColor
-                                : art.checked ? Theme.checkedIndicatorColor
+                                : art.checked ? (art.accented ? art.accent : Theme.checkedIndicatorColor)
                                               : Theme.indicatorColor
 
     width: art.box
@@ -59,7 +65,7 @@ CheckIndicator : Item {
         anchors.fill: parent
         visible: art.checked && !art.partial
         ShapePath {
-            strokeColor: art.active ? Theme.indicatorTickColor : Theme.surface
+            strokeColor: art.active ? (art.accented ? art.accentInk : Theme.indicatorTickColor) : Theme.surface
             strokeWidth: 2
             fillColor: "#00000000"
             capStyle: ShapePath.RoundCap
@@ -78,7 +84,7 @@ CheckIndicator : Item {
         width: Math.round(art.box * 0.5)
         height: 2
         radius: 2 * 0.5
-        color: art.active ? Theme.indicatorTickColor : Theme.surface
+        color: art.active ? (art.accented ? art.accentInk : Theme.indicatorTickColor) : Theme.surface
     }
 
     // The keyboard's ring, round the box itself: 2 dp of Theme.onSurface,

@@ -26,6 +26,10 @@ import "time_picker.dil"
 
 TimePickerDialog : Item {
     id: control
+
+    // Material.accent: the picker's, `Material.accent` written on the dialog
+    // or on anything it is written inside.
+    property color Material.accent: Theme.accent
     width: 0
     height: 0
 
@@ -164,6 +168,7 @@ TimePickerDialog : Item {
             width: parent.width
             TimePicker {
                 id: picker
+                Material.accent: control.Material_accent
                 anchors.horizontalCenter: parent.horizontalCenter
                 is24Hour: control.is24Hour
                 showModeToggle: control.showModeToggle

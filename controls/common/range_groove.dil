@@ -21,6 +21,12 @@ RangeGroove : Item {
     property bool firstFocused: false
     property bool secondFocused: false
     property bool active: true
+    // An accent of the control's own -- `Material.accent` written on it or on
+    // what it is written in -- drawn in place of the style's, with an ink
+    // worked out for what lies on it. Transparent: the style's.
+    property color accent: "#00000000"
+    readonly property bool  accented: art.accent.a > 0
+    readonly property color accentInk: Dil.luminance(art.accent) > 0.3 ? "#000000" : "#ffffff"
     property real handleSize: Theme.handleSize
     property real groove: Theme.trackThickness
     // Step marks, one per step when the slider is discrete (RangeSlider.ticks):
@@ -33,8 +39,8 @@ RangeGroove : Item {
     readonly property real thick: art.vertical ? art.width : art.height
     readonly property real room: art.len - art.handleSize
     readonly property real across: (art.thick - art.groove) * 0.5
-    readonly property color track: art.active ? Theme.trackColor : Theme.disabledContainer
-    readonly property color fill: art.active ? Theme.trackActiveColor : Theme.disabledIndicatorColor
+    readonly property color track: art.active ? (art.accented ? Dil.alpha(art.accent, 0.33) : Theme.trackColor) : Theme.disabledContainer
+    readonly property color fill: art.active ? (art.accented ? art.accent : Theme.trackActiveColor) : Theme.disabledIndicatorColor
 
     Rectangle {
         x: art.vertical ? art.across : art.handleSize * 0.5
@@ -58,7 +64,7 @@ RangeGroove : Item {
         width: art.handleSize
         height: art.handleSize
         radius: art.handleSize * 0.5
-        color: art.active ? Theme.handleColor : Theme.disabledIndicatorColor
+        color: art.active ? (art.accented ? art.accent : Theme.handleColor) : Theme.disabledIndicatorColor
     }
     Rectangle {
         x: art.vertical ? (art.thick - art.handleSize) * 0.5 : art.room * art.second
@@ -66,6 +72,6 @@ RangeGroove : Item {
         width: art.handleSize
         height: art.handleSize
         radius: art.handleSize * 0.5
-        color: art.active ? Theme.handleColor : Theme.disabledIndicatorColor
+        color: art.active ? (art.accented ? art.accent : Theme.handleColor) : Theme.disabledIndicatorColor
     }
 }

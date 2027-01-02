@@ -98,4 +98,10 @@ Page : ControlBase {
             clip: false
         }
     }
+
+    // Solid to a press, as a popup is: a click on an empty part of it is not
+    // for what lies under it (controls audit 2027-01-01i). Under everything
+    // of its own (z), and written last, so what is drawn keeps its place
+    // among the children.
+    MouseArea { anchors.fill: parent; z: -1 }
 }

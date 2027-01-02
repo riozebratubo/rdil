@@ -238,6 +238,7 @@ Switch : ButtonBase {
                 hovered: control.hovered
                 focused: control.visualFocus
                 active: control.enabled
+                accent: control.dil_accent
                 mirrored: control.mirrored
             }
         }

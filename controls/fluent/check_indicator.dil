@@ -18,6 +18,12 @@ CheckIndicator : Item {
     property bool hovered: false
     property bool focused: false
     property bool active: true
+    // An accent of the control's own -- `Material.accent` written on it or on
+    // what it is written in -- drawn in place of the style's, with an ink
+    // worked out for what lies on it. Transparent: the style's.
+    property color accent: "#00000000"
+    readonly property bool  accented: art.accent.a > 0
+    readonly property color accentInk: Dil.luminance(art.accent) > 0.3 ? "#000000" : "#ffffff"
     property real pressX: 0
     property real pressY: 0
 
@@ -25,9 +31,9 @@ CheckIndicator : Item {
 
     readonly property color boxFill:
         art.checked ? (!art.active ? Theme.accentFillDisabled
-                       : art.pressed ? Theme.accentFillTertiary
-                       : art.hovered ? Theme.accentFillSecondary
-                       : Theme.accentFill)
+                       : art.pressed ? (art.accented ? Dil.alpha(art.accent, 0.8) : Theme.accentFillTertiary)
+                       : art.hovered ? (art.accented ? Dil.alpha(art.accent, 0.9) : Theme.accentFillSecondary)
+                       : (art.accented ? art.accent : Theme.accentFill))
                     : (!art.active ? "#00000000"
                        : art.pressed ? Theme.controlAltFillQuarternary
                        : art.hovered ? Theme.controlAltFillTertiary
@@ -51,7 +57,7 @@ CheckIndicator : Item {
         anchors.fill: parent
         visible: art.checked && !art.partial
         ShapePath {
-            strokeColor: art.active ? Theme.textOnAccent : Theme.textOnAccentDisabled
+            strokeColor: art.active ? (art.accented ? art.accentInk : Theme.textOnAccent) : Theme.textOnAccentDisabled
             strokeWidth: 1.5
             fillColor: "#00000000"
             capStyle: ShapePath.RoundCap
@@ -76,6 +82,6 @@ CheckIndicator : Item {
         width: Math.round(art.box * 0.5)
         height: 1.5
         radius: 1.5 * 0.5
-        color: art.active ? Theme.textOnAccent : Theme.textOnAccentDisabled
+        color: art.active ? (art.accented ? art.accentInk : Theme.textOnAccent) : Theme.textOnAccentDisabled
     }
 }

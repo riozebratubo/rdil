@@ -14,6 +14,12 @@ SwitchIndicator : Item {
     property bool hovered: false
     property bool focused: false
     property bool active: true
+    // An accent of the control's own -- `Material.accent` written on it or on
+    // what it is written in -- drawn in place of the style's, with an ink
+    // worked out for what lies on it. Transparent: the style's.
+    property color accent: "#00000000"
+    readonly property bool  accented: art.accent.a > 0
+    readonly property color accentInk: Dil.luminance(art.accent) > 0.3 ? "#000000" : "#ffffff"
     // Laid out right to left (the Switch turns this art over): what must
     // read the same either way turns itself back. Nothing here does.
     property bool mirrored: false
@@ -31,7 +37,7 @@ SwitchIndicator : Item {
         anchors.fill: parent
         radius: art.trackH * 0.5
         color: !art.active ? Theme.disabledContainer
-             : art.position > 0.5 ? Theme.switchTrackOnColor
+             : art.position > 0.5 ? (art.accented ? art.accent : Theme.switchTrackOnColor)
                                   : Theme.switchTrackColor
         // Off, the track is the page's own shade but for this line round it
         // (Theme.switchTrackOutline, which this style never drew: an off
@@ -58,7 +64,7 @@ SwitchIndicator : Item {
         height: art.thumb
         radius: art.thumb * 0.5
         color: !art.active ? Theme.disabledIndicatorColor
-             : art.position > 0.5 ? Theme.switchThumbOnColor
+             : art.position > 0.5 ? (art.accented ? art.accentInk : Theme.switchThumbOnColor)
                                   : Theme.switchThumbColor
     }
 

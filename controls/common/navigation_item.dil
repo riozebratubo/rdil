@@ -57,9 +57,9 @@ NavigationItem : ButtonBase {
         (control.dil_labels == "always" || (control.dil_labels == "selected" && control.checked))
 
     textColor: !control.enabled ? Theme.disabledText
-             : control.checked ? Theme.navLabelSelectedColor : Theme.navLabelColor
+             : control.checked ? (control.dil_accent.a > 0 && Dil.colorEqual(Theme.navLabelSelectedColor, Theme.accent) ? control.dil_accent : Theme.navLabelSelectedColor) : Theme.navLabelColor
     readonly property color iconInk: !control.enabled ? Theme.disabledText
-             : control.checked ? Theme.navIconSelectedColor : Theme.navIconColor
+             : control.checked ? (control.dil_accent.a > 0 && Dil.colorEqual(Theme.navIconSelectedColor, Theme.accent) ? control.dil_accent : Theme.navIconSelectedColor) : Theme.navIconColor
     fontSize: control.checked ? Theme.navLabelSelectedFontSize : Theme.navLabelFontSize
     font.weight: control.checked ? Theme.navLabelSelectedWeight : Theme.navLabelWeight
     icon.width: Theme.navItemIconSize
@@ -113,7 +113,7 @@ NavigationItem : ButtonBase {
                 x: control.dil_iconCX - width * 0.5
                 y: control.dil_blockY
                 radius: Theme.navIndicatorRadius
-                color: Theme.navIndicatorColor
+                color: (control.dil_accent.a > 0 ? Dil.alpha(control.dil_accent, 0.24) : Theme.navIndicatorColor)
             }
 
             // The state layer: on the pill where there is one (Material 3
@@ -152,7 +152,7 @@ NavigationItem : ButtonBase {
                 y: control.rail ? Math.round(control.dil_iconCY - control.dil_indW * 0.5)
                                 : control.height - Theme.navIndicatorHeight - 2
                 radius: Theme.navIndicatorRadius
-                color: Theme.navIndicatorColor
+                color: (control.dil_accent.a > 0 ? Dil.alpha(control.dil_accent, 0.24) : Theme.navIndicatorColor)
             }
 
             IconLabel {
@@ -232,7 +232,13 @@ NavigationItem : ButtonBase {
         let was: bool = checked
         checked = true
         dil_picked()
-        if !was { toggled() }
+        // Tapped while it is the current one: the bar says `activated` for
+        // that too (navigation_bar_base.dil).
+        if !was { toggled() } else { dil_again() }
+    }
+    function dil_again() native {
+        let me = self.dil_root_item();
+        self.with_dispatch(|cx, d| rdil_ui::nav::tab_button_again(cx, d, me));
     }
 
     override function dil_clicked() native {

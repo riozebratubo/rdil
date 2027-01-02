@@ -22,6 +22,15 @@ import "button_group.dil"
 MenuItem : Item {
     id: control
 
+    // Material.accent: the accent this is drawn with -- `Material.accent`
+    // written on it or on anything it is written inside. Left alone it is the
+    // Theme's, and the style's own colours for it (controls audit 2027-01-01i:
+    // only a BusyIndicator and the text fields took it).
+    property color Material.accent: Theme.accent
+    // Clear while it is the Theme's: what the style's art is handed.
+    readonly property color dil_accent: Dil.colorEqual(control.Material_accent, Theme.accent) ? "#00000000"
+                                                                                               : control.Material_accent
+
     property string text: ""
     // The keys that do the same, written at the row's end as a desktop's menu
     // has them ("Ctrl+C"), in the style's quieter ink. Only shown: the keys
@@ -351,6 +360,7 @@ MenuItem : Item {
             visible: !control.dil_radio
             checked: control.checked
             active: control.enabled
+            accent: control.dil_accent
         }
         // One of a set that keeps one on -- autoExclusive, or in an exclusive
         // ButtonGroup -- is marked as a radio button is: it drew a check
@@ -360,6 +370,7 @@ MenuItem : Item {
             visible: control.dil_radio
             checked: control.checked
             active: control.enabled
+            accent: control.dil_accent
         }
     }
     property bool dil_radio: false

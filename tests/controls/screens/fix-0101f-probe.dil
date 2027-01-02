@@ -1,0 +1,155 @@
+// Fix0101f: what the ninth controls audit (2027-01-01) fixed, for
+// fix_0101f_probe_dtest.cpp -- an accent written on a container or a control,
+// containers solid to a press, children in a CheckDelegate and a
+// SwipeDelegate, Space held as a finger is, ComboBox.step(), a navigation item
+// tapped again, and a DatePickerDialog that still opens with its calendar.
+Fix0101fProbe : Item {
+    id: root
+    width: 900
+    height: 900
+
+    // ---- Material.accent ----------------------------------------------------
+    property color brand: "#ff0080"
+    function rebrand() { root.brand = "#ff6d00" }
+    property bool dotsTinted: Dil.colorEqual(aDots.currentColor, root.brand)
+    property bool tabsTinted: Dil.colorEqual(aTabs.indicatorColor, root.brand)
+    property bool highTinted: Dil.colorEqual(aHigh.background, root.brand)
+    property bool ownTinted: Dil.colorEqual(ownDots.currentColor, root.brand)
+    property bool plainTinted: Dil.colorEqual(pDots.currentColor, root.brand)
+    property bool plainHighTinted: Dil.colorEqual(pHigh.background, root.brand)
+
+    // ---- solid to a press ----------------------------------------------------
+    property int underClicks: 0
+
+    // ---- children in rows ----------------------------------------------------
+    property int checkInner: 0
+    property bool checkRowOn: cdel.checked
+    property int swipeInner: 0
+    property int swipeClicks: 0
+
+    // ---- Space held ----------------------------------------------------------
+    property int holds: 0
+    property int holdClicks: 0
+    property int plainClicks: 0
+    function focusHold() { holdB.forceActiveFocus() }
+    function focusPlain() { plainB.forceActiveFocus() }
+
+    // ---- ComboBox.step() -----------------------------------------------------
+    property int comboActs: 0
+    property int comboIndex: combo.currentIndex
+    function comboStep() { combo.step(1) }
+    function focusCombo() { combo.forceActiveFocus() }
+
+    // ---- a navigation item tapped again --------------------------------------
+    property int navActs: 0
+    property int navIndex: nav.currentIndex
+    function navTo(i: int) { nav.currentIndex = i }
+
+    // ---- the date dialog ------------------------------------------------------
+    property bool dateOpen: dd.opened
+    property bool dateValid: dd.valid
+    function dateOpenIt() { dd.open() }
+    function dateAccept() { dd.accept() }
+    property int dateAccepts: 0
+    function lazyShow() { lazy.dil_shownOnce = true }
+
+    Rectangle { anchors.fill: parent; color: Theme.window }
+
+    PageIndicator { id: pDots; x: 10; y: 10; count: 3; currentIndex: 1 }
+    Button { id: pHigh; x: 120; y: 4; text: "Plain"; highlighted: true }
+    PageIndicator { id: ownDots; x: 260; y: 10; count: 3; currentIndex: 1; Material.accent: root.brand }
+    Item {
+        x: 0
+        y: 60
+        width: 900
+        height: 120
+        Material.accent: root.brand
+        PageIndicator { id: aDots; x: 10; y: 10; count: 3; currentIndex: 1 }
+        Button { id: aHigh; x: 120; y: 4; text: "Tinted"; highlighted: true }
+        TabBar {
+            id: aTabs
+            x: 260
+            y: 0
+            width: 300
+            TabButton { text: "One" }
+            TabButton { text: "Two" }
+        }
+        CheckBox { x: 580; y: 4; text: "Box"; checked: true }
+        Switch { x: 680; y: 4; checked: true }
+        Slider { x: 10; y: 60; width: 200; value: 0.5 }
+        RangeSlider { x: 230; y: 60; width: 200 }
+        ProgressBar { x: 450; y: 80; width: 150; value: 0.5 }
+        RadioButton { x: 620; y: 60; text: "Radio"; checked: true }
+        Dial { x: 760; y: 0; value: 0.5 }
+    }
+
+    MouseArea {
+        x: 0
+        y: 200
+        width: 900
+        height: 90
+        onClicked: { root.underClicks = root.underClicks + 1 }
+    }
+    Pane { id: sPane; x: 10; y: 210; width: 100; height: 60; Label { text: "Pane" } }
+    Frame { id: sFrame; x: 120; y: 210; width: 100; height: 60; Label { text: "Frame" } }
+    GroupBox { id: sGroup; x: 230; y: 210; width: 110; height: 60; title: "Group" }
+    ToolBar { id: sBar; x: 350; y: 210; width: 110; Label { text: "Bar" } }
+    Page { id: sPage; x: 470; y: 210; width: 100; height: 60; Label { text: "Page" } }
+    MenuBar {
+        id: sMenuBar
+        x: 580
+        y: 210
+        width: 140
+        Menu { title: "File"; MenuItem { text: "Open" } }
+    }
+    Label { id: sLabel; x: 740; y: 230; text: "A label over it" }
+
+    CheckDelegate {
+        id: cdel
+        x: 10
+        y: 310
+        width: 300
+        text: "Check row"
+        Button { id: cdBtn; x: 150; y: 4; width: 70; text: "In"; onClicked: { root.checkInner = root.checkInner + 1 } }
+    }
+    SwipeDelegate {
+        id: swr
+        x: 330
+        y: 310
+        width: 400
+        text: "A swipe row"
+        onClicked: { root.swipeClicks = root.swipeClicks + 1 }
+        Button { id: swBtn; x: 300; y: 4; width: 80; text: "In"; onClicked: { root.swipeInner = root.swipeInner + 1 } }
+    }
+
+    Button {
+        id: holdB; x: 10; y: 400; text: "Hold"
+        onPressAndHold: { root.holds = root.holds + 1 }
+        onClicked: { root.holdClicks = root.holdClicks + 1 }
+    }
+    Button { id: plainB; x: 130; y: 400; text: "Plain"; onClicked: { root.plainClicks = root.plainClicks + 1 } }
+
+    ComboBox {
+        id: combo; x: 260; y: 400; width: 200; model: ["Ada", "Grace", "Linus"]
+        onActivated: { root.comboActs = root.comboActs + 1 }
+    }
+
+    NavigationBar {
+        id: nav
+        x: 10
+        y: 500
+        width: 400
+        onActivated: { root.navActs = root.navActs + 1 }
+        NavigationItem { text: "Home"; icon.glyph: "H" }
+        NavigationItem { text: "Find"; icon.glyph: "F" }
+        NavigationItem { text: "More"; icon.glyph: "M" }
+    }
+
+    DatePicker { id: lazy; x: 480; y: 400; dil_lazy: true }
+
+    DatePickerDialog {
+        id: dd
+        Material.accent: root.brand
+        onAccepted: { root.dateAccepts = root.dateAccepts + 1 }
+    }
+}

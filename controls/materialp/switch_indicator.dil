@@ -17,6 +17,12 @@ SwitchIndicator : Item {
     property bool hovered: false
     property bool focused: false
     property bool active: true
+    // An accent of the control's own -- `Material.accent` written on it or on
+    // what it is written in -- drawn in place of the style's, with an ink
+    // worked out for what lies on it. Transparent: the style's.
+    property color accent: "#00000000"
+    readonly property bool  accented: art.accent.a > 0
+    readonly property color accentInk: Dil.luminance(art.accent) > 0.3 ? "#000000" : "#ffffff"
     // Laid out right to left (the Switch turns this art over); nothing here
     // reads differently for it.
     property bool mirrored: false
@@ -39,7 +45,7 @@ SwitchIndicator : Item {
         anchors.fill: parent
         radius: art.trackH * 0.5
         color: !art.active ? (art.checked ? Dil.alpha(Theme.onSurface, 0.12) : Dil.alpha(Theme.switchTrackColor, 0.12))
-             : art.checked ? Theme.switchTrackOnColor
+             : art.checked ? (art.accented ? art.accent : Theme.switchTrackOnColor)
                            : Theme.switchTrackColor
         border.width: art.checked ? 0 : 2
         border.color: art.active ? Theme.switchTrackOutline : Dil.alpha(Theme.onSurface, 0.12)
@@ -70,7 +76,7 @@ SwitchIndicator : Item {
         radius: art.thumb * 0.5
         // A disabled thumb is faint: 38% of the content colour, 10% on dark.
         color: !art.active ? (art.checked ? Theme.surface : Dil.alpha(Theme.onSurface, Theme.dark ? 0.1 : 0.38))
-             : art.checked ? Theme.switchThumbOnColor
+             : art.checked ? (art.accented ? art.accentInk : Theme.switchThumbOnColor)
                            : Theme.switchThumbColor
         Behavior on color { ColorAnimation { duration: Theme.reduceMotion ? 0 : 150 } }
     }

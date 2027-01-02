@@ -192,6 +192,19 @@ pub fn tab_button_clicked(cx: &mut Cx, d: Dispatch<'_>, me: ItemId) {
     }
 }
 
+/// The button was tapped while it is its bar's current one already: the bar's set_current is
+/// called with -1 - its index, for a bar that says so (a NavigationBar's `activated`; a TabBar
+/// takes no notice).
+pub fn tab_button_again(cx: &mut Cx, d: Dispatch<'_>, me: ItemId) {
+    let Some(b) = cx.nav.button(me) else { return };
+    let Some(bar) = bar_of_button(cx, &b) else { return };
+    let Some(parent) = parent_of(&cx.tree, b.item) else { return };
+    let i = index_in_row(&cx.tree, parent, b.item);
+    if i >= 0 && i == bar.current {
+        call(cx, d, Some(bar.set_current), Call::new().num(f64::from(-1 - i)));
+    }
+}
+
 /// A TabBar says which row holds its tabs, and how a clicked tab sets its currentIndex.
 pub fn tab_bar_join(cx: &mut Cx, me: ItemId, row: ItemId, set_current: Fire) {
     match cx.nav.tab_bars.iter_mut().find(|b| b.me == me) {

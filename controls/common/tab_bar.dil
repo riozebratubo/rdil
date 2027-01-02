@@ -15,6 +15,15 @@
 TabBar : Item {
     id: control
 
+    // Material.accent: the accent this is drawn with -- `Material.accent`
+    // written on it or on anything it is written inside. Left alone it is the
+    // Theme's, and the style's own colours for it (controls audit 2027-01-01i:
+    // only a BusyIndicator and the text fields took it).
+    property color Material.accent: Theme.accent
+    // Clear while it is the Theme's: what the style's art is handed.
+    readonly property color dil_accent: Dil.colorEqual(control.Material_accent, Theme.accent) ? "#00000000"
+                                                                                               : control.Material_accent
+
     default property alias content: row.children
 
     property int  currentIndex: 0
@@ -38,7 +47,7 @@ TabBar : Item {
     // reads it.
     property int count: 0
 
-    property color indicatorColor: Theme.tabIndicatorColor
+    property color indicatorColor: (control.dil_accent.a > 0 ? control.dil_accent : Theme.tabIndicatorColor)
     property real  indicatorHeight: Theme.tabIndicatorHeight
 
     // In an edge-to-edge window (ApplicationWindow { edgeToEdge: true }) a bar
@@ -291,6 +300,8 @@ TabBar : Item {
     // the current one, and the watched row says its tabs changed.
     // (a tab tapped, or picked with the arrows: the user's, so `activated`)
     function dil_setCurrent(index: int) {
+        // (a current item tapped again, nav::tab_button_again: a NavigationBar's to say)
+        if index < 0 { return }
         let moved: bool = currentIndex != index
         currentIndex = index
         if moved { activated(index) }
@@ -482,4 +493,10 @@ TabBar : Item {
         let t = &self.cx().tree;
         return rdil_ui::nav::tab_bar_item(t, row, i).is_some_and(|k| t.get(k).is_some_and(|n| n.visible && n.enabled));
     }
+
+    // Solid to a press, as a popup is: a click on an empty part of it is not
+    // for what lies under it (controls audit 2027-01-01i). Under everything
+    // of its own (z), and written last, so what is drawn keeps its place
+    // among the children.
+    MouseArea { anchors.fill: parent; z: -1 }
 }

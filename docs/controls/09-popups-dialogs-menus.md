@@ -769,8 +769,9 @@ choice up to 112 dp.
 | `textColor`, `fontSize`, `padding` | the style's | |
 | read only | | `count`, `currentText`, `currentValue`, `highlightedIndex`, `opened`, `pressed`, `hovered`, `visualFocus`, `mirrored` |
 
-Functions `open()`, `close()`, `pick(index)`, `textAt(index)`,
-`valueAt(index)`, `indexOfValue(value)`, `find(text)`. Callbacks
+Functions `open()`, `close()`, `pick(index)` (as the user picks a row:
+`activated` is said), `step(by)` (the row before or after; nothing is said),
+`textAt(index)`, `valueAt(index)`, `indexOfValue(value)`, `find(text)`. Callbacks
 `activated(index)`, `accepted`. Slots `background`, `delegate`.
 
 ## Putting it together: a confirm-before-leave editor

@@ -15,6 +15,12 @@ SwitchIndicator : Item {
     property bool hovered: false
     property bool focused: false
     property bool active: true
+    // An accent of the control's own -- `Material.accent` written on it or on
+    // what it is written in -- drawn in place of the style's, with an ink
+    // worked out for what lies on it. Transparent: the style's.
+    property color accent: "#00000000"
+    readonly property bool  accented: art.accent.a > 0
+    readonly property color accentInk: Dil.luminance(art.accent) > 0.3 ? "#000000" : "#ffffff"
     // Laid out right to left (the Switch turns this art over); nothing here
     // reads differently for it.
     property bool mirrored: false
@@ -35,7 +41,7 @@ SwitchIndicator : Item {
         height: art.trackH
         radius: art.trackH * 0.5
         color: !art.active ? Theme.disabledContainer
-             : art.checked ? Theme.switchTrackOnColor
+             : art.checked ? (art.accented ? Dil.alpha(art.accent, 0.54) : Theme.switchTrackOnColor)
                            : Theme.switchTrackColor
         Behavior on color { ColorAnimation { duration: Theme.reduceMotion ? 0 : 150 } }
     }
@@ -72,7 +78,7 @@ SwitchIndicator : Item {
             anchors.fill: parent
             radius: art.thumb * 0.5
             color: !art.active ? Dil.tint(Theme.surface, Theme.disabledText)
-                 : art.checked ? Theme.switchThumbOnColor
+                 : art.checked ? (art.accented ? art.accent : Theme.switchThumbOnColor)
                                : Theme.switchThumbColor
             Behavior on color { ColorAnimation { duration: Theme.reduceMotion ? 0 : 150 } }
         }

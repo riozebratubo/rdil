@@ -27,6 +27,15 @@
 SegmentedButton : Item {
     id: control
 
+    // Material.accent: the accent this is drawn with -- `Material.accent`
+    // written on it or on anything it is written inside. Left alone it is the
+    // Theme's, and the style's own colours for it (controls audit 2027-01-01i:
+    // only a BusyIndicator and the text fields took it).
+    property color Material.accent: Theme.accent
+    // Clear while it is the Theme's: what the style's art is handed.
+    readonly property color dil_accent: Dil.colorEqual(control.Material_accent, Theme.accent) ? "#00000000"
+                                                                                               : control.Material_accent
+
     property list<string> options: []
     property int          currentIndex: 0
     // Every segment this wide (dp); 0: each as wide as its own text needs.
@@ -245,7 +254,7 @@ SegmentedButton : Item {
                     cornerRadius: control.cornerRadius
                     leftEnd: seg.leftEnd
                     rightEnd: seg.rightEnd
-                    fill: control.enabled ? Theme.segmentChosenColor : Theme.segmentChosenDisabledColor
+                    fill: control.enabled ? (control.dil_accent.a > 0 ? control.dil_accent : Theme.segmentChosenColor) : Theme.segmentChosenDisabledColor
                     active: control.enabled
                 }
 
@@ -274,7 +283,10 @@ SegmentedButton : Item {
                     font.weight: Theme.buttonFontWeight
                     color: !control.enabled ? (seg.chosen ? Theme.checkedDisabledButtonTextColor
                                                           : Theme.disabledButtonTextColor)
-                         : seg.chosen ? Theme.checkedButtonTextColor : Theme.buttonTextColor
+                         : seg.chosen ? (!(control.dil_accent.a > 0) ? Theme.checkedButtonTextColor
+                                         : Dil.colorEqual(Theme.checkedButtonTextColor, Theme.accent) ? control.dil_accent
+                                         : (Dil.luminance(control.dil_accent) > 0.183 ? "#000000" : "#ffffff"))
+                         : Theme.buttonTextColor
                 }
 
                 MouseArea {

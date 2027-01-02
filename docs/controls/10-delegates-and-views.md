@@ -186,7 +186,8 @@ Its properties are an ItemDelegate's (without `checkable`, which it always
 is, and with `checked`, `checkState`, `tristate`, `autoExclusive` and
 `group` doing what a CheckBox's do); its font is the list font (`Theme.listFontSize` -- ListView font, 16
 regular in Material, where an ItemDelegate's is 14 medium). Slot `indicator`
-replaces the box, `background` the row.
+replaces the box, `background` the row. What is written inside it lies over
+the row, as in an ItemDelegate: a Button there takes its own taps.
 
 ## SwipeDelegate
 
@@ -294,7 +295,8 @@ slide the row that has the focus the way they point, and back; Tab goes on from
 an open row to what its side holds.
 
 A control a screen puts in a SwipeDelegate's own `contentItem` -- a CheckBox,
-a Button -- takes its own taps; a tap anywhere else on the row
+a Button -- or simply writes inside the SwipeDelegate (it lies over the row and
+moves with it) takes its own taps; a tap anywhere else on the row
 clicks it (both fixed 2026-10-19, with `swipeOpen()` on a row nobody has
 touched yet, which used to close it: probes in
 DIL's `tests/guide-fixes/runtime/swipe/`).

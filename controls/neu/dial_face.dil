@@ -18,6 +18,12 @@ DialFace : Item {
     property bool hovered: false
     property bool focused: false
     property bool active: true
+    // An accent of the control's own -- `Material.accent` written on it or on
+    // what it is written in -- drawn in place of the style's, with an ink
+    // worked out for what lies on it. Transparent: the style's.
+    property color accent: "#00000000"
+    readonly property bool  accented: art.accent.a > 0
+    readonly property color accentInk: Dil.luminance(art.accent) > 0.3 ? "#000000" : "#ffffff"
     // The dial's travel, in degrees clockwise from the top.
     property real startAngle: -140
     property real endAngle: 140
@@ -47,7 +53,7 @@ DialFace : Item {
     // Disabled, the accent's parts are the style's disabled grey: at half strength
     // alone a checked box, a switch that is on or a slider's fill still read as
     // the accent, as if they could be changed (controls audit 2026-12-31).
-    readonly property color lit: art.active ? Theme.trackActiveColor : Theme.disabledIndicatorColor
+    readonly property color lit: art.active ? (art.accented ? art.accent : Theme.trackActiveColor) : Theme.disabledIndicatorColor
 
     // The whole track.
     Shape {
@@ -146,6 +152,6 @@ DialFace : Item {
         color: "#00000000"
         radius: art.edge * 0.5 + 4
         border.width: 2
-        border.color: Theme.accent
+        border.color: (art.accented ? art.accent : Theme.accent)
     }
 }

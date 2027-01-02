@@ -39,7 +39,9 @@ TabButton : ButtonBase {
     checkable: true
 
     textColor: !control.enabled ? Theme.disabledText
-                            : control.checked  ? Theme.tabSelectedTextColor
+                            : control.checked  ? (control.dil_accent.a > 0 && (Dil.colorEqual(Theme.tabSelectedTextColor, Theme.tabIndicatorColor) ||
+                                                                                Dil.colorEqual(Theme.tabSelectedTextColor, Theme.accent))
+                                                  ? control.dil_accent : Theme.tabSelectedTextColor)
                                                : Theme.tabTextColor
     fontSize: Theme.labelFontSize
     // The font: the size follows `fontSize` until a screen sets it.

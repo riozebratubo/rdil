@@ -15,7 +15,9 @@ They share a few rules worth knowing first:
 - **`value` stays in range.** A value written past an end -- by the screen, or
   by `from` or `to` moving under it -- is brought back to that end, as
   setValue does. A binding on `value` stays, overruled only until what it
-  reads changes.
+  reads changes. (The screen's own `onValueChanged` may be run twice for such
+  a write, first with the value as written and then with the end it was
+  brought back to: write values in range where that matters.)
 - **A finger is taken as on a touch screen.** A press moves nothing; the
   gesture is the control's once the finger has gone past the drag threshold
   *along its axis* (any way for a Dial), and a finger that goes *across* first

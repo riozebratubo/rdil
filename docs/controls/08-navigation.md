@@ -282,7 +282,7 @@ the tab); `click()` -- or `tap()`, the same -- picks it from code, and
 `toggle()` turns `checked` over. Slots: TabBar `background`; TabButton
 `background`, `contentItem`.
 
-`onActivated` (with `index`) is said when a person picks a tab -- a tap, the arrows, Home and End, the wheel -- and not when the app writes `currentIndex`. A NavigationBar, a NavigationRail, a NavigationSuite and a SwipeView (a swipe, the wheel, Ctrl+PageUp and PageDown) say the same.
+`onActivated` (with `index`) is said when a person picks a tab -- a tap, the arrows, Home and End, the wheel -- and not when the app writes `currentIndex`. A NavigationBar, a NavigationRail, a NavigationSuite and a SwipeView (a swipe, the wheel, Ctrl+PageUp and PageDown) say the same. A NavigationBar, rail or suite also says it for a tap on the item that is current already -- the tap that takes a screen back to its top.
 
 ## Drawer
 

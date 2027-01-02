@@ -648,7 +648,7 @@ ComboBox : ControlBase {
             // A bare arrow is left for the page around.
             accepted = false
         } else {
-            if control.opened { control.highlight(control.highlightedIndex + 1) } else { control.step(1) }
+            if control.opened { control.highlight(control.highlightedIndex + 1) } else { control.dil_step(1) }
             accepted = true
         }
     }
@@ -665,7 +665,7 @@ ComboBox : ControlBase {
             if control.opened {
                 if control.highlightedIndex > 0 { control.highlight(control.highlightedIndex - 1) }
             } else {
-                control.step(-1)
+                control.dil_step(-1)
             }
             accepted = true
         }
@@ -1130,7 +1130,19 @@ ComboBox : ControlBase {
         return -1
     }
 
+    // The row before or after, for a screen to call: the index changes and
+    // nothing is said, as a SpinBox's increase() and a SwipeView's
+    // incrementCurrentIndex() say nothing -- it said `activated`, the user's
+    // own signal (controls audit 2027-01-01i). pick() is the call that picks
+    // as the user does.
     function step(by: int) {
+        let n: int = currentIndex + by
+        if n >= 0 && n < count {
+            currentIndex = n
+        }
+    }
+    // The same from a key or the wheel: the user's, so `activated` is said.
+    function dil_step(by: int) {
         let n: int = currentIndex + by
         if n >= 0 && n < count {
             dil_activate(n)
@@ -1158,6 +1170,6 @@ ComboBox : ControlBase {
     function dil_wheel(notches: real, whole: int) {
         if !control.enabled || control.opened || notches == 0 { return }
         let n: int = whole
-        if n != 0 { control.step(n > 0 ? -1 : 1) }
+        if n != 0 { control.dil_step(n > 0 ? -1 : 1) }
     }
 }

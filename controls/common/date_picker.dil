@@ -66,6 +66,15 @@ import "date_picker_year.dil"
 DatePicker : Item {
     id: control
 
+    // Material.accent: the accent this is drawn with -- `Material.accent`
+    // written on it or on anything it is written inside. Left alone it is the
+    // Theme's, and the style's own colours for it (controls audit 2027-01-01i:
+    // only a BusyIndicator and the text fields took it).
+    property color Material.accent: Theme.accent
+    // Clear while it is the Theme's: what the style's art is handed.
+    readonly property color dil_accent: Dil.colorEqual(control.Material_accent, Theme.accent) ? "#00000000"
+                                                                                               : control.Material_accent
+
     property date   selectedDate: Date.today()
     property date   startDate: Date.invalid()
     property date   endDate: Date.invalid()
@@ -174,6 +183,14 @@ DatePicker : Item {
     // 2026-12-22: a disabled picker looked like a live one).
     readonly property color dil_headerInk: control.enabled ? Theme.datePickerHeaderColor : Theme.datePickerDisabledColor
     readonly property color dil_smallInk: control.enabled ? Theme.datePickerWeekdayColor : Theme.datePickerDisabledColor
+
+    // Whether the month's grid is built. A DatePickerDialog leaves it unbuilt
+    // until it first opens (dil_lazy): shut and never opened, the dialog built
+    // the whole calendar at the screen's start, as much work as an open
+    // picker (controls audit 2027-01-01i).
+    property bool dil_lazy: false
+    property bool dil_shownOnce: false
+    readonly property bool dil_built: !control.dil_lazy || control.dil_shownOnce
 
     // The page shown in calendar mode: the month's days, or the years.
     property bool dil_years: false
@@ -1107,7 +1124,7 @@ DatePicker : Item {
             }
 
         // ---- the weekdays and the month ------------------------------------------------
-        if !control.dil_years && !control.dil_months {
+        if control.dil_built && !control.dil_years && !control.dil_months {
         Column {
             spacing: 2
 
@@ -1157,7 +1174,7 @@ DatePicker : Item {
                             width: cell.isStart ? control.dil_cellW / 2 : control.dil_cellW
                             anchors.verticalCenter: parent.verticalCenter
                             height: control.dil_mark
-                            color: Theme.datePickerRangeColor
+                            color: (control.dil_accent.a > 0 ? Dil.alpha(control.dil_accent, 0.18) : Theme.datePickerRangeColor)
                             opacity: 0.5
                         }
                         // The range's band: from the start's middle to the end's.
@@ -1168,7 +1185,7 @@ DatePicker : Item {
                             width: cell.isStart || cell.isEnd ? control.dil_cellW / 2 : control.dil_cellW
                             anchors.verticalCenter: parent.verticalCenter
                             height: control.dil_mark
-                            color: Theme.datePickerRangeColor
+                            color: (control.dil_accent.a > 0 ? Dil.alpha(control.dil_accent, 0.18) : Theme.datePickerRangeColor)
                         }
                         Rectangle {
                             id: mark
@@ -1176,13 +1193,13 @@ DatePicker : Item {
                             width: Theme.datePickerCircle ? control.dil_mark : control.dil_cellW - 4
                             height: control.dil_mark
                             radius: Theme.datePickerCircle ? control.dil_mark / 2 : Theme.datePickerCellRadius
-                            color: cell.picked ? Theme.datePickerSelectedColor : "#00000000"
+                            color: cell.picked ? (control.dil_accent.a > 0 ? control.dil_accent : Theme.datePickerSelectedColor) : "#00000000"
                             border.width: model.today && !cell.picked ? 1 : 0
-                            border.color: Theme.datePickerTodayColor
+                            border.color: (control.dil_accent.a > 0 ? control.dil_accent : Theme.datePickerTodayColor)
                             StateLayer {
                                 anchors.fill: parent
                                 cornerRadius: mark.radius
-                                ink: cell.picked ? Theme.datePickerOnSelectedColor : Theme.datePickerDayColor
+                                ink: cell.picked ? (control.dil_accent.a > 0 ? (Dil.luminance(control.dil_accent) > 0.183 ? "#000000" : "#ffffff") : Theme.datePickerOnSelectedColor) : Theme.datePickerDayColor
                                 hovered: area.hovered && cell.allowed
                                 pressed: area.pressed && cell.allowed
                                 focused: cell.ringed
@@ -1197,7 +1214,7 @@ DatePicker : Item {
                             radius: Theme.datePickerCircle ? (mark.height + 2) / 2 : Theme.datePickerCellRadius + 1
                             color: "#00000000"
                             border.width: 2
-                            border.color: Theme.datePickerTodayColor
+                            border.color: (control.dil_accent.a > 0 ? control.dil_accent : Theme.datePickerTodayColor)
                         }
                         Label {
                             anchors.centerIn: parent
@@ -1206,7 +1223,7 @@ DatePicker : Item {
                             Accessible.ignored: true
                             fontSize: control.fontSize
                             font.weight: model.today ? 600 : 400
-                            color: cell.picked ? Theme.datePickerOnSelectedColor
+                            color: cell.picked ? (control.dil_accent.a > 0 ? (Dil.luminance(control.dil_accent) > 0.183 ? "#000000" : "#ffffff") : Theme.datePickerOnSelectedColor)
                                  : !cell.allowed ? Theme.datePickerDisabledColor
                                  : !cell.thisMonth ? Theme.datePickerOtherMonthColor
                                  : cell.banded ? Theme.datePickerOnRangeColor
@@ -1272,6 +1289,7 @@ DatePicker : Item {
                     thisYear: control.dil_yearBase + i == Date.today().getFullYear()
                     ringed: control.dil_keyed && control.dil_yearBase + i == control.dil_yearCursor
                     mark: control.dil_mark
+                    dil_accent: control.dil_accent
                     fontSize: control.fontSize
                     width: 7 * control.dil_cellW / 4
                     height: control.dil_cellH + 8
@@ -1300,6 +1318,7 @@ DatePicker : Item {
                     thisYear: i == Date.today().getMonth() && control.shownYear == Date.today().getFullYear()
                     ringed: control.dil_keyed && i == control.dil_monthCursor
                     mark: control.dil_mark
+                    dil_accent: control.dil_accent
                     fontSize: control.fontSize
                     width: 7 * control.dil_cellW / 3
                     height: control.dil_cellH + 8

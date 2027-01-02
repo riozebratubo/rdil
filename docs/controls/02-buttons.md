@@ -82,7 +82,7 @@ behind tint-coloured text), filled for `highlighted`, plain for `flat`;
 
 **Hold.** A long press is still a click -- unless the screen *listens* for
 `pressAndHold`. Then the hold says `pressAndHold` and the release says nothing,
-and it means you never get both:
+and it means you never get both (Space held as long is the same hold):
 
 ```dil
 Contact : Item {

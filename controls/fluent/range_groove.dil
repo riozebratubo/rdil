@@ -24,6 +24,12 @@ RangeGroove : Item {
     property bool firstFocused: false
     property bool secondFocused: false
     property bool active: true
+    // An accent of the control's own -- `Material.accent` written on it or on
+    // what it is written in -- drawn in place of the style's, with an ink
+    // worked out for what lies on it. Transparent: the style's.
+    property color accent: "#00000000"
+    readonly property bool  accented: art.accent.a > 0
+    readonly property color accentInk: Dil.luminance(art.accent) > 0.3 ? "#000000" : "#ffffff"
     property real handleSize: Theme.handleSize
     property real groove: Theme.trackThickness
     // Step marks, one per step when the slider is discrete (RangeSlider.ticks).
@@ -37,8 +43,8 @@ RangeGroove : Item {
     readonly property real c2: art.half + art.room * art.second
     readonly property real across: (art.thick - art.groove) * 0.5
 
-    readonly property color track: art.active ? Theme.trackColor : Theme.controlStrongFillDisabled
-    readonly property color fill: art.active ? Theme.trackActiveColor : Theme.accentFillDisabled
+    readonly property color track: art.active ? (art.accented ? Dil.alpha(art.accent, 0.33) : Theme.trackColor) : Theme.controlStrongFillDisabled
+    readonly property color fill: art.active ? (art.accented ? art.accent : Theme.trackActiveColor) : Theme.accentFillDisabled
 
     // Each thumb's dot, sized by its own state.
     property real dot1: art.handleSize * (!art.active ? 0.6 : art.firstPressed ? 0.5 : art.firstHovered ? 0.7 : 0.6)
@@ -96,8 +102,8 @@ RangeGroove : Item {
             width: art.dot1
             height: art.dot1
             radius: art.dot1 * 0.5
-            color: art.active && art.firstPressed ? Theme.accentFillTertiary
-                 : art.active && art.firstHovered ? Theme.accentFillSecondary
+            color: art.active && art.firstPressed ? (art.accented ? Dil.alpha(art.accent, 0.8) : Theme.accentFillTertiary)
+                 : art.active && art.firstHovered ? (art.accented ? Dil.alpha(art.accent, 0.9) : Theme.accentFillSecondary)
                  : art.fill
         }
         FocusRing {
@@ -125,8 +131,8 @@ RangeGroove : Item {
             width: art.dot2
             height: art.dot2
             radius: art.dot2 * 0.5
-            color: art.active && art.secondPressed ? Theme.accentFillTertiary
-                 : art.active && art.secondHovered ? Theme.accentFillSecondary
+            color: art.active && art.secondPressed ? (art.accented ? Dil.alpha(art.accent, 0.8) : Theme.accentFillTertiary)
+                 : art.active && art.secondHovered ? (art.accented ? Dil.alpha(art.accent, 0.9) : Theme.accentFillSecondary)
                  : art.fill
         }
         FocusRing {

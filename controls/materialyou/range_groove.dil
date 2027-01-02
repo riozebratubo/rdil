@@ -24,6 +24,12 @@ RangeGroove : Item {
     property bool firstFocused: false
     property bool secondFocused: false
     property bool active: true
+    // An accent of the control's own -- `Material.accent` written on it or on
+    // what it is written in -- drawn in place of the style's, with an ink
+    // worked out for what lies on it. Transparent: the style's.
+    property color accent: "#00000000"
+    readonly property bool  accented: art.accent.a > 0
+    readonly property color accentInk: Dil.luminance(art.accent) > 0.3 ? "#000000" : "#ffffff"
     property real handleSize: Theme.handleSize
     property real groove: Theme.trackThickness
     // Step marks (RangeSlider.ticks): M3's range slider shows its stop dots
@@ -56,9 +62,9 @@ RangeGroove : Item {
     readonly property real cut2: art.barWidth2 * 0.5 + Theme.handleGap
     readonly property real barLength: Math.min(Theme.handleHeight, art.thick)
 
-    readonly property color fill: art.active ? Theme.trackActiveColor : Dil.alpha(Theme.onSurface, 0.38)
-    readonly property color track: art.active ? Theme.trackColor : Dil.alpha(Theme.onSurface, 0.12)
-    readonly property color bar: art.active ? Theme.handleColor : Dil.alpha(Theme.onSurface, 0.38)
+    readonly property color fill: art.active ? (art.accented ? art.accent : Theme.trackActiveColor) : Dil.alpha(Theme.onSurface, 0.38)
+    readonly property color track: art.active ? (art.accented ? Dil.alpha(art.accent, 0.33) : Theme.trackColor) : Dil.alpha(Theme.onSurface, 0.12)
+    readonly property color bar: art.active ? (art.accented ? art.accent : Theme.handleColor) : Dil.alpha(Theme.onSurface, 0.38)
 
     // Before the first handle (the bottom piece, stood up).
     Rectangle {
@@ -117,7 +123,7 @@ RangeGroove : Item {
             height: 4
             radius: 2
             color: !art.active ? Dil.alpha(Theme.onSurface, 0.38)
-                 : at > art.c1 && at < art.c2 ? Theme.onPrimary : Theme.onSecondaryContainer
+                 : at > art.c1 && at < art.c2 ? (art.accented ? art.accentInk : Theme.onPrimary) : Theme.onSecondaryContainer
         }
     }
 
@@ -128,7 +134,7 @@ RangeGroove : Item {
         width: 4
         height: 4
         radius: 2
-        color: art.active ? Theme.trackStopColor : Dil.alpha(Theme.onSurface, 0.38)
+        color: art.active ? (art.accented ? art.accent : Theme.trackStopColor) : Dil.alpha(Theme.onSurface, 0.38)
     }
     Rectangle {
         visible: art.ticks <= 1 && art.c2 + art.cut2 < art.len - art.outer - 2
@@ -137,7 +143,7 @@ RangeGroove : Item {
         width: 4
         height: 4
         radius: 2
-        color: art.active ? Theme.trackStopColor : Dil.alpha(Theme.onSurface, 0.38)
+        color: art.active ? (art.accented ? art.accent : Theme.trackStopColor) : Dil.alpha(Theme.onSurface, 0.38)
     }
 
     // The handles: bars across the track; the keys' handle wears the FocusRing.

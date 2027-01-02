@@ -650,4 +650,17 @@ SwipeDelegate : ControlBase {
         let me = self.dil_root_item();
         rdil_ui::swipe::swipe_left(self.cx(), me);
     }
+
+    // What a screen writes inside it -- a button at its end, a badge -- over
+    // the row and moving with it, as an ItemDelegate's children are: a
+    // SwipeDelegate took none, a compile error where the plain row took them
+    // (controls audit 2027-01-01i). Over the swipe's own area, so a control
+    // here takes its press; anything else leaves it to the row.
+    default property alias data: overlay.children
+    Item {
+        id: overlay
+        x: rowHolder.x
+        width: control.width
+        height: control.height
+    }
 }

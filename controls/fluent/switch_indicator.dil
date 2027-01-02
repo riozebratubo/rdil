@@ -16,6 +16,12 @@ SwitchIndicator : Item {
     property bool hovered: false
     property bool focused: false
     property bool active: true
+    // An accent of the control's own -- `Material.accent` written on it or on
+    // what it is written in -- drawn in place of the style's, with an ink
+    // worked out for what lies on it. Transparent: the style's.
+    property color accent: "#00000000"
+    readonly property bool  accented: art.accent.a > 0
+    readonly property color accentInk: Dil.luminance(art.accent) > 0.3 ? "#000000" : "#ffffff"
     // Laid out right to left (the Switch turns this art over): what must
     // read the same either way turns itself back. Nothing here does.
     property bool mirrored: false
@@ -39,9 +45,9 @@ SwitchIndicator : Item {
         anchors.fill: parent
         radius: art.trackH * 0.5
         color: art.on ? (!art.active ? Theme.accentFillDisabled
-                         : art.pressed ? Theme.accentFillTertiary
-                         : art.hovered ? Theme.accentFillSecondary
-                         : Theme.accentFill)
+                         : art.pressed ? (art.accented ? Dil.alpha(art.accent, 0.8) : Theme.accentFillTertiary)
+                         : art.hovered ? (art.accented ? Dil.alpha(art.accent, 0.9) : Theme.accentFillSecondary)
+                         : (art.accented ? art.accent : Theme.accentFill))
                       : (!art.active ? "#00000000"
                          : art.pressed ? Theme.controlAltFillQuarternary
                          : art.hovered ? Theme.controlAltFillTertiary
@@ -56,7 +62,7 @@ SwitchIndicator : Item {
         width: art.thumbW
         height: art.thumbH
         radius: art.thumbH * 0.5
-        color: art.on ? (art.active ? Theme.switchThumbOnColor : Theme.textOnAccentDisabled)
+        color: art.on ? (art.active ? (art.accented ? art.accentInk : Theme.switchThumbOnColor) : Theme.textOnAccentDisabled)
                       : (art.active ? Theme.switchThumbColor : Theme.textDisabled)
     }
 

@@ -19,6 +19,12 @@ SwitchIndicator : Item {
     property bool hovered: false
     property bool focused: false
     property bool active: true
+    // An accent of the control's own -- `Material.accent` written on it or on
+    // what it is written in -- drawn in place of the style's, with an ink
+    // worked out for what lies on it. Transparent: the style's.
+    property color accent: "#00000000"
+    readonly property bool  accented: art.accent.a > 0
+    readonly property color accentInk: Dil.luminance(art.accent) > 0.3 ? "#000000" : "#ffffff"
     // Laid out right to left: the Switch turns this art over (on is the
     // left-hand end), and the tick turns itself back, since Material's check
     // icon is not mirrored.
@@ -61,7 +67,7 @@ SwitchIndicator : Item {
         anchors.fill: parent
         radius: art.trackH * 0.5
         color: !art.active ? (art.on ? Dil.alpha(Theme.onSurface, 0.12) : Dil.alpha(Theme.surfaceContainerHighest, 0.12))
-             : art.on ? Theme.switchTrackOnColor
+             : art.on ? (art.accented ? art.accent : Theme.switchTrackOnColor)
                       : Theme.switchTrackColor
         border.width: art.on ? 0 : 2
         border.color: art.active ? Theme.switchTrackOutline : Dil.alpha(Theme.onSurface, 0.12)
@@ -73,7 +79,7 @@ SwitchIndicator : Item {
         width: 40
         height: 40
         cornerRadius: 20
-        ink: art.on ? Theme.primary : Theme.onSurface
+        ink: art.on ? (art.accented ? art.accent : Theme.primary) : Theme.onSurface
         pressed: art.pressed
         hovered: art.hovered
         active: art.active
@@ -88,7 +94,7 @@ SwitchIndicator : Item {
         height: art.thumb
         radius: art.thumb * 0.5
         color: !art.active ? (art.on ? Theme.surface : Dil.alpha(Theme.onSurface, 0.38))
-             : art.on ? ((art.pressed || art.hovered) ? Theme.primaryContainer : Theme.switchThumbOnColor)
+             : art.on ? ((art.pressed || art.hovered) ? (art.accented ? art.accentInk : Theme.primaryContainer) : (art.accented ? art.accentInk : Theme.switchThumbOnColor))
                       : ((art.pressed || art.hovered) ? Theme.onSurfaceVariant : Theme.switchThumbColor)
     }
 
@@ -101,7 +107,7 @@ SwitchIndicator : Item {
         height: 16
         transform: Scale { xScale: art.mirrored ? -1 : 1; origin.x: 8 }
         ShapePath {
-            strokeColor: art.active ? Theme.switchIconOnColor : Dil.alpha(Theme.onSurface, 0.38)
+            strokeColor: art.active ? (art.accented ? art.accent : Theme.switchIconOnColor) : Dil.alpha(Theme.onSurface, 0.38)
             strokeWidth: 2
             fillColor: "#00000000"
             capStyle: ShapePath.RoundCap

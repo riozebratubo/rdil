@@ -73,9 +73,10 @@ Button : ButtonBase {
     property color background: control.flat ? (control.checked ? Theme.flatCheckedButtonColor
                                              : control.highlighted ? Theme.flatHighlightedButtonColor
                                                                    : Theme.flatButtonColor)
-                             : control.checked ? (control.highlighted ? Theme.highlightedCheckedButtonColor
-                                                                      : Theme.checkedButtonColor)
-                             : control.highlighted ? Theme.highlightedButtonColor
+                             : control.checked ? (control.highlighted ? (control.dil_accent.a > 0 ? control.dil_accent : Theme.highlightedCheckedButtonColor)
+                                                                      : (control.dil_accent.a > 0 && Dil.colorEqual(Theme.checkedButtonColor, Theme.accent)
+                                                                         ? control.dil_accent : Theme.checkedButtonColor))
+                             : control.highlighted ? (control.dil_accent.a > 0 ? control.dil_accent : Theme.highlightedButtonColor)
                              : control.Material_background
     // Material.background: the fill when nothing more specific applies --
     // not flat, not highlighted, not checked.
@@ -83,15 +84,19 @@ Button : ButtonBase {
     // Material.foreground: what the label is drawn in when nothing more
     // specific applies -- not highlighted, not checked.
     property color Material.foreground: control.flat ? Theme.flatButtonTextColor : Theme.buttonTextColor
-    textColor: control.flat ? (control.checked ? Theme.flatCheckedButtonTextColor
-                                            : control.highlighted ? Theme.flatHighlightedButtonTextColor
+    textColor: control.flat ? (control.checked ? (control.dil_accent.a > 0 && Dil.colorEqual(Theme.flatCheckedButtonTextColor, Theme.accent)
+                                                  ? control.dil_accent : Theme.flatCheckedButtonTextColor)
+                                            : control.highlighted ? (control.dil_accent.a > 0 ? control.dil_accent : Theme.flatHighlightedButtonTextColor)
                                                                   : control.Material_foreground)
                             // Highlighted and checked, the ink of that fill: it kept the
                             // checked label's, the accent's own on an accent fill
                             // (materialp, neu; controls audit 2027-01-01).
-                            : control.checked ? (control.highlighted ? Theme.highlightedCheckedButtonTextColor
-                                                                     : Theme.checkedButtonTextColor)
-                            : control.highlighted ? Theme.highlightedButtonTextColor
+                            : control.checked ? (control.highlighted ? (control.dil_accent.a > 0 ? (Dil.luminance(control.dil_accent) > 0.183 ? "#000000" : "#ffffff") : Theme.highlightedCheckedButtonTextColor)
+                                                                     : (!(control.dil_accent.a > 0) ? Theme.checkedButtonTextColor
+                                                                        : Dil.colorEqual(Theme.checkedButtonTextColor, Theme.accent) ? control.dil_accent
+                                                                        : Dil.colorEqual(Theme.checkedButtonColor, Theme.accent) ? (Dil.luminance(control.dil_accent) > 0.183 ? "#000000" : "#ffffff")
+                                                                        : Theme.checkedButtonTextColor))
+                            : control.highlighted ? (control.dil_accent.a > 0 ? (Dil.luminance(control.dil_accent) > 0.183 ? "#000000" : "#ffffff") : Theme.highlightedButtonTextColor)
                             : control.Material_foreground
     // A disabled flat button that is checked -- a toolbar toggle that is on
     // but may not be changed now -- keeps a faded trace of its checked fill

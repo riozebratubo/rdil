@@ -679,6 +679,12 @@ unsafe extern "system" {
     fn OutputDebugStringA(s: *const u8);
     fn AttachConsole(pid: u32) -> BOOL;
     fn AllocConsole() -> BOOL;
+    fn GetStdHandle(which: u32) -> Handle;
+    fn GetFileType(h: Handle) -> u32;
+    fn GetConsoleMode(h: Handle, mode: *mut u32) -> BOOL;
+    fn WriteFile(h: Handle, data: *const u8, n: u32, wrote: *mut u32, overlapped: *mut c_void) -> BOOL;
+    fn WriteConsoleW(h: Handle, text: *const u16, n: u32, wrote: *mut u32, reserved: *mut c_void) -> BOOL;
+    fn CreateFileW(name: *const u16, access: u32, share: u32, attrs: *mut c_void, how: u32, flags: u32, template: Handle) -> Handle;
     fn GetLocaleInfoEx(name: *const u16, kind: u32, data: *mut u16, n: i32) -> i32;
     fn SetThreadExecutionState(flags: u32) -> u32;
     fn FindResourceW(module: Handle, name: *const u16, kind: *const u16) -> Handle;
@@ -2267,6 +2273,40 @@ pub fn debug_output(line: &str) {
 pub fn attach_console() -> bool {
     // SAFETY: plain calls.
     unsafe { AttachConsole(ATTACH_PARENT_PROCESS) != 0 || AllocConsole() != 0 }
+}
+
+/// `text` said where the program was started from: its standard output when that is a file
+/// or a pipe, else -- a program with windows has none -- the console of the program that
+/// started it, when there is one (never a new one). Nowhere to say it: not said. For an
+/// answer to `--version` or `--help`, after which the program ends.
+pub fn say_out(text: &str) {
+    const STD_OUTPUT_HANDLE: u32 = -11i32 as u32;
+    const FILE_TYPE_UNKNOWN: u32 = 0;
+    const ERROR_ACCESS_DENIED: u32 = 5;
+    const GENERIC_WRITE: u32 = 0x4000_0000;
+    const INVALID: isize = -1;
+    let mut n = 0u32;
+    // SAFETY: plain calls; every pointer is to a local or to `text`, with its length.
+    unsafe {
+        let out = GetStdHandle(STD_OUTPUT_HANDLE);
+        let mut mode = 0u32;
+        if !out.is_null() && out as isize != INVALID && GetFileType(out) != FILE_TYPE_UNKNOWN && GetConsoleMode(out, &mut mode) == 0 {
+            WriteFile(out, text.as_ptr(), text.len() as u32, &mut n, std::ptr::null_mut());
+            return;
+        }
+        // (ERROR_ACCESS_DENIED: a console is attached already)
+        if AttachConsole(ATTACH_PARENT_PROCESS) == 0 && GetLastError() != ERROR_ACCESS_DENIED {
+            return;
+        }
+        let con = CreateFileW(wide("CONOUT$").as_ptr(), GENERIC_WRITE, 3, std::ptr::null_mut(), 3, 0, std::ptr::null_mut());
+        if con.is_null() || con as isize == INVALID {
+            return;
+        }
+        // (the prompt is back already -- a program with windows is not waited for: a line first)
+        let said: Vec<u16> = format!("\n{text}").encode_utf16().collect();
+        WriteConsoleW(con, said.as_ptr(), said.len() as u32, &mut n, std::ptr::null_mut());
+        CloseHandle(con);
+    }
 }
 
 /// The user's short time format (LOCALE_SSHORTTIME).

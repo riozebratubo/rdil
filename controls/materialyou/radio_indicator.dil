@@ -18,6 +18,12 @@ RadioIndicator : Item {
     property bool hovered: false
     property bool focused: false
     property bool active: true
+    // An accent of the control's own -- `Material.accent` written on it or on
+    // what it is written in -- drawn in place of the style's, with an ink
+    // worked out for what lies on it. Transparent: the style's.
+    property color accent: "#00000000"
+    readonly property bool  accented: art.accent.a > 0
+    readonly property color accentInk: Dil.luminance(art.accent) > 0.3 ? "#000000" : "#ffffff"
     property real pressX: 0
     property real pressY: 0
 
@@ -25,7 +31,7 @@ RadioIndicator : Item {
     readonly property real ring: art.box
     readonly property real halo: 40
     readonly property color line: !art.active ? Theme.disabledIndicatorColor
-                                : art.checked ? Theme.checkedIndicatorColor
+                                : art.checked ? (art.accented ? art.accent : Theme.checkedIndicatorColor)
                                               : Theme.indicatorColor
 
     property real dot: art.checked ? 10 : 0
@@ -43,7 +49,7 @@ RadioIndicator : Item {
         width: art.halo
         height: art.halo
         cornerRadius: art.halo * 0.5
-        ink: art.checked ? Theme.primary : Theme.onSurface
+        ink: art.checked ? (art.accented ? art.accent : Theme.primary) : Theme.onSurface
         pressed: art.pressed
         hovered: art.hovered
         active: art.active

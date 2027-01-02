@@ -4,6 +4,8 @@
 
 DatePickerYear : Item {
     id: control
+    // The picker's accent when that is not the Theme's (DatePicker hands it in).
+    property color dil_accent: "#00000000"
 
     property int  year: 2026
     // What it says instead of the year: a month's name, on the page of months.
@@ -30,13 +32,13 @@ DatePickerYear : Item {
         width: control.width - 8
         height: control.mark
         radius: Theme.datePickerCircle ? control.mark / 2 : Theme.datePickerCellRadius
-        color: control.current ? Theme.datePickerSelectedColor : "#00000000"
+        color: control.current ? (control.dil_accent.a > 0 ? control.dil_accent : Theme.datePickerSelectedColor) : "#00000000"
         border.width: control.thisYear && !control.current ? 1 : 0
-        border.color: Theme.datePickerTodayColor
+        border.color: (control.dil_accent.a > 0 ? control.dil_accent : Theme.datePickerTodayColor)
         StateLayer {
             anchors.fill: parent
             cornerRadius: yearMark.radius
-            ink: control.current ? Theme.datePickerOnSelectedColor : Theme.datePickerDayColor
+            ink: control.current ? (control.dil_accent.a > 0 ? (Dil.luminance(control.dil_accent) > 0.183 ? "#000000" : "#ffffff") : Theme.datePickerOnSelectedColor) : Theme.datePickerDayColor
             hovered: yearArea.hovered && control.allowed
             pressed: yearArea.pressed && control.allowed
             focused: control.ringed
@@ -50,7 +52,7 @@ DatePickerYear : Item {
         radius: Theme.datePickerCircle ? (yearMark.height + 2) / 2 : Theme.datePickerCellRadius + 1
         color: "#00000000"
         border.width: 2
-        border.color: Theme.datePickerTodayColor
+        border.color: (control.dil_accent.a > 0 ? control.dil_accent : Theme.datePickerTodayColor)
     }
     Label {
         anchors.centerIn: parent
@@ -59,7 +61,7 @@ DatePickerYear : Item {
         width: Math.max(1, Math.min(implicitWidth, control.width - 12))
         elide: "ElideRight"
         fontSize: control.fontSize
-        color: control.current ? Theme.datePickerOnSelectedColor
+        color: control.current ? (control.dil_accent.a > 0 ? (Dil.luminance(control.dil_accent) > 0.183 ? "#000000" : "#ffffff") : Theme.datePickerOnSelectedColor)
              : !control.allowed ? Theme.datePickerDisabledColor : Theme.datePickerDayColor
     }
     MouseArea {

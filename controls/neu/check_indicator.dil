@@ -16,6 +16,12 @@ CheckIndicator : Item {
     property bool hovered: false
     property bool focused: false
     property bool active: true
+    // An accent of the control's own -- `Material.accent` written on it or on
+    // what it is written in -- drawn in place of the style's, with an ink
+    // worked out for what lies on it. Transparent: the style's.
+    property color accent: "#00000000"
+    readonly property bool  accented: art.accent.a > 0
+    readonly property color accentInk: Dil.luminance(art.accent) > 0.3 ? "#000000" : "#ffffff"
     property real pressX: 0
     property real pressY: 0
 
@@ -27,7 +33,7 @@ CheckIndicator : Item {
     // Disabled, the accent's parts are the style's disabled grey: at half strength
     // alone a checked box, a switch that is on or a slider's fill still read as
     // the accent, as if they could be changed (controls audit 2026-12-31).
-    readonly property color ink: art.active ? Theme.indicatorTickColor : Theme.disabledIndicatorColor
+    readonly property color ink: art.active ? (art.accented ? art.accent : Theme.indicatorTickColor) : Theme.disabledIndicatorColor
 
     // 0 lying on the floor of the well, 1 risen: quicker down than up.
     property real rise: art.checked ? 1 : 0

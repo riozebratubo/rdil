@@ -119,8 +119,9 @@ Slider : ValueBase {
                 hovered: control.handleHovered
                 focused: control.visualFocus
                 active: control.enabled
-                tinted: control.tinted
-                tint: control.tint
+                // Its own `tint`, else the accent written for it (Material.accent).
+                tinted: control.tinted || control.dil_accent.a > 0
+                tint: control.tinted ? control.tint : control.dil_accent
                 handleSize: control.handleSize
                 groove: control.groove
                 ticks: control.ticks

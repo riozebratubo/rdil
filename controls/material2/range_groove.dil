@@ -24,6 +24,12 @@ RangeGroove : Item {
     property bool firstFocused: false
     property bool secondFocused: false
     property bool active: true
+    // An accent of the control's own -- `Material.accent` written on it or on
+    // what it is written in -- drawn in place of the style's, with an ink
+    // worked out for what lies on it. Transparent: the style's.
+    property color accent: "#00000000"
+    readonly property bool  accented: art.accent.a > 0
+    readonly property color accentInk: Dil.luminance(art.accent) > 0.3 ? "#000000" : "#ffffff"
     property real handleSize: Theme.handleSize
     property real groove: Theme.trackThickness
     // Step marks: `ticks` dots along a discrete slider's track.
@@ -44,10 +50,10 @@ RangeGroove : Item {
     readonly property real across: (art.thick - art.groove) * 0.5
     readonly property real halo: 31
 
-    readonly property color track: art.active ? Theme.trackColor : Theme.disabledContainer
-    readonly property color fill: art.active ? Theme.trackActiveColor : Theme.disabledIndicatorColor
+    readonly property color track: art.active ? (art.accented ? Dil.alpha(art.accent, 0.33) : Theme.trackColor) : Theme.disabledContainer
+    readonly property color fill: art.active ? (art.accented ? art.accent : Theme.trackActiveColor) : Theme.disabledIndicatorColor
     // Solid while disabled: the grey is a veil, and the groove showed through.
-    readonly property color disc: art.active ? Theme.handleColor : Dil.tint(Theme.surface, Theme.disabledIndicatorColor)
+    readonly property color disc: art.active ? (art.accented ? art.accent : Theme.handleColor) : Dil.tint(Theme.surface, Theme.disabledIndicatorColor)
 
     // The groove, across the middle, 2 dp past the travel at each end while
     // the slider is discrete.

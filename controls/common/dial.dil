@@ -99,6 +99,7 @@ Dial : ValueBase {
             hovered: control.handleHovered
             focused: control.visualFocus
             active: control.enabled
+            accent: control.dil_accent
             startAngle: control.startAngle
             endAngle: control.endAngle
         }
